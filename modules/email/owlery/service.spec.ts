@@ -21,7 +21,7 @@ function setup(now = () => 1_000_000) {
   const sns = new FakeSns()
   const store = new InMemoryOwleryStore()
   const log = new InMemoryMailLog()
-  const service = new OwleryService({ store, key: () => key, ses: ses.factory, sns: sns.factory, log, now })
+  const service = new OwleryService({ store, key: () => key, ses: ses.factory, sns: sns.factory, log, now, hostedMailDomain: async () => null })
   return { ses, sns, store, log, service }
 }
 

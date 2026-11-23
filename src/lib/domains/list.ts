@@ -1,7 +1,7 @@
 import type { BoughtDomain } from '$lib/domains/contract'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import type { Shows } from '$lib/server/domains/targets'
-import type { EeCertificate } from '$lib/server/ee/client'
+import type { EeCertificate, HostedAddress } from '$lib/server/ee/client'
 
 /**
  * What `domains.list` answers (plan/domains-one-claim.md "The model"), as the core reads it: types
@@ -50,8 +50,11 @@ export type HostView = {
 export type DomainView = {
   /** The registrable domain (public suffix list). */
   name: string
-  /** Bought through eigenEnterprise (renewal at the control plane) or the company's own DNS. */
-  source: 'bought' | 'connected'
+  /**
+   * Bought through eigenEnterprise (renewal at the control plane), the company's
+   * own DNS, or the free hosted address (plan/hosted-address.md: the cloud writes its records).
+   */
+  source: 'bought' | 'connected' | 'hosted'
   /** Bought only: the control plane's state, its error, renewal date and switch; null for connected. */
   bought: Omit<BoughtDomain, 'name'> | null
   hosts: HostView[]
@@ -64,13 +67,37 @@ export type DomainView = {
  */
 export type DomainsSourceError = ErrorReport & { source: 'bought' | 'server' | 'mail' }
 
+/**
+ * The free `<slug>.eigenenterprise.app` (plan/hosted-address.md §1) and how far
+ * it is in use. mail: unused (not a mail domain yet), verifying (added, Amazon
+ * not done), ready (mail goes out). site: live (siteHost is the company
+ * website), waiting (ee has not applied it yet), own_domain (the company
+ * website is on a domain the owner connected — that always wins, H5).
+ */
+export type HostedAddressView = HostedAddress & {
+  mail: 'unused' | 'verifying' | 'ready'
+  site: 'live' | 'waiting' | 'own_domain'
+}
+
 export type DomainsList = {
   /** False when this copy runs without ee: no web hosts, only what the other stores know. */
   managed: boolean
   reason: string | null
   domains: DomainView[]
+  /** The free hosted address; null when the company has none (self-hosted, adopted, or not under ee). */
+  hosted: HostedAddressView | null
   /** The apps a hostname can show (ee's app workloads), for the "Shows" picker. */
   apps: string[]
   /** Sources that failed; empty when everything was read. */
   errors: DomainsSourceError[]
+}
+
+/** What `domains.use_hosted_address` answers (plan/hosted-address.md H4). */
+export type HostedAddressUse = {
+  mailDomain: string
+  siteHost: string
+  added: boolean
+  mail: 'verifying' | 'ready'
+  sender: string | null
+  message: string
 }

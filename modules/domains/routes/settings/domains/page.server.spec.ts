@@ -43,6 +43,7 @@ class Ee implements DomainsEe {
       callsHost: 'rtc.one.acme.eu',
       rtcNodeIp: BOX,
     } as EeStatus['settings'],
+    hostedAddress: null,
     routes: [
       { host: 'one.acme.eu', workload: 'os' },
       { host: 'acme.eu', workload: 'os' },
@@ -83,14 +84,20 @@ const dns: DnsResolver = {
 
 let ee: Ee
 let bought: () => Promise<BoughtDomain[]>
+let hostedUses: Array<{ mailDomain: string; by: string }>
 
 function setup() {
+  hostedUses = []
   const registry = new KernelRegistry()
   for (const t of createDomainsTools({
     ee,
     mail: async () => [],
     bought: () => bought(),
     resolver: cachedResolver(dns, 60_000, () => 0),
+    hostedMail: async (mailDomain, by) => {
+      hostedUses.push({ mailDomain, by })
+      return { added: true, ready: false, sender: null }
+    },
   }))
     registry.register(t)
   holder.registry = registry
@@ -243,6 +250,28 @@ describe('/settings/domains actions — each one the registry tool, answered in 
     expect(ee.calls).toEqual([
       { verb: 'retryCertificate', input: { host: 'acme.eu', author: 'human:u1' } },
     ])
+  })
+
+  it('useHosted: domains.use_hosted_address as the person, answered in its sentence', async () => {
+    ee.status_ = {
+      ...ee.status_,
+      hostedAddress: { mailDomain: 'acme.eigenenterprise.app', siteHost: 'www.acme.eigenenterprise.app' },
+    }
+    const out = outOf(await actions.useHosted(formEvent({})))
+    expect(out).toMatchObject({
+      action: 'useHosted',
+      ok: true,
+      host: 'acme.eigenenterprise.app',
+      message: expect.stringMatching(/hello@acme\.eigenenterprise\.app becomes the default sender/),
+    })
+    expect(hostedUses).toEqual([{ mailDomain: 'acme.eigenenterprise.app', by: 'u1' }])
+  })
+
+  it('useHosted without a hosted address: the plain refusal, nothing added', async () => {
+    const out = outOf(await actions.useHosted(formEvent({})))
+    expect(out.error).toMatch(/no free eigenenterprise\.app address/)
+    expect(out.agent?.tool).toBe('domains.use_hosted_address')
+    expect(hostedUses).toEqual([])
   })
 
   it('ee refuses: its plain sentence, never a silent failure', async () => {

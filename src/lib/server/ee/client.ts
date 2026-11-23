@@ -18,6 +18,8 @@ import {
   type StartModuleRequest,
   type StopModuleRequest,
 } from '../../../../contracts/module-workload'
+import { z } from 'zod'
+import { HOSTNAME as HOSTNAME_RULE } from '$lib/domains/hostname'
 
 /** ee's AppContract (ee/src/spec.ts), as it travels over the control API. */
 export type AppContract = {
@@ -148,6 +150,8 @@ export type EeStatus = {
     /** rtc.<console host> → livekit while calls run; null otherwise (ee/src/domains.ts). */
     callsHost: string | null
   }
+  /** Hosted on our cloud: the company's free address (plan/hosted-address.md H1/H5, ee GET /v1/status top level); null = none (self-hosted, adopted, or an older ee). */
+  hostedAddress: HostedAddress | null
   routes: Array<{ host: string; workload: string; allowPaths?: string[] }>
   /** One per host ee serves (console, calls, every route), observed from Caddy (ee/src/certificates.ts). */
   certificates: EeCertificate[]
@@ -172,6 +176,28 @@ export type EeStatus = {
     workload: string | null
     message: string
   }>
+}
+
+/** The free `<slug>.eigenenterprise.app` a hosted company gets (plan/hosted-address.md H1): mail on mailDomain, the website on siteHost. */
+export type HostedAddress = { mailDomain: string; siteHost: string }
+
+const hostedAddressSchema = z
+  .object({ mailDomain: z.string().regex(HOSTNAME_RULE), siteHost: z.string().regex(HOSTNAME_RULE) })
+  .strict()
+  .nullable()
+
+/**
+ * ee status's top-level `hostedAddress`, strictly: absent (an ee from before
+ * the field) and null are "no hosted address"; anything else that is not
+ * `{ mailDomain, siteHost }` with two host names fails loud.
+ */
+export function parseHostedAddress(raw: unknown): HostedAddress | null {
+  if (raw === undefined) return null
+  const parsed = hostedAddressSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new SubstrateError(502, `ee answered a malformed hostedAddress: ${JSON.stringify(raw)?.slice(0, 200)}`)
+  }
+  return parsed.data
 }
 
 export type EeEvent = {
@@ -457,8 +483,13 @@ export class EeClient {
     return data as T
   }
 
-  status(): Promise<EeStatus> {
-    return this.call('GET', '/v1/status')
+  async status(): Promise<EeStatus> {
+    const data = await this.call<EeStatus | null>('GET', '/v1/status')
+    const settings: unknown = data?.settings
+    if (!data || !settings || typeof settings !== 'object') {
+      throw new SubstrateError(502, 'ee answered a status without settings')
+    }
+    return { ...data, hostedAddress: parseHostedAddress((data as Record<string, unknown>).hostedAddress) }
   }
   addDomain(i: {
     host: string

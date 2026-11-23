@@ -280,6 +280,20 @@ function emailMailDomainsPort(): EmailMailDomains {
       const { emailPlatform } = await import('./email/platform/service')
       return emailPlatform().owlery.mode()
     },
+    // "Use the free address" (plan/hosted-address.md H4); its refusals become the plain sentence Domains answers with.
+    useHosted: async (mailDomain, by) => {
+      const [{ emailPlatform, EmailPlatformError }, { HostTargetError }] = await Promise.all([
+        import('./email/platform/service'),
+        import('$lib/server/domains/targets'),
+      ])
+      try {
+        const out = await emailPlatform().useHostedDomain(mailDomain, by)
+        return { added: out.added, ready: out.domain.sendable, sender: out.sender }
+      } catch (err) {
+        if (err instanceof EmailPlatformError) throw new HostTargetError(err.message, { cause: err })
+        throw err
+      }
+    },
   }
 }
 

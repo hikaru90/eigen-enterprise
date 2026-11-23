@@ -75,4 +75,18 @@ export type EmailMailDomains = {
   list(): Promise<MailDomain[]>
   /** How this server sends: its own Amazon SES, the managed service, or null (email not set up). */
   mode(): Promise<'own' | 'managed' | null>
+  /**
+   * "Use the free address" (plan/hosted-address.md H4): adds the hosted mail domain, and hello@ on it
+   * as the default sender once Amazon has verified it. Idempotent; a refusal throws a plain sentence.
+   */
+  useHosted(mailDomain: string, by: string): Promise<HostedMailUse>
+}
+
+/** What the email platform did with the hosted mail domain. */
+export type HostedMailUse = {
+  added: boolean
+  /** Amazon has verified the domain: mail can go out. */
+  ready: boolean
+  /** hello@<mailDomain> once it is a sender (verified); null while it waits. */
+  sender: { address: string; isDefault: boolean } | null
 }

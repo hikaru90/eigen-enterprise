@@ -455,12 +455,12 @@ const REGISTRANT = {
 }
 const MANAGED_BUY = {
   ...OWNER_NO_MAIL,
-  domainSetup: { managedMail: true, canBuy: true, registrant: REGISTRANT },
+  domainSetup: { managedMail: true, canBuy: true, registrant: REGISTRANT, hostedAddress: null },
   domainPollMs: 20,
 }
 const MANAGED_NO_BUY = {
   ...OWNER_NO_MAIL,
-  domainSetup: { managedMail: true, canBuy: false, registrant: null },
+  domainSetup: { managedMail: true, canBuy: false, registrant: null, hostedAddress: null },
 }
 
 type Call = [string, { method?: string; body?: string } | undefined]
@@ -489,7 +489,9 @@ const connectedDomain = (name: string, verified: boolean) => ({
 })
 
 /** A fake os: domains API + sender route; `states` is what successive reads of /api/domains show for acme.eu. */
-function fakeOs(opts: { states?: string[]; purchase?: { status: number; body: unknown } } = {}) {
+function fakeOs(
+  opts: { states?: string[]; purchase?: { status: number; body: unknown }; hosted?: Response } = {},
+) {
   const states = [...(opts.states ?? [])]
   fetchMock.mockImplementation((url: string, init?: { method?: string; body?: string }) => {
     if (url.startsWith('/api/domains/search')) {
@@ -528,6 +530,20 @@ function fakeOs(opts: { states?: string[]; purchase?: { status: number; body: un
     }
     if (url === '/api/domains/connected/d-1/check') {
       return Promise.resolve(json(200, { domain: connectedDomain('acme.test', true) }))
+    }
+    if (url === '/api/onboarding/hosted-address') {
+      return Promise.resolve(
+        opts.hosted ??
+          json(200, {
+            ok: true,
+            mailDomain: 'acme.eigenenterprise.app',
+            siteHost: 'www.acme.eigenenterprise.app',
+            added: true,
+            mail: 'verifying',
+            sender: null,
+            message: 'acme.eigenenterprise.app is being set up for email.',
+          }),
+      )
     }
     if (url === '/api/onboarding/sender') {
       const { address } = JSON.parse(init!.body!) as { address: string }
@@ -768,7 +784,7 @@ describe('welcome-wizard.svelte — the Domain act, then the Email act', () => {
     fakeOs()
     render(WelcomeWizard, {
       ...OWNER_NO_MAIL,
-      domainSetup: { managedMail: false, canBuy: false, registrant: null },
+      domainSetup: { managedMail: false, canBuy: false, registrant: null, hostedAddress: null },
     })
     await openDomainAct()
     await expect.element(page.getByTestId('onboarding-domain-buy')).not.toBeInTheDocument()
@@ -781,5 +797,53 @@ describe('welcome-wizard.svelte — the Domain act, then the Email act', () => {
     await page.getByTestId('onboarding-back').click()
     await page.getByTestId('onboarding-have-domain').click()
     await expect.element(page.getByLabelText('Secret access key')).toBeInTheDocument()
+  })
+
+  const HOSTED_BOX = {
+    ...MANAGED_BUY,
+    domainSetup: {
+      ...MANAGED_BUY.domainSetup,
+      hostedAddress: { mailDomain: 'acme.eigenenterprise.app', siteHost: 'www.acme.eigenenterprise.app' },
+    },
+  }
+
+  it('hosted box: "Use <slug>.eigenenterprise.app for now" replaces Skip, runs the tool, then hello@ on it', async () => {
+    fakeOs()
+    render(WelcomeWizard, HOSTED_BOX)
+    await openDomainAct()
+    await expect.element(page.getByTestId('onboarding-domain-skip')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('onboarding-domain-buy')).toBeInTheDocument()
+    await expect.element(page.getByTestId('onboarding-have-domain')).toBeInTheDocument()
+    const hosted = page.getByTestId('onboarding-domain-hosted')
+    await expect.element(hosted).toHaveTextContent('Use acme.eigenenterprise.app for now')
+    await hosted.click()
+    await expect.element(page.getByTestId('sender-domain')).toHaveTextContent('@acme.eigenenterprise.app')
+    expect(callsTo('/api/onboarding/hosted-address')).toEqual([
+      ['/api/onboarding/hosted-address', expect.objectContaining({ method: 'POST' })],
+    ])
+    await page.getByRole('button', { name: 'Use this address' }).click()
+    await expect
+      .element(page.getByText('Sign-in codes and the company’s mail go out from hello@acme.eigenenterprise.app.'))
+      .toBeInTheDocument()
+    expect(JSON.parse(callsTo('/api/onboarding/sender')[0][1]!.body!)).toEqual({
+      address: 'hello@acme.eigenenterprise.app',
+    })
+  })
+
+  it('hosted box: a refused free address says why and stays on the Domain act', async () => {
+    fakeOs({ hosted: json(400, { error: 'This server sends with your own Amazon SES.' }) })
+    render(WelcomeWizard, HOSTED_BOX)
+    await openDomainAct()
+    await page.getByTestId('onboarding-domain-hosted').click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent(/your own Amazon SES/)
+    await expect.element(page.getByTestId('onboarding-mail-domain')).toBeInTheDocument()
+  })
+
+  it('without a hosted address Skip stays (and no free-address choice)', async () => {
+    fakeOs()
+    render(WelcomeWizard, MANAGED_BUY)
+    await openDomainAct()
+    await expect.element(page.getByTestId('onboarding-domain-skip')).toBeInTheDocument()
+    await expect.element(page.getByTestId('onboarding-domain-hosted')).not.toBeInTheDocument()
   })
 })

@@ -13,6 +13,7 @@ import { userPreference } from '$lib/server/db/schema'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { errorReport } from '$lib/server/errors/report'
 import { registrantDefaults } from '$lib/server/domains/registrant-defaults'
+import { readHostedAddress } from '$lib/server/ee/hosted-address'
 import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
 import { companyMail } from '$lib/server/mail'
 import { managedMailFromEnv } from '$lib/server/mail/managed-env'
@@ -132,11 +133,13 @@ export const load: PageServerLoad = async (event) => {
     displayName,
     needsMail,
     // The Domain act: buying is offered on managed boxes (EE_DOMAINS_*); the Email act needs no keys with eigenEnterprise Mail.
+    // A company hosted by eigenEnterprise also gets its free address there, in place of Skip (plan/hosted-address.md).
     domainSetup: needsMail
       ? {
           managedMail,
           canBuy: canBuyDomain,
           registrant: canBuyDomain && ownerWelcome ? await registrantDefaults(event.locals.user) : null,
+          hostedAddress: await readHostedAddress(),
         }
       : null,
   }

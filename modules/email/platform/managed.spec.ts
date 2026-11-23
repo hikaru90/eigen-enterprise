@@ -4,7 +4,7 @@ import { FakeSes, FakeSns } from '../owlery/fake-ses'
 import { MANAGED } from '../owlery/managed-fixtures'
 import { OwleryService } from '../owlery/service'
 import { InMemoryOwleryStore, owlerySealKey } from '../owlery/store'
-import { EmailPlatform, EmailPlatformError, MANAGED_DOMAIN_PENDING_MESSAGE } from './service'
+import { EmailPlatform, EmailPlatformError, HOSTED_DOMAIN_CREATOR, MANAGED_DOMAIN_PENDING_MESSAGE } from './service'
 import type { DomainRow, EmailStore } from './store'
 
 /** Just the domain/sender/suppression slice of EmailStore the managed paths touch. */
@@ -33,7 +33,12 @@ function memoryStore() {
     },
     deleteDomain: async (id: string) => void domains.delete(id),
     mailboxesOnDomain: async () => 0,
-    upsertSender: async (v: { address: string; domainId: string | null }) => (senders.push(v), v),
+    upsertSender: async (v: { address: string; domainId: string | null }) => {
+      const at = senders.findIndex((x) => x.address === v.address)
+      if (at >= 0) senders[at] = v
+      else senders.push(v)
+      return v
+    },
     removeSuppression: async (e: string) => (removed.push(e), true),
   }
   return { store: store as unknown as EmailStore, domains, senders, removed }
@@ -146,6 +151,7 @@ describe('EmailPlatform domains in managed mode', () => {
       sns: new FakeSns().factory,
       log: new InMemoryMailLog(),
       managed: () => null,
+      hostedMailDomain: async () => null,
     })
     const platform = new EmailPlatform({ ...(setup().platform as unknown as { deps: object }).deps, owlery } as never)
     await expect(platform.addBoughtDomain('acme.eu')).rejects.toThrow(/eigenEnterprise Mail/)
@@ -196,5 +202,77 @@ describe('EmailPlatform domains in managed mode', () => {
     const ok = await platform.handleSnsMessage({ ...confirm, TopicArn: MANAGED.eventsTopicArn } as never)
     expect(ok).toEqual({ status: 200, body: { ok: true, confirmed: true } })
     expect(fetched).toHaveLength(1)
+  })
+})
+
+describe('EmailPlatform: the hosted address’s mail domain (plan/hosted-address.md H4)', () => {
+  const HOSTED = 'acme.eigenenterprise.app'
+
+  it('adds it as a managed mail domain with receiving (the cloud writes every record), once', async () => {
+    const { platform, domains, ses } = setup()
+    const first = await platform.useHostedDomain(HOSTED, 'u1')
+    expect(first).toMatchObject({ added: true, sender: null, domain: { name: HOSTED, sendable: false } })
+    expect([...domains.values()]).toEqual([
+      expect.objectContaining({ name: HOSTED, receiving: true, createdBy: HOSTED_DOMAIN_CREATOR }),
+    ])
+    expect(await platform.useHostedDomain(HOSTED.toUpperCase(), 'u1')).toMatchObject({ added: false })
+    expect(domains.size).toBe(1)
+    expect(ses.calls.filter((c) => PROVISIONING.includes(c))).toEqual([])
+  })
+
+  it('once Amazon verified it, hello@ becomes a sender and the default sender', async () => {
+    const { platform, owlery, ses, senders } = setup()
+    ses.existingDomain(HOSTED)
+    const d = (await platform.useHostedDomain(HOSTED, 'u1')).domain
+    await platform.refreshDomain(d.id)
+    const used = await platform.useHostedDomain(HOSTED, 'u1')
+    expect(used.sender).toEqual({ address: `hello@${HOSTED}`, isDefault: true })
+    expect(senders).toEqual([expect.objectContaining({ address: `hello@${HOSTED}`, domainId: d.id })])
+    expect((await owlery.settings())!.emailFrom).toBe(`hello@${HOSTED}`)
+  })
+
+  it('still verifying when used: the background check adds hello@ as the default sender when it turns verified', async () => {
+    const { platform, owlery, ses, senders } = setup()
+    const d = (await platform.useHostedDomain(HOSTED, 'u1')).domain
+    expect((await owlery.settings())!.emailFrom).toBe('')
+    ses.existingDomain(HOSTED)
+    await platform.refreshDomain(d.id)
+    expect(senders.map((s) => s.address)).toEqual([`hello@${HOSTED}`])
+    expect((await owlery.settings())!.emailFrom).toBe(`hello@${HOSTED}`)
+    // A later check of a domain that already was verified adds nothing again.
+    await platform.refreshDomain(d.id)
+    expect(senders).toHaveLength(1)
+  })
+
+  it('the background step keeps a default sender the owner chose in the meantime', async () => {
+    const { platform, owlery, ses } = setup()
+    const d = (await platform.useHostedDomain(HOSTED, 'u1')).domain
+    await owlery.setDefaultSender('hi@kindred.test', 'u1')
+    ses.existingDomain(HOSTED)
+    await platform.refreshDomain(d.id)
+    expect((await owlery.settings())!.emailFrom).toBe('hi@kindred.test')
+  })
+
+  it('a verified domain someone else added is not touched by the background step', async () => {
+    const { platform, owlery, ses, senders } = setup()
+    ses.existingDomain('kindred.test')
+    const d = await platform.addDomain('kindred.test', 'u1')
+    await platform.refreshDomain(d.id)
+    expect(senders).toEqual([])
+    expect((await owlery.settings())!.emailFrom).toBe('')
+  })
+
+  it('outside managed mode it is refused in plain words', async () => {
+    const owlery = new OwleryService({
+      store: new InMemoryOwleryStore(),
+      key: () => owlerySealKey('k'),
+      ses: new FakeSes().factory,
+      sns: new FakeSns().factory,
+      log: new InMemoryMailLog(),
+      managed: () => null,
+      hostedMailDomain: async () => null,
+    })
+    const platform = new EmailPlatform({ ...(setup().platform as unknown as { deps: object }).deps, owlery } as never)
+    await expect(platform.useHostedDomain(HOSTED, 'u1')).rejects.toThrow(/eigenEnterprise Mail/)
   })
 })

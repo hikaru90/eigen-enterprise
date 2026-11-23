@@ -1,3 +1,4 @@
+import type { HostedAddressUse } from '$lib/domains/list'
 import type { DomainsList, HostView } from '../../../view'
 import { fail } from '@sveltejs/kit'
 import { decodeShows } from '$lib/domains/host-status'
@@ -209,6 +210,25 @@ export const actions = {
         toFix === 0
           ? `Checked ${domain} again: every record is in place.`
           : `Checked ${domain} again: ${toFix} ${toFix === 1 ? 'record' : 'records'} still to add or fix.`,
+      reconcileError: null,
+    }
+  },
+  /** The free address card's "Use it": domains.use_hosted_address (mail domain, then hello@ as the default sender). */
+  useHosted: async ({ locals }) => {
+    const { user } = await requireCapability(locals, 'company.manage', REASON)
+    const r = await run<HostedAddressUse>(
+      user,
+      'useHosted',
+      'domains.use_hosted_address',
+      {},
+      'Using the free address for email (Settings › Domains)',
+    )
+    if (!r.ok) return r.failure
+    return {
+      action: 'useHosted',
+      ok: true as const,
+      host: r.out.mailDomain,
+      message: r.out.message,
       reconcileError: null,
     }
   },

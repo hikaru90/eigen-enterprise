@@ -2016,6 +2016,10 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "domains.use_hosted_address": {
+    input: Record<string, never>
+    output: unknown
+  }
   "drive.app_run": {
     input: {
       "folder_id": string
@@ -6687,6 +6691,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "domains.remove",
   "domains.retry_certificate",
   "domains.set_target",
+  "domains.use_hosted_address",
   "drive.app_run",
   "drive.app_status",
   "drive.app_stop",

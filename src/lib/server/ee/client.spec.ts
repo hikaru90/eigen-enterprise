@@ -15,6 +15,8 @@ const view = (over: Partial<PreviewView> = {}): PreviewView => ({
   ...over,
 })
 
+const SETTINGS = { consoleHost: 'acme.eigenenterprise.app', publicHost: null, acmeEmail: null, callsHost: null }
+
 function recording(answer: (method: string, path: string, body: unknown) => { status: number; data: unknown }) {
   const calls: Array<{ method: string; path: string; body: unknown }> = []
   const transport: EeTransport = async (method, path, body) => {
@@ -108,12 +110,44 @@ describe('ee client: domain claims on a managed box (plan/domains-one-claim.md D
       { host: 'eigenenterprise.app', verified: false, txtName: '_ee-verify.eigenenterprise.app', txtValue: 'company-token' },
       { host: 'www.eigenenterprise.app', verified: true, txtName: '_ee-verify.www.eigenenterprise.app', txtValue: 'company-token' },
     ]
-    const { client } = recording(() => ({ status: 200, data: { certificates: [], claims } }))
+    const { client } = recording(() => ({ status: 200, data: { settings: SETTINGS, certificates: [], claims } }))
     expect((await client.status()).claims).toEqual(claims)
   })
 
   it('status: claims is null on a box that is not managed (or has received nothing yet)', async () => {
-    const { client } = recording(() => ({ status: 200, data: { certificates: [], claims: null } }))
+    const { client } = recording(() => ({ status: 200, data: { settings: SETTINGS, certificates: [], claims: null } }))
     expect((await client.status()).claims).toBeNull()
+  })
+})
+
+describe('ee client: the hosted address (plan/hosted-address.md H5)', () => {
+  const status = (top: Record<string, unknown>) =>
+    recording(() => ({ status: 200, data: { settings: SETTINGS, certificates: [], claims: null, ...top } })).client.status()
+  const hosted = { mailDomain: 'acme.eigenenterprise.app', siteHost: 'www.acme.eigenenterprise.app' }
+
+  it('carries the top-level hostedAddress as ee sends it (ee/src/daemon.ts GET /v1/status)', async () => {
+    expect((await status({ hostedAddress: hosted })).hostedAddress).toEqual(hosted)
+  })
+
+  it('null on a box without one, and on an older ee that does not send the field', async () => {
+    expect((await status({ hostedAddress: null })).hostedAddress).toBeNull()
+    expect((await status({})).hostedAddress).toBeNull()
+  })
+
+  it('a malformed hostedAddress fails loud (never guessed or dropped)', async () => {
+    for (const bad of [
+      'acme.eigenenterprise.app',
+      { mailDomain: 'acme.eigenenterprise.app' },
+      { ...hosted, extra: 1 },
+      { mailDomain: 'https://acme.eigenenterprise.app', siteHost: hosted.siteHost },
+      { mailDomain: hosted.mailDomain, siteHost: '' },
+    ]) {
+      await expect(status({ hostedAddress: bad })).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/hostedAddress/) })
+    }
+  })
+
+  it('a status without settings fails loud', async () => {
+    const { client } = recording(() => ({ status: 200, data: { certificates: [] } }))
+    await expect(client.status()).rejects.toMatchObject({ status: 502 })
   })
 })

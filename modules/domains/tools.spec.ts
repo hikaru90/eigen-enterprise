@@ -5,7 +5,7 @@ import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, SubstrateUnavailableError, type EeStatus } from '$lib/server/ee/client'
 import { cachedResolver, type DnsResolver } from './dns'
-import { createDomainsTools, type DomainsEe } from './tools'
+import { createDomainsTools, type DomainsEe, type HostedMailUse } from './tools'
 
 const human: ToolContext = {
   principal: { id: 'owner-1', kind: 'human', roles: ['admin'] },
@@ -33,6 +33,7 @@ class Ee implements DomainsEe {
       callsHost: 'rtc.one.eigenenterprise.app',
       rtcNodeIp: BOX,
     } as EeStatus['settings'],
+    hostedAddress: null,
     routes: [
       { host: 'one.eigenenterprise.app', workload: 'os' },
       { host: 'rtc.one.eigenenterprise.app', workload: 'livekit' },
@@ -163,8 +164,10 @@ function tools(
     mail?: MailDomain[] | (() => Promise<MailDomain[]>)
     bought?: BoughtDomain[] | (() => Promise<BoughtDomain[]>)
     dns?: Record<string, string[]>
+    hostedMail?: (mailDomain: string, by: string) => Promise<HostedMailUse>
   } = {},
 ) {
+  const used: Array<{ mailDomain: string; by: string }> = []
   const ee = o.ee ?? new Ee()
   const dns = fakeDns(
     o.dns ?? {
@@ -187,9 +190,15 @@ function tools(
               boughtDomain('kindred.digital'),
             ],
     resolver,
+    hostedMail:
+      o.hostedMail ??
+      (async (mailDomain, who) => {
+        used.push({ mailDomain, by: who })
+        return { added: true, ready: false, sender: null }
+      }),
   })
   const by = new Map(list.map((d) => [d.name, d] as [string, ToolDescriptor]))
-  return { ee, dns, by, tick: (ms: number) => (t += ms) }
+  return { ee, dns, by, used, tick: (ms: number) => (t += ms) }
 }
 
 describe('domains.list: domain → hostnames → what each shows → records → certificate', () => {
@@ -423,5 +432,146 @@ describe('changes are a human’s own act (D11)', () => {
     expect(ee.calls).toEqual([
       { verb: 'retryCertificate', input: { host: 'eigenenterprise.app', author: 'human:owner-1' } },
     ])
+  })
+})
+
+/** A company hosted on our cloud: console at acme.eigenenterprise.app, its free address declared by ee. */
+function hostedEe(publicHost: string | null = 'www.acme.eigenenterprise.app'): Ee {
+  const ee = new Ee()
+  ee.status_ = {
+    ...ee.status_,
+    settings: {
+      consoleHost: 'acme.eigenenterprise.app',
+      publicHost,
+      acmeEmail: null,
+      callsHost: 'rtc.acme.eigenenterprise.app',
+      rtcNodeIp: BOX,
+    } as EeStatus['settings'],
+    hostedAddress: { mailDomain: 'acme.eigenenterprise.app', siteHost: 'www.acme.eigenenterprise.app' },
+    routes: [
+      { host: 'acme.eigenenterprise.app', workload: 'os' },
+      { host: 'rtc.acme.eigenenterprise.app', workload: 'livekit' },
+      ...(publicHost ? [{ host: publicHost, workload: 'os' }] : []),
+    ],
+    certificates: [],
+    claims: null,
+  }
+  return ee
+}
+
+const hostedMailDomain = (sendable: boolean): MailDomain => ({
+  name: 'acme.eigenenterprise.app',
+  sendable,
+  receiving: true,
+  records: [],
+})
+
+describe('the free hosted address (plan/hosted-address.md §1)', () => {
+  it('domains.list groups the hosted names as their own domain, not under eigenenterprise.app', async () => {
+    const { by } = tools({ ee: hostedEe(), mail: [], bought: [] })
+    const out = (await by.get('domains.list')!.handler(agent, {})) as DomainsList
+    expect(out.domains.map((d) => [d.name, d.source, d.hosts.map((h) => h.host)])).toEqual([
+      [
+        'acme.eigenenterprise.app',
+        'hosted',
+        ['acme.eigenenterprise.app', 'rtc.acme.eigenenterprise.app', 'www.acme.eigenenterprise.app'],
+      ],
+    ])
+  })
+
+  it('domains.list shows the free address and its state: mail unused, website live', async () => {
+    const { by } = tools({ ee: hostedEe(), mail: [], bought: [] })
+    const out = (await by.get('domains.list')!.handler(agent, {})) as DomainsList
+    expect(out.hosted).toEqual({
+      mailDomain: 'acme.eigenenterprise.app',
+      siteHost: 'www.acme.eigenenterprise.app',
+      mail: 'unused',
+      site: 'live',
+    })
+  })
+
+  it.each([
+    [hostedMailDomain(false), 'verifying'],
+    [hostedMailDomain(true), 'ready'],
+  ] as const)('mail on the free address: %o is %s', async (m, state) => {
+    const { by } = tools({ ee: hostedEe(), mail: [m], bought: [] })
+    const out = (await by.get('domains.list')!.handler(agent, {})) as DomainsList
+    expect(out.hosted?.mail).toBe(state)
+  })
+
+  it('website: waiting until ee applies it; an own domain the owner connected wins', async () => {
+    const waiting = (await tools({ ee: hostedEe(null), mail: [], bought: [] })
+      .by.get('domains.list')!
+      .handler(agent, {})) as DomainsList
+    expect(waiting.hosted?.site).toBe('waiting')
+    const own = (await tools({ ee: hostedEe('www.acme.test'), mail: [], bought: [] })
+      .by.get('domains.list')!
+      .handler(agent, {})) as DomainsList
+    expect(own.hosted?.site).toBe('own_domain')
+  })
+
+  it('no hosted address (self-hosted, or not under ee): hosted is null', async () => {
+    expect(((await tools().by.get('domains.list')!.handler(agent, {})) as DomainsList).hosted).toBeNull()
+    const ee = new Ee()
+    ee.unavailable = true
+    expect(
+      ((await tools({ ee }).by.get('domains.list')!.handler(agent, {})) as DomainsList).hosted,
+    ).toBeNull()
+  })
+
+  it('domains.use_hosted_address adds the declared mail domain for the caller, and says what happens next', async () => {
+    const { by, used } = tools({ ee: hostedEe(), mail: [], bought: [] })
+    const tool = by.get('domains.use_hosted_address')!
+    const out = await tool.handler(human, {})
+    expect(used).toEqual([{ mailDomain: 'acme.eigenenterprise.app', by: 'owner-1' }])
+    expect(out).toEqual({
+      mailDomain: 'acme.eigenenterprise.app',
+      siteHost: 'www.acme.eigenenterprise.app',
+      added: true,
+      mail: 'verifying',
+      sender: null,
+      message:
+        'acme.eigenenterprise.app is being set up for email. hello@acme.eigenenterprise.app becomes the default sender as soon as it is verified, usually within a few minutes.',
+    })
+    expect(tool.activity!({}, out)).toBe('Used the free address acme.eigenenterprise.app for email')
+    expect(tool.permission).toEqual({ roles: ['admin'] })
+  })
+
+  it('verified already: the answer names the default sender', async () => {
+    const { by } = tools({
+      ee: hostedEe(),
+      hostedMail: async () => ({
+        added: false,
+        ready: true,
+        sender: { address: 'hello@acme.eigenenterprise.app', isDefault: true },
+      }),
+    })
+    expect(await by.get('domains.use_hosted_address')!.handler(human, {})).toMatchObject({
+      mail: 'ready',
+      sender: 'hello@acme.eigenenterprise.app',
+      message:
+        'Email now goes out from hello@acme.eigenenterprise.app, the default sender (sign-in codes too).',
+    })
+  })
+
+  it('refused without a hosted address, before anything is added', async () => {
+    const { by, used } = tools()
+    await expect(by.get('domains.use_hosted_address')!.handler(human, {})).rejects.toMatchObject({
+      code: 'not_configured',
+      message: expect.stringMatching(/no free eigenenterprise\.app address.*Buy a domain or connect one/s),
+    })
+    const ee = new Ee()
+    ee.unavailable = true
+    await expect(
+      tools({ ee }).by.get('domains.use_hosted_address')!.handler(human, {}),
+    ).rejects.toMatchObject({ code: 'not_configured' })
+    expect(used).toEqual([])
+  })
+
+  it('takes no input: the address is always the one ee declares', () => {
+    const { by } = tools()
+    expect(
+      by.get('domains.use_hosted_address')!.inputSchema.safeParse({ mailDomain: 'other.eigenenterprise.app' }).success,
+    ).toBe(false)
   })
 })
