@@ -119,6 +119,28 @@ describe.skipIf(!url)('repos store (Postgres)', () => {
     expect(await store.sourceFiles(s.id)).toEqual([])
   })
 
+  it('branch trees (migration 0169): the same path per branch, apart from the default tree; dropping branches keeps the default rows', async () => {
+    const t = await token()
+    const s = await store.enableSource({ tokenId: t.id, repoId: repoId(), fullName: 'pg/branches', defaultBranch: 'main', dueAt: past })
+    const row = (sha: string) => ({ path: 'README.md', sha: sha.padEnd(40, '0'), size: 1 })
+    await store.upsertSourceFiles(s.id, [row('a')])
+    await store.upsertSourceFiles(s.id, [row('b')], 'feature/cart')
+    await store.upsertSourceFiles(s.id, [row('c')], 'fix')
+    expect(await store.sourceFiles(s.id)).toEqual([row('a')])
+    expect(await store.sourceFiles(s.id, 'feature/cart')).toEqual([row('b')])
+    await store.deleteSourceFiles(s.id, ['README.md'], 'fix')
+    expect(await store.sourceFiles(s.id, 'fix')).toEqual([])
+    expect(await store.sourceFiles(s.id)).toEqual([row('a')])
+    await store.upsertSourceFiles(s.id, [row('c')], 'fix')
+    await store.deleteBranchTrees(s.id, ['fix'])
+    expect(await store.sourceFiles(s.id, 'feature/cart')).toEqual([])
+    expect(await store.sourceFiles(s.id, 'fix')).toEqual([row('c')])
+    await store.deleteBranchTrees(s.id, [])
+    expect(await store.sourceFiles(s.id, 'fix')).toEqual([])
+    expect(await store.sourceFiles(s.id)).toEqual([row('a')])
+    await store.deleteToken(t.id)
+  })
+
   it('the summary columns (migration 0135) round-trip, and re-enabling clears them', async () => {
     const t = await token()
     const id = repoId()

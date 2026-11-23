@@ -74,12 +74,18 @@ export type ReposStore = {
   updateSource(id: string, patch: SourcePatch): Promise<void>
   updateSourcesOfToken(tokenId: string, patch: SourcePatch): Promise<void>
 
-  /** The copied file rows of a repo (repo_source_files): path → git blob sha and size. */
-  sourceFiles(sourceId: string): Promise<FileSnap[]>
-  /** Upserts file rows (batched); the caller passes only rows that changed. */
-  upsertSourceFiles(sourceId: string, rows: FileSnap[]): Promise<void>
-  /** Deletes file rows of paths the tree no longer has (batched). */
-  deleteSourceFiles(sourceId: string, paths: string[]): Promise<void>
+  /**
+   * The copied file rows of one of a repo's trees (repo_source_files): path →
+   * git blob sha and size. `branch` names a mirrored branch's tree; omitted,
+   * the default branch's tree (stored as DEFAULT_TREE).
+   */
+  sourceFiles(sourceId: string, branch?: string): Promise<FileSnap[]>
+  /** Upserts file rows of one tree (batched); the caller passes only rows that changed. */
+  upsertSourceFiles(sourceId: string, rows: FileSnap[], branch?: string): Promise<void>
+  /** Deletes file rows of paths one tree no longer has (batched). */
+  deleteSourceFiles(sourceId: string, paths: string[], branch?: string): Promise<void>
+  /** Deletes the rows of every mirrored branch tree not in `keep` (the default tree's rows always stay). */
+  deleteBranchTrees(sourceId: string, keep: string[]): Promise<void>
   /** Sets which files a repo copies; the caller makes the repo due. */
   setCopyMode(sourceId: string, mode: CopyMode): Promise<void>
 
@@ -107,6 +113,9 @@ export const FRESH_STATE = {
   summaryErrorAt: null,
 } satisfies SourcePatch
 
+/** The `branch` value of the default branch's rows: its tree is keyed by role, not name, so a rename moves nothing. */
+export const DEFAULT_TREE = ''
+
 const clone = <T>(v: T): T => structuredClone(v)
 
 /** In-memory store for tests. Claims are synchronous, so two tickers never share a row. */
@@ -114,7 +123,8 @@ export class InMemoryReposStore implements ReposStore {
   readonly tokenRows = new Map<string, TokenRow>()
   readonly sourceRows = new Map<string, SourceRow>()
   /** sourceId → path → {sha, size}: the repo_source_files rows. */
-  readonly fileRows = new Map<string, Map<string, FileSnap>>()
+  /** sourceId → tree (DEFAULT_TREE or a branch name) → path → row. */
+  readonly fileRows = new Map<string, Map<string, Map<string, FileSnap>>>()
   private seq = 0
 
   async insertToken(row: TokenRow) {
@@ -183,20 +193,30 @@ export class InMemoryReposStore implements ReposStore {
     for (const [id, s] of this.sourceRows) if (s.tokenId === tokenId) this.sourceRows.set(id, { ...s, ...clone(patch) })
   }
 
-  async sourceFiles(sourceId: string) {
-    const rows = this.fileRows.get(sourceId)
+  private tree(sourceId: string, branch: string): Map<string, FileSnap> | undefined {
+    return this.fileRows.get(sourceId)?.get(branch)
+  }
+  async sourceFiles(sourceId: string, branch = DEFAULT_TREE) {
+    const rows = this.tree(sourceId, branch)
     return rows ? [...rows.values()].sort((a, b) => a.path.localeCompare(b.path)).map(clone) : []
   }
-  async upsertSourceFiles(sourceId: string, rows: FileSnap[]) {
+  async upsertSourceFiles(sourceId: string, rows: FileSnap[], branch = DEFAULT_TREE) {
     if (!this.sourceRows.has(sourceId)) throw new Error(`repo_sources ${sourceId} not found`)
-    const files = this.fileRows.get(sourceId) ?? new Map<string, FileSnap>()
+    const trees = this.fileRows.get(sourceId) ?? new Map<string, Map<string, FileSnap>>()
+    const files = trees.get(branch) ?? new Map<string, FileSnap>()
     for (const r of rows) files.set(r.path, clone(r))
-    this.fileRows.set(sourceId, files)
+    trees.set(branch, files)
+    this.fileRows.set(sourceId, trees)
   }
-  async deleteSourceFiles(sourceId: string, paths: string[]) {
-    const files = this.fileRows.get(sourceId)
+  async deleteSourceFiles(sourceId: string, paths: string[], branch = DEFAULT_TREE) {
+    const files = this.tree(sourceId, branch)
     if (!files) return
     for (const p of paths) files.delete(p)
+  }
+  async deleteBranchTrees(sourceId: string, keep: string[]) {
+    const trees = this.fileRows.get(sourceId)
+    if (!trees) return
+    for (const b of [...trees.keys()]) if (b !== DEFAULT_TREE && !keep.includes(b)) trees.delete(b)
   }
   async setCopyMode(sourceId: string, mode: CopyMode) {
     await this.updateSource(sourceId, { copyMode: mode })

@@ -32874,7 +32874,7 @@
         "additionalProperties": false,
         "properties": {
           "mode": {
-            "description": "'all' copies every file of the default branch; 'docs' only the Markdown files",
+            "description": "'all' copies every file of the default branch and of each branch folder; 'docs' only the Markdown files",
             "enum": [
               "all",
               "docs"

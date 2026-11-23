@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — GitHub in Drive: a folder per branch, ported onto main (branch `repo-branches` 14c76d88)
+
+- Ported the 2026-11-23 work (plan/github-drive-branches.md): every non-default branch with a commit in the last 90 days, at most 10, gets a read-only Drive folder next to `main/`, previewable with Drive's Run / `drive.app_run`; `repos.list` returns `branchFolders`; `Branches.md` gains a Folder column.
+- **Migration renumbered 0169 → 0242** (`repo_source_files.branch`, `''` = default tree, in the primary key; existing rows stay the default tree, nothing refetched).
+- Not released, not installed.
+
 ## 2026-12-04 — Release v0.5.63 (round 7; tag on `8aa437ef`)
 
 - Push gate: three integration fixes — core-API contract lock, host-surface lock, dictation on the new DM questions field (dictation-coverage spec).

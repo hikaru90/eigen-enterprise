@@ -52,7 +52,10 @@ export type FakeRepoData = {
   commits: Record<string, TokenCommit[]>
   compare?: Record<string, TokenCompare>
   pulls: TokenPull[]
+  /** The default head's tree, and every commit's that `trees` does not name. */
   tree?: { truncated: boolean; entries: FakeTreeEntry[] }
+  /** Trees of other commits (a branch head with files of its own), by commit sha. */
+  trees?: Record<string, { truncated: boolean; entries: FakeTreeEntry[] }>
   /** Blob sha → bytes. Tarballs and blob fetches read from here. */
   blobs?: Record<string, Uint8Array>
   /**
@@ -65,6 +68,9 @@ export type FakeRepoData = {
 }
 
 const enc = new TextEncoder()
+
+/** The tree a commit has in the fixture. */
+const treeAt = (d: FakeRepoData, sha: string) => d.trees?.[sha] ?? d.tree
 const etagOf = (v: unknown) => `"${createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 12)}"`
 
 /** A fixture file: its entry carries the real git blob sha of its bytes, so the sync's integrity check passes. */
@@ -148,7 +154,7 @@ export class FakeGitHub {
       // bytes is served as zeros of its size). .gitattributes effects apply.
       const top = `${d.repo.owner}-${d.repo.name}-${commitSha}`
       const excluded = (p: string) => (d.archive?.exclude ?? []).some((x) => p === x || p.startsWith(`${x}/`))
-      const files = (d.tree?.entries ?? [])
+      const files = (treeAt(d, commitSha)?.entries ?? [])
         .filter((e) => e.mode !== '160000' && e.mode !== '120000' && e.size !== null && !excluded(e.path))
         .map((e) => ({ path: `${top}/${e.path}`, bytes: d.archive?.replace?.[e.path] ?? d.blobs?.[e.sha] ?? new Uint8Array(e.size!) }))
       const path = join(tmpdir(), `fake-tarball-${randomUUID()}.tar.gz`)
@@ -167,7 +173,7 @@ export class FakeGitHub {
         call('pulls', fullName, () => conditional(data(fullName).pulls.filter((p) => p.updatedAt >= updatedSince), etag)),
       openPulls: (fullName, etag) =>
         call('openPulls', fullName, () => conditional(data(fullName).pulls.filter((p) => p.state === 'open'), etag)),
-      tree: (fullName) => call('tree', fullName, () => structuredClone(data(fullName).tree ?? { entries: [], truncated: false })),
+      tree: (fullName, sha) => call('tree', fullName, () => structuredClone(treeAt(data(fullName), sha) ?? { entries: [], truncated: false })),
       // The repos sync reads bytes only (blobBytes); a text read is a bug there.
       blobText: () => Promise.reject(new Error('the repos sync never reads blobs as text: use blobBytes')),
       blobBytes: (fullName, sha) =>
@@ -500,6 +506,8 @@ export function sampleRepo(): FakeRepoData {
   // A submodule gitlink (no size) and one file over the 20 MB per-file limit (never fetched).
   entries.push({ path: 'vendor/lib', sha: '5ub5h45h'.padEnd(40, 'f'), size: null, mode: '160000' })
   entries.push({ path: 'media/iso.bin', sha: 'f'.padEnd(40, '0'), size: 21 * 1024 * 1024, mode: '100644' })
+  // feature/cart's head: a small tree of its own (its README is main's, byte for byte).
+  const cart = [files[0]!, fakeFile('src/cart.ts', 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0)\n')]
   return {
     repo: {
       id: 4242,
@@ -537,6 +545,7 @@ export function sampleRepo(): FakeRepoData {
       }),
     ],
     tree: { truncated: false, entries },
-    blobs: Object.fromEntries(files.map((f) => [f.entry.sha, f.bytes])),
+    trees: { ['b2'.padEnd(40, '0')]: { truncated: false, entries: cart.map((f) => f.entry) } },
+    blobs: Object.fromEntries([...files, ...cart].map((f) => [f.entry.sha, f.bytes])),
   }
 }

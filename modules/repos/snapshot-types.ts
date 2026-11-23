@@ -122,6 +122,12 @@ export type RepoSnapshot = {
   branches: BranchSnap[]
   pulls: PullSnap[]
   tree: TreeSnap
+  /**
+   * The mirrored branches' trees (plan/github-drive-branches.md), by branch
+   * name. Absent in snapshots stored before branch folders: read through
+   * `branchTreesOf`.
+   */
+  branchTrees?: Record<string, TreeSnap>
 }
 
 /**
@@ -129,7 +135,7 @@ export type RepoSnapshot = {
  * after the file fetch (a Git LFS pointer is only recognisable from its
  * bytes). `tree` is null when there is nothing to do for it.
  */
-export type PendingSnapshot = Omit<RepoSnapshot, 'tree'> & { tree: TreeSnap | null }
+export type PendingSnapshot = Omit<RepoSnapshot, 'tree' | 'branchTrees'> & { tree: TreeSnap | null }
 
 /**
  * What the sync has to do for the tree after a snapshot: which files the pick

@@ -1,8 +1,8 @@
 import type { CopyMode, FileSnap, RepoSnapshot, RepoSummary } from './snapshot-types'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
 import { repoSourceFiles, repoSources, repoSourceTokens } from '$lib/server/db/repos.schema'
-import { FRESH_STATE, type NewSource, type ReposStore, type SourcePatch, type SourceRow, type TokenPatch, type TokenRow } from './store'
+import { DEFAULT_TREE, FRESH_STATE, type NewSource, type ReposStore, type SourcePatch, type SourceRow, type TokenPatch, type TokenRow } from './store'
 
 /** The repos tables carry no RLS (company-level data): the request-scoped handle when there is one, the pooled app handle otherwise. */
 export async function reposDb(): Promise<AppDatabase> {
@@ -83,32 +83,45 @@ export class DbReposStore implements ReposStore {
     await (await this.db()).update(repoSources).set(patch).where(eq(repoSources.tokenId, tokenId))
   }
 
-  async sourceFiles(sourceId: string) {
+  async sourceFiles(sourceId: string, branch = DEFAULT_TREE) {
     const rows = await (await this.db())
       .select({ path: repoSourceFiles.path, sha: repoSourceFiles.sha, size: repoSourceFiles.size })
       .from(repoSourceFiles)
-      .where(eq(repoSourceFiles.sourceId, sourceId))
+      .where(and(eq(repoSourceFiles.sourceId, sourceId), eq(repoSourceFiles.branch, branch)))
       .orderBy(asc(repoSourceFiles.path))
     return rows as FileSnap[]
   }
-  async upsertSourceFiles(sourceId: string, rows: FileSnap[]) {
+  async upsertSourceFiles(sourceId: string, rows: FileSnap[], branch = DEFAULT_TREE) {
     const db = await this.db()
     for (let i = 0; i < rows.length; i += FILE_BATCH) {
-      const chunk = rows.slice(i, i + FILE_BATCH).map((r) => ({ sourceId, ...r }))
+      const chunk = rows.slice(i, i + FILE_BATCH).map((r) => ({ sourceId, branch, ...r }))
       if (chunk.length === 0) continue
       await db
         .insert(repoSourceFiles)
         .values(chunk)
-        .onConflictDoUpdate({ target: [repoSourceFiles.sourceId, repoSourceFiles.path], set: { sha: sql`excluded.sha`, size: sql`excluded.size` } })
+        .onConflictDoUpdate({ target: [repoSourceFiles.sourceId, repoSourceFiles.branch, repoSourceFiles.path], set: { sha: sql`excluded.sha`, size: sql`excluded.size` } })
     }
   }
-  async deleteSourceFiles(sourceId: string, paths: string[]) {
+  async deleteSourceFiles(sourceId: string, paths: string[], branch = DEFAULT_TREE) {
     const db = await this.db()
     for (let i = 0; i < paths.length; i += FILE_BATCH) {
       const chunk = paths.slice(i, i + FILE_BATCH)
       if (chunk.length === 0) continue
-      await db.delete(repoSourceFiles).where(and(eq(repoSourceFiles.sourceId, sourceId), inArray(repoSourceFiles.path, chunk)))
+      await db
+        .delete(repoSourceFiles)
+        .where(and(eq(repoSourceFiles.sourceId, sourceId), eq(repoSourceFiles.branch, branch), inArray(repoSourceFiles.path, chunk)))
     }
+  }
+  async deleteBranchTrees(sourceId: string, keep: string[]) {
+    await (await this.db())
+      .delete(repoSourceFiles)
+      .where(
+        and(
+          eq(repoSourceFiles.sourceId, sourceId),
+          ne(repoSourceFiles.branch, DEFAULT_TREE),
+          keep.length > 0 ? notInArray(repoSourceFiles.branch, keep) : undefined,
+        ),
+      )
   }
   async setCopyMode(sourceId: string, mode: CopyMode) {
     await this.updateSource(sourceId, { copyMode: mode })
