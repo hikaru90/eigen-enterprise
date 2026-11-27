@@ -2,10 +2,17 @@ import type { PlatformAiProviderName } from './platform-ai'
 
 /**
  * Provider id as stored per-user (llm_provider_config.provider). Known ids today:
- * 'eurouter', 'openrouter', 'github_copilot', plus any models.dev catalog id —
+ * {@link BYOK_ENDPOINT_PROVIDER}, 'github_copilot', plus any models.dev catalog id —
  * the column is free-form text, so new providers never need migrations.
  */
 export type LlmProviderKind = string
+
+/**
+ * Bring your own key (Settings → AI → Advanced): one OpenAI-compatible endpoint + key. Which
+ * service sits behind the URL (OpenRouter, EUrouter, Bedrock, a gateway of your own) is never
+ * inferred from it; it routes by the model pool's ids for every slot, like eigenInference.
+ */
+export const BYOK_ENDPOINT_PROVIDER = 'endpoint' as const
 
 export type ResolvedLlmConfig = {
   provider: LlmProviderKind
@@ -18,8 +25,6 @@ export type ResolvedLlmConfig = {
   eigenInferenceUsageTag?: string
   baseUrl: string
   apiKey: string
-  ruleChat: string | null
-  ruleEmbedding: string | null
   modelChat: string | null
   modelEmbedding: string | null
 }

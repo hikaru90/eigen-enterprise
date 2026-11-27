@@ -31,7 +31,7 @@ export function isParseDateRangeGatewayFailure(message: string): boolean {
 
 /**
  * Free-text NL → absolute timeline range via the same `llmChatCompletion` path
- * used by capture, enrichment, MCP, and chat (EUrouter/OpenRouter from user LLM config).
+ * used by capture, enrichment, MCP, and chat (the company's AI: eigenInference or its endpoint).
  * Dial presets must not call this — use `computePresetAbsoluteRange` instead.
  */
 export async function parseDateRangePhrase(input: {

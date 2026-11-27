@@ -5,15 +5,13 @@ export type ProviderInput = {
   provider: string
   baseUrl: string
   apiKey: string
-  ruleChat: string | null
-  ruleEmbedding: string | null
   modelChat: string | null
   modelEmbedding: string | null
 }
 
 /**
  * Guided-onboarding credential shape. Strictness comes from the catalog entry:
- * EUrouter needs both routing rules; embedding-capable providers need an embedding
+ * embedding-capable providers need an embedding
  * model (memory depends on embeddings); providers without embeddings (Copilot) don't.
  * GitHub Copilot never goes through this path — it uses the sign-in flow endpoints.
  */
@@ -27,8 +25,6 @@ export async function parseProviderInput(
   const provider = typeof raw.provider === 'string' ? raw.provider.trim().toLowerCase() : ''
   const baseUrl = typeof raw.baseUrl === 'string' ? raw.baseUrl.trim() : ''
   const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : ''
-  const ruleChat = typeof raw.ruleChat === 'string' ? raw.ruleChat.trim() : ''
-  const ruleEmbedding = typeof raw.ruleEmbedding === 'string' ? raw.ruleEmbedding.trim() : ''
   const modelChat = typeof raw.modelChat === 'string' ? raw.modelChat.trim() : ''
   const modelEmbedding = typeof raw.modelEmbedding === 'string' ? raw.modelEmbedding.trim() : ''
 
@@ -46,23 +42,6 @@ export async function parseProviderInput(
   }
   if (!apiKey) {
     return { error: 'API key is required.' }
-  }
-
-  if (provider === 'eurouter') {
-    if (!ruleChat || !ruleEmbedding) {
-      return { error: 'EUrouter needs a chat and an embedding routing rule ID.' }
-    }
-    return {
-      config: {
-        provider,
-        baseUrl: baseUrl.replace(/\/$/, ''),
-        apiKey,
-        ruleChat,
-        ruleEmbedding,
-        modelChat: modelChat || null,
-        modelEmbedding: modelEmbedding || null,
-      },
-    }
   }
 
   let supportsEmbeddings = true
@@ -86,8 +65,6 @@ export async function parseProviderInput(
       provider,
       baseUrl: baseUrl.replace(/\/$/, ''),
       apiKey,
-      ruleChat: ruleChat || null,
-      ruleEmbedding: ruleEmbedding || null,
       modelChat,
       modelEmbedding: modelEmbedding || null,
     },

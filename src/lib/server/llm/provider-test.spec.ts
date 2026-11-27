@@ -19,23 +19,11 @@ function response(ok: boolean, status: number, body: unknown): Response {
   } as unknown as Response
 }
 
-const openrouterConfig: ResolvedLlmConfig = {
-  provider: 'openrouter',
-  baseUrl: 'https://openrouter.example/api/v1',
+const groqConfig: ResolvedLlmConfig = {
+  provider: 'groq',
+  baseUrl: 'https://groq.example/api/v1',
   apiKey: 'key-1',
-  ruleChat: null,
-  ruleEmbedding: null,
   modelChat: 'openai/gpt-4o-mini',
-  modelEmbedding: null,
-}
-
-const eurouterConfig: ResolvedLlmConfig = {
-  provider: 'eurouter',
-  baseUrl: 'https://gw.example.test/v1',
-  apiKey: 'key-2',
-  ruleChat: 'rule-chat-1',
-  ruleEmbedding: 'rule-embed-1',
-  modelChat: null,
   modelEmbedding: null,
 }
 
@@ -54,7 +42,7 @@ describe('testLlmProviderConnection', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    const result = await testLlmProviderConnection('u1', openrouterConfig)
+    const result = await testLlmProviderConnection('u1', groqConfig)
 
     expect(result).toMatchObject({ ok: true, model: 'openai/gpt-4o-mini' })
     expect((result as { latencyMs: number }).latencyMs).toBeGreaterThanOrEqual(0)
@@ -68,55 +56,26 @@ describe('testLlmProviderConnection', () => {
     expect(body.max_tokens).toBe(1)
     expect(body.messages).toEqual([{ role: 'user', content: 'ping' }])
     expect(String(fetchMock.mock.calls[0]![0])).toBe(
-      'https://openrouter.example/api/v1/chat/completions',
+      'https://groq.example/api/v1/chat/completions',
     )
-  })
-
-  it('resolves the EUrouter routing rule before pinging', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(response(true, 200, { data: { model: 'rule-model-7' } }))
-      .mockResolvedValueOnce(response(true, 200, { choices: [] }))
-    vi.stubGlobal('fetch', fetchMock)
-
-    const result = await testLlmProviderConnection('u1', eurouterConfig)
-
-    expect(result).toMatchObject({ ok: true, model: 'rule-model-7' })
-    expect(String(fetchMock.mock.calls[0]![0])).toContain('/routing-rules/rule-chat-1')
-    const body = JSON.parse(fetchMock.mock.calls[1]![1]!.body as string) as { rule_id?: string }
-    expect(body.rule_id).toBe('rule-chat-1')
   })
 
   it('fails loud with the gateway error on HTTP failure', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(false, 401, { error: 'bad key' })))
 
-    const result = await testLlmProviderConnection('u1', openrouterConfig)
+    const result = await testLlmProviderConnection('u1', groqConfig)
 
     expect(result).toMatchObject({ ok: false })
     expect((result as { error: string }).error).toContain('401')
     expect((result as { error: string }).error).toContain('bad key')
   })
 
-  it('fails when a routing rule lookup fails', async () => {
-    // Unique rule id: llm-client's routingRuleCache persists across tests in this file.
-    const failing = { ...eurouterConfig, ruleChat: 'rule-chat-404' }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => response(false, 404, { error: 'no such rule' })),
-    )
-
-    const result = await testLlmProviderConnection('u1', failing)
-
-    expect(result).toMatchObject({ ok: false })
-    expect((result as { error: string }).error).toContain('rule-chat-404')
-  })
-
-  it('fails without any request when a chat rule/model is missing entirely', async () => {
+  it('fails without any request when the chat model is missing', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
     const result = await testLlmProviderConnection('u1', {
-      ...openrouterConfig,
+      ...groqConfig,
       modelChat: null,
     })
 
@@ -128,13 +87,13 @@ describe('testLlmProviderConnection', () => {
   it('logs the provider-test call for cost tracking', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(true, 200, { choices: [] })))
 
-    await testLlmProviderConnection('u1', openrouterConfig)
+    await testLlmProviderConnection('u1', groqConfig)
 
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),
       'u1',
       expect.objectContaining({
-        provider: 'openrouter',
+        provider: 'endpoint',
         operation: expect.stringContaining('llm.chat.provider-test'),
       }),
     )

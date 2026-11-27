@@ -35,7 +35,7 @@ async function newMember(context: BrowserContext, page: Page, role: 'admin' | 'm
   // P-5: a production member has a complete profile (names + picture) before any shell page.
   await completeProfileViaApi(page, profileNames(name))
   const saved = await page.request.post('/api/onboarding/provider', {
-    data: { provider: 'openrouter', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${Date.now()}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
+    data: { provider: 'endpoint', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${Date.now()}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
   })
   expect(saved.status()).toBe(200)
   return { id: String(rows[0]!.id), email }

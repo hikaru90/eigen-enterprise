@@ -16,8 +16,6 @@ export type SaveProviderConfigInput = {
   baseUrl: string
   /** Empty for oauth rows — the request credential is the rotated access token. */
   apiKey: string
-  ruleChat?: string | null
-  ruleEmbedding?: string | null
   modelChat?: string | null
   modelEmbedding?: string | null
   /** Upsert llm_active_provider (default true). billingMode always flips to byok. */
@@ -32,8 +30,8 @@ export type SaveProviderConfigInput = {
 }
 
 function assertValidProvider(provider: string): asserts provider is LlmProviderId {
-  // Provider ids are free-form text (llm_provider_config.provider): 'eurouter',
-  // 'openrouter', 'github_copilot', or any models.dev catalog id.
+  // Provider ids are free-form text (llm_provider_config.provider): 'endpoint',
+  // 'github_copilot', or any models.dev catalog id.
   if (!provider.trim()) {
     throw new Error('Invalid provider.')
   }
@@ -99,8 +97,6 @@ export async function saveProviderConfig(input: SaveProviderConfigInput): Promis
     oauthRefreshEncrypted,
     oauthExpiresAt: oauth?.expiresAt ?? null,
     oauthMeta: oauth?.meta ?? null,
-    ruleChat: input.ruleChat?.trim() || null,
-    ruleEmbedding: input.ruleEmbedding?.trim() || null,
     modelChat: input.modelChat?.trim() || null,
     modelEmbedding: input.modelEmbedding?.trim() || null,
   }
@@ -108,7 +104,7 @@ export async function saveProviderConfig(input: SaveProviderConfigInput): Promis
   // A field the caller did not send (undefined) keeps what is stored: Settings no longer sends
   // model fields (CB1: the company's slots pick the models), and re-saving a key must not wipe
   // the model an install's existing vectors were made with before its embedding is pinned.
-  const keep = (['modelChat', 'modelEmbedding', 'ruleChat', 'ruleEmbedding'] as const).filter(
+  const keep = (['modelChat', 'modelEmbedding'] as const).filter(
     (field) => input[field] === undefined,
   )
   const set: Partial<typeof values> = { ...values }
@@ -153,11 +149,4 @@ export const companySwitch = {
   ownerId: async (): Promise<string | null> => (await import('./company-provider')).companyOwnerId(),
   useOwnKey: async (by: string): Promise<void> =>
     (await import('./company-ai')).companyAiStore().setUseEigenInference(false, by),
-}
-
-/**
- * Label used in user-facing save confirmations.
- */
-export function providerLabel(provider: LlmProviderId): string {
-  return provider === 'eurouter' ? 'EUrouter' : 'OpenRouter'
 }

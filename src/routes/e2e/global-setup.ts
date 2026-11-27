@@ -33,7 +33,7 @@ export default async function globalSetup(): Promise<void> {
         await registerUser(context, page)
         const saved = await page.request.post('/api/onboarding/provider', {
           data: {
-            provider: 'openrouter',
+            provider: 'endpoint',
             baseUrl: gatewayUrl,
             apiKey: 'e2e-harness-owner-key',
             modelChat: 'mock-chat-model',

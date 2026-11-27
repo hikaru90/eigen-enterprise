@@ -1,8 +1,7 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ActionData, PageData } from './$types'
   import { enhance } from '$app/forms'
-  import { resolve } from '$app/paths'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import StatusPill from '$lib/components/page/status-pill.svelte'
   import MemberAiCap from '$lib/components/settings/member-ai-cap.svelte'
   import SpeechStatus from '$lib/components/settings/speech-status.svelte'
@@ -13,11 +12,6 @@
   import { docTitle } from '$lib/shell/title'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
-
-  const providers = [
-    { id: 'openrouter' as const, label: 'OpenRouter' },
-    { id: 'eurouter' as const, label: 'EUrouter' },
-  ]
 
   const SLOT_LABEL: Record<string, { label: () => string; hint: () => string }> = {
     chat: { label: () => m.settings_llm_slot_chat(), hint: () => m.settings_llm_slot_chat_hint() },
@@ -192,83 +186,60 @@
     <summary class="cursor-pointer text-sm font-semibold">{m.settings_llm_advanced()}</summary>
 
     {#if data.isOwner}
-      <section class="mt-4 space-y-3" data-testid="llm-providers">
-        <p class="text-sm text-muted-foreground">
-          {m.settings_llm_providers_help()}
-        </p>
-
-        <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
-          {#each providers as item (item.id)}
-            {@const configured = data.providers[item.id].configured}
-            {@const isActive = data.activeProvider === item.id}
-            <li>
-              <a
-                href={resolve(`/settings/llm/byok/${item.id}`)}
-                class="flex items-center justify-between gap-3 px-4 py-3 text-sm outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 -ring"
-              >
-                <span class="font-medium text-foreground">{item.label}</span>
-                {#if configured}
-                  <StatusPill label={isActive ? m.settings_llm_active() : m.settings_llm_connected()} on={isActive} />
-                {:else}
-                  <span class="text-muted-foreground">{m.settings_llm_set_up()}</span>
-                {/if}
-              </a>
-            </li>
-          {/each}
-        </ul>
-        {#if form?.llmMessage}
-          <p class="text-sm text-muted-foreground">{form.llmMessage}</p>
-        {/if}
-      </section>
-
-      <section class="space-y-3" data-testid="eurouter-rules">
-        <div>
-          <h3 class="text-sm font-semibold">{m.settings_llm_eurouter_rules()}</h3>
-          <p class="mt-1 text-sm text-muted-foreground">
-            {m.settings_llm_eurouter_help()}
+      <section class="mt-4 space-y-3" data-testid="llm-endpoint">
+        <div class="flex items-start justify-between gap-4">
+          <p class="text-sm text-muted-foreground">
+            {m.settings_llm_endpoint_help()}
           </p>
+          {#if data.endpoint.configured}
+            <StatusPill
+              label={data.endpoint.active ? m.settings_llm_active() : m.settings_llm_connected()}
+              on={data.endpoint.active}
+            />
+          {/if}
         </div>
 
         <form
           method="post"
-          action="?/saveModelConfig"
+          action="?/saveLlmConfig"
           use:enhance={() => {
             return async ({ update }) => {
-              await update()
+              await update({ reset: false })
             }
           }}
           class="space-y-4 rounded-lg border border-border p-4"
         >
-          <input type="hidden" name="provider" value="eurouter" />
           <div class="space-y-1.5">
-            <Label for="ruleChat">{m.settings_llm_rule_chat()}</Label>
+            <Label for="endpoint-base-url">{m.settings_llm_endpoint_label()}</Label>
             <Input
               dictation={false}
-              id="ruleChat"
-              type="text"
-              name="ruleChat"
-              value={data.providers?.eurouter?.ruleChat ?? ''}
-              placeholder={m.settings_llm_rule_placeholder()}
+              id="endpoint-base-url"
+              type="url"
+              name="baseUrl"
+              value={data.endpoint.baseUrl}
+              placeholder="https://openrouter.ai/api/v1"
               class="font-mono"
+              required
             />
           </div>
           <div class="space-y-1.5">
-            <Label for="ruleEmbedding">{m.settings_llm_rule_search()}</Label>
+            <Label for="endpoint-api-key">{m.settings_llm_api_key()}</Label>
             <Input
               dictation={false}
-              id="ruleEmbedding"
-              type="text"
-              name="ruleEmbedding"
-              value={data.providers?.eurouter?.ruleEmbedding ?? ''}
-              placeholder={m.settings_llm_rule_placeholder()}
+              id="endpoint-api-key"
+              type="password"
+              name="apiKey"
+              value={data.endpoint.apiKey}
+              placeholder="sk-..."
               class="font-mono"
+              required
             />
           </div>
 
           <div class="flex items-center gap-3">
-            <Button type="submit" variant="outline" size="sm">{m.settings_llm_save_rules()}</Button>
-            {#if form?.modelMessage}
-              <p class="text-sm text-muted-foreground">{form.modelMessage}</p>
+            <Button type="submit" variant="outline" size="sm">{m.settings_llm_save()}</Button>
+            {#if form?.llmMessage}
+              <p class="text-sm text-muted-foreground" role="status">{form.llmMessage}</p>
             {/if}
           </div>
         </form>

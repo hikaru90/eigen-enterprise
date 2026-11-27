@@ -37,8 +37,6 @@ export const POST: RequestHandler = async (event) => {
       provider: parsed.config.provider,
       baseUrl: parsed.config.baseUrl,
       apiKey: parsed.config.apiKey,
-      ruleChat: parsed.config.ruleChat,
-      ruleEmbedding: parsed.config.ruleEmbedding,
       modelChat: parsed.config.modelChat,
       modelEmbedding: parsed.config.modelEmbedding,
       setActive: true,

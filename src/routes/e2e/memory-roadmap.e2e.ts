@@ -40,7 +40,7 @@ async function signIn(browser: Browser, role: 'admin' | 'member'): Promise<Page>
   await sql()`update "user" set onboarding_completed = true where email = ${email}`
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

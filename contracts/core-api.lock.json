@@ -34952,6 +34952,7 @@
               },
               {
                 "enum": [
+                  "endpoint",
                   "eurouter",
                   "openrouter"
                 ],

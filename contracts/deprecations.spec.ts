@@ -33,8 +33,8 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
     expect(compareSemver('1.0.0', '1.0.0')).toBe(0)
   })
 
-  it('deprecates the named model/provider outputs for their label (wish 60bd7be2), and nothing else besides handover', () => {
-    const rest = DEPRECATIONS.filter((d) => !d.item.startsWith('tool:handover.'))
+  it('deprecates the named model/provider outputs for their label (wish 60bd7be2), besides handover and routing rules', () => {
+    const rest = DEPRECATIONS.filter((d) => !d.item.startsWith('tool:handover.') && d.since !== '0.5.64')
     expect(rest.map((d) => [d.item, d.replacement])).toEqual([
       ...['create', 'get', 'update', 'enable', 'disable', 'remove'].map((v) => [`tool:coworkers.${v}.output.modelId`, `tool:coworkers.${v}.output.modelLabel`]),
       ['tool:coworkers.list.output.coworkers.[].modelId', 'tool:coworkers.list.output.coworkers.[].modelLabel'],
@@ -64,6 +64,30 @@ describe('deprecation window (R4: 2 minor releases and 30 days, whichever is lat
       expect(d).toMatchObject({ since: '0.5.48', sinceDate: '2026-11-28', replacement: null })
       expect(d.howToMigrate.trim()).not.toBe('')
       expect(removeAfter(d)).toEqual({ release: '0.7.0', date: '2026-12-28' })
+    }
+  })
+
+  it('deprecates the routing-rule fields and the eurouter/openrouter values (byok is one endpoint + key)', () => {
+    const routing = DEPRECATIONS.filter((d) => d.since === '0.5.64')
+    expect(routing.map((d) => d.item)).toEqual([
+      'tool:kernel.whoami.output.model.routingRuleId',
+      'tool:settings.get.output.ai.providers.[].ruleChat',
+      'tool:settings.get.output.ai.providers.[].ruleEmbedding',
+      'tool:settings.update.output.ai.providers.[].ruleChat',
+      'tool:settings.update.output.ai.providers.[].ruleEmbedding',
+      'tool:settings.update.input.value',
+      'tool:settings.update.input.setting',
+    ])
+    for (const d of routing) expect(d.sinceDate).toBe('2026-12-04')
+  })
+
+  it('every declared deprecation is well-formed: one per item, a release, a date and a migration note', () => {
+    const items = DEPRECATIONS.map((d) => d.item)
+    expect(new Set(items).size).toBe(items.length)
+    for (const d of DEPRECATIONS) {
+      expect(d.item).toMatch(/^(tool|event|slot):/)
+      expect(() => removeAfter(d)).not.toThrow()
+      expect(d.howToMigrate.trim()).not.toBe('')
     }
   })
 })

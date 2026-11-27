@@ -449,7 +449,7 @@ if [ "$BILLING" = platform ]; then
 	echo "     Without it, the owner turns off \"Use eigenInference\" and adds the"
 	echo "     company's own key in Settings → AI provider → Advanced."
 else
-	echo "     BYOK — LLM_BASE_URL, LLM_API_KEY, LLM_RULE_CHAT, LLM_RULE_EMBEDDING"
+	echo "     BYOK — LLM_BASE_URL + LLM_API_KEY: any OpenAI-compatible endpoint and its key"
 	echo "     (or the owner saves the company key in Settings → AI provider → Advanced)."
 fi
 echo "  2. docker compose up -d --build"

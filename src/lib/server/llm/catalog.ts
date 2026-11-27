@@ -33,20 +33,6 @@ type ModelsDevProvider = {
 const CATALOG_CACHE_MS = 24 * 60 * 60 * 1000
 const CATALOG_FETCH_TIMEOUT_MS = 10_000
 
-/**
- * EUrouter is a first-class provider regardless of catalog contents: its routing-rule
- * model selection does not come from a static model list.
- */
-const EURouters: CatalogProvider = {
-  id: 'eurouter',
-  name: 'EUrouter',
-  baseUrl: 'https://api.eurouter.ai/v1',
-  envVar: 'LLM_API_KEY',
-  docUrl: null,
-  chatModels: [],
-  embeddingModels: [],
-}
-
 type RawCatalog = Map<string, ModelsDevProvider>
 
 let cache: {
@@ -96,12 +82,11 @@ async function loadRawCatalog(): Promise<RawCatalog> {
     if (isRecord(rawEntry)) raw.set(id, rawEntry as ModelsDevProvider)
   }
 
-  const providers: CatalogProvider[] = [EURouters]
+  const providers: CatalogProvider[] = []
   for (const [id, entry] of raw) {
     // Only API shapes our OpenAI-style gateway speaks: @ai-sdk/openai-compatible and
     // @ai-sdk/openai. Anthropic/Google/Bedrock-style shapes are never offered here.
     if (typeof entry.npm !== 'string' || !entry.npm.includes('openai')) continue
-    if (id === 'eurouter') continue
 
     const lists = modelListsFromEntry(entry)
     providers.push({
@@ -115,11 +100,7 @@ async function loadRawCatalog(): Promise<RawCatalog> {
     })
   }
 
-  providers.sort((a, b) => {
-    if (a.id === 'eurouter') return -1
-    if (b.id === 'eurouter') return 1
-    return a.name.localeCompare(b.name)
-  })
+  providers.sort((a, b) => a.name.localeCompare(b.name))
 
   cache = { fetchedAt: Date.now(), providers, raw }
   return raw
@@ -145,16 +126,15 @@ function modelListsFromEntry(entry: ModelsDevProvider): CatalogModelLists {
 /**
  * Provider catalog for the onboarding wizard's API-key path, from models.dev (the open
  * model catalog pi uses). Only providers our OpenAI-shaped gateway can actually speak to
- * are offered (`npm` contains "openai"); EUrouter is pinned first-class. Fails loud —
+ * are offered (`npm` contains "openai"). Fails loud —
  * the wizard surfaces the error with a retry instead of silently degrading.
  */
 export async function getProviderCatalog(): Promise<{ source: 'models.dev'; providers: CatalogProvider[] }> {
   const raw = await loadRawCatalog()
 
-  const providers: CatalogProvider[] = [EURouters]
+  const providers: CatalogProvider[] = []
   for (const [id, entry] of raw) {
     if (typeof entry.npm !== 'string' || !entry.npm.includes('openai')) continue
-    if (id === 'eurouter') continue
 
     const lists = modelListsFromEntry(entry)
     providers.push({
@@ -168,11 +148,7 @@ export async function getProviderCatalog(): Promise<{ source: 'models.dev'; prov
     })
   }
 
-  providers.sort((a, b) => {
-    if (a.id === 'eurouter') return -1
-    if (b.id === 'eurouter') return 1
-    return a.name.localeCompare(b.name)
-  })
+  providers.sort((a, b) => a.name.localeCompare(b.name))
 
   return { source: 'models.dev', providers }
 }

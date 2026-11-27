@@ -1,7 +1,6 @@
-import type { LlmProviderKind, ResolvedLlmConfig } from './types'
 import { resolveHarnessBillingUserId } from '$lib/server/auth/harness-billing'
 import { env } from '$lib/server/env/private-env'
-import { loadLlmProviderConfig, resolveActiveProviderLlmConfig } from './byok-credentials'
+import { resolveActiveProviderLlmConfig } from './byok-credentials'
 import { companyAiStore, type CompanyAiSettings } from './company-ai'
 import { companyOwnerId } from './company-provider'
 import { LlmNotConfiguredError } from './errors'
@@ -9,6 +8,7 @@ import { assertPoolModel, providerRoute, recommendedModel, type ModelSlot, type 
 import { PLATFORM_AI_PROVIDER } from './platform-ai'
 import { loadEigenInferenceConfig } from './platform-llm'
 import { isByokBilling } from './preferences'
+import { BYOK_ENDPOINT_PROVIDER, type LlmProviderKind, type ResolvedLlmConfig } from './types'
 
 /**
  * Slot resolution (CB1): the one place a model call learns where it goes — endpoint, key and
@@ -16,14 +16,15 @@ import { isByokBilling } from './preferences'
  * call: a member's Memory ingest, the owner's chat and a background job all run on the same
  * company settings (`company_ai`, Settings → AI). That is what keeps a member from landing on a
  * path the company never set up (Ony, Contribute 19cf0d97: her ingest resolved her own, empty,
- * settings and ended in the platform EUrouter config).
+ * settings and ended in the platform's config).
  *
  * - **eigenInference on:** the hosting's endpoint and per-company key (`PLATFORM_LLM_*`).
- * - **eigenInference off (bring your own key):** the provider saved on the owner's account.
+ * - **eigenInference off (bring your own key):** the endpoint + key saved on the owner's account,
+ *   for every slot (chat, embeddings, speech, voice, decisions).
  *
  * The model is the slot's pick from the pool (`model-pool.ts`), or the recommendation of the
  * provider that serves the pool here ({@link SlotTarget.pool}): eigenInference's provider
- * (OpenRouter or Opper, PLATFORM_LLM_PROVIDER), or OpenRouter on the company's own key. A pick
+ * (OpenRouter or Opper, PLATFORM_LLM_PROVIDER), or OpenRouter's ids on the company's own endpoint. A pick
  * that provider does not serve fails loud (ModelNotServedError): never swapped for another.
  * The embedding model is fixed per install: pinned on its first resolution, never changed after.
  */
@@ -33,12 +34,12 @@ export type SlotSource = 'eigeninference' | 'byok'
 export type SlotTarget = {
   slot: ModelSlot
   source: SlotSource
-  /** Endpoint + key (and, for a provider outside the pool's namespace, its own routing). */
+  /** Endpoint + key (and, for a provider outside the pool's namespace, its own saved models). */
   config: ResolvedLlmConfig
   /**
-   * The pool model the call sends. null only for a bring-your-own-key provider outside the
-   * pool's namespace (EUrouter routing rules, GitHub Copilot, a models.dev provider): its chat
-   * and embeddings route by its own saved model or rule.
+   * The pool model the call sends. null only for an onboarding provider outside the pool's
+   * namespace (GitHub Copilot, a models.dev provider): its chat and embeddings route by its own
+   * saved model.
    */
   model: string | null
   /** Who routes by the pool here (null exactly when model is null). */
@@ -48,16 +49,16 @@ export type SlotTarget = {
 }
 
 /** Providers that route by the pool's model ids (OpenRouter's namespace). */
-const POOL_NAMESPACE: ReadonlySet<LlmProviderKind> = new Set([PLATFORM_AI_PROVIDER, 'openrouter'])
+const POOL_NAMESPACE: ReadonlySet<LlmProviderKind> = new Set([PLATFORM_AI_PROVIDER, BYOK_ENDPOINT_PROVIDER])
 
-/** Slots that only an OpenRouter-namespace endpoint serves (audio, Jev). */
-const OPENROUTER_ONLY_SLOTS: ReadonlySet<ModelSlot> = new Set(['stt', 'tts', 'decision'])
+/** Slots only a pool-namespace endpoint serves (audio, Jev). */
+const POOL_ONLY_SLOTS: ReadonlySet<ModelSlot> = new Set(['stt', 'tts', 'decision'])
 
 export function routesByPoolModel(provider: LlmProviderKind): boolean {
   return POOL_NAMESPACE.has(provider)
 }
 
-/** Which pool provider a config routes by: eigenInference's provider, OpenRouter for an OpenRouter key, else null. */
+/** Which pool provider a config routes by: eigenInference's provider, OpenRouter's ids for the company's own endpoint, else null. */
 export function poolProviderOf(config: ResolvedLlmConfig): PoolProvider | null {
   if (config.provider === PLATFORM_AI_PROVIDER) {
     if (!config.eigenInferenceProvider) {
@@ -65,7 +66,7 @@ export function poolProviderOf(config: ResolvedLlmConfig): PoolProvider | null {
     }
     return config.eigenInferenceProvider
   }
-  return config.provider === 'openrouter' ? 'openrouter' : null
+  return config.provider === BYOK_ENDPOINT_PROVIDER ? 'openrouter' : null
 }
 
 /**
@@ -83,10 +84,8 @@ export type SlotDeps = {
   /** The eigenInference credential (one key for every slot), or throws LlmNotConfiguredError. */
   eigenInference: () => Promise<ResolvedLlmConfig>
   companyOwnerId: () => Promise<string | null>
-  /** The account's active bring-your-own-key provider config (chat, embeddings). */
+  /** The account's active bring-your-own-key config (the endpoint, unless onboarding saved another). */
   byokActive: (accountId: string) => Promise<ResolvedLlmConfig>
-  /** The account's saved provider config for one provider. */
-  byokProvider: (accountId: string, provider: LlmProviderKind) => Promise<ResolvedLlmConfig>
   /** Benchmark/eval harness tenants run on their operator's account and billing mode. */
   harnessAccount: (callerId: string | null) => string | undefined
   harnessUsesOwnKey: (accountId: string) => Promise<boolean>
@@ -98,7 +97,6 @@ export const liveSlotDeps: SlotDeps = {
   eigenInference: async () => loadEigenInferenceConfig(),
   companyOwnerId: () => companyOwnerId(),
   byokActive: (accountId) => resolveActiveProviderLlmConfig(accountId),
-  byokProvider: (accountId, provider) => loadLlmProviderConfig(accountId, provider),
   harnessAccount: (callerId) => (callerId ? resolveHarnessBillingUserId(callerId) : undefined),
   harnessUsesOwnKey: (accountId) => isByokBilling(accountId),
 }
@@ -123,16 +121,12 @@ async function byokAccount(callerId: string | null, deps: SlotDeps): Promise<str
 }
 
 async function slotConfig(
-  slot: ModelSlot,
   source: SlotSource,
   callerId: string | null,
   deps: SlotDeps,
 ): Promise<ResolvedLlmConfig> {
   if (source === 'eigeninference') return deps.eigenInference()
-  const audioOrJev = OPENROUTER_ONLY_SLOTS.has(slot)
-  const account = await byokAccount(callerId, deps)
-  // Speech and Jev run on OpenRouter whatever provider chat uses: the company's OpenRouter key.
-  return audioOrJev ? deps.byokProvider(account, 'openrouter') : deps.byokActive(account)
+  return deps.byokActive(await byokAccount(callerId, deps))
 }
 
 /** The pinned embedding model, pinning it on the first resolution (what the install embeds with today, else the pool's pick). */
@@ -168,11 +162,13 @@ export async function resolveSlot(
 ): Promise<SlotTarget> {
   const settings = await deps.readCompanyAi()
   const source = await companySlotSource(callerId, deps)
-  const config = await slotConfig(slot, source, callerId, deps)
+  const config = await slotConfig(source, callerId, deps)
 
   if (!routesByPoolModel(config.provider)) {
-    if (OPENROUTER_ONLY_SLOTS.has(slot)) {
-      throw new LlmNotConfiguredError(`The ${slot} slot needs an OpenRouter-compatible endpoint; ${config.provider} is not one.`)
+    if (POOL_ONLY_SLOTS.has(slot)) {
+      throw new LlmNotConfiguredError(
+        `The ${slot} slot runs on the company's endpoint; ${config.provider} is not one. Save an endpoint and key under Settings → AI provider → Advanced.`,
+      )
     }
     return { slot, source, config, model: null, pool: null, route: null }
   }
@@ -188,7 +184,7 @@ export async function resolveSlot(
 /**
  * The pool provider the company's models come from right now (Settings → AI lists what it
  * serves): eigenInference's provider while the switch is on, else OpenRouter (the company's own
- * OpenRouter key serves the pool; a provider outside it routes by its own model names).
+ * endpoint routes by OpenRouter's ids; a provider outside it routes by its own model names).
  */
 export async function companyPoolProvider(callerId: string | null, deps: SlotDeps = liveSlotDeps): Promise<PoolProvider> {
   if ((await companySlotSource(callerId, deps)) === 'byok') return 'openrouter'

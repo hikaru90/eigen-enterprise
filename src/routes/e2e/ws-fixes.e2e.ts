@@ -37,7 +37,7 @@ test.afterAll(async () => {
 
 async function saveProvider(page: Page) {
   const saved = await page.request.post('/api/onboarding/provider', {
-    data: { provider: 'openrouter', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${Date.now()}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
+    data: { provider: 'endpoint', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${Date.now()}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
   })
   expect(saved.status()).toBe(200)
 }

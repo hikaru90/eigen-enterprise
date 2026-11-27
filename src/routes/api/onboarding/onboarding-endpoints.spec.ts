@@ -130,19 +130,18 @@ describe('onboarding provider endpoints', () => {
       })
     })
 
-    it('requires EUrouter routing rules — BYOK chat cannot work without them', async () => {
+    it('EUrouter is a provider like any other: a chat model, no routing rules', async () => {
       const res = await POST_PROVIDER(
         event({
           provider: 'eurouter',
           baseUrl: 'https://gw.example.test/v1',
-          ruleChat: '',
-          ruleEmbedding: '',
+          ruleChat: 'rule-1',
+          ruleEmbedding: 'rule-2',
+          modelChat: '',
         }),
       )
       expect(res.status).toBe(400)
-      await expect(res.json()).resolves.toMatchObject({
-        error: expect.stringMatching(/rule/i),
-      })
+      await expect(res.json()).resolves.toMatchObject({ error: 'A chat model is required.' })
       expect(saveProviderConfigMock).not.toHaveBeenCalled()
     })
   })

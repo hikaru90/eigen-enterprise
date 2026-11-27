@@ -16,7 +16,9 @@ import {
 } from '$lib/server/llm/company-ai-settings'
 import { companyOwnerId, onCompanyProvider } from '$lib/server/llm/company-provider'
 import { facingChatModel } from '$lib/server/llm/eigen-inference-facing'
+import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import { describeChatModel } from '$lib/server/llm/llm-client'
+import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { getProfile } from '$lib/server/profile/service'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
@@ -71,7 +73,7 @@ async function read(): Promise<SettingsView> {
         })),
         embeddingModel: companyAi.useEigenInference ? null : companyAi.embeddingModel,
         // The same default the gateway applies when no row exists (llm-client resolveActiveProviderLlmConfig).
-        activeProvider: active?.provider ?? 'eurouter',
+        activeProvider: active?.provider ?? BYOK_ENDPOINT_PROVIDER,
         // the company's source (CB1), not the owner's old per-account billing mode
         billing: companyAi.useEigenInference ? 'platform' : 'byok',
         providers: rows.map((row) => ({
@@ -80,8 +82,9 @@ async function read(): Promise<SettingsView> {
           authType: row.authType,
           modelChat: row.modelChat?.trim() || null,
           modelEmbedding: row.modelEmbedding?.trim() || null,
-          ruleChat: row.ruleChat?.trim() || null,
-          ruleEmbedding: row.ruleEmbedding?.trim() || null,
+          // deprecated: routing rules are gone, never read
+          ruleChat: null,
+          ruleEmbedding: null,
         })),
       },
     }
@@ -92,7 +95,7 @@ async function read(): Promise<SettingsView> {
 async function setProviderColumn(
   owner: string,
   provider: string,
-  set: { modelChat: string } | { ruleChat: string } | { ruleEmbedding: string },
+  set: { modelChat: string },
 ): Promise<void> {
   const updated = await withDbUser(owner, (db) =>
     db
@@ -123,32 +126,42 @@ async function apply(change: SettingChange, actorUserId: string): Promise<void> 
       if (!isByokUiEnabled()) {
         throw new KernelError('not_configured', 'Choosing the AI provider is not available on this deployment.')
       }
+      if (change.value !== BYOK_ENDPOINT_PROVIDER) {
+        throw new KernelError(
+          'invalid_input',
+          `${change.value} is no longer a provider of its own: bring your own key is one endpoint + key. Use {setting: "ai_active_provider", value: "endpoint"}.`,
+          { provider: change.value },
+        )
+      }
       const owner = await requireOwner()
-      await withDbUser(owner, (db) => setActiveLlmProvider(db, owner, change.value))
+      try {
+        await withDbUser(owner, (db) => setActiveLlmProvider(db, owner, change.value))
+      } catch (err) {
+        if (isLlmNotConfiguredError(err)) {
+          throw new KernelError('invalid_input', err instanceof Error ? err.message : String(err), {
+            provider: change.value,
+          })
+        }
+        throw err
+      }
       return
     }
     case 'ai_chat_model': {
-      if (change.provider === 'openrouter') {
+      if (change.provider === BYOK_ENDPOINT_PROVIDER) {
         throw new KernelError(
           'invalid_input',
-          'An OpenRouter key runs the company’s chat slot (CB1): change ai_slot_model {slot: chat} instead.',
-        )
-      }
-      if (change.provider === 'eurouter') {
-        throw new KernelError(
-          'invalid_input',
-          'EUrouter routes by routing rule, not model name: change ai_chat_routing_rule instead.',
+          'The endpoint runs the company’s chat slot (CB1): change ai_slot_model {slot: chat} instead.',
         )
       }
       await setProviderColumn(await requireOwner(), change.provider, { modelChat: change.value })
       return
     }
     case 'ai_chat_routing_rule':
-      await setProviderColumn(await requireOwner(), 'eurouter', { ruleChat: change.value })
-      return
     case 'ai_embedding_routing_rule':
-      await setProviderColumn(await requireOwner(), 'eurouter', { ruleEmbedding: change.value })
-      return
+      throw new KernelError(
+        'invalid_input',
+        'EUrouter routing rules are gone: the company’s endpoint runs the models its slots pick. Change ai_slot_model instead.',
+      )
     case 'ai_use_eigen_inference':
       await withDbUser(actorUserId, () => setCompanyUseEigenInference(change.value, actorUserId))
       return
@@ -166,7 +179,12 @@ async function apply(change: SettingChange, actorUserId: string): Promise<void> 
 export const agentSettingsPort: SettingsPort = {
   // Exactly the durable engine's model-call wrapping (agent/db-scoped-complete.ts).
   // On eigenInference: "eigenInference", never the model or provider behind it (wish 60bd7be2).
-  modelFor: async (identity) => facingChatModel(await onCompanyProvider(() => withDbUser(identity, () => describeChatModel(identity)))),
+  // routingRuleId is always null: routing rules are gone (deprecated, contracts/deprecations.ts).
+  modelFor: async (identity) =>
+    facingChatModel({
+      ...(await onCompanyProvider(() => withDbUser(identity, () => describeChatModel(identity)))),
+      routingRuleId: null,
+    }),
   person: async (userId) => {
     const [profile, role] = await Promise.all([getProfile(userId), getUserRole(userId)])
     return { id: userId, name: profile.name || null, email: profile.email || null, role }

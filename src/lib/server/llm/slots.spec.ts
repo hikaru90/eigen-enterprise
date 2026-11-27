@@ -12,8 +12,6 @@ function config(provider: string, over: Partial<ResolvedLlmConfig> = {}): Resolv
     provider,
     baseUrl: `https://${provider}.example/v1`,
     apiKey: `key-${provider}`,
-    ruleChat: null,
-    ruleEmbedding: null,
     modelChat: null,
     modelEmbedding: null,
     ...(provider === 'platform' ? { eigenInferenceProvider: 'openrouter' as const } : {}),
@@ -39,8 +37,7 @@ function deps(over: Partial<SlotDeps> = {}, company: CompanyAiSettings = setting
     pinEmbeddingModel: async (model) => model,
     eigenInference: async () => config('platform'),
     companyOwnerId: async () => 'owner-olga',
-    byokActive: async () => config('openrouter'),
-    byokProvider: async (_account, provider) => config(provider),
+    byokActive: async () => config('endpoint'),
     harnessAccount: () => undefined,
     harnessUsesOwnKey: async () => false,
     ...over,
@@ -128,23 +125,39 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it("own key: the owner's provider, whoever triggered the call (a member's settings never count)", async () => {
-    const byokActive = vi.fn(async () => config('openrouter'))
+    const byokActive = vi.fn(async () => config('endpoint'))
     const target = await resolveSlot('chat', 'member-ony', deps({ byokActive }, settings({ useEigenInference: false })))
     expect(target.source).toBe('byok')
     expect(byokActive).toHaveBeenCalledWith('owner-olga')
   })
 
-  it("own key: speech and Jev run on the company's OpenRouter key even when chat uses another provider", async () => {
-    const byokProvider = vi.fn(async (_a: string, p: string) => config(p))
-    const d = deps({ byokActive: async () => config('eurouter', { ruleChat: 'r' }), byokProvider }, settings({ useEigenInference: false }))
-    const stt = await resolveSlot('stt', 'u', d)
-    expect(byokProvider).toHaveBeenCalledWith('owner-olga', 'openrouter')
-    expect(stt).toMatchObject({ model: 'qwen/qwen3-asr-1.7b', pool: 'openrouter', route: 'qwen/qwen3-asr-1.7b' })
+  it('own key: every slot runs on the endpoint with the pool pick, speech and Jev included', async () => {
+    const byokActive = vi.fn(async () => config('endpoint'))
+    const d = deps({ byokActive }, settings({ useEigenInference: false }))
+    for (const [slot, model] of [
+      ['chat', '~deepseek/deepseek-flash-latest'],
+      ['stt', 'qwen/qwen3-asr-1.7b'],
+      ['tts', 'qwen/qwen-audio-3.0-tts-flash'],
+      ['decision', 'typesafe/jev-1.13'],
+      ['embedding', 'qwen/qwen3-embedding-8b'],
+    ] as const) {
+      const target = await resolveSlot(slot, 'member-ony', d)
+      expect(target).toMatchObject({ slot, source: 'byok', model, pool: 'openrouter', route: model, config: { provider: 'endpoint' } })
+    }
+    expect(byokActive).toHaveBeenCalledTimes(5)
+    expect(byokActive).toHaveBeenCalledWith('owner-olga')
   })
 
-  it('a provider outside the pool namespace (EUrouter rules) routes chat by its own rule: model null', async () => {
-    const d = deps({ byokActive: async () => config('eurouter', { ruleChat: 'rule-1' }) }, settings({ useEigenInference: false }))
-    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: null, pool: null, route: null, config: { provider: 'eurouter' } })
+  it('an onboarding provider outside the pool namespace routes chat by its own saved model: model null', async () => {
+    const d = deps({ byokActive: async () => config('groq', { modelChat: 'llama-3' }) }, settings({ useEigenInference: false }))
+    await expect(resolveSlot('chat', 'u', d)).resolves.toMatchObject({ model: null, config: { provider: 'groq' } })
+  })
+
+  it('an onboarding provider outside the pool namespace cannot serve speech or Jev: fails loud', async () => {
+    const d = deps({ byokActive: async () => config('groq', { modelChat: 'llama-3' }) }, settings({ useEigenInference: false }))
+    for (const slot of ['stt', 'tts', 'decision'] as const) {
+      await expect(resolveSlot(slot, 'u', d)).rejects.toBeInstanceOf(LlmNotConfiguredError)
+    }
   })
 
   it('on its own key, a pick that is in the pool is used', async () => {
@@ -199,7 +212,7 @@ describe('resolveSlot: one resolution for every model call, for the company', ()
   })
 
   it("a benchmark/eval harness tenant runs on its operator's account and billing mode", async () => {
-    const byokActive = vi.fn(async () => config('openrouter'))
+    const byokActive = vi.fn(async () => config('endpoint'))
     const d = deps({ harnessAccount: () => 'eval-runner-operator', harnessUsesOwnKey: async () => true, byokActive })
     expect(await companySlotSource('eval-corpus-x', d)).toBe('byok')
     await resolveSlot('chat', 'eval-corpus-x', d)

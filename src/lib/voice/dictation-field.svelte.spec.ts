@@ -97,13 +97,13 @@ describe('dictation on the shared fields', () => {
   })
 
   it('without speech-to-text the mic stays in place and a tap says what is missing (never a silent hide)', async () => {
-    appPage.data = { shell: { dictation: { ready: false, missing: 'openrouter_key' } } }
+    appPage.data = { shell: { dictation: { ready: false, missing: 'endpoint_key' } } }
     render(Input, { 'data-testid': 'title' })
     const mic = page.getByTestId('title-voice-mic')
     await expect.element(mic).toBeVisible()
     await expect.element(mic).toHaveAttribute('aria-disabled', 'true')
     await mic.click({ force: true }) // aria-disabled: still tappable, it explains itself
-    await expect.element(page.getByTestId('title-voice-error')).toHaveTextContent(DICTATION_MISSING_MESSAGE.openrouter_key)
+    await expect.element(page.getByTestId('title-voice-error')).toHaveTextContent(DICTATION_MISSING_MESSAGE.endpoint_key)
     expect(doubles.getUserMedia).not.toHaveBeenCalled()
     await page.getByTestId('title-voice-discard').click()
     await expect.element(mic).toBeVisible()

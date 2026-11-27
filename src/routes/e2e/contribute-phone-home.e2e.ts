@@ -80,7 +80,7 @@ async function signIn(browser: Browser, role: 'owner' | 'member'): Promise<Page>
   // The owner's provider is the company's: the scrub runs on it.
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

@@ -5,7 +5,7 @@ import { env } from '$lib/server/env/private-env'
 import { readPlatformAiConfig } from '$lib/server/llm/platform-ai'
 import { hasSavedByokLlmCredentials } from '$lib/server/llm/preferences'
 import type { SlotSource } from '$lib/server/llm/slots'
-import type { LlmProviderKind } from '$lib/server/llm/types'
+import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 
 function hasEnv(...names: Array<string | undefined>): boolean {
   return names.every((value) => Boolean(value?.trim()))
@@ -19,14 +19,8 @@ function eigenInferenceConfigured(): boolean {
   return readPlatformAiConfig(env as Record<string, string | undefined>) !== null
 }
 
-/**
- * Own key: DB credentials first, then the BYOK env pair the settings page documents
- * (LLM_BASE_URL + LLM_API_KEY for EUrouter, OPENROUTER_* for OpenRouter).
- */
-function byokEnvConfigured(provider: LlmProviderKind): boolean {
-  if (provider === 'openrouter') {
-    return hasEnv(env.OPENROUTER_BASE_URL, env.OPENROUTER_API_KEY)
-  }
+/** Own key: DB credentials first, then the self-hosted environment endpoint (LLM_BASE_URL + LLM_API_KEY). */
+function byokEnvConfigured(): boolean {
   return hasEnv(env.LLM_BASE_URL, env.LLM_API_KEY)
 }
 
@@ -42,10 +36,11 @@ export async function isUserProviderReady(userId: string, source: SlotSource): P
     .from(llmActiveProvider)
     .where(eq(llmActiveProvider.userId, userId))
     .limit(1)
-  const provider = (activeRow?.provider ?? 'eurouter') as LlmProviderKind
+  const provider = activeRow?.provider ?? BYOK_ENDPOINT_PROVIDER
 
   if (await hasSavedByokLlmCredentials(userId)) return true
-  return byokEnvConfigured(provider)
+  // Only the endpoint has an environment form (byok-credentials.ts).
+  return provider === BYOK_ENDPOINT_PROVIDER && byokEnvConfigured()
 }
 
 export type CompanyProviderReadyDeps = {

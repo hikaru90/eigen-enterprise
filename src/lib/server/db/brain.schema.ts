@@ -1039,8 +1039,9 @@ export const entityResolutionLog = pgTable(
 )
 
 /**
- * Per-user, per-provider LLM credentials. Each provider (eurouter, openrouter, …) gets its own
- * independent row so base URL, API key, and provider-specific fields never bleed across providers.
+ * Per-user, per-provider LLM credentials. Bring your own key is the 'endpoint' row (a base URL +
+ * key, routed by the model pool's ids); onboarding's catalog providers and 'github_copilot' get
+ * their own rows. 'openrouter' / 'eurouter' rows predate the endpoint (0241) and are not read.
  *
  * Composite PK: (user_id, provider).
  */
@@ -1050,7 +1051,7 @@ export const llmProviderConfig = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(), // 'eurouter' | 'openrouter' | catalog ids (models.dev) | 'github_copilot'
+    provider: text('provider').notNull(), // 'endpoint' | catalog ids (models.dev) | 'github_copilot'
     baseUrl: text('base_url').notNull(),
     apiKey: text('api_key').notNull(),
     apiKeyEncrypted: text('api_key_encrypted'),
@@ -1064,13 +1065,13 @@ export const llmProviderConfig = pgTable(
     oauthExpiresAt: timestamp('oauth_expires_at', { withTimezone: true }),
     /** Provider-specific oauth metadata (available model ids, enterprise domain). */
     oauthMeta: jsonb('oauth_meta'),
-    /** EUrouter only: routing rule UUID for chat completions. */
+    /** Not read since 0241 (EUrouter routing rules are gone); dropped in a later contract. */
     ruleChat: text('rule_chat'),
-    /** EUrouter only: routing rule UUID for embeddings. */
+    /** Not read since 0241; dropped in a later contract. */
     ruleEmbedding: text('rule_embedding'),
-    /** OpenRouter only: model name for chat completions (e.g. openai/gpt-4o). */
+    /** A catalog provider's chat model (onboarding); the endpoint runs the company's slots. */
     modelChat: text('model_chat'),
-    /** OpenRouter only: model name for embeddings (e.g. qwen/qwen3-embedding-8b). */
+    /** The embedding model a key's vectors were made with, until the install pins its own. */
     modelEmbedding: text('model_embedding'),
     updatedAt: timestamp('updated_at')
       .defaultNow()
@@ -1117,7 +1118,7 @@ export const llmActiveProvider = pgTable('llm_active_provider', {
   userId: text('user_id')
     .primaryKey()
     .references(() => user.id, { onDelete: 'cascade' }),
-  provider: text('provider').notNull().default('eurouter'),
+  provider: text('provider').notNull().default('endpoint'),
   updatedAt: timestamp('updated_at')
     .defaultNow()
     .$onUpdate(() => new Date())

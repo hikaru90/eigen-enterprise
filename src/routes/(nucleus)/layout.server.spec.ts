@@ -38,7 +38,7 @@ vi.mock('$lib/server/db', () => ({
 }))
 
 const { readiness } = vi.hoisted(() => ({
-  readiness: vi.fn(async (_userId: string) => ({ ready: false, missing: 'openrouter_key' }) as const),
+  readiness: vi.fn(async (_userId: string) => ({ ready: false, missing: 'endpoint_key' }) as const),
 }))
 vi.mock('$lib/server/llm/speech-readiness', () => ({ speechToTextReadiness: readiness }))
 
@@ -175,6 +175,6 @@ describe('(nucleus) layout load', () => {
     kernelHolder.kernel = await kernel([])
     const data = (await load(event({ id: 'member-1' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(readiness).toHaveBeenCalledWith('member-1')
-    expect(data.shell.dictation).toEqual({ ready: false, missing: 'openrouter_key' })
+    expect(data.shell.dictation).toEqual({ ready: false, missing: 'endpoint_key' })
   })
 })

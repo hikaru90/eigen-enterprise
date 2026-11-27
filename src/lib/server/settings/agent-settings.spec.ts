@@ -5,7 +5,7 @@ const m = vi.hoisted(() => ({
   selectQueue: [] as unknown[][],
   updateReturning: vi.fn(async (): Promise<unknown[]> => []),
   updateSet: vi.fn(),
-  setActive: vi.fn(async () => undefined),
+  setActive: vi.fn(async (): Promise<void> => undefined),
   saveName: vi.fn(async (): Promise<{ ok: true; name: string } | { ok: false; error: string }> => ({
     ok: true,
     name: 'x',
@@ -72,6 +72,7 @@ vi.mock('$lib/server/profile/service', () => ({ getProfile: vi.fn() }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: vi.fn() }))
 vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: m.byokUi }))
 
+import { LlmNotConfiguredError } from '$lib/server/llm/errors'
 import { agentSettingsPort } from './agent-settings'
 
 beforeEach(() => {
@@ -105,10 +106,10 @@ describe('on eigenInference no model or provider is named (wish 60bd7be2)', () =
 describe('agentSettingsPort.read', () => {
   it('reads the owner’s AI settings and never carries a credential', async () => {
     m.selectQueue.push(
-      [{ provider: 'openrouter' }],
+      [{ provider: 'endpoint' }],
       [
         {
-          provider: 'openrouter',
+          provider: 'endpoint',
           baseUrl: 'https://openrouter.ai/api/v1',
           apiKey: 'sk-or-SECRET',
           apiKeyEncrypted: 'enc-SECRET',
@@ -117,7 +118,7 @@ describe('agentSettingsPort.read', () => {
           oauthRefreshEncrypted: null,
           modelChat: 'anthropic/claude-x',
           modelEmbedding: '',
-          ruleChat: null,
+          ruleChat: 'stale-rule',
           ruleEmbedding: null,
         },
       ],
@@ -137,15 +138,16 @@ describe('agentSettingsPort.read', () => {
           { slot: 'decision', model: 'typesafe/jev-1.13', pick: null, available: true, options: ['typesafe/jev-1.13'] },
         ],
         embeddingModel: 'qwen/qwen3-embedding-8b',
-        activeProvider: 'openrouter',
+        activeProvider: 'endpoint',
         billing: 'byok',
         providers: [
           {
-            provider: 'openrouter',
+            provider: 'endpoint',
             configured: true,
             authType: 'api_key',
             modelChat: 'anthropic/claude-x',
             modelEmbedding: null,
+            // deprecated, always null: a stale stored rule never reaches the agent
             ruleChat: null,
             ruleEmbedding: null,
           },
@@ -174,16 +176,44 @@ describe('agentSettingsPort.apply', () => {
   })
 
   it('ai_active_provider switches on the owner’s account, and only where the deployment allows it', async () => {
-    await agentSettingsPort.apply({ setting: 'ai_active_provider', value: 'openrouter' }, 'u-actor')
-    expect(m.setActive).toHaveBeenCalledWith(expect.anything(), 'owner-1', 'openrouter')
+    await agentSettingsPort.apply({ setting: 'ai_active_provider', value: 'endpoint' }, 'u-actor')
+    expect(m.setActive).toHaveBeenCalledWith(expect.anything(), 'owner-1', 'endpoint')
 
     m.byokUi.mockReturnValue(false)
     await expect(
-      agentSettingsPort.apply({ setting: 'ai_active_provider', value: 'eurouter' }, 'u-actor'),
+      agentSettingsPort.apply({ setting: 'ai_active_provider', value: 'endpoint' }, 'u-actor'),
     ).rejects.toMatchObject({ code: 'not_configured' })
   })
 
-  it('ai_chat_model updates a saved provider row outside the pool namespace; OpenRouter, EUrouter and unsaved providers fail loud', async () => {
+  it('ai_active_provider refuses the deprecated eurouter / openrouter values: one endpoint replaced them', async () => {
+    for (const value of ['eurouter', 'openrouter'] as const) {
+      await expect(agentSettingsPort.apply({ setting: 'ai_active_provider', value }, 'u-actor')).rejects.toMatchObject({
+        code: 'invalid_input',
+        message: expect.stringMatching(/value: "endpoint"/),
+        details: { provider: value },
+      })
+    }
+    expect(m.setActive).not.toHaveBeenCalled()
+  })
+
+  it('the deprecated routing-rule settings fail loud and write nothing', async () => {
+    for (const setting of ['ai_chat_routing_rule', 'ai_embedding_routing_rule'] as const) {
+      await expect(agentSettingsPort.apply({ setting, value: 'rule-9' }, 'u-actor')).rejects.toMatchObject({
+        code: 'invalid_input',
+        message: expect.stringMatching(/ai_slot_model/),
+      })
+    }
+    expect(m.updateSet).not.toHaveBeenCalled()
+  })
+
+  it('ai_active_provider on a provider never saved is invalid input, naming it', async () => {
+    m.setActive.mockRejectedValueOnce(new LlmNotConfiguredError('No endpoint credential is saved.'))
+    await expect(
+      agentSettingsPort.apply({ setting: 'ai_active_provider', value: 'endpoint' }, 'u-actor'),
+    ).rejects.toMatchObject({ code: 'invalid_input', message: 'No endpoint credential is saved.', details: { provider: 'endpoint' } })
+  })
+
+  it('ai_chat_model updates a saved provider row outside the pool namespace; the endpoint and unsaved providers fail loud', async () => {
     m.updateReturning.mockResolvedValue([{ provider: 'mistral' }])
     await agentSettingsPort.apply(
       { setting: 'ai_chat_model', provider: 'mistral', value: 'mistral-large' },
@@ -191,14 +221,10 @@ describe('agentSettingsPort.apply', () => {
     )
     expect(m.updateSet).toHaveBeenCalledWith(expect.objectContaining({ modelChat: 'mistral-large' }))
 
-    // CB1: an OpenRouter key runs the company's chat slot; the free-text model is gone
+    // CB1: the endpoint runs the company's chat slot; it has no free-text model
     await expect(
-      agentSettingsPort.apply({ setting: 'ai_chat_model', provider: 'openrouter', value: 'openai/gpt-x' }, 'u-actor'),
+      agentSettingsPort.apply({ setting: 'ai_chat_model', provider: 'endpoint', value: 'openai/gpt-x' }, 'u-actor'),
     ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/ai_slot_model/) })
-
-    await expect(
-      agentSettingsPort.apply({ setting: 'ai_chat_model', provider: 'eurouter', value: 'x' }, 'u-actor'),
-    ).rejects.toMatchObject({ code: 'invalid_input' })
 
     m.updateReturning.mockResolvedValue([])
     await expect(
@@ -206,16 +232,6 @@ describe('agentSettingsPort.apply', () => {
     ).rejects.toMatchObject({ code: 'invalid_input', details: { provider: 'mistral' } })
   })
 
-  it('ai_chat_routing_rule sets the EUrouter chat rule', async () => {
-    m.updateReturning.mockResolvedValue([{ provider: 'eurouter' }])
-    await agentSettingsPort.apply({ setting: 'ai_chat_routing_rule', value: 'rule-9' }, 'u-actor')
-    expect(m.updateSet).toHaveBeenCalledWith(expect.objectContaining({ ruleChat: 'rule-9' }))
-  })
-  it('ai_embedding_routing_rule sets the EUrouter embedding rule (Settings › AI saveModelConfig)', async () => {
-    m.updateReturning.mockResolvedValue([{ provider: 'eurouter' }])
-    await agentSettingsPort.apply({ setting: 'ai_embedding_routing_rule', value: 'rule-e' }, 'u-actor')
-    expect(m.updateSet).toHaveBeenCalledWith(expect.objectContaining({ ruleEmbedding: 'rule-e' }))
-  })
   it('ai_slot_model only takes a model from the pool (invalid input names the choices)', async () => {
     await expect(
       agentSettingsPort.apply({ setting: 'ai_slot_model', slot: 'chat', value: 'vendor/unvetted' }, 'u-actor'),

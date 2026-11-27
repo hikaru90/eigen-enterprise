@@ -6000,7 +6000,7 @@ export type CoreApiTools = {
       "provider"?: string
       "setting": "company_name" | "ai_active_provider" | "ai_chat_model" | "ai_chat_routing_rule" | "ai_embedding_routing_rule" | "ai_use_eigen_inference" | "ai_slot_model"
       "slot"?: "chat" | "stt" | "tts" | "decision"
-      "value": string | ("eurouter" | "openrouter") | boolean
+      "value": string | ("endpoint" | "eurouter" | "openrouter") | boolean
     }
     output: {
       "ai": {

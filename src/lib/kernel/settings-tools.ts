@@ -22,6 +22,7 @@ export const KERNEL_SETTINGS_MODULE_ID = 'kernel'
 const modelInUseSchema = z.object({
   provider: z.string(),
   model: z.string(),
+  /** Always null: EUrouter routing rules are gone (deprecated, contracts/deprecations.ts). */
   routingRuleId: z.string().nullable(),
   billing: z.enum(['byok', 'platform']),
   gatewayHost: z.string(),
@@ -42,7 +43,9 @@ const providerSchema = z.object({
   authType: z.string(),
   modelChat: z.string().nullable(),
   modelEmbedding: z.string().nullable(),
+  /** Always null: EUrouter routing rules are gone (deprecated, contracts/deprecations.ts). */
   ruleChat: z.string().nullable(),
+  /** Always null (deprecated with ruleChat). */
   ruleEmbedding: z.string().nullable(),
 })
 
@@ -85,12 +88,14 @@ export type SettingsView = z.infer<typeof settingsViewSchema>
 /** The allowlist: the only settings settings.update can change. */
 export const settingChangeSchema = z.discriminatedUnion('setting', [
   z.object({ setting: z.literal('company_name'), value: z.string().min(1) }),
-  z.object({ setting: z.literal('ai_active_provider'), value: z.enum(['eurouter', 'openrouter']) }),
+  // 'eurouter' / 'openrouter' are deprecated (contracts/deprecations.ts): one endpoint replaced them.
+  z.object({ setting: z.literal('ai_active_provider'), value: z.enum(['endpoint', 'eurouter', 'openrouter']) }),
   z.object({
     setting: z.literal('ai_chat_model'),
     provider: z.string().min(1),
     value: z.string().min(1),
   }),
+  // Deprecated (contracts/deprecations.ts): EUrouter routing rules are gone; both fail loud.
   z.object({ setting: z.literal('ai_chat_routing_rule'), value: z.string().min(1) }),
   z.object({ setting: z.literal('ai_embedding_routing_rule'), value: z.string().min(1) }),
   z.object({ setting: z.literal('ai_use_eigen_inference'), value: z.boolean() }),
@@ -102,20 +107,13 @@ const UPDATABLE: ReadonlyArray<{ setting: SettingChange['setting']; description:
   { setting: 'company_name', description: 'The company name every page shows (Settings → Company).' },
   {
     setting: 'ai_active_provider',
-    description: 'Which saved AI provider the company runs on: eurouter or openrouter (Settings → AI provider).',
+    description:
+      'Make the company run on its own key: endpoint (the endpoint + key under Settings → AI provider → Advanced). eurouter / openrouter are deprecated and refused: both are one endpoint now.',
   },
   {
     setting: 'ai_chat_model',
     description:
-      'The chat model of a saved provider outside the model pool (not EUrouter, not OpenRouter — OpenRouter runs ai_slot_model): {provider, value: model name}.',
-  },
-  {
-    setting: 'ai_chat_routing_rule',
-    description: 'The EUrouter chat routing rule id (EUrouter routes by rule, not model name).',
-  },
-  {
-    setting: 'ai_embedding_routing_rule',
-    description: 'The EUrouter embedding routing rule id (Settings → AI provider, EUrouter model config).',
+      'The chat model of a saved onboarding provider outside the model pool (not the endpoint — it runs ai_slot_model): {provider, value: model name}.',
   },
   {
     setting: 'ai_use_eigen_inference',
@@ -193,13 +191,14 @@ function changeSentence(change: SettingChange): string {
     case 'company_name':
       return `Renamed the company to “${change.value}”`
     case 'ai_active_provider':
-      return `Switched the company’s AI provider to ${change.value === 'eurouter' ? 'EUrouter' : 'OpenRouter'}`
+      return change.value === 'endpoint'
+        ? 'Switched the company’s AI provider to its endpoint'
+        : `Switched the company’s AI provider to ${change.value}`
     case 'ai_chat_model':
       return `Set the chat model of ${change.provider} to ${change.value}`
     case 'ai_chat_routing_rule':
-      return 'Set the EUrouter chat routing rule'
     case 'ai_embedding_routing_rule':
-      return 'Set the EUrouter embedding routing rule'
+      return 'Tried to set an EUrouter routing rule (they are gone)'
     case 'ai_use_eigen_inference':
       return change.value ? 'Switched the company to eigenInference' : 'Switched the company to its own AI key'
     case 'ai_slot_model':
@@ -263,7 +262,7 @@ export function createSettingsTools(deps: SettingsToolDeps): ToolDescriptor[] {
       name: 'settings.update',
       module: KERNEL_SETTINGS_MODULE_ID,
       summary:
-        'Change one company setting from the allowlist (company_name, ai_active_provider, ai_chat_model, ai_chat_routing_rule, ai_embedding_routing_rule, ai_use_eigen_inference, ai_slot_model). Every change waits for the owner’s approval, in every approval mode; the approval covers exactly this one change. Returns the settings after the change.',
+        'Change one company setting from the allowlist (company_name, ai_active_provider, ai_chat_model, ai_use_eigen_inference, ai_slot_model). Every change waits for the owner’s approval, in every approval mode; the approval covers exactly this one change. Returns the settings after the change.',
       auditClass: 'mutate',
       activity: (input: SettingChange) => changeSentence(input),
       approvalRisk: 'internal',

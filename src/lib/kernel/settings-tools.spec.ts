@@ -29,11 +29,11 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
       providerLabel: 'openrouter',
       slots: [{ slot: 'chat', model: '~deepseek/deepseek-flash-latest', pick: null, available: true, options: ['~deepseek/deepseek-flash-latest'] }],
       embeddingModel: null,
-      activeProvider: 'openrouter',
+      activeProvider: 'endpoint',
       billing: 'byok',
       providers: [
         {
-          provider: 'openrouter',
+          provider: 'endpoint',
           configured: true,
           authType: 'api_key',
           modelChat: 'anthropic/claude-x',
@@ -128,15 +128,13 @@ describe('settings.get', () => {
     const out = (await registry.execute('settings.get', {}, agent)) as Record<string, unknown>
     expect(out).toMatchObject({
       company: { name: 'Kindred Digital Labs' },
-      ai: { activeProvider: 'openrouter' },
+      ai: { activeProvider: 'endpoint' },
       approvals: { mode: 'reasonable' },
     })
     expect((out.updatable as Array<{ setting: string }>).map((u) => u.setting)).toEqual([
       'company_name',
       'ai_active_provider',
       'ai_chat_model',
-      'ai_chat_routing_rule',
-      'ai_embedding_routing_rule',
       'ai_use_eigen_inference',
       'ai_slot_model',
     ])

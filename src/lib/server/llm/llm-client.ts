@@ -12,7 +12,6 @@ import {
   reportedTokenCount,
   type TokenUsage,
 } from '$lib/server/llm/gateway-cost'
-import { routingRuleLookupErrorMessage } from '$lib/server/llm/llm-config-guard'
 import { fitEmbeddingResponse } from '$lib/server/llm/matryoshka'
 import { assertGatewayCallWithinMemberDailyCap } from '$lib/server/llm/member-daily-cap'
 import { assertPoolModel, modelSupportsTemperature, ttsSendsVoice } from '$lib/server/llm/model-pool'
@@ -102,7 +101,7 @@ export {
 } from '$lib/server/llm/gateway-cost'
 
 /** model = the id sent; poolModel = the pool id it routes (its traits: temperature, Matryoshka), when it is one. */
-type RoutingConfig = { ruleId?: string; model: string; poolModel?: string; provider?: Record<string, unknown> }
+type RoutingConfig = { model: string; poolModel?: string; provider?: Record<string, unknown> }
 
 export type { LlmContentOrigin, LlmProviderKind, ResolvedLlmConfig } from '$lib/server/llm/types'
 import type { LlmContentOrigin, LlmProviderKind, ResolvedLlmConfig } from '$lib/server/llm/types'
@@ -133,8 +132,6 @@ export function gatewayHostFromBaseUrl(baseUrl: string): string {
     }
   }
 }
-
-const routingRuleCache = new Map<string, RoutingConfig>()
 
 /**
  * Per-user rate-limit state. Keyed by userId so that concurrent captures from different users
@@ -468,67 +465,6 @@ async function waitForSttRateLimit(userId: string): Promise<void> {
 
 
 /**
- * Resolves a routing rule to its model + provider config (cached).
- * Exported for the onboarding provider dry-run test.
- */
-export async function resolveRoutingRuleById(
-  ruleId: string,
-  apiKey: string,
-  baseUrl: string,
-): Promise<RoutingConfig> {
-  const cached = routingRuleCache.get(ruleId)
-  if (cached) return cached
-
-  const res = await fetch(`${baseUrl}/routing-rules/${ruleId}`, {
-    method: 'GET',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-  })
-  const text = await res.text()
-  let json: unknown
-  try {
-    json = JSON.parse(text) as unknown
-  } catch {
-    json = { raw: text }
-  }
-
-  if (!res.ok) {
-    throw new Error(
-      routingRuleLookupErrorMessage({
-        ruleId,
-        baseUrl,
-        status: res.status,
-        bodyPreview: text,
-      }),
-    )
-  }
-
-  const candidate =
-    (typeof json === 'object' && json && 'data' in json
-      ? (json as { data?: unknown }).data
-      : json) ?? {}
-
-  const model =
-    typeof (candidate as { model?: unknown }).model === 'string'
-      ? (candidate as { model: string }).model.trim()
-      : ''
-  if (!model) {
-    throw new Error(`Routing rule ${ruleId} is missing a model`)
-  }
-
-  const provider =
-    typeof (candidate as { provider?: unknown }).provider === 'object' &&
-    (candidate as { provider?: unknown }).provider
-      ? ((candidate as { provider: Record<string, unknown> }).provider ?? {})
-      : undefined
-
-  const resolved: RoutingConfig = { ruleId, model, ...(provider ? { provider } : {}) }
-  routingRuleCache.set(ruleId, resolved)
-  return resolved
-}
-
-/**
  * THE check on a per-call chat model (plan/phase-ai-coworkers.md §5): an override names a chat
  * model of the vetted pool (model-pool.ts), whoever passes it (a co-worker's own model, the
  * brand extraction model). Anything else, a blank string included, fails loud
@@ -540,15 +476,12 @@ function chatModelOverride(requested: string): string {
 }
 
 /**
- * The model a chat call sends. On eigenInference and an OpenRouter key: the company's chat slot
- * (a pool model), unless the caller is a dedicated tool identity with an explicit model. A
- * bring-your-own-key provider outside the pool's namespace routes as it always did.
+ * The model a chat call sends. On eigenInference and the endpoint: the company's chat slot (a
+ * pool model), unless the caller is a dedicated tool identity with an explicit model. An
+ * onboarding provider outside the pool's namespace (Copilot, a models.dev provider) routes by
+ * its own saved model name.
  */
-async function chatRoutingConfig(
-  target: SlotTarget,
-  ruleOverride?: string,
-  requestedOverride?: string,
-): Promise<RoutingConfig> {
+async function chatRoutingConfig(target: SlotTarget, requestedOverride?: string): Promise<RoutingConfig> {
   const modelOverride = requestedOverride === undefined ? undefined : chatModelOverride(requestedOverride)
   if (target.model) {
     // A pool model goes out under the id its provider routes it by (Opper's EU id, OpenRouter's id).
@@ -556,63 +489,38 @@ async function chatRoutingConfig(
     return { model: slotWireModel(target), poolModel: target.model }
   }
   const config = target.config
-  // Every non-EUrouter provider (OpenRouter, Copilot, models.dev catalog, …) is
-  // OpenAI-compatible and routes by direct model name.
-  if (config.provider !== 'eurouter') {
-    const model = modelOverride || config.modelChat?.trim() || env.LLM_MODEL_CHAT?.trim()
-    if (!model) {
-      throw new LlmNotConfiguredError(
-        `No chat model configured for this ${config.provider} credential — set one under Settings → LLM.`,
-      )
-    }
-    return { model }
+  const model = modelOverride || config.modelChat?.trim() || env.LLM_MODEL_CHAT?.trim()
+  if (!model) {
+    throw new LlmNotConfiguredError(
+      `No chat model configured for this ${config.provider} credential — set one under Settings → LLM.`,
+    )
   }
-  // EUrouter: resolve via routing rule or env model override
-  const ruleId = ruleOverride?.trim() || config.ruleChat
-  const model = modelOverride || env.LLM_MODEL_CHAT?.trim()
-  if (model) return { ...(ruleId ? { ruleId } : {}), model }
-  if (ruleId) return resolveRoutingRuleById(ruleId, config.apiKey, config.baseUrl)
-  throw new LlmNotConfiguredError(
-    'LLM chat rule not configured: set LLM_RULE_CHAT in environment or configure via Settings → LLM Provider',
-  )
+  return { model }
 }
 
-/** The install's fixed embedding model; a bring-your-own-key provider outside the pool routes as it always did. */
+/** The install's fixed embedding model; an onboarding provider outside the pool routes by its own saved model. */
 async function embeddingRoutingConfig(target: SlotTarget): Promise<RoutingConfig> {
   if (target.model) return { model: slotWireModel(target), poolModel: target.model }
   const config = target.config
-  // Every non-EUrouter provider (OpenRouter, Copilot, models.dev catalog, …) is
-  // OpenAI-compatible and routes by direct model name.
-  if (config.provider !== 'eurouter') {
-    if (NO_EMBEDDING_PROVIDERS.has(config.provider) && !config.modelEmbedding?.trim()) {
-      throw new LlmNotConfiguredError(
-        `${config.provider} does not provide embeddings — save an embedding-capable provider (EUrouter, OpenRouter, …) for memory features.`,
-      )
-    }
-    const model = config.modelEmbedding?.trim() || env.LLM_MODEL_EMBEDDING?.trim()
-    if (!model) {
-      throw new LlmNotConfiguredError(
-        `No embedding model configured for this ${config.provider} credential — set one under Settings → LLM.`,
-      )
-    }
-    return { model }
+  if (NO_EMBEDDING_PROVIDERS.has(config.provider) && !config.modelEmbedding?.trim()) {
+    throw new LlmNotConfiguredError(
+      `${config.provider} does not provide embeddings — save an endpoint and key under Settings → AI provider → Advanced for memory features.`,
+    )
   }
-  // EUrouter: resolve via routing rule or env model override
-  const ruleId = config.ruleEmbedding
-  const model = env.LLM_MODEL_EMBEDDING?.trim()
-  if (model) return { ...(ruleId ? { ruleId } : {}), model }
-  if (ruleId) return resolveRoutingRuleById(ruleId, config.apiKey, config.baseUrl)
-  throw new LlmNotConfiguredError(
-    'LLM embedding rule not configured: set LLM_RULE_EMBEDDING in environment or configure via Settings → LLM Provider',
-  )
+  const model = config.modelEmbedding?.trim() || env.LLM_MODEL_EMBEDDING?.trim()
+  if (!model) {
+    throw new LlmNotConfiguredError(
+      `No embedding model configured for this ${config.provider} credential — set one under Settings → LLM.`,
+    )
+  }
+  return { model }
 }
 
 /** What a chat completion for this identity resolves to right now — the truthful "which model am I". */
 export type ChatModelDescription = {
   provider: LlmProviderKind
-  /** The upstream model name the gateway sends (resolved from the routing rule when no model is set). */
+  /** The upstream model name the gateway sends. */
   model: string
-  routingRuleId: string | null
   billing: 'byok' | 'platform'
   gatewayHost: string
 }
@@ -630,7 +538,6 @@ export async function describeChatModel(userId: string): Promise<ChatModelDescri
   return {
     provider: config.provider,
     model: routing.model,
-    routingRuleId: routing.ruleId ?? null,
     billing: byok ? 'byok' : 'platform',
     gatewayHost: gatewayHostFromBaseUrl(config.baseUrl),
   }
@@ -663,8 +570,7 @@ function embeddingActivityPreview(
 }
 
 /**
- * Chat completions: `POST ${baseUrl}/chat/completions`.
- * Body uses `rule_id` from the user's LLM config (DB row) or LLM_RULE_CHAT env var.
+ * Chat completions: `POST ${baseUrl}/chat/completions`, by model name.
  */
 export async function llmChatCompletion(input: {
   userId: string
@@ -675,8 +581,6 @@ export async function llmChatCompletion(input: {
   task: AiTaskId
   /** A finer name for the cost row's `operation` than the task's own (an agent loop's step). */
   operationLabel?: string
-  /** Override chat routing rule (e.g. LLM_RULE_ROUTER for the agent router judge). */
-  routingRuleId?: string
   /**
    * Explicit chat model for this call (a co-worker's own model) — wins
    * over per-credential/env chat routing, never silently defaulted. Must be a chat model of the
@@ -718,7 +622,6 @@ async function llmChatCompletionInner(input: {
   maxTokens?: number
   task: AiTaskId
   operationLabel?: string
-  routingRuleId?: string
   modelOverride?: string
   responseFormat?: 'json_object'
   aiSessionId?: string
@@ -738,7 +641,7 @@ async function llmChatCompletionInner(input: {
   const activityProvider = activityProviderForLlmConfig(config.provider)
   const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
   const url = `${config.baseUrl}/chat/completions`
-  const routing = await chatRoutingConfig(target, input.routingRuleId, input.modelOverride)
+  const routing = await chatRoutingConfig(target, input.modelOverride)
   const { task } = input
   const operation = input.operationLabel ?? aiTaskOperation(task)
   // sanitizeChatMessages spreads each message, so tool calls and attachments pass through it.
@@ -761,7 +664,6 @@ async function llmChatCompletionInner(input: {
       if (!isGraphScaleQuiet()) {
         console.info(`[llm.chat:${task}] attempt ${attempt}/${maxAttempts}`, {
           model: routing.model,
-          ruleId: routing.ruleId ?? null,
           messageCount: messages.length,
           totalChars: messages.reduce((n, m) => n + m.content.length, 0),
         })
@@ -788,9 +690,7 @@ async function llmChatCompletionInner(input: {
             ...opperUsageTagHeaders(config),
           },
           body: JSON.stringify({
-            ...(routing.ruleId ? { rule_id: routing.ruleId } : {}),
             model: routing.model,
-            ...(routing.provider ? { provider: routing.provider } : {}),
             messages: messages.map(toWireMessage),
             ...(input.temperature !== undefined && modelSupportsTemperature(routing.poolModel ?? routing.model)
               ? { temperature: input.temperature }
@@ -821,8 +721,6 @@ async function llmChatCompletionInner(input: {
         console.error(`[llm.chat:${task}] DIAG 4xx`, {
           status: res.status,
           model: routing.model,
-          ruleId: routing.ruleId ?? null,
-          provider: routing.provider ?? null,
           messageCount: messages.length,
           messageSizes: messages.map((m) => ({ role: m.role, len: m.content.length })),
           totalChars: messages.reduce((n, m) => n + m.content.length, 0),
@@ -903,7 +801,7 @@ async function llmChatCompletionInner(input: {
 }
 
 /**
- * Embeddings: `POST ${baseUrl}/embeddings` with rule_id from the user's LLM config.
+ * Embeddings: `POST ${baseUrl}/embeddings`, by model name.
  */
 export async function llmCreateEmbeddings(input: {
   userId: string
@@ -952,7 +850,7 @@ async function llmCreateEmbeddingsInner(input: {
         if (NO_EMBEDDING_PROVIDERS.has(config.provider)) {
           // Fail loud BEFORE the request: this provider cannot embed at all.
           throw new LlmNotConfiguredError(
-            `${config.provider} does not provide embeddings — save an embedding-capable provider (EUrouter, OpenRouter, …) for memory features.`,
+            `${config.provider} does not provide embeddings — save an endpoint and key under Settings → AI provider → Advanced for memory features.`,
           )
         }
         res = await fetch(url, {
@@ -964,9 +862,7 @@ async function llmCreateEmbeddingsInner(input: {
             ...opperUsageTagHeaders(config),
           },
           body: JSON.stringify({
-            ...(routing.ruleId ? { rule_id: routing.ruleId } : {}),
             model: routing.model,
-            ...(routing.provider ? { provider: routing.provider } : {}),
             dimensions: EMBEDDING_DIMENSIONS,
             input: input.input,
           }),
@@ -1059,8 +955,7 @@ function sttTranscriptPreview(body: unknown): string {
 
 /**
  * Where speech-to-text's credentials come from: the company's source (Settings → AI). Audio
- * always goes to an OpenRouter-namespace endpoint, whatever chat provider the company picked:
- * eigenInference, or the company's own OpenRouter key.
+ * goes where every other slot goes: eigenInference, or the company's own endpoint.
  */
 export async function sttCredentialSource(userId: string): Promise<'byok' | 'platform'> {
   return (await companySlotSource(userId)) === 'byok' ? 'byok' : 'platform'
@@ -1234,7 +1129,7 @@ async function llmCreateTranscriptionDedicated(
  * Returns the gateway's audio bytes (mp3) — the assistant's voice is the
  * gateway's neural TTS, never the browser's speechSynthesis.
  * Runs on the company's text-to-speech slot (eigenInference or the company's
- * own OpenRouter key), like speech to text.
+ * own endpoint), like speech to text.
  */
 export async function llmCreateSpeech(input: {
   userId: string

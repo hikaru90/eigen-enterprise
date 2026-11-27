@@ -123,7 +123,7 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
   expect(ownerAvatar, picture).toMatch(/^[0-9a-f]{64}$/)
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

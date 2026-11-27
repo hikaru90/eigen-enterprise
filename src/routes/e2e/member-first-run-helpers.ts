@@ -41,7 +41,7 @@ async function addVirtualAuthenticator(context: BrowserContext, page: Page): Pro
 async function connectProvider(page: Page): Promise<void> {
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

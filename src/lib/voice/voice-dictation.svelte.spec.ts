@@ -30,16 +30,16 @@ describe('voice-dictation.svelte', () => {
   })
 
   it('when dictation cannot work, the mic says what is missing instead of failing after a recording', async () => {
-    appPage.data = { shell: { dictation: { ready: false, missing: 'openrouter_key' } } }
+    appPage.data = { shell: { dictation: { ready: false, missing: 'endpoint_key' } } }
     render(VoiceDictation, { ontranscript: vi.fn() })
     const mic = page.getByTestId('voice-mic')
     await expect.element(mic).toHaveAttribute('aria-disabled', 'true')
-    await expect.element(mic).toHaveAttribute('title', DICTATION_MISSING_MESSAGE.openrouter_key)
+    await expect.element(mic).toHaveAttribute('title', DICTATION_MISSING_MESSAGE.endpoint_key)
     // a tap says it on screen (not only in a tooltip), and records nothing
     await mic.click({ force: true }) // aria-disabled: still tappable, it explains itself
     await expect
       .element(page.getByTestId('voice-error'))
-      .toHaveTextContent(DICTATION_MISSING_MESSAGE.openrouter_key)
+      .toHaveTextContent(DICTATION_MISSING_MESSAGE.endpoint_key)
     await expect.element(page.getByRole('alert')).toBeVisible()
     expect(doubles.getUserMedia).not.toHaveBeenCalled()
     await page.getByTestId('voice-discard').click()

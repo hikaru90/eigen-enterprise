@@ -56,7 +56,7 @@ async function member(browser: Browser, role: 'admin' | 'member', name: string):
   await completeProfileViaApi(page, profileNames(name))
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

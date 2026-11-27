@@ -1,23 +1,31 @@
+import { and, eq } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
-import { llmActiveProvider, userPreference, type BillingMode } from '$lib/server/db/schema'
-import { assertByokConfigured } from '$lib/server/llm/preferences'
+import { llmActiveProvider, llmProviderConfig, userPreference, type BillingMode } from '$lib/server/db/schema'
+import { LlmNotConfiguredError } from '$lib/server/llm/errors'
 import { companySwitch } from '$lib/server/llm/save-provider-config'
-
-/** The providers a person can make active (Settings → AI provider). */
-export type ActivatableLlmProvider = 'eurouter' | 'openrouter'
+import type { LlmProviderKind } from '$lib/server/llm/types'
 
 /**
- * Makes one of the person's SAVED providers the active one and switches them to
- * BYOK billing — the single path behind Settings → AI provider and the agent's
- * settings.update. Fails loud when no BYOK credentials are saved. For the company owner
- * this is the company choosing its own key: "Use eigenInference" turns off (CB1).
+ * Makes one of the person's SAVED providers (the endpoint, or one onboarding connected) the
+ * active one and switches them to BYOK billing — the single path behind the agent's
+ * settings.update. Fails loud when that provider is not saved. For the company owner this is
+ * the company choosing its own key: "Use eigenInference" turns off (CB1).
  */
 export async function setActiveLlmProvider(
   db: AppDatabase,
   userId: string,
-  provider: ActivatableLlmProvider,
+  provider: LlmProviderKind,
 ): Promise<void> {
-  await assertByokConfigured(userId)
+  const [saved] = await db
+    .select({ provider: llmProviderConfig.provider })
+    .from(llmProviderConfig)
+    .where(and(eq(llmProviderConfig.userId, userId), eq(llmProviderConfig.provider, provider)))
+    .limit(1)
+  if (!saved) {
+    throw new LlmNotConfiguredError(
+      `No ${provider} credential is saved. Save an endpoint and key under Settings → AI provider → Advanced first.`,
+    )
+  }
   await db
     .insert(llmActiveProvider)
     .values({ userId, provider })

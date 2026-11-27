@@ -101,14 +101,16 @@ describe('getProviderCatalog', () => {
     ])
   })
 
-  it('pins EUrouter first-class at the top with routing-rule semantics', async () => {
+  it('pins no provider: EUrouter is a catalog entry like any other, sorted by name', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(FIXTURE)))
 
     const { providers } = await getProviderCatalog()
 
-    expect(providers[0]?.id).toBe('eurouter')
-    expect(providers[0]?.baseUrl).toBe('https://api.eurouter.ai/v1')
-    expect(providers[0]?.envVar).toBe('LLM_API_KEY')
+    const names = providers.map((p) => p.name)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    const eurouter = providers.filter((p) => p.id === 'eurouter')
+    expect(eurouter).toHaveLength(1)
+    expect(eurouter[0]?.baseUrl).toBe('https://mirror.example/v1')
   })
 
   it('serves from cache without refetching within the cache window', async () => {

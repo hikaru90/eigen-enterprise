@@ -72,9 +72,9 @@ Manage or delete your profile later at **Settings → Grounding profile** (`/set
 
 BYOK is **not** part of the welcome tour. To use your own gateway:
 
-1. Open **Settings → LLM → BYOK**.
-2. Configure **EUrouter** or **OpenRouter**.
-3. Switch **Billing method** to **Bring your own key (BYOK)** and save.
+1. Open **Settings → AI provider → Advanced**.
+2. Enter an **endpoint** (any OpenAI-compatible base URL: OpenRouter, EUrouter, a gateway of your own) and its **API key**, and save.
+3. Turn off **Use eigenInference**.
 
 BYOK skips the credits gate but **grounding is still required** before capture.
 
@@ -96,8 +96,7 @@ Create only the accounts that match how you want billing and auth to work.
 
 | Account                                              | When you need it                                         | What it is used for                                                                                                                                    |
 | ---------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **[OpenRouter](https://openrouter.ai)**              | The company's own key (eigenInference off)               | Every model slot: chat, embeddings, speech to text, text to speech, decisions. Pasted by the owner in Settings → AI provider → Advanced.               |
-| **[EUrouter](https://eurouter.ai)**                  | Optional: the company's own EUrouter key                 | Chat + embeddings via routing rules (Settings → AI provider → Advanced, or `LLM_BASE_URL` + `LLM_API_KEY` + `LLM_RULE_*`). Speech still needs OpenRouter. |
+| **An OpenAI-compatible endpoint** (e.g. [OpenRouter](https://openrouter.ai)) | The company's own key (eigenInference off) | Every model slot: chat, embeddings, speech to text, text to speech, decisions, by the model pool's ids. The owner saves its URL and key in Settings → AI provider → Advanced. |
 | **[PayPal Developer](https://developer.paypal.com)** | Wallet top-ups (platform credits)                        | In-app credit purchases (`PAYPAL_API_BASE`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`). Omit if all users will use BYOK only.                         |
 | **Google Cloud OAuth client**                        | Optional social sign-in                                  | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — callback `{ORIGIN}/api/auth/callback/google`.                                                             |
 | **GitHub OAuth app**                                 | Optional social sign-in                                  | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` — callback `{ORIGIN}/api/auth/callback/github`.                                                             |
@@ -127,15 +126,14 @@ Settings → AI provider has one switch, **Use eigenInference**, and the role sl
 
 **eigenInference off:** the company's own key, saved by the owner under Settings → AI provider → Advanced. Optional deployment-wide fallbacks, read only when the owner saved none:
 
-| Variable                               | Purpose                     |
-| -------------------------------------- | --------------------------- |
-| `OPENROUTER_BASE_URL`                  | OpenRouter base URL         |
-| `OPENROUTER_API_KEY`                   | OpenRouter API key fallback |
-| `LLM_BASE_URL`                         | EUrouter base URL           |
-| `LLM_API_KEY`                          | EUrouter API key fallback   |
-| `LLM_RULE_CHAT` / `LLM_RULE_EMBEDDING` | EUrouter rule UUIDs         |
+| Variable       | Purpose                                   |
+| -------------- | ----------------------------------------- |
+| `LLM_BASE_URL` | The endpoint: an OpenAI-compatible base URL |
+| `LLM_API_KEY`  | Its API key                               |
 
-**Removed in CB1:** the self-hosted service accounts `SERVICE_API_KEY_EUROUTER` (with `LLM_BASE_URL`) and `SERVICE_API_KEY_OPENROUTER` (with `OPENROUTER_BASE_URL`). A server that used them: turn off "Use eigenInference" and paste the same key under Advanced (OpenRouter; or EUrouter with its rule UUIDs).
+**Removed in CB1:** the self-hosted service accounts `SERVICE_API_KEY_EUROUTER` (with `LLM_BASE_URL`) and `SERVICE_API_KEY_OPENROUTER` (with `OPENROUTER_BASE_URL`). A server that used them: turn off "Use eigenInference" and save the same URL and key under Advanced.
+
+**Removed with the endpoint (0241):** the separate OpenRouter / EUrouter keys, EUrouter routing rules (`LLM_RULE_CHAT` / `LLM_RULE_EMBEDDING`) and the `OPENROUTER_BASE_URL` / `OPENROUTER_API_KEY` fallback. One endpoint runs every slot, speech included; set `LLM_BASE_URL` + `LLM_API_KEY` instead.
 
 PayPal (`PAYPAL_API_BASE`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`) is only for wallet top-ups.
 
@@ -196,7 +194,7 @@ Users can open **Get early access — self-hosted** (`/signup?plan=self-hosted`)
 Direct them to:
 
 - **Settings → LLM → Credits** if you enabled platform credits and PayPal.
-- **Settings → LLM → BYOK** if they should use their own EUrouter or OpenRouter keys.
+- **Settings → AI provider → Advanced** if they should use their own endpoint and key.
 
 ---
 

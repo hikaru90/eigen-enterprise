@@ -1,11 +1,7 @@
 import { activityProviderForLlmConfig } from '$lib/server/activity/gateway-providers'
 import { logActivityCall } from '$lib/server/activity/log-call'
 import { getDb } from '$lib/server/db'
-import {
-  gatewayHostFromBaseUrl,
-  gatewayReportedCostUsdForLog,
-  resolveRoutingRuleById,
-} from '$lib/server/llm/llm-client'
+import { gatewayHostFromBaseUrl, gatewayReportedCostUsdForLog } from '$lib/server/llm/llm-client'
 import type { ResolvedLlmConfig } from '$lib/server/llm/types'
 
 export type ProviderTestResult =
@@ -15,26 +11,15 @@ export type ProviderTestResult =
 const PROVIDER_TEST_TIMEOUT_MS = 15_000
 
 /**
- * Config-driven routing for the pre-save provider test: the credentials under test must
- * stand alone (deployment env must not silently complete them).
+ * The model the pre-save provider test sends: the credentials under test must stand alone
+ * (deployment env must not silently complete them).
  */
-async function routingConfigForTest(config: ResolvedLlmConfig): Promise<{ model: string; ruleId?: string }> {
-  if (config.provider === 'eurouter') {
-    const ruleId = config.ruleChat?.trim()
-    if (ruleId) {
-      const resolved = await resolveRoutingRuleById(ruleId, config.apiKey, config.baseUrl)
-      return { model: resolved.model, ruleId }
-    }
-    const model = config.modelChat?.trim()
-    if (model) return { model }
-    throw new Error('No chat routing rule or model configured for this EUrouter credential.')
-  }
-
+function modelForTest(config: ResolvedLlmConfig): string {
   const model = config.modelChat?.trim()
   if (!model) {
-    throw new Error('No chat model configured for this OpenRouter credential.')
+    throw new Error(`No chat model configured for this ${config.provider} credential.`)
   }
-  return { model }
+  return model
 }
 
 /**
@@ -52,7 +37,7 @@ export async function testLlmProviderConnection(
   const startedAt = Date.now()
 
   try {
-    const routing = await routingConfigForTest(config)
+    const model = modelForTest(config)
     const res = await fetch(`${config.baseUrl}/chat/completions`, {
       signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
       method: 'POST',
@@ -61,8 +46,7 @@ export async function testLlmProviderConnection(
         Authorization: `Bearer ${config.apiKey}`,
       },
       body: JSON.stringify({
-        ...(routing.ruleId ? { rule_id: routing.ruleId } : {}),
-        model: routing.model,
+        model,
         messages: [{ role: 'user', content: 'ping' }],
         max_tokens: 1,
         temperature: 0,
@@ -87,7 +71,7 @@ export async function testLlmProviderConnection(
         provider: activityProvider,
         gatewayHost,
         task: 'setup.provider_test',
-        model: routing.model,
+        model,
         operation: 'llm.chat.provider-test.error',
         baseCostUsd: 0,
         context: 'provider connection test',
@@ -101,13 +85,13 @@ export async function testLlmProviderConnection(
       provider: activityProvider,
       gatewayHost,
       task: 'setup.provider_test',
-      model: routing.model,
+      model,
       operation: 'llm.chat.provider-test.success',
       baseCostUsd: gatewayReportedCostUsdForLog(json),
       context: 'provider connection test',
       durationMs: latencyMs,
     })
-    return { ok: true, model: routing.model, latencyMs }
+    return { ok: true, model, latencyMs }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     return { ok: false, error: `Provider test failed: ${message}` }

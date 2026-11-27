@@ -1,7 +1,7 @@
+import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
 import { onCompanyProvider } from './company-provider'
 import { isLlmNotConfiguredError } from './errors'
 import { loadOpenRouterSttConfig, sttCredentialSource } from './llm-client'
-import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
 
 export type { SpeechMissing, SpeechReadiness } from '$lib/voice/dictation-readiness'
 
@@ -34,12 +34,12 @@ export async function speechToTextReadiness(
         return { ready: true }
       } catch (err) {
         if (!isLlmNotConfiguredError(err)) throw err
-        return { ready: false, missing: source === 'byok' ? 'openrouter_key' : 'platform_key' }
+        return { ready: false, missing: source === 'byok' ? 'endpoint_key' : 'platform_key' }
       }
     })
   } catch (err) {
     // no owner yet: there is no account whose key dictation could use
-    if (isLlmNotConfiguredError(err)) return { ready: false, missing: 'openrouter_key' }
+    if (isLlmNotConfiguredError(err)) return { ready: false, missing: 'endpoint_key' }
     throw err
   }
 }

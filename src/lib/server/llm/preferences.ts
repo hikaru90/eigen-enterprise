@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm'
 import { decryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import { withDbUser } from '$lib/server/db'
 import { llmProviderConfig, userPreference, type BillingMode } from '$lib/server/db/schema'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
 
 export async function isByokBilling(userId: string): Promise<boolean> {
   return withDbUser(userId, async (db) => {
@@ -16,7 +15,7 @@ export async function isByokBilling(userId: string): Promise<boolean> {
   })
 }
 
-/** True when the user has at least one stored OpenRouter or EUrouter credential row. */
+/** True when the user has at least one stored provider credential row (the endpoint, or an onboarding provider). */
 export async function hasSavedByokLlmCredentials(userId: string): Promise<boolean> {
   return withDbUser(userId, async (db) => {
     const rows = await db
@@ -51,13 +50,4 @@ export async function hasSavedByokLlmCredentials(userId: string): Promise<boolea
     )
     return rows.some((r, idx) => Boolean(r.baseUrl?.trim() && keys[idx]))
   })
-}
-
-export async function assertByokConfigured(userId: string): Promise<void> {
-  const ok = await hasSavedByokLlmCredentials(userId)
-  if (!ok) {
-    throw new LlmNotConfiguredError(
-      'BYOK requires saved OpenRouter or EUrouter credentials under Settings → LLM → BYOK.',
-    )
-  }
 }

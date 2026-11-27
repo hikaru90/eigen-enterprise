@@ -33,8 +33,6 @@ export function loadEigenInferenceConfig(): ResolvedLlmConfig {
     ...(platformAi.usageTag ? { eigenInferenceUsageTag: platformAi.usageTag } : {}),
     baseUrl: platformAi.baseUrl,
     apiKey: platformAi.apiKey,
-    ruleChat: null,
-    ruleEmbedding: null,
     modelChat: null,
     modelEmbedding: platformAi.modelEmbedding,
   }

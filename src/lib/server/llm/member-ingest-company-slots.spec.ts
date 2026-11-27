@@ -19,17 +19,15 @@ const { mockEnv, ownerRows, pinned, decryptMock } = vi.hoisted(() => ({
   // os.cerberusblue.com: no LLM_*, no SERVICE_API_KEY_*, no OPENROUTER_*, no PLATFORM_LLM_*.
   mockEnv: { EMBEDDING_COMPRESS_INTENSITY: 'lite', LLM_MIN_REQUEST_INTERVAL_MS: '0' } as Record<string, string>,
   ownerRows: {
-    active: [{ userId: 'owner-olga', provider: 'openrouter' }],
+    active: [{ userId: 'owner-olga', provider: 'endpoint' }],
     providers: [
       {
         userId: 'owner-olga',
-        provider: 'openrouter',
+        provider: 'endpoint',
         baseUrl: 'https://openrouter.ai/api/v1',
         apiKey: '',
         apiKeyEncrypted: 'sealed',
         authType: 'api_key',
-        ruleChat: null,
-        ruleEmbedding: null,
         modelChat: '~deepseek/deepseek-flash-latest',
         modelEmbedding: null,
       },

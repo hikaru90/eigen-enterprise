@@ -72,7 +72,7 @@ const MODEL_ID_TO_LABEL =
   'Example: coworkers.get {user_id} → read .modelLabel, not .modelId. To pick a model keep passing model_id to coworkers.update (own key only).'
 const PROVIDER_TO_LABEL =
   'Show ai.providerLabel instead of ai.modelProvider: it is "eigenInference" on eigenInference (no provider named) ' +
-  'and the provider (e.g. "openrouter") on the company\'s own key. Example: settings.get {} → read .ai.providerLabel.'
+  'and the provider (e.g. "endpoint") on the company\'s own key. Example: settings.get {} → read .ai.providerLabel.'
 
 const LABEL_DEPRECATIONS: readonly Deprecation[] = [
   ...['create', 'get', 'update', 'enable', 'disable', 'remove'].map((verb) => ({
@@ -98,7 +98,68 @@ const LABEL_DEPRECATIONS: readonly Deprecation[] = [
   })),
 ]
 
-export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS]
+/**
+ * Bring your own key is one endpoint + key (branch byok-endpoint, ported 2026-12-04): EUrouter
+ * routing rules and the eurouter/openrouter provider values are gone; tool shapes stay until the window ends.
+ */
+const ROUTING_RULES_GONE =
+  'EUrouter routing rules are gone (bring your own key is one endpoint + key that runs the company’s slot models). '
+
+const ROUTING_RULE_DEPRECATIONS: readonly Deprecation[] = [
+  {
+    item: 'tool:kernel.whoami.output.model.routingRuleId',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: 'tool:kernel.whoami.output.model.model',
+    howToMigrate: `${ROUTING_RULES_GONE}It is always null now; read model.model for the model a chat call sends.`,
+  },
+  {
+    item: 'tool:settings.get.output.ai.providers.[].ruleChat',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: null,
+    howToMigrate: `${ROUTING_RULES_GONE}It is always null now; settings.get's ai.slots names each slot's model.`,
+  },
+  {
+    item: 'tool:settings.get.output.ai.providers.[].ruleEmbedding',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: null,
+    howToMigrate: `${ROUTING_RULES_GONE}It is always null now; settings.get's ai.embeddingModel is the install's embedding model.`,
+  },
+  {
+    item: 'tool:settings.update.output.ai.providers.[].ruleChat',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: null,
+    howToMigrate: `${ROUTING_RULES_GONE}It is always null now; ai.slots names each slot's model.`,
+  },
+  {
+    item: 'tool:settings.update.output.ai.providers.[].ruleEmbedding',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: null,
+    howToMigrate: `${ROUTING_RULES_GONE}It is always null now; ai.embeddingModel is the install's embedding model.`,
+  },
+  {
+    item: 'tool:settings.update.input.value',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: 'tool:settings.update.input.value',
+    howToMigrate:
+      'ai_active_provider values "eurouter" and "openrouter" fail with invalid_input and will leave the enum: bring your own key is one endpoint + key now. Use {setting: "ai_active_provider", value: "endpoint"}.',
+  },
+  {
+    item: 'tool:settings.update.input.setting',
+    since: '0.5.64',
+    sinceDate: '2026-12-04',
+    replacement: 'tool:settings.update.input.setting',
+    howToMigrate: `${ROUTING_RULES_GONE}The settings ai_chat_routing_rule and ai_embedding_routing_rule fail with invalid_input and will leave the enum; pick models with {setting: "ai_slot_model", slot: "chat", value: "<pool model>"}.`,
+  },
+]
+
+export const DEPRECATIONS: readonly Deprecation[] = [...HANDOVER_DEPRECATIONS, ...LABEL_DEPRECATIONS, ...ROUTING_RULE_DEPRECATIONS]
+
 
 /** Minimum number of minor releases a deprecated item keeps working. */
 export const DEPRECATION_MIN_MINOR_RELEASES = 2

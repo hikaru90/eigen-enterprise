@@ -33,7 +33,7 @@ async function newMember(context: BrowserContext, page: Page, role: 'admin' | 'm
   await completeProfileViaApi(page, profileNames(name))
   const saved = await page.request.post('/api/onboarding/provider', {
     data: {
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: GATEWAY_BASE_URL,
       apiKey: `e2e-key-${Date.now()}`,
       modelChat: 'mock-chat-model',

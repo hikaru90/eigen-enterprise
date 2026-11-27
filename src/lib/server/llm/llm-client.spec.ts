@@ -10,7 +10,10 @@ import {
   llmCreateSpeech,
   llmCreateTranscription,
 } from './llm-client'
-import { ModelNotInPoolError, ModelNotServedError } from './model-pool'
+import { ModelNotInPoolError, ModelNotServedError, recommendedModel } from './model-pool'
+
+/** The company's own endpoint routes by OpenRouter's pool ids: chat runs the pool's pick there. */
+const POOL_CHAT = recommendedModel('chat', 'openrouter')
 
 /** The company's per-person daily AI cap (DC3): unset (null) unless a spec sets it. */
 const { capStore } = vi.hoisted(() => ({
@@ -46,17 +49,13 @@ const { mockEnv, logActivityCallMock, getDbMock, decryptTenantValueMock, PostHog
     return {
       mockEnv: {
         LLM_BASE_URL: 'https://example.test',
-        LLM_RULE_CHAT: 'rule-chat',
-        LLM_RULE_EMBEDDING: 'rule-embed',
         LLM_MODEL_CHAT: 'gpt-test',
-        LLM_MODEL_EMBEDDING: 'text-embedding-3-small',
+        LLM_MODEL_EMBEDDING: 'openai/text-embedding-3-small',
         LLM_MIN_REQUEST_INTERVAL_MS: '0',
         LLM_REQUEST_TIMEOUT_MS: '',
         LLM_SERIAL_REQUESTS: '',
         LLM_API_KEY: 'key-1',
         SERVICE_API_KEY_EUROUTER: 'service-eurouter-key',
-        OPENROUTER_BASE_URL: 'https://openrouter.example/api/v1',
-        OPENROUTER_API_KEY: 'openrouter-key',
         SERVICE_API_KEY_OPENROUTER: 'service-openrouter-key',
       } as ExtendedPrivateEnv,
       logActivityCallMock: vi.fn(),
@@ -157,10 +156,8 @@ describe('llm client retries', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
-    mockEnv.LLM_RULE_EMBEDDING = 'rule-embed'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -192,6 +189,19 @@ describe('llm client retries', () => {
   })
 
   it('never sends session_id to a provider outside the OpenRouter namespace', async () => {
+    mockSequentialDbLimitResults(
+      [{ provider: 'groq' }],
+      [
+        {
+          provider: 'groq',
+          baseUrl: 'https://groq.example/openai/v1',
+          apiKey: 'groq-key',
+          apiKeyEncrypted: null,
+          modelChat: 'llama-test',
+          modelEmbedding: null,
+        },
+      ],
+    )
     const fetchMock = vi.fn(async () => response(true, 200, { choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hello' }], aiSessionId: 'conv-42' })
@@ -220,7 +230,7 @@ describe('llm client retries', () => {
       expect.anything(),
       'u1',
       expect.objectContaining({
-        provider: 'eurouter',
+        provider: 'endpoint',
         operation: 'llm.chat.chat.success(attempt=1)',
         gatewayHost: 'example.test',
       }),
@@ -267,7 +277,7 @@ describe('llm client retries', () => {
       model?: string
     }
     expect(body.temperature).toBe(0.7)
-    expect(body.model).toBe('gpt-test')
+    expect(body.model).toBe(POOL_CHAT)
   })
 
   it('chat retries exactly three attempts then fails', async () => {
@@ -456,60 +466,6 @@ describe('llm client retries', () => {
     )
   })
 
-  it('fails when chat model and rule are both missing', async () => {
-    mockEnv.LLM_MODEL_CHAT = ''
-    mockEnv.LLM_RULE_CHAT = ''
-    await expect(
-      llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }),
-    ).rejects.toThrow(/LLM_RULE_CHAT/)
-  })
-
-  it('fails when embedding model and rule are both missing', async () => {
-    mockEnv.LLM_MODEL_EMBEDDING = ''
-    mockEnv.LLM_RULE_EMBEDDING = ''
-    await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
-      /LLM_RULE_EMBEDDING/,
-    )
-  })
-
-  it('uses explicit chat model when provided', async () => {
-    mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    const fetchMock = vi.fn(async () =>
-      response(true, 200, {
-        usage: { prompt_tokens: 1, completion_tokens: 1 },
-        choices: [],
-      }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
-      model: string
-      rule_id?: string
-    }
-    expect(body.model).toBe('gpt-test')
-    expect(body.rule_id).toBe('rule-chat')
-  })
-
-  it('resolves embedding model from routing rule when model env missing', async () => {
-    mockEnv.LLM_MODEL_EMBEDDING = ''
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        response(true, 200, {
-          data: { model: 'text-embedding-3-small', provider: { data_residency: 'EU' } },
-        }),
-      )
-      .mockResolvedValueOnce(response(true, 200, { usage: { total_tokens: 5 }, data: [] }))
-    vi.stubGlobal('fetch', fetchMock)
-    await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
-    const body = JSON.parse(fetchMockInit(fetchMock, 1).body as string) as {
-      model: string
-      provider?: Record<string, unknown>
-    }
-    expect(body.model).toBe('text-embedding-3-small')
-    expect(body.provider).toEqual({ data_residency: 'EU' })
-  })
-
   it('fails when base url is missing', async () => {
     mockEnv.LLM_BASE_URL = ''
     await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toBeInstanceOf(
@@ -695,102 +651,6 @@ describe('llm client retries', () => {
       vi.useRealTimers()
     }
   })
-
-  it('resolves chat routing rule via /routing-rules when model env is empty', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_CHAT = ''
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(response(true, 200, { data: { model: 'rule-model' } }))
-      .mockResolvedValueOnce(
-        response(true, 200, {
-          usage: { prompt_tokens: 1, completion_tokens: 1 },
-          choices: [],
-        }),
-      )
-    vi.stubGlobal('fetch', fetchMock)
-    const { llmChatCompletion: chat } = await import('./llm-client')
-    await chat({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    const body = JSON.parse(fetchMockInit(fetchMock, 1).body as string) as {
-      model: string
-      rule_id?: string
-    }
-    expect(body.model).toBe('rule-model')
-    expect(body.rule_id).toBe('rule-chat')
-  })
-
-  it('throws when routing rule lookup fails', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_EMBEDDING = ''
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => response(false, 404, { error: 'no such rule' })),
-    )
-    const { llmCreateEmbeddings: embed } = await import('./llm-client')
-    await expect(embed({ userId: 'u1', input: 'hi' })).rejects.toThrow(/Routing rule lookup failed/)
-  })
-
-  it('omits rule_id from chat body when only LLM_MODEL_CHAT is set', async () => {
-    mockEnv.LLM_RULE_CHAT = ''
-    const fetchMock = vi.fn(async () =>
-      response(true, 200, {
-        usage: { prompt_tokens: 1, completion_tokens: 1 },
-        choices: [],
-      }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
-      model: string
-      rule_id?: string
-    }
-    expect(body.model).toBe('gpt-test')
-    expect(body.rule_id).toBeUndefined()
-  })
-
-  it('omits rule_id from embedding body when only LLM_MODEL_EMBEDDING is set', async () => {
-    mockEnv.LLM_RULE_EMBEDDING = ''
-    const fetchMock = vi.fn(async () =>
-      response(true, 200, { usage: { total_tokens: 1 }, data: [] }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
-    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as {
-      model: string
-      rule_id?: string
-    }
-    expect(body.model).toBe('text-embedding-3-small')
-    expect(body.rule_id).toBeUndefined()
-  })
-
-  it('throws when routing rule response is missing a model from non-json body', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_EMBEDDING = ''
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => response(true, 200, { data: {} })),
-    )
-    const { llmCreateEmbeddings: embed } = await import('./llm-client')
-    await expect(embed({ userId: 'u1', input: 'hi' })).rejects.toThrow(/missing a model/)
-  })
-
-  it('throws when routing rule response is missing a model', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_EMBEDDING = ''
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          ({
-            ok: true,
-            status: 200,
-            text: async () => 'not json at all',
-          }) as unknown as Response,
-      ),
-    )
-    const { llmCreateEmbeddings: embed } = await import('./llm-client')
-    await expect(embed({ userId: 'u1', input: 'hi' })).rejects.toThrow(/missing a model/)
-  })
 })
 
 describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool models)', () => {
@@ -798,7 +658,6 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
@@ -914,7 +773,7 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('the same check holds on a bring-your-own-key provider outside the pool namespace (EUrouter)', async () => {
+  it('the same check holds on the company’s own endpoint', async () => {
     const fetchMock = okFetch()
     await expect(
       llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }], modelOverride: 'vendor/unvetted-model' }),
@@ -986,7 +845,6 @@ describe('llmChatCompletion attachments (files the model reads)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
@@ -1085,8 +943,8 @@ describe('llmCreateTranscription', () => {
     vi.clearAllMocks()
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
-    mockEnv.OPENROUTER_BASE_URL = 'https://openrouter.example/api/v1'
-    mockEnv.OPENROUTER_API_KEY = 'openrouter-key'
+    mockEnv.LLM_BASE_URL = 'https://example.test'
+    mockEnv.LLM_API_KEY = 'key-1'
     // eigenInference on this server: the hosting's endpoint and per-company key
     Object.assign(platformEnv, {
       PLATFORM_LLM_BASE_URL: 'https://openrouter.example/api/v1',
@@ -1102,49 +960,43 @@ describe('llmCreateTranscription', () => {
     }
   })
 
-  it('BYOK uses saved OpenRouter credentials for speech-to-text', async () => {
+  it('BYOK runs speech-to-text on the saved endpoint', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'from db', usage: { cost: 0.001 } }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    getDbMock.mockReturnValueOnce({
-      select: () => ({
-        from: () => ({
-          where: () => ({
-            limit: () =>
-              Promise.resolve([
-                {
-                  provider: 'openrouter',
-                  baseUrl: 'https://db-openrouter.example/api/v1',
-                  apiKey: 'db-key',
-                  apiKeyEncrypted: null,
-                  ruleChat: null,
-                  ruleEmbedding: null,
-                  modelChat: null,
-                  modelEmbedding: null,
-                },
-              ]),
-          }),
-        }),
-      }),
-    })
+    mockSequentialDbLimitResults(
+      [{ provider: 'endpoint' }],
+      [
+        {
+          provider: 'endpoint',
+          baseUrl: 'https://db-endpoint.example/api/v1',
+          apiKey: 'db-key',
+          apiKeyEncrypted: null,
+          modelChat: null,
+          modelEmbedding: null,
+        },
+      ],
+    )
     await llmCreateTranscription({
       task: 'speech.stt',
       userId: 'u1',
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
     expect(String(fetchMockUrl(fetchMock, 0))).toBe(
-      'https://db-openrouter.example/api/v1/audio/transcriptions',
+      'https://db-endpoint.example/api/v1/audio/transcriptions',
     )
     const auth = fetchMockInit(fetchMock, 0)?.headers as Record<string, string>
     expect(auth.Authorization).toBe('Bearer db-key')
   })
 
-  it('BYOK falls back to OPENROUTER_* env when no DB credentials', async () => {
+  it('BYOK falls back to the LLM_BASE_URL + LLM_API_KEY endpoint when no DB credentials', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://env-endpoint.example/v1'
+    mockEnv.LLM_API_KEY = 'env-key'
     const fetchMock = vi.fn(async () =>
       response(true, 200, { text: 'from env', usage: { cost: 0.001 } }),
     )
@@ -1155,8 +1007,10 @@ describe('llmCreateTranscription', () => {
       audio: { bytes: new Uint8Array([1]), format: 'webm' },
     })
     expect(String(fetchMockUrl(fetchMock, 0))).toBe(
-      'https://openrouter.example/api/v1/audio/transcriptions',
+      'https://env-endpoint.example/v1/audio/transcriptions',
     )
+    const auth = fetchMockInit(fetchMock, 0)?.headers as Record<string, string>
+    expect(auth.Authorization).toBe('Bearer env-key')
   })
 
   it('eigenInference speech-to-text runs on the platform AI key', async () => {
@@ -1381,30 +1235,30 @@ describe('llmCreateTranscription', () => {
     )
   })
 
-  it('BYOK STT fails when OPENROUTER_BASE_URL is missing', async () => {
+  it('BYOK STT fails when LLM_BASE_URL is missing and no endpoint is saved', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.OPENROUTER_BASE_URL = ''
+    mockEnv.LLM_BASE_URL = ''
     await expect(
       llmCreateTranscription({
       task: 'speech.stt',
         userId: 'u1',
         audio: { bytes: new Uint8Array([1]), format: 'webm' },
       }),
-    ).rejects.toThrow(/OPENROUTER_BASE_URL/)
+    ).rejects.toThrow(/LLM_BASE_URL/)
   })
 
-  it('BYOK STT fails when OPENROUTER_API_KEY is missing', async () => {
+  it('BYOK STT fails when LLM_API_KEY is missing and no endpoint is saved', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockEnv.OPENROUTER_API_KEY = ''
+    mockEnv.LLM_API_KEY = ''
     await expect(
       llmCreateTranscription({
       task: 'speech.stt',
         userId: 'u1',
         audio: { bytes: new Uint8Array([1]), format: 'webm' },
       }),
-    ).rejects.toThrow(/OPENROUTER_API_KEY/)
+    ).rejects.toThrow(/LLM_API_KEY/)
   })
 
   it('eigenInference STT without PLATFORM_LLM_* fails loud; a leftover SERVICE_API_KEY_OPENROUTER is never read', async () => {
@@ -1487,7 +1341,6 @@ describe('llm client: no self-hosted service account (removed in CB1)', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     // the removed pairs, still set on an old server: never read
@@ -1550,7 +1403,7 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     mockEnv.SERVICE_API_KEY_EUROUTER = 'service-eurouter-key'
     mockEnv.SERVICE_API_KEY_OPENROUTER = 'service-openrouter-key'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
   })
 
   it('eigenInference chat goes to the platform AI endpoint with its key and the company chat slot (PLATFORM_LLM_MODEL_CHAT is not read), cost logged', async () => {
@@ -1603,7 +1456,6 @@ describe('llm client platform AI from hosting (PLATFORM_LLM_*)', () => {
     await expect(describeChatModel('u1')).resolves.toEqual({
       provider: 'platform',
       model: '~deepseek/deepseek-flash-latest',
-      routingRuleId: null,
       billing: 'platform',
       gatewayHost: 'platform-llm.example',
     })
@@ -1899,15 +1751,13 @@ describe('llm client BYOK DB credentials', () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
     mockSequentialDbLimitResults(
-      [{ provider: 'eurouter' }],
+      [{ provider: 'endpoint' }],
       [
         {
-          provider: 'eurouter',
+          provider: 'endpoint',
           baseUrl: 'https://db-gateway.example/v1',
           apiKey: 'placeholder',
           apiKeyEncrypted: 'enc-blob',
-          ruleChat: 'db-rule-chat',
-          ruleEmbedding: 'db-rule-embed',
           modelChat: 'db-chat-model',
           modelEmbedding: 'db-embed-model',
         },
@@ -1934,15 +1784,13 @@ describe('llm client BYOK DB credentials', () => {
     mockEnv.LLM_BASE_URL = 'https://env-gateway.example/v1'
     mockEnv.LLM_API_KEY = 'env-key'
     mockSequentialDbLimitResults(
-      [{ provider: 'eurouter' }],
+      [{ provider: 'endpoint' }],
       [
         {
-          provider: 'eurouter',
+          provider: 'endpoint',
           baseUrl: null,
           apiKey: 'db-key',
           apiKeyEncrypted: null,
-          ruleChat: 'rule-chat',
-          ruleEmbedding: 'rule-embed',
           modelChat: null,
           modelEmbedding: null,
         },
@@ -1958,39 +1806,42 @@ describe('llm client BYOK DB credentials', () => {
     )
   })
 
-  it('rejects Docker placeholder base URL from DB eurouter credentials', async () => {
+  it('rejects the Docker placeholder base URL of the environment endpoint before any request', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
-    mockSequentialDbLimitResults(
-      [{ provider: 'eurouter' }],
-      [
-        {
-          provider: 'eurouter',
-          baseUrl: 'https://example.com/v1',
-          apiKey: 'db-key',
-          apiKeyEncrypted: null,
-          ruleChat: 'rule-chat',
-          ruleEmbedding: 'rule-embed',
-          modelChat: null,
-          modelEmbedding: null,
-        },
-      ],
-    )
+    mockEnv.LLM_BASE_URL = 'https://example.com/v1'
+    mockEnv.LLM_API_KEY = 'env-key'
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [])
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
     await expect(
       llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }),
     ).rejects.toThrow(/Docker placeholder/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a provider other than the endpoint with no saved row fails loud (no environment form)', async () => {
+    const { isByokBilling } = await import('$lib/server/llm/preferences')
+    vi.mocked(isByokBilling).mockResolvedValue(true)
+    mockEnv.LLM_BASE_URL = 'https://env-gateway.example/v1'
+    mockEnv.LLM_API_KEY = 'env-key'
+    mockSequentialDbLimitResults([{ provider: 'groq' }], [])
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      llmChatCompletion({ userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }),
+    ).rejects.toBeInstanceOf(LlmNotConfiguredError)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
-describe('llm client OpenRouter routing (an OpenRouter key runs the company slots)', () => {
-  function openRouterRow(overrides: Record<string, unknown> = {}) {
+describe('llm client endpoint routing (the endpoint runs the company slots)', () => {
+  function endpointRow(overrides: Record<string, unknown> = {}) {
     return {
-      provider: 'openrouter',
-      baseUrl: 'https://db-openrouter.example/api/v1',
+      provider: 'endpoint',
+      baseUrl: 'https://db-endpoint.example/api/v1',
       apiKey: 'db-key',
       apiKeyEncrypted: null,
-      ruleChat: null,
-      ruleEmbedding: null,
       modelChat: null,
       modelEmbedding: null,
       ...overrides,
@@ -2015,7 +1866,7 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
   })
 
   it("chat sends the company's chat slot, not the credential's saved free-text model", async () => {
-    mockSequentialDbLimitResults([{ provider: 'openrouter' }], [openRouterRow({ modelChat: 'openrouter/chat-model' })])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelChat: 'openrouter/chat-model' })])
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
@@ -2025,13 +1876,13 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),
       'u1',
-      expect.objectContaining({ provider: 'openrouter', gatewayHost: 'db-openrouter.example' }),
+      expect.objectContaining({ provider: 'endpoint', gatewayHost: 'db-endpoint.example' }),
     )
   })
 
   it('chat sends the model the company picked for the slot', async () => {
     companyPicks.chat = 'openai/gpt-5-mini'
-    mockSequentialDbLimitResults([{ provider: 'openrouter' }], [openRouterRow()])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
     const fetchMock = vi.fn(async () => response(true, 200, { choices: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
@@ -2040,7 +1891,7 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
 
   it('a pick that left the pool fails loud instead of running something else', async () => {
     companyPicks.chat = 'vendor/retired-model'
-    mockSequentialDbLimitResults([{ provider: 'openrouter' }], [openRouterRow()])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
     await expect(
       llmChatCompletion({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] }),
     ).rejects.toThrow(/not in the model pool for the chat slot/)
@@ -2048,8 +1899,8 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
 
   it('embeddings keep the model the install embedded with so far (pinned once), when it is in the pool', async () => {
     mockSequentialDbLimitResults(
-      [{ provider: 'openrouter' }],
-      [openRouterRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
+      [{ provider: 'endpoint' }],
+      [endpointRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
     )
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [] }))
     vi.stubGlobal('fetch', fetchMock)
@@ -2059,7 +1910,7 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
   })
 
   it('embeddings with no model anywhere pin the pool’s pick', async () => {
-    mockSequentialDbLimitResults([{ provider: 'openrouter' }], [openRouterRow()])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow()])
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [] }))
     vi.stubGlobal('fetch', fetchMock)
     await llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })
@@ -2071,8 +1922,8 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
   it('a pinned embedding model wins over whatever the key has saved', async () => {
     pinnedEmbedding.model = 'qwen/qwen3-embedding-8b'
     mockSequentialDbLimitResults(
-      [{ provider: 'openrouter' }],
-      [openRouterRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
+      [{ provider: 'endpoint' }],
+      [endpointRow({ modelEmbedding: 'openai/text-embedding-3-small' })],
     )
     const fetchMock = vi.fn(async () => response(true, 200, { usage: { total_tokens: 1 }, data: [] }))
     vi.stubGlobal('fetch', fetchMock)
@@ -2083,7 +1934,7 @@ describe('llm client OpenRouter routing (an OpenRouter key runs the company slot
   })
 
   it('an embedding model outside the pool fails loud on the first resolution (no silent re-embedding)', async () => {
-    mockSequentialDbLimitResults([{ provider: 'openrouter' }], [openRouterRow({ modelEmbedding: 'openrouter/embed-model' })])
+    mockSequentialDbLimitResults([{ provider: 'endpoint' }], [endpointRow({ modelEmbedding: 'openrouter/embed-model' })])
     await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
       /not in the model pool for the embedding slot/,
     )
@@ -2094,10 +1945,8 @@ describe('llm client response parsing and options', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
-    mockEnv.LLM_RULE_EMBEDDING = 'rule-embed'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -2245,22 +2094,6 @@ describe('llm client response parsing and options', () => {
     logSpy.mockRestore()
   })
 
-  it('chat routing rule lookup is cached on second call', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_CHAT = ''
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(response(true, 200, { data: { model: 'cached-rule-model' } }))
-      .mockResolvedValueOnce(response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }))
-      .mockResolvedValueOnce(response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }))
-    vi.stubGlobal('fetch', fetchMock)
-    const { llmChatCompletion: chat } = await import('./llm-client')
-    await chat({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'one' }] })
-    await chat({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'two' }] })
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(String(fetchMockUrl(fetchMock, 0))).toContain('/routing-rules/rule-chat')
-  })
-
   it('chat logs error context as empty when no user message exists', async () => {
     const fetchMock = vi
       .fn()
@@ -2296,36 +2129,12 @@ describe('llm client response parsing and options', () => {
       expect.objectContaining({ operation: 'llm.embedding.error(attempt=1)', context: 'alpha' }),
     )
   })
-
-  it('chat includes provider from routing rule lookup', async () => {
-    vi.resetModules()
-    mockEnv.LLM_MODEL_CHAT = ''
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        response(true, 200, {
-          model: 'direct-model',
-          provider: { data_residency: 'EU' },
-        }),
-      )
-      .mockResolvedValueOnce(response(true, 200, { usage: { prompt_tokens: 1 }, choices: [] }))
-    vi.stubGlobal('fetch', fetchMock)
-    const { llmChatCompletion: chat } = await import('./llm-client')
-    await chat({ task: 'memory.split_capture', userId: 'u1', messages: [{ role: 'user', content: 'hi' }] })
-    const body = JSON.parse(fetchMockInit(fetchMock, 1).body as string) as {
-      model: string
-      provider?: Record<string, unknown>
-    }
-    expect(body.model).toBe('direct-model')
-    expect(body.provider).toEqual({ data_residency: 'EU' })
-  })
 })
 
 describe('llm client timeout and rate limit defaults', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
     mockEnv.LLM_API_KEY = 'key-1'
   })
@@ -2347,8 +2156,7 @@ describe('llm client timeout and rate limit defaults', () => {
   it('aborts embedding request when LLM_REQUEST_TIMEOUT_MS elapses', async () => {
     mockEnv.LLM_REQUEST_TIMEOUT_MS = '1'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
-    mockEnv.LLM_RULE_EMBEDDING = 'rule-embed'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
     vi.stubGlobal('fetch', fetchThatWaitsForAbort())
     await expect(llmCreateEmbeddings({ task: 'memory.capture_embedding', userId: 'u1', input: 'hello' })).rejects.toThrow(
       /LLM embedding request timed out after 1ms/,
@@ -2410,7 +2218,6 @@ describe('llm client tool-calling passthrough', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
     mockEnv.LLM_API_KEY = 'key-1'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
@@ -2584,10 +2391,8 @@ describe('memory content stays out of logs, the AI usage log and PostHog', () =>
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
-    mockEnv.LLM_RULE_EMBEDDING = 'rule-embed'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'
@@ -2743,7 +2548,6 @@ describe('describeChatModel (what the gateway resolves for a chat call, no secre
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
     mockEnv.LLM_API_KEY = 'key-1'
     getDbMock.mockImplementation(() => {
@@ -2756,7 +2560,7 @@ describe('describeChatModel (what the gateway resolves for a chat call, no secre
     })
   })
 
-  it('reports the provider, model, routing rule, billing and gateway host the chat call would use', async () => {
+  it('reports the provider, model, billing and gateway host the chat call would use', async () => {
     const { isByokBilling } = await import('$lib/server/llm/preferences')
     vi.mocked(isByokBilling).mockResolvedValue(true)
     const fetchMock = vi.fn()
@@ -2765,9 +2569,8 @@ describe('describeChatModel (what the gateway resolves for a chat call, no secre
     const described = await describeChatModel('u1')
 
     expect(described).toEqual({
-      provider: 'eurouter',
-      model: 'gpt-test',
-      routingRuleId: 'rule-chat',
+      provider: 'endpoint',
+      model: POOL_CHAT,
       billing: 'byok',
       gatewayHost: 'example.test',
     })
@@ -2787,10 +2590,8 @@ describe('llm client: per-person daily AI cap (members)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.LLM_BASE_URL = 'https://example.test'
-    mockEnv.LLM_RULE_CHAT = 'rule-chat'
-    mockEnv.LLM_RULE_EMBEDDING = 'rule-embed'
     mockEnv.LLM_MODEL_CHAT = 'gpt-test'
-    mockEnv.LLM_MODEL_EMBEDDING = 'text-embedding-3-small'
+    mockEnv.LLM_MODEL_EMBEDDING = 'openai/text-embedding-3-small'
     mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
     mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
     mockEnv.LLM_API_KEY = 'key-1'

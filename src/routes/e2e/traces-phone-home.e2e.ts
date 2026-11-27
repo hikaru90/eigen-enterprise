@@ -82,7 +82,7 @@ async function signInOwner(browser: Browser): Promise<Page> {
   if (!me) throw new Error(`could not make ${email} the owner`)
   ourOwner = me.id
   const saved = await page.request.post('/api/onboarding/provider', {
-    data: { provider: 'openrouter', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${stamp}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
+    data: { provider: 'endpoint', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${stamp}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
   })
   expect(saved.status(), await saved.text()).toBe(200)
   return page

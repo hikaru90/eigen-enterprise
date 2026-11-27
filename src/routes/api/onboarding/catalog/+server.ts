@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
 import { getProviderCatalog } from '$lib/server/llm/catalog'
 
-/** Catalog-driven provider list for the onboarding wizard (models.dev + EUrouter). */
+/** Catalog-driven provider list for the onboarding wizard (models.dev). */
 export const GET: RequestHandler = async () => {
   try {
     const catalog = await getProviderCatalog()

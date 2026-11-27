@@ -6,6 +6,7 @@ import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { exchangeOpenRouterCode } from '$lib/server/llm/oauth/openrouter-oauth'
 import { saveProviderConfig } from '$lib/server/llm/save-provider-config'
+import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
 const PKCE_COOKIE = 'onboarding_or_pkce'
@@ -59,7 +60,8 @@ export const GET: RequestHandler = async (event) => {
     const { apiKey } = await exchangeOpenRouterCode(code!, verifier!)
     await saveProviderConfig({
       userId: event.locals.user.id,
-      provider: 'openrouter',
+      // Signing in with OpenRouter saves the company's endpoint: OpenRouter's URL + the key.
+      provider: BYOK_ENDPOINT_PROVIDER,
       baseUrl: DEFAULT_OPENROUTER_BASE_URL,
       apiKey,
       modelChat,

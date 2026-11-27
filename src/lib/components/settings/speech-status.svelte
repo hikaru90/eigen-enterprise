@@ -9,17 +9,17 @@
   } from '$lib/voice/dictation-readiness'
 
   /**
-   * Settings → AI provider, "Speech": dictation and the assistant's voice run on the company's
-   * speech provider (OpenRouter, or Opper when eigenInference runs there), whatever chat
-   * provider is active. Shows whether dictation can work (and what is missing), and on
-   * OpenRouter each speech model's live endpoints — a model with none fails every call, so that
-   * is shown as an alert, and a failed check never reads as fine.
+   * Settings → AI provider, "Speech": dictation and the assistant's voice run where every other
+   * model runs (eigenInference or the company's endpoint). Shows whether dictation can work (and
+   * what is missing), and each speech model's live endpoints on OpenRouter, whose model ids the
+   * pool uses — a model with none fails
+   * every call, so that is shown as an alert, and a failed check never reads as fine.
    */
   let {
     dictation,
     models,
     providerLabel,
-  }: { dictation: SpeechReadiness; models: SpeechModelStatus[]; providerLabel: string } = $props()
+  }: { dictation: SpeechReadiness; models: SpeechModelStatus[]; providerLabel: string | null } = $props()
 
   const FEATURE_LABEL: Record<SpeechFeature, () => string> = {
     dictation: () => m.settings_speech_feature_dictation(),
@@ -39,7 +39,7 @@
   <div>
     <h3 class="text-sm font-semibold">{m.settings_speech_title()}</h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      {m.settings_speech_intro({ provider: providerLabel })}
+      {providerLabel ? m.settings_speech_intro({ provider: providerLabel }) : m.settings_speech_intro_endpoint()}
     </p>
   </div>
 

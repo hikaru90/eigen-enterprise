@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getDbMock, isUserAdminMock, decryptTenantValueMock, setSwitchMock, setSlotMock, checkSpeechMock } = vi.hoisted(() => ({
+const { getDbMock, isUserAdminMock, decryptTenantValueMock, setSwitchMock, setSlotMock, checkSpeechMock, saveProviderMock } = vi.hoisted(() => ({
+  saveProviderMock: vi.fn(),
   getDbMock: vi.fn(),
   isUserAdminMock: vi.fn(),
   decryptTenantValueMock: vi.fn(),
@@ -39,9 +40,10 @@ vi.mock('$lib/server/settings/member-ai-cap-page', () => ({
 }))
 vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isUserAdminMock }))
 vi.mock('$lib/server/llm/preferences', () => ({
-  assertByokConfigured: vi.fn(),
   hasSavedByokLlmCredentials: vi.fn(),
 }))
+vi.mock('$lib/server/llm/save-provider-config', () => ({ saveProviderConfig: saveProviderMock }))
+vi.mock('$lib/server/settings/byok-ui', () => ({ isByokUiEnabled: () => true }))
 vi.mock('$lib/server/crypto/tenant-encryption', () => ({
   decryptTenantValue: decryptTenantValueMock,
   encryptTenantValue: vi.fn(),
@@ -54,7 +56,7 @@ vi.mock('$lib/server/env/private-env', () => ({
 }))
 
 vi.mock('$lib/server/llm/speech-readiness', () => ({
-  speechToTextReadiness: vi.fn(async () => ({ ready: false, missing: 'openrouter_key' })),
+  speechToTextReadiness: vi.fn(async () => ({ ready: false, missing: 'endpoint_key' })),
 }))
 vi.mock('$lib/server/llm/speech-models', async (actual) => ({
   ...(await actual<typeof import('$lib/server/llm/speech-models')>()),
@@ -109,11 +111,27 @@ describe('settings/llm page server load', () => {
 
     expect(result.isAdmin).toBe(false)
     expect(result.byokConfigured).toBe(false)
-    expect(result.activeProvider).toBe('eurouter')
-    expect(result.providers.eurouter.configured).toBe(false)
-    expect(result.providers.openrouter.configured).toBe(false)
-    expect(result.providers.eurouter.apiKey).toBe('')
-    expect(result.providers.openrouter.apiKey).toBe('')
+    expect(result.activeProvider).toBe('endpoint')
+    expect(result.endpoint).toEqual({ configured: false, active: true, baseUrl: '', apiKey: '' })
+    expect(result).not.toHaveProperty('providers')
+  })
+
+  it('carries the saved endpoint: its URL, its decrypted key, and whether it is active', async () => {
+    decryptTenantValueMock.mockResolvedValue('sk-live')
+    getDbMock.mockReturnValue({
+      select: vi
+        .fn()
+        .mockReturnValueOnce(makeSelectChain([{ provider: 'groq' }]))
+        .mockReturnValueOnce(
+          makeSelectChain([{ provider: 'endpoint', baseUrl: 'https://gw.example/v1', apiKey: '', apiKeyEncrypted: 'enc' }]),
+        ),
+    })
+    const result = await load({
+      locals: { user: { id: 'owner-1', email: 'o@b.c' } },
+      url: new URL('http://localhost/settings/llm'),
+    } as never)
+    expect(result.endpoint).toEqual({ configured: true, active: false, baseUrl: 'https://gw.example/v1', apiKey: 'sk-live' })
+    expect(result.byokConfigured).toBe(true)
   })
 
   it('carries the speech status: dictation readiness and each speech model’s endpoints', async () => {
@@ -122,9 +140,10 @@ describe('settings/llm page server load', () => {
       url: new URL('http://localhost/settings/llm'),
     } as never)
     expect(result.speech).toEqual({
-      dictation: { ready: false, missing: 'openrouter_key' },
+      dictation: { ready: false, missing: 'endpoint_key' },
       models: [{ feature: 'dictation', model: 'qwen/qwen3-asr-0.6b', endpoints: 2, providers: ['A', 'B'] }],
-      providerLabel: 'OpenRouter',
+      // Own key: speech runs through the company's endpoint (the component says so), no provider named.
+      providerLabel: null,
     })
   })
 
@@ -144,21 +163,6 @@ describe('settings/llm page server load', () => {
     } finally {
       viewProvider.current = 'openrouter'
       viewProvider.eigen = false
-    }
-  })
-
-  it("on Opper the speech models are not looked up in OpenRouter's catalog, and speech names Opper", async () => {
-    viewProvider.current = 'opper'
-    checkSpeechMock.mockClear()
-    try {
-      const result = await load({
-        locals: { user: { id: 'u1', email: 'a@b.c' } },
-        url: new URL('http://localhost/settings/llm'),
-      } as never)
-      expect(result.speech).toMatchObject({ models: [], providerLabel: 'Opper' })
-      expect(checkSpeechMock).not.toHaveBeenCalled()
-    } finally {
-      viewProvider.current = 'openrouter'
     }
   })
 
@@ -217,5 +221,36 @@ describe('settings/llm actions: the switch and the slots (owners and admins only
       status: 400,
       data: { slotMessage: '"vendor/x" is not in the model pool' },
     })
+  })
+})
+
+describe('settings/llm saveLlmConfig: one endpoint and key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('saves whatever URL and key it is given as the endpoint, made active', async () => {
+    await expect(
+      actions.saveLlmConfig!(post({ baseUrl: 'https://api.eurouter.ai/v1', apiKey: 'sk-x', provider: 'eurouter', ruleChat: 'r' })),
+    ).resolves.toEqual({ llmMessage: 'Endpoint saved.' })
+    expect(saveProviderMock).toHaveBeenCalledWith({
+      userId: 'u1',
+      provider: 'endpoint',
+      baseUrl: 'https://api.eurouter.ai/v1',
+      apiKey: 'sk-x',
+    })
+  })
+
+  it('a refused endpoint is a 400 with the reason', async () => {
+    saveProviderMock.mockRejectedValueOnce(new Error('Base URL must start with http:// or https://'))
+    await expect(actions.saveLlmConfig!(post({ baseUrl: 'gw.example', apiKey: 'k' }))).resolves.toMatchObject({
+      status: 400,
+      data: { llmMessage: 'Base URL must start with http:// or https://' },
+    })
+  })
+
+  it('the routing-rule and provider-switch actions are gone', () => {
+    expect(actions).not.toHaveProperty('saveModelConfig')
+    expect(actions).not.toHaveProperty('setActiveProvider')
   })
 })

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
@@ -45,8 +44,6 @@
   let selectedProvider = $state<CatalogProvider | null>(null)
   let baseUrl = $state('')
   let apiKey = $state('')
-  let ruleChat = $state('')
-  let ruleEmbedding = $state('')
   let modelChat = $state('')
   let modelEmbedding = $state('')
 
@@ -118,8 +115,6 @@
     error = null
     selectedProvider = entry
     baseUrl = entry.baseUrl || ''
-    ruleChat = ''
-    ruleEmbedding = ''
     // No implicit model defaults — the user picks explicitly.
     modelChat = ''
     modelEmbedding = ''
@@ -291,8 +286,6 @@
       provider: selectedProvider.id,
       baseUrl: baseUrl.trim(),
       apiKey: apiKey.trim(),
-      ruleChat: ruleChat.trim(),
-      ruleEmbedding: ruleEmbedding.trim(),
       modelChat: modelChat.trim(),
       modelEmbedding: modelEmbedding.trim(),
     }
@@ -626,89 +619,56 @@
             class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
           />
         </div>
-        {#if selectedProvider.id === 'eurouter'}
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label
-              for="provider-rule-chat"
+              for="provider-model-chat"
               class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
             >
-              {m.welcome_provider_rule_chat()}
+              {m.welcome_provider_chat_model()}
             </label>
             <input
-              id="provider-rule-chat"
+              id="provider-model-chat"
               required
-              bind:value={ruleChat}
-              placeholder={m.welcome_provider_rule_placeholder()}
+              list="provider-chat-model-options"
+              bind:value={modelChat}
+              placeholder={m.welcome_provider_model_placeholder()}
               class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
             />
+            <datalist id="provider-chat-model-options">
+              {#each selectedProvider.chatModels as model (model.id)}
+                <option value={model.id}>{model.name}</option>
+              {/each}
+            </datalist>
           </div>
-          <div>
-            <label
-              for="provider-rule-embedding"
-              class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
-            >
-              {m.welcome_provider_rule_embedding()}
-            </label>
-            <input
-              id="provider-rule-embedding"
-              required
-              bind:value={ruleEmbedding}
-              placeholder={m.welcome_provider_rule_placeholder()}
-              class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
-            />
-          </div>
-        {:else}
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {#if selectedEmbeddingsSupported}
             <div>
               <label
-                for="provider-model-chat"
+                for="provider-model-embedding"
                 class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
               >
-                {m.welcome_provider_chat_model()}
+                {m.welcome_provider_embedding_model()}
               </label>
               <input
-                id="provider-model-chat"
+                id="provider-model-embedding"
                 required
-                list="provider-chat-model-options"
-                bind:value={modelChat}
+                list="provider-embedding-model-options"
+                bind:value={modelEmbedding}
                 placeholder={m.welcome_provider_model_placeholder()}
                 class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
               />
-              <datalist id="provider-chat-model-options">
-                {#each selectedProvider.chatModels as model (model.id)}
+              <datalist id="provider-embedding-model-options">
+                {#each selectedProvider.embeddingModels as model (model.id)}
                   <option value={model.id}>{model.name}</option>
                 {/each}
               </datalist>
             </div>
-            {#if selectedEmbeddingsSupported}
-              <div>
-                <label
-                  for="provider-model-embedding"
-                  class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
-                >
-                  {m.welcome_provider_embedding_model()}
-                </label>
-                <input
-                  id="provider-model-embedding"
-                  required
-                  list="provider-embedding-model-options"
-                  bind:value={modelEmbedding}
-                  placeholder={m.welcome_provider_model_placeholder()}
-                  class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
-                />
-                <datalist id="provider-embedding-model-options">
-                  {#each selectedProvider.embeddingModels as model (model.id)}
-                    <option value={model.id}>{model.name}</option>
-                  {/each}
-                </datalist>
-              </div>
-            {:else}
-              <p class="text-muted-foreground text-xs leading-relaxed">
-                {m.welcome_provider_no_embeddings()}
-              </p>
-            {/if}
-          </div>
-        {/if}
+          {:else}
+            <p class="text-muted-foreground text-xs leading-relaxed">
+              {m.welcome_provider_no_embeddings()}
+            </p>
+          {/if}
+        </div>
         {#if error}
           <ErrorNotice
             class="text-xs leading-relaxed"

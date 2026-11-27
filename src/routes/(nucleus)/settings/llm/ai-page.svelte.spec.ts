@@ -43,15 +43,12 @@ function data(over: Record<string, unknown> = {}, ai: Record<string, unknown> = 
     canManageAi: true,
     isOwner: true,
     byokConfigured: false,
-    activeProvider: 'eurouter',
-    speech: { dictation: { ready: true }, models: [], providerLabel: 'OpenRouter' },
+    activeProvider: 'endpoint',
+    speech: { dictation: { ready: true }, models: [], providerLabel: null },
     memberAiCap: {
       usage: { role: 'owner', capUsd: null, capApplies: false, spentUsd: 0, remainingUsd: null, resetsAt: '2026-11-24T00:00:00.000Z' },
     },
-    providers: {
-      eurouter: { configured: false, baseUrl: '', apiKey: '', ruleChat: '', ruleEmbedding: '' },
-      openrouter: { configured: false, baseUrl: '', apiKey: '' },
-    },
+    endpoint: { configured: false, active: true, baseUrl: '', apiKey: '' },
     ai: {
       useEigenInference: true,
       provider: 'openrouter',
@@ -143,16 +140,36 @@ describe('Settings → AI provider', () => {
   it('with eigenInference off, Advanced is open and the owner manages the company keys there', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
     await expect.element(page.getByRole('switch', { name: 'Use eigenInference' })).toHaveAttribute('aria-checked', 'false')
-    await expect.element(page.getByTestId('llm-providers')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: /OpenRouter/ })).toHaveAttribute('href', '/settings/llm/byok/openrouter')
+    await expect.element(page.getByTestId('llm-endpoint')).toBeVisible()
   })
 
-  it('Advanced has no free-text model fields: only EUrouter keeps its routing rules (CB1)', async () => {
+  it('Advanced is one endpoint and key: saving posts exactly the URL and the key', async () => {
     render(AiPage, props(data({}, { useEigenInference: false })))
-    await expect.element(page.getByTestId('eurouter-rules')).toBeVisible()
-    await expect.element(page.getByLabelText('Chat routing rule')).toBeVisible()
+    await userEvent.fill(page.getByLabelText('Endpoint'), 'https://api.eurouter.ai/v1')
+    await userEvent.fill(page.getByLabelText('API key'), 'sk-x')
+    await userEvent.click(page.getByRole('button', { name: 'Save', exact: true }))
+    expect(submitted).toEqual([
+      { action: '?/saveLlmConfig', fields: { baseUrl: 'https://api.eurouter.ai/v1', apiKey: 'sk-x' } },
+    ])
+  })
+
+  it('Advanced has no provider list, no routing rules and no free-text model fields (CB1)', async () => {
+    render(AiPage, props(data({}, { useEigenInference: false })))
+    await expect.element(page.getByTestId('llm-endpoint')).toBeVisible()
+    expect(document.querySelector('[data-testid="eurouter-rules"]')).toBeNull()
+    expect(document.querySelector('a[href^="/settings/llm/byok"]')).toBeNull()
+    expect(document.querySelector('input[name="ruleChat"]')).toBeNull()
     expect(document.querySelector('input[name="modelChat"]')).toBeNull()
     expect(document.querySelector('input[name="modelEmbedding"]')).toBeNull()
+  })
+
+  it('a saved endpoint shows its URL and whether the company runs on it', async () => {
+    render(
+      AiPage,
+      props(data({ endpoint: { configured: true, active: true, baseUrl: 'https://gw.example/v1', apiKey: 'sk-live' } }, { useEigenInference: false })),
+    )
+    await expect.element(page.getByLabelText('Endpoint')).toHaveValue('https://gw.example/v1')
+    await expect.element(page.getByTestId('llm-endpoint').getByText('Active')).toBeVisible()
   })
 
   it('an admin sets the daily AI cap per member; an empty field means no cap', async () => {
@@ -179,7 +196,7 @@ describe('Settings → AI provider', () => {
     await expect.element(page.getByRole('switch', { name: 'Use eigenInference' })).toBeDisabled()
     await expect.element(page.getByLabelText('Chat', { exact: true })).toBeDisabled()
     await expect.element(page.getByTestId('advanced-owner-only')).toBeVisible()
-    expect(document.querySelector('[data-testid="llm-providers"]')).toBeNull()
+    expect(document.querySelector('[data-testid="llm-endpoint"]')).toBeNull()
   })
 
   it('shows what the server said after a save', async () => {

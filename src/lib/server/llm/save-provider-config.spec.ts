@@ -59,7 +59,7 @@ describe('saveProviderConfig', () => {
 
   it('rejects a missing base URL', async () => {
     await expect(
-      saveProviderConfig({ userId: 'u1', provider: 'openrouter', baseUrl: '', apiKey: 'k' }),
+      saveProviderConfig({ userId: 'u1', provider: 'endpoint', baseUrl: '', apiKey: 'k' }),
     ).rejects.toThrow('Base URL is required.')
   })
 
@@ -67,7 +67,7 @@ describe('saveProviderConfig', () => {
     await expect(
       saveProviderConfig({
         userId: 'u1',
-        provider: 'openrouter',
+        provider: 'endpoint',
         baseUrl: 'openrouter.ai/api/v1',
         apiKey: 'k',
       }),
@@ -78,7 +78,7 @@ describe('saveProviderConfig', () => {
     await expect(
       saveProviderConfig({
         userId: 'u1',
-        provider: 'openrouter',
+        provider: 'endpoint',
         baseUrl: 'https://openrouter.ai/api/v1',
         apiKey: '',
       }),
@@ -91,11 +91,9 @@ describe('saveProviderConfig', () => {
 
     await saveProviderConfig({
       userId: 'u1',
-      provider: 'eurouter',
+      provider: 'endpoint',
       baseUrl: 'https://gw.example.test/v1/',
       apiKey: 'secret-key',
-      ruleChat: 'rule-1',
-      ruleEmbedding: 'rule-2',
     })
 
     expect(encryptTenantValueMock).toHaveBeenCalledWith({
@@ -108,36 +106,34 @@ describe('saveProviderConfig', () => {
     const configRow = callFor(calls, llmProviderConfig).values as Record<string, unknown>
     expect(configRow).toMatchObject({
       userId: 'u1',
-      provider: 'eurouter',
+      provider: 'endpoint',
       baseUrl: 'https://gw.example.test/v1',
       apiKey: 'secret-key',
       apiKeyEncrypted: 'encrypted-blob',
-      ruleChat: 'rule-1',
-      ruleEmbedding: 'rule-2',
     })
+    expect(configRow).not.toHaveProperty('ruleChat')
+    expect(configRow).not.toHaveProperty('ruleEmbedding')
 
     const activeRow = callFor(calls, llmActiveProvider).values as Record<string, unknown>
-    expect(activeRow).toMatchObject({ userId: 'u1', provider: 'eurouter' })
+    expect(activeRow).toMatchObject({ userId: 'u1', provider: 'endpoint' })
 
     const prefRow = callFor(calls, userPreference).conflictSet as Record<string, unknown>
     expect(prefRow).toMatchObject({ billingMode: 'byok' })
   })
 
-  it('stores null rules/models when omitted', async () => {
+  it('stores null models when omitted', async () => {
     const { insert, calls } = makeInsertRecorder()
     getDbMock.mockReturnValue({ insert })
 
     await saveProviderConfig({
       userId: 'u1',
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: 'https://openrouter.ai/api/v1',
       apiKey: 'k',
       modelChat: 'openrouter/model',
     })
 
     const configRow = callFor(calls, llmProviderConfig).values as Record<string, unknown>
-    expect(configRow.ruleChat).toBeNull()
-    expect(configRow.ruleEmbedding).toBeNull()
     expect(configRow.modelChat).toBe('openrouter/model')
     expect(configRow.modelEmbedding).toBeNull()
   })
@@ -148,7 +144,7 @@ describe('saveProviderConfig', () => {
 
     await saveProviderConfig({
       userId: 'u1',
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: 'https://openrouter.ai/api/v1',
       apiKey: 'k',
       setActive: false,
@@ -161,14 +157,14 @@ describe('saveProviderConfig', () => {
   it("the owner making a key active turns the company's \"Use eigenInference\" off (CB1)", async () => {
     const { insert } = makeInsertRecorder()
     getDbMock.mockReturnValue({ insert })
-    await saveProviderConfig({ userId: 'owner-1', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
+    await saveProviderConfig({ userId: 'owner-1', provider: 'endpoint', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
     expect(useOwnKeyMock).toHaveBeenCalledWith('owner-1')
   })
 
   it('a key someone else saves changes nothing for the company', async () => {
     const { insert } = makeInsertRecorder()
     getDbMock.mockReturnValue({ insert })
-    await saveProviderConfig({ userId: 'member-1', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
+    await saveProviderConfig({ userId: 'member-1', provider: 'endpoint', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
     expect(useOwnKeyMock).not.toHaveBeenCalled()
   })
 
@@ -177,7 +173,7 @@ describe('saveProviderConfig', () => {
     getDbMock.mockReturnValue({ insert })
     await saveProviderConfig({
       userId: 'owner-1',
-      provider: 'openrouter',
+      provider: 'endpoint',
       baseUrl: 'https://openrouter.ai/api/v1',
       apiKey: 'k',
       setActive: false,
@@ -188,7 +184,7 @@ describe('saveProviderConfig', () => {
   it('a re-save that sends no model fields keeps the stored models (Settings sends none since CB1)', async () => {
     const { insert, calls } = makeInsertRecorder()
     getDbMock.mockReturnValue({ insert })
-    await saveProviderConfig({ userId: 'member-1', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
+    await saveProviderConfig({ userId: 'member-1', provider: 'endpoint', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'k' })
     const conflictSet = callFor(calls, llmProviderConfig).conflictSet as Record<string, unknown>
     expect(conflictSet).not.toHaveProperty('modelChat')
     expect(conflictSet).not.toHaveProperty('modelEmbedding')
@@ -200,11 +196,11 @@ describe('saveProviderConfig', () => {
     getDbMock.mockReturnValue({ insert })
     await saveProviderConfig({
       userId: 'member-1',
-      provider: 'eurouter',
-      baseUrl: 'https://api.eurouter.ai/v1',
+      provider: 'groq',
+      baseUrl: 'https://api.groq.com/openai/v1',
       apiKey: 'k',
-      ruleChat: null,
+      modelEmbedding: null,
     })
-    expect(callFor(calls, llmProviderConfig).conflictSet).toMatchObject({ ruleChat: null })
+    expect(callFor(calls, llmProviderConfig).conflictSet).toMatchObject({ modelEmbedding: null })
   })
 })

@@ -15,7 +15,7 @@ import { resolveSlot, type SlotTarget } from './slots'
  * The gateway's decision call (plan/phase-company-brain.md §5–§6, CB2): a closed-set
  * question goes to the company's decision slot (Jev, `typesafe/jev-1.13`), never to a chat
  * model. Like every gateway call it resolves the slot for the company (eigenInference or the
- * company's own OpenRouter key), checks the member's daily cap, and writes one
+ * company's own endpoint), checks the member's daily cap, and writes one
  * activity_call_log row per attempt on the acting user (cost provider-reported, never inferred).
  *
  * Contract (OpenRouter's Decisions API, checked live 2026-11-23; `typesafe/jev-1.13` is

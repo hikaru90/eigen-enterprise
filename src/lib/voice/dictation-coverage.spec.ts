@@ -55,7 +55,6 @@ const NO_DICTATION: Record<string, string> = {
   'src/routes/(nucleus)/m/email/marketing/lists/[id]/+page.svelte': 'CSV import of addresses',
   'src/routes/(nucleus)/settings/backups/+page.svelte': 'storage endpoint, region, bucket, keys and the recovery code',
   'src/routes/(nucleus)/settings/backups/restore/[snapshot]/+page.svelte': 'a restore target name typed to confirm',
-  'src/routes/(nucleus)/settings/llm/byok/[provider]/+page.svelte': 'model routing rules',
   'src/routes/invite/+page.svelte': 'accepting an invite happens before sign-in: no member to transcribe for',
   'modules/brand/specimen/Specimen.svelte': 'a component specimen sheet, not a form',
   'modules/contacts/ui/pipeline-board.svelte':

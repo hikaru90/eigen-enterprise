@@ -32,7 +32,7 @@ describe('speechToTextReadiness', () => {
         },
       }),
     )
-    expect(r).toEqual({ ready: false, missing: 'openrouter_key' })
+    expect(r).toEqual({ ready: false, missing: 'endpoint_key' })
   })
 
   it('names the server’s missing platform key when the company runs on platform credits', async () => {
@@ -57,7 +57,7 @@ describe('speechToTextReadiness', () => {
         },
       }),
     )
-    expect(r).toEqual({ ready: false, missing: 'openrouter_key' })
+    expect(r).toEqual({ ready: false, missing: 'endpoint_key' })
   })
 
   it('any other failure is not "not configured": it surfaces', async () => {
