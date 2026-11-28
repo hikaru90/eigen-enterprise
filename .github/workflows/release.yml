@@ -93,9 +93,13 @@ jobs:
           (cd out && rm -f SHA256SUMS SHA256SUMS.sig && sha256sum $(ls | grep -v '\.sha256$') > ../SHA256SUMS)
           mv SHA256SUMS out/SHA256SUMS
           openssl pkeyutl -sign -rawin -inkey "$key" -in out/SHA256SUMS | openssl base64 -A > out/SHA256SUMS.sig
-          openssl pkey -in "$key" -pubout > release-public.pem
+          # Verify with the key the shipped installer trusts (out/install.sh), not one derived from the
+          # secret: a secret that is not the embedded key would publish a release that refuses itself (v0.5.48).
+          sed -n '/BEGIN RELEASE PUBLIC KEY/,/END RELEASE PUBLIC KEY/p' out/install.sh | sed -n '/-----BEGIN PUBLIC KEY-----/,/-----END PUBLIC KEY-----/p' > release-public.pem
+          grep -q -- '-----BEGIN PUBLIC KEY-----' release-public.pem || { echo "out/install.sh embeds no release public key" >&2; exit 1; }
           openssl base64 -d -A < out/SHA256SUMS.sig > sig.bin
-          openssl pkeyutl -verify -pubin -inkey release-public.pem -rawin -in out/SHA256SUMS -sigfile sig.bin
+          openssl pkeyutl -verify -pubin -inkey release-public.pem -rawin -in out/SHA256SUMS -sigfile sig.bin \
+            || { echo "the EE_RELEASE_SIGNING_KEY secret is not the release key embedded in ee/install.sh — refusing to publish a release its own installer refuses" >&2; exit 1; }
           cat out/SHA256SUMS
           ls -la out
       - name: Publish the GitHub Release

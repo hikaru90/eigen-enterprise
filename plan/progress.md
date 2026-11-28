@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-29 — v0.5.48 refuses to install: release key mismatch; fix release v0.5.49
+
+- **Broke:** ee-one and ee-demo (both on 0.5.46) try 0.5.48 every 15 min (target set in /ops) and fail at "verifying the release signature": "the release SHA256SUMS is not signed by the eigenEnterprise release key". `d429592e` (2026-11-27) embedded a new public key (`…j7of…`) in `ee/install.sh` + `ee/src/release-key.ts`, but the CI secret `EE_RELEASE_SIGNING_KEY` (set 2026-11-16) still holds the old key (`…Kvl3…`). 0.5.48 is signed with the old key and its own installer trusts only the new one, so it refuses itself. 0.5.46's `ee upgrade` preflight (old key) passed; the new release's installer did not. Each failed try also took a safety copy and an off-box backup.
+- **Why the gate missed it:** the workflow verified the signature with the public key derived from the secret itself, which always passes. The upgrade rehearsal signs with a local test key.
+- **Fix:** the old public key is embedded again (revert of `d429592e`): it is the one CI signs with, the one 0.5.46 boxes trust, and the one whose private half is in `~/.config/eigenenterprise/release-signing.pem`. The new key's private half is not on this Mac. `release.yml` now checks the signature against the key embedded in the shipped `out/install.sh` and refuses to publish on a mismatch.
+- **Decision:** no key rotation now. Rotating the current key needs a bridge release that trusts both keys before CI switches; a plan for that comes first.
+- **Next:** owner sets the /ops target to `eigenenterprise-0.5.49-…` (0.5.48 can never install; it stays published but must not be targeted).
+
 ## 2026-11-28 — Background DB context: co-workers start at boot, "What's happening" digest runs (branch t3/fix-background-db-context)
 
 - **Broke:** since 6af8befa the co-workers resolve the company's pool pick at boot through `companyAiStore().read()`, which used request-scoped `getDb()` → boot logged "could not start the AI co-workers" and every rhythm run failed ("turns are not running in this process"). The patterns tick (`patterns/live.ts`, `message-activity.ts`) had the same fault ("[patterns] background digest failed").
