@@ -17,7 +17,7 @@
   const when = (iso: string) => timeFormat.format(new Date(iso))
 </script>
 
-<svelte:head><title>{docTitle('Conversations', 'Assistant')}</title></svelte:head>
+<svelte:head><title>{docTitle('Conversations', 'Your company brain')}</title></svelte:head>
 
 <SectionHeader
   title="Conversations"

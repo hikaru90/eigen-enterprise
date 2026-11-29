@@ -31,12 +31,17 @@
 
   let drag: { pointerId: number; startX: number; startWidth: number } | null = null
   let dragging = $state(false)
+  // Mobile sheets are inline-styled (Contribute 5dd81a8a): the sheet geometry must
+  // hold before the stylesheet lands and in the component-test harness, which
+  // deliberately runs without Tailwind. Desktop docking stays in the classes.
+  let desktop = $state(typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches)
+  const MOBILE_SHEET_STYLE = 'position: fixed; top: 0; bottom: 0; right: 0; width: min(26rem, 88vw); '
   let maxWidth = $state(
     typeof window === 'undefined' ? PANEL_MIN_WIDTH : panelMaxWidth(window.innerWidth),
   )
 
   function isDesktop(): boolean {
-    return typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches
+    return desktop
   }
 
   function isEditable(el: Element | null): boolean {
@@ -52,6 +57,7 @@
   }
 
   function onWindowResize(): void {
+    desktop = window.matchMedia(DESKTOP).matches
     maxWidth = panelMaxWidth(window.innerWidth)
     assistant.resizeTo(assistant.width)
   }
@@ -109,10 +115,10 @@
   <ArtifactPanel panel={assistant.chat.artifact} />
   <aside
     id="assistant-panel"
-    aria-label="Assistant"
+    aria-label="Your company brain"
     data-testid="assistant-panel"
     data-dragging={dragging ? 'true' : undefined}
-    style="--assistant-panel-w: {assistant.width}px"
+    style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${MOBILE_SHEET_STYLE}`}"
     transition:panelSlide={{
       side: 'right',
       width: assistant.width,
@@ -120,7 +126,7 @@
       mode: isDesktop() ? 'dock' : 'fly',
       disabled: dragging,
     }}
-    class="@container fixed inset-0 z-50 flex min-h-0 flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[var(--assistant-panel-w)] md:shrink-0 md:border-l md:border-border"
+    class="@container fixed inset-y-0 right-0 z-50 flex min-h-0 w-[min(26rem,88vw)] flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[var(--assistant-panel-w)] md:shrink-0 md:border-l md:border-border"
   >
     <!-- The resize edge (desktop only): a focusable window splitter (WAI-ARIA), so the
          keyboard can resize too. -->

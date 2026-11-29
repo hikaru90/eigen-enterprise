@@ -1,4 +1,4 @@
-import { hasCompanyIcons, type IdentityColors, type IdentityTokens } from './identity'
+import { hasCompanyIcons, type IdentityTokens } from './identity'
 
 /**
  * The installable app (Web App Manifest): eigenEnterprise on a phone's home
@@ -30,7 +30,10 @@ const PRODUCT_ICONS: ManifestIcon[] = [
   { src: '/pwa-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
 ]
 
-export function webAppManifest(t: IdentityTokens, colors: IdentityColors): WebAppManifest {
+/** The install night is black (Contribute c9b710e6): the same as the app's theme-color meta (src/app.html). */
+const NIGHT = '#000000'
+
+export function webAppManifest(t: IdentityTokens): WebAppManifest {
   const v = t.version
   const icons: ManifestIcon[] = hasCompanyIcons(t)
     ? [
@@ -47,8 +50,8 @@ export function webAppManifest(t: IdentityTokens, colors: IdentityColors): WebAp
     start_url: '/messages',
     scope: '/',
     display: 'standalone',
-    background_color: colors.background,
-    theme_color: colors.background,
+    background_color: NIGHT,
+    theme_color: NIGHT,
     icons,
   }
 }

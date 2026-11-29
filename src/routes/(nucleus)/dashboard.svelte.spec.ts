@@ -154,7 +154,7 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByText('Publish the Home page')).toBeInTheDocument()
     await expect
       .element(page.getByTestId('overview-approvals-assistant-off'))
-      .toHaveTextContent('The Assistant is switched off')
+      .toHaveTextContent('Your company brain is switched off')
     await expect.element(page.getByTestId('dashboard-link-assistant')).not.toBeInTheDocument()
     await expect
       .element(page.getByText('All activity'))
@@ -178,9 +178,30 @@ describe('dashboard.svelte', () => {
     await page.getByRole('button', { name: 'Show Recent activity' }).click()
     await expect.element(page.getByTestId('dashboard-activity')).toBeInTheDocument()
     expect(save).toHaveBeenLastCalledWith(['apps'])
-    for (const name of ['Assistant', 'Waiting on you', 'Recent activity', 'Approvals and warnings']) {
+    for (const name of ['Your company brain', 'Waiting on you', 'Recent activity', 'Approvals and warnings']) {
       await expect.element(page.getByRole('button', { name: `Hide ${name}` })).toBeInTheDocument()
     }
+  })
+
+  // Contribute f955f4ae: the "Needs you" tile anchors to #needs-you, which only
+  // exists inside the approvals section — with that tile hidden the link led nowhere.
+  it('the Needs you tile leads to the approvals section — restoring it when the person had hidden it', async () => {
+    const save = vi.fn(async (_hidden: TileId[]) => {})
+    renderDashboard(controller(), { hiddenTiles: ['approvals'], saveHiddenTiles: save })
+    // The tile itself is still on the board, but its anchor target is not rendered.
+    await expect.element(page.getByTestId('dashboard-needs-you-tile')).toBeInTheDocument()
+    await expect.element(page.getByTestId('overview-approvals')).not.toBeInTheDocument()
+    // Tapping it brings the approvals section back (and saves the shorter hidden list).
+    await page.getByTestId('dashboard-needs-you-tile').click()
+    await expect.element(page.getByTestId('overview-approvals')).toBeInTheDocument()
+    expect(save).toHaveBeenLastCalledWith([])
+  })
+
+  it('with approvals shown, the Needs you tile keeps its anchor into the section', async () => {
+    renderDashboard(controller())
+    await expect
+      .element(page.getByTestId('dashboard-needs-you-tile'))
+      .toHaveAttribute('href', '#needs-you')
   })
 
   it('a change that could not be saved is undone and says so', async () => {

@@ -83,7 +83,7 @@ test.describe('agent runs live view', () => {
     // The same list as a linkable page.
     await page.goto('/assistant')
     await waitForHydration(page)
-    await expect(page.getByRole('heading', { level: 1, name: 'Assistant' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Your company brain' })).toBeVisible()
     await expect(page.getByRole('heading', { level: 2, name: 'Conversations' })).toBeVisible()
     // A readable title, not the agent id and its raw conversation key.
     const row = page.locator(`a[href="/assistant/${run!.id}"]`)
@@ -92,7 +92,7 @@ test.describe('agent runs live view', () => {
     await row.click()
     await expect(page).toHaveURL(new RegExp(`/assistant/${run!.id}$`))
     await expect(page.getByTestId('run-title')).toHaveText(marker)
-    await expect(page).toHaveTitle(new RegExp(`^${marker} · Assistant · eigenEnterprise$`))
+    await expect(page).toHaveTitle(new RegExp(`^${marker} · Your company brain · eigenEnterprise$`))
 
     // Browser B: a second company member in a separate context.
     const otherContext = await browser.newContext()

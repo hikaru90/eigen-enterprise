@@ -61,8 +61,8 @@ test('Assistant → Conversations → run → Activity', async ({ page, context 
   await page.goto('/')
   await expect(page.getByTestId('shell-sidebar').getByTestId('shell-nav-agent')).toHaveCount(0)
   await page.goto('/assistant')
-  await expect(page).toHaveTitle(/^Conversations · Assistant · /)
-  await expect(page.getByRole('heading', { level: 1, name: 'Assistant' })).toBeVisible()
+  await expect(page).toHaveTitle(/^Conversations · Your company brain · /)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your company brain' })).toBeVisible()
   await expect(page.getByTestId('assistant-nav-conversations')).toHaveAttribute('aria-current', 'page')
   const runLink = page.locator(`a[href="/assistant/${run!.id}"]`)
   await expect(runLink).toBeVisible()
@@ -74,7 +74,7 @@ test('Assistant → Conversations → run → Activity', async ({ page, context 
   // Activity: the same turn, in plain words — no event types, no ids up front.
   await page.getByTestId('assistant-nav-activity').click()
   await expect(page).toHaveURL(/\/assistant\/activity$/)
-  await expect(page).toHaveTitle(/^Activity · Assistant · /)
+  await expect(page).toHaveTitle(/^Activity · Your company brain · /)
   const log = page.getByTestId('activity-log')
   const toolLine = log
     .getByTestId('activity-entry')

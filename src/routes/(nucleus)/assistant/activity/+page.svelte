@@ -231,7 +231,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Activity', 'Assistant')}</title>
+  <title>{docTitle('Activity', 'Your company brain')}</title>
 </svelte:head>
 
 <SectionHeader

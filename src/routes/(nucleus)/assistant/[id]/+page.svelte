@@ -52,7 +52,7 @@
   const when = (iso: string) => timeFormat.format(new Date(iso))
 </script>
 
-<svelte:head><title>{docTitle(data.run.title, 'Assistant')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.run.title, 'Your company brain')}</title></svelte:head>
 
 <a
   href={resolve('/(nucleus)/assistant')}

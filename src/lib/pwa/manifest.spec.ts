@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { identityColors, identityTokens } from './identity'
+import { identityTokens } from './identity'
 import { webAppManifest } from './manifest'
 
 const staticDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../static')
@@ -14,7 +14,7 @@ const brand = {
 }
 const manifestFor = (name: string | null, cssVars: Record<string, string> | null) => {
   const tokens = identityTokens(name, cssVars)
-  return webAppManifest(tokens, identityColors(tokens))
+  return webAppManifest(tokens)
 }
 
 describe('webAppManifest', () => {
@@ -34,20 +34,29 @@ describe('webAppManifest', () => {
     expect(manifestFor(null, null)).toMatchObject({ name: 'eigenEnterprise', short_name: 'eigenEnterprise' })
   })
 
-  it("wears the company's brand: its monogram icons (versioned) and its background color", () => {
+  it("wears the company's brand: its monogram icons (versioned)", () => {
     const tokens = identityTokens('Kindred', brand)
-    const m = webAppManifest(tokens, identityColors(tokens))
+    const m = webAppManifest(tokens)
     expect(m.icons).toEqual([
       { src: `/app-icon/any-192.png?v=${tokens.version}`, sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: `/app-icon/any-512.png?v=${tokens.version}`, sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: `/app-icon/maskable-512.png?v=${tokens.version}`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ])
-    expect(m).toMatchObject({ theme_color: '#faf6ee', background_color: '#faf6ee' })
+  })
+
+  // Contribute c9b710e6: the app's night starts black — the splash screen behind
+  // the first paint is black, not the page's light background.
+  it('installs on a black background (splash screen), whatever the brand', () => {
+    expect(manifestFor('Kindred Digital Labs', brand)).toMatchObject({
+      background_color: '#000000',
+      theme_color: '#000000',
+    })
+    expect(manifestFor(null, null)).toMatchObject({ background_color: '#000000' })
   })
 
   it("uses the company's logo icons (versioned) once it has a logo, even before it has a name", () => {
     const tokens = identityTokens(null, brand, 'a'.repeat(64))
-    const m = webAppManifest(tokens, identityColors(tokens))
+    const m = webAppManifest(tokens)
     expect(m.icons.map((i) => i.src)).toEqual([
       `/app-icon/any-192.png?v=${tokens.version}`,
       `/app-icon/any-512.png?v=${tokens.version}`,

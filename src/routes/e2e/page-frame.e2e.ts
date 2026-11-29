@@ -66,7 +66,7 @@ test('every area page wears the one page header', async ({ page, context }) => {
     ['/m/website', 'Website', 'website-nav'],
     ['/m/email', 'Email', null],
     ['/brand', 'Brand', 'brand-nav'],
-    ['/assistant', 'Assistant', 'assistant-area-nav'],
+    ['/assistant', 'Your company brain', 'assistant-area-nav'],
     ['/m/memory', 'Memory', 'memory-nav'],
     ['/settings', 'Settings', 'settings-nav'],
   ]

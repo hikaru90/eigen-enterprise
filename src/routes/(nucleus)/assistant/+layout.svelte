@@ -23,16 +23,16 @@
 
 <PageFrame>
   <PageHeader
-    title="Assistant"
+    title="Your company brain"
     part="assistant"
     {tabs}
     {current}
-    navLabel="Assistant sections"
+    navLabel="Your company brain sections"
     navTestId="assistant-area-nav"
     tabTestId={(id) => `assistant-nav-${id}`}
   >
     {#snippet info()}
-      <p>Everything the company's assistant talked about and did, live as it happens.</p>
+      <p>Everything your company brain talked about and did, live as it happens.</p>
     {/snippet}
   </PageHeader>
   {@render children()}
