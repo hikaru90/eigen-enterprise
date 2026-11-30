@@ -15,6 +15,42 @@
       "remember",
       "selectedDevice"
     ],
+    "$lib/domains/contract": [
+      "DOMAIN_STATES",
+      "MAIL_READY_STATES",
+      "PURCHASE_CONFLICTS",
+      "SEARCH_LABEL",
+      "STATE_LABEL",
+      "boughtDomainSchema",
+      "domainsResponseSchema",
+      "formatEur",
+      "purchaseConflictSchema",
+      "purchaseRequestSchema",
+      "purchaseResponseSchema",
+      "registrantSchema",
+      "registryPhone",
+      "searchResponseSchema",
+      "searchResultSchema"
+    ],
+    "$lib/domains/countries": ["countries"],
+    "$lib/domains/host-status": [
+      "decodeShows",
+      "dnsSummary",
+      "encodeShows",
+      "hostReadiness",
+      "recordsToFix",
+      "showsLabel",
+      "targetChoices"
+    ],
+    "$lib/domains/hostname": [
+      "HOSTNAME",
+      "HOSTNAME_MAX_LENGTH",
+      "hostnameSchema",
+      "isHostname",
+      "registrableDomainOf"
+    ],
+    "$lib/domains/registrant-defaults": ["EMPTY_REGISTRANT"],
+    "$lib/domains/rows": ["mailNote"],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
     "$lib/gestures/swipe-action": ["swipe"],
     "$lib/i18n/ui-locale": ["UI_LOCALE_OPTIONS", "normalizeUiLocale"],
@@ -1775,6 +1811,32 @@
       "isActiveDemoGuestUser",
       "isDemoModuleActiveInDb"
     ],
+    "$lib/server/domains/client": ["DomainsApiError", "domainsClient"],
+    "$lib/server/domains/env": ["domainsFromEnv"],
+    "$lib/server/domains/registrant-defaults": ["registrantDefaults"],
+    "$lib/server/domains/targets": [
+      "CALLS_WORKLOAD",
+      "HostTargetError",
+      "describeShows",
+      "planTarget",
+      "readStatus",
+      "removeTarget",
+      "sameShows",
+      "setTarget",
+      "showsOf"
+    ],
+    "$lib/server/ee/client": [
+      "BACKUP_SNAPSHOT_ID",
+      "EE_CONTROL_SOCKET",
+      "EeClient",
+      "PREVIEW_BUSY",
+      "PreviewBusyError",
+      "SubstrateError",
+      "SubstrateUnavailableError",
+      "controlSocketPath",
+      "socketTransport"
+    ],
+    "$lib/server/ee/human": ["requireHuman"],
     "$lib/server/env/private-env": ["env"],
     "$lib/server/errors/report": ["GENERIC_SENTENCE", "errorReport", "refusalReport"],
     "$lib/server/github/git": ["gitBlobSha", "verifyGitBlobSha"],
@@ -1892,6 +1954,12 @@
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
     "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
+    "$lib/server/website/owner-run": [
+      "appErrorReport",
+      "logAppFailure",
+      "ownerRun",
+      "plainAppMessage"
+    ],
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],

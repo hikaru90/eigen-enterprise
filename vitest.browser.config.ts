@@ -117,7 +117,7 @@ export default defineConfig({
       'src/lib/components/error-notice.svelte.spec.ts',
       'src/routes/(nucleus)/settings/company/company-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/llm/ai-page.svelte.spec.ts',
-      'src/routes/(nucleus)/settings/domains/domains-page.svelte.spec.ts',
+      'modules/domains/routes/settings/domains/domains-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/modules/plugins-page.svelte.spec.ts',
       'src/routes/(nucleus)/dashboard.svelte.spec.ts',
       'src/lib/components/dashboard/*.svelte.spec.ts',

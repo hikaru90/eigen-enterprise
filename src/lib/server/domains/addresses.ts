@@ -1,5 +1,5 @@
-import type { DomainsList } from '../../../../modules/domains/view'
 import { hostReadiness, type Address, type Shows } from '$lib/domains/host-status'
+import type { DomainsList } from '$lib/domains/list'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { errorReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'

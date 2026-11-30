@@ -5,28 +5,9 @@
  * module's own `dnsRecords()` mapped in through `fromMailRecords`.
  */
 
-export type RecordType = 'A' | 'AAAA' | 'CNAME' | 'TXT' | 'MX'
-
-export type ExpectedRecord = {
-  /** Lowercase FQDN without trailing dot. */
-  name: string
-  type: RecordType
-  value: string
-  /** MX only; when absent the priority is not compared. */
-  priority?: number
-  /** What the record is for: web, claim, calls, mail_<email purpose>. */
-  purpose: string
-}
-
-export type ObservedStatus = 'ok' | 'missing' | 'wrong' | 'lookup_failed'
-
-export type ObservedRecord = ExpectedRecord & {
-  status: ObservedStatus
-  /** What live DNS returned for (name, type), as display strings ("10 mx.example.com" for MX). */
-  observed: string[]
-  /** The resolver's error code (or message) when status is lookup_failed; otherwise null. */
-  error: string | null
-}
+// The record shapes are the core's (src/lib/domains/list.ts): domains.list answers them to the core.
+import type { ExpectedRecord } from '$lib/domains/list'
+export type { ExpectedRecord, ObservedRecord, ObservedStatus, RecordType } from '$lib/domains/list'
 
 /** Lowercase, no trailing dot; empty is refused. */
 export function normalizeName(host: string): string {
@@ -83,19 +64,9 @@ export function callsRecords(input: { host: string; ipv4: string }): ExpectedRec
   ]
 }
 
-/**
- * The fields of `modules/email/platform/dns.ts` `DnsRecord` this adapter reads.
- * Declared structurally (modules don't import each other); `dnsRecords()` output
- * is assignable as is.
- */
-export type MailRecordInput = {
-  purpose: string
-  type: 'MX' | 'TXT' | 'CNAME'
-  name: string
-  /** Null only for a DKIM key the owner published outside ee. */
-  value: string | null
-  priority: number | null
-}
+/** The fields of the email platform's `DnsRecord` this adapter reads: port email.mail-domains' shape. */
+export type { MailRecordInput } from '$lib/ports/email'
+import type { MailRecordInput } from '$lib/ports/email'
 
 /**
  * Mail records as expected records. A record whose value ee does not know (a
