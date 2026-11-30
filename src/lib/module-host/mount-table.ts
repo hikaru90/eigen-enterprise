@@ -38,13 +38,18 @@ export function failOfficialModules(err: unknown): void {
   settle.reject(err)
 }
 
+/**
+ * Two modules may not mount the same prefix of one kind. One module may mount inside another's
+ * prefix (repos' /drive/github inside Drive's /drive): resolveRoute gives a URL to the longest
+ * prefix that holds it, so the inner module owns its part and the outer one the rest.
+ */
 export function setLoadedModule(m: LoadedModule): void {
   for (const other of loaded.values()) {
     if (other.id === m.id) continue
     for (const a of m.json.mounts)
       for (const b of other.json.mounts)
-        if (a.kind === b.kind && (isUnder(a.prefix, b.prefix) || isUnder(b.prefix, a.prefix)))
-          throw new Error(`module ${m.id} mounts ${a.prefix}, which overlaps ${b.prefix} of module ${other.id}`)
+        if (a.kind === b.kind && a.prefix === b.prefix)
+          throw new Error(`module ${m.id} mounts ${a.prefix} (${a.kind}), which is also mounted by module ${other.id}`)
   }
   loaded.set(m.id, m)
 }
