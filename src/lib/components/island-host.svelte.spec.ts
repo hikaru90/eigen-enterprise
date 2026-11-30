@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import type { IslandPayload } from '$lib/module-host/page'
-import { ISLAND_HOST_GLOBAL, type IslandHostApi, type IslandProps } from '../../../contracts/official-module'
+import {
+  ISLAND_HOST_GLOBAL,
+  type IslandHostApi,
+  type IslandProps,
+} from '../../../contracts/official-module'
 import IslandHost from './island-host.svelte'
 
-vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: { PUBLIC_ORIGIN: 'https://os.test' } }))
+vi.mock('$lib/module-host/island-public-env', () => ({
+  publicEnv: { PUBLIC_ORIGIN: 'https://os.test' },
+}))
 
-const entries = vi.hoisted(() => new Map<string, { hydrate: (target: HTMLElement, props: unknown) => unknown }>())
+const entries = vi.hoisted(
+  () => new Map<string, { hydrate: (target: HTMLElement, props: unknown) => unknown }>(),
+)
 vi.mock('$lib/module-host/island-host-api', async (importOriginal) => {
   const real = await importOriginal<typeof import('$lib/module-host/island-host-api')>()
   return {
@@ -37,7 +45,14 @@ const island = (client: string, n: number, html = `<p>server ${n}</p>`): IslandP
   css: ['/_modules/hello/1.0.0/client/app.css'],
   html,
   head: '',
-  props: { data: { n }, layoutData: [], form: null, url: 'https://os.test/m/hello', params: {}, status: 200 },
+  props: {
+    data: { n },
+    layoutData: [],
+    form: null,
+    url: 'https://os.test/m/hello',
+    params: {},
+    status: 200,
+  },
 })
 
 const hostApi = () => (window as unknown as Record<string, IslandHostApi>)[ISLAND_HOST_GLOBAL]!
@@ -51,9 +66,29 @@ describe('IslandHost', () => {
     await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
     const target = container.querySelector('[data-island="hello"]') as HTMLElement
     expect(target.innerHTML).toContain('server 1')
-    expect(a.hydrate).toHaveBeenCalledWith(target, expect.objectContaining({ data: { n: 1 }, form: { ok: true } }))
+    expect(a.hydrate).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ data: { n: 1 }, form: { ok: true } }),
+    )
     expect(hostApi().publicEnv).toEqual({ PUBLIC_ORIGIN: 'https://os.test' })
-    expect(document.head.querySelector('link[href="/_modules/hello/1.0.0/client/app.css"]')).not.toBeNull()
+    expect(
+      document.head.querySelector('link[href="/_modules/hello/1.0.0/client/app.css"]'),
+    ).not.toBeNull()
+  })
+
+  it("keeps the module's hydration markers inside its own root element, never as top-level nodes of the core's {@html} block", async () => {
+    const a = fakeEntry('/a.js')
+    const html = '<!--[--><p>one</p><!----><p>two</p><!--]-->'
+    const { container } = render(IslandHost, { island: island('/a.js', 1, html), form: null })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    const target = container.querySelector('[data-island="hello"]') as HTMLElement
+    expect(target.innerHTML).toBe(html)
+    expect(a.hydrate).toHaveBeenCalledWith(target, expect.anything())
+    // The block's only top-level node is the root element (Svelte's own anchors aside).
+    const top = [...target.parentElement!.childNodes].filter(
+      (n) => n.nodeType === Node.ELEMENT_NODE,
+    )
+    expect(top).toEqual([target])
   })
 
   it('updates the island after the host API invalidates', async () => {

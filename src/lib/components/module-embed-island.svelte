@@ -6,6 +6,7 @@
   import { page } from '$app/state'
   import { clientService } from '$lib/module-host/client-services'
   import type { EmbedPayload } from '$lib/module-host/embed'
+  import { htmlAttr as attr } from '$lib/module-host/html-attr'
   import { createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
   import { islandNavigation } from '$lib/module-host/island-navigation'
@@ -23,9 +24,18 @@
   let { embed }: { embed: EmbedPayload } = $props()
 
   // The island owns this markup once hydrated: Svelte prints it once and never re-renders it.
-  const initialHtml = untrack(() => embed.html)
+  // Printed INSIDE its own element: the module's server render carries Svelte's own hydration
+  // markers (`<!---->`), and the core's {@html} ends at the first empty comment among its
+  // top-level nodes, so bare module html ended the block early (hydration_mismatch: the whole
+  // layout re-rendered). Wrapped, the block is one element followed by the core's anchor.
+  const initialHtml = untrack(
+    () =>
+      `<div data-island="${attr(embed.id)}" data-embed="${attr(embed.embed)}">${embed.html}</div>`,
+  )
 
-  let target: HTMLElement
+  let shell: HTMLElement
+  /** The module's root: the element the wrapped server html put first in `shell`. */
+  const target = () => shell.firstElementChild as HTMLElement
   let form: unknown = null
 
   const host = createIslandHostApi({
@@ -53,7 +63,7 @@
     service: clientService,
   })
   const mount = createIslandMount({
-    target: () => target,
+    target,
     current: () => ({ ...embed, props: { ...embed.props, form } }),
     host,
   })
@@ -80,7 +90,7 @@
   {@html embed.head}
 </svelte:head>
 
-<div bind:this={target} data-island={embed.id} data-embed={embed.embed}>
+<div bind:this={shell} class="contents">
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- the module's own server render -->
   {@html initialHtml}
 </div>
