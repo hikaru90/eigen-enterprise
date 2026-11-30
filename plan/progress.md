@@ -13,8 +13,9 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - Settings → Co-workers loaded in 12–25 s: about 550 channel access checks per co-worker, one at a time. Now one batched check (`access.canAccessMany`, `messages.chat.usableAmong`), about 2 s. This predates the module split (`62dba86b`).
   - A co-worker stale-run check sent a raw `Date` to the driver. That broke a pooled connection, which later crashed the server and left stuck runs behind. The cutoff is now an ISO string cast to `timestamptz` (`62dba86b`). This was the cause of the traces notice e2e failure.
   - The Contribute board embed dropped `depends(CONTRIBUTE_DEPENDENCY)` in the move. It stayed hidden while the island's `invalidate` reloaded everything (`9636c3df`). Audit: every `invalidate(dep)` now has a matching `depends`.
-- **Decision:** the core API stays `1.0.0` for v0.5.50 (the first core with the loader, so no older loader exists). From then on, any new `IslandHostApi`/host-surface member bumps `CORE_API_VERSION`'s minor, and a module that uses it declares that minor in `release.json`'s `coreApi`. Otherwise a new bundle would throw on an older core.
-- **Next:** release gate → v0.5.50 → owner installs it on ee-one → `mod/contacts/v1.0.1`, timed from push to running.
+- **Decision:** the core API stays `1.0.0` for v0.5.51 (the first core with the loader, so no older loader exists). From then on, any new `IslandHostApi`/host-surface member bumps `CORE_API_VERSION`'s minor, and a module that uses it declares that minor in `release.json`'s `coreApi`. Otherwise a new bundle would throw on an older core.
+- **v0.5.50 already existed:** another session released it on 2026-11-30 at 09:39 UTC from a branch off v0.5.49: the brain rename, the mobile chat as a right-anchored sheet, the PWA on black, the Needs-you tile, and two e2e locator fixes. That line was never merged into main. Merged now (no conflicts), so a release from main doesn't silently undo it on ee-one. **The module-releases core goes out as v0.5.51.**
+- **Next:** release gate → v0.5.51 → owner installs it on ee-one → `mod/contacts/v1.0.1`, timed from push to running.
 
 ## 2026-11-30 — Module releases: AI co-workers out of the core build (on the Messages move)
 
