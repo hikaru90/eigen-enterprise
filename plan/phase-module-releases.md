@@ -150,3 +150,19 @@ The gate fails when they are stale. A bundle built against another surface is re
 - **B, loader:** `src/lib/module-host/{loader,migrations,store,tools,registry-swap}.ts`, migration 0206, boot wiring, the three tools.
 - **C, page host:** `src/lib/module-host/{page,endpoint,mounts,assets}.ts`, `src/lib/components/island-host.svelte`, the generic forwarders and the `/_modules` route.
 - **Then integration (orchestrator):** hello built by A, loaded by B, rendered by C in the e2e harness: page, action, endpoint, tool, migration, a version swap and a rollback with no restart.
+
+## 10. Moving a module out of the core (the recipe, from the Contacts pilot)
+
+1. **Wiring:** `modules/<id>/release.json` (id, version `1.0.0`, coreApi `^1.0.0`, mounts), and `modules/<id>/official.ts` (`{ manifest, tools, start?, stop? }`). Approval gating and system seeding are data on the manifest (`approvalGated`, `system: true`).
+2. **Routes:** `git mv` the module's pages and endpoints from `src/routes/(nucleus)/…` and `src/routes/api/…` into `modules/<id>/routes/<url path>/`, with their specs. `./$types` imports become `$lib/module-kit/types`.
+3. **Forwarders:** the core keeps one thin forwarder per mount: `<prefix>/[...path]/+page.server.ts` + `+page.svelte` and `<prefix>/[...path]/+server.ts`, copied from Contacts'. Mounts under `/m/<id>` and `/api/m/<id>` need none.
+4. **Static wiring:** remove the module from `modules/index.ts`. Specs and the CLI register it from source (`src/lib/module-host/source.ts`).
+5. **The core stops importing the module** (`modules/moved-boundary.spec.ts`). Core code that used it either moves into the module, or uses its registry tools or events. A small core-owned helper the module needs stays in the core (as Email's `mailbox-access.ts` did for Contacts).
+6. **Tables stay in the core schema** (`src/lib/server/db/<id>.schema.ts`) until a module needs its own migration; new migrations then go in `modules/<id>/migrations/`.
+7. **Checks:**
+   - regenerate the surface: `node scripts/module-build/surface.mjs`;
+   - `npm run module:build -- <id>`;
+   - the module's unit, component and e2e specs, and the pinned-cut specs;
+   - `npm run check`, eslint, `contract:check` and `surface:check`.
+
+   No URL, tool, event or behaviour may change.
