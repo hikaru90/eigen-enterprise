@@ -40,3 +40,26 @@ describe('island host API: embed form posts (plan/phase-module-releases.md §11)
     )
   })
 })
+
+describe('island host API: submit', () => {
+  it("posts and applies the result to the core, but leaves invalidation to the island's enhance (after its form reset)", async () => {
+    const calls: string[] = []
+    const api = createIslandHostApi({
+      goto: noop,
+      invalidateAll: async () => void calls.push('invalidateAll'),
+      applyAction: async () => void calls.push('applyAction'),
+      deserialize: () => ({ type: 'success', status: 200, data: { ok: true } }),
+      publicEnv: {},
+      pageData: () => ({}),
+      fetch: async () => new Response('{}'),
+      sync: async () => void calls.push('sync'),
+    })
+    vi.stubGlobal('FormData', class {})
+    const form = { action: 'https://os.test/drive/github?/setRepo' } as HTMLFormElement
+    expect(await api.submit(form, null)).toEqual({ type: 'success', status: 200, data: { ok: true } })
+    expect(calls).toEqual(['applyAction'])
+    await api.invalidateAll()
+    expect(calls).toEqual(['applyAction', 'invalidateAll', 'sync'])
+    vi.unstubAllGlobals()
+  })
+})

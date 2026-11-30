@@ -112,7 +112,7 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     expect(a.hydrate).toHaveBeenCalledTimes(1)
   })
 
-  it('a form post goes to /_embed/<id>/<name>?/<action>; the host refreshes and the embed gets the new data and the result', async () => {
+  it('a form post goes to /_embed/<id>/<name>?/<action>; after the island’s invalidateAll (enhance’s update, after its reset) the embed gets the new data and the result', async () => {
     const a = fakeEntry('/card.js')
     const view = render(ModuleEmbed, { embed: card(1) })
     await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
@@ -130,6 +130,9 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     document.body.append(form)
     await a.host().submit(form, null)
     form.remove()
+    // The post alone refreshes nothing: enhance resets the form first, then invalidates.
+    expect(a.update).not.toHaveBeenCalled()
+    await a.host().invalidateAll()
     expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe('/_embed/hello/card')
     expect(new URL(fetchMock.mock.calls[0][0]).search).toBe('?/greet')
     expect(a.update).toHaveBeenLastCalledWith(
