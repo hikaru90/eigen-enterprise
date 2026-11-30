@@ -144,3 +144,23 @@ describe('route scanner: form actions in +page.server.ts', () => {
     expect(entryPointsOf('p/+page.server.ts', reader(files))).toEqual([])
   })
 })
+
+describe('route scanner: forwarders to official modules (plan/phase-module-releases.md §9)', () => {
+  const host = {
+    'lib/module-host/page.ts': `export const actions = new Proxy({}, {})\nexport async function load() { return {} }`,
+    'lib/module-host/endpoint.ts': `export const GET = () => new Response()\nexport const POST = () => new Response()\nexport const DELETE = () => new Response()`,
+  }
+  it('lists nothing for a page or endpoint forwarder (the module routes are scanned instead)', () => {
+    const files = {
+      ...host,
+      'routes/m/x/[...path]/+page.server.ts': `export { actions, load } from '$lib/module-host/page'`,
+      'routes/api/x/[...path]/+server.ts': `export { GET, POST, DELETE } from '$lib/module-host/endpoint'`,
+    }
+    expect(entryPointsOf('routes/m/x/[...path]/+page.server.ts', reader(files))).toEqual([])
+    expect(entryPointsOf('routes/api/x/[...path]/+server.ts', reader(files))).toEqual([])
+  })
+  it('still lists a route whose actions are its own', () => {
+    const files = { 'routes/m/y/+page.server.ts': `export const actions = { save: async () => ({}) }` }
+    expect(entryPointsOf('routes/m/y/+page.server.ts', reader(files))).toEqual(['?/save'])
+  })
+})

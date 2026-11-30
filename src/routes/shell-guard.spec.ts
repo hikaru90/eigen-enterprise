@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -59,8 +59,24 @@ describe('shell guard (phase-cohesion rule 7)', () => {
       .filter((r) => r.split('/')[0] === SHELL_GROUP && !r.includes('[...missing'))
       .filter((r) => {
         const src = readFileSync(path.join(routesDir, r, '+page.svelte'), 'utf8')
+        // A forwarder to an official module's pages (only <IslandHost>): the title is the module page's own, checked below.
+        if (/^\s*<IslandHost\b/m.test(src) && !/<title>/.test(src) && r.endsWith('[...path]')) return false
         return !/<title>\{docTitle\(/.test(src)
       })
+    expect(untitled).toEqual([])
+  })
+
+  it("every official module's page titles itself through docTitle too (plan/phase-module-releases.md §9)", () => {
+    const modulesDir = path.join(routesDir, '..', '..', 'modules')
+    const untitled: string[] = []
+    for (const id of readdirSync(modulesDir)) {
+      const moduleRoutes = path.join(modulesDir, id, 'routes')
+      if (!existsSync(moduleRoutes)) continue
+      for (const r of pageRoutes(moduleRoutes)) {
+        const src = readFileSync(path.join(moduleRoutes, r, '+page.svelte'), 'utf8')
+        if (!/<title>\{docTitle\(/.test(src)) untitled.push(`modules/${id}/routes/${r}`)
+      }
+    }
     expect(untitled).toEqual([])
   })
 })

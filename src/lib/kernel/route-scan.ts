@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 
@@ -179,6 +179,23 @@ function propertyName(name: ts.PropertyName, file: string): string {
   throw new Error(`route-scan: cannot list a computed action name statically in ${file}`)
 }
 
+/** The file that declares export `name` of `file`, following `export … from` re-exports (named and star). */
+function declaringFile(file: string, name: string, read: SourceReader, depth: number): string {
+  if (depth > MAX_DEPTH) throw new Error(`route-scan: re-export chain too deep at ${file}`)
+  const source = parse(file, read)
+  for (const st of source.statements) {
+    if (!ts.isExportDeclaration(st) || !st.moduleSpecifier || !ts.isStringLiteral(st.moduleSpecifier)) continue
+    const target = resolveModule(file, st.moduleSpecifier.text, read)
+    if (!st.exportClause) {
+      if (exportedNames(target, read, depth + 1).has(name)) return declaringFile(target, name, read, depth + 1)
+    } else if (ts.isNamedExports(st.exportClause)) {
+      for (const el of st.exportClause.elements)
+        if (!el.isTypeOnly && el.name.text === name) return declaringFile(target, (el.propertyName ?? el.name).text, read, depth + 1)
+    }
+  }
+  return file
+}
+
 /** The keys of an actions object, following identifiers to the object literal they name. */
 function actionKeys(binding: Binding, read: SourceReader, depth = 0): string[] {
   if (depth > MAX_DEPTH) throw new Error(`route-scan: binding chain too deep at ${binding.file}`)
@@ -206,11 +223,18 @@ export function entryPointsOf(file: string, read: SourceReader): string[] {
   const names = exportedNames(file, read)
   const base = path.posix.basename(file)
   if (base.startsWith('+server.')) {
-    return MUTATING_METHODS.filter((m) => names.has(m)).sort()
+    // A forwarder to an official module's endpoints: its entry points are the module's own
+    // (scanned from modules/<id>/routes by scanRoutes), not the forwarder's.
+    const methods = MUTATING_METHODS.filter((m) => names.has(m))
+    if (methods.some((m) => declaringFile(file, m, read, 0) === MODULE_HOST_ENDPOINT)) return []
+    return methods.sort()
   }
   if (base.startsWith('+page.server.')) {
     if (!names.has('actions')) return []
-    return actionKeys(exportedBindingOf(file, 'actions', read, 0), read)
+    const binding = exportedBindingOf(file, 'actions', read, 0)
+    // A forwarder to an official module's pages: the module's actions are scanned from its routes.
+    if (binding.file === MODULE_HOST_PAGE) return []
+    return actionKeys(binding, read)
       .map((a) => `?/${a}`)
       .sort()
   }
@@ -222,6 +246,10 @@ function routeIdOf(file: string): string {
   const dir = path.posix.dirname(file)
   return dir === 'routes' ? '/' : `/${dir.slice('routes/'.length)}`
 }
+
+/** The official-module page and endpoint hosts that core forwarders re-export (plan/phase-module-releases.md §9). */
+const MODULE_HOST_PAGE = 'lib/module-host/page.ts'
+const MODULE_HOST_ENDPOINT = 'lib/module-host/endpoint.ts'
 
 const ROUTE_HANDLER_FILES = new Set(['+page.server.js', '+page.server.ts', '+server.js', '+server.ts'])
 
@@ -246,6 +274,20 @@ export function scanRoutes(srcRoot: string): string[] {
   const keys: string[] = []
   for (const file of walk(srcRoot, 'routes')) {
     for (const entry of entryPointsOf(file, read)) keys.push(`${routeIdOf(file)} ${entry}`)
+  }
+  // Official modules' own route trees (modules/<id>/routes/<url path>/…, plan/phase-module-releases.md §9),
+  // keyed as the core would key the same files: pages sit in the shell group, endpoints at their URL.
+  const modulesDir = path.join(srcRoot, '..', 'modules')
+  for (const id of readdirSync(modulesDir, { withFileTypes: true })) {
+    if (!id.isDirectory()) continue
+    const routesRel = `../modules/${id.name}/routes`
+    // No routes/ folder: the module has no pages or endpoints of its own.
+    if (!existsSync(path.join(srcRoot, routesRel))) continue
+    for (const file of walk(srcRoot, routesRel)) {
+      const urlPath = path.posix.dirname(file).slice(routesRel.length) || '/'
+      const routeId = path.posix.basename(file).startsWith('+page.server.') ? `/(nucleus)${urlPath}` : urlPath
+      for (const entry of entryPointsOf(file, read)) keys.push(`${routeId} ${entry}`)
+    }
   }
   return [...new Set(keys)].sort()
 }
