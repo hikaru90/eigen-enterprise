@@ -26,7 +26,7 @@ import { packBundle } from '../../../scripts/module-release-pack.mjs'
 import { createOfficialModuleHost } from './boot'
 import { createModuleLoader, type OfficialToolContext } from './loader'
 import { clearLoadedModules, getLoadedModule } from './mount-table'
-import { clearPorts, getPort, providedPorts } from './ports'
+import { clearPorts, getPort, onPortChange, providedPorts } from './ports'
 import { HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -43,8 +43,21 @@ const ctx: ToolContext = {
   principal: { id: 'u-owner', kind: 'human', roles: ['admin'] },
   requestId: 'r1',
 }
-type Probe = { events: string[]; failStart: string | null }
+type Probe = {
+  events: string[]
+  failStart: string | null
+  /** Holds a version's start() open until the promise settles (the fixtures await it). */
+  startGate?: Record<string, Promise<void>>
+}
 const probe = (): Probe => (globalThis as unknown as { __relfix: Probe }).__relfix
+
+/** Holds `version`'s start() open for `ms`, so a swap to it is slow. */
+function slowStart(version: string, ms: number): void {
+  probe().startGate = {
+    ...probe().startGate,
+    [version]: new Promise((r) => setTimeout(r, ms)),
+  }
+}
 
 let run = 0
 /** A fresh dist root holding both fixture versions; `edit` patches a version's module.json. */
@@ -212,6 +225,58 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     ])
   })
 
+  it('swaps wait for each other: two loads fired together run one after the other, the later call wins (mount, tools, port, port watchers)', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    type V = { version: () => string }
+    // A consumer re-acquiring the port on every change: the last one it saw is what it holds.
+    let held: Promise<string | null> = Promise.resolve(null)
+    const off = onPortChange('relfix.version', () => {
+      held = getPort<V>('relfix.version', k.activations).then(
+        (p) => p.version(),
+        () => null,
+      )
+    })
+    slowStart('0.1.0', 150)
+
+    const first = loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    const second = loader.loadVersion(join(root, 'relfix', '0.2.0'))
+    expect((await first).version).toBe('0.1.0')
+    expect((await second).version).toBe('0.2.0')
+    off()
+
+    // 0.1.0 finished starting before anything touched it; only then 0.2.0 swapped in.
+    expect(probe().events).toEqual(['start 0.1.0', 'started 0.1.0', 'stop 0.1.0', 'start 0.2.0'])
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+    expect(k.modules.get('relfix')?.version).toBe('0.2.0')
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.2.0' })
+    expect((await getPort<V>('relfix.version', k.activations)).version()).toBe('0.2.0')
+    expect(await held).toBe('0.2.0')
+    expect(loader.loadedTools('relfix').map((t) => t.name)).toContain('relfix.shout')
+  })
+
+  it('a swap that fails does not wedge the swaps queued behind it: the failure rejects to its caller, the next swap still runs', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    slowStart('0.1.0', 150)
+    probe().failStart = '0.1.0'
+
+    const first = loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    const second = loader.loadVersion(join(root, 'relfix', '0.2.0'))
+    await expect(first).rejects.toThrow(
+      /relfix 0\.1\.0 could not be swapped in .*start of 0\.1\.0 failed on purpose; nothing was loaded/,
+    )
+    expect((await second).version).toBe('0.2.0')
+    expect(probe().events).toEqual(['start 0.1.0', 'started 0.1.0', 'stop 0.1.0', 'start 0.2.0'])
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.2.0' })
+    expect(providedPorts('relfix')).toEqual(['relfix.version'])
+  })
+
   it('refuses a bundle built for another host surface or another core-api, leaving the running version alone', async () => {
     const root = distRoot((v, json) => {
       if (v === '0.2.0') json.hostSurface = 'f'.repeat(64)
@@ -296,6 +361,34 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const k2 = kernel()
     await createOfficialModuleHost({ kernel: k2, sql, root, ...quiet }).loadAll()
     expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+  })
+
+  it('host: an install and a rollback fired together run in order; the rollback sees what the install recorded', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    await host.loadAll()
+    slowStart('0.2.0', 150)
+
+    const install = host.install('relfix', '0.2.0', 'human:u-owner')
+    const rollback = host.rollback('relfix', 'human:u-owner')
+    expect(await install).toEqual({ id: 'relfix', version: '0.2.0', previousVersion: '0.1.0' })
+    expect(await rollback).toEqual({ id: 'relfix', version: '0.1.0', previousVersion: '0.2.0' })
+    expect(probe().events).toEqual([
+      'start 0.1.0',
+      'stop 0.1.0',
+      'start 0.2.0',
+      'started 0.2.0',
+      'stop 0.2.0',
+      'start 0.1.0',
+    ])
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+    const status = await host.status()
+    expect(status.modules[0].recorded).toEqual(
+      expect.objectContaining({ version: '0.1.0', previousVersion: '0.2.0' }),
+    )
   })
 
   it('host: rollback is refused past an -- ee:contract migration', async () => {
