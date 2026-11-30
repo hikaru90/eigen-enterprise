@@ -324,6 +324,23 @@ const baseConfig = (plugins) => ({
   plugins,
 })
 
+let coreCandidateSet = null
+/**
+ * The class candidates in the core's own sources (src/): the core's stylesheet (Tailwind scans the
+ * whole repo) already carries their utilities. A module sheet loads beside it in the same
+ * `utilities` layer, so re-emitting one (`.hidden`) after the core's variant (`md:block`) would
+ * override the core's responsive rules on the core's own elements: the module sheet carries only
+ * the utilities the core lacks.
+ */
+function coreCandidates() {
+  coreCandidateSet ??= new Set(
+    new Scanner({
+      sources: [{ base: path.join(REPO, 'src'), pattern: '**/*', negated: false }],
+    }).scan(),
+  )
+  return coreCandidateSet
+}
+
 /** The module's Tailwind: core theme by reference, utilities for the classes its sources use. */
 async function buildCss(files, moduleDir) {
   const sources = [...files].filter(
@@ -332,14 +349,24 @@ async function buildCss(files, moduleDir) {
   const input = `@reference ${js(CORE_CSS)};\n@layer utilities {\n  @tailwind utilities;\n}\n`
   const compiler = await twCompile(input, { base: path.dirname(CORE_CSS), onDependency: () => {} })
   const scanner = new Scanner({})
-  const candidates = scanner.scanFiles(
-    sources.map((file) => ({
-      content: readFileSync(file, 'utf8'),
-      extension: path.extname(file).slice(1),
-    })),
-  )
-  return twOptimize(compiler.build(candidates), { minify: true }).code
+  const core = coreCandidates()
+  const candidates = scanner
+    .scanFiles(
+      sources.map((file) => ({
+        content: readFileSync(file, 'utf8'),
+        extension: path.extname(file).slice(1),
+      })),
+    )
+    .filter((candidate) => !core.has(candidate))
+  return CORE_LAYER_ORDER + twOptimize(compiler.build(candidates), { minify: true }).code
 }
+
+/**
+ * The core's cascade-layer order. Layer order is fixed where a layer is first named, and a module
+ * sheet can land in <head> before the core's (an SSR'd island's <link>): without this statement it
+ * would name `utilities` first and the core's later `base` (preflight) would beat every utility.
+ */
+const CORE_LAYER_ORDER = '@layer properties,theme,base,components,utilities;'
 
 /** Build one module into <distRoot>/<id>/<version>/. Returns { id, version, out }. */
 export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dist') } = {}) {

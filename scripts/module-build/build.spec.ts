@@ -152,9 +152,36 @@ describe('module build: the hello fixture', () => {
       const entry = readFileSync(path.join(OUT, 'client', r.page!.client), 'utf8')
       expect(entry).toMatch(/export\s*\{[^}]*\bhydrate\b/)
     }
+  })
+
+  it("emits only the utilities the core's own CSS lacks: a re-emitted core utility (.hidden after md:block) would override the core's variants", () => {
     const css = readFileSync(path.join(OUT, 'client/hello.css'), 'utf8')
-    expect(css).toContain('.flex')
-    expect(css).toContain('.bg-primary')
+    expect(css).toContain('.tracking-\\[0\\.0137em\\]')
+    expect(css).not.toMatch(/\.flex\{/)
+    expect(css).not.toMatch(/\.bg-primary\{/)
+  })
+
+  it("opens the module css with the core's layer order, so a module sheet in <head> before the core's never puts base (preflight) above utilities", () => {
+    const css = readFileSync(path.join(OUT, 'client/hello.css'), 'utf8')
+    expect(css.startsWith('@layer properties,theme,base,components,utilities;')).toBe(true)
+  })
+
+  it("the core's own build names its layers in that same order", async () => {
+    const { compile } = await import('@tailwindcss/node')
+    const base = path.join(REPO, 'src/routes')
+    const core = await compile(readFileSync(path.join(base, 'layout.css'), 'utf8'), {
+      base,
+      onDependency: () => {},
+    })
+    const statements = core.build([]).match(/@layer [a-z, ]+;/g) ?? []
+    const order = statements.flatMap((s) =>
+      s
+        .slice(7, -1)
+        .split(',')
+        .map((n) => n.trim()),
+    )
+    // Layer order is fixed at first naming: later repeats don't move a layer.
+    expect([...new Set(order)]).toEqual(['properties', 'theme', 'base', 'components', 'utilities'])
   })
 
   it('builds every client entry self-contained: no shared chunk, so no shim state is shared between two islands', () => {
