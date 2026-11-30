@@ -20,6 +20,7 @@ import {
   listModuleReleaseVersions,
   type FetchLike,
 } from './download'
+import { inModuleLifecycle } from './lifecycle-queue'
 import {
   createModuleLoader,
   readModuleJson,
@@ -48,6 +49,10 @@ import { extractModuleTarball, verifyModuleRelease, type ReleaseKeys } from './v
  * installed root ($EE_STATE_DIR/official-modules). install of a version that is in neither
  * downloads it from the box's release source (download.ts), verifies it (verify.ts) and unpacks it
  * into the installed root first; a release that fails any check is never written there.
+ *
+ * install, rollback and loadAll each run as one module lifecycle operation (lifecycle-queue.ts):
+ * they wait for every load/swap called before them, and what they read (the loaded version, the
+ * recorded one) is what that left, so two of them fired together never interleave.
  */
 
 export type ModuleReleaseStatus = {
@@ -247,56 +252,67 @@ export function createOfficialModuleHost(deps: {
       }
       return { modules }
     },
-    async install(id, version, by) {
-      const dir = locate(id, version) ? requireBundle(id, version) : await fetchRelease(id, version)
-      const before = getLoadedModule(id)?.version ?? (await store.get(id))?.version ?? null
-      await loader.loadVersion(dir)
-      const previousVersion =
-        before === version ? ((await store.get(id))?.previousVersion ?? null) : before
-      await store.record({ id, version, previousVersion, installedBy: by })
-      return { id, version, previousVersion }
-    },
-    async rollback(id, by) {
-      const rec = await store.get(id)
-      const current = getLoadedModule(id)
-      if (!rec?.previousVersion)
-        throw new Error(
-          `module ${id} has no recorded previous version to roll back to (install one first with kernel.module_release_install)`,
-        )
-      if (!current) throw new Error(`module ${id} is not loaded, so there is nothing to roll back`)
-      const target = rec.previousVersion
-      const targetDir = requireBundle(id, target)
-      const targetJson = await readModuleJson(targetDir)
-      const newer = current.json.migrations.filter((t) => !targetJson.migrations.includes(t))
-      for (const m of await readModuleMigrations(current.dir, newer))
-        if (isContractMigration(m.sql))
+    install: (id, version, by) =>
+      inModuleLifecycle(`install ${id} ${version}`, async () => {
+        const dir = locate(id, version)
+          ? requireBundle(id, version)
+          : await fetchRelease(id, version)
+        const before = getLoadedModule(id)?.version ?? (await store.get(id))?.version ?? null
+        await loader.loadVersion(dir)
+        const previousVersion =
+          before === version ? ((await store.get(id))?.previousVersion ?? null) : before
+        await store.record({ id, version, previousVersion, installedBy: by })
+        return { id, version, previousVersion }
+      }),
+    rollback: (id, by) =>
+      inModuleLifecycle(`rollback ${id}`, async () => {
+        const rec = await store.get(id)
+        const current = getLoadedModule(id)
+        if (!rec?.previousVersion)
           throw new Error(
-            `module ${id} cannot roll back from ${current.version} to ${target}: migration ${m.tag}, applied after ${target}, is -- ee:contract (it removed or changed what ${target} reads)`,
+            `module ${id} has no recorded previous version to roll back to (install one first with kernel.module_release_install)`,
           )
-      await loader.loadVersion(targetDir)
-      await store.record({ id, version: target, previousVersion: current.version, installedBy: by })
-      return { id, version: target, previousVersion: current.version }
-    },
-    async loadAll() {
-      const dist = await readDistribution(root)
-      if (dist === null) log(`[modules] no official modules: ${root} does not exist`)
-      const records = await store.list()
-      const want = new Map<string, string>(Object.entries(dist ?? {}))
-      for (const r of records) want.set(r.id, r.version)
-      const loaded: string[] = []
-      const failed: { id: string; error: string }[] = []
-      for (const [id, version] of [...want].sort(([a], [b]) => a.localeCompare(b))) {
-        try {
-          await loader.loadVersion(requireBundle(id, version))
-          loaded.push(id)
-        } catch (err) {
-          const error = err instanceof Error ? err.message : String(err)
-          logError(`[modules] official module ${id} ${version} did NOT load: ${error}`, err)
-          failed.push({ id, error })
+        if (!current)
+          throw new Error(`module ${id} is not loaded, so there is nothing to roll back`)
+        const target = rec.previousVersion
+        const targetDir = requireBundle(id, target)
+        const targetJson = await readModuleJson(targetDir)
+        const newer = current.json.migrations.filter((t) => !targetJson.migrations.includes(t))
+        for (const m of await readModuleMigrations(current.dir, newer))
+          if (isContractMigration(m.sql))
+            throw new Error(
+              `module ${id} cannot roll back from ${current.version} to ${target}: migration ${m.tag}, applied after ${target}, is -- ee:contract (it removed or changed what ${target} reads)`,
+            )
+        await loader.loadVersion(targetDir)
+        await store.record({
+          id,
+          version: target,
+          previousVersion: current.version,
+          installedBy: by,
+        })
+        return { id, version: target, previousVersion: current.version }
+      }),
+    loadAll: () =>
+      inModuleLifecycle('load all', async () => {
+        const dist = await readDistribution(root)
+        if (dist === null) log(`[modules] no official modules: ${root} does not exist`)
+        const records = await store.list()
+        const want = new Map<string, string>(Object.entries(dist ?? {}))
+        for (const r of records) want.set(r.id, r.version)
+        const loaded: string[] = []
+        const failed: { id: string; error: string }[] = []
+        for (const [id, version] of [...want].sort(([a], [b]) => a.localeCompare(b))) {
+          try {
+            await loader.loadVersion(requireBundle(id, version))
+            loaded.push(id)
+          } catch (err) {
+            const error = err instanceof Error ? err.message : String(err)
+            logError(`[modules] official module ${id} ${version} did NOT load: ${error}`, err)
+            failed.push({ id, error })
+          }
         }
-      }
-      return { loaded, failed }
-    },
+        return { loaded, failed }
+      }),
   }
 }
 

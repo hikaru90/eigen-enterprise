@@ -26,9 +26,15 @@ export default {
   routes: [],
   // §11: a port; start(ctx) sees the same ctx (it records whether ctx.ports is there).
   ports: () => ({ 'relfix.version': { version: () => VERSION } }),
-  start: (ctx) => {
+  // A spec can hold start open (probe().startGate[VERSION], a promise) to make a swap slow.
+  start: async (ctx) => {
     probe().events.push(`start ${VERSION}`)
     probe().startCtx = typeof ctx?.ports?.get
+    const gate = probe().startGate?.[VERSION]
+    if (gate) {
+      await gate
+      probe().events.push(`started ${VERSION}`)
+    }
     if (probe().failStart === VERSION) throw new Error(`start of ${VERSION} failed on purpose`)
   },
   stop: () => {
