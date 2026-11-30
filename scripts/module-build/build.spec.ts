@@ -1,0 +1,144 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { fail, json } from '@sveltejs/kit'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  HOST_SURFACE_GLOBAL,
+  officialModuleJson,
+  type IslandProps,
+  type OfficialModuleDefinition,
+} from '../../contracts/official-module'
+
+const REPO = path.resolve(import.meta.dirname, '../..')
+const FIXTURE = path.join(REPO, 'contracts/fixtures/official-modules/hello')
+// Inside the repo, so server.mjs resolves zod & co. from node_modules like a shipped bundle does.
+const DIST = path.join(REPO, 'node_modules/.cache/module-build-spec', String(process.pid))
+const OUT = path.join(DIST, 'hello/0.1.0')
+
+const props = (over: Partial<IslandProps>): IslandProps => ({
+  data: {},
+  layoutData: [{ moduleName: 'Hello' }],
+  form: null,
+  url: '/m/hello',
+  params: {},
+  status: 200,
+  ...over,
+})
+
+let mod: OfficialModuleDefinition
+
+beforeAll(async () => {
+  execFileSync(
+    'node',
+    [path.join(REPO, 'scripts/module-build/build.mjs'), FIXTURE, '--out', DIST],
+    {
+      cwd: REPO,
+      stdio: 'pipe',
+    },
+  )
+  ;(globalThis as Record<symbol, unknown>)[HOST_SURFACE_GLOBAL] = {
+    '@sveltejs/kit': { fail, json },
+    '$lib/server/db/context': { getDb: () => ({ execute: async () => [{ one: 1 }] }) },
+    '$app/forms': { enhance: () => ({ destroy() {} }) },
+    '$lib/utils.js': { cn: (...c: unknown[]) => c.filter(Boolean).join(' ') },
+  }
+  mod = (await import(/* @vite-ignore */ pathToFileURL(path.join(OUT, 'server.mjs')).href)).default
+}, 60_000)
+
+afterAll(() => {
+  delete (globalThis as Record<symbol, unknown>)[HOST_SURFACE_GLOBAL]
+  rmSync(DIST, { recursive: true, force: true })
+})
+
+describe('module build: the hello fixture', () => {
+  it('writes a module.json valid per the contract, with the lock sha and the migration tags', () => {
+    const meta = officialModuleJson.parse(
+      JSON.parse(readFileSync(path.join(OUT, 'module.json'), 'utf8')),
+    )
+    expect(meta).toMatchObject({
+      id: 'hello',
+      version: '0.1.0',
+      coreApi: '^1.0.0',
+      css: ['hello.css'],
+    })
+    expect(meta.migrations).toEqual(['0000_hello_greetings'])
+    const lockSha = createHash('sha256')
+      .update(readFileSync(path.join(REPO, 'contracts/host-surface.lock.json')))
+      .digest('hex')
+    expect(meta.hostSurface).toBe(lockSha)
+    expect(existsSync(path.join(OUT, 'migrations/0000_hello_greetings.sql'))).toBe(true)
+    expect(JSON.parse(readFileSync(path.join(DIST, 'DISTRIBUTION.json'), 'utf8'))).toEqual({
+      modules: { hello: '0.1.0' },
+    })
+  })
+
+  it('server.mjs exports the definition with routes from the routes/ tree', () => {
+    expect(mod.routes.map((r) => r.pattern)).toEqual([
+      '/api/m/hello/ping',
+      '/m/hello',
+      '/m/hello/[name]',
+    ])
+    expect((mod.manifest as { id: string }).id).toBe('hello')
+    const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
+    expect(hello.layoutLoads).toHaveLength(1)
+    expect(hello.page?.client).toBe('m-hello.js')
+  })
+
+  it('runs loads (through the host surface), actions, endpoints and tools', async () => {
+    const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
+    expect(await hello.layoutLoads[0]!({ params: {} })).toEqual({ moduleName: 'Hello' })
+    expect(await hello.page!.load!({ params: {} })).toEqual({ dbOk: true })
+    const post = (name: string) =>
+      new Request('http://x/m/hello?/greet', {
+        method: 'POST',
+        body: new URLSearchParams({ name }),
+      })
+    expect(await hello.page!.actions!.greet({ params: {}, request: post('Ada') })).toEqual({
+      greeting: 'Hello, Ada!',
+    })
+    expect(await hello.page!.actions!.greet({ params: {}, request: post('') })).toMatchObject({
+      status: 400,
+      data: { error: 'Name is required' },
+    })
+    const ping = mod.routes.find((r) => r.pattern === '/api/m/hello/ping')!
+    expect(await (await ping.endpoint!.GET!({ params: {} })).json()).toEqual({ pong: true })
+    const [tool] = (await mod.tools({})) as {
+      name: string
+      handler: (ctx: unknown, input: unknown) => Promise<unknown>
+    }[]
+    expect(tool.name).toBe('hello.greet')
+    expect(await tool.handler({}, { name: 'Bo' })).toEqual({ greeting: 'Hello, Bo!' })
+  })
+
+  it('renders the island (module layout around the page) on the server', () => {
+    const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
+    const { html } = hello.page!.render(
+      props({ data: { dbOk: true }, form: { greeting: 'Hello, Ada!' } }),
+    )
+    expect(html).toContain('Hello module')
+    expect(html).toContain('Hello from the hello module.')
+    expect(html).toContain('database ok')
+    expect(html).toContain('Hello, Ada!')
+    const named = mod.routes.find((r) => r.pattern === '/m/hello/[name]')!
+    expect(named.page!.render(props({ data: { text: 'Hello, Cy!' } })).html).toContain('Hello, Cy!')
+  })
+
+  it('writes one client entry per page and the module css', () => {
+    for (const r of mod.routes.filter((r) => r.page)) {
+      const entry = readFileSync(path.join(OUT, 'client', r.page!.client), 'utf8')
+      expect(entry).toMatch(/export\s*\{[^}]*\bhydrate\b/)
+    }
+    const css = readFileSync(path.join(OUT, 'client/hello.css'), 'utf8')
+    expect(css).toContain('.flex')
+    expect(css).toContain('.bg-primary')
+  })
+
+  it('refuses to load without the host surface', async () => {
+    delete (globalThis as Record<symbol, unknown>)[HOST_SURFACE_GLOBAL]
+    const url = `${pathToFileURL(path.join(OUT, 'server.mjs')).href}?no-surface`
+    await expect(import(/* @vite-ignore */ url)).rejects.toThrow(/host surface is not set/)
+  })
+})

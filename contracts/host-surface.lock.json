@@ -1,0 +1,22 @@
+{
+  "format": "eigen.host-surface/1",
+  "specifiers": {
+    "$app/forms": ["applyAction", "deserialize", "enhance"],
+    "$lib/server/db/context": ["appDbAsyncLocal", "appReservedSqlAsyncLocal", "getDb"],
+    "$lib/utils.js": ["cn"],
+    "@sveltejs/kit": [
+      "VERSION",
+      "error",
+      "fail",
+      "invalid",
+      "isActionFailure",
+      "isHttpError",
+      "isRedirect",
+      "isValidationError",
+      "json",
+      "normalizeUrl",
+      "redirect",
+      "text"
+    ]
+  }
+}
