@@ -7,12 +7,14 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
+import { getPort } from '$lib/module-host/ports'
 import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
   buildKernel,
   ensureSystemModulesActive,
+  liveOwnerMessenger,
   moduleManifests,
   SYSTEM_MODULE_IDS,
 } from './index'
@@ -70,6 +72,25 @@ const PRE_MERGE_TOOLS: Record<string, string[]> = {
   repo: ['repo.worktree_create', 'repo.run', 'repo.write_file', 'repo.read_file', 'repo.merge'],
   roadmap: ['roadmap.list_items', 'roadmap.add_item', 'roadmap.update_item'],
 }
+
+describe('chat-gateway.owner-messenger (the recap, an official module, sends through it)', () => {
+  it('every kernel provides it from the chat gateway; it is available while the chat gateway is on', async () => {
+    const { activations } = kernel()
+    await activations.set('chat-gateway', true)
+    const port = await getPort<{ sendText: unknown; allowlist: unknown }>('chat-gateway.owner-messenger', activations)
+    expect(typeof port.sendText).toBe('function')
+    expect(typeof port.allowlist).toBe('function')
+    await activations.set('chat-gateway', false)
+    await expect(getPort('chat-gateway.owner-messenger', activations)).rejects.toMatchObject({
+      code: 'port_unavailable',
+    })
+  })
+
+  it('no TELEGRAM_BOT_TOKEN: providing needs none; the send fails loud at delivery', async () => {
+    const live = liveOwnerMessenger({})
+    await expect(live.sendText('200', 'hi')).rejects.toThrow(/TELEGRAM_BOT_TOKEN is not set/)
+  })
+})
 
 describe('merged module manifests', () => {
   it('owner-facing modules carry a plain name and a one-line description', () => {

@@ -1,4 +1,4 @@
-import type { ChatGatewayBoot, RecapBoot } from '../../../modules/index'
+import type { ChatGatewayBoot } from '../../../modules/index'
 import { building } from '$app/environment'
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
 import { createPersonToolExecutor, type BackgroundRunHandle, type BackgroundRunInput } from '$lib/kernel/engines/durable'
@@ -9,7 +9,6 @@ import { createDurableEngine } from '$lib/server/agent/durable-engine'
 import { ledgerSpentUsdToday } from '$lib/server/agent/ledger-spend'
 import {
   bootstrapChatGateway,
-  bootstrapRecap,
   bootstrapKernel,
   ensureSystemModulesActive,
   providePublishPort,
@@ -29,8 +28,8 @@ import { createEeAgentTool } from '../../cli/brain-tool'
 /**
  * Startup composition root (phase-1b): kernel → orchestrator (the harness
  * runtime, hosting the durable engine via the orchestrator's engine
- * injection seam) → chat gateway + Telegram poll loop → recap module + its
- * scheduler tick.
+ * injection seam) → chat gateway + Telegram poll loop. The recap is an official
+ * module (modules/recap): the module host loads it and its start() arms its tick.
  *
  * `bootApp()` is single-flight per process: the first call composes the boot
  * and memoizes the promise; every later call returns the same boot regardless
@@ -40,9 +39,7 @@ import { createEeAgentTool } from '../../cli/brain-tool'
  *
  * HMR caveat (dev only): Vite may re-evaluate this module on edit, resetting
  * the memo — the next request then composes a fresh boot. Production
- * processes boot exactly once. The recap tick timer is guarded on globalThis
- * (cleared and re-armed per composition), so HMR re-compositions converge to
- * exactly ONE live timer pointing at the newest boot.
+ * processes boot exactly once.
  *
  * Env is injectable and defaults to process.env; no other direct process.env
  * read happens here. Fail-loud rules are inherited from the stages: an active
@@ -59,12 +56,8 @@ export type AppBootOptions = {
   bootstrapOrchestrator?: typeof bootstrapOrchestrator
   /** Overrides bootstrapChatGateway (tests inject a fake/null stage). */
   bootstrapChatGateway?: typeof bootstrapChatGateway
-  /** Overrides bootstrapRecap (tests inject a fake/null stage). */
-  bootstrapRecap?: typeof bootstrapRecap
   /** Overrides the DB-backed journey store (tests inject an in-memory one). */
   journeys?: JourneyStore
-  /** Recap scheduler tick (default: start, 5-minute cadence; tests opt out). */
-  recap?: { startTick?: boolean; intervalMs?: number }
   /**
    * The AI co-worker turns (plan/phase-ai-coworkers.md C3: the co-workers in the runtime,
    * the Messages trigger listener, the turn queue). Default: started (not while building);
@@ -81,8 +74,6 @@ export type AppBootStatus = {
   orchestrator: OrchestratorStatus
   /** True once the chat-gateway stage registered its manifest + tools on the kernel. */
   gatewayBooted: boolean
-  /** True once the recap stage registered its manifest + tool on the kernel. */
-  recapBooted: boolean
 }
 
 export type AppBoot = {
@@ -90,8 +81,6 @@ export type AppBoot = {
   orchestrator: OrchestratorBoot
   /** The full chat-gateway boot (manifest, tools, client) or null while inactive. */
   gateway: ChatGatewayBoot | null
-  /** The recap module boot (scheduler included) or null while inactive. */
-  recap: RecapBoot | null
   /**
    * Durable journey store (the same instance the orchestrator runtime drives).
    * Exposed for onboarding: the founding interview opens its journey here.
@@ -121,23 +110,6 @@ async function kernelDbHandle() {
   const scoped = appDbAsyncLocal.getStore()
   if (scoped) return scoped
   return createScopedDrizzle(appSql)
-}
-
-/**
- * globalThis guard: across HMR re-evaluations only one recap tick may live.
- * A re-composition clears the previous timer and re-arms against the new boot.
- */
-const recapTickHost = globalThis as { __eeRecapTick?: ReturnType<typeof setInterval> }
-
-/** Tick cadence: the scheduler self-guards to one run per UTC day. */
-function startRecapTick(recap: RecapBoot, intervalMs: number): void {
-  if (recapTickHost.__eeRecapTick) clearInterval(recapTickHost.__eeRecapTick)
-  recapTickHost.__eeRecapTick = setInterval(() => {
-    void recap.scheduler.maybeRun(new Date()).catch((err: unknown) => {
-      // The scheduler retries the same day; never let a tick kill the process.
-      console.error('[recap] scheduler tick failed', err)
-    })
-  }, intervalMs)
 }
 
 /** globalThis guard: across HMR re-compositions only one set of co-worker turns may listen. */
@@ -177,7 +149,6 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   const buildKernelFn = options.buildKernel ?? (() => bootstrapKernel())
   const orchestratorFn = options.bootstrapOrchestrator ?? bootstrapOrchestrator
   const gatewayFn = options.bootstrapChatGateway ?? bootstrapChatGateway
-  const recapFn = options.bootstrapRecap ?? bootstrapRecap
 
   const kernel = buildKernelFn()
   // The kernel admin surface (kernel.module_list / module_activate / approvals)
@@ -265,25 +236,15 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
     })
   }
 
-  // Recap module (agent C's stage, previously without a caller): activation-
-  // gated, registers manifest + run_now tool through the kernel's validated
-  // path. The scheduler tick lives here (composition root owns cadence).
-  const recap = await recapFn(kernel, { env })
-  if (recap && (options.recap?.startTick ?? true)) {
-    startRecapTick(recap, options.recap?.intervalMs ?? 5 * 60_000)
-  }
-
   return {
     kernel,
     orchestrator,
     gateway: gatewayBoot,
-    recap,
     journeys,
     startBackgroundRun: durable.startBackgroundRun,
     status: () => ({
       orchestrator: orchestrator.status(),
       gatewayBooted: gatewayBoot !== null,
-      recapBooted: recap !== null,
     }),
   }
 }

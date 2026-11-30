@@ -1,12 +1,12 @@
-import type { RecapDeps } from './types'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { runDailyRecap } from './schedule'
+import { resolveRecapDeps, type RecapDepsSource } from './types'
 
 const runNowInput = z.object({}).strict()
 
 /** `recap.run_now`: run the daily recap immediately (owner/admin testing path). */
-export function createRecapRunNowTool(deps: RecapDeps): ToolDescriptor {
+export function createRecapRunNowTool(deps: RecapDepsSource): ToolDescriptor {
   return {
     name: 'recap.run_now',
     module: 'recap',
@@ -18,7 +18,7 @@ export function createRecapRunNowTool(deps: RecapDeps): ToolDescriptor {
     permission: { roles: ['owner', 'admin'] },
     handler: async (_ctx, input) => {
       runNowInput.parse(input)
-      return runDailyRecap(deps, new Date())
+      return runDailyRecap(await resolveRecapDeps(deps), new Date())
     },
   }
 }
