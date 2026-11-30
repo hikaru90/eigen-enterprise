@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { PageProps } from './$types'
+  import type { load, actions } from './+page.server'
   import { resolve } from '$app/paths'
   import { feedbackFor } from '$lib/coworkers/action-result'
   import CoworkerCard from '$lib/coworkers/coworker-card.svelte'
   import CoworkerCreateForm from '$lib/coworkers/coworker-create-form.svelte'
+  import type { PageProps } from '$lib/module-kit/types'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
@@ -11,7 +12,7 @@
    * Settings → Co-workers (plan/phase-ai-coworkers.md C5): the company's AI
    * co-workers and a new one from a template. Owner and admins only.
    */
-  let { data, form }: PageProps = $props()
+  let { data, form }: PageProps<typeof load, typeof actions> = $props()
 </script>
 
 <svelte:head>

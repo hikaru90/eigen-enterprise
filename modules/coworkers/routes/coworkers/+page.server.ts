@@ -1,16 +1,16 @@
-import type { Actions, PageServerLoad } from './$types'
+import type { RhythmTarget, RhythmView } from '../../server/rhythms'
+import type { CoworkerView } from '../../server/service'
+import type { CoworkerTemplate } from '../../server/templates'
 import { redirect } from '@sveltejs/kit'
 import type { ChatModelOption } from '$lib/coworkers/model-family'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
-import { liveCoworkerModelOptions } from '$lib/server/coworkers/model-options'
-import type { RhythmTarget, RhythmView } from '$lib/server/coworkers/rhythms'
-import type { CoworkerView } from '$lib/server/coworkers/service'
-import type { CoworkerTemplate } from '$lib/server/coworkers/templates'
 import { cardInput, seatInput } from '$lib/server/org/form-input'
 import { loadOrgPeople } from '$lib/server/org/org-people'
 import { field, runAction } from '$lib/server/org/page-actions'
 import type { PersonRunner } from '$lib/server/org/person-run'
 import { personRun } from '$lib/server/org/person-run'
+import { liveCoworkerModelOptions } from '../../server/model-options'
 
 const REASON = 'Only the owner or an admin manages the AI co-workers.'
 
@@ -37,7 +37,7 @@ export const _coworkersPageDeps: {
 export type CoworkerRhythms = { rhythms: RhythmView[]; targets: RhythmTarget[] }
 export type SeatOption = { id: string; name: string; kind: 'human' | 'coworker' }
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load = (async ({ locals }) => {
   const user = locals.user
   if (!user) throw redirect(302, '/login')
 
@@ -96,7 +96,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     models: await _coworkersPageDeps.chatModels(),
     seats: people.map((p): SeatOption => ({ id: p.id, name: p.name, kind: p.kind })),
   }
-}
+}) satisfies PageServerLoad
 
 type ManageAction =
   | 'create'
@@ -184,7 +184,7 @@ function manage(action: ManageAction) {
   }
 }
 
-export const actions: Actions = {
+export const actions = {
   setPosition: async ({ locals, request }) => {
     const user = locals.user
     if (!user) throw redirect(302, '/login')
@@ -212,4 +212,4 @@ export const actions: Actions = {
   rhythmUpdate: manage('rhythmUpdate'),
   rhythmDelete: manage('rhythmDelete'),
   rhythmRunNow: manage('rhythmRunNow'),
-}
+} satisfies Actions

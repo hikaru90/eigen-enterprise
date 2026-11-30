@@ -47,13 +47,13 @@ export type AssignedTaskDeps = {
   store: AssignedTaskStore
   directory: TaskDirectory
   notify: (userId: string, n: TaskNotification) => Promise<void>
-  /** Queues the co-worker's turn on a task given to it (live: $lib/server/coworkers/task-work.ts). */
+  /** Queues the co-worker's turn on a task given to it (live: the co-workers' port coworkers.tasks). */
   coworkerWork: (e: CoworkerTaskEvent) => Promise<void>
   /**
    * The delegation chain a task for an AI co-worker carries, checked BEFORE the
    * task exists: [] when a person assigns; refused (AssignedTaskError 'forbidden')
    * when a co-worker's hand-off would pass the chain limit or loop
-   * (live: $lib/server/coworkers/task-work.ts, rule in coworkers/delegation.ts).
+   * (live: the co-workers' port coworkers.tasks, rule in modules/coworkers/server/delegation.ts).
    */
   coworkerDelegation: (assigner: { id: string; kind: 'human' | 'coworker' }, assigneeId: string) => Promise<string[]>
   now?: () => Date

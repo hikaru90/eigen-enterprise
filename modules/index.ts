@@ -39,8 +39,6 @@ import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from './compan
 import { contributeHubBoardPort } from './contribute-hub/live'
 import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hub/manifest'
 import { createContributeHubTools } from './contribute-hub/tools'
-import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
-import { createCoworkersTools } from './coworkers/tools'
 import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
 import { createInboxTools } from './email/inbox/tools'
 import { EMAIL_MODULE_ID, emailManifest } from './email/manifest'
@@ -73,6 +71,8 @@ const CONTRIBUTE_MODULE_ID = 'contribute'
 const DOMAINS_MODULE_ID = 'domains'
 /** The Calls module's id (modules/calls, an official module: never imported here). */
 const CALLS_MODULE_ID = 'calls'
+/** The AI co-workers module's id (modules/coworkers, an official module: never imported here). */
+const COWORKERS_MODULE_ID = 'coworkers'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -91,7 +91,8 @@ export const moduleManifests = [
   // ($lib/server/brand-theme) to re-skin the app.
   orchestratorManifest,
   membersManifest,
-  coworkersManifest,
+  // AI co-workers and the org chart (plan/phase-ai-coworkers.md) are an official module (modules/coworkers,
+  // plan/phase-module-releases.md §10): registered from its bundle; its approval gate is its manifest's approvalGated.
   // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
@@ -161,7 +162,9 @@ export const SYSTEM_MODULE_IDS = [
   // plan/phase-module-releases.md §10, loaded from its bundle; its id stays here (no import) because it is
   // internal, and the loader's `system` seeding refuses an internal module — as for traces.
   DOMAINS_MODULE_ID,
-  // AI co-workers and the org chart (plan/phase-ai-coworkers.md C1): core like Members.
+  // AI co-workers and the org chart (plan/phase-ai-coworkers.md C1): core like Members. An official module
+  // since plan/phase-module-releases.md §10, loaded from its bundle; its id stays here (no import) because it
+  // is internal, and the loader's `system` seeding refuses an internal module — as for traces.
   COWORKERS_MODULE_ID,
   // Modules (plan/phase-upgrades-u2.md §8): the company's own vibe-coded modules; core like Members.
   COMPANY_MODULES_MODULE_ID,
@@ -200,9 +203,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'members.remove',
   // Open join lets anyone with a verified email in as a member (public).
   'members.set_open_join',
-  // AI co-workers: changing one, switching it on or off, and a seat in the org chart (internal).
-  // Creating and removing one always ask (approvalAlways), whatever the mode.
-  ...COWORKERS_GATED_TOOLS,
+  // AI co-workers (changing one, switching it on or off, a seat in the org chart) are an official module
+  // now, gated by its manifest's approvalGated (registerModuleTools).
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
@@ -343,7 +345,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createEmailPlatformTools(),
     ...createInboxTools(),
     ...createMembersTools(),
-    ...createCoworkersTools(),
     ...createAssistantTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),

@@ -128,7 +128,7 @@ export type FixtureThought = SourceBase & { owner: SeatKey; text: string; sensit
 
 /**
  * An AI co-worker of the seeded company, created from a COWORKER_TEMPLATES role
- * card ($lib/server/coworkers/templates.ts) with its own pool model. `name`
+ * card (modules/coworkers/server/templates.ts) with its own pool model. `name`
  * makes its @handle (the service derives the slug from it).
  */
 export type FixtureCoworker = {

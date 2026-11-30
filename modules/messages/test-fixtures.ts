@@ -1,6 +1,6 @@
 import type { CoworkerPresencePort } from './presence'
 import type { AttachmentPort, DriveFileInfo, MessagesDeps } from './service'
-import { coworkerEmail } from '$lib/server/coworkers/service'
+import { coworkerEmail } from '$lib/coworkers/handle'
 import { FakeAccessPort, levelSatisfies, type AccessLevel, type GrantInput } from './access-port'
 import { MemoryDirectory, MemoryMessagesStore } from './memory-store'
 

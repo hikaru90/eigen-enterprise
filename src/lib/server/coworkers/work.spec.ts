@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
 import { canUse, createChannel, listMessages, postMessage } from '../../../../modules/messages/service'
-import { createRhythm, runRhythmNow, tickRhythms, type RhythmDeps } from './rhythms'
-import { queueTaskWork } from './task-work'
+import { createRhythm, runRhythmNow, tickRhythms, type RhythmDeps } from '../../../../modules/coworkers/server/rhythms'
+import { queueTaskWork } from '../../../../modules/coworkers/server/task-work'
 import { turnsFixture, type Script } from './test-fixtures'
 
 /**

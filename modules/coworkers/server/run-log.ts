@@ -1,7 +1,10 @@
 import type { CoworkerRunRow } from './run-store'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolPrincipal } from '$lib/kernel/types'
+import type { CoworkerRunEntry } from '$lib/ports/coworkers'
 import { messagesChatNow } from './messages-port'
+
+export type { CoworkerRunEntry } from '$lib/ports/coworkers'
 
 /**
  * A co-worker's run log as a reader sees it (coworkers.runs, C3): every run's
@@ -15,31 +18,6 @@ import { messagesChatNow } from './messages-port'
  * side is the co-worker itself), hidden for everyone else.
  */
 
-export type CoworkerRunEntry = {
-  id: string
-  triggerKind: CoworkerRunRow['triggerKind']
-  status: CoworkerRunRow['status']
-  stopReason: CoworkerRunRow['stopReason']
-  costUsd: number
-  requestedByUserId: string | null
-  conversationId: string | null
-  threadRootId: string | null
-  triggerMessageId: string | null
-  /** The thread in Messages (`/messages?c=…&t=…`); null when hidden or not in a conversation. */
-  threadUrl: string | null
-  /** The assigned task an assignment run worked on; null when hidden or not a task. */
-  taskId: string | null
-  /** The task in Memory › Tasks; null when hidden or not a task. */
-  taskUrl: string | null
-  /** The rhythm a rhythm run is a slot of. */
-  rhythmId: string | null
-  /** The run happened in a conversation, or on a task, this reader may not see. */
-  hidden: boolean
-  triggeredAt: string
-  startedAt: string | null
-  endedAt: string | null
-  error: string | null
-}
 
 /** Where the assigner finds a task (Memory › Tasks, its row). */
 export const taskUrlOf = (taskId: string) => `/m/memory/tasks#assigned-${encodeURIComponent(taskId)}`

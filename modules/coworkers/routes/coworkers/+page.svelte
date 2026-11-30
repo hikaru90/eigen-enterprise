@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PageProps } from './$types'
+  import type { load, actions } from './+page.server'
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
   import PageFrame from '$lib/components/page/page-frame.svelte'
@@ -11,6 +11,7 @@
   import CoworkerCard from '$lib/coworkers/coworker-card.svelte'
   import CoworkerCreateForm from '$lib/coworkers/coworker-create-form.svelte'
   import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
+  import type { PageProps } from '$lib/module-kit/types'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
@@ -19,7 +20,7 @@
    * for everyone, plus management list and "+ New co-worker" modal for owners
    * and admins.
    */
-  let { data, form }: PageProps = $props()
+  let { data, form }: PageProps<typeof load, typeof actions> = $props()
 
   let activeTab = $state<'org' | 'manage'>('org')
   let createOpen = $state(false)

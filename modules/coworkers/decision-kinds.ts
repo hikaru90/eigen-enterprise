@@ -1,10 +1,10 @@
+import { defineDecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
 import {
   EVENT_LOG_EXCERPT_CHARS,
   EVENT_STATE_BODY_CHARS,
   type CoworkerEventMineInput,
   type EventMineChoice,
-} from '$lib/server/coworkers/events'
-import { defineDecisionKind, type DecisionKindDef } from '$lib/server/decisions/kind'
+} from './server/events'
 
 /**
  * The AI co-workers' decision kinds (plan/phase-ai-coworkers.md C7, plan/phase-company-brain.md §5).
@@ -12,7 +12,7 @@ import { defineDecisionKind, type DecisionKindDef } from '$lib/server/decisions/
  * `coworkers.event_mine`: a company event (a person's channel message) that did not @mention a
  * co-worker — is it that co-worker's to act on? A yes/no question, so Jev; there is no current
  * judge (a new behaviour), so in shadow it is logged and nothing is acted on
- * ($lib/server/coworkers/events.ts).
+ * (./server/events.ts).
  *
  * ROUTED ONCE (owner, 2026-11-24): the company's assistant reads each message once and routes it.
  * The kind is a `batch` kind: ONE Jev call per message (decideMany) whose state is the event and

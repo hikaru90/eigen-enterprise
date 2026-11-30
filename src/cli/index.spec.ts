@@ -8,6 +8,7 @@ import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import type { Principal, PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolDescriptor } from '$lib/kernel/types'
+import { officialSourceIds } from '$lib/module-host/source'
 import { runCli } from './index'
 
 /**
@@ -256,7 +257,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     )
     expect(kernel.registry.isDynamicallyGated('website.publish_page')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('website.app_deploy')).toBe(true)
-    const official = ['brand', 'calendar', 'calls', 'contacts', 'contribute', 'demo', 'domains', 'drive', 'messages', 'module-hub', 'recap', 'repos', 'traces', 'website']
+    const official = officialSourceIds()
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

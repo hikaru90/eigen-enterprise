@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { CoworkerError } from '$lib/coworkers/errors'
 import { KernelError } from '$lib/kernel/errors'
-import { CoworkerError } from '$lib/server/coworkers/service'
 import { _orgDeps, actions, load } from './+page.server'
 import { _profileDeps, actions as profileActions, load as profileLoad } from './[id]/+page.server'
 

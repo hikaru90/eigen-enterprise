@@ -58,7 +58,6 @@ export async function composeContractKernel(): Promise<WiredKernel> {
         vcsCommitter: null,
       }),
     journeys: new InMemoryJourneyStore(),
-    coworkers: { start: false },
     // Official modules (plan/phase-module-releases.md) are part of the contract too: registered
     // below from their source, as the loader registers their bundles at boot (no modules-dist here).
     officialModules: { start: false },
