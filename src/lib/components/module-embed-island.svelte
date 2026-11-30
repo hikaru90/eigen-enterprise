@@ -6,7 +6,7 @@
   import { page } from '$app/state'
   import type { EmbedPayload } from '$lib/module-host/embed'
   import { createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
-  import { createIslandMount } from '$lib/module-host/island-mount'
+  import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
   import { publicEnv } from '$lib/module-host/island-public-env'
   import { embedActionPath } from '../../../contracts/official-module'
 
@@ -39,8 +39,8 @@
     publicEnv: { ...publicEnv } as Record<string, string>,
     pageData: () => page.data as Record<string, unknown>,
     fetch: (...args) => fetch(...args),
-    // `mount` is created below; the host API only calls this after a post or an invalidation.
-    sync: () => mount.sync(),
+    // A host-page refresh changes every island on the page, so all live ones re-read their payload.
+    sync: () => syncAllIslands(),
     actionUrl: (href) =>
       embedActionUrl(
         href,

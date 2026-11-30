@@ -10,8 +10,8 @@ import { publicEnv } from './island-public-env'
 
 /**
  * The browser side of the page host (plan/phase-module-releases.md §9): what islands reach the
- * core router through (`window.__eigenIslandHost`). After every invalidation it calls the mounted
- * IslandHost's `sync`, which hands the island its new props; a form post only posts and applies
+ * core router through (`window.__eigenIslandHost`). After every invalidation it re-syncs EVERY live
+ * island and embed on the page (`syncAllIslands`), each reading its new props; a form post only posts and applies
  * the result to the core (the island's `enhance` invalidates after its reset, as SvelteKit's).
  */
 type Sync = () => Promise<void>

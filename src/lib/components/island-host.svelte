@@ -3,7 +3,7 @@
   import { afterNavigate } from '$app/navigation'
   import { page } from '$app/state'
   import { installIslandHost } from '$lib/module-host/island-host-api'
-  import { createIslandMount } from '$lib/module-host/island-mount'
+  import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
   import type { IslandPayload } from '$lib/module-host/page'
 
   /**
@@ -24,7 +24,10 @@
   })
 
   onMount(() => {
-    const uninstall = installIslandHost(mount.sync, () => page.data as Record<string, unknown>)
+    const uninstall = installIslandHost(
+      () => syncAllIslands(),
+      () => page.data as Record<string, unknown>,
+    )
     void mount.sync()
     return () => {
       uninstall()

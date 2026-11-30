@@ -133,4 +133,20 @@ test('Make a wish: propose from the top bar, vote instead on a duplicate, an adm
     const forbidden = await member.request.patch(`/api/contribute/${stored.id}`, { data: { status: 'shipped' } })
     expect(forbidden.status()).toBe(403)
   })
+
+  await test.step('on /contribute, a wish from the top bar shows on the board without navigating', async () => {
+    const second = `Search misses old notes e2e-${stamp}`
+    await member.getByTestId('contribute-tab-requested').click()
+    const url = member.url()
+    const trigger = member.getByTestId('shell-topbar').getByTestId('contribute-trigger')
+    await trigger.click()
+    await member
+      .getByTestId('contribute-input')
+      .fill(`${second} ${verdict({ kind: 'feature', area: 'memory', duplicate_of: null })}`)
+    await member.getByTestId('contribute-send').click()
+    await expect(member.getByTestId('contribute-done')).toContainText('Thanks — it’s on the board.')
+    // The board embed re-syncs after the wish button embed refreshed the host page.
+    await expect(member.getByTestId('contribute-row').filter({ hasText: second })).toBeVisible()
+    expect(member.url()).toBe(url)
+  })
 })
