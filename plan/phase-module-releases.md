@@ -187,3 +187,11 @@ Tools and events cover neither without changing behaviour, so the contract grows
 - **When the module is off or not loaded,** the embed is `null` and nothing renders, the same as a switched-off plugin.
 - **Embed form actions** post to `/_embed/<id>/<name>?/<action>` (a core route with the same Proxy dispatch as pages). `use:enhance` then invalidates the host page.
 - **ui-parity** scans embed actions as `/(nucleus)/_embed/<id>/<name> ?/<action>`. Entries that moved keep their tools; only the key changes.
+
+## 12. What stays in the core, learned from the moves (orchestrator, 2026-11-30; the owner may veto)
+
+The waves show which modules are infrastructure the app itself stands on. Those stay core: switching one off would break sign-in or the agent, and the activation switch must never be bypassed.
+
+- **Email stays core.** It carries the app's own mail (sign-in codes, fresh-session checks, invites, notifications) through Owlery and the mail platform. "Email off" must never lock the owner out. A later split could move the inbox UI into a module while sending stays core.
+- **Co-workers wait for Messages.** The core's Memory and dashboard reach into co-worker code, and co-workers use Messages' live stream and typing board. They move after Messages provides those as ports.
+- **Already core by design (§3):** kernel, members, assistant/orchestrator, chat-gateway, memory, company-modules.
