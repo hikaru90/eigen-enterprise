@@ -2,6 +2,20 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 (night) — Module releases: release build checked, swap queue, island Back/Forward (`28e3004f`, CI gate green, pushed)
+
+- **Disk incident:** the Mac ran out of space (Docker VM went read-only). Freed: 35 merged session worktrees, Docker build cache (16 GB). The retired local box container `ee-box` (56 GB) is **stopped, not deleted** — owner's call.
+- **Release build dry run green** (`scripts/release.sh arm64`, 2 min 34 s): the tarball carries `modules-dist/` with all 15 bundles + `DISTRIBUTION.json`. Found and fixed: the release container has no `.git`, so the module build now takes the commit from `EE_BUILD_COMMIT` and fails loud when it has neither (`8eab8fea`).
+- **Fixed:**
+  - A co-worker's typing indicator moves to the new Messages board on a swap and clears from the old one (`2cc884ce`).
+  - Module lifecycle operations (load, swap, install, rollback) run one at a time through a kernel-wide queue (`src/lib/module-host/lifecycle-queue.ts`). Before, two swaps fired together could leave the older version mounted, and install + rollback together failed (`23273554`).
+  - An island's `page.state` follows Back/Forward (`popstate` updates every live island). `/calls` refreshes only its own load again: module loads get the core load's `depends`, and `IslandHostApi.invalidate(resource)` was added (`47922c0b`).
+  - Settings → Co-workers loaded in 12–25 s: about 550 channel access checks per co-worker, one at a time. Now one batched check (`access.canAccessMany`, `messages.chat.usableAmong`), about 2 s. This predates the module split (`62dba86b`).
+  - A co-worker stale-run check sent a raw `Date` to the driver. That broke a pooled connection, which later crashed the server and left stuck runs behind. The cutoff is now an ISO string cast to `timestamptz` (`62dba86b`). This was the cause of the traces notice e2e failure.
+  - The Contribute board embed dropped `depends(CONTRIBUTE_DEPENDENCY)` in the move. It stayed hidden while the island's `invalidate` reloaded everything (`9636c3df`). Audit: every `invalidate(dep)` now has a matching `depends`.
+- **Decision:** the core API stays `1.0.0` for v0.5.50 (the first core with the loader, so no older loader exists). From then on, any new `IslandHostApi`/host-surface member bumps `CORE_API_VERSION`'s minor, and a module that uses it declares that minor in `release.json`'s `coreApi`. Otherwise a new bundle would throw on an older core.
+- **Next:** release gate → v0.5.50 → owner installs it on ee-one → `mod/contacts/v1.0.1`, timed from push to running.
+
 ## 2026-11-30 — Module releases: AI co-workers out of the core build (on the Messages move)
 
 - **Co-workers are an official module** (`modules/coworkers`: `official.ts`, `release.json`, services in `server/`, pages `/coworkers` and Settings → Co-workers in `routes/` with core forwarders). Internal and always on: its id stays in `SYSTEM_MODULE_IDS` as a string (like traces); its approval gate is the manifest's `approvalGated`. Tools, URLs and ui-parity keys unchanged.
