@@ -1,6 +1,6 @@
-import type { RequestHandler } from './$types'
-import { liveModuleHubRuntime, moduleHubRoute } from '$lib/server/module-hub/http'
-import { reportModuleRun } from '../../../../../../../modules/module-hub/service'
+import type { RequestHandler } from '$lib/module-kit/types'
+import { liveModuleHubRuntime, moduleHubRoute } from '../../../../../../http'
+import { reportModuleRun } from '../../../../../../service'
 
 /**
  * PUT /api/hub/modules/:moduleId/run — an install reports the run state of

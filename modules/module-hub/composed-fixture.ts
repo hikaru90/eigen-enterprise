@@ -1,14 +1,14 @@
-import type { ModuleHubDeps } from '../../../../modules/module-hub/service'
+import type { ModuleHubDeps } from './service'
 import { MODULE_HUB_PATHS } from '$lib/module-hub/contract'
 import {
   TEST_ONLY_MODULE_HUB_ORIGIN,
   TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
-} from '../../../../contracts/fixtures/module-hub-test-key'
-import { authenticate, register } from '../../../../modules/contribute/hub/service'
-import { fixture as contributeHubFixture, registerBody, signed, type TestInstall } from '../../../../modules/contribute/hub/test-fixtures'
-import { memoryBundleStorage } from '../../../../modules/module-hub/bundles'
-import { lockCatalog } from '../../../../modules/module-hub/checks'
-import { memoryModuleHubStore } from '../../../../modules/module-hub/memory-store'
+} from '../../contracts/fixtures/module-hub-test-key'
+import { authenticate, register } from '../../modules/contribute/hub/service'
+import { fixture as contributeHubFixture, registerBody, signed, type TestInstall } from '../../modules/contribute/hub/test-fixtures'
+import { memoryBundleStorage } from './bundles'
+import { lockCatalog } from './checks'
+import { memoryModuleHubStore } from './memory-store'
 
 /**
  * The composed module hub for specs: the module-hub service over memory

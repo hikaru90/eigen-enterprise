@@ -86,11 +86,9 @@ describe('merged module manifests', () => {
   })
 
   it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
-    // Demo is an official module (loaded from its bundle), listed with the core's internal modules.
-    const official = await officialManifestsFromSource()
-    expect(official.find((m) => m.id === 'demo')?.internal).toBe(true)
-    expect(official.filter((m) => m.internal === true).map((m) => m.id)).toEqual(['demo'])
-    expect(moduleManifests.filter((m) => m.internal === true).map((m) => m.id)).toEqual([
+    const { kernel: k } = await bootedKernel()
+    // Official modules (demo, module-hub; loaded from their bundles) register after the static cut, so compare as a set.
+    expect(k.modules.list().filter((m) => m.internal === true).map((m) => m.id).sort()).toEqual([
       'orchestrator',
       'members',
       'coworkers',
@@ -100,12 +98,14 @@ describe('merged module manifests', () => {
       'trace-hub',
       'module-hub',
       'domains',
+      'demo',
       'company-modules',
-    ])
+    ].sort())
   })
 
   it('the module hub is never self-seeded: it stays off until the owner switches it on, like the contribute hub', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
+    expect(k.modules.get('module-hub')).toBeTruthy()
     await ensureSystemModulesActive(k)
     expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('module-hub')
     expect(await activations.get('module-hub')).toBe(false)

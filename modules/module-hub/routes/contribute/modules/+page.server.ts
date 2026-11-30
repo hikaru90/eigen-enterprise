@@ -1,12 +1,12 @@
-import type { HubFileContent, HubModuleDetail, HubModuleListItem, HubVersionDetail } from '../../../../../modules/module-hub/types'
-import type { Actions, PageServerLoad } from './$types'
+import type { HubFileContent, HubModuleDetail, HubModuleListItem, HubVersionDetail } from '../../../types'
 import { randomUUID } from 'node:crypto'
 import { error, fail, redirect } from '@sveltejs/kit'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolPrincipal } from '$lib/kernel/types'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
-import { ModuleHubError } from '../../../../../modules/module-hub/errors'
+import { ModuleHubError } from '../../../errors'
 
 /**
  * Contribute → Modules (plan/phase-upgrades-u2.md §7), on the module hub's

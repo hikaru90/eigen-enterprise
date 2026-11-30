@@ -82,8 +82,6 @@ import { MEMORY_MODULE_ID, memoryManifest } from './memory/manifest'
 import { createMemoryTools } from './memory/tools'
 import { MESSAGES_MODULE_ID, messagesManifest } from './messages/manifest'
 import { createMessagesTools } from './messages/tools'
-import { moduleHubManifest } from './module-hub/manifest'
-import { createModuleHubTools } from './module-hub/tools'
 import { createAllowlistAdminTools } from './orchestrator/allowlist-tools'
 import { orchestratorManifest } from './orchestrator/manifest'
 import { createRepoEngine } from './orchestrator/repo/index'
@@ -145,9 +143,8 @@ export const moduleManifests = [
   // The makers' trace hub (plan/traces-phone-home.md T3): like the Contribute board, registered
   // everywhere, never self-seeded — off until the owner switches it on, on the makers' box only.
   traceHubManifest,
-  // The central module hub (plan/phase-upgrades-u2.md §7): like the Contribute board, registered
-  // everywhere, never self-seeded — off until the owner switches it on, on the central box only.
-  moduleHubManifest,
+  // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
+  // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
   domainsManifest,
   // The company's own modules (plan/phase-upgrades-u2.md §8): the modules.* tools.
@@ -471,7 +468,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createTracesTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
-    ...createModuleHubTools(),
     ...createCallsTools({ service: liveCallsService }),
     ...createReposTools(),
     ...createCalendarTools(),
