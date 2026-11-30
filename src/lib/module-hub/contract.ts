@@ -8,7 +8,7 @@ import { moduleRunStateSchema } from '../../../contracts/module-workload'
  * The wire contract between a box and the module hub (plan/phase-upgrades-u2.md
  * §6.2), in $lib so the hub module, the box's publish client and the mock hub
  * share it without importing each other. Requests are signed exactly like contributions
- * (modules/contribute/share/contract.ts) and an install registers through the
+ * (src/lib/contribute/contract.ts) and an install registers through the
  * same /api/hub/register. Both ends parse with these strict schemas. Pure: no
  * server imports, so the box client, the hub and the mock hub share it.
  */

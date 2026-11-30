@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { actions, load } from './+page.server'
+  import WaterFlow from '$lib/brand-theme/water-flow.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from '$lib/module-kit/types'
   import { renderWebsiteMarkdown } from '../../../markdown'
-  import WaterFlow from '../../../public-hero/water-flow.svelte'
 
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
 

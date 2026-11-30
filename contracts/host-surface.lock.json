@@ -4,6 +4,23 @@
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
     "$env/dynamic/private": ["env"],
     "$lib/app-version": ["APP_VERSION"],
+    "$lib/brand-theme/emitter": [
+      "accessibleTokens",
+      "activeVisualSetCss",
+      "activeVisualSetStyleTag",
+      "brandShellVars",
+      "toCssText"
+    ],
+    "$lib/brand-theme/font-stack": [
+      "FONT_ROLES",
+      "fontFamilies",
+      "googleFontLinks",
+      "primaryFamily",
+      "withFontFallback",
+      "withFontFallbacks"
+    ],
+    "$lib/brand-theme/fonts": ["FONT_CLASS_DISTANCE", "FONT_CLASS_TABLE", "classifyFontFamily"],
+    "$lib/brand-theme/tint": ["grayscaleTint"],
     "$lib/calls/devices": [
       "DEVICES_KEY",
       "DEVICE_KINDS",
@@ -16,6 +33,52 @@
       "remember",
       "selectedDevice"
     ],
+    "$lib/contribute/contract": [
+      "HUB_CONTRIBUTION_KEYS",
+      "HUB_HEADERS",
+      "HUB_MAX_SKEW_MS",
+      "HUB_PATHS",
+      "hubContributionV1",
+      "hubRegisterV1",
+      "signHubRequest",
+      "verifyHubRequest"
+    ],
+    "$lib/contribute/hub-board": ["groupHubProposals"],
+    "$lib/contribute/types": [
+      "CONTRIBUTION_AREAS",
+      "CONTRIBUTION_KINDS",
+      "CONTRIBUTION_MAX_LENGTH",
+      "CONTRIBUTION_NOTE_MAX_LENGTH",
+      "CONTRIBUTION_STATUSES",
+      "OPEN_STATUSES"
+    ],
+    "$lib/domains/contract": [
+      "DOMAIN_STATES",
+      "MAIL_READY_STATES",
+      "PURCHASE_CONFLICTS",
+      "SEARCH_LABEL",
+      "STATE_LABEL",
+      "boughtDomainSchema",
+      "domainsResponseSchema",
+      "formatEur",
+      "purchaseConflictSchema",
+      "purchaseRequestSchema",
+      "purchaseResponseSchema",
+      "registrantSchema",
+      "registryPhone",
+      "searchResponseSchema",
+      "searchResultSchema"
+    ],
+    "$lib/domains/countries": ["countries"],
+    "$lib/domains/host-status": [
+      "decodeShows",
+      "dnsSummary",
+      "encodeShows",
+      "hostReadiness",
+      "recordsToFix",
+      "showsLabel",
+      "targetChoices"
+    ],
     "$lib/domains/hostname": [
       "HOSTNAME",
       "HOSTNAME_MAX_LENGTH",
@@ -23,7 +86,10 @@
       "isHostname",
       "registrableDomainOf"
     ],
+    "$lib/domains/registrant-defaults": ["EMPTY_REGISTRANT"],
+    "$lib/domains/rows": ["mailNote"],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
+    "$lib/files/signature": ["SIGNATURE_MIMES", "detectSignatureMime"],
     "$lib/gestures/swipe-action": ["swipe"],
     "$lib/i18n/ui-locale": ["UI_LOCALE_OPTIONS", "normalizeUiLocale"],
     "$lib/kernel/approvals": [
@@ -89,6 +155,7 @@
       "hasOfficeSignature",
       "isOfficeKind"
     ],
+    "$lib/office/pdf/pdfjs": ["loadPdfJs", "openPdf", "pdfAssetUrl"],
     "$lib/paraglide/messages.js": [
       "calendar_call_add",
       "calendar_call_add_hint",
@@ -1542,6 +1609,23 @@
       "personFor"
     ],
     "$lib/server/boot": ["appKernel", "bootApp"],
+    "$lib/server/brand-theme/active-visual-set": ["findActiveVisualTokens"],
+    "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],
+    "$lib/server/browser/executable": [
+      "BROWSER_UNAVAILABLE_MESSAGE",
+      "BrowserUnavailableError",
+      "defaultBrowserProbe",
+      "requireBrowserExecutable"
+    ],
+    "$lib/server/company/live": ["companyStorage"],
+    "$lib/server/company/service": [
+      "readCompanyLogo",
+      "readCompanyLogoOriginal",
+      "removeCompanyLogo",
+      "resolveCompanyIdentity",
+      "saveCompanyLogo",
+      "saveCompanyName"
+    ],
     "$lib/server/crypto/envelope": [
       "ENVELOPE_KEY_IDS",
       "decryptEnvelope",
@@ -1561,6 +1645,25 @@
       "getDb",
       "withBillingUserDbRead",
       "withDbUser"
+    ],
+    "$lib/server/db/brand.schema": [
+      "brandAssets",
+      "brandCalibrationCases",
+      "brandCorpusStaging",
+      "brandCriteria",
+      "brandExtractionGuides",
+      "brandExtractionRounds",
+      "brandExtractionSessions",
+      "brandGlossary",
+      "brandGuidelineSets",
+      "brandJudgeMetrics",
+      "brandLexicon",
+      "brandSocialMedia",
+      "brandSocialPosts",
+      "brandValidations",
+      "brandVisualSets",
+      "brandVisualTokens",
+      "brandVoiceExamples"
     ],
     "$lib/server/db/calendar.schema": [
       "calendarAttendees",
@@ -1805,6 +1908,9 @@
       "isDemoModuleActiveInDb"
     ],
     "$lib/server/domains/addresses": ["addressesShowing"],
+    "$lib/server/domains/client": ["DomainsApiError", "domainsClient"],
+    "$lib/server/domains/env": ["domainsFromEnv"],
+    "$lib/server/domains/registrant-defaults": ["registrantDefaults"],
     "$lib/server/domains/targets": [
       "CALLS_WORKLOAD",
       "HostTargetError",
@@ -1847,6 +1953,20 @@
       "isGitHubTokenError",
       "sweepTarballs",
       "tokenRequest"
+    ],
+    "$lib/server/gitstore/keys": [
+      "CompanyKeyError",
+      "KeyRing",
+      "RECIPIENTS_PATH",
+      "SealedRootKeyStore",
+      "ageDecrypt",
+      "ageEncrypt",
+      "assertScope",
+      "deriveBackupKey",
+      "generateRootKey",
+      "recoveryCodeFromIdentity",
+      "resolveCompanyKeysDir",
+      "rootKeyFromRecoveryCode"
     ],
     "$lib/server/http/api-error": ["isApiErrorBody", "jsonError"],
     "$lib/server/job-queue/constants": [
@@ -1908,6 +2028,7 @@
       "languageName",
       "outputLanguageInstruction"
     ],
+    "$lib/server/llm/provider-ready": ["isCompanyProviderReady", "isUserProviderReady"],
     "$lib/server/llm/user-language": ["userOutputLanguage"],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members": [

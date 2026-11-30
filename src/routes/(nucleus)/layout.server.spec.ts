@@ -12,6 +12,9 @@ vi.mock('$lib/server/company/store', () => ({
   companyProfileStore: () => ({ get: async () => (profile.row ? { ...profile.row, updatedBy: 'u', updatedAt: new Date() } : null) }),
 }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
+// The top bar's Make a wish button is the Make a wish module's embed (contribute.wish-button).
+const { embedMock } = vi.hoisted(() => ({ embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })) }))
+vi.mock('$lib/module-host/embed', () => ({ loadEmbed: embedMock }))
 
 vi.mock('$lib/server/boot', async () => {
   const index = await import('../../../modules/index')
@@ -103,6 +106,14 @@ describe('(nucleus) layout load', () => {
     expect(on.messagesUnread).toEqual({ cursor: 41, byConversation: { c1: 2, c2: 0 } })
     kernelHolder.kernel = await kernel([])
     expect(((await load(event({ id: 'owner' }))) as { messagesUnread?: unknown }).messagesUnread).toBeUndefined()
+  })
+
+  it('places the Make a wish button: the contribute.wish-button embed, with this layout’s event', async () => {
+    kernelHolder.kernel = await kernel(['website'])
+    const ev = event({ id: 'owner' })
+    const data = (await load(ev)) as { shell: import('$lib/shell/nav').ShellData }
+    expect(data.shell.wish).toEqual({ embed: 'contribute.wish-button' })
+    expect(embedMock).toHaveBeenCalledWith(ev, 'contribute.wish-button')
   })
 
   it('tells the shell whether the Assistant is on: its top bar and panel exist only then (round 5)', async () => {

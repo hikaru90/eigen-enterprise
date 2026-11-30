@@ -39,6 +39,7 @@ import {
   buildKernel,
   callContextsFromMessages,
   callLogToMessages,
+  driveSideFilesPort,
   moduleManifests,
 } from './index'
 import { createChannel, listMessages, openDm } from './messages/service'
@@ -313,27 +314,49 @@ describe("module activation is the agent's own fix (owner, 2026-10-20)", () => {
   })
 })
 
+describe('drive.side-files (the port Drive gives Brand › Social)', () => {
+  it('stores an area next to Drive’s files, sealed, and refuses without storage or key', async () => {
+    const { mkdtemp, readdir, rm } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const path = await import('node:path')
+    const dir = await mkdtemp(path.join(tmpdir(), 'ee-side-files-'))
+    try {
+      const port = driveSideFilesPort({ DRIVE_STORAGE_DIR: dir, TENANT_MASTER_KEY: 'k'.repeat(32), DRIVE_MAX_UPLOAD_BYTES: '4096' })
+      const store = port.store('brand-social')
+      expect(port.store('brand-social')).toBe(store)
+      const bytes = new TextEncoder().encode('poster')
+      const { sha256, size } = await store.put(bytes)
+      expect(size).toBe(bytes.length)
+      expect(await store.get(sha256)).toEqual(bytes)
+      expect(await readdir(dir)).toEqual(['brand-social'])
+      expect(port.maxUploadBytes()).toBe(4096)
+      await store.remove(sha256)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+    expect(() => driveSideFilesPort({}).store('brand-social')).toThrow(/not configured/)
+    expect(() => driveSideFilesPort({ EE_STATE_DIR: '/var/lib/ee' }).store('brand-social')).toThrow(/TENANT_MASTER_KEY/)
+  })
+})
+
 describe('moduleManifests', () => {
   it('declares the merged baseline modules (platform step 1: memory, email, website, brand, orchestrator)', () => {
     expect(moduleManifests.map((m) => m.id)).toEqual([
       'memory',
       'email',
-      'brand',
       'orchestrator',
       'members',
       'coworkers',
       'messages',
       'drive',
-      'contribute',
       'calls',
       'contribute-hub',
       'trace-hub',
       'assistant',
-      'domains',
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces', 'website'])
+    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces', 'website'])
   })
 })
 
@@ -344,23 +367,23 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
     expect(kernel.modules.list().map((m) => m.id)).toEqual([
       'memory',
       'email',
-      'brand',
       'orchestrator',
       'members',
       'coworkers',
       'messages',
       'drive',
-      'contribute',
       'calls',
       'contribute-hub',
       'trace-hub',
       'assistant',
-      'domains',
       'company-modules',
       // Official modules, after the compiled-in ones (the loader adds them at boot).
+      'brand',
       'calendar',
       'contacts',
+      'contribute',
       'demo',
+      'domains',
       'module-hub',
       'recap',
       'repos',
@@ -632,7 +655,8 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
   })
 
   it('brand.visual_set_activate is approval-gated: no execution before the owner decision, activation after it (phase-2d M5/V9)', async () => {
-    const { kernel, approvalStore } = makeInMemoryKernel()
+    // Brand is an official module: gated by its manifest's approvalGated, as the loader registers it.
+    const { kernel, approvalStore } = await makeBootedKernel()
     await kernel.activations.set('brand', true)
 
     // Draft a complete visual set through the M4 wizard tool; the gate under

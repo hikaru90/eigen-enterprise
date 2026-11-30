@@ -11,7 +11,6 @@
     refuseLogoFile,
   } from '$lib/company/identity'
   import type { LogoCrop } from '$lib/company/logo-crop'
-  import ShareSettingsCard from '$lib/components/contribute/share-settings-card.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
   import LogoCropper from '$lib/components/settings/logo-cropper.svelte'
@@ -44,7 +43,6 @@
       ? form
       : null,
   )
-  const shareResult = $derived(form?.action === 'setSharing' ? form : null)
 
   /** What this page knows before the server answers: a file on its way, or why it was not sent. */
   type LogoLocal = { kind: 'uploading'; label: string } | { kind: 'refused'; error: string }
@@ -350,7 +348,6 @@
 
   <!-- Product signals: the traces module's embed (traces.signals-settings); nothing when it is not loaded. -->
   <ModuleEmbed embed={data.signals} />
-  {#if data.share}
-    <ShareSettingsCard status={data.share} result={shareResult} />
-  {/if}
+  <!-- Sharing wishes with the makers: the Make a wish module's embed (contribute.share-settings), owner only. -->
+  <ModuleEmbed embed={data.share} />
 </div>

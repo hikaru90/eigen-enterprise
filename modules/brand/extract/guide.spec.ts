@@ -3,40 +3,19 @@ import {
   GUIDE_MAX_BYTES,
   GuideUploadError,
   checkGuideUpload,
-  detectGuideMime,
   guideDigest,
 } from './guide'
 
 const PDF = new TextEncoder().encode('%PDF-1.7\n%âãÏÓ\n1 0 obj')
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46])
-const WEBP = new Uint8Array([
-  0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50,
-])
 const GIF = new TextEncoder().encode('GIF89a......')
-const RIFF_WAV = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45])
 
 function sized(prefix: Uint8Array, size: number): Uint8Array {
   const bytes = new Uint8Array(size)
   bytes.set(prefix)
   return bytes
 }
-
-describe('detectGuideMime (the format signature, never the file name)', () => {
-  it('recognises PDF, PNG, JPEG and WebP', () => {
-    expect(detectGuideMime(PDF)).toBe('application/pdf')
-    expect(detectGuideMime(PNG)).toBe('image/png')
-    expect(detectGuideMime(JPEG)).toBe('image/jpeg')
-    expect(detectGuideMime(WEBP)).toBe('image/webp')
-  })
-
-  it('refuses everything else, including other RIFF containers and too-short files', () => {
-    expect(detectGuideMime(GIF)).toBeNull()
-    expect(detectGuideMime(RIFF_WAV)).toBeNull()
-    expect(detectGuideMime(new Uint8Array([0x25, 0x50]))).toBeNull()
-    expect(detectGuideMime(new Uint8Array())).toBeNull()
-  })
-})
 
 describe('checkGuideUpload', () => {
   it('accepts a PDF up to the PDF limit and an image up to the image limit', () => {

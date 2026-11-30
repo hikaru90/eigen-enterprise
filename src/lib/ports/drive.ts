@@ -1,6 +1,9 @@
 /**
  * Ports Drive provides (plan/phase-module-releases.md §11): types only.
  *
+ * `drive.side-files` (end of file): sealed, content-addressed file storage in an area next to
+ * Drive's own files, with Drive's upload limit (Brand › Social's uploads, `brand-social`).
+ *
  * `drive.source-writer`: how a source module (GitHub repos, plan/github-drive.md §5) writes its
  * read-only copies into Drive. Everything written through it is a "source item": read-only for
  * every person and agent (only sharing stays with owner/admins), visible to the whole company
@@ -120,4 +123,22 @@ export type DriveSourceWriterPort = DriveSourcePort & {
    * GitHub tarballs into `github-tarballs`). Throws when Drive storage is not configured.
    */
   scratchDir(name: string): string
+}
+
+/** Areas next to Drive's own files that another module keeps its files in (export and backup cover them). */
+export type DriveSideArea = 'brand-social'
+
+/** One area's files: sealed at rest with Drive's key, addressed by the SHA-256 of their bytes. */
+export type DriveSideFileStore = {
+  put(bytes: Uint8Array): Promise<{ sha256: string; size: number }>
+  get(sha256: string): Promise<Uint8Array>
+  remove(sha256: string): Promise<void>
+}
+
+/** `drive.side-files`. Both throw when Drive storage (or its key) is not configured, never a default. */
+export type DriveSideFilesPort = {
+  /** `<Drive storage dir>/<area>` as a file store (one per area, built on first use). */
+  store(area: DriveSideArea): DriveSideFileStore
+  /** Drive's upload limit in bytes (DRIVE_MAX_UPLOAD_BYTES, else Drive's default). */
+  maxUploadBytes(): number
 }

@@ -12,7 +12,7 @@ import {
   parseColor,
   type ContrastPair,
   type Rgba,
-} from '../../modules/brand/style-format/contrast'
+} from '$lib/brand-theme/contrast'
 import { cssBlock, stripCssComments, themeContexts } from '../lib/a11y/theme-contexts'
 
 /**

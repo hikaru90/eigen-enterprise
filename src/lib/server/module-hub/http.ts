@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit'
-import { HUB_ERROR_STATUS, HubError } from '../../../../modules/contribute/hub/errors'
+import { HUB_ERROR_STATUS, HubError } from '../../../../modules/contribute-hub/errors'
 
 /**
  * Where the two hubs meet, outside both modules so neither imports the other:
@@ -14,8 +14,8 @@ export type HubInstallRequest = { method: string; path: string; headers: Headers
 /** The contribute hub's authentication of one signed install request. */
 export async function authenticateHubInstall(req: HubInstallRequest): Promise<{ installId: string }> {
   const [{ contributeHubDeps }, { authenticate }] = await Promise.all([
-    import('../../../../modules/contribute/hub/live'),
-    import('../../../../modules/contribute/hub/service'),
+    import('../../../../modules/contribute-hub/live'),
+    import('../../../../modules/contribute-hub/service'),
   ])
   return authenticate(await contributeHubDeps(), req)
 }

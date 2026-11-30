@@ -15,8 +15,8 @@ export const liveTraceHubRuntime: TraceHubRuntime = {
   deps: async () => {
     const [{ traceHubReadDeps }, { contributeHubDeps }, { authenticate }] = await Promise.all([
       import('../../../../modules/trace-hub/live'),
-      import('../../../../modules/contribute/hub/live'),
-      import('../../../../modules/contribute/hub/service'),
+      import('../../../../modules/contribute-hub/live'),
+      import('../../../../modules/contribute-hub/service'),
     ])
     const read = await traceHubReadDeps()
     const contribute = await contributeHubDeps()
@@ -35,7 +35,7 @@ export async function traceHubRoute(
 ): Promise<Response> {
   if (!(await runtime.active())) return json({ error: 'Not found', code: 'not_found' }, { status: 404 })
   const [{ HubError, HUB_ERROR_STATUS }, { TraceHubError, TRACE_HUB_ERROR_STATUS }] = await Promise.all([
-    import('../../../../modules/contribute/hub/errors'),
+    import('../../../../modules/contribute-hub/errors'),
     import('../../../../modules/trace-hub/service'),
   ])
   try {

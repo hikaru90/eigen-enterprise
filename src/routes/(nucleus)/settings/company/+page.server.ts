@@ -1,15 +1,13 @@
 import type { Actions, PageServerLoad } from './$types'
 import { fail } from '@sveltejs/kit'
+import { loadEmbed } from '$lib/module-host/embed'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { companyStorage } from '$lib/server/company/live'
 import { recropCompanyLogo, uploadCompanyLogo } from '$lib/server/company/logo-actions'
 import { removeCompanyLogo, saveCompanyName } from '$lib/server/company/service'
 import { companyProfileStore } from '$lib/server/company/store'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { refusalReport } from '$lib/server/errors/report'
 import { companyIdentity } from '$lib/server/overview/sources'
-import { ContributeError } from '../../../../../modules/contribute/errors'
-import { setSharing, shareStatus } from '../../../../../modules/contribute/share/service'
-import { loadEmbed } from '$lib/module-host/embed'
 
 /**
  * Settings → Company (Contribute `6a3b17ba`): the company's name and logo —
@@ -25,8 +23,9 @@ import { loadEmbed } from '$lib/module-host/embed'
  *
  * The owner also decides here whether proposals from the Contribute board are
  * shared with the eigenEnterprise makers (plan/contribute-phone-home.md §5):
- * on by default, the exact field list, and where sending stands. Product signals'
- * card is the traces module's embed (traces.signals-settings).
+ * on by default, the exact field list, and where sending stands — the Make a
+ * wish module's embed (contribute.share-settings, its own setSharing action).
+ * Product signals' card is the traces module's embed (traces.signals-settings).
  */
 
 const REASON = 'Only the owner or an admin can change the company name and logo.'
@@ -41,21 +40,18 @@ function parseCrop(raw: FormDataEntryValue | null): unknown {
   }
 }
 
-type CompanyAction = 'saveName' | 'uploadLogo' | 'recropLogo' | 'setSharing'
+type CompanyAction = 'saveName' | 'uploadLogo' | 'recropLogo'
 
 const ATTEMPTED: Record<CompanyAction, string> = {
   saveName: 'Saving the company name in Settings → Company',
   uploadLogo: 'Uploading the company logo in Settings → Company',
   recropLogo: 'Cropping the company logo again in Settings → Company',
-  setSharing:
-    'Turning sharing of Make a wish wishes with the makers on or off (Settings → Company)',
 }
 
 const WHERE: Record<CompanyAction, string> = {
   saveName: 'saveCompanyName (src/lib/server/company/service.ts)',
   uploadLogo: 'uploadCompanyLogo (src/lib/server/company/logo-actions.ts)',
   recropLogo: 'recropCompanyLogo (src/lib/server/company/logo-actions.ts)',
-  setSharing: 'setSharing (modules/contribute/share/service.ts)',
 }
 
 /** A refusal (not an exception): the person's sentence unchanged + the agent half. */
@@ -72,11 +68,8 @@ function refuse(status: number, action: CompanyAction, sentence: string, input?:
   })
 }
 
-const shareDeps = async () =>
-  (await import('../../../../../modules/contribute/share/live')).shareDeps()
-
 export const load: PageServerLoad = async (event) => {
-  const { role } = await requireCapability(event.locals, 'company.manage', REASON)
+  await requireCapability(event.locals, 'company.manage', REASON)
   const identity = await companyIdentity()
   return {
     company: {
@@ -91,11 +84,12 @@ export const load: PageServerLoad = async (event) => {
           }
         : null,
     },
-    // Owner only: sharing proposals with the makers.
-    share: role === 'owner' ? await shareStatus(await shareDeps()) : null,
     // Product signals (plan/traces-phone-home.md §4): the traces module's embed (plan/phase-module-releases.md
     // §11); owner and admins see it, the owner switches (its own setSignals action). Null: module not loaded.
     signals: await loadEmbed(event, 'traces.signals-settings'),
+    // Sharing proposals with the makers (plan/contribute-phone-home.md §5): the Make a wish module's
+    // embed; owner only (its card renders nothing for an admin), its own setSharing action.
+    share: await loadEmbed(event, 'contribute.share-settings'),
   }
 }
 
@@ -130,34 +124,6 @@ export const actions: Actions = {
     const saved = await recropCompanyLogo(crop, user.id, companyStorage())
     if (!saved.ok) return refuse(saved.status, 'recropLogo', saved.error, crop === undefined ? undefined : { crop })
     return { action: 'recropLogo', ok: true }
-  },
-  setSharing: async ({ locals, request }) => {
-    const { user, role } = await requireCapability(locals, 'company.manage', REASON)
-    const form = await request.formData()
-    const enabled = form.get('enabled')
-    if (enabled !== 'on' && enabled !== 'off')
-      return refuse(400, 'setSharing', 'Choose on or off.', { enabled })
-    const input = { enabled: enabled === 'on', withdraw: form.get('withdraw') === 'on' }
-    try {
-      await setSharing(await shareDeps(), { id: user.id, isOwner: role === 'owner' }, input)
-    } catch (err) {
-      if (err instanceof ContributeError) {
-        console.error('[settings/company] setSharing failed', err)
-        return fail(err.code === 'forbidden' ? 403 : err.code === 'invalid' ? 400 : 502, {
-          action: 'setSharing',
-          ...errorReport(err, {
-            attempted: ATTEMPTED.setSharing,
-            input,
-            plain: () => err.message,
-            nextSteps: [
-              `${WHERE.setSharing} failed with ContributeError code "${err.code}" (forbidden: not the owner; invalid: bad input; anything else: the central board did not answer as expected).`,
-            ],
-          }),
-        })
-      }
-      throw err
-    }
-    return { action: 'setSharing', ok: true }
   },
   removeLogo: async ({ locals }) => {
     const { user } = await requireCapability(locals, 'company.manage', REASON)

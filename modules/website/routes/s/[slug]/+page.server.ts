@@ -1,9 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit'
+import { grayscaleTint } from '$lib/brand-theme/tint'
 import { KernelError } from '$lib/kernel/errors'
 import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { isUserAdmin } from '$lib/server/auth/user-role'
+import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
 import { errorReport } from '$lib/server/errors/report'
-import { grayscaleTint } from '../../../public-hero/tint'
 import { isPubliclyRenderable } from '../../../render-gate'
 import { defaultWebsiteStore } from '../../../store'
 
@@ -34,10 +35,7 @@ export const load = (async (event) => {
   // tenant brands project onto the L axis (grayscaleTint) and keep the flow
   // live instead of tripping the static fallback. Null set = the constants
   // above, byte-identical to the pre-brand hero.
-  // The root layout reads it for every response (the global :root override): the same set.
-  const { activeVisualSet } = (await event.parent()) as {
-    activeVisualSet: { cssVars: Record<string, string> } | null
-  }
+  const activeVisualSet = await findActiveVisualTokens()
   const heroBg = activeVisualSet?.cssVars['--background'] ?? HERO_BG
   const heroFg = activeVisualSet?.cssVars['--foreground'] ?? HERO_FG
   const h1Color = activeVisualSet?.cssVars['--foreground'] ?? HERO_H1_COLOR

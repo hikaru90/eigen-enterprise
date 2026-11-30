@@ -21,8 +21,8 @@ vi.mock('$lib/server/auth/harness-account', () => ({ isHarnessUser: isHarnessUse
 vi.mock('$lib/server/demo/guest-access-db', () => ({
   isActiveDemoGuestUser: isActiveDemoGuestUserMock,
 }))
-vi.mock('../../modules/brand/store', () => ({
-  defaultBrandStore: () => ({ findActiveVisualSet: findActiveVisualSetMock }),
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: findActiveVisualSetMock,
 }))
 type Identity = { name: string | null; logo: { sha256: string } | null }
 const { companyIdentityMock } = vi.hoisted(() => ({

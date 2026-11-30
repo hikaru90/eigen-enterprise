@@ -5,13 +5,11 @@ import { sha256Hex, type BlobStore } from '../../../../../modules/drive/storage'
 
 const { roleMock, storage, embedMock } = vi.hoisted(() => ({
   roleMock: vi.fn(async (_id: string): Promise<string | null> => 'admin'),
-  storage: { store: null as unknown, blobs: null as unknown, share: null as unknown },
+  storage: { store: null as unknown, blobs: null as unknown },
   embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })),
 }))
-vi.mock('../../../../../modules/contribute/share/live', () => ({
-  shareDeps: async () => storage.share,
-}))
-// Product signals' card is the traces module's embed (its own spec: modules/traces/embeds/signals-settings).
+// Product signals' card is the traces module's embed (its own spec: modules/traces/embeds/signals-settings);
+// sharing with the makers is the contribute module's (modules/contribute/embeds/share-settings).
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: embedMock }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/company/live', () => ({ companyStorage: () => storage }))
@@ -30,38 +28,7 @@ vi.mock('$lib/server/overview/sources', async () => {
   }
 })
 
-import type { ShareDeps } from '../../../../../modules/contribute/share/service'
-import { HUB_NOT_CONFIGURED } from '../../../../../modules/contribute/share/hub'
-import { memoryInstallKeyStore } from '../../../../../modules/contribute/share/identity'
-import { fixture } from '../../../../../modules/contribute/test-fixtures'
 import { actions, load } from './+page.server'
-
-function shareFixture() {
-  const f = fixture()
-  const deps: ShareDeps = {
-    share: f.share,
-    contributions: f.store,
-    keys: memoryInstallKeyStore(),
-    hub: () => ({ ok: false, reason: 'not_configured', message: HUB_NOT_CONFIGURED }),
-    transport: () => async () => {
-      throw new Error('no hub in this spec')
-    },
-    scrub: async () => {
-      throw new Error('no scrub in this spec')
-    },
-    appVersion: '0.5.9',
-    now: f.now,
-    providerReady: async () => true,
-  }
-  return { f, deps }
-}
-
-const sharingForm = (enabled: string, withdraw = false) => {
-  const f = new FormData()
-  f.set('enabled', enabled)
-  if (withdraw) f.set('withdraw', 'on')
-  return f
-}
 
 function memoryBlobs(): BlobStore & { shas: () => string[] } {
   const blobs = new Map<string, Uint8Array>()
@@ -117,7 +84,6 @@ describe('Settings → Company (owner and admins)', () => {
     roleMock.mockResolvedValue('admin')
     storage.store = memoryCompanyProfileStore()
     storage.blobs = memoryBlobs()
-    storage.share = shareFixture().deps
   })
 
   it.each(['member', null])(
@@ -145,8 +111,8 @@ describe('Settings → Company (owner and admins)', () => {
   it('shows the current name (the founding one until set here) and no logo', async () => {
     expect(await load(ev() as never)).toEqual({
       company: { name: 'Founding Name', logo: null },
-      share: null,
       signals: { embed: 'traces.signals-settings' },
+      share: { embed: 'contribute.share-settings' },
     })
   })
 
@@ -283,49 +249,17 @@ describe('Settings → Company (owner and admins)', () => {
     expect((storage.blobs as ReturnType<typeof memoryBlobs>).shas()).toEqual([])
   })
 
-  it('sharing with the makers: the owner sees the status and switches it; an admin neither sees nor switches it', async () => {
-    expect(((await load(ev() as never)) as { share: unknown }).share).toBeNull()
-    expect(await actions.setSharing!(ev(sharingForm('off')))).toMatchObject({
-      status: 403,
-      data: {
-        action: 'setSharing',
-        error: expect.stringContaining('only the owner'),
-        agent: {
-          input: { enabled: false, withdraw: false },
-          nextSteps: expect.arrayContaining([
-            expect.stringContaining('ContributeError code "forbidden"'),
-          ]),
-        },
-      },
-    })
-    roleMock.mockResolvedValue('owner')
-    expect(((await load(ev() as never)) as { share: unknown }).share).toMatchObject({
-      enabled: true,
-      notConfigured: HUB_NOT_CONFIGURED,
-      waiting: 0,
-    })
-    expect(await actions.setSharing!(ev(sharingForm('off')))).toEqual({
-      action: 'setSharing',
-      ok: true,
-    })
-    expect(((await load(ev() as never)) as { share: { enabled: boolean } }).share.enabled).toBe(
-      false,
-    )
-    expect(await actions.setSharing!(ev(sharingForm('maybe')))).toMatchObject({ status: 400 })
-    expect(await actions.setSharing!(ev(sharingForm('on', true)))).toMatchObject({
-      status: 400,
-      data: { error: expect.stringContaining('withdraw') },
-    })
-    expect(await actions.setSharing!(ev(sharingForm('on')))).toEqual({
-      action: 'setSharing',
-      ok: true,
-    })
-  })
-
   it('product signals: places the traces module’s card (traces.signals-settings) with this page’s event', async () => {
     const event = ev()
     expect(((await load(event as never)) as { signals: unknown }).signals).toEqual({ embed: 'traces.signals-settings' })
     expect(embedMock).toHaveBeenCalledWith(event, 'traces.signals-settings')
     expect('setSignals' in actions).toBe(false)
+  })
+
+  it('sharing with the makers: places the contribute module’s card (contribute.share-settings) with this page’s event', async () => {
+    const event = ev()
+    expect(((await load(event as never)) as { share: unknown }).share).toEqual({ embed: 'contribute.share-settings' })
+    expect(embedMock).toHaveBeenCalledWith(event, 'contribute.share-settings')
+    expect('setSharing' in actions).toBe(false)
   })
 })

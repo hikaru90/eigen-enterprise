@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { grayscaleTint } from '../../../public-hero/tint'
+import { grayscaleTint } from '$lib/brand-theme/tint'
 
 const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
   getPageMock: vi.fn(),
@@ -9,11 +9,14 @@ const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: findActiveVisualSetMock,
+}))
 
 import { load } from './+page.server'
 
 const event = (slug: string) =>
-  ({ params: { slug }, locals: {}, parent: async () => ({ activeVisualSet: await findActiveVisualSetMock() }), cookies: { get: vi.fn(), set: vi.fn() } }) as never
+  ({ params: { slug }, locals: {}, cookies: { get: vi.fn(), set: vi.fn() } }) as never
 
 const publicPage = {
   title: 'Kindred Digital Labs',

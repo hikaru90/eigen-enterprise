@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { validateCorpusItem, type BrandCorpusItem } from '../style-format/corpus'
 import { ADJACENT_CLUSTERS_K } from './clusters'
-import corpusIndexJson from './index.json'
 
 /**
  * Runtime view of the static corpus (phase-2d V2): the corpus is an in-repo,
@@ -13,6 +12,10 @@ import corpusIndexJson from './index.json'
  * (corpus/build.ts) — that one owns fs access and stays out of the runtime
  * module graph.
  */
+
+// Globs, not static imports: the official-module build scans module source for host imports and
+// reads only JS/TS; Vite bundles both into the module's server entry.
+const indexModules = import.meta.glob<unknown>('./index.json', { eager: true, import: 'default' })
 
 const itemModules = import.meta.glob<BrandCorpusItem>('./items/*.json', {
   eager: true,
@@ -66,6 +69,9 @@ function buildRegistry(): CorpusRegistry {
     throw new Error('duplicate corpus item ids in the static corpus — ingest is not deterministic')
   }
 
+  const corpusIndexJson = Object.values(indexModules)[0]
+  if (corpusIndexJson === undefined)
+    throw new Error('brand corpus index modules/brand/corpus/index.json is missing — the corpus build (corpus/build.spec.ts) writes it')
   const index = corpusIndexJson as CorpusIndexData
   if (index.itemCount !== items.length) {
     throw new Error(

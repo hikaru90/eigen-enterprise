@@ -10,6 +10,9 @@ const { getPageMock, isUserAdminMock, ownerRunMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: async () => null,
+}))
 vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isUserAdminMock }))
 vi.mock('$lib/server/auth/require-admin', () => ({
   requireAdmin: async (u: unknown) => {
@@ -45,19 +48,19 @@ beforeEach(() => {
 describe('/s/[slug]: deleting a page (the owner’s click)', () => {
   it('load offers delete to a signed-in admin only', async () => {
     getPageMock.mockResolvedValue(page)
-    const anonymous = (await load({ params: { slug: 'old' }, locals: {}, parent: async () => ({ activeVisualSet: null }) } as never)) as {
+    const anonymous = (await load({ params: { slug: 'old' }, locals: {} } as never)) as {
       canDelete: boolean
     }
     expect(anonymous.canDelete).toBe(false)
 
     isUserAdminMock.mockResolvedValue(true)
-    const admin = (await load({ params: { slug: 'old' }, locals: { user: { id: 'u1' } }, parent: async () => ({ activeVisualSet: null }) } as never)) as {
+    const admin = (await load({ params: { slug: 'old' }, locals: { user: { id: 'u1' } } } as never)) as {
       canDelete: boolean
     }
     expect(admin.canDelete).toBe(true)
 
     isUserAdminMock.mockResolvedValue(false)
-    const member = (await load({ params: { slug: 'old' }, locals: { user: { id: 'u2' } }, parent: async () => ({ activeVisualSet: null }) } as never)) as {
+    const member = (await load({ params: { slug: 'old' }, locals: { user: { id: 'u2' } } } as never)) as {
       canDelete: boolean
     }
     expect(member.canDelete).toBe(false)

@@ -1,6 +1,13 @@
+import {
+  HUB_HEADERS,
+  HUB_PATHS,
+  hubContributionV1,
+  hubRegisterV1,
+  verifyHubRequest,
+} from '$lib/contribute/contract'
 /**
  * The mock central Contribute board's logic (scripts/mock-hub.ts serves it).
- * It speaks the hub API of modules/contribute/share/contract.ts with the
+ * It speaks the hub API of src/lib/contribute/contract.ts with the
  * contract's own code — never a copy of it: register parses hubRegisterV1;
  * every other request must pass verifyHubRequest against the registered key
  * (401 otherwise, like the real hub); a PUT body must parse with the strict
@@ -17,19 +24,10 @@ import {
   TEST_ONLY_MODULE_HUB_ORIGIN,
   TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
 } from '../contracts/fixtures/module-hub-test-key'
-import { HUB_ERROR_STATUS, HubError } from '../modules/contribute/hub/errors'
-import { memoryHubStore } from '../modules/contribute/hub/memory-store'
-import { authenticate } from '../modules/contribute/hub/service'
-import {
-  HUB_HEADERS,
-  HUB_PATHS,
-  hubContributionV1,
-  hubRegisterV1,
-  verifyHubRequest,
-} from '../modules/contribute/share/contract'
+import { HUB_ERROR_STATUS, HubError } from '../modules/contribute-hub/errors'
+import { memoryHubStore } from '../modules/contribute-hub/memory-store'
+import { authenticate } from '../modules/contribute-hub/service'
 import { memoryBundleStorage } from '../modules/module-hub/bundles'
-import { hubTraceBatchV1 } from '../src/lib/traces/payload'
-import { TRACE_PATHS } from '../modules/traces/worker'
 import { lockCatalog } from '../modules/module-hub/checks'
 import { MODULE_HUB_ERROR_STATUS, ModuleHubError } from '../modules/module-hub/errors'
 import { memoryModuleHubStore } from '../modules/module-hub/memory-store'
@@ -39,6 +37,8 @@ import {
   reportModuleRun,
   type ModuleHubDeps,
 } from '../modules/module-hub/service'
+import { TRACE_PATHS } from '../modules/traces/worker'
+import { hubTraceBatchV1 } from '../src/lib/traces/payload'
 
 export type MockHubRequest = {
   at: string

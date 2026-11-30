@@ -1,5 +1,6 @@
 import type { MaterialFormat } from './formats'
-import { SYSTEM_SCOPE_ATTR, googleFontLinks, systemScopeCss } from '../system/component-set'
+import { googleFontLinks } from '$lib/brand-theme/font-stack'
+import { SYSTEM_SCOPE_ATTR, systemScopeCss } from '../system/component-set'
 import { MaterialError, type MaterialCopy } from './types'
 
 /**

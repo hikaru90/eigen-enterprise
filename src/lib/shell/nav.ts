@@ -1,5 +1,6 @@
 import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
+import type { EmbedPayload } from '$lib/module-host/embed'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
 /**
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
@@ -123,6 +124,11 @@ export type ShellData = {
   assistant: boolean
   /** Whether dictation (speech to text, always on OpenRouter) can work, and what is missing. */
   dictation: SpeechReadiness
+  /**
+   * The top bar's "Make a wish" button: the Make a wish module's embed (contribute.wish-button,
+   * plan/phase-module-releases.md §11); null while the module is not loaded (no button).
+   */
+  wish: EmbedPayload | null
 }
 
 /**

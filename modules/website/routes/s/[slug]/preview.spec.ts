@@ -8,6 +8,9 @@ const { getPageMock, isAdminMock } = vi.hoisted(() => ({
 vi.mock('../../../store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: async () => null,
+}))
 vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isAdminMock }))
 
 import { load } from './+page.server'
@@ -19,7 +22,7 @@ const page = (visibility: string) => ({
   visibility,
 })
 const event = (user: { id: string } | null) =>
-  ({ params: { slug: 'about' }, locals: user ? { user } : {}, parent: async () => ({ activeVisualSet: null }) }) as never
+  ({ params: { slug: 'about' }, locals: user ? { user } : {} }) as never
 
 describe('/s/[slug] published + owner preview', () => {
   it('serves a published page to anonymous visitors without a draft flag', async () => {

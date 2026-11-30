@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { DomainView } from '../../../../modules/domains/view'
   import { enhance } from '$app/forms'
   import CopyButton from '$lib/components/email/copy-button.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -17,6 +16,7 @@
     type ObservedRecord,
     type ShowsTarget,
   } from '$lib/domains/host-status'
+  import type { DomainView } from '$lib/domains/list'
 
   /**
    * One domain on Settings › Domains (plan/domains-one-claim.md): its

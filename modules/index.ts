@@ -1,10 +1,8 @@
 import type { CallContextPort, CallLogPort } from './calls/context-port'
 import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
-import type { MailDomain } from './domains/view'
 import type { MessagesDeps } from './messages/service'
 import { join } from 'node:path'
-import type { BoughtDomain } from '$lib/domains/contract'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
   ModeAwareApprovalPolicy,
@@ -30,7 +28,8 @@ import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
-import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
+import type { EmailMailDomains } from '$lib/ports/email'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
@@ -38,8 +37,6 @@ import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
-import { BRAND_MODULE_ID, BRAND_WRITE_TOOLS, brandManifest } from './brand/manifest'
-import { createBrandTools } from './brand/tools'
 import { CALLS_MODULE_ID, CALLS_WRITE_TOOLS, callsManifest } from './calls/manifest'
 import { createCallsTools } from './calls/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
@@ -48,18 +45,11 @@ import { telegramClientFromEnv } from './chat-gateway/telegram'
 import { liveCompanyModules } from './company-modules/live'
 import { COMPANY_MODULES_MODULE_ID, companyModulesManifest } from './company-modules/manifest'
 import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from './company-modules/tools'
-import { contributeHubManifest } from './contribute/hub/manifest'
-import { createContributeHubTools } from './contribute/hub/tools'
-import {
-  CONTRIBUTE_MODULE_ID,
-  CONTRIBUTE_WRITE_TOOLS,
-  contributeManifest,
-} from './contribute/manifest'
-import { createContributeTools } from './contribute/tools'
+import { contributeHubBoardPort } from './contribute-hub/live'
+import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hub/manifest'
+import { createContributeHubTools } from './contribute-hub/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
-import { DOMAINS_MODULE_ID, domainsManifest } from './domains/manifest'
-import { createDomainsTools } from './domains/tools'
 import { driveSourceWriter } from './drive'
 import {
   DRIVE_MODULE_ID,
@@ -70,7 +60,8 @@ import {
   DRIVE_WRITE_TOOLS,
   driveManifest,
 } from './drive/manifest'
-import { resolveDriveStorageDir } from './drive/storage'
+import { resolveMaxUploadBytes } from './drive/service'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from './drive/storage'
 import { createDriveTools } from './drive/tools'
 import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
 import { createInboxTools } from './email/inbox/tools'
@@ -101,6 +92,9 @@ export type { ChatGatewayBoot } from './chat-gateway/index'
 
 /** The traces module's id (modules/traces, an official module: never imported here). */
 const TRACES_MODULE_ID = 'traces'
+/** The Make a wish module's id (modules/contribute, an official module: never imported here). */
+const CONTRIBUTE_MODULE_ID = 'contribute'
+const DOMAINS_MODULE_ID = 'domains'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -114,13 +108,16 @@ export const moduleManifests = [
   emailManifest,
   // Website (site, hosting, GitHub, apps) is an official module (modules/website, plan/phase-module-releases.md §10):
   // registered from its bundle, self-seeded and approval-gated by its manifest.
-  brandManifest,
+  // Brand is an official module (modules/brand, plan/phase-module-releases.md §10): registered from
+  // its bundle, self-seeded by its manifest (`system`); the core reads the active visual set itself
+  // ($lib/server/brand-theme) to re-skin the app.
   orchestratorManifest,
   membersManifest,
   coworkersManifest,
   messagesManifest,
   driveManifest,
-  contributeManifest,
+  // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
+  // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
   // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
   callsManifest,
@@ -135,7 +132,8 @@ export const moduleManifests = [
   // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
   // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
-  domainsManifest,
+  // Domains (plan/domains-one-claim.md D2) is an official module (modules/domains, plan/phase-module-releases.md §10):
+  // registered from its bundle; it reads Email's mail domains through port email.mail-domains.
   // The company's own modules (plan/phase-upgrades-u2.md §8): the modules.* tools.
   companyModulesManifest,
 ] as const
@@ -156,12 +154,16 @@ export const SYSTEM_MODULE_IDS = [
   // Memory (phase-cohesion C3): the owner's notes/tasks/projects/capture and the
   // agent's memory tools are core, never an optional extension.
   MEMORY_MODULE_ID,
-  BRAND_MODULE_ID,
+  // Brand (C3) is an official module since plan/phase-module-releases.md §10: the loader seeds it
+  // from its manifest (`system`), so the picker still never sits behind an activation step.
   // Messages (phase-workspace C1): the team's chat is part of the OS.
   MESSAGES_MODULE_ID,
   // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
   DRIVE_MODULE_ID,
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.
+  // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays
+  // here (no import) because it is internal, and the loader's `system` seeding refuses an internal
+  // module — this keeps it switched back on at every boot, as before.
   CONTRIBUTE_MODULE_ID,
   // Product signals (plan/traces-phone-home.md): on by default, the owner's switch in Settings → Company.
   // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays here
@@ -176,7 +178,9 @@ export const SYSTEM_MODULE_IDS = [
   // Assistant (round 5): the shell's top bar and panel and the conversations — an
   // official plugin, switchable; the agent engine, registry and approvals stay core.
   ASSISTANT_MODULE_ID,
-  // Domains (plan/domains-one-claim.md D2): a global setting, core like Members.
+  // Domains (plan/domains-one-claim.md D2): a global setting, core like Members. An official module since
+  // plan/phase-module-releases.md §10, loaded from its bundle; its id stays here (no import) because it is
+  // internal, and the loader's `system` seeding refuses an internal module — as for traces.
   DOMAINS_MODULE_ID,
   // AI co-workers and the org chart (plan/phase-ai-coworkers.md C1): core like Members.
   COWORKERS_MODULE_ID,
@@ -192,15 +196,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   ...EMAIL_PLATFORM_WRITE_TOOLS,
   // The inbox: working mail and mailboxes as the calling person (parity with Email › Inbox).
   ...EMAIL_INBOX_WRITE_TOOLS,
-  // Phase-2c (G8/D5): guideline-set activation is a strategic brand decision —
-  // human-admin principal AND an explicit approval decision.
-  'brand.set_activate',
-  // Phase-2d M5 (V9): visual-set activation is THE strategic go-live moment —
-  // once approved, the set's tokens apply globally to every user-facing
-  // surface (root :root override, public hero, shader tints).
-  'brand.visual_set_activate',
-  // Brand › Social: an agent's delete of a post and its files waits on the approval mode.
-  ...BRAND_WRITE_TOOLS,
+  // Brand: brand.set_activate, brand.visual_set_activate and the Social post delete wait on the
+  // approval mode; an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Website (publish, GitHub connect/disconnect, app deploy/env): an official module now, gated by
   // its manifest's approvalGated (registerModuleTools).
   // Phase-3 M2: the agent's repo hands land on the instance repo here —
@@ -257,8 +254,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // manifest's approvalGated (registerModuleTools).
   // Contacts: an agent's adds, edits and logged contacts wait on the approval mode (internal);
   // an official module now, gated by its manifest's approvalGated (registerModuleTools).
-  // Contribute: a proposal or vote made through the agent waits on the approval mode (internal).
-  ...CONTRIBUTE_WRITE_TOOLS,
+  // Contribute: a proposal or vote made through the agent waits on the approval mode (internal);
+  // an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Central board: revoking an install refuses it from now on (destructive for that install).
   'contribute_hub.revoke_install',
   // Company modules (plan/phase-upgrades-u2.md §8, D13): a deploy that widens nothing follows the mode.
@@ -311,28 +308,47 @@ function driveSourceWriterPort(): DriveSourceWriterPort {
 }
 
 /**
- * The email platform's mail domains as the domains module reads them (modules
- * never import each other; the composition root adapts). Lazy: building the
- * kernel touches no database.
+ * Drive's side files as port `drive.side-files` (§11), for Brand › Social's uploads
+ * (<drive dir>/brand-social, like the company logo). Each area's store is built on first use and
+ * kept, so the port touches no disk until a route reads or writes a file; no storage or key → loud.
  */
-async function liveMailDomains(): Promise<MailDomain[]> {
-  const { emailPlatform } = await import('./email/platform/service')
-  return (await emailPlatform().listDomains()).map((d) => ({
-    name: d.name,
-    sendable: d.sendable,
-    receiving: d.receiving,
-    records: d.records,
-  }))
+export function driveSideFilesPort(
+  env: Record<string, string | undefined> = process.env,
+): DriveSideFilesPort {
+  const stores = new Map<DriveSideArea, DriveSideFileStore>()
+  return {
+    store: (area) => {
+      let store = stores.get(area)
+      if (!store) {
+        store = diskBlobStore(join(resolveDriveStorageDir(env), area), driveBlobKey(env))
+        stores.set(area, store)
+      }
+      return store
+    },
+    maxUploadBytes: () => resolveMaxUploadBytes(env),
+  }
 }
 
-/** Domains bought through eigenEnterprise; a box without the domains service (EE_DOMAINS_* unset) has none. */
-async function liveBoughtDomains(): Promise<BoughtDomain[]> {
-  const [{ domainsFromEnv }, { domainsClient }] = await Promise.all([
-    import('$lib/server/domains/env'),
-    import('$lib/server/domains/client'),
-  ])
-  const config = domainsFromEnv()
-  return config ? domainsClient(config).list() : []
+/**
+ * The email platform's mail domains and sending mode as port `email.mail-domains`
+ * (plan/phase-module-releases.md §11), for the domains module. Lazy: building the kernel touches no database.
+ */
+function emailMailDomainsPort(): EmailMailDomains {
+  return {
+    list: async () => {
+      const { emailPlatform } = await import('./email/platform/service')
+      return (await emailPlatform().listDomains()).map((d) => ({
+        name: d.name,
+        sendable: d.sendable,
+        receiving: d.receiving,
+        records: d.records,
+      }))
+    },
+    mode: async () => {
+      const { emailPlatform } = await import('./email/platform/service')
+      return emailPlatform().owlery.mode()
+    },
+  }
 }
 
 export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
@@ -377,6 +393,8 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
 
   // Drive (a static core module) provides its source writer to the repos module (§11).
   providePort('drive.source-writer', driveSourceWriterPort(), DRIVE_MODULE_ID)
+  // ...and its side files to Brand › Social (uploaded post files under <drive dir>/brand-social).
+  providePort('drive.side-files', driveSideFilesPort(), DRIVE_MODULE_ID)
 
   // The orchestrator's "Connected GitHub repos" block, from the repos module's port, looked up on
   // every turn. Repos switched off (a plugin switched off is really off) or not installed: no block.
@@ -395,7 +413,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   registerModuleTools(registry, modules, [
     ...createMemoryTools(),
     ...createEmailTools(),
-    ...createBrandTools(),
     ...createRepoTools({
       engine: options.repoEngine ?? createRepoEngine({ eventSink }),
     }),
@@ -409,11 +426,9 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createAssistantTools(),
     ...createMessagesTools(),
     ...createDriveTools(),
-    ...createContributeTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),
-    ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
@@ -426,6 +441,11 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // call on a Calendar event; Email reads a member's own mail for appointments and sends the invitation.
   providePort('calls.scheduler', callsSchedulerPort(), CALLS_MODULE_ID)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
+  // The central Contribute board gives Make a wish (an official module) what every install shared:
+  // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
+  // central board's install): the port is unavailable, and Make a wish shows no such tab.
+  providePort('contribute-hub.board', contributeHubBoardPort(), CONTRIBUTE_HUB_MODULE_ID)
+  providePort('email.mail-domains', emailMailDomainsPort(), EMAIL_MODULE_ID)
 
   return {
     registry,
