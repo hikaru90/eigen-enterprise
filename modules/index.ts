@@ -1,6 +1,3 @@
-import type { CallContextPort, CallLogPort } from './calls/context-port'
-import type { CallsHub } from './calls/hub'
-import type { CallsService } from './calls/service'
 import { join } from 'node:path'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -25,20 +22,16 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
-import { getPort, portAccess, providePort } from '$lib/module-host/ports'
+import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
-import type { CallContextPort as MessagesCallContextPort, CallLogPort as MessagesCallLogPort } from '$lib/ports/messages'
 import type { ReposConnectedPort } from '$lib/ports/repos'
-import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
-import { CALLS_MODULE_ID, CALLS_WRITE_TOOLS, callsManifest } from './calls/manifest'
-import { createCallsTools } from './calls/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
 import { createChatGateway, type ChatGatewayBoot } from './chat-gateway/index'
 import { telegramClientFromEnv } from './chat-gateway/telegram'
@@ -93,6 +86,8 @@ const TRACES_MODULE_ID = 'traces'
 /** The Make a wish module's id (modules/contribute, an official module: never imported here). */
 const CONTRIBUTE_MODULE_ID = 'contribute'
 const DOMAINS_MODULE_ID = 'domains'
+/** The Calls module's id (modules/calls, an official module: never imported here). */
+const CALLS_MODULE_ID = 'calls'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -117,7 +112,8 @@ export const moduleManifests = [
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
   // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
-  callsManifest,
+  // Calls (plan/video-calls.md) is an official module (modules/calls, plan/phase-module-releases.md §10):
+  // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):
   // registered from their bundles, self-seeded by their manifests (`system`).
   // The central Contribute board (plan/contribute-phone-home.md §3): registered everywhere, never
@@ -168,6 +164,8 @@ export const SYSTEM_MODULE_IDS = [
   // this keeps it switched back on at every boot, as before.
   TRACES_MODULE_ID,
   // Calls (plan/video-calls.md): video calls ring on any nucleus page; part of the OS.
+  // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays
+  // here (no import), so it is switched back on at every boot, as before.
   CALLS_MODULE_ID,
   // Contacts (plan/contribute-round-3.md W1) is an official module since step 3 of
   // plan/phase-module-releases.md: the loader seeds it from its manifest (`system`).
@@ -244,8 +242,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // Drive artifacts: an agent's new or changed page/deck, and its PDF export (a new file).
   ...ARTIFACT_WRITE_TOOLS,
   // Calls: ringing, booking meetings / inviting guests (external mail), removing a guest and
-  // the Company Brain's switch and shares wait on the approval mode.
-  ...CALLS_WRITE_TOOLS,
+  // the Company Brain's switch and shares wait on the approval mode; an official module now, gated
+  // by its manifest's approvalGated (registerModuleTools).
   // Calendar: changes to the person's calendar (and accepting a mailed appointment, which
   // sends an invitation) wait on the approval mode; an official module now, gated by its
   // manifest's approvalGated (registerModuleTools).
@@ -424,7 +422,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createDriveTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
-    ...createCallsTools({ service: liveCallsService }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
@@ -433,9 +430,9 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // The chat gateway's ports (the recap, an official module, sends through them): lazy.
   provideChatGatewayPorts()
 
-  // Ports static core modules give official ones (plan/phase-module-releases.md §11): Calls books a
-  // call on a Calendar event; Email reads a member's own mail for appointments and sends the invitation.
-  providePort('calls.scheduler', callsSchedulerPort(), CALLS_MODULE_ID)
+  // Ports static core modules give official ones (plan/phase-module-releases.md §11): Email reads a
+  // member's own mail for appointments and sends the invitation. (Messages gives Calls its
+  // conversations and call lines from its own official.ts.)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
   // The central Contribute board gives Make a wish (an official module) what every install shared:
   // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
@@ -555,34 +552,4 @@ export function provideChatGatewayPorts(
   messenger: ChatGatewayOwnerMessenger = liveOwnerMessenger(),
 ): void {
   providePort('chat-gateway.owner-messenger', messenger, CHAT_GATEWAY_MODULE_ID)
-}
-
-// ─── Calls ↔ Messages (plan/video-calls.md §2) ───────────────────────────────
-// Who may be in a DM/channel call is Messages' answer, and a finished call leaves a line there.
-// Messages is an official module: Calls reaches it through its ports `messages.call-contexts` and
-// `messages.call-log`, looked up at call time (a Messages version swap is picked up; Messages off →
-// port_unavailable, loud).
-
-const messagesCallContexts = (): Promise<MessagesCallContextPort> => getPort<MessagesCallContextPort>('messages.call-contexts')
-
-const liveCallsPorts = (): { contexts: CallContextPort; log: CallLogPort } => ({
-  contexts: {
-    open: async (actorId, kind, id) => (await messagesCallContexts()).open(actorId, kind, id),
-    isMember: async (userId, kind, id) => (await messagesCallContexts()).isMember(userId, kind, id),
-  },
-  log: {
-    callEnded: async (ended) => (await getPort<MessagesCallLogPort>('messages.call-log')).callEnded(ended),
-  },
-})
-
-/** This process's Calls service, its conversations answered by the live Messages. */
-export async function liveCallsService(): Promise<CallsService> {
-  const { callsService } = await import('./calls/live')
-  return callsService(liveCallsPorts())
-}
-
-/** This process's Calls hub (LISTEN ee_calls). */
-export async function liveCallsHub(): Promise<CallsHub> {
-  const { callsHub } = await import('./calls/live')
-  return callsHub(liveCallsPorts())
 }

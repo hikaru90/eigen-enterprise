@@ -213,7 +213,7 @@ export type CallContext = {
 }
 
 /** `messages.call-contexts`: who may be in a DM/channel call (plan/video-calls.md §2). */
-export type CallContextPort = {
+export type MessagesCallContexts = {
   /** The conversation as `actorId` may start a call in it (they may post there), or null — not found and forbidden look the same. */
   open(actorId: string, kind: ConversationKind, contextId: string): Promise<CallContext | null>
   /** Whether the person may be in this conversation's call right now. */
@@ -234,6 +234,7 @@ export type CallEnded = {
 }
 
 /** `messages.call-log`: a finished DM/channel call becomes one call line, once per call. Meetings are not told. */
-export type CallLogPort = {
+export type MessagesCallLog = {
   callEnded(ended: CallEnded): Promise<void>
 }
+export type MessagesCalls = { contexts: MessagesCallContexts; log: MessagesCallLog }

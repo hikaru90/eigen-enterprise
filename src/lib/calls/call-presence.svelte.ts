@@ -1,4 +1,3 @@
-import type { ActiveCall } from './active-call.svelte'
 import { getContext, setContext } from 'svelte'
 
 /**
@@ -31,8 +30,12 @@ export type PresenceChannel = {
   close(): void
 }
 
-/** What tracking needs of the live call (ActiveCall in the app, a fake in specs). */
-export type TrackedCall = Pick<ActiveCall, 'inCall' | 'call' | 'subscribe'>
+/** What tracking needs of the live call (Calls' ActiveCall in the call tab, a fake in specs). */
+export type TrackedCall = {
+  readonly inCall: boolean
+  readonly call: { id: string; title: string } | null
+  subscribe(fn: () => void): () => void
+}
 
 export const PRESENCE_CHANNEL = 'ee-calls-presence'
 

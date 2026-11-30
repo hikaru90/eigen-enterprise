@@ -47,6 +47,22 @@
     ],
     "$lib/brand-theme/fonts": ["FONT_CLASS_DISTANCE", "FONT_CLASS_TABLE", "classifyFontFamily"],
     "$lib/brand-theme/tint": ["grayscaleTint"],
+    "$lib/calls/call-state": [
+      "callReducer",
+      "initialCallState",
+      "noticeText",
+      "problemFromResponse",
+      "tilesOf"
+    ],
+    "$lib/calls/call-tab": [
+      "CALL_TAB_BLOCKED",
+      "CallTabBlockedError",
+      "callPath",
+      "callTabName",
+      "leaveDecision",
+      "openCallTab",
+      "reserveCallTab"
+    ],
     "$lib/calls/client": [
       "CallRequestError",
       "brainClient",
@@ -76,6 +92,16 @@
       "durationLabel",
       "historyOf",
       "readingTurns"
+    ],
+    "$lib/calls/media-settings": [
+      "DEFAULT_MEDIA",
+      "MEDIA_KEY",
+      "VIDEO_QUALITIES",
+      "VIDEO_QUALITY_LABEL",
+      "audioCaptureOf",
+      "readMedia",
+      "saveMedia",
+      "videoCaptureOf"
     ],
     "$lib/contribute/contract": [
       "HUB_CONTRIBUTION_KEYS",
@@ -1764,6 +1790,12 @@
       "encryptEnvelope",
       "envelopeKeyId"
     ],
+    "$lib/server/csrf": [
+      "CSRF_EXEMPT_PATHS",
+      "csrfRefusal",
+      "isCsrfExempt",
+      "isForbiddenCrossSiteForm"
+    ],
     "$lib/server/db": [
       "activateTenantDbSession",
       "appDbAsyncLocal",
@@ -1803,6 +1835,17 @@
       "calendarPreferences",
       "calendarProposals",
       "calendarRemindersSent"
+    ],
+    "$lib/server/db/calls.schema": [
+      "callBrainAnswers",
+      "callBrainListens",
+      "callBrainRecaps",
+      "callChatImages",
+      "callChatMessages",
+      "callGuests",
+      "callParticipants",
+      "callTranscriptSegments",
+      "calls"
     ],
     "$lib/server/db/contacts.schema": [
       "contactCompanySettings",
@@ -2173,6 +2216,7 @@
     ],
     "$lib/server/job-queue/module-jobs": ["provideModuleJobHandler", "runModuleJob"],
     "$lib/server/job-queue/module-ticks": ["moduleTick", "provideModuleTick"],
+    "$lib/server/llm/audio-upload": ["readAudioUpload"],
     "$lib/server/llm/batch-json": ["extractBatchChatContent", "parseBatchJsonArray"],
     "$lib/server/llm/company-provider": ["companyOwnerId", "onCompanyProvider"],
     "$lib/server/llm/errors": [
@@ -2211,7 +2255,20 @@
       "outputLanguageInstruction"
     ],
     "$lib/server/llm/provider-ready": ["isCompanyProviderReady", "isUserProviderReady"],
+    "$lib/server/llm/stt-audio": [
+      "STT_CLIP_MAX_AUDIO_BYTES",
+      "STT_CLIP_MAX_SECONDS",
+      "STT_MAX_AUDIO_BYTES",
+      "sttFormatFromMime"
+    ],
+    "$lib/server/llm/stt-client": ["parseSttTranscript", "transcribeAudio"],
     "$lib/server/llm/user-language": ["userOutputLanguage"],
+    "$lib/server/mail": [
+      "MailNotConfiguredError",
+      "MailSetupError",
+      "SenderNotVerifiedError",
+      "companyMail"
+    ],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members": [
       "INVITE_TTL_DAYS",
@@ -2279,6 +2336,28 @@
       "PresenceTracker"
     ],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
+    "$lib/server/qa/compose-answer": [
+      "GROUNDING_PROFILE_CITATION_ID",
+      "composeAnswer",
+      "detectStoredThoughtContradictions",
+      "extractProfileDetailsBlock",
+      "extractQuestionSubjectName",
+      "extractRetrievalHints",
+      "findInvalidCitationIds",
+      "findInvalidProfileCitationIds",
+      "formatCommunityThemesForPrompt",
+      "formatComposedAnswerForUser",
+      "formatGroundingProfileForCompose",
+      "formatTextFilesForPrompt",
+      "formatThoughtsForPrompt",
+      "insufficientMemoryAnswer",
+      "isIdentityLookupQuestion",
+      "isPersonFocusedQuestion",
+      "narrowComposeContextToQuestionFocus",
+      "prioritizePersonNamedThoughts",
+      "questionFocusTokens",
+      "thoughtTextMentionsToken"
+    ],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
     "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
     "$lib/server/website/owner-run": ["ownerRun", "systemModulesKernel"],
@@ -2322,6 +2401,14 @@
     ],
     "$lib/utils": ["cn"],
     "$lib/utils.js": ["cn"],
+    "$lib/voice/clip-speech": [
+      "CLIP_DECODE_SAMPLE_RATE",
+      "FRAME_MS",
+      "MIN_VOICED_MS",
+      "VOICED_RMS_THRESHOLD",
+      "clipHasSpeechLevelSound",
+      "decodeClip"
+    ],
     "$lib/voice/dictation-insert": ["dictateInto", "inputTakesDictation", "spliceTranscript"],
     "$lib/voice/transcribe-voice-clip": [
       "TranscribeRequestError",

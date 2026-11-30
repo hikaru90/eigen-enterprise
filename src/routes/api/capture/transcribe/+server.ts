@@ -1,9 +1,9 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
+import { readAudioUpload } from '$lib/server/llm/audio-upload'
 import { STT_MAX_AUDIO_BYTES, sttFormatFromMime } from '$lib/server/llm/stt-audio'
 import { transcribeAudio } from '$lib/server/llm/stt-client'
 import { loadTranscriptionPrompt } from '$lib/server/llm/stt-vocabulary'
-import { readAudioUpload } from '../audio-upload'
 
 export const POST: RequestHandler = async (event) => {
   const user = event.locals.user

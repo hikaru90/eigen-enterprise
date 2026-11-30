@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { officialManifestsFromSource } from '$lib/module-host/source'
 
 vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
 
@@ -214,11 +215,14 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('declares who needs whom: Calls needs Messages, and every requirement names a known module', () => {
-    // Messages is an official module: a requirement may name one (registered from its source).
-    const ids = new Set<string>([...moduleManifests.map((m) => m.id), ...officialSourceIds()])
-    expect(moduleManifests.find((m) => m.id === 'calls')?.requires).toEqual(['messages'])
-    for (const m of moduleManifests)
+  it('declares who needs whom: Calls needs Messages, and every requirement names a known module', async () => {
+    // Calls and Messages are official modules: their manifests come from source.
+    const official = (await officialManifestsFromSource()).filter((m) => m.id === 'calls' || m.id === 'messages')
+    const calls = official.find((m) => m.id === 'calls')
+    const ids = new Set<string>([...moduleManifests, ...official].map((m) => m.id))
+    expect(calls?.requires).toEqual(['messages'])
+    expect(ids.has('messages')).toBe(true)
+    for (const m of [...moduleManifests, ...official])
       for (const id of m.requires ?? []) expect(ids.has(id), `${m.id} requires ${id}`).toBe(true)
   })
 

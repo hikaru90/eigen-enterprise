@@ -1,5 +1,5 @@
 import type { MessagesDeps } from './service'
-import type { CallContextPort, CallLogPort, MessagesChat, MessagesLive } from '$lib/ports/messages'
+import type { MessagesCallContexts, MessagesCallLog, MessagesChat, MessagesLive } from '$lib/ports/messages'
 import { mentionsOf } from './mentions'
 import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine } from './service'
 import { typingBoard } from './typing'
@@ -43,11 +43,11 @@ export function messagesLive(): MessagesLive {
 }
 
 // ─── Calls ↔ Messages (plan/video-calls.md §2) ───────────────────────────────
-// Who may be in a DM/channel call is Messages' answer; Calls codes against its CallContextPort
+// Who may be in a DM/channel call is Messages' answer; Calls codes against its MessagesCallContexts
 // and reaches these through the `messages.calls` port, so neither module imports the other.
 
-/** CallContextPort over Messages' own access rules (a DM's people; a channel's readers). */
-export function callContextsFromMessages(load: () => Promise<MessagesDeps>): CallContextPort {
+/** MessagesCallContexts over Messages' own access rules (a DM's people; a channel's readers). */
+export function callContextsFromMessages(load: () => Promise<MessagesDeps>): MessagesCallContexts {
   const conversation = async (kind: 'dm' | 'channel', id: string) => {
     if (!isId(id)) return null
     const d = await load()
@@ -74,11 +74,11 @@ export function callContextsFromMessages(load: () => Promise<MessagesDeps>): Cal
 }
 
 /**
- * CallLogPort into Messages: a DM/channel call that is over becomes one call
+ * MessagesCallLog into Messages: a DM/channel call that is over becomes one call
  * line in that conversation ("Call, 4 min" / "Missed call"), structured data
  * on the message, once per call (a repeat is a no-op on the Messages side).
  */
-export function callLogToMessages(load: () => Promise<MessagesDeps>): CallLogPort {
+export function callLogToMessages(load: () => Promise<MessagesDeps>): MessagesCallLog {
   return {
     async callEnded(ended) {
       await postCallLine(await load(), {

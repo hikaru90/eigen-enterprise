@@ -2,6 +2,24 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 (end of session) — Module releases: where it stopped (owner: "come to an end")
+
+- **Pushed to GitHub (`b8db7028`, gate green):** steps 1, 2, 2c and the release pipeline, plus contacts, demo, module-hub, recap, repos, calendar and traces as official modules.
+- **On local main only, not pushed (`806124e4` + this entry):** the contribute, domains, brand and website moves; several islands per module (self-contained entries); embeds resync after any host refresh; Svelte-component deps compiled into modules; nested mounts; step 2d (client host services); plan §12–§13. The CI gate wasn't run on this state.
+- **Known e2e regressions on local main, from the brand and website moves. Fix these before pushing or releasing:**
+  1. On `/brand/system`, the primary button has no brand colour (`brand-system`, `brand-wide`).
+  2. `/m/website` sits 16 px off the page frame (`page-frame`).
+  3. The sidebar's Website link is missing (`shell-walk`).
+
+  Their fixer was stopped mid-work (branch `worktree-agent-ae85c6885495f5412`).
+- **Unfinished moves, WIP on branches (not mergeable as is):**
+  - Drive: `worktree-agent-a7bf620b2be89ea5c` (needs the `updated`/app-update bridge).
+  - Calls: `worktree-agent-a5f19b13df5d2d97d` (was finishing on 2d).
+  - Messages: `worktree-agent-a98e6567368398fa1` (needs `replaceState`/`pushState` in the island host, plus `onPortChange`).
+  - Co-workers wait for Messages.
+- **Email stays core (§12):** it carries sign-in mail.
+- **Next:** fix the three regressions → full release gate (`EE_GATE_FULL=1 scripts/tag-gate.sh`) → push; then finish Drive, Calls and Messages from their branches; then co-workers. The bundle size of self-contained entries is a cost to revisit (§13).
+
 ## 2026-11-30 — Module releases: 12 official modules out of the core build (waves 1–2)
 
 - **Out of the core build, each loaded from its own bundle with its own release train:** contacts, demo, module-hub, recap, repos, calendar, traces, contribute, domains, brand, website (+ the hello fixture in e2e).

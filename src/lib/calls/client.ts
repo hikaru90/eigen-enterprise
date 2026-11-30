@@ -9,7 +9,7 @@ import type {
   ScheduleResult,
   SharedBrainAnswerDto,
   TranscriptSegmentDto,
-} from '../../../modules/calls/service'
+} from './wire'
 import type { ShownError } from '$lib/errors/agent-report'
 import { problemFromResponse, type CallProblem } from './call-state'
 
