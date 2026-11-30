@@ -1,0 +1,112 @@
+import type { RequestEvent, ServerLoadEvent } from '@sveltejs/kit'
+import { error } from '@sveltejs/kit'
+import {
+  officialModuleAssetUrl,
+  OFFICIAL_MODULE_CLIENT_DIR,
+  type IslandProps,
+  type ModuleAction,
+  type ModuleEvent,
+} from '../../../contracts/official-module'
+import { resolveRoute } from './mount-table'
+
+/**
+ * The page host (plan/phase-module-releases.md §9): `load` and `actions` of every page forwarder
+ * (`<prefix>/[...path]/+page.server.ts`). Whatever module the mount table holds for the URL
+ * serves it; a URL no loaded module owns is a 404.
+ */
+
+/** What a forwarder page returns as `data.island`, rendered by `IslandHost.svelte`. */
+export type IslandPayload = {
+  id: string
+  version: string
+  /** URL of the island's client entry (an `IslandClientEntry`). */
+  client: string
+  /** Stylesheet URLs, linked in the head. */
+  css: string[]
+  html: string
+  head: string
+  props: IslandProps
+}
+
+type Data = Record<string, unknown>
+
+const asData = (value: unknown, what: string): Data => {
+  if (value === undefined || value === null) return {}
+  if (typeof value !== 'object' || Array.isArray(value))
+    throw new Error(`${what} returned ${Array.isArray(value) ? 'an array' : typeof value}; a load must return an object`)
+  return value as Data
+}
+
+const moduleEvent = (event: RequestEvent, params: Record<string, string>, parent?: () => Promise<Data>): ModuleEvent =>
+  ({ ...event, params, ...(parent ? { parent } : {}) }) as unknown as ModuleEvent
+
+const clientUrl = (id: string, version: string, file: string): string =>
+  officialModuleAssetUrl(id, version, `${OFFICIAL_MODULE_CLIENT_DIR}/${file}`)
+
+export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayload }> {
+  const resolved = resolveRoute(event.url.pathname, 'page')
+  if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
+  const { module, route, params } = resolved
+  const page = route.page as NonNullable<typeof route.page>
+  const core = (await event.parent()) as Data
+  const where = (i: number | 'page') => `module ${module.id} route ${route.pattern} ${i === 'page' ? 'page' : `layout ${i}`} load`
+
+  const layoutData: Data[] = []
+  let merged: Data = {}
+  for (const [i, layoutLoad] of route.layoutLoads.entries()) {
+    const outer = merged
+    const own = layoutLoad ? asData(await layoutLoad(moduleEvent(event, params, async () => ({ ...core, ...outer }))), where(i)) : {}
+    merged = { ...outer, ...own }
+    layoutData.push(merged)
+  }
+  const layouts = merged
+  const pageOwn = page.load ? asData(await page.load(moduleEvent(event, params, async () => ({ ...core, ...layouts }))), where('page')) : {}
+  const props: IslandProps = {
+    data: { ...layouts, ...pageOwn },
+    layoutData,
+    form: null,
+    url: event.url.href,
+    params,
+    status: 200,
+  }
+  const { html, head } = page.render(props)
+  return {
+    island: {
+      id: module.id,
+      version: module.version,
+      client: clientUrl(module.id, module.version, page.client),
+      css: module.json.css.map((file) => clientUrl(module.id, module.version, file)),
+      html,
+      head,
+      props,
+    },
+  }
+}
+
+/**
+ * Every action name dispatches to the module route's action of that name. Mirrors SvelteKit for a
+ * page of its own: a page with no actions answers 405, an unknown name 404. `ownKeys` is empty so
+ * SvelteKit's "default and named actions together" check never trips on the Proxy itself; a module
+ * that mixes them is refused by its own build.
+ */
+export const actions: Record<string, (event: RequestEvent) => Promise<unknown>> = new Proxy(
+  {},
+  {
+    get: (_target, name) => {
+      if (typeof name !== 'string') return undefined
+      return async (event: RequestEvent) => {
+        const resolved = resolveRoute(event.url.pathname, 'page')
+        if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
+        const moduleActions = resolved.route.page.actions
+        if (!moduleActions) throw error(405, 'POST method not allowed. No form actions exist for this page')
+        const action: ModuleAction | undefined = Object.hasOwn(moduleActions, name) ? moduleActions[name] : undefined
+        if (!action) throw error(404, `No action with name '${name}' found`)
+        return action(moduleEvent(event, resolved.params))
+      }
+    },
+    has: () => true,
+    ownKeys: () => [],
+  },
+)
+
+export { moduleEvent }
