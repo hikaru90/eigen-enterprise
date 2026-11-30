@@ -55,8 +55,6 @@ import {
 import { createContributeTools } from './contribute/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
-import { DEMO_GUEST_ACCESS_SET_TOOL, DEMO_SEED_TOOL, demoManifest } from './demo/manifest'
-import { createDemoTools } from './demo/tools'
 import { DOMAINS_MODULE_ID, domainsManifest } from './domains/manifest'
 import { createDomainsTools } from './domains/tools'
 import { driveSourceWriter } from './drive'
@@ -152,9 +150,6 @@ export const moduleManifests = [
   moduleHubManifest,
   assistantManifest,
   domainsManifest,
-  // The demo company seed (plan/phase-demo-company.md): registered everywhere, never
-  // self-seeded — off until the owner switches it on, on the demo box only.
-  demoManifest,
   // The company's own modules (plan/phase-upgrades-u2.md §8): the modules.* tools.
   companyModulesManifest,
 ] as const
@@ -291,10 +286,7 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'contribute_hub.revoke_install',
   // Company modules (plan/phase-upgrades-u2.md §8, D13): a deploy that widens nothing follows the mode.
   ...COMPANY_MODULES_GATED_TOOLS,
-  // The demo seed publishes website pages and makes member accounts (public);
-  // login-free guest access lets anyone on the internet enter the shared demo seat (public).
-  DEMO_SEED_TOOL,
-  DEMO_GUEST_ACCESS_SET_TOOL,
+  // Demo: an official module now; its seed and guest access are gated by its manifest's approvalGated.
 ])
 
 export type BootstrapKernelOptions = {
@@ -484,8 +476,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createReposTools(),
     ...createCalendarTools(),
     ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
-    // The seed drives this very registry, as the owner and each teammate.
-    ...createDemoTools({ registry: () => registry, eventSink }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,

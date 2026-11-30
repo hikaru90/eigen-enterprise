@@ -18,6 +18,9 @@ import type { UserKind } from '$lib/server/db/auth.schema'
  * extra user rows. AI spend is capped per visitor IP per UTC day (default 2).
  */
 
+/** The demo module's id (modules/demo, an official module the core does not import). */
+export const DEMO_MODULE_ID = 'demo'
+
 /** Default shared teammate on the Northwind Studio demo company (role: member). */
 export const DEFAULT_DEMO_GUEST_EMAIL = 'sophie.wagner@northwind-studio.example'
 
