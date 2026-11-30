@@ -15,6 +15,8 @@ const APPROVAL_ACTION_COPY: Record<string, string> = {
   'settings.update': 'Change a company setting',
   'repo.merge': 'Merge agent work into the company repository',
   'kernel.module_deactivate': 'Switch off a module',
+  'kernel.module_release_install': 'Install another version of a module',
+  'kernel.module_release_rollback': 'Put back the version of a module that ran before',
   'website.github_connect_repo': 'Connect a GitHub repository',
   'website.github_disconnect_repo': 'Disconnect a GitHub repository',
 }
