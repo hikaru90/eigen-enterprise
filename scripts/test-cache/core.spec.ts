@@ -3,6 +3,7 @@ import {
   emptyE2eMap,
   expandChanged,
   globalTrigger,
+  isVersionBump,
   mergeE2eMap,
   mergeUnitDeps,
   selectE2e,
@@ -21,6 +22,16 @@ describe('globalTrigger', () => {
       expect(globalTrigger('e2e', p), p).toBeTruthy()
       expect(globalTrigger('unit', p), p).toBeFalsy()
     }
+  })
+  it('a release bump (only the root version in package.json / package-lock.json) is not global', () => {
+    const bumps = new Set(['package.json', 'package-lock.json'])
+    for (const p of ['package.json', 'package-lock.json']) {
+      expect(globalTrigger('unit', p, bumps), p).toBeNull()
+      expect(globalTrigger('components', p, bumps), p).toBeNull()
+      expect(globalTrigger('e2e', p, bumps), p).toBeNull()
+    }
+    // A bump never excuses another file.
+    expect(globalTrigger('unit', 'drizzle/0200_x.sql', new Set(['drizzle/0200_x.sql']))).toBeTruthy()
   })
   it('ordinary source and e2e spec files are not global', () => {
     for (const p of ['modules/email/inbox/service.ts', 'src/routes/e2e/drive.e2e.ts', 'plan/progress.md']) {
@@ -101,6 +112,34 @@ describe('selectE2e', () => {
     expect(selectE2e({ changed: ['src/lib/kernel/boot.ts'], allE2e, map }).all).toBe(true)
     expect(selectE2e({ changed: ['package-lock.json'], allE2e, map }).all).toBe(true)
     expect(selectE2e({ changed: ['modules/email/service.ts'], allE2e, map: null }).all).toBe(true)
+  })
+  it('a release bump runs nothing recorded, even though the server reads the version at start', () => {
+    const bumps = new Set(['package.json', 'package-lock.json'])
+    const reads = { ...map, tests: { ...map.tests, 'src/routes/e2e/b.e2e.ts': ['package.json'] }, startup: [...map.startup, 'package.json'], inner: [...map.inner, 'package.json'] }
+    const r = selectE2e({ changed: ['package.json', 'package-lock.json'], allE2e, map: reads, versionBumps: bumps })
+    expect(r.all).toBe(false)
+    expect(r.files).toEqual(['src/routes/e2e/c.e2e.ts'])
+    // Without the bump verdict the lockfile is still global.
+    expect(selectE2e({ changed: ['package-lock.json'], allE2e, map: reads }).all).toBe(true)
+  })
+})
+
+describe('isVersionBump', () => {
+  const pkg = (version: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ name: 'eigenenterprise', version, private: true, ...extra }, null, 2)
+  const lock = (version: string, dep = '1.0.0') =>
+    JSON.stringify({ name: 'eigenenterprise', version, lockfileVersion: 3, packages: { '': { name: 'eigenenterprise', version }, 'node_modules/x': { version: dep } } }, null, 2)
+  it('is true when only the root version moved', () => {
+    expect(isVersionBump('package.json', pkg('0.5.48'), pkg('0.5.49'))).toBe(true)
+    expect(isVersionBump('package-lock.json', lock('0.5.48'), lock('0.5.49'))).toBe(true)
+  })
+  it('is false for any other change, another file, or unreadable JSON', () => {
+    expect(isVersionBump('package.json', pkg('0.5.48'), pkg('0.5.49', { scripts: { a: 'b' } }))).toBe(false)
+    expect(isVersionBump('package-lock.json', lock('0.5.48'), lock('0.5.49', '1.0.1'))).toBe(false)
+    expect(isVersionBump('package.json', pkg('0.5.48'), pkg('0.5.48'))).toBe(false)
+    expect(isVersionBump('package.json', null, pkg('0.5.49'))).toBe(false)
+    expect(isVersionBump('package.json', pkg('0.5.48'), '{ broken')).toBe(false)
+    expect(isVersionBump('ee/package.json', pkg('0.5.48'), pkg('0.5.49'))).toBe(false)
   })
 })
 

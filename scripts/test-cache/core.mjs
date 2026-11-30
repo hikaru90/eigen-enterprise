@@ -29,12 +29,47 @@ const E2E_EVERYWHERE = [
   /^src\/service-worker/,
 ]
 
+/** The root manifests a release commit (`[release] vX.Y.Z`) bumps. */
+const VERSIONED = new Set(['package.json', 'package-lock.json'])
+
+/**
+ * True when `file` (the root package.json or package-lock.json) differs between `before` and
+ * `after` only in the root version (and, in the lockfile, `packages[""].version`). Such a release
+ * bump (`[release] vX.Y.Z`) changes no dependency, script or config. The version is a label: code
+ * reads it as APP_VERSION and no test depends on its value (specs pin their own fixture versions),
+ * so selection ignores a bump: not global, not through the import graph or the e2e record. Specs
+ * that read package.json from disk still re-run (selectUnitExtras gets the full change list).
+ * @param {string} file repo-relative
+ * @param {string | null} before content at the base, null when absent
+ * @param {string | null} after content now, null when absent
+ */
+export function isVersionBump(file, before, after) {
+  if (!VERSIONED.has(file) || before == null || after == null) return false
+  /** @param {string} text */
+  const strip = (text) => {
+    const json = JSON.parse(text)
+    const version = json.version
+    delete json.version
+    if (json.packages?.['']) delete json.packages[''].version
+    return { version, rest: JSON.stringify(json) }
+  }
+  try {
+    const a = strip(before)
+    const b = strip(after)
+    return a.version !== b.version && a.rest === b.rest
+  } catch {
+    return false
+  }
+}
+
 /**
  * Why `file` re-runs the whole suite, or null.
  * @param {'unit'|'components'|'e2e'} suite
  * @param {string} file repo-relative
+ * @param {Set<string>} [versionBumps] files whose change is only a release bump (isVersionBump)
  */
-export function globalTrigger(suite, file) {
+export function globalTrigger(suite, file, versionBumps) {
+  if (VERSIONED.has(file) && versionBumps?.has(file)) return null
   if (EVERYWHERE.some((re) => re.test(file))) return `${file} can affect every test`
   if (suite === 'e2e' && E2E_EVERYWHERE.some((re) => re.test(file))) return `${file} is part of the e2e harness`
   return null
@@ -102,17 +137,17 @@ export function emptyE2eMap() {
 
 /**
  * Which e2e files to run for `changed`, given the map recorded at the last green run.
- * @param {{ changed: string[], allE2e: string[], map: ReturnType<typeof emptyE2eMap> | null }} input
+ * @param {{ changed: string[], allE2e: string[], map: ReturnType<typeof emptyE2eMap> | null, versionBumps?: Set<string> }} input
  * @returns {{ all: boolean, reason: string, files: string[], why: Record<string, string> }}
  */
-export function selectE2e({ changed, allE2e, map }) {
+export function selectE2e({ changed, allE2e, map, versionBumps }) {
   const all = (reason) => ({ all: true, reason, files: [...allE2e], why: {} })
   if (!map) return all('no recorded run to compare with')
   for (const c of changed) {
-    const g = globalTrigger('e2e', c)
+    const g = globalTrigger('e2e', c, versionBumps)
     if (g) return all(g)
   }
-  const touched = expandChanged(changed, map.importers, map.inner)
+  const touched = expandChanged(changed.filter((c) => !versionBumps?.has(c)), map.importers, map.inner)
   const startup = new Set(map.startup)
   for (const t of touched) if (startup.has(t)) return all(`${t} runs when the server starts`)
   /** @type {Record<string, string>} */

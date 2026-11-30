@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { emptyE2eMap, mergeE2eMap, selectE2e } from './core.mjs'
-import { changedSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
+import { changedSince, versionBumpsSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
 
 const log = (m) => console.log(`test-cache › e2e: ${m}`)
 const e2eDir = path.join(root, 'src', 'routes', 'e2e')
@@ -27,7 +27,7 @@ const full = forcedFull() || !usable
 const changed = usable ? changedSince(usable.base) : []
 const sel = forcedFull()
   ? { all: true, reason: 'full run asked for (EE_GATE_FULL=1)', files: allE2e, why: {} }
-  : selectE2e({ changed, allE2e, map: usable?.map ?? null })
+  : selectE2e({ changed, allE2e, map: usable?.map ?? null, versionBumps: usable ? versionBumpsSince(usable.base, changed) : new Set() })
 
 if (!sel.all && sel.files.length === 0) {
   log(`nothing to run: no e2e file ran any of the ${changed.length} changed file(s) since ${usable.base.slice(0, 12)}`)

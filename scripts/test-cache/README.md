@@ -17,6 +17,7 @@ the changes since then can reach. The record lives beside the gate stamps, in
 
 - `EE_GATE_FULL=1 npm run push -- …` (or no record yet, or the recorded commit is gone).
 - Toolchain and shared inputs change: `package.json`, the lockfile, `vite`/`vitest`/`playwright`/`svelte`/`tsconfig` configs, `drizzle/`, `messages/` (Paraglide compiles all messages into one module every page loads), `vendor/`, this folder.
+  - **Except a release bump:** when `package.json` / `package-lock.json` differ from the base only in the root version (the `[release] vX.Y.Z` commit), selection ignores them (`isVersionBump` in `core.mjs`). No test depends on the version's value. Vitest's own `--changed` would still run every spec for a `package.json` change (its default `forceRerunTriggers`), so `vitest.mjs` hands Vitest the filtered change list through `vcs-provider.mjs`. Specs that read `package.json` from disk still re-run.
 - e2e only: the harness (`src/routes/e2e/` files other than `*.e2e.ts`, `scripts/mock-*`, `e2e.sh`, the migrate/ensure scripts), `static/`, `src/app.html`, and any file whose code ran while the dev server started (a change there can break every test).
 
 ## How the e2e record decides

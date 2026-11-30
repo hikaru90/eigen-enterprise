@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { isVersionBump } from './core.mjs'
 
 export const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const common = path.resolve(root, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim())
@@ -37,6 +38,28 @@ export function changedSince(base) {
     ...git(['ls-files', '--others', '--exclude-standard']).split('\n'),
   ]
   return [...new Set(lines.map((l) => l.trim()).filter(Boolean))].sort()
+}
+
+/**
+ * The changed files whose change since `base` is only a release bump (core.mjs isVersionBump).
+ * @param {string} base
+ * @param {string[]} changed
+ */
+export function versionBumpsSince(base, changed) {
+  const out = new Set()
+  for (const f of ['package.json', 'package-lock.json']) {
+    if (!changed.includes(f)) continue
+    let before
+    try {
+      before = git(['show', `${base}:${f}`])
+    } catch {
+      before = null // absent at the base
+    }
+    const p = path.join(root, f)
+    const after = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
+    if (isVersionBump(f, before, after)) out.add(f)
+  }
+  return out
 }
 
 export function readState(suite) {

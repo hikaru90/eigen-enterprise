@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { globalTrigger, mergeUnitDeps, selectUnitExtras } from './core.mjs'
-import { changedSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
+import { changedSince, versionBumpsSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
 
 const suite = process.argv[2]
 const configs = { unit: 'vitest.config.ts', components: 'vitest.browser.config.ts' }
@@ -35,22 +35,14 @@ function choose() {
   if (forcedFull()) return { files: null, reason: 'full run asked for (EE_GATE_FULL=1)', base: null }
   if (!state?.base || !isCommit(state.base)) return { files: null, reason: 'no green run recorded yet', base: null }
   const changed = changedSince(state.base)
+  const bumps = versionBumpsSince(state.base, changed)
   for (const c of changed) {
-    const g = globalTrigger(suite, c)
+    const g = globalTrigger(suite, c, bumps)
     if (g) return { files: null, reason: g, base: state.base }
   }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ee-test-cache-'))
-  const listed = path.join(tmp, 'list.json')
-  const r = spawnSync(vitest, ['list', '--config', config, '--changed', state.base, '--filesOnly', `--json=${listed}`], {
-    cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  if (r.status !== 0) {
-    console.error(`test-cache › ${suite}: vitest list failed (exit ${r.status}); refusing to guess which specs to skip`)
-    process.exit(r.status ?? 1)
-  }
-  const fromGraph = JSON.parse(fs.readFileSync(listed, 'utf8')).map((e) => path.relative(root, e.file))
-  fs.rmSync(tmp, { recursive: true, force: true })
+  // The import graph sees the change list without a release bump (see vcs-provider.mjs).
+  const forGraph = changed.filter((c) => !bumps.has(c))
+  const fromGraph = forGraph.length === 0 ? [] : listAffected(forGraph)
   const extras = suite === 'unit' ? [...selectUnitExtras({ changed, deps: state.deps ?? {} })] : []
   const files = [...new Set([...fromGraph, ...extras])].filter((f) => fs.existsSync(path.join(root, f))).sort()
   const extra = extras.filter((f) => !fromGraph.includes(f)).length
@@ -59,6 +51,26 @@ function choose() {
     reason: `${changed.length} changed file(s) since ${state.base.slice(0, 12)}${extra ? ` (${extra} spec(s) read or run them)` : ''}`,
     base: state.base,
   }
+}
+
+/** Spec files whose import graph reaches `changedFiles` (`vitest list --changed`). */
+function listAffected(changedFiles) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ee-test-cache-'))
+  const listed = path.join(tmp, 'list.json')
+  const changedJson = path.join(tmp, 'changed.json')
+  fs.writeFileSync(changedJson, JSON.stringify(changedFiles))
+  const r = spawnSync(
+    vitest,
+    ['list', '--config', config, '--changed', state.base, '--experimental.vcsProvider', path.join(root, 'scripts', 'test-cache', 'vcs-provider.mjs'), '--filesOnly', `--json=${listed}`],
+    { cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, EE_TEST_CACHE_CHANGED: changedJson } },
+  )
+  if (r.status !== 0) {
+    console.error(`test-cache › ${suite}: vitest list failed (exit ${r.status}); refusing to guess which specs to skip`)
+    process.exit(r.status ?? 1)
+  }
+  const out = JSON.parse(fs.readFileSync(listed, 'utf8')).map((e) => path.relative(root, e.file))
+  fs.rmSync(tmp, { recursive: true, force: true })
+  return out
 }
 
 if (plan.files && plan.files.length === 0) {
