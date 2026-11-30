@@ -6,7 +6,6 @@
   import { page } from '$app/state'
   import { clientService } from '$lib/module-host/client-services'
   import type { EmbedPayload } from '$lib/module-host/embed'
-  import { htmlAttr as attr } from '$lib/module-host/html-attr'
   import { coreShallowRouting, createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
   import { islandNavigation } from '$lib/module-host/island-navigation'
@@ -30,7 +29,7 @@
   // layout re-rendered). Wrapped, the block is one element followed by the core's anchor.
   const initialHtml = untrack(
     () =>
-      `<div data-island="${attr(embed.id)}" data-embed="${attr(embed.embed)}">${embed.html}</div>`,
+      `<div class="contents">${embed.html}</div>`,
   )
 
   let shell: HTMLElement
@@ -91,7 +90,8 @@
   {@html embed.head}
 </svelte:head>
 
-<div bind:this={shell} class="contents">
+<!-- The embed's element in the host page (data-island / data-embed) is this one, as before the wrap. -->
+<div bind:this={shell} class="contents" data-island={embed.id} data-embed={embed.embed}>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- the module's own server render -->
   {@html initialHtml}
 </div>

@@ -115,7 +115,10 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     const a = fakeEntry('/card.js')
     const { container } = render(ModuleEmbed, { embed: card(1) })
     await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
-    const target = container.querySelector('[data-embed="hello.card"]') as HTMLElement
+    // The embed's element in the page carries its name; the module's html sits in its own root inside
+    // (so Svelte's hydration markers can't end the core's {@html} early), and that root is hydrated.
+    const element = container.querySelector('[data-embed="hello.card"]') as HTMLElement
+    const target = element.firstElementChild as HTMLElement
     expect(target.innerHTML).toContain('card 1')
     expect(a.hydrate.mock.calls[0][0]).toBe(target)
     expect(a.hydrate.mock.calls[0][1]).toEqual(
