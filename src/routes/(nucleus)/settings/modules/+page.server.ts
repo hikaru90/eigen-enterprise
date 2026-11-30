@@ -11,7 +11,6 @@ import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import { CONTRIBUTE_HUB_MODULE_ID } from '../../../../../modules/contribute/hub/manifest'
 import { DEMO_MODULE_ID } from '../../../../../modules/demo/manifest'
-import { MODULE_HUB_MODULE_ID } from '../../../../../modules/module-hub/manifest'
 import { TRACE_HUB_MODULE_ID } from '../../../../../modules/traces/hub/manifest'
 
 /**
@@ -27,6 +26,9 @@ import { TRACE_HUB_MODULE_ID } from '../../../../../modules/traces/hub/manifest'
  * a switch-off, the click is recorded as their approval (ownerRun). What the
  * kernel refuses (the core, a plugin another needs) is shown in its words.
  */
+
+/** The module hub's id (an official module loaded from its bundle: the core does not import it). */
+const MODULE_HUB_MODULE_ID = 'module-hub'
 
 const REASON = 'Only the owner or an admin can switch plugins on and off.'
 

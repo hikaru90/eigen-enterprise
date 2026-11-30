@@ -6,35 +6,53 @@ import * as s1 from '$app/paths'
 import * as s2 from '$lib/calls/devices'
 import * as s3 from '$lib/errors/agent-report'
 import * as s4 from '$lib/kernel/cloudevents'
-import * as s5 from '$lib/kernel/events'
-import * as s6 from '$lib/kernel/principals'
-import * as s7 from '$lib/navigation/resolve-app-path'
-import * as s8 from '$lib/paraglide/messages.js'
-import * as s9 from '$lib/server/auth/user-role'
-import * as s10 from '$lib/server/boot'
-import * as s11 from '$lib/server/db'
-import * as s12 from '$lib/server/db/contacts.schema'
-import * as s13 from '$lib/server/db/context'
-import * as s14 from '$lib/server/db/email.schema'
-import * as s15 from '$lib/server/db/execute-rows'
-import * as s16 from '$lib/server/db/inbox.schema'
-import * as s17 from '$lib/server/db/team.schema'
-import * as s18 from '$lib/server/errors/report'
-import * as s19 from '$lib/server/llm/company-provider'
-import * as s20 from '$lib/server/llm/errors'
-import * as s21 from '$lib/server/llm/llm-client'
-import * as s22 from '$lib/server/mail/mailbox-access'
-import * as s23 from '$lib/server/members/db-store'
-import * as s24 from '$lib/server/members/groups-db-store'
-import * as s25 from '$lib/server/memory/llm-json-content'
-import * as s26 from '$lib/server/memory/user-timezone'
-import * as s27 from '$lib/server/ontology/llm-json'
-import * as s28 from '$lib/shell/title'
-import * as s29 from '$lib/table/sort'
-import * as s30 from '$lib/utils'
-import * as s31 from '$lib/utils.js'
-import * as s32 from '$lib/voice/dictation-insert'
-import * as s33 from '$lib/voice/transcribe-voice-clip'
+import * as s5 from '$lib/kernel/errors'
+import * as s6 from '$lib/kernel/events'
+import * as s7 from '$lib/kernel/modules'
+import * as s8 from '$lib/kernel/principals'
+import * as s9 from '$lib/kernel/registry'
+import * as s10 from '$lib/module-hub/contract'
+import * as s11 from '$lib/module-hub/core-api-lock'
+import * as s12 from '$lib/navigation/resolve-app-path'
+import * as s13 from '$lib/paraglide/messages.js'
+import * as s14 from '$lib/plugins/routes'
+import * as s15 from '$lib/server/auth/user-role'
+import * as s16 from '$lib/server/boot'
+import * as s17 from '$lib/server/db'
+import * as s18 from '$lib/server/db/contacts.schema'
+import * as s19 from '$lib/server/db/context'
+import * as s20 from '$lib/server/db/contribute.schema'
+import * as s21 from '$lib/server/db/email.schema'
+import * as s22 from '$lib/server/db/execute-rows'
+import * as s23 from '$lib/server/db/inbox.schema'
+import * as s24 from '$lib/server/db/module-hub.schema'
+import * as s25 from '$lib/server/db/team.schema'
+import * as s26 from '$lib/server/env/private-env'
+import * as s27 from '$lib/server/errors/report'
+import * as s28 from '$lib/server/job-queue/constants'
+import * as s29 from '$lib/server/job-queue/enqueue'
+import * as s30 from '$lib/server/job-queue/module-jobs'
+import * as s31 from '$lib/server/llm/company-provider'
+import * as s32 from '$lib/server/llm/errors'
+import * as s33 from '$lib/server/llm/llm-client'
+import * as s34 from '$lib/server/llm/output-language'
+import * as s35 from '$lib/server/llm/user-language'
+import * as s36 from '$lib/server/mail/mailbox-access'
+import * as s37 from '$lib/server/members/db-store'
+import * as s38 from '$lib/server/members/groups-db-store'
+import * as s39 from '$lib/server/memory/llm-json-content'
+import * as s40 from '$lib/server/memory/user-timezone'
+import * as s41 from '$lib/server/module-hub/http'
+import * as s42 from '$lib/server/ontology/llm-json'
+import * as s43 from '$lib/shell/href'
+import * as s44 from '$lib/shell/module-icon'
+import * as s45 from '$lib/shell/module-tone'
+import * as s46 from '$lib/shell/title'
+import * as s47 from '$lib/table/sort'
+import * as s48 from '$lib/utils'
+import * as s49 from '$lib/utils.js'
+import * as s50 from '$lib/voice/dictation-insert'
+import * as s51 from '$lib/voice/transcribe-voice-clip'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -42,36 +60,54 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/calls/devices': s2,
   '$lib/errors/agent-report': s3,
   '$lib/kernel/cloudevents': s4,
-  '$lib/kernel/events': s5,
-  '$lib/kernel/principals': s6,
-  '$lib/navigation/resolve-app-path': s7,
-  '$lib/paraglide/messages.js': s8,
-  '$lib/server/auth/user-role': s9,
-  '$lib/server/boot': s10,
-  '$lib/server/db': s11,
-  '$lib/server/db/contacts.schema': s12,
-  '$lib/server/db/context': s13,
-  '$lib/server/db/email.schema': s14,
-  '$lib/server/db/execute-rows': s15,
-  '$lib/server/db/inbox.schema': s16,
-  '$lib/server/db/team.schema': s17,
-  '$lib/server/errors/report': s18,
-  '$lib/server/llm/company-provider': s19,
-  '$lib/server/llm/errors': s20,
-  '$lib/server/llm/llm-client': s21,
-  '$lib/server/mail/mailbox-access': s22,
-  '$lib/server/members/db-store': s23,
-  '$lib/server/members/groups-db-store': s24,
-  '$lib/server/memory/llm-json-content': s25,
-  '$lib/server/memory/user-timezone': s26,
-  '$lib/server/ontology/llm-json': s27,
-  '$lib/shell/title': s28,
-  '$lib/table/sort': s29,
-  '$lib/utils': s30,
-  '$lib/utils.js': s31,
-  '$lib/voice/dictation-insert': s32,
-  '$lib/voice/transcribe-voice-clip': s33,
+  '$lib/kernel/errors': s5,
+  '$lib/kernel/events': s6,
+  '$lib/kernel/modules': s7,
+  '$lib/kernel/principals': s8,
+  '$lib/kernel/registry': s9,
+  '$lib/module-hub/contract': s10,
+  '$lib/module-hub/core-api-lock': s11,
+  '$lib/navigation/resolve-app-path': s12,
+  '$lib/paraglide/messages.js': s13,
+  '$lib/plugins/routes': s14,
+  '$lib/server/auth/user-role': s15,
+  '$lib/server/boot': s16,
+  '$lib/server/db': s17,
+  '$lib/server/db/contacts.schema': s18,
+  '$lib/server/db/context': s19,
+  '$lib/server/db/contribute.schema': s20,
+  '$lib/server/db/email.schema': s21,
+  '$lib/server/db/execute-rows': s22,
+  '$lib/server/db/inbox.schema': s23,
+  '$lib/server/db/module-hub.schema': s24,
+  '$lib/server/db/team.schema': s25,
+  '$lib/server/env/private-env': s26,
+  '$lib/server/errors/report': s27,
+  '$lib/server/job-queue/constants': s28,
+  '$lib/server/job-queue/enqueue': s29,
+  '$lib/server/job-queue/module-jobs': s30,
+  '$lib/server/llm/company-provider': s31,
+  '$lib/server/llm/errors': s32,
+  '$lib/server/llm/llm-client': s33,
+  '$lib/server/llm/output-language': s34,
+  '$lib/server/llm/user-language': s35,
+  '$lib/server/mail/mailbox-access': s36,
+  '$lib/server/members/db-store': s37,
+  '$lib/server/members/groups-db-store': s38,
+  '$lib/server/memory/llm-json-content': s39,
+  '$lib/server/memory/user-timezone': s40,
+  '$lib/server/module-hub/http': s41,
+  '$lib/server/ontology/llm-json': s42,
+  '$lib/shell/href': s43,
+  '$lib/shell/module-icon': s44,
+  '$lib/shell/module-tone': s45,
+  '$lib/shell/title': s46,
+  '$lib/table/sort': s47,
+  '$lib/utils': s48,
+  '$lib/utils.js': s49,
+  '$lib/voice/dictation-insert': s50,
+  '$lib/voice/transcribe-voice-clip': s51,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '4434d4ac85ea542047a635ed45c5886a0d1c0b8c83535090b42b16cae3d8e35a'
+  'c3b0c14b20b2e050a4424e78450ec4ccf13ba86e4232f8284f34285a85578118'

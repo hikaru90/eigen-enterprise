@@ -197,7 +197,12 @@ describe('runCli: happy paths through the full registry pipeline', () => {
       expect.arrayContaining(['contacts.list', 'contacts.create', 'contacts.log_contact']),
     )
     expect(kernel.registry.isDynamicallyGated('contacts.create')).toBe(true)
-    expect(data.modules.filter((m: { id: string }) => m.id !== 'contacts')).toEqual([
+    // The module hub too: registered (off until the owner switches it on), its tools reachable.
+    const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
+    expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
+    expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
+    const official = ['contacts', 'module-hub']
+    expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },
       { ...listed('fixture', 'Fixture', ['fixture.owner_only'], true), core: false },

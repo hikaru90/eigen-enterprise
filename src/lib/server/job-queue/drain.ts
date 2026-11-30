@@ -201,8 +201,9 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       return
     }
     case MODULE_HUB_SUMMARY_JOB: {
-      const { processModuleHubSummaryJob } = await import('../../../../modules/module-hub/live')
-      await processModuleHubSummaryJob(job)
+      // The module hub is loaded from its bundle; its start() provides this handler.
+      const { runModuleJob } = await import('./module-jobs')
+      await runModuleJob(job)
       return
     }
     default:

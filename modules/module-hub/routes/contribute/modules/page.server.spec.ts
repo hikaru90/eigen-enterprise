@@ -13,9 +13,9 @@ vi.mock('$lib/server/auth/user-role', () => ({
 }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
 
-import { publishModule } from '../../../../../modules/module-hub/service'
-import { bundleOf, moduleHubFixture, publishBody } from '../../../../../modules/module-hub/test-fixtures'
-import { createModuleHubTools } from '../../../../../modules/module-hub/tools'
+import { publishModule } from '../../../service'
+import { bundleOf, moduleHubFixture, publishBody } from '../../../test-fixtures'
+import { createModuleHubTools } from '../../../tools'
 import { actions, load } from './+page.server'
 
 async function wired(active = true) {

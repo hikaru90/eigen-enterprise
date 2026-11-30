@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
+  import type { PageProps } from '$lib/module-kit/types'
   import { docTitle } from '$lib/shell/title'
 
   /**

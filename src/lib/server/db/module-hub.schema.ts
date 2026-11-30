@@ -1,8 +1,20 @@
 import type { ModuleManifestV1 } from '../../../../contracts/module-manifest'
 import type { ModuleReceiptV1 } from '../../../../contracts/module-receipt'
 import type { ModuleRunState } from '../../../../contracts/module-workload'
-import type { HubFileDto, ModuleSummaryDto } from '../../../../modules/module-hub/types'
 import { index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
+
+/** What the LLM wrote about one published version: new text, no decision. */
+export type ModuleSummaryDto = {
+  /** What the module does, for a person. */
+  does: string
+  /** What it reads and changes in the company (the core tools and events it uses). */
+  touches: string
+  /** What leaves the company through it (mail, messages, anything external). */
+  sendsOut: string
+}
+
+/** One file of a published bundle. */
+export type HubFileDto = { path: string; size: number; mode: number }
 
 /**
  * The module hub (migration 0180, plan/phase-upgrades-u2.md §7): every module

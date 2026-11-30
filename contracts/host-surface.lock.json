@@ -16,7 +16,16 @@
     ],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
     "$lib/kernel/cloudevents": ["KERNEL_EVENT_SOURCE", "eventType", "moduleSource", "toCloudEvent"],
+    "$lib/kernel/errors": ["KernelError", "isKernelErrorCode"],
     "$lib/kernel/events": ["InMemoryEventSink", "emitKernelEvent", "nextEventId"],
+    "$lib/kernel/modules": [
+      "InMemoryActivationStore",
+      "ModuleRegistry",
+      "manifestNamespaces",
+      "moduleInactiveError",
+      "moduleSwitchedOff",
+      "toolNamespace"
+    ],
     "$lib/kernel/principals": [
       "BRAIN_VIA",
       "MODULE_VIA",
@@ -36,6 +45,21 @@
       "provenanceOf",
       "requirePerson"
     ],
+    "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
+    "$lib/module-hub/contract": [
+      "MAX_PUBLISH_BODY_BYTES",
+      "MODULE_HUB_CHECKS",
+      "MODULE_HUB_PATHS",
+      "bundleShaSchema",
+      "hubModulePublishV1",
+      "hubModuleRunV1",
+      "hubProblemSchema",
+      "hubPublishAnswer",
+      "hubRefusalAnswer",
+      "hubRunAnswer",
+      "hubRunView"
+    ],
+    "$lib/module-hub/core-api-lock": ["CORE_API_LOCK"],
     "$lib/navigation/resolve-app-path": ["resolveAppPath"],
     "$lib/paraglide/messages.js": [
       "calendar_call_add",
@@ -1469,6 +1493,14 @@
       "wish_votes_one",
       "wish_votes_other"
     ],
+    "$lib/plugins/routes": [
+      "CORE_ROUTES",
+      "PLUGIN_ROUTES",
+      "allRoutePrefixes",
+      "moduleHref",
+      "pluginOffMessage",
+      "routeOwner"
+    ],
     "$lib/server/auth/user-role": [
       "MEMBER_ROLES",
       "getUserKind",
@@ -1503,6 +1535,16 @@
       "contacts"
     ],
     "$lib/server/db/context": ["appDbAsyncLocal", "appReservedSqlAsyncLocal", "getDb"],
+    "$lib/server/db/contribute.schema": [
+      "contributeOutbox",
+      "contributeShareSettings",
+      "contributionVotes",
+      "contributions",
+      "hubContributions",
+      "hubInstalls",
+      "hubRequestCounts",
+      "hubSeenSignatures"
+    ],
     "$lib/server/db/email.schema": [
       "MAIL_SOURCES",
       "SUPPRESSION_REASONS",
@@ -1528,8 +1570,31 @@
       "mailboxAddresses",
       "mailboxes"
     ],
+    "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/team.schema": ["accessGrant", "memberGroup", "memberGroupMember"],
+    "$lib/server/env/private-env": ["env"],
     "$lib/server/errors/report": ["GENERIC_SENTENCE", "errorReport", "refusalReport"],
+    "$lib/server/job-queue/constants": [
+      "CALENDAR_MAIL_PROPOSAL_JOB",
+      "COMPANY_EXPORT_JOB",
+      "DEFAULT_OVERNIGHT_HOUR",
+      "DEFAULT_OVERNIGHT_MINUTE",
+      "DEFAULT_OVERNIGHT_TIMEZONE",
+      "JOB_QUEUE_BATCH_LIMIT",
+      "JOB_QUEUE_TICK_MS",
+      "MODULE_HUB_SUMMARY_JOB",
+      "ONBOARDING_GROUNDING_PUSH_JOB",
+      "OVERNIGHT_CONSOLIDATION_JOB",
+      "OVERNIGHT_CONSOLIDATION_TASK",
+      "WEBHOOK_DELIVERY_JOB"
+    ],
+    "$lib/server/job-queue/enqueue": [
+      "enqueueUserJob",
+      "hasActiveJobForUser",
+      "listAllUserIds",
+      "listProductionUserIds"
+    ],
+    "$lib/server/job-queue/module-jobs": ["provideModuleJobHandler", "runModuleJob"],
     "$lib/server/llm/company-provider": ["companyOwnerId", "onCompanyProvider"],
     "$lib/server/llm/errors": [
       "LLM_CUT_SHORT_MESSAGE",
@@ -1560,6 +1625,13 @@
       "resolveRoutingRuleById",
       "sttCredentialSource"
     ],
+    "$lib/server/llm/output-language": [
+      "OutputScriptError",
+      "assertOutputScript",
+      "languageName",
+      "outputLanguageInstruction"
+    ],
+    "$lib/server/llm/user-language": ["userOutputLanguage"],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members/db-store": ["dbMemberStore"],
     "$lib/server/members/groups-db-store": ["dbGroupStore"],
@@ -1568,7 +1640,11 @@
       "getUserEventNotificationPrefs",
       "getUserPreferredTimezone"
     ],
+    "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
+    "$lib/shell/href": ["appHref"],
+    "$lib/shell/module-icon": ["iconFor"],
+    "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
     "$lib/utils": ["cn"],
