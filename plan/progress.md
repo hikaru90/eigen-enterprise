@@ -2,6 +2,33 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 — Module releases: 12 official modules out of the core build (waves 1–2)
+
+- **Out of the core build, each loaded from its own bundle with its own release train:** contacts, demo, module-hub, recap, repos, calendar, traces, contribute, domains, brand, website (+ the hello fixture in e2e).
+- **Second modules split out, still statically wired:**
+  - `modules/trace-hub/` (from traces) and `modules/contribute-hub/` (from contribute).
+  - Their shared wire formats are in the core: `src/lib/traces/`, `src/lib/contribute/`.
+- **Ports added (§11):** `drive.source-writer`, `drive.side-files`, `repos.connected`, `chat-gateway.owner-messenger`, `calendar.mail-scan`, `calendar.reminders`, `calls.scheduler`, `email.personal-mail`, `email.mail-domains`, `contribute.install-identity`, `contribute-hub.board`.
+- **Embeds added:**
+  - Calendar's proposal card in the inbox: `calendar.mail-proposal`.
+  - Traces' Settings card and dashboard notice: `traces.signals-settings`, `traces.signals-notice`.
+  - Contribute's wish button, board and sharing card: `contribute.wish-button`, `contribute.board`, `contribute.share-settings`.
+- **Core-owned pieces the moves created:**
+  - The whole-app brand re-skin reads the active visual set from a core query (`$lib/server/brand-theme/active-visual-set.ts`); the theme helpers are in `$lib/brand-theme`. A switched-off Brand never takes the look down.
+  - `src/lib/server/job-queue/{module-jobs,module-ticks}.ts`: background jobs and ticks a module registers in `start()`.
+- **Visible or behaviour changes (none are removals):**
+  - Recap is now registered (off), so it appears in Settings → Plugins and can be switched on. Before, it could only be registered once already active.
+  - With Calendar off, accept/dismiss on the inbox card gets a 404 instead of a 403.
+  - Internal boot API removed: `AppBoot.recap`, `status().recapBooted`, `options.recap`.
+  - Website: the never-reached website-activity branch of `/m/[moduleId]` is gone (`/m/website` always had its own page, which still shows the activity).
+- **Host fixes found by e2e:**
+  - The island host API's `submit` no longer refreshes before the shim resets the form (the GitHub repos checkbox).
+  - A destroyed island never re-hydrates (the traces notice).
+  - Embeds resync after any host refresh, not only their own (in progress).
+  - One module may show several islands at once, by building each entry self-contained (in progress; until it lands, `/contribute`'s board and the top-bar wish button can't both hydrate).
+- **The full release gate on `b13d6396`:** 73 passed, 6 failed. Two were real (repos and traces, fixed). Four calls tests failed with "fetch failed" under load and pass alone (6/6). The traces co-worker rhythm step is intermittent and predates this.
+- **Next:** wave 3 (calls, messages, drive, email, coworkers), then a release.
+
 ## 2026-11-30 — Module releases step 3 (Contacts, release pipeline) + first moves + ports/embeds
 
 - **Step 3 D, release pipeline (`f2b33a4d`, pushed `2f0c91c8`):**

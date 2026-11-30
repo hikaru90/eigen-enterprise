@@ -5,7 +5,6 @@
   import OverviewModule from '$lib/components/overview-module.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
-  import WebsiteActivityPanel from '$lib/components/website-activity-panel.svelte'
   import { moduleSettingsSlot } from '$lib/shell/module-settings'
 
   /** The overview of a module with no page of its own at /m/<id> (+page.svelte). */
@@ -52,13 +51,6 @@
         <OverviewModule module={data.module} />
       {/if}
     </section>
-
-    {#if slot?.panel === 'website-activity' && (data.activity || data.activityError)}
-      <section class="mt-10" aria-labelledby="activity-heading">
-        <span id="activity-heading" class="sr-only">Recent activity</span>
-        <WebsiteActivityPanel activity={data.activity} error={data.activityError} />
-      </section>
-    {/if}
 
     <section class="mt-10" aria-labelledby="settings-heading">
       <h2 id="settings-heading" class="mb-2 text-[13px] font-medium">Settings</h2>

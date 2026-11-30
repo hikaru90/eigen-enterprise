@@ -17,3 +17,9 @@ export const APP_TOOL_NAMES = [
   'website.app_mail_enable',
   'website.app_mail_disable',
 ] as const
+
+/**
+ * Deploying an app and setting its env change the server: the agent may do it only through the
+ * approval gate (owner decision 3, plan/phase-platform.md; D11). The website manifest's approvalGated.
+ */
+export const APP_AGENT_GATED_TOOLS = ['website.app_deploy', 'website.app_env_set'] as const

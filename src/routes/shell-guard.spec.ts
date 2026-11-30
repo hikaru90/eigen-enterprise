@@ -17,11 +17,20 @@ const OUTSIDE_SHELL_ALLOWLIST = new Set([
   'invite', // signed out: accept an invite
   'join/[token]', // public: a guest's personal call link (no account, no install — proposal 844bab56)
   'welcome/profile', // signed in, full screen before the shell: the required profile step (P-5 profile gate)
-  's', // public company website index (while /s exists)
-  's/[slug]', // public company website page
+  // public company website (/s index and /s/<slug> pages): Website, an official module, served by the page host
+  's/[...path]',
   'mail/subscribe/[listId]', // public: sign up to a company mailing list (P-6)
   'mail/confirm/[token]', // public: double opt-in confirmation link from an email
   'mail/unsubscribe/[token]', // public: unsubscribe link from an email
+])
+
+/**
+ * Official module pages served by a forwarder OUTSIDE the shell (on the allowlist above): public pages
+ * that title themselves (the company's own site), not "<Page> · <Section> · eigenEnterprise".
+ */
+const MODULE_PAGES_OUTSIDE_SHELL = new Set([
+  'modules/website/routes/s', // the public website index (forwarder s/[...path])
+  'modules/website/routes/s/[slug]', // a public website page (forwarder s/[...path])
 ])
 
 const routesDir = path.dirname(fileURLToPath(import.meta.url))
@@ -74,7 +83,9 @@ describe('shell guard (phase-cohesion rule 7)', () => {
       if (!existsSync(moduleRoutes)) continue
       for (const r of pageRoutes(moduleRoutes)) {
         const src = readFileSync(path.join(moduleRoutes, r, '+page.svelte'), 'utf8')
-        if (!/<title>\{docTitle\(/.test(src)) untitled.push(`modules/${id}/routes/${r}`)
+        const where = `modules/${id}/routes/${r}`
+        if (MODULE_PAGES_OUTSIDE_SHELL.has(where)) continue
+        if (!/<title>\{docTitle\(/.test(src)) untitled.push(where)
       }
     }
     expect(untitled).toEqual([])

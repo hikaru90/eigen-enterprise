@@ -22,7 +22,7 @@ export const GENERIC_SENTENCE =
 const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
   invalid_input: [
     'The kernel registry refused the input before the tool ran; `details.issues` names each rejected field (path + reason).',
-    'Compare the input with the tool schema (`ee tool help <tool>`). If the person typed it, the form should say which field to change (add a FIELD_HINTS sentence in src/lib/server/website/owner-run.ts or the surface helper). If the page built it, fix the page action that maps the form to the input.',
+    'Compare the input with the tool schema (`ee tool help <tool>`). If the person typed it, the form should say which field to change (add a FIELD_HINTS sentence in modules/website/apps/app-errors.ts or the surface helper). If the page built it, fix the page action that maps the form to the input.',
   ],
   invalid_output: [
     "The tool ran but its output failed its own output schema: a bug in the tool's module. Find the tool's implementation and fix the output or the schema.",
