@@ -19,7 +19,8 @@ function files(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const abs = path.join(dir, name)
     if (statSync(abs).isDirectory()) out.push(...files(abs))
-    else if (/\.(ts|js|mjs|svelte)$/.test(name) && !/\.(spec|e2e|test)\.|\.svelte\.spec\./.test(name)) out.push(abs)
+    // Specs, e2e and the test-only fixture files they share (test-fixtures.ts) may compose moved modules from source.
+    else if (/\.(ts|js|mjs|svelte)$/.test(name) && !/\.(spec|e2e|test)\.|\.svelte\.spec\./.test(name) && name !== 'test-fixtures.ts') out.push(abs)
   }
   return out
 }
