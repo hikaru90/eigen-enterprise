@@ -70,14 +70,21 @@ export type OfficialModuleRecord = {
   installedBy: string | null
 }
 
-type Row = { id: string; version: string; previous_version: string | null; installed_at: Date; installed_by: string | null }
-const toRecord = (r: Row): OfficialModuleRecord => ({
-  id: r.id,
-  version: r.version,
-  previousVersion: r.previous_version,
-  installedAt: r.installed_at,
-  installedBy: r.installed_by,
-})
+// installed_at is a Date on a plain pool, but text on the app's pool: drizzle's postgres-js driver
+// turns the timestamp parsers off on the client it wraps (appSql is shared with it).
+type Row = { id: string; version: string; previous_version: string | null; installed_at: Date | string; installed_by: string | null }
+const toRecord = (r: Row): OfficialModuleRecord => {
+  const installedAt = new Date(r.installed_at)
+  if (Number.isNaN(installedAt.getTime()))
+    throw new Error(`kernel_official_modules row ${r.id}: installed_at ${JSON.stringify(r.installed_at)} is not a time`)
+  return {
+    id: r.id,
+    version: r.version,
+    previousVersion: r.previous_version,
+    installedAt,
+    installedBy: r.installed_by,
+  }
+}
 
 export function officialModuleStore(sql: postgres.Sql) {
   return {

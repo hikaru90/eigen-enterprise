@@ -410,7 +410,7 @@ async function main() {
   const outAt = args.indexOf('--out')
   const distRoot = outAt >= 0 ? path.resolve(args[outAt + 1] ?? '') : undefined
   if (outAt >= 0 && !args[outAt + 1]) throw new Error('--out needs a directory')
-  const rest = args.filter((_, i) => i !== outAt && i !== outAt + 1)
+  const rest = outAt >= 0 ? args.filter((_, i) => i !== outAt && i !== outAt + 1) : args
   const dirs = rest.includes('--all')
     ? moduleDirs({ withFixtures: false })
     : rest.map(resolveModuleDir)

@@ -25,6 +25,12 @@ export E2E_DB_PREFIX="ee_e2e_$(printf '%s' "$EE_GATE_RUN" | tr -c 'a-zA-Z0-9' '_
 drop_dbs() { node scripts/e2e-databases.mjs drop "$E2E_DB_PREFIX" "$E2E_WORKERS" || echo "[e2e] could not drop the ${E2E_DB_PREFIX}_* databases" >&2; }
 trap drop_dbs EXIT
 step db:migrate -- node scripts/e2e-databases.mjs create "$E2E_DB_PREFIX" "$E2E_WORKERS"
+# Official modules (plan/phase-module-releases.md §9): the host surface must be current, every
+# module under modules/ is built, and the hello fixture is built twice: 0.1.0 (DISTRIBUTION) and a
+# 0.2.0 variant ("module v2" heading) that official-modules.e2e.ts installs and rolls back live.
+step modules:surface -- node scripts/module-build/surface.mjs --check
+step modules:build -- node scripts/module-build/build.mjs --all
+step modules:hello -- scripts/e2e-hello-module.sh
 step playwright-install -- npx playwright install
 PLAYWRIGHT_JSON_OUTPUT_NAME="$reports/playwright.json" \
   step playwright-test -- npx playwright test --reporter=list,json "$@"

@@ -1,0 +1,226 @@
+import type { Page } from '@playwright/test'
+import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
+import { expect, test } from './e2e-test'
+import { gotoHydrated, registerUser } from './test-helpers'
+
+/**
+ * Step 2 of plan/phase-module-releases.md §9, in the running app: the hello fixture bundle
+ * (built by scripts/e2e-hello-module.sh into modules-dist/: 0.1.0 named by DISTRIBUTION.json,
+ * 0.2.0 with a "module v2" heading) is loaded at boot; its page renders on the server and
+ * hydrates, its form action, endpoint and tool work, and 0.2.0 is installed and rolled back
+ * through the kernel tools while the same dev server keeps running.
+ */
+
+type ToolResult = { ok: true; value: unknown } | { ok: false; text: string }
+
+async function callTool(
+  page: Page,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<ToolResult> {
+  const res = await page.request.post('/api/mcp', {
+    headers: { accept: 'application/json, text/event-stream' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } },
+  })
+  expect(res.ok(), await res.text()).toBeTruthy()
+  const body = (await res.json()) as {
+    result?: { isError?: boolean; content?: Array<{ text: string }> }
+    error?: { message: string }
+  }
+  if (body.error) return { ok: false, text: body.error.message }
+  const text = body.result?.content?.[0]?.text ?? ''
+  if (body.result?.isError) return { ok: false, text }
+  return { ok: true, value: JSON.parse(text) }
+}
+
+async function tool(
+  page: Page,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<unknown> {
+  const r = await callTool(page, name, args)
+  if (!r.ok) throw new Error(`${name} failed: ${r.text}`)
+  return r.value
+}
+
+const awaitsApproval = (r: ToolResult): boolean =>
+  !r.ok && /requires approval|awaiting approval/.test(r.text)
+
+/** An approvalAlways tool: the call waits, the signed-in owner approves its card, the call runs. */
+async function toolWithApproval(
+  page: Page,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const first = await callTool(page, name, args)
+  expect(awaitsApproval(first), `${name} should wait for approval: ${JSON.stringify(first)}`).toBe(
+    true,
+  )
+  await approvePending(page, name)
+  return tool(page, name, args)
+}
+
+/** A mutate tool: the company's approval mode decides whether it waits; if it does, approve it. */
+async function toolApprovedIfAsked(
+  page: Page,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const first = await callTool(page, name, args)
+  if (first.ok) return first.value
+  if (!awaitsApproval(first)) throw new Error(`${name} failed: ${first.text}`)
+  await approvePending(page, name)
+  return tool(page, name, args)
+}
+
+/** Approves, as the signed-in owner, the pending approval request of `name` (the approval card's POST). */
+async function approvePending(page: Page, name: string): Promise<void> {
+  const pending = (await tool(page, 'kernel.approvals_list', { status: 'pending' })) as Array<{
+    id: string
+    toolName: string
+  }>
+  const request = pending.find((r) => r.toolName === name)
+  expect(request, `a pending approval for ${name}`).toBeTruthy()
+  const decided = await page.request.post(`/api/approvals/${request!.id}`, {
+    data: { decision: 'approved' },
+  })
+  expect(decided.ok(), await decided.text()).toBeTruthy()
+}
+
+type Status = {
+  modules: {
+    id: string
+    loaded: { version: string } | null
+    available: string[]
+    distribution: string | null
+  }[]
+}
+
+async function helloStatus(page: Page) {
+  const s = (await tool(page, 'kernel.module_release_status')) as Status
+  const hello = s.modules.find((m) => m.id === 'hello')
+  expect(hello, JSON.stringify(s)).toBeTruthy()
+  return hello!
+}
+
+/** The island client entries the page imported (the dynamic import of IslandHost). */
+const islandScripts = (page: Page) =>
+  page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .map((e) => new URL(e.name).pathname)
+      .filter((p) => p.startsWith('/_modules/')),
+  )
+
+test.describe('Official modules: hello bundle in the running app', () => {
+  test.describe.configure({ mode: 'serial', timeout: 180_000 })
+
+  test('page, action, endpoint, tool, version swap and rollback with no restart', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    const { email } = await registerUser(context, page)
+    const owner: CompanyOwnerSwap = await becomeCompanyOwner(email)
+    try {
+      await test.step('server HTML: layout + page rendered before any JS', async () => {
+        const res = await page.request.get('/m/hello')
+        expect(res.status()).toBe(200)
+        const html = await res.text()
+        expect(html).toContain('data-island="hello')
+        expect(html).toContain('Hello module</h1>')
+        expect(html).toContain('Hello from the hello module.')
+        expect(html).toContain('database ok')
+        expect(html).toContain('Clicked 0')
+      })
+
+      await test.step('the island hydrates: its counter reacts', async () => {
+        await gotoHydrated(page, '/m/hello')
+        await expect(page.getByRole('heading', { name: 'Hello module' })).toBeVisible()
+        const counter = page.getByRole('button', { name: /^Clicked \d+$/ })
+        await expect(counter).toHaveText('Clicked 0')
+        await expect(async () => {
+          await counter.click()
+          await expect(counter).not.toHaveText('Clicked 0', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+        expect(
+          (await islandScripts(page)).some((p) => p.startsWith('/_modules/hello/0.1.0/')),
+        ).toBe(true)
+      })
+
+      await test.step('use:enhance greet: result and fail() message with no full reload', async () => {
+        await page.evaluate(
+          () => ((window as unknown as { __noReload: boolean }).__noReload = true),
+        )
+        await page.getByRole('textbox', { name: 'Name' }).fill('Ada')
+        await page.getByRole('button', { name: 'Greet' }).click()
+        await expect(page.getByText('Hello, Ada!')).toBeVisible()
+        await page.getByRole('textbox', { name: 'Name' }).fill('')
+        await page.getByRole('button', { name: 'Greet' }).click()
+        await expect(page.getByText('Name is required')).toBeVisible()
+        expect(
+          await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),
+        ).toBe(true)
+      })
+
+      await test.step('param page and endpoint', async () => {
+        await gotoHydrated(page, '/m/hello/Grace')
+        await expect(page.getByText('Hello, Grace!')).toBeVisible()
+        const ping = await page.request.get('/api/m/hello/ping')
+        expect(ping.status()).toBe(200)
+        expect(await ping.json()).toEqual({ pong: true })
+      })
+
+      await test.step('the tool hello.greet through the registry, once hello is switched on', async () => {
+        await toolApprovedIfAsked(page, 'kernel.module_activate', { module_id: 'hello' })
+        expect(await tool(page, 'hello.greet', { name: 'Linus' })).toEqual({
+          greeting: 'Hello, Linus!',
+        })
+      })
+
+      await test.step('status: 0.1.0 loaded, 0.2.0 available', async () => {
+        const hello = await helloStatus(page)
+        expect(hello.loaded?.version).toBe('0.1.0')
+        expect(hello.distribution).toBe('0.1.0')
+        expect(hello.available).toEqual(expect.arrayContaining(['0.1.0', '0.2.0']))
+      })
+
+      await test.step('install 0.2.0 (approved): the v2 page is served live', async () => {
+        await toolWithApproval(page, 'kernel.module_release_install', {
+          id: 'hello',
+          version: '0.2.0',
+        })
+        expect((await helloStatus(page)).loaded?.version).toBe('0.2.0')
+        const html = await (await page.request.get('/m/hello')).text()
+        expect(html).toContain('Hello module v2</h1>')
+        await gotoHydrated(page, '/m/hello')
+        await expect(page.getByRole('heading', { name: 'Hello module v2' })).toBeVisible()
+        const counter = page.getByRole('button', { name: /^Clicked \d+$/ })
+        await expect(async () => {
+          await counter.click()
+          await expect(counter).not.toHaveText('Clicked 0', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+        const scripts = await islandScripts(page)
+        expect(
+          scripts.some((p) => p.startsWith('/_modules/hello/0.2.0/')),
+          scripts.join('\n'),
+        ).toBe(true)
+        expect(
+          scripts.some((p) => p.startsWith('/_modules/hello/0.1.0/')),
+          scripts.join('\n'),
+        ).toBe(false)
+      })
+
+      await test.step('rollback (approved): 0.1.0 is back', async () => {
+        await toolWithApproval(page, 'kernel.module_release_rollback', { id: 'hello' })
+        expect((await helloStatus(page)).loaded?.version).toBe('0.1.0')
+        const html = await (await page.request.get('/m/hello')).text()
+        expect(html).toContain('Hello module</h1>')
+        expect(html).not.toContain('module v2')
+      })
+    } finally {
+      await owner.restore()
+      await context.close()
+    }
+  })
+})

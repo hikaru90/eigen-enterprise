@@ -1,6 +1,11 @@
-import { ownerModuleBlurb } from '$lib/shell/module-copy'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
+import {
+  clearLoadedModules,
+  markOfficialModulesReady,
+  setLoadedModule,
+} from '$lib/module-host/mount-table'
+import { ownerModuleBlurb } from '$lib/shell/module-copy'
 import { AppUserError } from '../../../../../modules/website/apps/contract'
 
 const { kernelHolder, isUserAdminMock } = vi.hoisted(() => ({
@@ -31,6 +36,9 @@ vi.mock('$lib/server/db', () => ({
 }))
 
 import { load } from './+page.server'
+
+// Boot has loaded the official modules (none, unless a test mounts one).
+beforeAll(() => markOfficialModulesReady())
 
 async function kernel(active: string[]) {
   const activations = new InMemoryActivationStore()
@@ -251,5 +259,52 @@ describe('/m/[moduleId]: the Website module page also carries recent activity (W
     const data = (await load(event('website'))) as { activity: unknown }
     expect(data.activity).toBeNull()
     expect(k.registry.execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('/m/[moduleId]: an official module that mounts a page at /m/<id> serves it there', () => {
+  afterEach(() => clearLoadedModules())
+
+  it('hands the URL to the page host (the island), not the overview', async () => {
+    setLoadedModule({
+      id: 'email',
+      version: '1.0.0',
+      dir: '/x',
+      json: {
+        format: 'eigen.official-module/1',
+        id: 'email',
+        version: '1.0.0',
+        coreApi: '^1.0.0',
+        hostSurface: 'a'.repeat(64),
+        commit: 'b'.repeat(40),
+        mounts: [{ prefix: '/m/email', kind: 'page' }],
+        css: [],
+        migrations: [],
+      },
+      definition: {
+        manifest: {},
+        tools: () => [],
+        routes: [
+          {
+            pattern: '/m/email',
+            layoutLoads: [],
+            page: { render: () => ({ html: '<p>mail</p>', head: '' }), client: 'm-email.js' },
+          },
+        ],
+      },
+    } as never)
+    kernelHolder.kernel = await kernel(['email'])
+    const data = (await load({
+      ...event('email'),
+      url: new URL('https://os.test/m/email'),
+      parent: async () => ({}),
+    } as unknown as Parameters<typeof load>[0])) as { island: { id: string; html: string } | null }
+    expect(data.island).toMatchObject({ id: 'email', html: '<p>mail</p>' })
+
+    // A module with no page of its own at /m/<id> keeps the overview, with no island.
+    clearLoadedModules()
+    const overview = (await load(event('email'))) as { island: unknown; module: { id: string } }
+    expect(overview.island).toBeNull()
+    expect(overview.module.id).toBe('email')
   })
 })
