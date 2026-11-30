@@ -75,8 +75,10 @@ export const load = (async ({ locals, url }) => {
     run<AiUsageOverview>(user, 'settings.ai_usage_overview', periodRange(usagePeriod, new Date())),
   ])
   const coworkers = list.coworkers.filter((c) => c.removedAt === null)
-  const rhythms: Record<string, CoworkerRhythms> = {}
-  for (const c of coworkers) rhythms[c.id] = await run<CoworkerRhythms>(user, 'coworkers.rhythm_list', { user_id: c.id })
+  // Each co-worker's rhythms at once: one after another, the page waited for every co-worker in turn.
+  const rhythms: Record<string, CoworkerRhythms> = Object.fromEntries(
+    await Promise.all(coworkers.map(async (c) => [c.id, await run<CoworkerRhythms>(user, 'coworkers.rhythm_list', { user_id: c.id })] as const)),
+  )
   return {
     coworkers,
     rhythms,

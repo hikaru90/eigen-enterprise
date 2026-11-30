@@ -69,4 +69,20 @@ describe('messages.chat', () => {
     expect((await chat.listMessages('carl', dm.id)).messages.map((x) => x.body)).toEqual(['hi @carl'])
     expect((await chat.unreadSeed('carl')).byConversation[dm.id]).toBe(1)
   })
+
+  it('usableAmong answers canUse for many conversations at once (channels in one access check)', async () => {
+    const m = messagesFixture()
+    const chat = messagesChat(async () => m.deps)
+    const dm = await openDm(m.deps, 'bea', ['carl'])
+    const open = await createChannel(m.deps, 'owner', { name: 'general' })
+    const leads = await createChannel(m.deps, 'owner', { name: 'leads', private: true, userIds: ['carl'] })
+    const all = await Promise.all([dm.id, open.id, leads.id].map(async (id) => (await chat.getConversation(id))!))
+    for (const user of ['owner', 'bea', 'carl'])
+      for (const level of ['view', 'edit'] as const) {
+        const one = new Set<string>()
+        for (const c of all) if (await chat.canUse(user, c, level)) one.add(c.id)
+        expect(await chat.usableAmong(user, all, level), `${user} ${level}`).toEqual(one)
+      }
+    expect(await chat.usableAmong('bea', [], 'view')).toEqual(new Set())
+  })
 })

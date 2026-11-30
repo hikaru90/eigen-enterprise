@@ -100,7 +100,10 @@ export function dbCoworkerRunStore(db: () => Promise<AppDatabase>): CoworkerRunS
           and(
             eq(coworkerRun.id, id),
             eq(coworkerRun.status, 'running'),
-            lt(sql`coalesce(${coworkerRun.heartbeatAt}, ${coworkerRun.startedAt}, ${coworkerRun.triggeredAt})`, staleBefore),
+            // The cutoff as text cast in SQL: compared with an expression (no column to map it), a
+            // Date went to the driver raw, which Drizzle's client cannot write (it threw mid-bind and
+            // left the pooled connection half-written: later queries on it hung, then the process died).
+            lt(sql`coalesce(${coworkerRun.heartbeatAt}, ${coworkerRun.startedAt}, ${coworkerRun.triggeredAt})`, sql`${staleBefore.toISOString()}::timestamptz`),
           ),
         )
         .returning()
