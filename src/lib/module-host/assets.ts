@@ -1,0 +1,58 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { error, type RequestEvent } from '@sveltejs/kit'
+import { OFFICIAL_MODULE_CLIENT_DIR } from '../../../contracts/official-module'
+import { getLoadedModule } from './mount-table'
+
+/**
+ * `/_modules/<id>/<version>/client/<file>` (plan/phase-module-releases.md §9): a loaded module's
+ * client files, immutable per version. Only the loaded version is served; anything else, any path
+ * outside client/, and any file that isn't there is a 404.
+ */
+const TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+}
+
+export async function GET(event: RequestEvent): Promise<Response> {
+  const rest = event.params.path ?? ''
+  const [id, version, ...file] = rest.split('/')
+  const loaded = id ? getLoadedModule(id) : undefined
+  if (!loaded || loaded.version !== version || file[0] !== OFFICIAL_MODULE_CLIENT_DIR || file.length < 2)
+    throw error(404, 'Not Found')
+  const clientDir = path.resolve(loaded.dir, OFFICIAL_MODULE_CLIENT_DIR)
+  const full = path.resolve(loaded.dir, ...file)
+  if (!full.startsWith(clientDir + path.sep)) throw error(404, 'Not Found')
+  const type = TYPES[path.extname(full).toLowerCase()]
+  if (!type) throw error(404, 'Not Found')
+  let body: Buffer
+  try {
+    body = await readFile(full)
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'EISDIR' || code === 'ENOTDIR') throw error(404, 'Not Found')
+    throw err
+  }
+  return new Response(new Uint8Array(body), {
+    headers: {
+      'content-type': type,
+      'content-length': String(body.byteLength),
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  })
+}
