@@ -120,9 +120,9 @@ import * as s115 from '$lib/server/website/owner-run'
 import * as s116 from '$lib/shell/area-nav'
 import * as s117 from '$lib/shell/href'
 import * as s118 from '$lib/shell/module-copy'
-import * as s119 from '$lib/shell/module-icon'
-import * as s120 from '$lib/shell/module-tone'
-import * as s121 from '$lib/shell/title'
+import * as s119 from '$lib/shell/module-tone'
+import * as s120 from '$lib/shell/title'
+import * as s121 from '$lib/svelte/change-feed'
 import * as s122 from '$lib/table/sort'
 import * as s123 from '$lib/traces/enums'
 import * as s124 from '$lib/traces/payload'
@@ -251,9 +251,9 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/shell/area-nav': s116,
   '$lib/shell/href': s117,
   '$lib/shell/module-copy': s118,
-  '$lib/shell/module-icon': s119,
-  '$lib/shell/module-tone': s120,
-  '$lib/shell/title': s121,
+  '$lib/shell/module-tone': s119,
+  '$lib/shell/title': s120,
+  '$lib/svelte/change-feed': s121,
   '$lib/table/sort': s122,
   '$lib/traces/enums': s123,
   '$lib/traces/payload': s124,
@@ -264,4 +264,4 @@ export const HOST_SURFACE: HostSurface = {
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '5bf556edf0c6947ea1e26aa5cebbad3796e2c5eaf441aca553e0dfa3d8d6f0a2'
+  'd795726e2f1a6d3020882caa6b8a7b9a7e051a9012cfcd9ff263b555eb505ef4'

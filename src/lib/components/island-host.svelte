@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
-  import { afterNavigate } from '$app/navigation'
+  import { afterNavigate, beforeNavigate, onNavigate } from '$app/navigation'
   import { page } from '$app/state'
   import { installIslandHost } from '$lib/module-host/island-host-api'
-  import { createIslandMount } from '$lib/module-host/island-mount'
+  import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
+  import { islandNavigation } from '$lib/module-host/island-navigation'
   import type { IslandPayload } from '$lib/module-host/page'
 
   /**
@@ -24,7 +25,10 @@
   })
 
   onMount(() => {
-    const uninstall = installIslandHost(mount.sync, () => page.data as Record<string, unknown>)
+    const uninstall = installIslandHost(
+      () => syncAllIslands(),
+      () => page.data as Record<string, unknown>,
+    )
     void mount.sync()
     return () => {
       uninstall()
@@ -32,8 +36,12 @@
     }
   })
 
-  afterNavigate(() => {
+  // §13: the core router's lifecycle reaches the islands through the page's one hub.
+  beforeNavigate((nav) => islandNavigation.before(nav))
+  onNavigate((nav) => islandNavigation.on(nav))
+  afterNavigate((nav) => {
     void mount.sync()
+    void islandNavigation.after(nav, () => syncAllIslands())
   })
 </script>
 

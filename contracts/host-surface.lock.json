@@ -1,5 +1,11 @@
 {
   "format": "eigen.host-surface/1",
+  "clientBridges": {
+    "$lib/calls/live-calls.svelte": "calls.live",
+    "$lib/messages/self-presence.svelte": "presence.self",
+    "$lib/presence/company-presence.svelte": "presence.company",
+    "$lib/presence/focus.svelte": "presence.focus"
+  },
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
     "$env/dynamic/private": ["env"],
@@ -2102,9 +2108,9 @@
     ],
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-copy": ["ownerModuleBlurb"],
-    "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
+    "$lib/svelte/change-feed": ["ChangeFeed"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
     "$lib/traces/enums": [
       "AUDIT_CLASSES",

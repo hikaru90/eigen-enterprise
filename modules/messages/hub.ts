@@ -20,20 +20,8 @@ import {
  * Last-Event-ID and is caught up from the table before live frames resume.
  */
 
-export type StreamFrame =
-  | {
-      id: number
-      event: 'message'
-      data: {
-        action: 'created' | 'edited' | 'deleted' | 'reacted'
-        message: MessageDto
-        /** Replies: the thread's first message with its fresh reply count. */
-        parent: MessageDto | null
-        unread: number
-      }
-    }
-  | { id: number; event: 'conversation'; data: { conversation: ConversationSummary } }
-  | { id: number; event: 'read'; data: { conversationId: string; unread: number } }
+export type { StreamFrame } from '$lib/ports/messages'
+import type { StreamFrame } from '$lib/ports/messages'
 
 const ACTIONS = {
   'message.created': 'created',

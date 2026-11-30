@@ -9,14 +9,12 @@ import { canUse, type MessagesDeps } from './service'
  * fact behind it is the co-worker's running run (coworkers.runs).
  */
 
-export type Typist = { userId: string; threadRootId: string | null }
-/** Everyone writing in one conversation (empty: nobody any more). */
-export type TypingFrame = { conversationId: string; typists: Typist[] }
-export type TypingEntry = { conversationId: string } & Typist
+export type { Typist, TypingEntry, TypingFrame } from '$lib/ports/messages'
+import type { TypingBoardPort, Typist, TypingEntry, TypingFrame } from '$lib/ports/messages'
 
 const keyOf = (e: TypingEntry) => `${e.conversationId}|${e.threadRootId ?? ''}|${e.userId}`
 
-export class TypingBoard {
+export class TypingBoard implements TypingBoardPort {
   /** Entry key → how many open starts (two turns of one writer in one place). */
   readonly #open = new Map<string, { entry: TypingEntry; count: number }>()
   readonly #listeners = new Set<(f: TypingFrame) => void>()

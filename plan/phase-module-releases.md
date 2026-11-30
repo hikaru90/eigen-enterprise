@@ -111,7 +111,7 @@ Each module ships on its own from the day it moves; it doesn't have to wait for 
 **The build** (`scripts/module-build/`, `npm run module:build -- <id>`) writes `dist/modules/<id>/<version>/`:
 - `module.json`: format, id, version, coreApi, hostSurface hash, commit, mounts, css, migration tags.
 - `server.mjs`: esbuild, ESM. Every import of a host-surface specifier (`$lib/…`, `@sveltejs/kit`, `$app/environment`, `$env/…`) becomes a read of `globalThis[HOST_SURFACE_GLOBAL][specifier]`, so there is one copy of every stateful core module (db pool, request context, kernel). Svelte components are compiled for the server with the module's own Svelte. The default export is an `OfficialModuleDefinition`: manifest, tools, routes with their loads, actions, endpoints and server render.
-- `client/`: one island entry per page. It holds the page wrapped in the module's own layouts, its own Svelte runtime and its own copy of the UI components. `$app/*` maps to small island shims that call the core router through `window.__eigenIslandHost`.
+- `client/`: one island entry per page and per embed, each a self-contained bundle (no shared chunks: two islands of one module on screen together share no shim state). It holds the page wrapped in the module's own layouts, its own Svelte runtime and its own copy of the UI components. `$app/*` maps to small island shims that call the core router through `window.__eigenIslandHost`.
 - The module's own Tailwind CSS, against the core's design tokens.
 - `migrations/`: the drizzle/ format, with the same lint.
 
@@ -187,3 +187,32 @@ Tools and events cover neither without changing behaviour, so the contract grows
 - **When the module is off or not loaded,** the embed is `null` and nothing renders, the same as a switched-off plugin.
 - **Embed form actions** post to `/_embed/<id>/<name>?/<action>` (a core route with the same Proxy dispatch as pages). `use:enhance` then invalidates the host page.
 - **ui-parity** scans embed actions as `/(nucleus)/_embed/<id>/<name> ?/<action>`. Entries that moved keep their tools; only the key changes.
+
+## 12. What stays in the core, learned from the moves (orchestrator, 2026-11-30; the owner may veto)
+
+The waves show which modules are infrastructure the app itself stands on. Those stay core: switching one off would break sign-in or the agent, and the activation switch must never be bypassed.
+
+- **Email stays core.** It carries the app's own mail (sign-in codes, fresh-session checks, invites, notifications) through Owlery and the mail platform. "Email off" must never lock the owner out. A later split could move the inbox UI into a module while sending stays core.
+- **Co-workers wait for Messages.** The core's Memory and dashboard reach into co-worker code, and co-workers use Messages' live stream and typing board. They move after Messages provides those as ports.
+- **Already core by design (§3):** kernel, members, assistant/orchestrator, chat-gateway, memory, company-modules.
+
+## 13. Step 2d: client host services (orchestrator, 2026-11-30; found by Messages and Calls)
+
+An island runs its own Svelte runtime. That is what lets a module ship on its own, and since 2026-11-30 every client entry is self-contained, so one module can show several islands. But an island cannot see the core's browser-side state or router. Messages and Calls need three things from the core in the browser, all through `window.__eigenIslandHost` (additive to `IslandHostApi`):
+
+1. **Navigation lifecycle:**
+   - `beforeNavigate(cb)` (with `cancel()`, covering link clicks, Back and unload) and `afterNavigate(cb)`, both registered with the core router. The module-kit `$app/navigation` shim maps them, and each island's registrations are dropped on destroy.
+   - Without this, Back would leave a live call.
+2. **Shell flags from a module page:**
+   - A module page's load may return `shell: { … }` from a fixed, typed list (start: `callTab: boolean`, which hides the shell for the call tab).
+   - The page host lifts it into the core page data, where the nucleus layout reads it today. Nothing else from module data reaches the shell.
+3. **Client services:** shared live browser state the core owns (live calls, own presence, company presence, presence focus). The core registers each as a plain service (`get()`, `subscribe(fn) → unsubscribe`, methods) in a client registry. Islands reach them through `IslandHostApi.service(name)`.
+   - The module-kit has one bridge per service, so module code keeps calling `getLiveCalls()` etc. In island builds those imports resolve to a bridge that keeps an island-side `$state` in sync with the core service.
+   - The list of bridged specifiers is part of the contract (versioned with the host surface).
+   - A missing service throws `service_unavailable`.
+
+**After 2d:** Messages and Calls move (their WIP commits are on `worktree-agent-a98e6567368398fa1` / `worktree-agent-a5f19b13df5d2d97d`), then co-workers onto Messages' ports.
+
+**The cost to revisit:**
+- Self-contained entries made Contacts' client code 4× larger (137 → 512 KB gzipped) and its build 2 → 14 s.
+- The fix to try is one shared Svelte runtime per module with per-island shim instances bound through a context, which keeps isolation without duplicating the runtime.

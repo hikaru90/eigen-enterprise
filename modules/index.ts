@@ -1,5 +1,5 @@
 import type { MessagesDeps } from './messages/service'
-import type { CallContextPort, CallLogPort } from '$lib/ports/messages'
+import type { MessagesCallContexts as CallContextPort, MessagesCallLog as CallLogPort } from '$lib/ports/messages'
 import { join } from 'node:path'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {

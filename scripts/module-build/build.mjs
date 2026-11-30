@@ -28,6 +28,7 @@ import {
 } from '../../contracts/official-module.ts'
 import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
+  CLIENT_BRIDGES,
   CLIENT_SHIMS,
   SERVER_SHIMS,
   REPO,
@@ -57,13 +58,19 @@ export function resolveModuleDir(arg) {
 
 function readRelease(dir) {
   const release = JSON.parse(readFileSync(path.join(dir, 'release.json'), 'utf8'))
-  const keys = Object.keys(release).filter((k) => k !== 'ports').sort().join(',')
+  const keys = Object.keys(release)
+    .filter((k) => k !== 'ports')
+    .sort()
+    .join(',')
   if (keys !== 'coreApi,id,mounts,version') {
     throw new Error(
       `${dir}/release.json: expected id, version, coreApi, mounts and optionally ports (got ${Object.keys(release).sort().join(',')})`,
     )
   }
-  if (release.ports !== undefined && (!Array.isArray(release.ports) || release.ports.some((p) => typeof p !== 'string'))) {
+  if (
+    release.ports !== undefined &&
+    (!Array.isArray(release.ports) || release.ports.some((p) => typeof p !== 'string'))
+  ) {
     throw new Error(`${dir}/release.json: ports must be an array of port names (<id>.<name>)`)
   }
   release.mounts = release.mounts.map((m) => officialModuleMount.parse(m))
@@ -98,16 +105,16 @@ const clientEntrySource = (rootFile) =>
   [
     `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
     `import Root from ${js(rootFile)}`,
-    `import { island, islandHost, claimIsland, releaseIsland } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
+    `import { island, islandHost, setIslandHost } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
     `/** IslandClientEntry (contracts/official-module.ts). */`,
     `export function hydrate(target, props, host) {`,
-    `  claimIsland(host)`,
+    `  setIslandHost(host)`,
     `  island.coreData = islandHost().coreData()`,
     `  island.props = props`,
     `  const app = svelteHydrate(Root, { target, props: { get island() { return island.props } } })`,
     `  return {`,
     `    update(next) { island.coreData = islandHost().coreData(); island.props = next },`,
-    `    destroy() { unmount(app); releaseIsland() },`,
+    `    destroy() { unmount(app) },`,
     `  }`,
     `}`,
     '',
@@ -292,6 +299,7 @@ function clientImports(seen) {
     enforce: 'pre',
     resolveId(id) {
       if (CLIENT_SHIMS[id]) return path.join(SHIMS, CLIENT_SHIMS[id])
+      if (CLIENT_BRIDGES[id]) return path.join(SHIMS, CLIENT_BRIDGES[id])
       if (id.startsWith('$app/') || id.startsWith('$env/')) {
         this.error(
           `"${id}" is not available in a module island (supported: ${Object.keys(CLIENT_SHIMS).join(', ')})`,
@@ -391,26 +399,33 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
     const seen = new Set()
     const css = []
     if (Object.keys(clientEntries).length) {
-      await viteBuild({
-        ...baseConfig([clientImports(seen), libResolver(), svelte(svelteOptions())]),
-        base: officialModuleAssetUrl(release.id, release.version, ''),
-        build: {
-          outDir: path.join(out, 'client'),
-          emptyOutDir: true,
-          modulePreload: false,
-          sourcemap: false,
-          rolldownOptions: {
-            input: clientEntries,
-            preserveEntrySignatures: 'exports-only',
-            output: {
-              format: 'es',
-              entryFileNames: '[name].js',
-              chunkFileNames: 'chunks/[name]-[hash].js',
-              assetFileNames: 'assets/[name]-[hash][extname]',
+      // One self-contained build per entry (a page's or an embed's): its own Svelte runtime and
+      // its own copies of the module-kit shims, so two islands of one module on screen together
+      // (the wish button in the top bar + the board on /contribute) share no shim state.
+      let first = true
+      for (const [name, entryFile] of Object.entries(clientEntries)) {
+        await viteBuild({
+          ...baseConfig([clientImports(seen), libResolver(), svelte(svelteOptions())]),
+          base: officialModuleAssetUrl(release.id, release.version, ''),
+          build: {
+            outDir: path.join(out, 'client'),
+            emptyOutDir: first,
+            modulePreload: false,
+            sourcemap: false,
+            rolldownOptions: {
+              input: { [name]: entryFile },
+              preserveEntrySignatures: 'exports-only',
+              output: {
+                format: 'es',
+                entryFileNames: '[name].js',
+                codeSplitting: false,
+                assetFileNames: 'assets/[name]-[hash][extname]',
+              },
             },
           },
-        },
-      })
+        })
+        first = false
+      }
       const cssText = await buildCss(seen, dir)
       writeFileSync(path.join(out, 'client', `${release.id}.css`), cssText)
       css.push(`${release.id}.css`)

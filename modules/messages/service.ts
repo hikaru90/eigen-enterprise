@@ -1,5 +1,6 @@
 import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
+import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, ReactionDto, VoiceClipDto } from '$lib/ports/messages'
 import { mentionHandleOf } from '$lib/coworkers/handle'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { isSingleEmoji } from '$lib/messages/emoji'
@@ -14,6 +15,8 @@ import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, ty
  * a DM is visible to its participants only. Anything a person may not see
  * answers "not found" — its existence never leaks.
  */
+
+export type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, ReactionDto, VoiceClipDto } from '$lib/ports/messages'
 
 export const MAX_BODY = 8000
 export const MAX_DM_MEMBERS = 8
@@ -78,55 +81,9 @@ export class MessagesError extends Error {
   }
 }
 
-export type ReactionDto = { emoji: string; userIds: string[]; names: string[] }
-export type AttachmentDto = { fileId: string; name: string; mime: string; size: number; image: boolean }
 /** A voice message's kept recording (played above its transcript); bytes via readVoiceClip. */
-export type VoiceClipDto = { fileId: string; mime: string; size: number; durationMs: number }
 
-export type MessageDto = {
-  id: string
-  conversationId: string
-  authorId: string
-  authorName: string
-  /** The author's profile picture route (P-5), null without one. */
-  authorImage: string | null
-  /** A person or an AI co-worker (plan/phase-ai-coworkers.md §6: co-workers' messages carry an AI mark). A former member reads as a person. */
-  authorKind: 'human' | 'coworker'
-  body: string
-  createdAt: string
-  editedAt: string | null
-  deleted: boolean
-  /** The thread's parent (replies only). */
-  parentId: string | null
-  /** Top-level messages: live replies in its thread and the latest one's time. */
-  replyCount: number
-  lastReplyAt: string | null
-  /** Who replied in the thread, most recent first (at most three — the summary's avatars). */
-  replierIds: string[]
-  reactions: ReactionDto[]
-  /** Ordinary files (voice recordings are in `voice`, not here). */
-  attachments: AttachmentDto[]
-  /** The dictated recording(s) of a voice message, whose transcript is the body; empty otherwise. */
-  voice: VoiceClipDto[]
-  /** A call line ("Call, 4 min" / "Missed call"); null for ordinary messages and deleted ones. */
-  call: CallSummary | null
-  /** The quoted original ("Reply"); null when this message quotes nothing. */
-  replyTo: ReplyQuote | null
-}
 
-export type ConversationSummary = {
-  id: string
-  kind: 'channel' | 'dm'
-  /** Channel name, or the other participants' names for a DM. */
-  title: string
-  topic: string
-  private: boolean
-  unread: number
-  /** DM participants (empty for channels). */
-  memberIds: string[]
-  /** A group chat its members named (the title is that name, not the people). */
-  named: boolean
-}
 
 const now = (d: MessagesDeps) => (d.now ? d.now() : new Date())
 const newId = (d: MessagesDeps) => (d.newId ? d.newId() : randomUUID())
@@ -604,7 +561,6 @@ export async function readVoiceClip(
   return { mime: clip.mime, bytes: file.bytes }
 }
 
-export type MessagePage = { messages: MessageDto[]; hasMore: boolean }
 
 /** One page, oldest first; `beforeId` pages further back ("load earlier"). */
 export async function listMessages(

@@ -1,0 +1,102 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { page } from 'vitest/browser'
+import {
+  ISLAND_HOST_GLOBAL,
+  type IslandBeforeNavigate,
+  type IslandHostApi,
+} from '../../../../contracts/official-module'
+import { clientService, registerClientService } from '../../module-host/client-services'
+import { keeperService } from '../../module-host/core-client-services'
+import { createIslandNavigationHub } from '../../module-host/island-navigation'
+import { PresenceFocus } from '../../presence/focus.svelte'
+import Harness from './island-services-test-harness.svelte'
+import { setIslandHost } from './island.svelte'
+
+/**
+ * plan/phase-module-releases.md §13 in a real browser: an island component on the module-kit shims
+ * reaches the core router's navigation lifecycle and a core client service (presence focus)
+ * through the island host API, as an island build wires it.
+ */
+let hub: ReturnType<typeof createIslandNavigationHub>
+let focus: PresenceFocus
+let dropService: () => void
+
+beforeEach(() => {
+  hub = createIslandNavigationHub({
+    current: () => ({ url: new URL(window.location.href), params: null, route: { id: null } }),
+  })
+  focus = new PresenceFocus(() => {})
+  dropService = registerClientService('presence.focus', keeperService(focus))
+  const host = {
+    ...hub.api,
+    service: clientService,
+  } as unknown as IslandHostApi
+  ;(window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL] = host
+  setIslandHost(undefined)
+})
+
+afterEach(() => {
+  dropService()
+  delete (window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL]
+})
+
+const leaving = (type = 'link'): IslandBeforeNavigate => ({
+  from: null,
+  to: { url: new URL('https://os.test/'), params: {}, route: { id: null } },
+  type,
+  willUnload: type === 'leave',
+  complete: Promise.resolve(),
+  cancel: vi.fn(),
+})
+
+describe('island shims: navigation lifecycle and client services (§13)', () => {
+  it("follows the core's presence focus, and its own set reaches the core", async () => {
+    render(Harness)
+    await expect.element(page.getByTestId('focus')).toHaveTextContent('focus: none')
+    focus.set({ kind: 'drive_file', id: 'core-file' })
+    await expect.element(page.getByTestId('focus')).toHaveTextContent('focus: core-file')
+    await page.getByRole('button', { name: 'Open' }).click()
+    expect(focus.item).toEqual({ kind: 'drive_file', id: 'from-island' })
+    await expect.element(page.getByTestId('focus')).toHaveTextContent('focus: from-island')
+  })
+
+  it('cancels a navigation (and leaving the page) while its box is ticked, never after', async () => {
+    render(Harness)
+    const free = leaving()
+    hub.before(free)
+    expect(free.cancel).not.toHaveBeenCalled()
+    await page.getByLabelText('Unsaved').click()
+    const blocked = leaving()
+    hub.before(blocked)
+    expect(blocked.cancel).toHaveBeenCalledTimes(1)
+    const unload = leaving('leave')
+    hub.before(unload)
+    expect(unload.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('gets afterNavigate on mount (enter) and after a core navigation', async () => {
+    render(Harness)
+    await expect.element(page.getByTestId('arrived')).toHaveTextContent('arrived: enter')
+    await hub.after({ ...leaving(), type: 'popstate' }, async () => {})
+    await expect.element(page.getByTestId('arrived')).toHaveTextContent('arrived: popstate')
+  })
+
+  it('drops its registrations and its subscription when destroyed', async () => {
+    const view = render(Harness)
+    await page.getByLabelText('Unsaved').click()
+    view.unmount()
+    const nav = leaving()
+    hub.before(nav)
+    expect(nav.cancel).not.toHaveBeenCalled()
+    // A core change after the island is gone reaches nobody (no error from a dead subscriber).
+    focus.set({ kind: 'drive_file', id: 'later' })
+    expect(focus.item?.id).toBe('later')
+  })
+
+  it('throws service_unavailable when the core has no such service', () => {
+    dropService()
+    expect(() => render(Harness)).toThrow(/service_unavailable/)
+    dropService = () => {}
+  })
+})

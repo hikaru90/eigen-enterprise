@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte'
+  import { browser } from '$app/environment'
   import { afterNavigate } from '$app/navigation'
   import { page } from '$app/state'
   import { browserPresenceChannel, CallPresence, setCallPresence } from '$lib/calls/call-presence.svelte'
@@ -8,8 +9,9 @@
   import { LiveCalls, setLiveCalls } from '$lib/calls/live-calls.svelte'
   import AppShell from '$lib/components/app-shell.svelte'
   import { PresenceHeartbeat } from '$lib/messages/presence'
-  import { MessagesUnread } from '$lib/messages/unread-count.svelte'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
+  import { MessagesUnread } from '$lib/messages/unread-count.svelte'
+  import { registerCoreClientServices } from '$lib/module-host/core-client-services'
   import { CompanyPresence, setCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { PresenceFocus, setPresenceFocus } from '$lib/presence/focus.svelte'
   import { whereOf } from '$lib/presence/report'
@@ -76,6 +78,12 @@
         })
       : null,
   )
+  // Module islands (their own Svelte runtime, outside these contexts) reach the same keepers as
+  // client services (plan/phase-module-releases.md §13); registered in the browser only, before
+  // any island hydrates (IslandHost hydrates after mount), removed on destroy.
+  const dropClientServices = browser
+    ? registerCoreClientServices({ liveCalls, selfPresence, company, focus })
+    : () => {}
   // The shell's own feeds (unread counter, everyone's presence) open once the
   // shell shows — not in a full-screen call tab (lib/shell/shell-feeds.ts).
   const shellFeeds = new ShellFeeds([unread && { connect: () => unread.connect(), close: () => unread.close() }, company])
@@ -109,6 +117,7 @@
   })
 
   onDestroy(() => {
+    dropClientServices()
     liveCalls.close()
     shellFeeds.close()
     callPresence.close()

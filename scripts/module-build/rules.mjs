@@ -5,6 +5,7 @@ import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { init, parse } from 'es-module-lexer'
 import { transform } from 'esbuild'
+import { ISLAND_CLIENT_SERVICES } from '../../contracts/official-module.ts'
 
 export const REPO = path.resolve(import.meta.dirname, '../..')
 export const SRC_LIB = path.join(REPO, 'src/lib')
@@ -29,6 +30,31 @@ export const CLIENT_SHIMS = {
 }
 
 /**
+ * §13: core client state an island reaches as a client service. In the CLIENT build each specifier
+ * resolves to its module-kit bridge (same getters, kept in sync with the core's keeper); in the
+ * SERVER build to a stand-in that renders what the core's own server render shows (an empty,
+ * never-connected keeper). The specifier list is the contract's `ISLAND_CLIENT_SERVICES`, locked in
+ * contracts/host-surface.lock.json (`clientBridges`).
+ */
+const BRIDGE_FILES = {
+  '$lib/calls/live-calls.svelte': 'live-calls.ts',
+  '$lib/messages/self-presence.svelte': 'self-presence.ts',
+  '$lib/presence/company-presence.svelte': 'company-presence.ts',
+  '$lib/presence/focus.svelte': 'focus.ts',
+}
+for (const spec of Object.keys(ISLAND_CLIENT_SERVICES)) {
+  if (!BRIDGE_FILES[spec])
+    throw new Error(`module-build: no bridge file for client service specifier "${spec}"`)
+}
+export const CLIENT_BRIDGES = Object.fromEntries(
+  Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `bridges/${file}`]),
+)
+export const SERVER_BRIDGES = Object.fromEntries(
+  Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `server/bridges/${file}`]),
+)
+export { ISLAND_CLIENT_SERVICES }
+
+/**
  * `$app/*` the SERVER build maps to src/lib/module-kit/shims/server: the core's own copies only work
  * inside the core's SvelteKit render, so an island's server render reads its own props instead
  * (state/stores: page from the props render() got, page.data = {...coreData, ...data};
@@ -39,6 +65,7 @@ export const SERVER_SHIMS = {
   '$app/stores': 'server/stores.ts',
   '$app/navigation': 'server/navigation.ts',
   '$app/forms': 'server/forms.ts',
+  ...SERVER_BRIDGES,
 }
 
 /**
@@ -54,14 +81,82 @@ export function isHostSpecifier(spec) {
     if (spec.endsWith('.svelte')) return false
     if (spec === '$lib/components' || spec.startsWith('$lib/components/')) return false
     if (spec === '$lib/module-kit' || spec.startsWith('$lib/module-kit/')) return false
+    // A core file that hands out Svelte components (module-icon's lucide icons) would give the
+    // module components compiled for the CORE's Svelte runtime, which the module's own runtime
+    // cannot render (lifecycle_outside_component). It is bundled and compiled with the module's.
+    const file = resolveFile(path.join(SRC_LIB, spec.slice(5)))
+    if (file && carriesSvelteComponents(file)) return false
     return true
   }
   return false
 }
 
+const IMPORT_SPECS = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g
+const carries = new Map()
+
+/**
+ * Does this core file itself import Svelte components (a `.svelte` file or a Svelte component
+ * package)? Direct imports only: following its `$lib` imports would bundle server singletons
+ * (auth, boot) that reach a component somewhere far down, and those must stay the core's one copy.
+ */
+export function carriesSvelteComponents(file) {
+  if (carries.has(file)) return carries.get(file)
+  carries.set(file, false)
+  let result = false
+  // Type-only imports carry nothing at runtime; `svelte` itself is the runtime, not a component.
+  const code = readFileSync(file, 'utf8').replace(
+    /^\s*(?:import|export)\s+type\b[^;]*?from\s*['"][^'"]+['"]/gm,
+    '',
+  )
+  for (const [, spec] of code.matchAll(IMPORT_SPECS)) {
+    if (packageOf(spec) === 'svelte') continue
+    if (spec.endsWith('.svelte')) result = true
+    else if (spec.startsWith('.') || spec.startsWith('$')) continue
+    else if (!spec.startsWith('node:') && isSveltePackage(spec)) result = true
+    if (result) break
+  }
+  carries.set(file, result)
+  return result
+}
+
+const sveltePkgs = new Map()
+
+/** An `exports` map with a `svelte` condition anywhere in it. */
+const hasSvelteCondition = (exp) =>
+  !!exp &&
+  typeof exp === 'object' &&
+  Object.entries(exp).some(([key, value]) => key === 'svelte' || hasSvelteCondition(value))
+
+/** The package name of a bare specifier (`@scope/name/sub` → `@scope/name`). */
+const packageOf = (spec) =>
+  spec
+    .split('/')
+    .slice(0, spec.startsWith('@') ? 2 : 1)
+    .join('/')
+
+/**
+ * A package that ships Svelte components: `svelte` itself, or one with a `svelte` field or a
+ * `svelte` export condition (@lucide/svelte, bits-ui). Depending on svelte is not enough:
+ * @sveltejs/kit and better-auth do, and ship no components.
+ */
+export function isSveltePackage(spec) {
+  const name = packageOf(spec)
+  if (sveltePkgs.has(name)) return sveltePkgs.get(name)
+  let result = name === 'svelte'
+  const pkgPath = path.join(REPO, 'node_modules', name, 'package.json')
+  if (!result && existsSync(pkgPath)) {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    result = 'svelte' in pkg || hasSvelteCondition(pkg.exports)
+  }
+  sveltePkgs.set(name, result)
+  return result
+}
+
 /** Server rule: node builtins and the root package.json `dependencies` resolve from the core at runtime. */
 export function isServerExternal(spec) {
   if (spec.startsWith('node:') || BUILTINS.has(spec)) return true
+  // Svelte component packages are compiled with the module's own Svelte, never the core's.
+  if (isSveltePackage(spec)) return false
   return RUNTIME_DEPS.some((dep) => spec === dep || spec.startsWith(`${dep}/`))
 }
 
