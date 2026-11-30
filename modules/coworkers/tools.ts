@@ -1,20 +1,20 @@
+import type { EventSubscriptionDeps } from './server/event-subscriptions'
+import type { NoticeDeps } from './server/notices'
+import type { RhythmDeps, RhythmView } from './server/rhythms'
+import type { CoworkerRunRow, CoworkerRunStore } from './server/run-store'
+import type { CoworkerActor, CoworkerDeps, CoworkerView, OrgChartEntry } from './server/service'
 import { z } from 'zod'
 import { COWORKER_AVATAR_PRESET_IDS } from '$lib/coworkers/avatar-presets'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
 import { avatarUrl } from '$lib/profile/profile'
-import { notifyCoworkersChanged } from '$lib/server/coworkers/changes'
-import type { EventSubscriptionDeps } from '$lib/server/coworkers/event-subscriptions'
-import type { NoticeDeps } from '$lib/server/coworkers/notices'
-import type { RhythmDeps, RhythmView } from '$lib/server/coworkers/rhythms'
-import type { CoworkerRunRow, CoworkerRunStore } from '$lib/server/coworkers/run-store'
-import type { CoworkerActor, CoworkerDeps, CoworkerView, OrgChartEntry } from '$lib/server/coworkers/service'
-import { COWORKER_TEMPLATE_IDS, COWORKER_TEMPLATES } from '$lib/server/coworkers/templates'
 import { COWORKER_EVENT_KINDS, COWORKER_EVENT_OUTCOMES } from '$lib/server/db/coworker-events.schema'
 import { COWORKER_RUN_STATUSES, COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
 import type { SlotSource } from '$lib/server/llm/slots'
 import type { AvatarStage } from '$lib/server/profile/avatar'
 import { COWORKERS_CREATE_TOOL, COWORKERS_MODULE_ID, COWORKERS_REMOVE_TOOL } from './manifest'
+import { notifyCoworkersChanged } from './server/changes'
+import { COWORKER_TEMPLATE_IDS, COWORKER_TEMPLATES } from './server/templates'
 
 /**
  * coworkers.* and org.* kernel tools (plan/phase-ai-coworkers.md C1): every
@@ -175,7 +175,7 @@ const templateSchema = z.object({
 })
 
 async function liveDeps(): Promise<CoworkerDeps> {
-  const { coworkerDeps } = await import('$lib/server/coworkers')
+  const { coworkerDeps } = await import('./server')
   return coworkerDeps()
 }
 
@@ -269,15 +269,15 @@ export const rhythmViewSchema = z.object({
 })
 
 async function liveRhythms(): Promise<RhythmDeps> {
-  return (await import('$lib/server/coworkers/rhythm-live')).liveRhythmDeps()
+  return (await import('./server/rhythm-live')).liveRhythmDeps()
 }
 
 async function liveNotices(): Promise<NoticeDeps> {
-  return (await import('$lib/server/coworkers/rhythm-live')).liveNoticeDeps()
+  return (await import('./server/rhythm-live')).liveNoticeDeps()
 }
 
 async function liveEvents(): Promise<EventSubscriptionDeps> {
-  const [{ liveCoworkerEventStores }, coworkers] = await Promise.all([import('$lib/server/coworkers/db-event-store'), import('$lib/server/coworkers')])
+  const [{ liveCoworkerEventStores }, coworkers] = await Promise.all([import('./server/db-event-store'), import('./server')])
   return { subscriptions: liveCoworkerEventStores, observations: liveCoworkerEventStores, coworkers: { get: coworkers.getCoworker } }
 }
 
@@ -299,11 +299,11 @@ export const eventSubscriptionsSchema = z.object({
 const rhythmLine = (r: Pick<RhythmView, 'weekdays' | 'time' | 'timeZone'>) => `${r.weekdays.join(' ')} ${r.time} ${r.timeZone}`
 
 async function liveRuns(): Promise<CoworkerRunStore> {
-  return (await import('$lib/server/coworkers/db-run-store')).liveCoworkerRunStore
+  return (await import('./server/db-run-store')).liveCoworkerRunStore
 }
 
 const liveRunLocations: RunLocationAccess = async (reader, ids) =>
-  (await import('$lib/server/coworkers/run-log')).liveRunLocations(reader, ids)
+  (await import('./server/run-log')).liveRunLocations(reader, ids)
 
 /** A change to the co-workers took effect: tell this process (the turns reload their agents). */
 const liveAiSource = async (): Promise<SlotSource> => (await import('$lib/server/llm/slots')).companySlotSource(null)
@@ -341,10 +341,10 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
     return (await service()).presentCoworker(v, source)
   }
   const avatarStore = opts.avatarStore ?? (async () => (await import('$lib/server/profile/avatar')).avatarBlobs())
-  const eventService = () => import('$lib/server/coworkers/event-subscriptions')
-  const service = () => import('$lib/server/coworkers/service')
-  const rhythmService = () => import('$lib/server/coworkers/rhythms')
-  const noticeService = () => import('$lib/server/coworkers/notices')
+  const eventService = () => import('./server/event-subscriptions')
+  const service = () => import('./server/service')
+  const rhythmService = () => import('./server/rhythms')
+  const noticeService = () => import('./server/notices')
   return [
     {
       name: 'coworkers.templates',
@@ -537,7 +537,7 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
         await (await service()).getCoworker((await deps()).store, i.user_id)
         const rows: CoworkerRunRow[] = await (await runs()).listForCoworker(i.user_id, i.limit ?? 20)
         const visible = await runLocations(ctx.principal, rows.flatMap((r) => (r.conversationId ? [r.conversationId] : [])))
-        const { runEntry } = await import('$lib/server/coworkers/run-log')
+        const { runEntry } = await import('./server/run-log')
         return { runs: rows.map((r) => runEntry(r, visible, ctx.principal.id)) }
       },
     },
@@ -637,7 +637,7 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
       handler: async (ctx, input) => {
         const run = await (await rhythmService()).runRhythmNow(await rhythms(), await actor(ctx), rhythmByIdInput.parse(input).rhythm_id)
         const visible = await runLocations(ctx.principal, run.conversationId ? [run.conversationId] : [])
-        const { runEntry } = await import('$lib/server/coworkers/run-log')
+        const { runEntry } = await import('./server/run-log')
         return { run: runEntry(run, visible, ctx.principal.id) }
       },
     },

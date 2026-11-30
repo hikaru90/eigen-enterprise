@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { coworkerEmail } from '$lib/server/coworkers/service'
+import { coworkerEmail } from '$lib/coworkers/handle'
 import { mentionedIds, notifyNewMessage, primaryHandle, type PushPort } from './notify'
 import { createChannel, openDm, postMessage, setViewing } from './service'
 import { addCoworker, fixture } from './test-fixtures'

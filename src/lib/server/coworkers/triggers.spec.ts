@@ -2,10 +2,10 @@ import type { Person } from '../../../../modules/messages/store'
 import { describe, expect, it } from 'vitest'
 import { messagesChat } from '../../../../modules/messages/ports'
 import { createChannel, openDm, postMessage } from '../../../../modules/messages/service'
-import { composeCoworkerTurns } from './live-turns'
-import { coworkerEmail } from './service'
+import { composeCoworkerTurns } from '../../../../modules/coworkers/server/live-turns'
+import { coworkerEmail } from '../../../../modules/coworkers/server/service'
 import { turnsFixture } from './test-fixtures'
-import { coworkerSessionId, coworkerTriggerFor, threadRootOf, type TriggerMessage } from './triggers'
+import { coworkerSessionId, coworkerTriggerFor, threadRootOf, type TriggerMessage } from '../../../../modules/coworkers/server/triggers'
 
 /**
  * When a message asks an AI co-worker for a turn (plan/phase-ai-coworkers.md C3):

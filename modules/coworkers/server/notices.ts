@@ -1,5 +1,8 @@
 import type { CoworkerRunStore } from './run-store'
-import { runEntry, type CoworkerRunEntry } from './run-log'
+import type { CoworkerNotice } from '$lib/ports/coworkers'
+import { runEntry } from './run-log'
+
+export type { CoworkerNotice } from '$lib/ports/coworkers'
 import { CoworkerError } from './service'
 
 /**
@@ -11,14 +14,6 @@ import { CoworkerError } from './service'
  * ends (turns.ts afterWork).
  */
 
-export type CoworkerNotice = {
-  run: CoworkerRunEntry
-  coworker: { id: string; name: string }
-  /** When the notice was made (the run's end). */
-  at: string
-  /** Where to look: the post or the task when the reader may see it, else the co-worker's profile (its run log). */
-  href: string
-}
 
 export type NoticeDeps = {
   runs: Pick<CoworkerRunStore, 'openNotices' | 'markNoticeSeen'>

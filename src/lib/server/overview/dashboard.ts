@@ -1,11 +1,12 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import type { DecisionQuestionView } from '$lib/kernel/decision-tools'
 import type { ModuleNotice } from '$lib/kernel/module-host/notices'
+import type { PatternToolView } from '$lib/kernel/pattern-tools'
+import type { EmbedPayload } from '$lib/module-host/embed'
+import type { CoworkerNotice } from '$lib/ports/coworkers'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
 import { backupNotice, type BackupNotice } from '$lib/server/backups/health'
 import { appKernel } from '$lib/server/boot'
-import { needsYouNotices, type CoworkerNotice } from '$lib/server/coworkers/notices'
-import { liveNoticeDeps } from '$lib/server/coworkers/rhythm-live'
 import { getDb } from '$lib/server/db'
 import { kernelEvents } from '$lib/server/db/kernel.schema'
 import { needsYouDecisionQuestions } from '$lib/server/decisions/live'
@@ -17,12 +18,11 @@ import { needsYouReminders, type ReminderView } from '$lib/server/memory/reminde
 import { teamQuestionDeps } from '$lib/server/memory/team-questions/live'
 import { listQuestions, type TeamQuestionView } from '$lib/server/memory/team-questions/service'
 import { buildOverview, type Overview } from '$lib/server/overview/overview'
-import type { PatternToolView } from '$lib/kernel/pattern-tools'
-import { dashboardPatterns } from '$lib/server/patterns/dashboard-read'
 import { humanContext, overviewResultSources } from '$lib/server/overview/sources'
+import { dashboardPatterns } from '$lib/server/patterns/dashboard-read'
 import { updateNotice, type UpdateNotice } from '$lib/server/settings/update-notice'
-import type { EmbedPayload } from '$lib/module-host/embed'
 import { liveModuleNotices } from '../../../../modules/company-modules/notices-live'
+import { coworkerNoticesFor } from './coworker-notices'
 
 /** How many recent agent actions the dashboard shows; Assistant › Activity holds the rest. */
 const RECENT_ACTIONS = 10
@@ -98,7 +98,7 @@ export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'si
     update: role === 'owner' ? await ownerUpdateNotice() : null,
     tasks: await needsYouTasks(await assignedTaskDeps(), userId),
     reminders: await needsYouReminders(await reminderDeps(), userId),
-    coworkerNotices: await needsYouNotices(await liveNoticeDeps(), userId),
+    coworkerNotices: await coworkerNoticesFor(userId),
     decisionQuestions: await needsYouDecisionQuestions(userId),
     moduleNotices: await liveModuleNotices({ userId, isOwner: role === 'owner', isAdmin }),
     patterns: await dashboardPatterns(userId),

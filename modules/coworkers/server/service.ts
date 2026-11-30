@@ -5,14 +5,19 @@ import {
   isCoworkerAvatarPresetUrl,
   type CoworkerAvatarPresetId,
 } from '$lib/coworkers/avatar-presets'
+import { CoworkerError } from '$lib/coworkers/errors'
 import { coworkerEmail } from '$lib/coworkers/handle'
 import { EIGENINFERENCE_LABEL } from '$lib/coworkers/model-family'
+import type { AccountableHuman, CoworkerView, OrgChartEntry } from '$lib/ports/coworkers'
 import { avatarUrl, isAvatarSha } from '$lib/profile/profile'
 import { isAdminRole, type MemberRole } from '$lib/server/auth/roles'
 import type { UserKind } from '$lib/server/db/auth.schema'
 import { assertPoolModel, ModelNotInPoolError } from '$lib/server/llm/model-pool'
 import type { SlotSource } from '$lib/server/llm/slots'
 import { coworkerTemplate, type CoworkerTemplate } from './templates'
+
+export type { AccountableHuman, CoworkerView, OrgChartEntry } from '$lib/ports/coworkers'
+export { CoworkerError } from '$lib/coworkers/errors'
 
 /**
  * AI co-workers and the org chart (plan/phase-ai-coworkers.md §3, §4, C1).
@@ -119,23 +124,6 @@ export type CoworkerDeps = {
   newId?: () => string
 }
 
-export class CoworkerError extends Error {
-  constructor(
-    readonly code:
-      | 'forbidden'
-      | 'not_found'
-      | 'invalid_input'
-      | 'invalid_model'
-      | 'org_cycle'
-      | 'removed'
-      | 'no_owner'
-      | 'not_member',
-    message: string,
-  ) {
-    super(message)
-    this.name = 'CoworkerError'
-  }
-}
 
 /** Who is acting: a person with their stored role, a co-worker, or the agent (admin rights, behind the approval gate). */
 export type CoworkerActor = { id: string; role: MemberRole | null; kind: 'person' | 'coworker' | 'agent' }
@@ -167,64 +155,8 @@ export function slugify(name: string): string {
 
 // --- views -------------------------------------------------------------------
 
-export type AccountableHuman = {
-  id: string
-  name: string
-  /** chain = the nearest person up the reports-to chain; owner = nobody human above, so the owner. */
-  reason: 'chain' | 'owner'
-}
 
-export type CoworkerView = {
-  id: string
-  name: string
-  email: string
-  slug: string
-  image: string | null
-  title: string | null
-  accountabilities: string[]
-  lens: string
-  /**
-   * Its stored chat model pick (deprecated in the contract: show {@link modelLabel}). It runs on
-   * the company's own key only; on eigenInference the pool's chat pick runs instead.
-   */
-  modelId: string
-  /**
-   * What its model shows as (wish 60bd7be2): "eigenInference" on eigenInference, where no model
-   * is named to anyone ({@link presentCoworker}); the model id on the company's own key.
-   */
-  modelLabel: string
-  enabled: boolean
-  dailyCapUsd: number
-  templateId: string | null
-  reportsToUserId: string | null
-  reportsToUserIds: string[]
-  /** Null only for a removed co-worker (it is out of the chart). */
-  accountableHuman: AccountableHuman | null
-  accountableHumans: AccountableHuman[]
-  agentId: string
-  createdBy: string
-  createdAt: string
-  updatedAt: string
-  removedAt: string | null
-}
 
-export type OrgChartEntry = {
-  id: string
-  name: string
-  image: string | null
-  kind: UserKind
-  role: MemberRole
-  title: string | null
-  accountabilities: string[]
-  reportsToUserId: string | null
-  reportsToUserIds: string[]
-  /** Co-workers only: the person they answer to (nearest human up the chain, else the owner). */
-  accountableHuman: AccountableHuman | null
-  /** Co-workers only: all nearest humans across reporting branches, else [owner]. */
-  accountableHumans: AccountableHuman[]
-  /** Co-workers only: whether it currently works. */
-  enabled: boolean | null
-}
 
 type Chart = {
   members: Map<string, OrgMember>

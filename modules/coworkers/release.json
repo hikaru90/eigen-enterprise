@@ -1,0 +1,10 @@
+{
+  "id": "coworkers",
+  "version": "1.0.0",
+  "coreApi": "^1.0.0",
+  "mounts": [
+    { "prefix": "/coworkers", "kind": "page" },
+    { "prefix": "/settings/coworkers", "kind": "page" }
+  ],
+  "ports": ["coworkers.directory", "coworkers.tasks", "coworkers.presence", "coworkers.notices"]
+}

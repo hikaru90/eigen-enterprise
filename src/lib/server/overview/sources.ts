@@ -34,6 +34,14 @@ export function overviewResultSources(): Record<string, ResultSource> {
   }
 }
 
+/**
+ * The founding interview's answers (the latest interview; {} before one): what AI co-workers'
+ * prompts say about the company (modules/coworkers, an official module, reads them here).
+ */
+export async function foundingInterviewAnswers(): Promise<Record<string, string | undefined>> {
+  return (await latestFoundingJourney())?.state?.answers ?? {}
+}
+
 /** The company name the owner gave in the founding interview; null until given. */
 async function foundingInterviewName(): Promise<string | null> {
   const name = (await latestFoundingJourney())?.state?.answers?.company_name?.trim()

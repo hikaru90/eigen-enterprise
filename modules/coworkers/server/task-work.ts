@@ -39,13 +39,13 @@ export async function queueTaskWork(deps: { runs: CoworkerRunStore; start(runId:
   return run
 }
 
-/** globalThis: boot keeps this process's co-worker turns there (src/lib/server/boot.ts). */
+/** globalThis: the module's start() keeps this process's co-worker turns there (modules/coworkers/official.ts). */
 const host = globalThis as { __eeCoworkerTurns?: CoworkerTurnsHandle }
 
 /** This process's running co-worker turns; fails loud when boot has not started them. */
 export function runningCoworkerTurns(): CoworkerTurnsHandle {
   const handle = host.__eeCoworkerTurns
-  if (!handle) throw new Error('the AI co-worker turns are not running in this process (boot starts them); nothing can be queued for a co-worker here')
+  if (!handle) throw new Error('the AI co-worker turns are not running in this process (the co-workers module’s start() starts them); nothing can be queued for a co-worker here')
   return handle
 }
 

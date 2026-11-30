@@ -5,8 +5,10 @@ import { createPersonToolExecutor, type BackgroundRunHandle, type BackgroundRunI
 import { DbJourneyStore, type JourneyStore } from '$lib/kernel/playbook'
 import type { PersonDirectory } from '$lib/kernel/principals'
 import type { WiredKernel } from '$lib/kernel/wiring'
+import { markOfficialModulesReady } from '$lib/module-host/mount-table'
 import { createDurableEngine } from '$lib/server/agent/durable-engine'
 import { ledgerSpentUsdToday } from '$lib/server/agent/ledger-spend'
+import { provideAgentRuntime } from '$lib/server/agent/runtime-host'
 import {
   bootstrapChatGateway,
   bootstrapKernel,
@@ -22,7 +24,6 @@ import {
   type OrchestratorStatus,
 } from '../../../modules/orchestrator/bootstrap'
 import { ORCHESTRATOR_PERSONA_PROMPT } from '../../../modules/orchestrator/brain'
-import { markOfficialModulesReady } from '$lib/module-host/mount-table'
 import { createEeAgentTool } from '../../cli/brain-tool'
 
 /**
@@ -58,12 +59,6 @@ export type AppBootOptions = {
   bootstrapChatGateway?: typeof bootstrapChatGateway
   /** Overrides the DB-backed journey store (tests inject an in-memory one). */
   journeys?: JourneyStore
-  /**
-   * The AI co-worker turns (plan/phase-ai-coworkers.md C3: the co-workers in the runtime,
-   * the Messages trigger listener, the turn queue). Default: started (not while building);
-   * specs without a database opt out.
-   */
-  coworkers?: { start?: boolean }
   /** The company's own modules (U2 module host): default started (not while building); specs opt out. */
   companyModules?: { start?: boolean }
   /** Our official modules from their bundles (plan/phase-module-releases.md §9): default loaded (not while building); specs opt out. */
@@ -110,26 +105,6 @@ async function kernelDbHandle() {
   const scoped = appDbAsyncLocal.getStore()
   if (scoped) return scoped
   return createScopedDrizzle(appSql)
-}
-
-/** globalThis guard: across HMR re-compositions only one set of co-worker turns may listen. */
-const coworkerTurnsHost = globalThis as { __eeCoworkerTurns?: { stop(): void } }
-
-/**
- * Starts the AI co-workers (C3): loads them into the runtime, listens to Messages as each of
- * them, resumes turns queued before a restart; stops on SIGTERM (no new turn is claimed) and
- * on a re-composition. Lazy: composing the boot touches no database. A failure is logged loud;
- * the rest of the app keeps running (like the durable warm-up).
- */
-async function startCoworkers(kernel: WiredKernel, runtime: OrchestratorBoot['runtime']): Promise<void> {
-  const [{ startCoworkerTurns }, { onShutdownSignal }] = await Promise.all([
-    import('$lib/server/coworkers/live-turns'),
-    import('./shutdown'),
-  ])
-  coworkerTurnsHost.__eeCoworkerTurns?.stop()
-  const handle = await startCoworkerTurns({ registry: kernel.registry, runtime })
-  coworkerTurnsHost.__eeCoworkerTurns = handle
-  onShutdownSignal('AI co-worker turns', handle.stop)
 }
 
 /** Process-wide app boot (first call wins; later options are ignored). */
@@ -224,11 +199,9 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
     // AI co-workers act as themselves: their daily cap is read from the real cost ledger.
     spentUsdToday: ledgerSpentUsdToday,
   })
-  if (!building && (options.coworkers?.start ?? true)) {
-    void startCoworkers(kernel, orchestrator.runtime).catch((err: unknown) => {
-      console.error('[coworkers] could not start the AI co-workers at boot:', err)
-    })
-  }
+  // The agent runtime stays core; the AI co-workers (an official module, plan/phase-module-releases.md §10)
+  // load themselves into it from their start(), which waits for it ($lib/server/agent/runtime-host).
+  provideAgentRuntime(orchestrator.runtime)
   // Warm-up (crash-resume): open the harness now, not on the first chat turn.
   if (!building) {
     void durable.warmUp().catch((err: unknown) => {

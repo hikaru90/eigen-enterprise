@@ -1,5 +1,5 @@
-import type { CoworkerTurnsHandle } from './live-turns'
-import type { CoworkerView } from './service'
+import type { CoworkerTurnsHandle } from '../../../../modules/coworkers/server/live-turns'
+import type { CoworkerView } from '../../../../modules/coworkers/server/service'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -55,9 +55,9 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
   beforeAll(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'ee-c6-'))
     process.env.DRIVE_STORAGE_DIR ??= join(stateDir, 'drive')
-    // Messages' live deps boot the app; boot it first without its own co-worker turns, so
+    // Messages’ live deps boot the app; boot it first without the official modules (so no co-worker turns), so
     // only this spec's two "processes" claim runs (and none replaces the turns on globalThis).
-    await (await import('$lib/server/boot')).bootApp({ coworkers: { start: false } })
+    await (await import('$lib/server/boot')).bootApp({ officialModules: { start: false } })
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false, onnotice: () => {} })
     for (const [id, role] of [
       [ann, 'member'],
@@ -67,7 +67,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${tag}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
-    const svc = await import('./index')
+    const svc = await import('../../../../modules/coworkers/server/index')
     const admin = { id: boss, role: 'admin' as const, kind: 'person' as const }
     marketing = await svc.createCoworker(
       admin,
@@ -113,11 +113,11 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
       instructions: 'You are the company brain.',
     })
     const { ledgerSpentUsdToday } = await import('$lib/server/agent/ledger-spend')
-    const { composeCoworkerTurns, liveTurnCost } = await import('./live-turns')
-    const { liveCoworkerRunStore } = await import('./db-run-store')
-    const { liveRhythmStore } = await import('./db-rhythm-store')
-    const { liveReadTask } = await import('./task-work')
-    const { liveCompanyContext } = await import('./company-context')
+    const { composeCoworkerTurns, liveTurnCost } = await import('../../../../modules/coworkers/server/live-turns')
+    const { liveCoworkerRunStore } = await import('../../../../modules/coworkers/server/db-run-store')
+    const { liveRhythmStore } = await import('../../../../modules/coworkers/server/db-rhythm-store')
+    const { liveReadTask } = await import('../../../../modules/coworkers/server/task-work')
+    const { liveCompanyContext } = await import('../../../../modules/coworkers/server/company-context')
     const { runWithTrace } = await import('$lib/server/activity/trace-context')
     const hub = await messagesHub()
     // Two app processes: each its own runtime and turns; one database queue.
@@ -198,11 +198,11 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     const { createChannel, listMessages } = await import('../../../../modules/messages/service')
     const channel = await createChannel(deps, ann, { name: `standup-${tag}`, private: false })
     conversations.push(channel.id)
-    const { liveRhythmStore } = await import('./db-rhythm-store')
-    const { liveCoworkerRunStore } = await import('./db-run-store')
-    const { liveRhythmTargets } = await import('./rhythm-live')
-    const { createRhythm, tickRhythms } = await import('./rhythms')
-    const svc = await import('./index')
+    const { liveRhythmStore } = await import('../../../../modules/coworkers/server/db-rhythm-store')
+    const { liveCoworkerRunStore } = await import('../../../../modules/coworkers/server/db-run-store')
+    const { liveRhythmTargets } = await import('../../../../modules/coworkers/server/rhythm-live')
+    const { createRhythm, tickRhythms } = await import('../../../../modules/coworkers/server/rhythms')
+    const svc = await import('../../../../modules/coworkers/server/index')
     let now = new Date('2026-11-22T12:00:00Z')
     const process = (i: number) => ({
       store: liveRhythmStore,
@@ -242,8 +242,8 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     expect(Number(rows[0]!.cost_usd)).toBeGreaterThan(0)
 
     // Needs you: the accountable human sees it with a link to the post, and acknowledges it.
-    const { liveNoticeDeps } = await import('./rhythm-live')
-    const { needsYouNotices, markNoticeSeen } = await import('./notices')
+    const { liveNoticeDeps } = await import('../../../../modules/coworkers/server/rhythm-live')
+    const { needsYouNotices, markNoticeSeen } = await import('../../../../modules/coworkers/server/notices')
     const notices = await needsYouNotices(await liveNoticeDeps(), ann)
     expect(notices.map((n) => [n.run.id, n.href])).toEqual([[rows[0]!.id, `/messages?c=${channel.id}&t=${messages[0]!.id}`]])
     await markNoticeSeen(await liveNoticeDeps(), ann, rows[0]!.id)

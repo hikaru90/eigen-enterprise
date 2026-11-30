@@ -3,9 +3,9 @@ import { decideMany, type DecideDeps } from '$lib/server/decisions/decide'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
 import { inMemoryDecisionStore } from '$lib/server/decisions/store'
 import type { LlmDecideResult } from '$lib/server/llm/llm-decide'
-import { COWORKER_EVENT_MINE_DEF, coworkerEventMine } from '../../../../modules/coworkers/decision-kinds'
 import { createChannel, postMessage } from '../../../../modules/messages/service'
-import { MemoryEventStores, type CoworkerEventRouterDeps } from './events'
+import { COWORKER_EVENT_MINE_DEF, coworkerEventMine } from '../../../../modules/coworkers/decision-kinds'
+import { MemoryEventStores, type CoworkerEventRouterDeps } from '../../../../modules/coworkers/server/events'
 import { turnsFixture, type Script } from './test-fixtures'
 
 /**

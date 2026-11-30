@@ -1,16 +1,16 @@
-import type { Actions, PageServerLoad } from './$types'
+import type { RhythmTarget, RhythmView } from '../../../server/rhythms'
+import type { CoworkerView, OrgChartEntry } from '../../../server/service'
+import type { CoworkerTemplate } from '../../../server/templates'
 import { error } from '@sveltejs/kit'
 import type { AiAmounts, AiUsageOverview } from '$lib/ai-usage/overview'
 import { periodOf, periodRange } from '$lib/ai-usage/view'
 import type { ChatModelOption } from '$lib/coworkers/model-family'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
-import { liveCoworkerModelOptions } from '$lib/server/coworkers/model-options'
-import type { RhythmTarget, RhythmView } from '$lib/server/coworkers/rhythms'
-import type { CoworkerView, OrgChartEntry } from '$lib/server/coworkers/service'
-import type { CoworkerTemplate } from '$lib/server/coworkers/templates'
 import { cardInput } from '$lib/server/org/form-input'
 import { field, runAction } from '$lib/server/org/page-actions'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
+import { liveCoworkerModelOptions } from '../../../server/model-options'
 
 /**
  * Settings → Co-workers (plan/phase-ai-coworkers.md C5): the owner and admins
@@ -63,7 +63,7 @@ function usageOf(overview: AiUsageOverview): CoworkerUsage {
   return { billing: overview.billing, byCoworker }
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load = (async ({ locals, url }) => {
   const { user } = await requireCapability(locals, 'coworkers.manage', REASON)
   const usagePeriod = periodOf(url.searchParams.get('usage'))
   if (usagePeriod === null) error(400, 'Choose 7, 30 or 90 days, or all.')
@@ -87,7 +87,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     seats: chart.people.map((p): SeatOption => ({ id: p.id, name: p.name, kind: p.kind })),
     models: await _coworkersDeps.chatModels(),
   }
-}
+}) satisfies PageServerLoad
 
 type CoworkersAction =
   | 'create'
@@ -176,7 +176,7 @@ function act(action: CoworkersAction) {
   }
 }
 
-export const actions: Actions = {
+export const actions = {
   create: act('create'),
   update: act('update'),
   enable: act('enable'),
@@ -186,4 +186,4 @@ export const actions: Actions = {
   rhythmUpdate: act('rhythmUpdate'),
   rhythmDelete: act('rhythmDelete'),
   rhythmRunNow: act('rhythmRunNow'),
-}
+} satisfies Actions

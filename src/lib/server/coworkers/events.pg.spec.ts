@@ -1,4 +1,4 @@
-import type { CoworkerView } from './service'
+import type { CoworkerView } from '../../../../modules/coworkers/server/service'
 import type { AddressInfo } from 'node:net'
 import http from 'node:http'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -9,11 +9,11 @@ import { decideMany } from '$lib/server/decisions/decide'
 import { decisionsPort } from '$lib/server/decisions/service'
 import { liveDecisionStore } from '$lib/server/decisions/store'
 import { liveLlmDecideDeps, llmDecide, type LlmDecideDeps } from '$lib/server/llm/llm-decide'
-import { coworkerEventMine } from '../../../../modules/coworkers/decision-kinds'
-import { DECISION_KINDS } from '../../../../modules/decision-kinds'
 import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
-import { dbCoworkerEventStores } from './db-event-store'
-import { CoworkerEventRouter, type ChannelMessageEvent } from './events'
+import { DECISION_KINDS } from '../../../../modules/decision-kinds'
+import { coworkerEventMine } from '../../../../modules/coworkers/decision-kinds'
+import { dbCoworkerEventStores } from '../../../../modules/coworkers/server/db-event-store'
+import { CoworkerEventRouter, type ChannelMessageEvent } from '../../../../modules/coworkers/server/events'
 
 /**
  * C7, routed once, on the test database with the mock gateway's decision endpoint on a real
