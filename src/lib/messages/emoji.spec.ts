@@ -2,9 +2,9 @@ import data from 'emojibase-data/en/data.json'
 import messages from 'emojibase-data/en/messages.json'
 import { describe, expect, it } from 'vitest'
 import { REACTION_EMOJI } from '../../../modules/messages/service'
+import { buildEmojiCatalog, PICKER_MAX_EMOJI_VERSION, searchEmoji } from '../../../modules/messages/ui/emoji-catalog'
+import { parseRecentEmoji, pushRecentEmoji, RECENT_EMOJI_MAX } from '../../../modules/messages/ui/emoji-recent'
 import { isSingleEmoji, MAX_EMOJI_CODEPOINTS } from './emoji'
-import { buildEmojiCatalog, PICKER_MAX_EMOJI_VERSION, searchEmoji } from './emoji-catalog'
-import { parseRecentEmoji, pushRecentEmoji, RECENT_EMOJI_MAX } from './emoji-recent'
 
 describe('isSingleEmoji (the reaction rule: one RGI emoji, by Unicode property)', () => {
   it.each([

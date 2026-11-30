@@ -12,6 +12,7 @@ import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { messagesChat } from '../../../../modules/messages/ports'
 
 /**
  * AI Co-workers C6 on the test database (plan/phase-ai-coworkers.md §8): a
@@ -133,7 +134,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
         typing: new (await import('../../../../modules/messages/typing')).TypingBoard(),
         registry,
         runtime,
-        messages: deps,
+        messages: messagesChat(async () => deps),
         hub,
         coworkers: {
           get: svc.getCoworker,

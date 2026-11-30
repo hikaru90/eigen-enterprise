@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WhereReport } from '$lib/presence/where'
 import {
   applyPresence,
   HEARTBEAT_MS,
@@ -9,7 +10,6 @@ import {
   type HeartbeatState,
   type PresenceView,
 } from './presence'
-import type { WhereReport } from '$lib/presence/where'
 
 const NOW = new Date('2026-11-12T12:00:00.000Z')
 const view = (over: Partial<PresenceView> = {}): PresenceView => ({

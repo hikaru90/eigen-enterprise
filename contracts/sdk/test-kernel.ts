@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 /**
  * An in-memory kernel for a module's own tests (plan/phase-upgrades-u2.md
  * §4.7): it runs the module's tools and event handlers the way the real
@@ -20,7 +21,6 @@ import {
   type ModuleDefinition,
   type Principal,
 } from './module-runtime.ts'
-import { createHash } from 'node:crypto'
 
 export type CoreFake = (input: Json, principal: Principal | null) => Json | Promise<Json>
 

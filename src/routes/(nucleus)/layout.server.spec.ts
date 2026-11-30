@@ -42,14 +42,13 @@ const { readiness } = vi.hoisted(() => ({
 }))
 vi.mock('$lib/server/llm/speech-readiness', () => ({ speechToTextReadiness: readiness }))
 
-vi.mock('../../../modules/messages/live', () => ({
-  messagesDeps: async () => ({ store: { latestEventId: async () => 41 } }),
-}))
-vi.mock('../../../modules/messages/service', () => ({
-  listConversations: async () => [
-    { id: 'c1', unread: 2 },
-    { id: 'c2', unread: 0 },
-  ],
+// Messages (an official module) answers the unread seed through its `messages.chat` port.
+vi.mock('$lib/module-host/ports', async (orig) => ({
+  ...(await orig<typeof import('$lib/module-host/ports')>()),
+  getPort: async (name: string) => {
+    if (name !== 'messages.chat') throw new Error(`unexpected port ${name}`)
+    return { unreadSeed: async () => ({ cursor: 41, byConversation: { c1: 2, c2: 0 } }) }
+  },
 }))
 
 import { load } from './+layout.server'

@@ -1,4 +1,3 @@
-import type { MessagesDeps } from './messages/service'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
   ModeAwareApprovalPolicy,
@@ -25,7 +24,6 @@ import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { EmailMailDomains } from '$lib/ports/email'
-import type { MessagesCallContexts as CallContextPort, MessagesCallLog as CallLogPort } from '$lib/ports/messages'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -54,8 +52,6 @@ import { MEMBERS_MODULE_ID, membersManifest } from './members/manifest'
 import { createMembersTools } from './members/tools'
 import { MEMORY_MODULE_ID, memoryManifest } from './memory/manifest'
 import { createMemoryTools } from './memory/tools'
-import { MESSAGES_MODULE_ID, messagesManifest } from './messages/manifest'
-import { createMessagesTools } from './messages/tools'
 import { createAllowlistAdminTools } from './orchestrator/allowlist-tools'
 import { orchestratorManifest } from './orchestrator/manifest'
 import { createRepoEngine } from './orchestrator/repo/index'
@@ -96,7 +92,6 @@ export const moduleManifests = [
   orchestratorManifest,
   membersManifest,
   coworkersManifest,
-  messagesManifest,
   // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
@@ -138,8 +133,8 @@ export const SYSTEM_MODULE_IDS = [
   MEMORY_MODULE_ID,
   // Brand (C3) is an official module since plan/phase-module-releases.md §10: the loader seeds it
   // from its manifest (`system`), so the picker still never sits behind an activation step.
-  // Messages (phase-workspace C1): the team's chat is part of the OS.
-  MESSAGES_MODULE_ID,
+  // Messages (phase-workspace C1) is an official module since plan/phase-module-releases.md §10: the
+  // loader seeds it from its manifest (`system`), so the team's chat is still on from the first boot.
   // Drive (plan/phase-workspace.md D1) is an official module since plan/phase-module-releases.md §10:
   // the loader seeds it from its manifest (`system`), so the company's files stay core, like Memory.
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.
@@ -350,7 +345,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createMembersTools(),
     ...createCoworkersTools(),
     ...createAssistantTools(),
-    ...createMessagesTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
@@ -361,10 +355,9 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // The chat gateway's ports (the recap, an official module, sends through them): lazy.
   provideChatGatewayPorts()
 
-  // Ports static core modules give official ones (plan/phase-module-releases.md §11): Messages answers
-  // who may be in a DM/channel call and takes its call line; Email reads a member's own mail for
-  // appointments and sends the invitation.
-  provideMessagesCallsPorts()
+  // Ports static core modules give official ones (plan/phase-module-releases.md §11): Email reads a
+  // member's own mail for appointments and sends the invitation. (Messages gives Calls its
+  // conversations and call lines from its own official.ts.)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
   // The central Contribute board gives Make a wish (an official module) what every install shared:
   // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
@@ -484,69 +477,4 @@ export function provideChatGatewayPorts(
   messenger: ChatGatewayOwnerMessenger = liveOwnerMessenger(),
 ): void {
   providePort('chat-gateway.owner-messenger', messenger, CHAT_GATEWAY_MODULE_ID)
-}
-
-// ─── Calls ↔ Messages (plan/video-calls.md §2) ───────────────────────────────
-// Who may be in a DM/channel call is Messages' answer. Modules never import
-// each other, so the adapter lives here in the composition root: Messages
-// provides it as ports (types in $lib/ports/messages); Calls, an official
-// module, looks them up at call time; Messages stays call-agnostic.
-
-/** CallContextPort over Messages' own access rules (a DM's people; a channel's readers). */
-export function callContextsFromMessages(load: () => Promise<MessagesDeps>): CallContextPort {
-  const conversation = async (kind: 'dm' | 'channel', id: string) => {
-    const svc = await import('./messages/service')
-    if (!svc.isId(id)) return null
-    const d = await load()
-    const c = await d.store.getConversation(id)
-    return c && c.kind === kind ? { d, svc, c } : null
-  }
-  return {
-    async open(actorId, kind, id) {
-      const found = await conversation(kind, id)
-      // Starting a call is like posting: archived channels and read-only members cannot.
-      if (!found || !(await found.svc.canUse(found.d, actorId, found.c, 'edit'))) return null
-      const members = await found.svc.conversationMembers(found.d, actorId, found.c.id)
-      const title =
-        found.c.kind === 'channel'
-          ? `#${found.c.name}`
-          : members.map((p) => p.name.trim() || p.email).join(', ')
-      return { title, memberIds: members.map((p) => p.id) }
-    },
-    async isMember(userId, kind, id) {
-      const found = await conversation(kind, id)
-      return !!found && (await found.svc.canUse(found.d, userId, found.c, 'view'))
-    },
-  }
-}
-
-/**
- * CallLogPort into Messages: a DM/channel call that is over becomes one call
- * line in that conversation ("Call, 4 min" / "Missed call"), structured data
- * on the message, once per call (a repeat is a no-op on the Messages side).
- */
-export function callLogToMessages(load: () => Promise<MessagesDeps>): CallLogPort {
-  return {
-    async callEnded(ended) {
-      const svc = await import('./messages/service')
-      await svc.postCallLine(await load(), {
-        conversationId: ended.contextId,
-        authorId: ended.startedBy,
-        call: {
-          callId: ended.callId,
-          outcome: ended.outcome,
-          durationSeconds: ended.durationSeconds,
-        },
-      })
-    },
-  }
-}
-
-const liveMessagesDeps = async (): Promise<MessagesDeps> =>
-  (await import('./messages/live')).messagesDeps()
-
-/** Messages gives Calls (an official module) its conversations and call lines (`messages.call-contexts`, `messages.call-log`). */
-export function provideMessagesCallsPorts(): void {
-  providePort('messages.call-contexts', callContextsFromMessages(liveMessagesDeps), MESSAGES_MODULE_ID)
-  providePort('messages.call-log', callLogToMessages(liveMessagesDeps), MESSAGES_MODULE_ID)
 }

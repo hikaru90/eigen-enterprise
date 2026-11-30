@@ -1,17 +1,16 @@
-import type { TypingBoard } from '../../../../modules/messages/typing'
 import type { CoworkerRunStore } from './run-store'
 import type { CoworkerView } from './service'
 import { randomUUID } from 'node:crypto'
 import type { AgentRuntime } from '$lib/kernel/agent-runtime'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import type { KernelRegistry } from '$lib/kernel/registry'
+import type { TypingBoardPort } from '$lib/ports/messages'
 import type { SlotSource } from '$lib/server/llm/slots'
-import { canUse, type MessagesDeps } from '../../../../modules/messages/service'
 import { coworkerAgentSource, CoworkerTriggerListener, type MessageFrames } from './agents'
 import { onCoworkersChanged } from './changes'
 import { ChannelMessageSource, CoworkerEventRouter, type CoworkerEventRouterDeps } from './events'
 import { coworkerAgentId } from './service'
-import { CoworkerTurns, STALE_AFTER_MS, TurnPrompts, type CompanyContext, type CoworkerDirectory, type CoworkerTurnsDeps } from './turns'
+import { CoworkerTurns, STALE_AFTER_MS, TurnPrompts, type CompanyContext, type CoworkerDirectory, type CoworkerMessages, type CoworkerTurnsDeps } from './turns'
 
 /**
  * Composition of the co-worker turns (plan/phase-ai-coworkers.md C3): the
@@ -39,7 +38,8 @@ export type CoworkerTurnsHandle = {
 export type ComposeCoworkerTurnsInput = {
   registry: Pick<KernelRegistry, 'execute'>
   runtime: Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent'>
-  messages: MessagesDeps
+  /** Messages' reads (its `messages.chat` port; live: looked up at call time). */
+  messages: CoworkerMessages
   hub: MessageFrames
   coworkers: CoworkerDirectory & { listEnabled(): Promise<CoworkerView[]> }
   /** Where the company's calls go: on eigenInference a co-worker runs on the pool's chat pick. */
@@ -51,8 +51,8 @@ export type ComposeCoworkerTurnsInput = {
   rhythms: CoworkerTurnsDeps['rhythms']
   /** Reads a task as the co-worker (null when it is gone or not its); its comment is posted through the kernel (tasks.comment). */
   readTask: CoworkerTurnsDeps['tasks']['get']
-  /** "<name> is typing…" while a turn runs: the process's typing board (modules/messages/typing.ts). */
-  typing: Pick<TypingBoard, 'start'>
+  /** "<name> is typing…" while a turn runs: the process's typing board (Messages' `messages.live` port). */
+  typing: Pick<TypingBoardPort, 'start'>
   /**
    * Event reactions (C7): the router's ports but the run queue, which is the turns' own
    * (an enforced "yes" queues an 'event' run on `runs` and starts it here).
@@ -107,9 +107,9 @@ export function composeCoworkerTurns(input: ComposeCoworkerTurnsInput): Coworker
   const events = input.events
     ? new ChannelMessageSource(
         {
-          getConversation: (id) => input.messages.store.getConversation(id),
-          listPeople: () => input.messages.directory.listPeople(),
-          access: async (userId, c) => ({ read: await canUse(input.messages, userId, c, 'view'), member: await canUse(input.messages, userId, c, 'edit') }),
+          getConversation: (id) => input.messages.getConversation(id),
+          listPeople: () => input.messages.listPeople(),
+          access: async (userId, c) => ({ read: await input.messages.canUse(userId, c, 'view'), member: await input.messages.canUse(userId, c, 'edit') }),
         },
         new CoworkerEventRouter({
           ...input.events,
@@ -195,9 +195,12 @@ export async function startCoworkerTurns(input: {
   registry: Pick<KernelRegistry, 'execute'>
   runtime: Pick<AgentRuntime, 'loadAgents' | 'dispatchAsAgent'>
 }): Promise<CoworkerTurnsHandle> {
-  const [{ messagesDeps, messagesHub }, coworkers, { liveCoworkerRunStore }, { liveCompanyContext }, { runWithTrace }, { liveRhythmStore }, { liveReadTask }, events] =
+  // Messages is an official module loaded at boot: its ports exist once the official modules are in.
+  const { officialModulesReady } = await import('$lib/module-host/mount-table')
+  await officialModulesReady()
+  const [{ liveCoworkerMessages, LiveMessagesFrames }, coworkers,{ liveCoworkerRunStore }, { liveCompanyContext }, { runWithTrace }, { liveRhythmStore }, { liveReadTask }, events] =
     await Promise.all([
-      import('../../../../modules/messages/live'),
+      import('./messages-port'),
       import('./index'),
       import('./db-run-store'),
       import('./company-context'),
@@ -206,11 +209,12 @@ export async function startCoworkerTurns(input: {
       import('./task-work'),
       liveEventDeps(),
     ])
+  const frames = await LiveMessagesFrames.start()
   const handle = composeCoworkerTurns({
     registry: input.registry,
     runtime: input.runtime,
-    messages: await messagesDeps(),
-    hub: await messagesHub(),
+    messages: liveCoworkerMessages,
+    hub: frames,
     coworkers: { get: coworkers.getCoworker, orgChart: coworkers.orgChart, listEnabled: coworkers.listEnabledCoworkers },
     aiSource: async () => (await import('$lib/server/llm/slots')).companySlotSource(null),
     runs: liveCoworkerRunStore,
@@ -219,7 +223,7 @@ export async function startCoworkerTurns(input: {
     inTrace: runWithTrace,
     rhythms: liveRhythmStore,
     readTask: liveReadTask,
-    typing: (await import('../../../../modules/messages/typing')).typingBoard(),
+    typing: frames.typing,
     events,
   })
   await handle.reload()
@@ -234,6 +238,7 @@ export async function startCoworkerTurns(input: {
     stop: () => {
       clearInterval(sweep)
       unsubscribe()
+      frames.stop()
       handle.stop()
     },
   }

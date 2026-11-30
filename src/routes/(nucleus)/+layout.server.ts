@@ -2,7 +2,9 @@ import type { LayoutServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
 import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { loadEmbed } from '$lib/module-host/embed'
+import { getPort } from '$lib/module-host/ports'
 import { pluginOffMessage } from '$lib/plugins/routes'
+import type { MessagesChat } from '$lib/ports/messages'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
@@ -33,12 +35,8 @@ export type LiveFeeds = { calls: boolean; presence: boolean }
  * resumes from it, so nothing committed in between is lost.
  */
 async function messagesUnread(userId: string): Promise<UnreadSeed> {
-  const { messagesDeps } = await import('../../../modules/messages/live')
-  const { listConversations } = await import('../../../modules/messages/service')
-  const d = await messagesDeps()
-  const cursor = await d.store.latestEventId()
-  const conversations = await listConversations(d, userId)
-  return { cursor, byConversation: Object.fromEntries(conversations.map((c) => [c.id, c.unread])) }
+  // Messages is an official module: its `messages.chat` port, looked up now.
+  return (await getPort<MessagesChat>('messages.chat')).unreadSeed(userId)
 }
 
 export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed }> => {

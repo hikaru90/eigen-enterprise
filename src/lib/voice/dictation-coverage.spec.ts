@@ -45,7 +45,7 @@ const NO_DICTATION: Record<string, string> = {
   'modules/brand/routes/brand/editor/[setId]/+page.svelte': 'design token values (colours, sizes, font names)',
   'modules/brand/routes/brand/extract/source-options.svelte': 'a web address (www.example.com)',
   'modules/brand/routes/brand/extract/specimen-mini.svelte': 'a type specimen preview, not a form',
-  'src/routes/(nucleus)/messages/+page.svelte':
+  'modules/messages/routes/messages/+page.svelte':
     'the inline group-chat rename (a short name, Escape cancels), like the run title editor; the composers are their own components with dictation',
   'modules/module-hub/routes/contribute/modules/+page.svelte': 'search-as-filter by module id or name',
   'src/routes/(nucleus)/m/email/layouts/[id]/+page.svelte': 'MJML/HTML layout source code',

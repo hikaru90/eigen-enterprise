@@ -11,6 +11,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { messagesChat } from '../../../../modules/messages/ports'
 
 /**
  * AI Co-workers C3 on the test database (plan/phase-ai-coworkers.md §8): a person
@@ -140,7 +141,7 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
         typing: new (await import('../../../../modules/messages/typing')).TypingBoard(),
         registry,
         runtime,
-        messages: deps,
+        messages: messagesChat(async () => deps),
         hub,
         coworkers: {
           get: svc.getCoworker,

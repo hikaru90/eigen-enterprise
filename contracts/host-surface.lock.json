@@ -10,6 +10,26 @@
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
     "$env/dynamic/private": ["env"],
+    "$lib/ai-usage/usage": [
+      "NEAR_CAP_SHARE",
+      "formatAiUsd",
+      "formatTokens",
+      "replyCostLine",
+      "replyCostSchema",
+      "usageMeter",
+      "usageSentence"
+    ],
+    "$lib/ai-usage/view": [
+      "AI_USAGE_PERIODS",
+      "dailyBars",
+      "formatShown",
+      "periodLabel",
+      "periodOf",
+      "periodRange",
+      "providerUsdOf",
+      "shownAmount",
+      "usedProducts"
+    ],
     "$lib/app-update/detect": [
       "APP_UPDATED_SENTENCE",
       "AppUpdatedError",
@@ -110,6 +130,13 @@
       "CONTRIBUTION_NOTE_MAX_LENGTH",
       "CONTRIBUTION_STATUSES",
       "OPEN_STATUSES"
+    ],
+    "$lib/coworkers/handle": [
+      "COWORKER_EMAIL_DOMAIN",
+      "coworkerEmail",
+      "coworkerSlugFromEmail",
+      "mentionHandleOf",
+      "mentionNamesOf"
     ],
     "$lib/domains/contract": [
       "DOMAIN_STATES",
@@ -247,6 +274,8 @@
       "requirePerson"
     ],
     "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
+    "$lib/messages/emoji": ["MAX_EMOJI_CODEPOINTS", "isSingleEmoji"],
+    "$lib/messages/handles": ["handlesOf", "mentionedIds"],
     "$lib/messages/presence": [
       "HEARTBEAT_MS",
       "IDLE_AFTER_MS",
@@ -255,11 +284,14 @@
       "presenceLabel",
       "presenceOf"
     ],
+    "$lib/messages/quote": ["QUOTE_SNIPPET_MAX", "attachmentMarker", "quoteSnippet"],
+    "$lib/messages/resumable-stream": ["ResumableStream"],
     "$lib/module-host/ports": [
       "bindPortActivations",
       "boundModuleActivations",
       "clearPorts",
       "getPort",
+      "onPortChange",
       "portAccess",
       "providePort",
       "providedPorts",
@@ -2268,6 +2300,20 @@
       "normalizeProfileNames",
       "safeNextPath"
     ],
+    "$lib/push/client": [
+      "PushRequestError",
+      "fetchVapidPublicKey",
+      "getExistingPushSubscription",
+      "getPushServiceWorkerRegistration",
+      "getPushSupportState",
+      "postSubscribe",
+      "postTestPush",
+      "postUnsubscribe",
+      "shownPushFailure",
+      "subscribeToPush",
+      "unsubscribeFromPush"
+    ],
+    "$lib/pwa/badge": ["syncAppBadge", "totalUnread"],
     "$lib/random-uuid": ["isUuidV4", "randomUuid"],
     "$lib/server/access": [
       "ACCESS_LEVELS",
@@ -2325,6 +2371,32 @@
       "resolveCompanyIdentity",
       "saveCompanyLogo",
       "saveCompanyName"
+    ],
+    "$lib/server/coworkers/presence": ["coworkerPresencePort", "liveCoworkerPresence"],
+    "$lib/server/coworkers/service": [
+      "ACCOUNTABILITIES_MAX",
+      "ACCOUNTABILITY_MAX",
+      "COWORKER_EMAIL_DOMAIN",
+      "CoworkerError",
+      "DAILY_CAP_MAX_USD",
+      "LENS_MAX",
+      "NAME_MAX",
+      "TITLE_MAX",
+      "accountableHumanFor",
+      "accountableHumansFor",
+      "coworkerAgentId",
+      "coworkerEmail",
+      "createCoworker",
+      "getCoworker",
+      "listCoworkers",
+      "listEnabledCoworkers",
+      "orgChart",
+      "presentCoworker",
+      "removeCoworker",
+      "setCoworkerEnabled",
+      "setOrgPosition",
+      "slugify",
+      "updateCoworker"
     ],
     "$lib/server/crypto/envelope": [
       "ENVELOPE_KEY_IDS",
@@ -2454,6 +2526,16 @@
       "kernelModules",
       "kernelOfficialModules",
       "kernelPrincipals"
+    ],
+    "$lib/server/db/messages.schema": [
+      "messageAttachments",
+      "messageConversationMembers",
+      "messageConversations",
+      "messageDriveFolders",
+      "messageEvents",
+      "messageMentions",
+      "messageReactions",
+      "messages"
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
@@ -2652,6 +2734,7 @@
       "formatBytes",
       "resolveMaxUploadBytes"
     ],
+    "$lib/server/drive-files/port": ["driveFiles"],
     "$lib/server/drive-files/storage": [
       "SEAL_MAGIC",
       "SEAL_STATE_FILE",
@@ -2868,6 +2951,14 @@
       "overviewResultSources"
     ],
     "$lib/server/plugins/background": ["pluginOn"],
+    "$lib/server/presence": ["PresenceTracker", "presence", "shareWhereStore"],
+    "$lib/server/presence/tracker": [
+      "HEARTBEAT_STATES",
+      "MAX_CLIENTS_PER_PERSON",
+      "OFFLINE_AFTER_MS",
+      "PRESENCE_STATUSES",
+      "PresenceTracker"
+    ],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/qa/compose-answer": [
       "GROUNDING_PROFILE_CITATION_ID",
@@ -2971,6 +3062,20 @@
       "parseTranscribeErrorResponse",
       "readTranscribeErrorResponse",
       "transcribeVoiceClip"
+    ],
+    "$lib/voice/voice-message": [
+      "IDLE_VOICE_VIEW",
+      "TRANSCRIBING_TICK_MS",
+      "VOICE_AUDIO_BITS_PER_SECOND",
+      "VOICE_MESSAGE_BITS_PER_SECOND",
+      "VOICE_MESSAGE_MAX_MS",
+      "VOICE_TIMESLICE_MS",
+      "WAVEFORM_BARS",
+      "WAVEFORM_INTERVAL_MS",
+      "createVoiceMessageSession",
+      "formatVoiceTimer",
+      "isVoiceRecordingSupported",
+      "micLevelFromSamples"
     ],
     "@sveltejs/kit": [
       "VERSION",

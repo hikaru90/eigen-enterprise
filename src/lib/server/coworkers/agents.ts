@@ -1,7 +1,7 @@
-import type { StreamFrame } from '../../../../modules/messages/hub'
 import type { CoworkerTurns, HeardMessage, TurnPrompts } from './turns'
 import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
 import { coworkerPrincipal } from '$lib/kernel/principals'
+import type { StreamFrame } from '$lib/ports/messages'
 import type { SlotSource } from '$lib/server/llm/slots'
 import { presentCoworker, type CoworkerView } from './service'
 
