@@ -2,6 +2,23 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 (evening) — 14 official modules on GitHub (`85899ec5`, CI gate green)
+
+- **Out of the core build, each with its own release train:** brand, calendar, calls, contacts, contribute, demo, domains, drive, messages, module-hub, recap, repos, traces, website. Co-workers is moving now. Email stays core (§12).
+- **Since the end-of-session entry:**
+  - The three brand/website e2e regressions are fixed. Cause: module CSS repeated core utilities and reset the layer order. It now keeps the core's layer order and carries only its own classes.
+  - Hydration fixed for every module page: Svelte's `<!---->` markers cut the core's `{@html}` short, so module HTML now sits in its own root element. An embed's outer element keeps `data-island`/`data-embed`.
+  - Step 2d extended: `updated` + `app.update` bridge (Drive), `replaceState`/`pushState` (Messages), `onPortChange` (co-workers follow a Messages swap).
+  - Calls, Drive and Messages moved. There is no calls↔messages glue in the core any more: Messages provides `messages.call-*` and Drive provides `drive.files`.
+- **Module release pipeline checked locally:** `scripts/module-release.sh contacts` built and signed `contacts-1.0.0.tar.gz` (684 KB) in 7.7 s.
+- **Bundle sizes:** drive 15 MB (11 MB is pdf.js data), calls 3.1 MB, messages 3.1 MB, brand 7.7 MB. `module:build --all` takes about 30 s.
+- **Open:**
+  - A co-worker's typing indicator stays on the old board across a Messages swap.
+  - An island's `page.state` doesn't follow Back/Forward.
+  - Refreshing `/calls` re-runs the whole page load (`depends(CALLS_DEPENDENCY)` dropped).
+  - The spec lists of official modules conflict on every parallel merge; derive them from `modules/*/release.json`.
+- **Next:** full release gate → core release v0.5.50 (the first with the loader and `modules-dist`) → install on ee-one → `mod/contacts/v1.0.1` timed push → running.
+
 ## 2026-11-30 (end of session) — Module releases: where it stopped (owner: "come to an end")
 
 - **Pushed to GitHub (`b8db7028`, gate green):** steps 1, 2, 2c and the release pipeline, plus contacts, demo, module-hub, recap, repos, calendar and traces as official modules.
