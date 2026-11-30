@@ -24,6 +24,15 @@ export function provideAgentRuntime(runtime: AgentRuntimeHost): void {
   for (const resolve of h.waiting.splice(0)) resolve(runtime)
 }
 
+/**
+ * A boot is composing a new runtime: until it provides it, `agentRuntime()` waits for that one. Only
+ * a re-composed boot changes anything (dev: Vite re-evaluates the server code in the same process,
+ * and the previous composition's runtime runs on the previous kernel).
+ */
+export function withdrawAgentRuntime(): void {
+  held().runtime = null
+}
+
 /** The runtime, once boot has provided it. */
 export function agentRuntime(): Promise<AgentRuntimeHost> {
   const h = held()

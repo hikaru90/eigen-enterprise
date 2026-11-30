@@ -314,6 +314,7 @@
       "listLoadedModules",
       "markOfficialModulesReady",
       "matchPattern",
+      "officialModulesLoading",
       "officialModulesReady",
       "removeLoadedModule",
       "resolveRoute",
@@ -2386,7 +2387,12 @@
       "aggregateUserActivityCost"
     ],
     "$lib/server/agent/ledger-spend": ["createLedgerSpentUsdToday", "ledgerSpentUsdToday"],
-    "$lib/server/agent/runtime-host": ["agentRuntime", "clearAgentRuntime", "provideAgentRuntime"],
+    "$lib/server/agent/runtime-host": [
+      "agentRuntime",
+      "clearAgentRuntime",
+      "provideAgentRuntime",
+      "withdrawAgentRuntime"
+    ],
     "$lib/server/api-keys/api-key-utils": ["generateApiKey", "hashApiKey"],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
     "$lib/server/auth/capabilities": ["capabilitiesFor", "roleCan"],

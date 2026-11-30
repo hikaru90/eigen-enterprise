@@ -1,0 +1,16 @@
+{
+  "format": "eigen.official-module/1",
+  "id": "tickfix",
+  "version": "1.0.0",
+  "coreApi": "^1.0.0",
+  "hostSurface": "0000000000000000000000000000000000000000000000000000000000000000",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mounts": [
+    {
+      "prefix": "/m/tickfix",
+      "kind": "page"
+    }
+  ],
+  "css": [],
+  "migrations": []
+}

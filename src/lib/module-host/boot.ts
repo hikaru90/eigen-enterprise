@@ -342,22 +342,33 @@ async function liveReleaseSource(): Promise<ReleaseSource | null> {
   return (await new EeClient().upgrade()).source
 }
 
-let host: OfficialModuleHost | null = null
+/**
+ * The process's host lives on globalThis, not in this file's scope: in dev, Vite's SSR full reload
+ * evaluates this file (and the whole core) again in the same process, and the boot that follows
+ * must find the previous host, whose modules are still running.
+ */
+const HOST_SLOT = Symbol.for('eigen.official-module-host')
+const slot = globalThis as unknown as Record<symbol, OfficialModuleHost | undefined>
 
 /**
  * Boot: creates the process's host and loads every official module (never throws for one
- * module). A re-composed boot (a fresh kernel) gets a fresh host bound to that kernel.
+ * module). A re-composed boot (a fresh kernel) first stops the previous host's modules, so none
+ * of them still holds a tick, job handler, port or mount, then gets a fresh host bound to its kernel.
  */
 export async function startOfficialModules(
   deps: Parameters<typeof createOfficialModuleHost>[0],
 ): Promise<OfficialModuleHost> {
-  host = createOfficialModuleHost(deps)
+  const previous = slot[HOST_SLOT]
+  if (previous) await previous.loader.stopAll()
+  const host = createOfficialModuleHost(deps)
+  slot[HOST_SLOT] = host
   await host.loadAll()
   return host
 }
 
 /** The process's host (the kernel.module_release_* tools); loud when boot never started it. */
 export function officialModuleHost(): OfficialModuleHost {
+  const host = slot[HOST_SLOT]
   if (!host)
     throw new Error(
       'the official-module loader is not started in this process (boot did not run startOfficialModules)',

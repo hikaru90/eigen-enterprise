@@ -79,6 +79,33 @@ describe('readiness', () => {
     await waiting
     expect(done).toBe(true)
   })
+  it('a re-composed boot loads again: waiting starts over until that load is marked; a first load still pending is kept', async () => {
+    vi.resetModules()
+    const t = await import('./mount-table')
+    const first = t.officialModulesReady()
+    t.officialModulesLoading()
+    expect(t.officialModulesReady()).toBe(first)
+    t.markOfficialModulesReady()
+    await first
+
+    t.officialModulesLoading()
+    let done = false
+    const again = t.officialModulesReady().then(() => (done = true))
+    await Promise.resolve()
+    expect(done).toBe(false)
+    t.markOfficialModulesReady()
+    await again
+    expect(done).toBe(true)
+
+    // After a failed boot too: the retry's load is waited for.
+    t.officialModulesLoading()
+    t.failOfficialModules(new Error('boot failed'))
+    await expect(t.officialModulesReady()).rejects.toThrow('boot failed')
+    t.officialModulesLoading()
+    const retry = t.officialModulesReady()
+    t.markOfficialModulesReady()
+    await expect(retry).resolves.toBeUndefined()
+  })
   it('fails waiting requests when the app boot failed', async () => {
     vi.resetModules()
     const t = await import('./mount-table')

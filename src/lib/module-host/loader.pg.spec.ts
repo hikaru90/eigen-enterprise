@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import postgres from 'postgres'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
@@ -434,6 +434,55 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     })
     expect(await none.loadAll()).toEqual({ loaded: [], failed: [] })
     expect(lines).toEqual([expect.stringMatching(/no official modules: .*nope does not exist/)])
+  })
+
+  it('a re-composed boot in the same process (Vite re-evaluating the dev server) stops the previous boot’s modules and loads them bound to the current core', async () => {
+    const root = join(CACHE, `${process.pid}-${Date.now()}-${run++}`)
+    const dir = join(root, 'tickfix', '1.0.0')
+    cpSync(join(FIXTURES, 'tickfix', '1.0.0'), dir, { recursive: true })
+    const p = join(dir, 'module.json')
+    writeFileSync(
+      p,
+      JSON.stringify({ ...JSON.parse(readFileSync(p, 'utf8')), hostSurface: HOST_SURFACE_SHA256 }),
+    )
+    writeFileSync(join(root, 'DISTRIBUTION.json'), JSON.stringify({ modules: { tickfix: '1.0.0' } }))
+    const errors: string[] = []
+    const deps = (k: OfficialToolContext) => ({
+      kernel: k,
+      sql,
+      root,
+      installedRoot: null,
+      log: () => {},
+      logError: (l: string) => errors.push(l),
+    })
+
+    const first = await import('./boot')
+    const ticks1 = await import('$lib/server/job-queue/module-ticks')
+    const firstHost = await first.startOfficialModules(deps(kernel()))
+    expect(errors).toEqual([])
+    expect(ticks1.moduleTick('tickfix')).not.toBeNull()
+
+    // Vite's SSR full reload: every core module evaluates again (a fresh mount table, tick
+    // registry, host surface), and the new hooks boot again; the process and its imports stay.
+    vi.resetModules()
+    const second = await import('./boot')
+    const ticks2 = await import('$lib/server/job-queue/module-ticks')
+    const table2 = await import('./mount-table')
+    expect(ticks2).not.toBe(ticks1)
+    const secondHost = await second.startOfficialModules(deps(kernel()))
+    try {
+      expect(errors).toEqual([])
+      expect(table2.getLoadedModule('tickfix')?.version).toBe('1.0.0')
+      expect(firstHost.loader.loadedTools('tickfix')).toEqual([])
+      // The module runs on the core that loaded it now; the previous boot's copy is stopped.
+      expect(ticks2.moduleTick('tickfix')).not.toBeNull()
+      expect(ticks1.moduleTick('tickfix')).toBeNull()
+      expect(second.officialModuleHost()).toBe(secondHost)
+    } finally {
+      await secondHost.loader.stopAll()
+    }
+    expect(ticks2.moduleTick('tickfix')).toBeNull()
+    expect(table2.getLoadedModule('tickfix')).toBeUndefined()
   })
 })
 
