@@ -1,5 +1,5 @@
-import type { CoworkerTurnsHandle } from './live-turns'
-import type { CoworkerView } from './service'
+import type { CoworkerTurnsHandle } from '../../../../modules/coworkers/server/live-turns'
+import type { CoworkerView } from '../../../../modules/coworkers/server/service'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -65,7 +65,7 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${tag}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
-    const svc = await import('./index')
+    const svc = await import('../../../../modules/coworkers/server/index')
     const admin = { id: boss, role: 'admin' as const, kind: 'person' as const }
     marketing = await svc.createCoworker(admin, { templateId: 'marketing-manager', name: `Marketing ${tag}`, modelId: 'google/gemini-3.8-flash', reportsToUserId: ann }, svc.coworkerDeps())
     gtm = await svc.createCoworker(admin, { templateId: 'go-to-market-manager', name: `GTM ${tag}`, modelId: 'google/gemini-3.8-flash', reportsToUserId: marketing.id }, svc.coworkerDeps())
@@ -122,9 +122,9 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
     })
     const { ledgerSpentUsdToday } = await import('$lib/server/agent/ledger-spend')
 
-    const { composeCoworkerTurns, liveTurnCost } = await import('./live-turns')
-    const { liveCoworkerRunStore } = await import('./db-run-store')
-    const { liveCompanyContext } = await import('./company-context')
+    const { composeCoworkerTurns, liveTurnCost } = await import('../../../../modules/coworkers/server/live-turns')
+    const { liveCoworkerRunStore } = await import('../../../../modules/coworkers/server/db-run-store')
+    const { liveCompanyContext } = await import('../../../../modules/coworkers/server/company-context')
     const hub = await messagesHub()
     const mine = new Set([marketing.id, gtm.id])
     // Two app processes: each its own runtime, turns and listener; one database queue.

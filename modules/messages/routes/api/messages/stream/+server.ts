@@ -19,11 +19,11 @@ export const GET: RequestHandler = async ({ locals, request, url }) => {
   const [hub, d] = await Promise.all([messagesHub(), messagesDeps()])
   const resume = parseLastEventId(request.headers.get('last-event-id')) ?? parseLastEventId(url.searchParams.get('after'))
   const tracker = async () => (await import('$lib/server/presence')).presence()
-  const [{ liveCoworkerPresence }, { typingBoard, typingStreamFor }] = await Promise.all([
-    import('$lib/server/coworkers/presence'),
+  const [{ coworkerPresenceVia }, { typingBoard, typingStreamFor }] = await Promise.all([
+    import('../../../../coworker-presence'),
     import('../../../../typing'),
   ])
-  const feed = await presenceStreamFor(d, tracker, locals.user.id, await liveCoworkerPresence(typingBoard()), await liveWhereDrive())
+  const feed = await presenceStreamFor(d, tracker, locals.user.id, coworkerPresenceVia(typingBoard()), await liveWhereDrive())
   const typing = typingStreamFor(d, typingBoard(), locals.user.id)
   return messagesStreamResponse(hub, locals.user.id, resume, request.signal, feed, typing)
 }

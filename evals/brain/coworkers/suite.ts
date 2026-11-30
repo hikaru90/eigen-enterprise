@@ -146,8 +146,8 @@ async function castOf(company: EvalCompany, f: CompanyFixture, asker: MemberKey)
 async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: ScriptedGateway): Promise<CheckResult[]> {
   const { appSql } = await import('$lib/server/db')
   const { postMessage, listThread } = await import('../../../modules/messages/service')
-  const { COWORKER_TEMPLATES } = await import('$lib/server/coworkers')
-  const { stopNote } = await import('$lib/server/coworkers/turns')
+  const { COWORKER_TEMPLATES } = await import('../../../modules/coworkers/server')
+  const { stopNote } = await import('../../../modules/coworkers/server/turns')
   const { dbNow } = await import('../state')
   const { deps, cast, handleOf } = await castOf(company, f, DOES_LAUNCH.asker)
   const askerId = company.seeded.member[DOES_LAUNCH.asker]
@@ -220,7 +220,7 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
   const loopThread = await listThread(deps, askerId, loopRoot.id)
   const note = loopThread.replies.at(-1)
   const stopper = note ? cw[keyOf.get(note.authorId) as CoworkerKey] : undefined
-  const human = stopper ? await import('$lib/server/coworkers').then((s) => s.accountableHumanFor(stopper.id)) : null
+  const human = stopper ? await import('../../../modules/coworkers/server').then((s) => s.accountableHumanFor(stopper.id)) : null
   const expectedNote = human ? stopNote({ reason: 'thread_budget', humanHandle: handleOf(human.id), budget: PROMISED_THREAD_BUDGET, dailyCapUsd: 0 }) : null
   const loopRequests = gateway.requests.slice(pingStart).filter((r) => coworkerOf(r, cast) !== null).length
   const statuses = loop.map((r) => r.status)

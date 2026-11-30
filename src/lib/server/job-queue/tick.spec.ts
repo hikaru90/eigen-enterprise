@@ -39,8 +39,9 @@ vi.mock('./traces-tick', () => ({
 vi.mock('./calendar-reminders-tick', () => ({
   tickCalendarReminders: calendarTickMock,
 }))
-vi.mock('./coworker-rhythms-tick', () => ({
-  tickCoworkerRhythms: rhythmsTickMock,
+// AI co-workers (an official module) provide their rhythms' pass as their module tick from start().
+vi.mock('./module-ticks', () => ({
+  moduleTick: (id: string) => (id === 'coworkers' ? rhythmsTickMock : null),
 }))
 vi.mock('./patterns-tick', () => ({
   tickPatterns: patternsTickMock,

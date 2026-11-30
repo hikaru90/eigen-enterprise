@@ -1,7 +1,7 @@
 import type { AiBilling } from '$lib/ai-usage/billing'
 import type { AiAmounts } from '$lib/ai-usage/overview'
 import type { AiUsagePeriod } from '$lib/ai-usage/view'
-import type { CoworkerView } from '$lib/server/coworkers/service'
+import type { CoworkerView } from '$lib/ports/coworkers'
 
 /** GET /api/coworkers/[id]/profile (wish 7c6db153): the co-worker, the edit path for owner/admins, its usage (wish acdb941e). */
 export type CoworkerProfilePayload = {

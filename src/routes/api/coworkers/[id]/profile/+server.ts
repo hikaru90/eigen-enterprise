@@ -1,10 +1,10 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
 import type { AiUsageOverview } from '$lib/ai-usage/overview'
-import type { CoworkerProfilePayload } from '$lib/coworkers/profile'
 import { periodOf, periodRange } from '$lib/ai-usage/view'
+import type { CoworkerProfilePayload } from '$lib/coworkers/profile'
+import type { CoworkerView } from '$lib/ports/coworkers'
 import type { MemberRole } from '$lib/server/auth/roles'
-import type { CoworkerView } from '$lib/server/coworkers/service'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 
 /**

@@ -83,7 +83,7 @@ export class TurnPrompts {
   get(sessionId: string): string {
     const text = this.bySession.get(sessionId)
     if (text === undefined) {
-      throw new Error(`no co-worker turn is running in session ${sessionId}: a co-worker runs only through its turns ($lib/server/coworkers/turns.ts)`)
+      throw new Error(`no co-worker turn is running in session ${sessionId}: a co-worker runs only through its turns (../server/turns.ts)`)
     }
     return text
   }

@@ -1,9 +1,5 @@
 import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
-<<<<<<< HEAD
-import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage } from '$lib/ports/messages'
-=======
->>>>>>> worktree-agent-a98e6567368398fa1
 import { mentionHandleOf } from '$lib/coworkers/handle'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { isSingleEmoji } from '$lib/messages/emoji'

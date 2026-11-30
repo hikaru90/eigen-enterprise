@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit'
+import { CoworkerError } from '$lib/coworkers/errors'
 import { KernelError } from '$lib/kernel/errors'
-import { CoworkerError } from '$lib/server/coworkers/service'
 import { errorReport } from '$lib/server/errors/report'
 import { isWaitingForApproval, NotAMemberError } from './person-run'
 
@@ -85,8 +85,8 @@ export async function runAction<A extends string>(
         plain,
         nextSteps: [
           err instanceof CoworkerError
-            ? `The co-workers service (src/lib/server/coworkers/service.ts) refused this with CoworkerError "${err.code}"; the sentence says why. Its rules (who may change what, no reporting cycles, pool models only) are intended.`
-            : `The ${ctx.tool} tool failed (modules/coworkers/tools.ts → src/lib/server/coworkers/service.ts).`,
+            ? `The co-workers service (modules/coworkers/server/service.ts) refused this with CoworkerError "${err.code}"; the sentence says why. Its rules (who may change what, no reporting cycles, pool models only) are intended.`
+            : `The ${ctx.tool} tool failed (modules/coworkers/tools.ts → modules/coworkers/server/service.ts).`,
         ],
       }),
     })

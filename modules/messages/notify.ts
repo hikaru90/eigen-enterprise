@@ -12,7 +12,7 @@ import { canUse, listConversations, type MessageDto, type MessagesDeps } from '.
  * (plan/phase-ai-coworkers.md C3): `@marketing`. Recipients are never the
  * author, never someone who may not see the conversation, never someone
  * viewing it right now, and never a co-worker (it has no device; it hears a
- * mention through its trigger, $lib/server/coworkers/turns.ts).
+ * mention through its trigger, modules/coworkers/server/turns.ts).
  * "Their push settings" = whether they turned push on (have a subscription).
  */
 

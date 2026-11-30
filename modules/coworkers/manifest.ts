@@ -36,7 +36,8 @@ export const COWORKERS_TOOL_NAMES = [
  * AI co-workers and the org chart (plan/phase-ai-coworkers.md C1): AI
  * colleagues with their own seat (title, accountabilities, lens, model, daily
  * cap, reports-to) and the company-wide org chart of people and co-workers.
- * A system module (self-seeded on, core like Members). Internal for now: the
+ * Internal and always on: an official module since plan/phase-module-releases.md §10, its id stays
+ * in the core's SYSTEM_MODULE_IDS (modules/index.ts), which switches it back on at every boot. Internal for now: the
  * Org chart page and Settings → Co-workers come with C5; until then the CLI and
  * the agent reach everything through these tools.
  */
@@ -48,5 +49,8 @@ export const coworkersManifest: ModuleManifest = {
   description: 'AI co-workers with their own roles, models and accountabilities, and the company org chart.',
   toolNamespaces: [COWORKERS_MODULE_ID, 'org'],
   tools: [...COWORKERS_TOOL_NAMES],
+  // Changing one, switching it on or off, and a seat in the org chart wait on the approval mode (internal);
+  // creating and removing one always ask (approvalAlways on the tool), whatever the mode.
+  approvalGated: [...COWORKERS_GATED_TOOLS],
   permissions: { roles: ['admin', 'member', 'agent'] },
 }

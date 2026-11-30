@@ -1,6 +1,7 @@
 import { KernelError } from '$lib/kernel/errors'
 import { isViaBrain } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
+import type { CoworkersDirectoryPort } from '$lib/ports/coworkers'
 
 /**
  * Who a memory.* write lands with (owner report f8477602, 2026-11-17; CB3):
@@ -40,12 +41,29 @@ export const WORKS_FOR_NO_ONE =
 export const COWORKER_OFF =
   'This AI co-worker is switched off or removed, so it does not work in Memory. An admin turns it back on in Settings › Co-workers.'
 
+export const COWORKERS_NOT_RUNNING =
+  'AI co-workers are not running on this server (the Co-workers module is not loaded), so no co-worker works in Memory.'
+
+/**
+ * `coworkers.directory` (the co-workers are an official module), looked up now. Not loaded: a
+ * co-worker principal has no role card to write with, so its write is refused like a switched-off
+ * co-worker's (permission_denied, COWORKERS_NOT_RUNNING); a person's and the assistant's writes never ask.
+ */
+async function coworkersDirectory(): Promise<CoworkersDirectoryPort> {
+  const { getPort } = await import('$lib/module-host/ports')
+  try {
+    return await getPort<CoworkersDirectoryPort>('coworkers.directory')
+  } catch (err) {
+    if (err instanceof KernelError && err.code === 'port_unavailable') throw new KernelError('permission_denied', COWORKERS_NOT_RUNNING)
+    throw err
+  }
+}
+
 export async function liveMemoryWriterOf(ctx: ToolContext): Promise<MemoryWriter | null> {
   if (isViaBrain(ctx.principal)) return { kind: 'assistant', userId: ctx.principal.id }
   if (ctx.principal.kind === 'human') return { kind: 'self', userId: ctx.principal.id }
   if (ctx.principal.kind === 'coworker') {
-    const { getCoworker } = await import('$lib/server/coworkers')
-    const coworker = await getCoworker(ctx.principal.id)
+    const coworker = await (await coworkersDirectory()).get(ctx.principal.id)
     if (!coworker.enabled || coworker.removedAt !== null) throw new KernelError('permission_denied', COWORKER_OFF)
     return { kind: 'coworker', userId: coworker.id, name: coworker.name }
   }
