@@ -349,14 +349,13 @@ describe('moduleManifests', () => {
       'coworkers',
       'messages',
       'drive',
-      'calls',
       'contribute-hub',
       'trace-hub',
       'assistant',
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces', 'website'])
+    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'calls', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces', 'website'])
   })
 })
 
@@ -372,7 +371,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'coworkers',
       'messages',
       'drive',
-      'calls',
       'contribute-hub',
       'trace-hub',
       'assistant',
@@ -380,6 +378,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       // Official modules, after the compiled-in ones (the loader adds them at boot).
       'brand',
       'calendar',
+      'calls',
       'contacts',
       'contribute',
       'demo',
@@ -868,7 +867,9 @@ describe('Calls and Messages: who may be in a DM/channel call is the Messages an
   })
 
   it('calls.start by the agent halts at the approval gate (it rings people)', async () => {
+    // Calls is an official module: registered from source, gated by its manifest's approvalGated.
     const { kernel, activations } = makeInMemoryKernel()
+    await registerOfficialModulesFromSource(kernel)
     await activations.set('calls', true)
     const agent: ToolContext = {
       principal: { id: 'orchestrator', kind: 'agent', roles: ['admin', 'agent'] },

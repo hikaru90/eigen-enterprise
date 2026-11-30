@@ -1,5 +1,4 @@
 import type { MessagesDeps } from './messages/service'
-import type { MessagesCallContexts as CallContextPort, MessagesCallLog as CallLogPort } from '$lib/ports/messages'
 import { join } from 'node:path'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -28,6 +27,7 @@ import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
+import type { MessagesCallContexts as CallContextPort, MessagesCallLog as CallLogPort } from '$lib/ports/messages'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
