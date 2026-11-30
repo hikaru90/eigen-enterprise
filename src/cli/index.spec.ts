@@ -224,7 +224,15 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
     expect(traces).toMatchObject({ name: 'Product signals', internal: true })
     expect(traces.tools).toEqual(expect.arrayContaining(['traces.sent_list', 'traces.settings_set', 'traces.notice_seen']))
-    const official = ['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces']
+    // Website: reachable, self-seeded on (its manifest's `system`), publish / connect / deploy gated.
+    const website = data.modules.find((m: { id: string }) => m.id === 'website')
+    expect(website).toMatchObject({ name: 'Website', active: true })
+    expect(website.tools).toEqual(
+      expect.arrayContaining(['website.create_page', 'website.app_deploy', 'substrate.status', 'github.status']),
+    )
+    expect(kernel.registry.isDynamicallyGated('website.publish_page')).toBe(true)
+    expect(kernel.registry.isDynamicallyGated('website.app_deploy')).toBe(true)
+    const official = ['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces', 'website']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

@@ -3,11 +3,7 @@ import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
 import type { MailDomain } from './domains/view'
 import type { MessagesDeps } from './messages/service'
-import type { DriveSourceWriterPort } from '$lib/ports/drive'
-import type { ReposConnectedPort } from '$lib/ports/repos'
 import { join } from 'node:path'
-import { KernelError } from '$lib/kernel/errors'
-import { portAccess, providePort } from '$lib/module-host/ports'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -24,6 +20,7 @@ import {
   notifyActivationChange,
   type DbHandle,
 } from '$lib/kernel/db-stores'
+import { KernelError } from '$lib/kernel/errors'
 import type { EventSink } from '$lib/kernel/events'
 import { CHAT_GATEWAY_MODULE_ID, type Brain } from '$lib/kernel/gateway'
 import { ModuleRegistry, type ActivationStore } from '$lib/kernel/modules'
@@ -31,7 +28,10 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
+import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
+import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -94,15 +94,6 @@ import { createRoadmapTools } from './orchestrator/roadmap/tools'
 import { createWebTools } from './orchestrator/web/tools'
 import { traceHubManifest } from './trace-hub/manifest'
 import { createTraceHubTools } from './trace-hub/tools'
-import { createActivityTools } from './website/activity-tools'
-import { createDomainTools } from './website/apps/domain-tools'
-import { APP_AGENT_GATED_TOOLS, createAppTools } from './website/apps/tools'
-import { createWebsiteFoundingTools } from './website/founding-tools'
-import { createGitHubConnectTools } from './website/github/connect-tools'
-import { createGitHubTools } from './website/github/tools'
-import { createSubstrateTools } from './website/hosting/tools'
-import { WEBSITE_MODULE_ID, websiteManifest } from './website/manifest'
-import { createWebsiteTools } from './website/tools'
 
 export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 export { providePublishPort, startCompanyModules } from './company-modules/live'
@@ -121,7 +112,8 @@ const TRACES_MODULE_ID = 'traces'
 export const moduleManifests = [
   memoryManifest,
   emailManifest,
-  websiteManifest,
+  // Website (site, hosting, GitHub, apps) is an official module (modules/website, plan/phase-module-releases.md §10):
+  // registered from its bundle, self-seeded and approval-gated by its manifest.
   brandManifest,
   orchestratorManifest,
   membersManifest,
@@ -158,7 +150,7 @@ export const moduleManifests = [
  * the picker's choose is owner-only).
  */
 export const SYSTEM_MODULE_IDS = [
-  WEBSITE_MODULE_ID,
+  // Website is an official module since plan/phase-module-releases.md §10: the loader seeds it from its manifest (`system`).
   EMAIL_MODULE_ID,
   MEMBERS_MODULE_ID,
   // Memory (phase-cohesion C3): the owner's notes/tasks/projects/capture and the
@@ -209,10 +201,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'brand.visual_set_activate',
   // Brand › Social: an agent's delete of a post and its files waits on the approval mode.
   ...BRAND_WRITE_TOOLS,
-  // Website founding journey: publishing is a public, owner-owned act — the
-  // journey's website.publish_page artifacts gate here (approval_required),
-  // surfacing as the chatbox approval card until the owner decides.
-  'website.publish_page',
+  // Website (publish, GitHub connect/disconnect, app deploy/env): an official module now, gated by
+  // its manifest's approvalGated (registerModuleTools).
   // Phase-3 M2: the agent's repo hands land on the instance repo here —
   // merging agent work into the company repo is an owner decision made in chat.
   'repo.merge',
@@ -220,13 +210,6 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // harness fixes "module not active" itself — audited, reversible, no approval).
   // DEACTIVATING takes capability away from the company: the owner's yes in chat.
   'kernel.module_deactivate',
-  // Connecting a GitHub repo is internal (auto in "reasonable" mode); disconnecting
-  // drops what a deploy depends on, so it is destructive (plan/github-connect.md).
-  'website.github_connect_repo',
-  'website.github_disconnect_repo',
-  // Deploying an app and setting its env change the server: the agent may do it
-  // only through this gate (owner decision 3, plan/phase-platform.md; D11).
-  ...APP_AGENT_GATED_TOOLS,
   // Members: inviting sends company mail to a person (external); a role change
   // grants or takes away rights (internal). Both wait on the approval mode.
   'members.invite',
@@ -412,20 +395,12 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   registerModuleTools(registry, modules, [
     ...createMemoryTools(),
     ...createEmailTools(),
-    ...createWebsiteTools(),
-    ...createWebsiteFoundingTools(),
     ...createBrandTools(),
     ...createRepoTools({
       engine: options.repoEngine ?? createRepoEngine({ eventSink }),
     }),
     ...createRoadmapTools(),
     ...createWebTools(),
-    ...createSubstrateTools(),
-    ...createGitHubTools(),
-    ...createGitHubConnectTools(),
-    ...createAppTools(),
-    ...createDomainTools(),
-    ...createActivityTools(),
     ...createOwleryTools(),
     ...createEmailPlatformTools(),
     ...createInboxTools(),

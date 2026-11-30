@@ -1,5 +1,5 @@
 import type { ModuleManifest } from '$lib/kernel/modules'
-import { APP_TOOL_NAMES } from './apps/manifest'
+import { APP_AGENT_GATED_TOOLS, APP_TOOL_NAMES } from './apps/manifest'
 import { GITHUB_CONNECT_TOOL_NAMES, GITHUB_TOOL_NAMES } from './github/manifest'
 import { SUBSTRATE_TOOL_NAMES } from './hosting/manifest'
 
@@ -43,4 +43,17 @@ export const websiteManifest: ModuleManifest = {
     ...GITHUB_TOOL_NAMES,
   ],
   permissions: { roles: ['admin', 'agent', 'service'] },
+  approvalGated: [
+    // Website founding journey: publishing is a public, owner-owned act — the journey's
+    // website.publish_page artifacts gate here, surfacing as the chatbox approval card.
+    'website.publish_page',
+    // Connecting a GitHub repo is internal (auto in "reasonable" mode); disconnecting drops what a
+    // deploy depends on, so it is destructive (plan/github-connect.md).
+    'website.github_connect_repo',
+    'website.github_disconnect_repo',
+    // Deploying an app and setting its env change the server (owner decision 3; D11).
+    ...APP_AGENT_GATED_TOOLS,
+  ],
+  // Self-seeded active (a box can't forget its hosting); the loader seeds it from here.
+  system: true,
 }

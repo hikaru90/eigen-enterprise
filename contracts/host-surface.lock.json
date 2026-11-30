@@ -2,6 +2,7 @@
   "format": "eigen.host-surface/1",
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
+    "$env/dynamic/private": ["env"],
     "$lib/app-version": ["APP_VERSION"],
     "$lib/calls/devices": [
       "DEVICES_KEY",
@@ -15,9 +16,26 @@
       "remember",
       "selectedDevice"
     ],
+    "$lib/domains/hostname": [
+      "HOSTNAME",
+      "HOSTNAME_MAX_LENGTH",
+      "hostnameSchema",
+      "isHostname",
+      "registrableDomainOf"
+    ],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
     "$lib/gestures/swipe-action": ["swipe"],
     "$lib/i18n/ui-locale": ["UI_LOCALE_OPTIONS", "normalizeUiLocale"],
+    "$lib/kernel/approvals": [
+      "APPROVAL_MODES",
+      "InMemoryApprovalModeStore",
+      "InMemoryApprovalStore",
+      "ModeAwareApprovalPolicy",
+      "StaticApprovalPolicy",
+      "isApprovalMode",
+      "newApprovalRequest",
+      "sameApprovalInput"
+    ],
     "$lib/kernel/cloudevents": ["KERNEL_EVENT_SOURCE", "eventType", "moduleSource", "toCloudEvent"],
     "$lib/kernel/errors": ["KernelError", "isKernelErrorCode"],
     "$lib/kernel/events": ["InMemoryEventSink", "emitKernelEvent", "nextEventId"],
@@ -1503,7 +1521,15 @@
       "wish_votes_one",
       "wish_votes_other"
     ],
+    "$lib/server/activity/kernel-events": [
+      "FEED_EVENT_TYPES",
+      "FEED_PAYLOAD_FIELDS",
+      "listKernelEvents",
+      "toFeedItem"
+    ],
+    "$lib/server/api-keys/api-key-utils": ["generateApiKey", "hashApiKey"],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
+    "$lib/server/auth/require-admin": ["requireAdmin"],
     "$lib/server/auth/require-capability": ["requireCapability", "userCapabilities"],
     "$lib/server/auth/user-role": [
       "MEMBER_ROLES",
@@ -1580,6 +1606,7 @@
     ],
     "$lib/server/db/execute-rows": ["rowsFromDbExecute"],
     "$lib/server/db/gateway.schema": ["kernelGatewayAllowlist", "kernelGatewaySessions"],
+    "$lib/server/db/github.schema": ["githubAppLinks", "githubConnectedRepos", "githubConnection"],
     "$lib/server/db/inbox.schema": [
       "inboxAttachments",
       "inboxLabels",
@@ -1751,6 +1778,8 @@
       "traceShareSettings",
       "traceValueVerdict"
     ],
+    "$lib/server/db/website-services.schema": ["websiteServices"],
+    "$lib/server/db/website.schema": ["websiteContact", "websiteContent"],
     "$lib/server/decisions/decide": ["decide", "decideMany", "inputDigest", "liveDecideDeps"],
     "$lib/server/decisions/kind": ["decisionKindCatalog", "defineDecisionKind", "isDecisionKind"],
     "$lib/server/demo/guest-access": [
@@ -1775,9 +1804,43 @@
       "isActiveDemoGuestUser",
       "isDemoModuleActiveInDb"
     ],
+    "$lib/server/domains/addresses": ["addressesShowing"],
+    "$lib/server/domains/targets": [
+      "CALLS_WORKLOAD",
+      "HostTargetError",
+      "describeShows",
+      "planTarget",
+      "readStatus",
+      "removeTarget",
+      "sameShows",
+      "setTarget",
+      "showsOf"
+    ],
+    "$lib/server/ee/client": [
+      "BACKUP_SNAPSHOT_ID",
+      "EE_CONTROL_SOCKET",
+      "EeClient",
+      "PREVIEW_BUSY",
+      "PreviewBusyError",
+      "SubstrateError",
+      "SubstrateUnavailableError",
+      "controlSocketPath",
+      "socketTransport"
+    ],
+    "$lib/server/ee/human": ["requireHuman"],
     "$lib/server/env/private-env": ["env"],
     "$lib/server/errors/report": ["GENERIC_SENTENCE", "errorReport", "refusalReport"],
+    "$lib/server/github/api": ["GitHubApi", "GitHubApiError"],
     "$lib/server/github/git": ["gitBlobSha", "verifyGitBlobSha"],
+    "$lib/server/github/plain-errors": [
+      "CLASSIC_TOKEN_REFUSED",
+      "GitHubUserError",
+      "asUserError",
+      "githubErrorReport",
+      "plainGitHubApiMessage",
+      "plainGitHubTokenMessage",
+      "plainMessage"
+    ],
     "$lib/server/github/tar": ["TarError", "readTarGz"],
     "$lib/server/github/token": [
       "createGitHubTokenClient",
@@ -1785,6 +1848,7 @@
       "sweepTarballs",
       "tokenRequest"
     ],
+    "$lib/server/http/api-error": ["isApiErrorBody", "jsonError"],
     "$lib/server/job-queue/constants": [
       "CALENDAR_MAIL_PROPOSAL_JOB",
       "COMPANY_EXPORT_JOB",
@@ -1807,6 +1871,7 @@
     ],
     "$lib/server/job-queue/module-jobs": ["provideModuleJobHandler", "runModuleJob"],
     "$lib/server/job-queue/module-ticks": ["moduleTick", "provideModuleTick"],
+    "$lib/server/llm/batch-json": ["extractBatchChatContent", "parseBatchJsonArray"],
     "$lib/server/llm/company-provider": ["companyOwnerId", "onCompanyProvider"],
     "$lib/server/llm/errors": [
       "LLM_CUT_SHORT_MESSAGE",
@@ -1886,13 +1951,36 @@
     ],
     "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
     "$lib/server/observability/redact-for-log": ["redactForLog"],
+    "$lib/server/onboarding/founding": [
+      "AlreadyFoundedError",
+      "FOUNDING_SLUGS",
+      "foundCompanyWebsite",
+      "openWebsiteFoundingJourney",
+      "recordFoundingInterview"
+    ],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
     "$lib/server/org/person-run": ["NotAMemberError", "isWaitingForApproval", "personRun"],
+    "$lib/server/overview/sources": [
+      "companyIdentity",
+      "foundingCompanyName",
+      "humanContext",
+      "overviewResultSources"
+    ],
     "$lib/server/plugins/background": ["pluginOn"],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
     "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
+    "$lib/server/website/owner-run": ["ownerRun", "systemModulesKernel"],
+    "$lib/shell/area-nav": [
+      "ASSISTANT_TABS",
+      "BRAND_TABS",
+      "DRIVE_TABS",
+      "WEBSITE_TABS",
+      "currentAreaTab",
+      "openableTabs"
+    ],
     "$lib/shell/href": ["appHref"],
+    "$lib/shell/module-copy": ["ownerModuleBlurb"],
     "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
