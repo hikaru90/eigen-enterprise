@@ -142,7 +142,7 @@ test('Make a wish: propose from the top bar, vote instead on a duplicate, an adm
     await trigger.click()
     await member
       .getByTestId('contribute-input')
-      .fill(`${second} ${verdict({ kind: 'feature', area: 'memory', duplicate_of: null })}`)
+      .fill(`${second} ${verdict({ kind: 'idea', area: 'messages', duplicate_of: null })}`)
     await member.getByTestId('contribute-send').click()
     await expect(member.getByTestId('contribute-done')).toContainText('Thanks — it’s on the board.')
     // The board embed re-syncs after the wish button embed refreshed the host page.
