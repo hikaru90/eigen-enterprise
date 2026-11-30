@@ -6,15 +6,15 @@ import {
   type IslandBeforeNavigate,
   type IslandHostApi,
 } from '../../../../contracts/official-module'
+import { AppUpdate } from '../../app-update/state.svelte'
 import { clientService, registerClientService } from '../../module-host/client-services'
 import { keeperService } from '../../module-host/core-client-services'
 import { createIslandNavigationHub } from '../../module-host/island-navigation'
-import { AppUpdate } from '../../app-update/state.svelte'
 import { PresenceFocus } from '../../presence/focus.svelte'
 import * as islandAppUpdate from './bridges/app-update'
-import { updated as islandUpdated } from './state'
 import Harness from './island-services-test-harness.svelte'
 import { setIslandHost } from './island.svelte'
+import { updated as islandUpdated } from './state'
 
 /**
  * plan/phase-module-releases.md §13 in a real browser: an island component on the module-kit shims

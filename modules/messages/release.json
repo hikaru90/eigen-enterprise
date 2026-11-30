@@ -1,0 +1,10 @@
+{
+  "id": "messages",
+  "version": "1.0.0",
+  "coreApi": "^1.0.0",
+  "mounts": [
+    { "prefix": "/messages", "kind": "page" },
+    { "prefix": "/api/messages", "kind": "api" }
+  ],
+  "ports": ["messages.chat", "messages.live", "messages.call-contexts", "messages.call-log"]
+}

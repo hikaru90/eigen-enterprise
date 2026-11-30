@@ -240,6 +240,13 @@ export type IslandHostApi = {
     },
   ) => Promise<void>
   invalidateAll: () => Promise<void>
+  /**
+   * §13: shallow routing, the core's own `$app/navigation` replaceState/pushState (a history entry
+   * with `state`, no navigation, no load). `pageState()` is the core's current `page.state`.
+   */
+  replaceState: (url: string, state: Record<string, unknown>) => void
+  pushState: (url: string, state: Record<string, unknown>) => void
+  pageState: () => Record<string, unknown>
   /** Post a form action the way `use:enhance` does; resolves to the deserialized ActionResult. */
   submit: (form: HTMLFormElement, submitter: HTMLElement | null) => Promise<unknown>
   /** `$env/dynamic/public` of the core. */

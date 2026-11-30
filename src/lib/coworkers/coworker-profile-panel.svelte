@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { CoworkerProfilePayload } from './profile'
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import type { AiUsagePeriod } from '$lib/ai-usage/view'
@@ -6,7 +7,6 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { m } from '$lib/paraglide/messages.js'
-  import type { CoworkerProfilePayload } from './profile'
   import AiMark from './ai-mark.svelte'
   import CoworkerUsage from './coworker-usage.svelte'
   import MentionHandle from './mention-handle.svelte'

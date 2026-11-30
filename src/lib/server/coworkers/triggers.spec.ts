@@ -1,5 +1,6 @@
 import type { Person } from '../../../../modules/messages/store'
 import { describe, expect, it } from 'vitest'
+import { messagesChat } from '../../../../modules/messages/ports'
 import { createChannel, openDm, postMessage } from '../../../../modules/messages/service'
 import { composeCoworkerTurns } from './live-turns'
 import { coworkerEmail } from './service'
@@ -145,7 +146,7 @@ describe('the trigger listener and the turn queue', () => {
       typing: fx.typing,
       registry: fx.registry,
       runtime: fx.runtime,
-      messages: fx.deps,
+      messages: messagesChat(async () => fx.deps),
       hub: fx.hub,
       coworkers: {
         get: async (id) => fx.coworkers.get(id)!,

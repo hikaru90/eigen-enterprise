@@ -5,6 +5,7 @@ import {
   bindPortActivations,
   clearPorts,
   getPort,
+  onPortChange,
   portAccess,
   providedPorts,
   providePort,
@@ -25,6 +26,24 @@ async function code(p: Promise<unknown>): Promise<{ code: string; message: strin
   }
   throw new Error('expected a KernelError')
 }
+
+describe('onPortChange (a consumer re-acquires on a provider change)', () => {
+  afterEach(() => clearPorts())
+  it('fires when the port is provided, re-provided with a new impl and withdrawn; not for the same impl; stops on unsubscribe', () => {
+    const seen: string[] = []
+    const off = onPortChange('hello.greeter', () => seen.push('changed'))
+    onPortChange('hello.other', () => seen.push('other'))
+    const v1 = greeter('Hi')
+    providePort('hello.greeter', v1, 'hello')
+    providePort('hello.greeter', v1, 'hello')
+    providePort('hello.greeter', greeter('Hey'), 'hello')
+    withdrawPorts('hello')
+    expect(seen).toEqual(['changed', 'changed', 'changed'])
+    off()
+    providePort('hello.greeter', v1, 'hello')
+    expect(seen).toHaveLength(3)
+  })
+})
 
 describe('port registry (plan/phase-module-releases.md §11)', () => {
   it('provides, gets (provider on) and withdraws a port', async () => {

@@ -4,7 +4,7 @@
  * (the core's value, through the `app.update` client service: §13).
  */
 import { coreAppUpdate } from './bridges/app-update'
-import { island, islandProps } from './island.svelte'
+import { island, islandHost, islandProps, shallow } from './island.svelte'
 
 export const page = {
   get url() {
@@ -29,8 +29,10 @@ export const page = {
   get route() {
     return { id: null }
   },
+  /** The core's page.state (§13 shallow routing), re-read after this island's replaceState/pushState. */
   get state() {
-    return {}
+    void shallow.tick
+    return islandHost().pageState()
   },
 }
 

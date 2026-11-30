@@ -1,4 +1,5 @@
 import type { InboxDeps, InboxSourceItem } from './inbox'
+import type { MessagesChat } from '$lib/ports/messages'
 
 /**
  * The inbox's sources (see inbox.ts), mapped structurally: which source an item
@@ -72,12 +73,14 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     import('$lib/server/coworkers/notices'),
     import('$lib/server/coworkers/rhythm-live'),
   ])
-  const [{ mentionsOf }, { messagesDeps }] = await Promise.all([import('../../../../modules/messages/mentions'), import('../../../../modules/messages/live')])
+  // Messages is an official module: its mentions come through its `messages.chat` port, looked up now.
+  const { getPort } = await import('$lib/module-host/ports')
+  const chat = await getPort<MessagesChat>('messages.chat')
   const [questions, tasks, notices, mentions] = await Promise.all([
     listQuestions(await teamQuestionDeps(), userId, { forMe: true }),
     needsYouTasks(await assignedTaskDeps(), userId),
     needsYouNotices(await liveNoticeDeps(), userId),
-    mentionsOf(await messagesDeps(), userId),
+    chat.mentionsOf(userId),
   ])
   return inboxItemsFrom({ questions: questions.questions, tasks, notices, mentions })
 }

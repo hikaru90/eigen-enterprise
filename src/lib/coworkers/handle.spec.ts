@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderMessageMarkdown } from '$lib/messages/markdown'
+import { renderMessageMarkdown } from '../../../modules/messages/ui/markdown'
 import { coworkerEmail, coworkerSlugFromEmail, mentionHandleOf, mentionNamesOf } from './handle'
 
 const CW_ID = '1a2b3c4d-0000-4000-8000-000000000001'

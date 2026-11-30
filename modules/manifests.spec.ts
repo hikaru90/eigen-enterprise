@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { officialManifestsFromSource } from '$lib/module-host/source'
 
 vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
 
@@ -9,7 +8,7 @@ import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
 import { getPort } from '$lib/module-host/ports'
-import { registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -216,11 +215,13 @@ describe('merged module manifests', () => {
   })
 
   it('declares who needs whom: Calls needs Messages, and every requirement names a known module', async () => {
-    // Calls is an official module (modules/calls): its manifest comes from source.
-    const calls = (await officialManifestsFromSource()).find((m) => m.id === 'calls')
-    const ids = new Set<string>(moduleManifests.map((m) => m.id))
+    // Calls and Messages are official modules: their manifests come from source.
+    const official = (await officialManifestsFromSource()).filter((m) => m.id === 'calls' || m.id === 'messages')
+    const calls = official.find((m) => m.id === 'calls')
+    const ids = new Set<string>([...moduleManifests, ...official].map((m) => m.id))
     expect(calls?.requires).toEqual(['messages'])
-    for (const m of [...moduleManifests, calls!])
+    expect(ids.has('messages')).toBe(true)
+    for (const m of [...moduleManifests, ...official])
       for (const id of m.requires ?? []) expect(ids.has(id), `${m.id} requires ${id}`).toBe(true)
   })
 
@@ -321,12 +322,11 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts, GitHub repos, Calendar, Brand, Website and Drive are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
+    // Contacts, GitHub repos, Calendar, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
       'members',
       'memory',
-      'messages',
       'contribute',
       'traces',
       'calls',

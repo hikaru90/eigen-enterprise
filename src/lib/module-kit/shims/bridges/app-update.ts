@@ -6,8 +6,8 @@
  * the core's reload banner sees it. Module-level, like the core's: no component context needed.
  */
 import type { IslandClientService } from '../../../../../contracts/official-module'
-import type { AppUpdate } from '$lib/app-update/state.svelte'
 import type { CheckUpdated } from '$lib/app-update/detect'
+import type { AppUpdate } from '$lib/app-update/state.svelte'
 import { islandHost } from '../island.svelte'
 
 export type { AppUpdate } from '$lib/app-update/state.svelte'

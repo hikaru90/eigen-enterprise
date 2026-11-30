@@ -1,5 +1,5 @@
-import type { Person } from '$lib/ports/messages'
 import { coworkerSlugFromEmail } from '$lib/coworkers/handle'
+import type { Person } from '$lib/ports/messages'
 
 /** A person's @handles and the people a body's @handles name (see notify.ts for the syntax). */
 

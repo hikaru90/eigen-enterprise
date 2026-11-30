@@ -37,12 +37,8 @@ import {
   bootstrapChatGateway,
   bootstrapKernel,
   buildKernel,
-  callContextsFromMessages,
-  callLogToMessages,
   moduleManifests,
 } from './index'
-import { createChannel, listMessages, openDm } from './messages/service'
-import { fixture as messagesFixture } from './messages/test-fixtures'
 import { bootstrapOrchestrator } from './orchestrator/bootstrap'
 import { OrchestratorBrain } from './orchestrator/brain'
 
@@ -321,14 +317,13 @@ describe('moduleManifests', () => {
       'orchestrator',
       'members',
       'coworkers',
-      'messages',
       'contribute-hub',
       'trace-hub',
       'assistant',
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'calls', 'contacts', 'contribute', 'demo', 'domains', 'drive', 'module-hub', 'recap', 'repos', 'traces', 'website'])
+    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'calls', 'contacts', 'contribute', 'demo', 'domains', 'drive', 'messages', 'module-hub', 'recap', 'repos', 'traces', 'website'])
   })
 })
 
@@ -342,7 +337,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'orchestrator',
       'members',
       'coworkers',
-      'messages',
       'contribute-hub',
       'trace-hub',
       'assistant',
@@ -356,6 +350,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'demo',
       'domains',
       'drive',
+      'messages',
       'module-hub',
       'recap',
       'repos',
@@ -787,58 +782,7 @@ describe('bootstrapChatGateway (composition root — gateway boot stage)', () =>
   })
 })
 
-describe('Calls and Messages: who may be in a DM/channel call is the Messages answer', () => {
-  it('a DM: its people; a stranger gets nothing (fail closed)', async () => {
-    const m = messagesFixture()
-    const port = callContextsFromMessages(async () => m.deps)
-    const dm = await openDm(m.deps, 'bea', ['carl'])
-    expect(await port.open('bea', 'dm', dm.id)).toEqual({
-      title: 'Bea Member, Carl Member',
-      memberIds: ['bea', 'carl'],
-    })
-    expect(await port.open('owner', 'dm', dm.id)).toBeNull() // owners never see others' DMs
-    expect(await port.isMember('carl', 'dm', dm.id)).toBe(true)
-    expect(await port.isMember('owner', 'dm', dm.id)).toBe(false)
-    expect(await port.open('bea', 'channel', dm.id)).toBeNull() // the kind must match
-    expect(await port.open('bea', 'dm', 'not-a-uuid')).toBeNull()
-  })
-
-  it('a private channel: its readers; outsiders get nothing', async () => {
-    const m = messagesFixture()
-    const port = callContextsFromMessages(async () => m.deps)
-    const ch = await createChannel(m.deps, 'owner', {
-      name: 'leads',
-      private: true,
-      userIds: ['carl'],
-    })
-    const ctx = await port.open('carl', 'channel', ch.id)
-    expect(ctx?.title).toBe('#leads')
-    expect(ctx?.memberIds.sort()).toEqual(['carl', 'owner'])
-    expect(await port.open('bea', 'channel', ch.id)).toBeNull()
-    expect(await port.isMember('bea', 'channel', ch.id)).toBe(false)
-  })
-
-  it('a call that is over becomes one call line in its conversation (structured, once per call)', async () => {
-    const m = messagesFixture()
-    const log = callLogToMessages(async () => m.deps)
-    const dm = await openDm(m.deps, 'bea', ['carl'])
-    const ended = {
-      callId: '22222222-2222-4222-8222-222222222222',
-      contextKind: 'dm' as const,
-      contextId: dm.id,
-      startedBy: 'bea',
-      outcome: 'ended' as const,
-      durationSeconds: 245,
-      endedAt: new Date(),
-    }
-    await log.callEnded(ended)
-    await log.callEnded(ended)
-    const page = await listMessages(m.deps, 'carl', dm.id)
-    expect(page.messages.map((x) => [x.authorId, x.body, x.call])).toEqual([
-      ['bea', '', { callId: ended.callId, outcome: 'ended', durationSeconds: 245 }],
-    ])
-  })
-
+describe('Calls approval gate', () => {
   it('calls.start by the agent halts at the approval gate (it rings people)', async () => {
     // Calls is an official module: registered from source, gated by its manifest's approvalGated.
     const { kernel, activations } = makeInMemoryKernel()

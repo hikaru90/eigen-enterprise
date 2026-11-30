@@ -7,7 +7,7 @@
   import { clientService } from '$lib/module-host/client-services'
   import type { EmbedPayload } from '$lib/module-host/embed'
   import { htmlAttr as attr } from '$lib/module-host/html-attr'
-  import { createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
+  import { coreShallowRouting, createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
   import { islandNavigation } from '$lib/module-host/island-navigation'
   import { publicEnv } from '$lib/module-host/island-public-env'
@@ -61,6 +61,7 @@
       ),
     navigation: islandNavigation.api,
     service: clientService,
+    shallow: coreShallowRouting,
   })
   const mount = createIslandMount({
     target,
