@@ -460,6 +460,23 @@ describe('assistant panel', () => {
     }
   })
 
+  // Contribute 5dd81a8a: on a phone the panel is a sheet pinned to the right
+  // edge — not full width — so the page stays visible behind it on the left.
+  it('on mobile is a right-anchored sheet, not full width', async () => {
+    await page.viewport(414, 896)
+    try {
+      await openPanel()
+      const el = panel().element() as HTMLElement
+      const style = getComputedStyle(el)
+      // Pinned to the right edge, inset from the left (the page peeks out).
+      expect(style.right).toBe('0px')
+      expect(style.left).not.toBe('0px')
+      expect(el.getBoundingClientRect().width).toBeLessThan(414)
+    } finally {
+      await page.viewport(1400, 900)
+    }
+  })
+
   it('"New conversation" starts a fresh chat session', async () => {
     await openPanel()
     await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()

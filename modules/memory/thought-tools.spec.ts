@@ -3,6 +3,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
 import { memoryManifest, THOUGHT_TOOL_NAMES } from './manifest'
 import { createThoughtTools, type ThoughtToolService } from './thought-tools'
+import { ASSISTANT_AUTHOR_LABEL } from './assistant-writes'
 
 function fakeService(): ThoughtToolService {
   return {
@@ -58,7 +59,7 @@ function fakeService(): ThoughtToolService {
       id === 'mine'
         ? { editable: true, author: 'user', authorKeyId: null, authorLabel: null }
         : id === 'assistants'
-          ? { editable: true, author: 'agent', authorKeyId: null, authorLabel: 'Assistant' }
+          ? { editable: true, author: 'agent', authorKeyId: null, authorLabel: ASSISTANT_AUTHOR_LABEL }
           : id === 'colleague'
             ? { editable: false, author: 'user', authorKeyId: null, authorLabel: null }
             : null,

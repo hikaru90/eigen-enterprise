@@ -29,7 +29,7 @@ export type MemoryWriter =
   | { kind: 'self' | 'assistant'; userId: string }
   | { kind: 'coworker'; userId: string; name: string }
 
-export const ASSISTANT_AUTHOR_LABEL = 'Assistant'
+export const ASSISTANT_AUTHOR_LABEL = 'Your company brain'
 
 /** The assistant's leash on visibility (plan/shared-memory-voice-agent-tools.md §1). */
 export const ASSISTANT_NEVER_SHARES =

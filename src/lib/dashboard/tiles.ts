@@ -9,7 +9,7 @@ export const DASHBOARD_TILES = ['ask', 'needs-you', 'apps', 'activity', 'pattern
 export type TileId = (typeof DASHBOARD_TILES)[number]
 
 export const TILE_LABELS: Record<TileId, string> = {
-  ask: 'Assistant',
+  ask: 'Your company brain',
   'needs-you': 'Waiting on you',
   apps: 'Apps',
   activity: 'Recent activity',

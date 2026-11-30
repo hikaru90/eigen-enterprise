@@ -22,7 +22,7 @@
 
   const FEATURE_LABEL: Record<SpeechFeature, string> = {
     dictation: 'Dictation (speech to text)',
-    voice: 'Assistant voice (text to speech)',
+    voice: 'Your company brain’s voice (text to speech)',
   }
 
   function providerLine(s: Extract<SpeechModelStatus, { endpoints: number }>): string {

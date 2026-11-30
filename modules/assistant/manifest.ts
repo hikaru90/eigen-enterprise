@@ -22,7 +22,7 @@ export const ASSISTANT_TOOL_NAMES = ['assistant.conversation_rename'] as const
  */
 export const assistantManifest: ModuleManifest = {
   id: ASSISTANT_MODULE_ID,
-  name: 'Assistant',
+  name: 'Your company brain',
   version: '0.1.0',
   description:
     'Talk to the company agent from every page: the top bar, the side panel and the conversations.',

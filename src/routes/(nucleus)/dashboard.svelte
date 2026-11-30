@@ -221,7 +221,7 @@
           aria-hidden="true"
           strokeWidth={1.75}
         />
-        <span class="truncate">Assistant conversations</span>
+        <span class="truncate">Conversations with your company brain</span>
       </a>
     {/if}
     {#if canInvite}
@@ -298,7 +298,7 @@
           aria-label="Ask the company brain"
           data-testid="dashboard-ask"
         >
-          <span class="stage-tag">Assistant</span>
+          <span class="stage-tag">Your company brain</span>
           <div class="flex w-full max-w-[19rem] flex-col items-center text-center">
             <span class="orb size-20" aria-hidden="true" data-testid="dashboard-ask-orb"></span>
             <p class="on-soft mt-3 text-[13px] leading-snug">
@@ -335,11 +335,17 @@
     {/if}
 
     <!-- Needs you: the black squircle on slate dusk, the count on the dot-matrix,
-         coral while something waits; a hairline legend, ticks on the edges. -->
+         coral while something waits; a hairline legend, ticks on the edges.
+         Contribute f955f4ae: with the approvals section hidden, the tile's #needs-you
+         anchor would lead nowhere — tapping it brings the section back instead. -->
     {#if shown('needs-you')}
       <div class="group/tile relative min-w-0 {assistant ? '' : 'xl:col-span-2'}">
         <a
-          href="#needs-you"
+          href={shown('approvals') ? '#needs-you' : undefined}
+          role={shown('approvals') ? undefined : 'button'}
+          tabindex={shown('approvals') ? undefined : 0}
+          onclick={shown('approvals') ? undefined : (event) => { event.preventDefault(); void changeTiles(showTile(hidden, 'approvals')) }}
+          onkeydown={shown('approvals') ? undefined : (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void changeTiles(showTile(hidden, 'approvals')) } }}
           class="stage stage-dusk grain h-full min-h-80 {stageLink}"
           data-testid="dashboard-needs-you-tile"
         >
@@ -731,7 +737,7 @@
                 class="text-sm text-muted-foreground"
                 data-testid="overview-approvals-assistant-off"
               >
-                The Assistant is switched off: approvals are decided in its conversation.{#if canManagePlugins}
+                Your company brain is switched off: approvals are decided in its conversation.{#if canManagePlugins}
                   Switch it on in <a
                     href={resolve('/settings/modules')}
                     class="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

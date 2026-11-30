@@ -66,7 +66,7 @@ export function isProblemStatus(s: MessageStatus): boolean {
 
 export const SOURCE_LABEL: Record<string, string> = {
   system: 'System',
-  agent: 'Assistant',
+  agent: 'Your company brain',
   api: 'API',
   test: 'Test',
   template: 'Template',

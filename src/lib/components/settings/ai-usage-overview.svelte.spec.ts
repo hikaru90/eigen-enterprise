@@ -70,7 +70,8 @@ describe('ai-usage-overview.svelte', () => {
     render(AiUsageOverview, { overview, period: '7' })
     expect(page.getByTestId('ai-usage-product-row').elements()).toHaveLength(AI_PRODUCT_IDS.length + 1)
     expect(page.getByText('Ranking search results').elements()).toHaveLength(0)
-    await rowOf('ai-usage-products').getByRole('button', { name: 'Brain' }).click()
+    // exact: the "Your company brain" row would otherwise also match (Contribute 6e858f16 rename).
+    await rowOf('ai-usage-products').getByRole('button', { name: 'Brain', exact: true }).click()
     await expect.element(page.getByText('Ranking search results')).toBeVisible()
   })
 
@@ -106,7 +107,8 @@ describe('ai-usage-overview.svelte', () => {
     await expect.element(page.getByTestId('ai-usage-spend')).toHaveTextContent('€1.71')
     await expect.element(page.getByTestId('ai-usage-provider-usd')).toHaveTextContent('$1.50 provider cost')
     await expect.element(page.getByTestId('ai-usage-billing')).toHaveTextContent('provider cost × 1.2, at 1 USD = 0.95 EUR (rate of 2026-11-27)')
-    const brain = rowOf('ai-usage-products').getByTestId('ai-usage-product-row').filter({ hasText: 'Brain' })
+    // exact: "Your company brain" also contains "Brain" (Contribute 6e858f16 rename).
+    const brain = rowOf('ai-usage-products').getByRole('row', { name: 'Brain €1.14 $1.00' })
     await expect.element(brain).toHaveTextContent('€1.14')
     await expect.element(brain).toHaveTextContent('$1.00')
     await expect.element(rowOf('ai-usage-products').getByText('Invoiced', { exact: true })).toBeVisible()

@@ -76,7 +76,7 @@ describe('daily bars on the hosted plan (eigenInference invoiced in EUR)', () =>
   it('the bars, the amounts and the legend are € invoiced', () => {
     const bars = dailyBars(overview)
     expect(bars[1]).toEqual({ date: '2026-11-23', amount: 0, segments: [] })
-    expect(bars[3]).toEqual({ date: '2026-11-25', amount: 2.28, segments: [{ id: 'assistant', label: 'Assistant', amount: 2.28 }] })
+    expect(bars[3]).toEqual({ date: '2026-11-25', amount: 2.28, segments: [{ id: 'assistant', label: 'Your company brain', amount: 2.28 }] })
     expect(shownAmount(overview.totals, billing)).toBe(2.28)
     expect(formatShown(2.28, billing)).toBe('€2.28')
     expect(usedProducts(overview).map((p) => p.id)).toEqual(['assistant'])

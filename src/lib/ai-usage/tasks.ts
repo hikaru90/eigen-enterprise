@@ -8,7 +8,7 @@
  */
 
 export const AI_PRODUCTS = {
-  assistant: { label: 'Assistant', description: 'The company assistant’s replies, the files it reads and its web searches.' },
+  assistant: { label: 'Your company brain', description: 'Your company brain’s replies, the files it reads and its web searches.' },
   coworkers: { label: 'AI co-workers', description: 'The turns of the company’s AI co-workers.' },
   memory: { label: 'Memory', description: 'Capturing and enriching notes, tasks and projects.' },
   brain: { label: 'Brain', description: 'Retrieval, answers, grounding and the knowledge graph.' },

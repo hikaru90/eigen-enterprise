@@ -200,7 +200,7 @@ describe('Settings → Plugins (owner and admins)', () => {
 
   it('lists the Assistant as an official plugin with its owner-facing line and its one tool; it switches off and on', async () => {
     expect(plugin(await loaded(), 'assistant')).toMatchObject({
-      name: 'Assistant',
+      name: 'Your company brain',
       origin: 'official',
       active: true,
       tools: ['assistant.conversation_rename'],
