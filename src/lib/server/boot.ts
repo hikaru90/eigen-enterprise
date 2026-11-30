@@ -72,6 +72,8 @@ export type AppBootOptions = {
   coworkers?: { start?: boolean }
   /** The company's own modules (U2 module host): default started (not while building); specs opt out. */
   companyModules?: { start?: boolean }
+  /** Our official modules from their bundles (plan/phase-module-releases.md §9): default loaded (not while building); specs opt out. */
+  officialModules?: { start?: boolean }
 }
 
 export type AppBootStatus = {
@@ -189,6 +191,20 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
     providePublishPort((await import('$lib/server/module-hub/publish-port')).livePublishPort())
     void startCompanyModules(kernel.registry).catch((err: unknown) => {
       console.error('[modules] could not start the company modules at boot:', err)
+    })
+  }
+
+  // Our official modules (plan/phase-module-releases.md §9), loaded from modules-dist/ into this
+  // kernel; one that fails is logged loudly by the loader and the others (and the app) keep running.
+  if (!building && (options.officialModules?.start ?? true)) {
+    void (async () => {
+      const [{ startOfficialModules }, { appSql }] = await Promise.all([
+        import('$lib/module-host/boot'),
+        import('$lib/server/db'),
+      ])
+      await startOfficialModules({ kernel, sql: appSql })
+    })().catch((err: unknown) => {
+      console.error('[modules] could not load the official modules at boot:', err)
     })
   }
 

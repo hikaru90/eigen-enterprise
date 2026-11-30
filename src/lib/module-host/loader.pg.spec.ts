@@ -1,0 +1,229 @@
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import postgres from 'postgres'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { InMemoryApprovalStore } from '$lib/kernel/approvals'
+import { InMemoryEventSink } from '$lib/kernel/events'
+import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
+import { KernelRegistry } from '$lib/kernel/registry'
+import type { ToolContext } from '$lib/kernel/types'
+import { createOfficialModuleHost } from './boot'
+import { createModuleLoader, type OfficialToolContext } from './loader'
+import { clearLoadedModules, getLoadedModule } from './mount-table'
+import { HOST_SURFACE_SHA256 } from './surface.generated'
+
+/**
+ * The official-module loader against the test DB (needs DATABASE_URL with migration 0206; skipped
+ * without it), on the hand-written bundles in fixtures/relfix/{0.1.0,0.2.0}. Each test copies them
+ * under node_modules/.cache (so their `import 'zod'` resolves, and a fresh path means a fresh
+ * native import) and stamps the core's current host-surface hash into the copy's module.json.
+ */
+
+const url = process.env.DATABASE_URL?.trim()
+const FIXTURES = join(import.meta.dirname, 'fixtures')
+const CACHE = join(process.cwd(), 'node_modules', '.cache', 'module-host-fixtures')
+const ctx: ToolContext = { principal: { id: 'u-owner', kind: 'human', roles: ['admin'] }, requestId: 'r1' }
+type Probe = { events: string[]; failStart: string | null }
+const probe = (): Probe => (globalThis as unknown as { __relfix: Probe }).__relfix
+
+let run = 0
+/** A fresh dist root holding both fixture versions; `edit` patches a version's module.json. */
+function distRoot(edit: (version: string, json: Record<string, unknown>) => void = () => {}): string {
+  const root = join(CACHE, `${process.pid}-${Date.now()}-${run++}`)
+  mkdirSync(root, { recursive: true })
+  cpSync(join(FIXTURES, 'relfix'), join(root, 'relfix'), { recursive: true })
+  for (const v of ['0.1.0', '0.2.0']) {
+    const p = join(root, 'relfix', v, 'module.json')
+    const json = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>
+    json.hostSurface = HOST_SURFACE_SHA256
+    edit(v, json)
+    writeFileSync(p, JSON.stringify(json))
+  }
+  writeFileSync(join(root, 'DISTRIBUTION.json'), JSON.stringify({ modules: { relfix: '0.1.0' } }))
+  return root
+}
+
+function kernel(): OfficialToolContext {
+  const activations = new InMemoryActivationStore()
+  return {
+    registry: new KernelRegistry({ activationStore: activations }),
+    modules: new ModuleRegistry(activations),
+    activations,
+    eventSink: new InMemoryEventSink(),
+    approvals: new InMemoryApprovalStore(),
+  }
+}
+
+describe.skipIf(!url)('official-module loader (Postgres)', () => {
+  let sql: postgres.Sql
+  const quiet = { log: () => {}, logError: () => {} }
+
+  const reset = async () => {
+    await sql`DROP TABLE IF EXISTS relfix_items`
+    await sql`DELETE FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix'`
+    await sql`DELETE FROM kernel_official_modules WHERE id = 'relfix'`
+  }
+
+  beforeAll(() => {
+    sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
+  })
+  beforeEach(async () => {
+    await reset()
+    clearLoadedModules()
+    ;(globalThis as unknown as { __relfix: Probe }).__relfix = { events: [], failStart: null }
+  })
+  afterAll(async () => {
+    await reset()
+    clearLoadedModules()
+    await sql.end()
+    rmSync(CACHE, { recursive: true, force: true })
+  })
+
+  it('loads a version: its tools run through the registry, it is in the mount table, its migrations are applied once and recorded', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+    expect(k.modules.isOfficialModule('relfix')).toBe(true)
+    expect(probe().events).toEqual(['start 0.1.0'])
+    const rows = await sql`SELECT tag FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix' ORDER BY tag`
+    expect(rows.map((r) => r.tag)).toEqual(['0001_relfix_init'])
+
+    // Loading the same version again applies nothing new.
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    expect((await sql`SELECT count(*)::int AS n FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix'`)[0].n).toBe(1)
+  })
+
+  it('swaps 0.1.0 → 0.2.0 → 0.1.0 with no restart: tools change, stop/start run in order, the newer migration is applied', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    await loader.loadVersion(join(root, 'relfix', '0.2.0'))
+
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.2.0' })
+    expect(await k.registry.execute('relfix.shout', { word: 'hi' }, ctx)).toEqual({ word: 'HI' })
+    const cols = await sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'relfix_items' ORDER BY column_name`
+    expect(cols.map((c) => c.column_name)).toEqual(['id', 'note'])
+
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+    expect(k.registry.get('relfix.shout')).toBeUndefined()
+    expect(probe().events).toEqual(['start 0.1.0', 'stop 0.1.0', 'start 0.2.0', 'stop 0.2.0', 'start 0.1.0'])
+  })
+
+  it('a failed swap (the new start throws) puts the old version back: tools, manifest, mount and start', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    probe().failStart = '0.2.0'
+
+    await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(
+      /relfix 0\.2\.0 could not be swapped in .*start of 0\.2\.0 failed on purpose; version 0\.1\.0 runs again/,
+    )
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+    expect(k.registry.get('relfix.shout')).toBeUndefined()
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+    expect(k.modules.get('relfix')?.version).toBe('0.1.0')
+    expect(probe().events).toEqual(['start 0.1.0', 'stop 0.1.0', 'start 0.2.0', 'stop 0.2.0', 'start 0.1.0'])
+  })
+
+  it('refuses a bundle built for another host surface or another core-api, leaving the running version alone', async () => {
+    const root = distRoot((v, json) => {
+      if (v === '0.2.0') json.hostSurface = 'f'.repeat(64)
+    })
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(/built against host surface ffffffffffff….*not loaded/)
+
+    const core = distRoot((v, json) => {
+      if (v === '0.2.0') json.coreApi = '^2.0.0'
+    })
+    await expect(loader.loadVersion(join(core, 'relfix', '0.2.0'))).rejects.toThrow(/needs core-api \^2\.0\.0, but this core is 1\./)
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+    expect(probe().events).toEqual(['start 0.1.0'])
+    // Refused before its migrations ran.
+    expect((await sql`SELECT count(*)::int AS n FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix'`)[0].n).toBe(1)
+  })
+
+  it('refuses a recorded migration whose file changed', async () => {
+    const root = distRoot()
+    const k = kernel()
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    writeFileSync(join(root, 'relfix', '0.2.0', 'migrations', '0001_relfix_init.sql'), 'SELECT 1;\n')
+    await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(/0001_relfix_init was already applied with other contents/)
+  })
+
+  it('host: boot loads the DISTRIBUTION version, install records the previous one, rollback goes back to it', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    expect(await host.loadAll()).toEqual({ loaded: ['relfix'], failed: [] })
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
+
+    expect(await host.install('relfix', '0.2.0', 'human:u-owner')).toEqual({ id: 'relfix', version: '0.2.0', previousVersion: '0.1.0' })
+    const status = await host.status()
+    expect(status.modules).toEqual([
+      {
+        id: 'relfix',
+        loaded: { version: '0.2.0', mounts: [{ prefix: '/m/relfix', kind: 'page' }] },
+        recorded: expect.objectContaining({ version: '0.2.0', previousVersion: '0.1.0', installedBy: 'human:u-owner' }),
+        distribution: '0.1.0',
+        available: ['0.1.0', '0.2.0'],
+      },
+    ])
+
+    expect(await host.rollback('relfix', 'human:u-owner')).toEqual({ id: 'relfix', version: '0.1.0', previousVersion: '0.2.0' })
+    expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
+
+    // A fresh process (new kernel, empty mount table) loads the RECORDED version.
+    clearLoadedModules()
+    await host.install('relfix', '0.2.0', null)
+    clearLoadedModules()
+    const k2 = kernel()
+    await createOfficialModuleHost({ kernel: k2, sql, root, ...quiet }).loadAll()
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+  })
+
+  it('host: rollback is refused past an -- ee:contract migration', async () => {
+    const root = distRoot()
+    writeFileSync(
+      join(root, 'relfix', '0.2.0', 'migrations', '0002_relfix_note.sql'),
+      '-- ee:contract\nALTER TABLE "relfix_items" ADD COLUMN IF NOT EXISTS "note" text;\n',
+    )
+    const k = kernel()
+    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    await host.loadAll()
+    await host.install('relfix', '0.2.0', null)
+    await expect(host.rollback('relfix', null)).rejects.toThrow(/cannot roll back from 0\.2\.0 to 0\.1\.0: migration 0002_relfix_note, applied after 0\.1\.0, is -- ee:contract/)
+    expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
+  })
+
+  it('host: a recorded version whose bundle is missing fails loudly for that module only; no modules-dist is no modules', async () => {
+    const root = distRoot()
+    await sql`INSERT INTO kernel_official_modules (id, version) VALUES ('relfix', '9.9.9')`
+    const errors: string[] = []
+    const host = createOfficialModuleHost({ kernel: kernel(), sql, root, log: () => {}, logError: (l) => errors.push(l) })
+    const out = await host.loadAll()
+    expect(out.loaded).toEqual([])
+    expect(out.failed[0].error).toMatch(/relfix 9\.9\.9 has no bundle at/)
+    expect(errors[0]).toMatch(/official module relfix 9\.9\.9 did NOT load/)
+
+    await sql`DELETE FROM kernel_official_modules WHERE id = 'relfix'`
+    const lines: string[] = []
+    const none = createOfficialModuleHost({ kernel: kernel(), sql, root: join(root, 'nope'), log: (l) => lines.push(l), logError: () => {} })
+    expect(await none.loadAll()).toEqual({ loaded: [], failed: [] })
+    expect(lines).toEqual([expect.stringMatching(/no official modules: .*nope does not exist/)])
+  })
+})

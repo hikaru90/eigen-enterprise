@@ -1,0 +1,105 @@
+import type { ModuleReleaseStatus } from './boot'
+import { z } from 'zod'
+import { KernelError } from '$lib/kernel/errors'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { officialModuleId, officialModuleVersion } from '../../../contracts/official-module'
+
+/**
+ * The official-module releases as registry tools (plan/phase-module-releases.md §9): read what
+ * runs, install a version of one module, roll it back to the version before, all while the app
+ * runs. Owner or admin; install and rollback always wait for a person's approval.
+ */
+
+export const KERNEL_MODULE_RELEASE_TOOL_NAMES = [
+  'kernel.module_release_status',
+  'kernel.module_release_install',
+  'kernel.module_release_rollback',
+] as const
+
+export type ModuleReleasePort = {
+  /** Whether this person is the owner or an admin (Settings → Updates' capability). */
+  canManage(userId: string): Promise<boolean>
+  status(): Promise<ModuleReleaseStatus>
+  install(id: string, version: string, by: string): Promise<{ id: string; version: string; previousVersion: string | null }>
+  rollback(id: string, by: string): Promise<{ id: string; version: string; previousVersion: string }>
+}
+
+const statusOutput = z.object({
+  modules: z.array(
+    z.object({
+      id: z.string(),
+      loaded: z.object({ version: z.string(), mounts: z.array(z.object({ prefix: z.string(), kind: z.enum(['page', 'api']) })) }).nullable(),
+      recorded: z
+        .object({ version: z.string(), previousVersion: z.string().nullable(), installedAt: z.string(), installedBy: z.string().nullable() })
+        .nullable(),
+      distribution: z.string().nullable(),
+      available: z.array(z.string()),
+    }),
+  ),
+})
+const installInput = z.object({ id: officialModuleId, version: officialModuleVersion }).strict()
+const rollbackInput = z.object({ id: officialModuleId }).strict()
+
+async function manager(port: ModuleReleasePort, ctx: ToolContext): Promise<string> {
+  if (ctx.principal.kind !== 'human')
+    throw new KernelError('no_person', 'This runs as a person (their own capability); this call runs as no person.')
+  if (!(await port.canManage(ctx.principal.id)))
+    throw new KernelError('permission_denied', 'Only the owner or an admin can see or change module releases.')
+  return ctx.principal.id
+}
+
+export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): ToolDescriptor[] {
+  const { port } = deps
+  return [
+    {
+      name: 'kernel.module_release_status',
+      module: 'kernel',
+      summary:
+        'Read the official modules’ releases: per module the version that runs (loaded, with the URL prefixes it owns), the recorded version and the one a rollback goes back to (recorded.previousVersion), the default version this core shipped (distribution), and the versions on this server that kernel.module_release_install can load (available). Owner or admin.',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      outputSchema: statusOutput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx) => {
+        await manager(port, ctx)
+        return port.status()
+      },
+    },
+    {
+      name: 'kernel.module_release_install',
+      module: 'kernel',
+      summary:
+        'Load another version of one official module into the running app, with no restart: its migrations run, its tools and pages swap in, and the version that ran before is kept as the rollback target. `version` must be one of kernel.module_release_status’s `available`. Owner or admin; waits for a person’s approval.',
+      auditClass: 'mutate',
+      approvalRisk: 'destructive',
+      approvalAlways: true,
+      activity: (input: { id: string; version: string }) => `Installed version ${input.version} of the ${input.id} module`,
+      inputSchema: installInput,
+      outputSchema: z.object({ id: z.string(), version: z.string(), previousVersion: z.string().nullable() }),
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = installInput.parse(input)
+        const by = await manager(port, ctx)
+        return port.install(i.id, i.version, `human:${by}`)
+      },
+    },
+    {
+      name: 'kernel.module_release_rollback',
+      module: 'kernel',
+      summary:
+        'Put the version of one official module that ran before back into the running app (kernel.module_release_status’s recorded.previousVersion), with no restart. Refused when a migration applied since that version is -- ee:contract. Owner or admin; waits for a person’s approval.',
+      auditClass: 'mutate',
+      approvalRisk: 'destructive',
+      approvalAlways: true,
+      activity: (input: { id: string }) => `Rolled the ${input.id} module back to its previous version`,
+      inputSchema: rollbackInput,
+      outputSchema: z.object({ id: z.string(), version: z.string(), previousVersion: z.string() }),
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = rollbackInput.parse(input)
+        const by = await manager(port, ctx)
+        return port.rollback(i.id, `human:${by}`)
+      },
+    },
+  ]
+}

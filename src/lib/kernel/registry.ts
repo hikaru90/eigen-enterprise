@@ -78,6 +78,8 @@ function parseOutput(schema: ZodType, output: unknown, toolName: string): unknow
 export class KernelRegistry {
   private readonly tools = new Map<string, ToolDescriptor>()
   private readonly dynamicallyGated = new Set<string>()
+  /** Tools registered `removable` (an official module's, plan/phase-module-releases.md §9). */
+  private readonly removable = new Set<string>()
   private readonly eventSink: EventSink
   private readonly activationStore: ActivationStore | undefined
   private readonly approvalPolicy: ApprovalPolicy
@@ -99,7 +101,7 @@ export class KernelRegistry {
    * lifetime (a company module's `approval: mode` tool, §4.5) — the same gate
    * the policy applies to the compiled-in gated tools.
    */
-  register(descriptor: ToolDescriptor, options: { gated?: boolean } = {}): void {
+  register(descriptor: ToolDescriptor, options: { gated?: boolean; removable?: boolean } = {}): void {
     if (this.tools.has(descriptor.name)) {
       throw new KernelError('duplicate_tool', `tool already registered: ${descriptor.name}`)
     }
@@ -131,21 +133,23 @@ export class KernelRegistry {
     this.approvalPolicy.validateTool?.(descriptor)
     this.tools.set(descriptor.name, descriptor)
     if (options.gated === true) this.dynamicallyGated.add(descriptor.name)
+    if (options.removable === true) this.removable.add(descriptor.name)
   }
 
   /**
    * Removes a tool (a company module redeployed with other tools, or removed).
-   * Only tools registered as removable — a company module's proxies — may go;
-   * the compiled-in surface never shrinks at runtime.
+   * Only a company module's proxies and tools registered `removable` (an official module the
+   * loader loaded, swapped for another version) may go; the compiled-in surface never shrinks.
    */
   unregister(name: string): void {
     const descriptor = this.tools.get(name)
     if (!descriptor) throw new KernelError('unknown_tool', `unknown tool: ${name}`)
-    if (!isCompanyModuleName(descriptor.module)) {
-      throw new Error(`tool ${name} belongs to core module ${descriptor.module}; only a company module's tools can be unregistered`)
+    if (!isCompanyModuleName(descriptor.module) && !this.removable.has(name)) {
+      throw new Error(`tool ${name} belongs to core module ${descriptor.module}; only a company module's or a loaded official module's tools can be unregistered`)
     }
     this.tools.delete(name)
     this.dynamicallyGated.delete(name)
+    this.removable.delete(name)
   }
 
   /** True when the tool waits on the approval mode because it was registered gated. */

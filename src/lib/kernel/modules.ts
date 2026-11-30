@@ -86,6 +86,8 @@ export class ModuleRegistry {
   private readonly namespaces = new Map<string, string>()
   /** Kernel ids (`x-<id>`) of the company modules registered through registerCompanyModule. */
   private readonly companyModules = new Set<string>()
+  /** Ids of the official modules the loader registered (registerOfficialModule): removable on a swap. */
+  private readonly officialModules = new Set<string>()
   private companySwitch: CompanyModuleSwitch | null = null
 
   constructor(private readonly activations: ActivationStore) {}
@@ -137,6 +139,30 @@ export class ModuleRegistry {
     for (const namespace of manifestNamespaces(manifest)) this.namespaces.delete(namespace)
     this.manifests.delete(kernelModuleId)
     this.companyModules.delete(kernelModuleId)
+  }
+
+  /**
+   * An official module's manifest (the loader, plan/phase-module-releases.md §9): checked like a
+   * core one, but removable again (unregisterOfficialModule) when another version swaps in.
+   */
+  registerOfficialModule(manifest: ModuleManifest): void {
+    this.register(manifest)
+    this.officialModules.add(manifest.id)
+  }
+
+  /** Removes an official module's manifest (a version swap or rollback); core manifests stay refused. */
+  unregisterOfficialModule(id: string): void {
+    if (!this.officialModules.has(id)) {
+      throw new Error(`${id} is not an official module the loader registered; only those can be unregistered`)
+    }
+    const manifest = this.requireManifest(id)
+    for (const namespace of manifestNamespaces(manifest)) this.namespaces.delete(namespace)
+    this.manifests.delete(id)
+    this.officialModules.delete(id)
+  }
+
+  isOfficialModule(id: string): boolean {
+    return this.officialModules.has(id)
   }
 
   isCompanyModule(id: string): boolean {
