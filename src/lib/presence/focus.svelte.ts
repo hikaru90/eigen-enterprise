@@ -1,6 +1,7 @@
+import type { WhereItem } from './where'
 import { getContext, onDestroy, setContext } from 'svelte'
 import { afterNavigate } from '$app/navigation'
-import type { WhereItem } from './where'
+import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /**
  * The one thing a page has open (plan/phase-multiplayer-presence.md):
@@ -10,6 +11,9 @@ import type { WhereItem } from './where'
  * once when it changes (`changed`).
  */
 export class PresenceFocus {
+  /** Every change of what the getters read, for listeners outside Svelte (§13 client services). */
+  readonly changes = new ChangeFeed()
+
   #item = $state<WhereItem | null>(null)
 
   constructor(private readonly changed: () => void) {}
@@ -22,6 +26,7 @@ export class PresenceFocus {
     const now = this.#item
     if (now === item || (now && item && now.kind === item.kind && now.id === item.id)) return
     this.#item = item ? { kind: item.kind, id: item.id } : null
+    this.changes.notify()
     this.changed()
   }
 }

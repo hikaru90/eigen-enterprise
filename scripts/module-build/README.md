@@ -42,7 +42,7 @@ modules/<id>/
   `svelte/server` render of a generated island root: the layouts' `+layout.svelte` (outer → inner,
   `data = props.layoutData[level]`, `children` snippet) around `+page.svelte` (`data`, `form`).
 - `client/<entry>.js`: one entry per page (`page.client`, a path under `client/`), exporting
-  `hydrate(target, props)` → `{ update, destroy }`; hashed shared chunks in `client/chunks/`.
+  `hydrate(target, props)` → `{ update, destroy }`; each entry is its own self-contained bundle (no shared chunks), so two islands of one module share no shim state.
   Vite `base` is `/_modules/<id>/<version>/`. `client/<id>.css`: the module's Tailwind.
 - `migrations/`: copied as is.
 - §11 embeds: `embeds` in server.mjs, one `{ name, load, actions, render, client }` per `embeds/<name>/`
@@ -74,7 +74,28 @@ does not export, or any other `$app/*` / `$env/*`, fails the build. The island's
 what SvelteKit gives a page: `{...coreData, ...data}`, where `coreData` is the core's current
 `page.data` (`IslandHostApi.coreData()`, taken on hydrate and on every `update`).
 
-Server build: `$app/state`, `$app/stores`, `$app/navigation`, `$app/forms` map to
+Navigation lifecycle (plan §13): the client `$app/navigation` shim also exports `beforeNavigate`,
+`afterNavigate` and `onNavigate` with SvelteKit's call shape (call them while a component
+initialises). They register with the core router through `IslandHostApi` (link clicks, goto,
+Back/Forward and leaving the page; `cancel()` stops it) and drop when the component is destroyed.
+`afterNavigate` also fires once on mount (`type: 'enter'`), as SvelteKit's does.
+
+Client services (plan §13): the specifiers in the contract's `ISLAND_CLIENT_SERVICES`
+(`$lib/calls/live-calls.svelte`, `$lib/messages/self-presence.svelte`,
+`$lib/presence/company-presence.svelte`, `$lib/presence/focus.svelte`) map to bridges in
+`src/lib/module-kit/shims/bridges/`: the same getters (`getLiveCalls()` …) returning the core's own
+keeper through `IslandHostApi.service(name)`, with an island-side `$state` bumped by the keeper's
+change feed, so island templates update with the core. Only the getters (and types) are exported;
+the classes and setters stay the core layout's. A missing service throws `service_unavailable`.
+The list is locked in `contracts/host-surface.lock.json` (`clientBridges`). In the server build
+the same specifiers map to `shims/server/bridges/`: fresh, never-connected keepers, as the core's
+own server render of the nucleus layout has them.
+
+Shell flags (plan §13): a module page's load may return `shell: { callTab?: boolean }`
+(`moduleShellFlags`; any other key fails the page). The page host takes it out of the module data
+and lifts the flags into the core page data, where the nucleus layout reads them.
+
+Server build: `$app/state`, `$app/stores`, `$app/navigation`, `$app/forms` (and the §13 bridged specifiers) map to
 `src/lib/module-kit/shims/server/` (the core's copies only work inside the core's own render).
 `state`/`stores`: `page` from the props `render()` received (`data` = `{...coreData, ...data}`,
 `coreData` being the core's layout data, server only, never in the browser payload), `navigating`

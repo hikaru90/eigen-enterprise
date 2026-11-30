@@ -6,12 +6,14 @@ import {
   type IslandClientEntry,
   type IslandHostApi,
 } from '../../../contracts/official-module'
+import { clientService } from './client-services'
+import { islandNavigation, type IslandNavigationApi } from './island-navigation'
 import { publicEnv } from './island-public-env'
 
 /**
  * The browser side of the page host (plan/phase-module-releases.md §9): what islands reach the
- * core router through (`window.__eigenIslandHost`). After every invalidation it calls the mounted
- * IslandHost's `sync`, which hands the island its new props; a form post only posts and applies
+ * core router through (`window.__eigenIslandHost`). After every invalidation it re-syncs EVERY live
+ * island and embed on the page (`syncAllIslands`), each reading its new props; a form post only posts and applies
  * the result to the core (the island's `enhance` invalidates after its reset, as SvelteKit's).
  */
 type Sync = () => Promise<void>
@@ -31,6 +33,10 @@ export type IslandHostDeps = {
    * `/_embed/<id>/<name>?/<action>` (`embedActionUrl`). Absent: the form's own action.
    */
   actionUrl?: (href: string) => string
+  /** §13: the page's navigation hub (`islandNavigation.api`). */
+  navigation: IslandNavigationApi
+  /** §13: the core's client services (`clientService`). */
+  service: IslandHostApi['service']
 }
 
 /** The host API over explicit dependencies (the real ones in `installIslandHost`). */
@@ -68,6 +74,10 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
       await deps.applyAction(result)
       return result
     },
+    beforeNavigate: (cb) => deps.navigation.beforeNavigate(cb),
+    afterNavigate: (cb) => deps.navigation.afterNavigate(cb),
+    onNavigate: (cb) => deps.navigation.onNavigate(cb),
+    service: (name) => deps.service(name),
   }
 }
 
@@ -87,6 +97,8 @@ export function installIslandHost(sync: Sync, pageData: () => Record<string, unk
     sync: async () => {
       if (current) await current()
     },
+    navigation: islandNavigation.api,
+    service: clientService,
   })
   ;(window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL] = api
   return () => {
