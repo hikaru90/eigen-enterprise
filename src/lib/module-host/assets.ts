@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { error, type RequestEvent } from '@sveltejs/kit'
 import { OFFICIAL_MODULE_CLIENT_DIR } from '../../../contracts/official-module'
-import { getLoadedModule } from './mount-table'
+import { getLoadedModule, officialModulesReady } from './mount-table'
 
 /**
  * `/_modules/<id>/<version>/client/<file>` (plan/phase-module-releases.md §9): a loaded module's
@@ -30,6 +30,7 @@ const TYPES: Record<string, string> = {
 }
 
 export async function GET(event: RequestEvent): Promise<Response> {
+  await officialModulesReady()
   const rest = event.params.path ?? ''
   const [id, version, ...file] = rest.split('/')
   const loaded = id ? getLoadedModule(id) : undefined

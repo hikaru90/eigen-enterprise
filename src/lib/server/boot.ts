@@ -23,6 +23,7 @@ import {
   type OrchestratorStatus,
 } from '../../../modules/orchestrator/bootstrap'
 import { ORCHESTRATOR_PERSONA_PROMPT } from '../../../modules/orchestrator/brain'
+import { markOfficialModulesReady } from '$lib/module-host/mount-table'
 import { createEeAgentTool } from '../../cli/brain-tool'
 
 /**
@@ -196,6 +197,7 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
 
   // Our official modules (plan/phase-module-releases.md §9), loaded from modules-dist/ into this
   // kernel; one that fails is logged loudly by the loader and the others (and the app) keep running.
+  // Requests to module URLs wait for this (mount-table officialModulesReady).
   if (!building && (options.officialModules?.start ?? true)) {
     void (async () => {
       const [{ startOfficialModules }, { appSql }] = await Promise.all([
@@ -203,10 +205,12 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
         import('$lib/server/db'),
       ])
       await startOfficialModules({ kernel, sql: appSql })
-    })().catch((err: unknown) => {
-      console.error('[modules] could not load the official modules at boot:', err)
-    })
-  }
+    })()
+      .catch((err: unknown) => {
+        console.error('[modules] could not load the official modules at boot:', err)
+      })
+      .finally(() => markOfficialModulesReady())
+  } else markOfficialModulesReady()
 
   // Durable journey state: DB-backed via the same lazy pooled-handle pattern
   // the kernel stores use (request-scoped when inside ALS, pooled otherwise).

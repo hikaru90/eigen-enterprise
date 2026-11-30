@@ -1,5 +1,5 @@
 import type { ModuleRoute, OfficialModuleJson } from '../../../contracts/official-module'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearLoadedModules, matchPattern, resolveRoute, setLoadedModule } from './mount-table'
 
 const json = (id: string, mounts: OfficialModuleJson['mounts']): OfficialModuleJson => ({
@@ -53,5 +53,25 @@ describe('resolveRoute', () => {
     load('a', [{ prefix: '/m/a', kind: 'page' }], [page('/m/a/[id]')])
     expect(resolveRoute('/m/a', 'page')).toBeNull()
     expect(resolveRoute('/m/a/1', 'page')?.route.pattern).toBe('/m/a/[id]')
+  })
+})
+
+describe('readiness', () => {
+  it('waits until boot marks the official modules ready', async () => {
+    vi.resetModules()
+    const t = await import('./mount-table')
+    let done = false
+    const waiting = t.officialModulesReady().then(() => (done = true))
+    await Promise.resolve()
+    expect(done).toBe(false)
+    t.markOfficialModulesReady()
+    await waiting
+    expect(done).toBe(true)
+  })
+  it('fails waiting requests when the app boot failed', async () => {
+    vi.resetModules()
+    const t = await import('./mount-table')
+    t.failOfficialModules(new Error('boot failed'))
+    await expect(t.officialModulesReady()).rejects.toThrow('boot failed')
   })
 })

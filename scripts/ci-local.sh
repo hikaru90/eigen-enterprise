@@ -19,6 +19,8 @@ step lint:migrations -- npm run -s lint:migrations
 step assert:svelte-naming -- npm run -s assert:svelte-naming
 step check -- npm run -s check
 step contract:check -- npm run -s contract:check
+# The official modules' host surface (plan/phase-module-releases.md §9): the lock and the generated core file match module code.
+step surface:check -- node scripts/module-build/surface.mjs --check
 # Test cache (scripts/test-cache/README.md): only the spec files a change can affect since the
 # suite last passed on a clean tree; EE_GATE_FULL=1 runs all of them.
 step test:unit -- node scripts/test-cache/vitest.mjs unit -- --reporter=default --reporter=json --outputFile.json="$reports/vitest-unit.json"

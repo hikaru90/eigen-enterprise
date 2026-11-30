@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { isHttpError, type RequestEvent } from '@sveltejs/kit'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { GET } from './assets'
 import { clearLoadedModules, setLoadedModule } from './mount-table'
 
@@ -16,6 +16,7 @@ beforeAll(() => {
   writeFileSync(path.join(dir, 'server.mjs'), 'secret')
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
+beforeEach(() => clearLoadedModules())
 afterEach(() => clearLoadedModules())
 
 const json = { id: 'hello', version: '1.0.0', mounts: [], css: [] } as unknown as OfficialModuleJson

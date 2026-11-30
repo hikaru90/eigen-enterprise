@@ -7,7 +7,7 @@ import {
   type ModuleAction,
   type ModuleEvent,
 } from '../../../contracts/official-module'
-import { resolveRoute } from './mount-table'
+import { officialModulesReady, resolveRoute } from './mount-table'
 
 /**
  * The page host (plan/phase-module-releases.md §9): `load` and `actions` of every page forwarder
@@ -44,6 +44,7 @@ const clientUrl = (id: string, version: string, file: string): string =>
   officialModuleAssetUrl(id, version, `${OFFICIAL_MODULE_CLIENT_DIR}/${file}`)
 
 export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayload }> {
+  await officialModulesReady()
   const resolved = resolveRoute(event.url.pathname, 'page')
   if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
   const { module, route, params } = resolved
@@ -95,6 +96,7 @@ export const actions: Record<string, (event: RequestEvent) => Promise<unknown>> 
     get: (_target, name) => {
       if (typeof name !== 'string') return undefined
       return async (event: RequestEvent) => {
+        await officialModulesReady()
         const resolved = resolveRoute(event.url.pathname, 'page')
         if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
         const moduleActions = resolved.route.page.actions

@@ -1,7 +1,7 @@
 import type { ModuleRoute, OfficialModuleJson } from '../../../contracts/official-module'
 import type { RequestEvent, ServerLoadEvent } from '@sveltejs/kit'
 import { isHttpError, isRedirect, redirect } from '@sveltejs/kit'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearLoadedModules, setLoadedModule } from './mount-table'
 import { actions, load } from './page'
 
@@ -33,6 +33,7 @@ const actionEvent = (pathname: string) =>
 
 const parentOf = (e: Record<string, unknown>) => (e.parent as () => Promise<unknown>)()
 
+beforeEach(() => clearLoadedModules())
 afterEach(() => clearLoadedModules())
 
 async function status(p: Promise<unknown>): Promise<number> {

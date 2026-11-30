@@ -11,6 +11,7 @@ import { isApiKeyRoute, parseBearerApiKey } from '$lib/server/api-keys/bearer-ro
 import { auth } from '$lib/server/auth'
 import { startBackupHealthTicker } from '$lib/server/backups/live'
 import { bootApp } from '$lib/server/boot'
+import { failOfficialModules } from '$lib/module-host/mount-table'
 import { csrfRefusal, isForbiddenCrossSiteForm } from '$lib/server/csrf'
 import {
   appSql,
@@ -61,6 +62,8 @@ if (!building) {
   // loud (unhandled rejection) — the memo is cleared so the next call retries.
   bootApp().catch((err) => {
     console.error('[boot]', err)
+    // Requests waiting for the official modules fail loud instead of hanging.
+    failOfficialModules(err)
     throw err
   })
 }

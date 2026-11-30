@@ -18,6 +18,26 @@ export type ResolvedRoute = { module: LoadedModule; route: ModuleRoute; params: 
 
 const loaded = new Map<string, LoadedModule>()
 
+/**
+ * Settles when boot has loaded the official modules (or chose not to), so a request that arrives
+ * while they load waits instead of getting a 404 for a page that exists. Boot calls
+ * markOfficialModulesReady; a failed app boot calls failOfficialModules, and waiting requests fail loud.
+ */
+let settle: { resolve: () => void; reject: (err: unknown) => void }
+let ready = new Promise<void>((resolve, reject) => {
+  settle = { resolve, reject }
+})
+ready.catch(() => {}) // observed by officialModulesReady callers; never an unhandled rejection
+export function officialModulesReady(): Promise<void> {
+  return ready
+}
+export function markOfficialModulesReady(): void {
+  settle.resolve()
+}
+export function failOfficialModules(err: unknown): void {
+  settle.reject(err)
+}
+
 export function setLoadedModule(m: LoadedModule): void {
   for (const other of loaded.values()) {
     if (other.id === m.id) continue
@@ -41,9 +61,10 @@ export function listLoadedModules(): LoadedModule[] {
   return [...loaded.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
-/** Test seam: forget every module. */
+/** Test seam: forget every module; the table counts as ready. */
 export function clearLoadedModules(): void {
   loaded.clear()
+  ready = Promise.resolve()
 }
 
 const isUnder = (path: string, prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`)

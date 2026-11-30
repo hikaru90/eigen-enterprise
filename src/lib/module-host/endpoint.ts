@@ -1,6 +1,6 @@
 import { error, type RequestEvent } from '@sveltejs/kit'
 import { MODULE_HTTP_METHODS } from '../../../contracts/official-module'
-import { resolveRoute } from './mount-table'
+import { officialModulesReady, resolveRoute } from './mount-table'
 import { moduleEvent } from './page'
 
 /**
@@ -11,6 +11,7 @@ import { moduleEvent } from './page'
 type Method = (typeof MODULE_HTTP_METHODS)[number]
 
 const handler = (method: Method) => async (event: RequestEvent): Promise<Response> => {
+  await officialModulesReady()
   const resolved = resolveRoute(event.url.pathname, 'api')
   if (!resolved || !resolved.route.endpoint) throw error(404, 'Not Found')
   const fn = resolved.route.endpoint[method]

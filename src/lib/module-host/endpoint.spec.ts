@@ -1,6 +1,6 @@
 import type { ModuleEvent, OfficialModuleJson } from '../../../contracts/official-module'
 import { isHttpError, type RequestEvent } from '@sveltejs/kit'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DELETE, GET, POST } from './endpoint'
 import { clearLoadedModules, setLoadedModule } from './mount-table'
 
@@ -18,6 +18,7 @@ const json: OfficialModuleJson = {
 const event = (pathname: string) =>
   ({ url: new URL(`https://os.test${pathname}`), params: { moduleId: 'hello', path: 'x' } }) as unknown as RequestEvent
 
+beforeEach(() => clearLoadedModules())
 afterEach(() => clearLoadedModules())
 
 describe('endpoint host', () => {
