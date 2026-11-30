@@ -129,11 +129,15 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   kernel_module_versions: full,
   kernel_module_event_cursor: full,
   kernel_module_sharing: full,
+  // Official modules (plan/phase-module-releases.md §9): which version of each runs, and its rollback target.
+  kernel_official_modules: full,
   kernel_journeys: full,
   kernel_gateway_allowlist: full,
   kernel_gateway_sessions: excluded('live chat-gateway sessions; they reconnect'),
   gitstore_watermark: full,
   'drizzle.__drizzle_migrations': full,
+  // Official modules' own migrations (module_id, tag, hash), the same bookkeeping as the core's.
+  'drizzle.__ee_module_migrations': full,
 
   // --- AI, billing -----------------------------------------------------------
   llm_provider_config: fullWith('api_key', 'api_key_encrypted', 'oauth_access_encrypted', 'oauth_refresh_encrypted'),
