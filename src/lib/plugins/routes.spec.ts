@@ -1,8 +1,9 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
+import { officialManifestsFromSource, officialSourceIds } from '$lib/module-host/source'
 import { buildShellNav, IN_SHELL, NESTED_IN } from '$lib/shell/nav'
 import { chatGatewayManifest } from '../../../modules/chat-gateway/manifest'
 import { moduleManifests } from '../../../modules/index'
@@ -24,7 +25,8 @@ function routeDirs(dir: string, rel: string[] = []): string[][] {
   const out: string[][] = []
   const entries = readdirSync(dir, { withFileTypes: true })
   if (entries.some((e) => e.isFile() && ROUTE_FILE.test(e.name))) out.push(rel)
-  for (const e of entries) if (e.isDirectory()) out.push(...routeDirs(join(dir, e.name), [...rel, e.name]))
+  for (const e of entries)
+    if (e.isDirectory()) out.push(...routeDirs(join(dir, e.name), [...rel, e.name]))
   return out
 }
 
@@ -37,12 +39,27 @@ const isCatchAll = (dir: string[]) => dir.some((s) => s.startsWith('[...'))
 
 const nucleus = routeDirs(join(ROUTES, '(nucleus)'), ['(nucleus)'])
 const api = routeDirs(join(ROUTES, 'api'), ['api'])
-const routes = [...nucleus, ...api].filter((d) => !isCatchAll(d))
+/**
+ * An official module's pages and endpoints (plan/phase-module-releases.md step 3) live in its
+ * routes/ (served through the core's forwarders, which are catch-alls): real routes all the same.
+ */
+const MODULES = fileURLToPath(new URL('../../../modules', import.meta.url))
+const official = officialSourceIds()
+  .map((id) => join(MODULES, id, 'routes'))
+  .filter((dir) => existsSync(dir))
+  .flatMap((dir) => routeDirs(dir))
+  .filter((d) => d[0] === 'm' || d[0] === 'api')
+const routes = [...nucleus, ...api, ...official].filter((d) => !isCatchAll(d))
 /** A concrete path for a route dir (params filled with a sample value). */
-const samplePath = (dir: string[]) => `/${urlSegments(dir).map((s) => s ?? 'sample-id').join('/')}`.replace(/\/$/, '') || '/'
+const samplePath = (dir: string[]) =>
+  `/${urlSegments(dir)
+    .map((s) => s ?? 'sample-id')
+    .join('/')}`.replace(/\/$/, '') || '/'
 
 const plugins = [
   ...moduleManifests,
+  // Official modules (Contacts …): loaded from their bundles at boot.
+  ...(await officialManifestsFromSource()),
   chatGatewayManifest(async () => ({ allowlistCount: 0, sessionsCount: 0 })).manifest,
   recapManifest,
 ].filter((m) => m.internal !== true)
@@ -63,7 +80,9 @@ describe('plugin route map', () => {
     const patterns = routes.map(urlSegments)
     const leadsSomewhere = (prefix: string) => {
       const want = prefix === '/' ? [] : prefix.slice(1).split('/')
-      return patterns.some((p) => want.length <= p.length && want.every((seg, i) => p[i] === null || p[i] === seg))
+      return patterns.some(
+        (p) => want.length <= p.length && want.every((seg, i) => p[i] === null || p[i] === seg),
+      )
     }
     expect(allRoutePrefixes().filter((p) => !leadsSomewhere(p))).toEqual([])
   })
@@ -78,10 +97,17 @@ describe('plugin route map', () => {
     const entries = nav.items.filter((i) => !coreIds.has(i.id))
     const inShell: readonly string[] = IN_SHELL
     expect(entries.map((i) => i.id).sort()).toEqual(
-      plugins.map((m) => m.id).filter((id) => !(id in NESTED_IN) && !inShell.includes(id)).sort(),
+      plugins
+        .map((m) => m.id)
+        .filter((id) => !(id in NESTED_IN) && !inShell.includes(id))
+        .sort(),
     )
     for (const item of entries) {
-      expect(routeOwner(item.href), item.href).toEqual({ owner: 'plugin', plugin: item.id, surface: 'page' })
+      expect(routeOwner(item.href), item.href).toEqual({
+        owner: 'plugin',
+        plugin: item.id,
+        surface: 'page',
+      })
     }
     for (const coreItem of nav.items.filter((i) => coreIds.has(i.id))) {
       expect(routeOwner(coreItem.href), coreItem.href).toEqual({ owner: 'core' })
@@ -91,17 +117,32 @@ describe('plugin route map', () => {
   it('a plugin nested in another area (GitHub repos in Drive, Contacts in Email) still owns its page there', () => {
     expect(NESTED_IN).toEqual({ repos: 'drive', contacts: 'email' })
     for (const id of Object.keys(NESTED_IN)) {
-      expect(routeOwner(PLUGIN_ROUTES[id].page), id).toEqual({ owner: 'plugin', plugin: id, surface: 'page' })
+      expect(routeOwner(PLUGIN_ROUTES[id].page), id).toEqual({
+        owner: 'plugin',
+        plugin: id,
+        surface: 'page',
+      })
     }
   })
 
   it('the Assistant (in the shell, no sidebar entry) owns its conversation pages and APIs; the agent engine, approvals, activity log and speech stay core', () => {
-    expect(PLUGIN_ROUTES.assistant).toEqual({ page: '/assistant', api: ['/api/assistant', '/api/chat'] })
+    expect(PLUGIN_ROUTES.assistant).toEqual({
+      page: '/assistant',
+      api: ['/api/assistant', '/api/chat'],
+    })
     for (const path of ['/assistant', '/assistant/42', '/m/assistant']) {
-      expect(routeOwner(path), path).toEqual({ owner: 'plugin', plugin: 'assistant', surface: 'page' })
+      expect(routeOwner(path), path).toEqual({
+        owner: 'plugin',
+        plugin: 'assistant',
+        surface: 'page',
+      })
     }
     for (const path of ['/api/chat', '/api/assistant/conversation', '/api/assistant/activity']) {
-      expect(routeOwner(path), path).toEqual({ owner: 'plugin', plugin: 'assistant', surface: 'api' })
+      expect(routeOwner(path), path).toEqual({
+        owner: 'plugin',
+        plugin: 'assistant',
+        surface: 'api',
+      })
     }
     for (const path of [
       '/assistant/activity',
@@ -171,7 +212,9 @@ describe('plugin route map', () => {
 
   it('decides every provider webhook explicitly (see the `why` of each)', () => {
     const decided = Object.fromEntries(
-      Object.values(PLUGIN_ROUTES).flatMap((r) => Object.entries(r.webhooks ?? {}).map(([path, rule]) => [path, rule.policy])),
+      Object.values(PLUGIN_ROUTES).flatMap((r) =>
+        Object.entries(r.webhooks ?? {}).map(([path, rule]) => [path, rule.policy]),
+      ),
     )
     expect(decided).toEqual({
       '/api/calls/livekit': 'open',
@@ -181,6 +224,9 @@ describe('plugin route map', () => {
       '/api/mail/ses-inbound': 'drop',
       '/api/mail/unsubscribe': 'open',
     })
-    expect(routeOwner('/api/mail/unsubscribe/tok123')).toMatchObject({ plugin: 'email', webhook: { policy: 'open' } })
+    expect(routeOwner('/api/mail/unsubscribe/tok123')).toMatchObject({
+      plugin: 'email',
+      webhook: { policy: 'open' },
+    })
   })
 })

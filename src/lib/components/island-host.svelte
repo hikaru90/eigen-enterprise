@@ -2,6 +2,7 @@
   import type { IslandInstance } from '../../../contracts/official-module'
   import { onMount, tick, untrack } from 'svelte'
   import { afterNavigate } from '$app/navigation'
+  import { page } from '$app/state'
   import { importIslandEntry, installIslandHost } from '$lib/module-host/island-host-api'
   import type { IslandPayload } from '$lib/module-host/page'
 
@@ -49,7 +50,7 @@
   }
 
   onMount(() => {
-    const uninstall = installIslandHost(sync)
+    const uninstall = installIslandHost(sync, () => page.data as Record<string, unknown>)
     void sync()
     return () => {
       uninstall()

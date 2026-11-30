@@ -1,7 +1,11 @@
 import type { ActionResult } from '@sveltejs/kit'
 import { applyAction, deserialize } from '$app/forms'
 import { goto, invalidateAll } from '$app/navigation'
-import { ISLAND_HOST_GLOBAL, type IslandClientEntry, type IslandHostApi } from '../../../contracts/official-module'
+import {
+  ISLAND_HOST_GLOBAL,
+  type IslandClientEntry,
+  type IslandHostApi,
+} from '../../../contracts/official-module'
 import { publicEnv } from './island-public-env'
 
 /**
@@ -17,6 +21,8 @@ export type IslandHostDeps = {
   applyAction: (result: ActionResult) => Promise<void>
   deserialize: (text: string) => ActionResult
   publicEnv: Record<string, string>
+  /** The core's current page.data (island included; removed here). */
+  pageData: () => Record<string, unknown>
   fetch: typeof fetch
   sync: () => Promise<void>
 }
@@ -30,6 +36,10 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
       await deps.sync()
     },
     publicEnv: deps.publicEnv,
+    coreData: () => {
+      const { island: _island, ...rest } = deps.pageData()
+      return rest
+    },
     submit: async (form, submitter) => {
       // As use:enhance: the submitter's formaction wins, its name/value goes with the data.
       const action =
@@ -55,7 +65,7 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
 let current: Sync | null = null
 
 /** Put the host API on `window` for the mounted IslandHost; returns its removal. */
-export function installIslandHost(sync: Sync): () => void {
+export function installIslandHost(sync: Sync, pageData: () => Record<string, unknown>): () => void {
   current = sync
   const api = createIslandHostApi({
     goto,
@@ -63,6 +73,7 @@ export function installIslandHost(sync: Sync): () => void {
     applyAction,
     deserialize: (text) => deserialize(text),
     publicEnv: { ...publicEnv } as Record<string, string>,
+    pageData,
     fetch: (...args) => fetch(...args),
     sync: async () => {
       if (current) await current()
@@ -79,6 +90,7 @@ export function installIslandHost(sync: Sync): () => void {
 /** Load an island client entry (a seam: component specs replace it). */
 export async function importIslandEntry(url: string): Promise<IslandClientEntry> {
   const entry = (await import(/* @vite-ignore */ url)) as Partial<IslandClientEntry>
-  if (typeof entry.hydrate !== 'function') throw new Error(`island entry ${url} exports no hydrate()`)
+  if (typeof entry.hydrate !== 'function')
+    throw new Error(`island entry ${url} exports no hydrate()`)
   return entry as IslandClientEntry
 }

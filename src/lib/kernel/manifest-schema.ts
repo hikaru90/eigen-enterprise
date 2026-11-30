@@ -20,6 +20,10 @@ export const manifestSchema = z.object({
   requires: z.array(z.string().regex(ID_PATTERN)).optional(),
   /** Empty is valid: a module may contribute no kernel tools (routes/settings only). */
   tools: z.array(z.string().regex(TOOL_NAME_PATTERN)),
+  /** Its tools that wait on the approval mode (a loaded official module); each one is in `tools`. */
+  approvalGated: z.array(z.string().regex(TOOL_NAME_PATTERN)).optional(),
+  /** A system module: self-seeded active once (a loaded official module). */
+  system: z.boolean().optional(),
   permissions: z.object({ roles: z.array(z.string()).min(1) }),
   /** Live ZodType — not JSON-Schema-able; accepted and ignored here. */
   settingsSchema: z.unknown().optional(),

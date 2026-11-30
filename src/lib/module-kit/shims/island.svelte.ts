@@ -13,7 +13,10 @@ import {
   type IslandProps,
 } from '../../../../contracts/official-module'
 
-export const island: { props: IslandProps | null } = $state({ props: null })
+export const island: { props: IslandProps | null; coreData: Record<string, unknown> } = $state({
+  props: null,
+  coreData: {},
+})
 
 /** The current island props; throws before the first hydrate (a shim used outside an island). */
 export function islandProps(): IslandProps {

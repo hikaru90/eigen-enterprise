@@ -134,6 +134,12 @@ export type IslandProps = {
   url: string
   params: Record<string, string>
   status: number
+  /**
+   * SERVER ONLY: the core's layout data (`await event.parent()`), passed to `render()` so a module
+   * page's `page.data` is what SvelteKit gives a page ({...coreData, ...data}); never sent to the
+   * browser (the page host strips it), where `IslandHostApi.coreData()` gives it instead.
+   */
+  coreData?: Record<string, unknown>
 }
 
 /**
@@ -158,6 +164,8 @@ export type IslandHostApi = {
   submit: (form: HTMLFormElement, submitter: HTMLElement | null) => Promise<unknown>
   /** `$env/dynamic/public` of the core. */
   publicEnv: Record<string, string>
+  /** The core's current `page.data` without `island`: the island's `page.data` = {...coreData(), ...props.data}. */
+  coreData: () => Record<string, unknown>
 }
 
 export const OFFICIAL_MODULE_LIMITS = { mounts: 16, css: 16 } as const

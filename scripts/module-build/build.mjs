@@ -29,6 +29,7 @@ import {
 import { entryName, scanRoutes, underPrefix } from './routes.mjs'
 import {
   CLIENT_SHIMS,
+  SERVER_SHIMS,
   REPO,
   SRC_LIB,
   isHostSpecifier,
@@ -96,8 +97,9 @@ function generate(dir, routes, gen) {
   const server = [
     `import official from ${js(officialPath)}`,
     `import { render } from 'svelte/server'`,
+    `import { withRenderProps } from ${js(path.join(SHIMS, 'server/render-props.ts'))}`,
     `const METHODS = ${js(MODULE_HTTP_METHODS)}`,
-    `const renderWith = (Root) => (props) => { const r = render(Root, { props: { island: props } }); return { html: r.body, head: r.head } }`,
+    `const renderWith = (Root) => (props) => withRenderProps(props, () => { const { coreData: _core, ...island } = props; const r = render(Root, { props: { island } }); return { html: r.body, head: r.head } })`,
     `const endpointOf = (mod, file) => { const out = {}; for (const m of METHODS) if (typeof mod[m] === 'function') out[m] = mod[m]; if (!Object.keys(out).length) throw new Error(file + ': exports no HTTP method'); return out }`,
     `const loadOf = (mod, file) => { if (mod.load !== undefined && typeof mod.load !== 'function') throw new Error(file + ': load is not a function'); return mod.load ?? null }`,
     `const actionsOf = (mod, file) => { const a = mod.actions; if (a === undefined) return undefined; if (!a || typeof a !== 'object' || Object.values(a).some((f) => typeof f !== 'function')) throw new Error(file + ': actions must be an object of functions'); return a }`,
@@ -145,13 +147,14 @@ function generate(dir, routes, gen) {
         [
           `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
           `import Root from ${js(rootFile)}`,
-          `import { island } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
+          `import { island, islandHost } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
           `/** IslandClientEntry (contracts/official-module.ts). */`,
           `export function hydrate(target, props) {`,
+          `  island.coreData = islandHost().coreData()`,
           `  island.props = props`,
           `  const app = svelteHydrate(Root, { target, props: { get island() { return island.props } } })`,
           `  return {`,
-          `    update(next) { island.props = next },`,
+          `    update(next) { island.coreData = islandHost().coreData(); island.props = next },`,
           `    destroy() { unmount(app) },`,
           `  }`,
           `}`,
@@ -206,6 +209,7 @@ function serverImports(lock) {
     name: 'eigen-host-surface',
     enforce: 'pre',
     resolveId(id) {
+      if (SERVER_SHIMS[id]) return path.join(SHIMS, SERVER_SHIMS[id])
       if (isHostSpecifier(id)) {
         if (!lock.specifiers[id]) {
           this.error(

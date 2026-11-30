@@ -60,7 +60,16 @@ Server build (`server.mjs`):
 Client build: everything is bundled (its own Svelte, `$lib`, components) except `$app/navigation`,
 `$app/forms`, `$app/state`, `$app/stores`, `$app/paths`, `$app/environment`, `$env/dynamic/public`,
 which map to `src/lib/module-kit/shims/` (they talk to `window.__eigenIslandHost`). A name a shim
-does not export, or any other `$app/*` / `$env/*`, fails the build.
+does not export, or any other `$app/*` / `$env/*`, fails the build. The island's `page.data` is
+what SvelteKit gives a page: `{...coreData, ...data}`, where `coreData` is the core's current
+`page.data` (`IslandHostApi.coreData()`, taken on hydrate and on every `update`).
+
+Server build: `$app/state`, `$app/stores`, `$app/navigation`, `$app/forms` map to
+`src/lib/module-kit/shims/server/` (the core's copies only work inside the core's own render).
+`state`/`stores`: `page` from the props `render()` received (`data` = `{...coreData, ...data}`,
+`coreData` being the core's layout data, server only, never in the browser payload), `navigating`
+and `updated` inert. `navigation`: inert (hooks register nothing, calls resolve). `forms`: `enhance`
+is a no-op action, `applyAction` does nothing, `deserialize` parses as SvelteKit's.
 
 CSS: Tailwind v4 compiled against `src/routes/layout.css` by `@reference` (the core's theme,
 variants and custom utilities; nothing of the core is re-emitted), for the class candidates found

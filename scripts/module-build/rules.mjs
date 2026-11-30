@@ -29,12 +29,26 @@ export const CLIENT_SHIMS = {
 }
 
 /**
+ * `$app/*` the SERVER build maps to src/lib/module-kit/shims/server: the core's own copies only work
+ * inside the core's SvelteKit render, so an island's server render reads its own props instead
+ * (state/stores: page from the props render() got, page.data = {...coreData, ...data};
+ * navigation/forms: inert).
+ */
+export const SERVER_SHIMS = {
+  '$app/state': 'server/state.ts',
+  '$app/stores': 'server/stores.ts',
+  '$app/navigation': 'server/navigation.ts',
+  '$app/forms': 'server/forms.ts',
+}
+
+/**
  * Server rule: is this import specifier read from the host surface?
  * `$lib/...` except `.svelte` files, `$lib/components/**` and `$lib/module-kit/**` (bundled);
  * `@sveltejs/kit` (and subpaths), `$app/*`, `$env/*`.
  */
 export function isHostSpecifier(spec) {
   if (spec === '@sveltejs/kit' || spec.startsWith('@sveltejs/kit/')) return true
+  if (Object.hasOwn(SERVER_SHIMS, spec)) return false
   if (spec.startsWith('$app/') || spec.startsWith('$env/')) return true
   if (spec === '$lib' || spec.startsWith('$lib/')) {
     if (spec.endsWith('.svelte')) return false
@@ -139,11 +153,30 @@ async function exportsOfFile(file, seen) {
     let target = null
     if (imp.n.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), imp.n))
     else if (imp.n.startsWith('$lib/')) target = coreFileOf(imp.n)
+    else if (imp.n.startsWith('#')) target = packageImportOf(file, imp.n)
     if (!target)
       throw new Error(`host surface: cannot follow "export * from '${imp.n}'" in ${file}`)
     for (const n of await exportsOfFile(target, seen)) if (n !== 'default') names.add(n)
   }
   return [...names].sort()
+}
+
+/**
+ * A package-internal `#name` import (package.json "imports"), resolved for the server: the
+ * `default` condition (kit's `$app/paths` re-exports `#app/paths`, which is server.js there).
+ */
+function packageImportOf(file, spec) {
+  let dir = path.dirname(file)
+  while (dir !== path.dirname(dir)) {
+    const pkgPath = path.join(dir, 'package.json')
+    if (existsSync(pkgPath)) {
+      const entry = JSON.parse(readFileSync(pkgPath, 'utf8')).imports?.[spec]
+      const target = typeof entry === 'string' ? entry : (entry?.node ?? entry?.default)
+      return typeof target === 'string' ? resolveFile(path.join(dir, target)) : null
+    }
+    dir = path.dirname(dir)
+  }
+  return null
 }
 
 /** Every module source dir: modules/<id>/ with a release.json, plus the fixtures. */

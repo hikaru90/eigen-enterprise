@@ -5,9 +5,21 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { PersonRef, PrincipalStore } from '$lib/kernel/principals'
+import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel } from '../../../modules/index'
 import { ORCHESTRATOR_AGENT_ID } from '../../../modules/orchestrator/brain'
 import { bootApp } from './boot'
+
+/**
+ * The official modules (Contacts, plan/phase-module-releases.md step 3), registered from source as
+ * the loader registers their bundles at boot. bootApp is memoized per process: once per kernel.
+ */
+async function loadOfficialModules(
+  kernel: Awaited<ReturnType<typeof bootApp>>['kernel'],
+): Promise<void> {
+  if (officialSourceIds().every((id) => kernel.modules.get(id))) return
+  await registerOfficialModulesFromSource(kernel)
+}
 
 /**
  * The REAL production composition (boot.ts → buildKernel → bootstrapOrchestrator
@@ -32,14 +44,19 @@ describe('bootApp — production wiring', () => {
       journeys: new InMemoryJourneyStore(),
       recap: { startTick: false },
       coworkers: { start: false },
+      officialModules: { start: false },
     })
+    await loadOfficialModules(boot.kernel)
 
     expect(boot.kernel.registry.get('kernel.module_activate')).toBeDefined()
     expect(boot.kernel.registry.get('kernel.module_list')).toBeDefined()
 
     // The brain acting for an admin (CB3: the person's rights) is offered the admin tools.
     const offered = (
-      await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'admin-1', roles: ['admin', 'member'] })
+      await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, {
+        id: 'admin-1',
+        roles: ['admin', 'member'],
+      })
     ).map((tool) => tool.name)
     expect(offered).toContain('kernel.module_activate')
     expect(offered).toContain('kernel.module_list')
@@ -70,11 +87,15 @@ describe('bootApp — production wiring', () => {
       journeys: new InMemoryJourneyStore(),
       recap: { startTick: false },
       coworkers: { start: false },
+      officialModules: { start: false },
     })
+    await loadOfficialModules(boot.kernel)
     // bootApp is memoized per process: switch on every module of THE boot's kernel.
     for (const t of boot.kernel.registry.list()) await boot.kernel.activations.set(t.module, true)
     const surface = async (roles: string[]) =>
-      (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'p', roles })).map((t) => t.name).sort()
+      (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'p', roles }))
+        .map((t) => t.name)
+        .sort()
     const member = await surface(['member'])
     const admin = await surface(['admin', 'member'])
     // What the old orchestrator identity (roles admin + agent) was offered, for everyone.
@@ -95,7 +116,11 @@ describe('bootApp — production wiring', () => {
     expect(before.filter((n) => !admin.includes(n))).toEqual([])
     // Offered is not allowed: an owner/admin tool still refuses a member when it runs.
     await expect(
-      boot.kernel.registry.execute('repos.set_copy_mode', { repoId: 1, mode: 'docs' }, { principal: { id: 'member-1', kind: 'human', roles: ['member'] }, requestId: 'r' }),
+      boot.kernel.registry.execute(
+        'repos.set_copy_mode',
+        { repoId: 1, mode: 'docs' },
+        { principal: { id: 'member-1', kind: 'human', roles: ['member'] }, requestId: 'r' },
+      ),
     ).rejects.toMatchObject({ code: 'permission_denied' })
   })
 })
@@ -124,7 +149,9 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
       journeys: new InMemoryJourneyStore(),
       recap: { startTick: false },
       coworkers: { start: false },
+      officialModules: { start: false },
     })
+    await loadOfficialModules(boot.kernel)
     for (const t of boot.kernel.registry.list()) await boot.kernel.activations.set(t.module, true)
     const runtime = boot.orchestrator.runtime
     // A scripted probe agent on the SAME runtime (the brain's surface + meta tools), no model.
@@ -159,18 +186,30 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
 
     const all = boot.kernel.registry.list()
     const mayRun = (roles: string[]) =>
-      all.filter((t) => t.permission.roles.some((r) => roles.includes(r))).map((t) => t.name).sort()
+      all
+        .filter((t) => t.permission.roles.some((r) => roles.includes(r)))
+        .map((t) => t.name)
+        .sort()
     const member: PersonRef = { id: 'member-1', roles: ['member'] }
     const admin: PersonRef = { id: 'admin-1', roles: ['admin', 'member'] }
 
     for (const person of [member, admin]) {
       const expected = mayRun(person.roles)
       const { listed, direct, helps } = (await asPerson(person, async (ctx) => {
-        const listed = ((await ctx.executeTool('ee', { args: ['tool', 'list'] })) as Array<{ name: string }>).map((t) => t.name).sort()
+        const listed = (
+          (await ctx.executeTool('ee', { args: ['tool', 'list'] })) as Array<{ name: string }>
+        )
+          .map((t) => t.name)
+          .sort()
         const helps: Array<{ name: string; inputSchema: unknown }> = []
-        for (const name of listed) helps.push((await ctx.executeTool('ee', { args: ['tool', 'help', name] })) as never)
+        for (const name of listed)
+          helps.push((await ctx.executeTool('ee', { args: ['tool', 'help', name] })) as never)
         return { listed, direct: ctx.listTools().map((t) => t.name), helps }
-      })) as { listed: string[]; direct: string[]; helps: Array<{ name: string; inputSchema: { type?: unknown } }> }
+      })) as {
+        listed: string[]
+        direct: string[]
+        helps: Array<{ name: string; inputSchema: { type?: unknown } }>
+      }
       expect(listed).toEqual(expected)
       // The direct surface is unchanged (every tool still offered as itself) plus ee.
       expect(direct.filter((n) => n !== 'ee').sort()).toEqual(expected)
@@ -185,7 +224,10 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
     const refusals = (await asPerson(member, async (ctx) => {
       const codes: Record<string, string[]> = {}
       for (const name of adminOnly) {
-        for (const args of [['tool', 'help', name], ['tool', 'run', name]]) {
+        for (const args of [
+          ['tool', 'help', name],
+          ['tool', 'run', name],
+        ]) {
           try {
             await ctx.executeTool('ee', { args, input: args[1] === 'run' ? {} : undefined })
             ;(codes.ran ??= []).push(name)
@@ -227,7 +269,13 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
  * stays off the brain (CB3) and service tools are webhooks' own. Not new — the
  * same before ee; pinned so a new one is a visible decision.
  */
-const NO_BRAIN_REACH = ['agent.disable', 'agent.enable', 'brand.picker_choose', 'github.auto_deploy', 'website.app_auto_deploy'] as const
+const NO_BRAIN_REACH = [
+  'agent.disable',
+  'agent.enable',
+  'brand.picker_choose',
+  'github.auto_deploy',
+  'website.app_auto_deploy',
+] as const
 
 /** What a member (no admin role) reaches through the brain — as themselves, under their own access checks. */
 const MEMBER_KEEPS_VIA_BRAIN = [

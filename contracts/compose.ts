@@ -7,6 +7,7 @@ import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { PrincipalStore } from '$lib/kernel/principals'
 import { CORE_UI_SLOTS } from '$lib/kernel/ui-slots'
 import type { WiredKernel } from '$lib/kernel/wiring'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { bootApp } from '$lib/server/boot'
 import type { AppDatabase } from '$lib/server/db/context'
 import {
@@ -66,6 +67,9 @@ export async function composeContractKernel(): Promise<WiredKernel> {
     journeys: new InMemoryJourneyStore(),
     recap: { startTick: false },
     coworkers: { start: false },
+    // Official modules (plan/phase-module-releases.md) are part of the contract too: registered
+    // below from their source, as the loader registers their bundles at boot (no modules-dist here).
+    officialModules: { start: false },
     bootstrapChatGateway: async (kernel, brain) => {
       await bootstrapChatGateway(kernel, brain, { env: SNAPSHOT_GATEWAY_ENV, db: NO_DATABASE })
       return null
@@ -75,7 +79,19 @@ export async function composeContractKernel(): Promise<WiredKernel> {
       return null
     },
   })
+  await registerOfficialModulesFromSource(boot.kernel)
   return boot.kernel
+}
+
+/** The compiled-in gated tools plus those a manifest gates (an official module's approvalGated). */
+export function contractGatedTools(kernel: WiredKernel): ReadonlySet<string> {
+  return new Set([
+    ...APPROVAL_REQUIRED_TOOLS,
+    ...kernel.registry
+      .list()
+      .filter((t) => kernel.registry.isDynamicallyGated(t.name))
+      .map((t) => t.name),
+  ])
 }
 
 /** The working tree's contract: the composed registry, the event catalog and the UI slots. */
@@ -84,7 +100,7 @@ export async function currentContract(): Promise<CoreApiLock> {
   return snapshotContract({
     coreApi: CORE_API_VERSION,
     tools: kernel.registry.list(),
-    gated: APPROVAL_REQUIRED_TOOLS,
+    gated: contractGatedTools(kernel),
     events: CORE_EVENTS,
     uiSlots: CORE_UI_SLOTS,
   })

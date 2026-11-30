@@ -5,9 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CORE_EVENTS } from '$lib/kernel/event-catalog'
 import { CORE_UI_SLOTS } from '$lib/kernel/ui-slots'
-import { APPROVAL_REQUIRED_TOOLS } from '../../modules/index'
 import { diffContracts } from '../classify'
-import { composeContractKernel } from '../compose'
+import { composeContractKernel, contractGatedTools } from '../compose'
 import { CORE_API_VERSION } from '../core-api-version'
 import { parseLock, snapshotContract } from '../lock'
 
@@ -30,7 +29,7 @@ beforeAll(async () => {
   current = snapshotContract({
     coreApi: CORE_API_VERSION,
     tools: kernel.registry.list(),
-    gated: APPROVAL_REQUIRED_TOOLS,
+    gated: contractGatedTools(kernel),
     events: CORE_EVENTS,
     uiSlots: CORE_UI_SLOTS,
   })

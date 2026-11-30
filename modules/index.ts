@@ -45,16 +45,14 @@ import { telegramClientFromEnv } from './chat-gateway/telegram'
 import { liveCompanyModules } from './company-modules/live'
 import { COMPANY_MODULES_MODULE_ID, companyModulesManifest } from './company-modules/manifest'
 import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from './company-modules/tools'
-import { CONTACTS_MODULE_ID, CONTACTS_WRITE_TOOLS, contactsManifest } from './contacts/manifest'
-import { createContactsTools } from './contacts/tools'
 import { contributeHubManifest } from './contribute/hub/manifest'
 import { createContributeHubTools } from './contribute/hub/tools'
-import { CONTRIBUTE_MODULE_ID, CONTRIBUTE_WRITE_TOOLS, contributeManifest } from './contribute/manifest'
+import {
+  CONTRIBUTE_MODULE_ID,
+  CONTRIBUTE_WRITE_TOOLS,
+  contributeManifest,
+} from './contribute/manifest'
 import { createContributeTools } from './contribute/tools'
-import { TRACES_MODULE_ID, tracesManifest } from './traces/manifest'
-import { traceHubManifest } from './traces/hub/manifest'
-import { createTraceHubTools } from './traces/hub/tools'
-import { createTracesTools } from './traces/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
 import { DEMO_GUEST_ACCESS_SET_TOOL, DEMO_SEED_TOOL, demoManifest } from './demo/manifest'
@@ -100,6 +98,10 @@ import { RECAP_MODULE_ID } from './recap/types'
 import { provideReposPorts, reposService } from './repos/live'
 import { REPOS_MODULE_ID, reposManifest } from './repos/manifest'
 import { createReposTools } from './repos/tools'
+import { traceHubManifest } from './traces/hub/manifest'
+import { createTraceHubTools } from './traces/hub/tools'
+import { TRACES_MODULE_ID, tracesManifest } from './traces/manifest'
+import { createTracesTools } from './traces/tools'
 import { createWebsiteFoundingTools } from './website/founding-tools'
 
 export type { RecapBoot } from './recap'
@@ -137,7 +139,6 @@ export const moduleManifests = [
   // Product signals (plan/traces-phone-home.md): usage statistics shared with the makers, no content.
   tracesManifest,
   callsManifest,
-  contactsManifest,
   reposManifest,
   calendarManifest,
   // The central Contribute board (plan/contribute-phone-home.md §3): registered everywhere, never
@@ -185,8 +186,8 @@ export const SYSTEM_MODULE_IDS = [
   TRACES_MODULE_ID,
   // Calls (plan/video-calls.md): video calls ring on any nucleus page; part of the OS.
   CALLS_MODULE_ID,
-  // Contacts (plan/contribute-round-3.md W1): the people the company knows, part of the OS.
-  CONTACTS_MODULE_ID,
+  // Contacts (plan/contribute-round-3.md W1) is an official module since step 3 of
+  // plan/phase-module-releases.md: the loader seeds it from its manifest (`system`).
   // GitHub repos (plan/github-drive.md): read-only repo copies in Drive; idle until a token is pasted.
   REPOS_MODULE_ID,
   // Calendar (plan/calendar.md): each member's appointments and colleagues' availability.
@@ -282,8 +283,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // Calendar: changes to the person's calendar (and accepting a mailed appointment, which
   // sends an invitation) wait on the approval mode.
   ...CALENDAR_WRITE_TOOLS,
-  // Contacts: an agent's adds, edits and logged contacts wait on the approval mode (internal).
-  ...CONTACTS_WRITE_TOOLS,
+  // Contacts: an agent's adds, edits and logged contacts wait on the approval mode (internal);
+  // an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Contribute: a proposal or vote made through the agent waits on the approval mode (internal).
   ...CONTRIBUTE_WRITE_TOOLS,
   // Central board: revoking an install refuses it from now on (destructive for that install).
@@ -480,14 +481,15 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createContributeHubTools(),
     ...createModuleHubTools(),
     ...createCallsTools({ service: liveCallsService }),
-    ...createContactsTools(),
     ...createReposTools(),
     ...createCalendarTools(),
     ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
     // The seed drives this very registry, as the owner and each teammate.
     ...createDemoTools({ registry: () => registry, eventSink }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
-    ...createCompanyModulesTools(liveCompanyModules({ registry, modules, activations, eventSink, db }).service),
+    ...createCompanyModulesTools(
+      liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
+    ),
   ])
 
   return {

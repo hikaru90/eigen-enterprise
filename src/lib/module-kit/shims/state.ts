@@ -2,7 +2,7 @@
  * `$app/state` inside a module island: `page` from the island's props (reactive: the props are
  * `$state`). Supported: page (url, params, data, form, status, error, route, state).
  */
-import { islandProps } from './island.svelte'
+import { island, islandProps } from './island.svelte'
 
 export const page = {
   get url() {
@@ -11,8 +11,9 @@ export const page = {
   get params() {
     return islandProps().params
   },
+  /** As SvelteKit: the core's layout data (IslandHostApi.coreData, taken on hydrate and every update), then the module's. */
   get data() {
-    return islandProps().data
+    return { ...island.coreData, ...islandProps().data }
   },
   get form() {
     return islandProps().form

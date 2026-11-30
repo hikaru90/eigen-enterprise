@@ -29,6 +29,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import type { Brain } from '$lib/kernel/gateway'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
+import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import type { AppDatabase } from '$lib/server/db/context'
 import { REQUIRED_VISUAL_ROLES } from './brand/store'
 import {
@@ -67,8 +68,32 @@ function makeInMemoryKernel() {
   const eventSink = new InMemoryEventSink()
   const approvalStore = new InMemoryApprovalStore()
   const approvalMode = new InMemoryApprovalModeStore('ask')
-  const kernel = buildKernel({ activations, eventSink, approvalStore, approvalMode, vcsCommitter: null })
+  const kernel = buildKernel({
+    activations,
+    eventSink,
+    approvalStore,
+    approvalMode,
+    vcsCommitter: null,
+  })
   return { kernel, activations, eventSink, approvalStore, approvalMode }
+}
+
+/**
+ * The kernel as boot leaves it: the official modules (Contacts, plan/phase-module-releases.md
+ * step 3) loaded, as the loader loads their bundles.
+ */
+async function makeBootedKernel() {
+  const k = makeInMemoryKernel()
+  await registerOfficialModulesFromSource(k.kernel)
+  return k
+}
+
+/** Every tool that waits on the approval mode: the compiled-in list plus what a manifest gates. */
+function gatedTools(kernel: ReturnType<typeof makeInMemoryKernel>['kernel']): string[] {
+  return kernel.registry
+    .list()
+    .map((t) => t.name)
+    .filter((name) => APPROVAL_REQUIRED_TOOLS.has(name) || kernel.registry.isDynamicallyGated(name))
 }
 
 describe('buildKernel wires the owner-chosen approval mode', () => {
@@ -86,12 +111,10 @@ describe('buildKernel wires the owner-chosen approval mode', () => {
     expect(eventSink.events.map((e) => e.type)).toEqual(['approval.auto_approved', 'tool.executed'])
   })
 
-  it('every gated tool registered by buildKernel declares its approvalRisk', () => {
-    const { kernel } = makeInMemoryKernel()
+  it('every gated tool registered by buildKernel (and the official modules) declares its approvalRisk', async () => {
+    const { kernel } = await makeBootedKernel()
     const declared = Object.fromEntries(
-      [...APPROVAL_REQUIRED_TOOLS]
-        .filter((name) => kernel.registry.get(name))
-        .map((name) => [name, kernel.registry.get(name)?.approvalRisk]),
+      gatedTools(kernel).map((name) => [name, kernel.registry.get(name)?.approvalRisk]),
     )
     expect(declared).toEqual({
       'assistant.conversation_rename': 'internal',
@@ -268,7 +291,7 @@ describe('buildKernel wires the owner-chosen approval mode', () => {
   })
 })
 
-describe('module activation is the agent\'s own fix (owner, 2026-10-20)', () => {
+describe("module activation is the agent's own fix (owner, 2026-10-20)", () => {
   it('the orchestrator activates a module with no approval; deactivating waits for the owner', async () => {
     const { kernel, approvalStore } = makeInMemoryKernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
@@ -304,7 +327,6 @@ describe('moduleManifests', () => {
       'contribute',
       'traces',
       'calls',
-      'contacts',
       'repos',
       'calendar',
       'contribute-hub',
@@ -315,12 +337,14 @@ describe('moduleManifests', () => {
       'demo',
       'company-modules',
     ])
+    // Contacts left the static wiring: an official module, loaded from its bundle at boot.
+    expect(officialSourceIds()).toEqual(['contacts'])
   })
 })
 
 describe('buildKernel (in-memory fakes, no DB)', () => {
-  it('registers manifests and tools consistently', () => {
-    const { kernel } = makeInMemoryKernel()
+  it('registers manifests and tools consistently', async () => {
+    const { kernel } = await makeBootedKernel()
 
     expect(kernel.modules.list().map((m) => m.id)).toEqual([
       'memory',
@@ -335,7 +359,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'contribute',
       'traces',
       'calls',
-      'contacts',
       'repos',
       'calendar',
       'contribute-hub',
@@ -345,6 +368,8 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'domains',
       'demo',
       'company-modules',
+      // Official modules, after the compiled-in ones (the loader adds them at boot).
+      'contacts',
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')
@@ -383,9 +408,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
     expect(toolNames).toContain('contacts.log_contact')
     expect(toolNames).toContain('calendar.list')
     expect(toolNames).toContain('calendar.free_busy')
-    expect(toolNames.length).toBe(
-      moduleManifests.reduce((sum, m) => sum + m.tools.length, 0),
-    )
+    expect(toolNames.length).toBe(kernel.modules.list().reduce((sum, m) => sum + m.tools.length, 0))
     // module = the owner of the name's namespace (prefix before the first ".")
     for (const tool of kernel.registry.list()) {
       const namespace = tool.name.slice(0, tool.name.indexOf('.'))
@@ -421,7 +444,13 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
     // on the instance repo is an owner decision made in chat.
     // Module lifecycle: deactivation gates (owner's yes); activation is the
     // agent's own fix for "module not active" (owner, 2026-10-20) — not gated.
-    expect([...APPROVAL_REQUIRED_TOOLS].sort()).toEqual([
+    // Contacts' writes are gated by its manifest (approvalGated) since it is an official module.
+    const { kernel: booted } = await makeBootedKernel()
+    const dynamic = booted.registry
+      .list()
+      .filter((t) => booted.registry.isDynamicallyGated(t.name))
+      .map((t) => t.name)
+    expect([...new Set([...APPROVAL_REQUIRED_TOOLS, ...dynamic])].sort()).toEqual([
       'artifacts.create',
       'artifacts.export_pdf',
       'artifacts.export_pptx',
@@ -771,7 +800,10 @@ describe('Calls and Messages: who may be in a DM/channel call is the Messages an
     const m = messagesFixture()
     const port = callContextsFromMessages(async () => m.deps)
     const dm = await openDm(m.deps, 'bea', ['carl'])
-    expect(await port.open('bea', 'dm', dm.id)).toEqual({ title: 'Bea Member, Carl Member', memberIds: ['bea', 'carl'] })
+    expect(await port.open('bea', 'dm', dm.id)).toEqual({
+      title: 'Bea Member, Carl Member',
+      memberIds: ['bea', 'carl'],
+    })
     expect(await port.open('owner', 'dm', dm.id)).toBeNull() // owners never see others' DMs
     expect(await port.isMember('carl', 'dm', dm.id)).toBe(true)
     expect(await port.isMember('owner', 'dm', dm.id)).toBe(false)
@@ -782,7 +814,11 @@ describe('Calls and Messages: who may be in a DM/channel call is the Messages an
   it('a private channel: its readers; outsiders get nothing', async () => {
     const m = messagesFixture()
     const port = callContextsFromMessages(async () => m.deps)
-    const ch = await createChannel(m.deps, 'owner', { name: 'leads', private: true, userIds: ['carl'] })
+    const ch = await createChannel(m.deps, 'owner', {
+      name: 'leads',
+      private: true,
+      userIds: ['carl'],
+    })
     const ctx = await port.open('carl', 'channel', ch.id)
     expect(ctx?.title).toBe('#leads')
     expect(ctx?.memberIds.sort()).toEqual(['carl', 'owner'])
@@ -814,7 +850,10 @@ describe('Calls and Messages: who may be in a DM/channel call is the Messages an
   it('calls.start by the agent halts at the approval gate (it rings people)', async () => {
     const { kernel, activations } = makeInMemoryKernel()
     await activations.set('calls', true)
-    const agent: ToolContext = { principal: { id: 'orchestrator', kind: 'agent', roles: ['admin', 'agent'] }, requestId: 'req-call' }
+    const agent: ToolContext = {
+      principal: { id: 'orchestrator', kind: 'agent', roles: ['admin', 'agent'] },
+      requestId: 'req-call',
+    }
     await expect(
       kernel.registry.execute('calls.start', { context_kind: 'meeting', user_ids: ['bea'] }, agent),
     ).rejects.toMatchObject({ code: 'approval_required' })

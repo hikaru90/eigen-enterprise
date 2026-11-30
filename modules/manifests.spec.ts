@@ -7,6 +7,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -30,6 +31,13 @@ function kernel() {
     vcsCommitter: null,
   })
   return { kernel: k, activations }
+}
+
+/** The kernel as boot leaves it: the official modules (Contacts …) loaded, as the loader loads their bundles. */
+async function bootedKernel() {
+  const k = kernel()
+  await registerOfficialModulesFromSource(k.kernel)
+  return k
 }
 
 /** Every tool name that existed before the merge, with its old owning module. */
@@ -105,10 +113,15 @@ describe('merged module manifests', () => {
     await ensureSystemModulesActive(k)
     expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('demo')
     expect(await activations.get('demo')).toBe(false)
-    const owner: ToolContext = { principal: { id: 'u-owner', kind: 'human', roles: ['admin', 'member'] }, requestId: 'r-demo' }
+    const owner: ToolContext = {
+      principal: { id: 'u-owner', kind: 'human', roles: ['admin', 'member'] },
+      requestId: 'r-demo',
+    }
     for (const name of ['demo.status', 'demo.seed_company']) {
       expect(await k.modules.isToolActive(name)).toBe(false)
-      await expect(k.registry.execute(name, {}, owner)).rejects.toMatchObject({ code: 'module_inactive' })
+      await expect(k.registry.execute(name, {}, owner)).rejects.toMatchObject({
+        code: 'module_inactive',
+      })
     }
   })
 
@@ -117,11 +130,21 @@ describe('merged module manifests', () => {
     await activations.set('demo', true)
     expect(APPROVAL_REQUIRED_TOOLS.has('demo.seed_company')).toBe(true)
     expect(APPROVAL_REQUIRED_TOOLS.has('demo.status')).toBe(false)
-    const owner: ToolContext = { principal: { id: 'u-owner', kind: 'human', roles: ['admin', 'member'] }, requestId: 'r-demo' }
-    await expect(k.registry.execute('demo.seed_company', {}, owner)).rejects.toMatchObject({ code: 'approval_required' })
-    const member: ToolContext = { principal: { id: 'u-m', kind: 'human', roles: ['member'] }, requestId: 'r-demo' }
+    const owner: ToolContext = {
+      principal: { id: 'u-owner', kind: 'human', roles: ['admin', 'member'] },
+      requestId: 'r-demo',
+    }
+    await expect(k.registry.execute('demo.seed_company', {}, owner)).rejects.toMatchObject({
+      code: 'approval_required',
+    })
+    const member: ToolContext = {
+      principal: { id: 'u-m', kind: 'human', roles: ['member'] },
+      requestId: 'r-demo',
+    }
     for (const name of ['demo.status', 'demo.seed_company']) {
-      await expect(k.registry.execute(name, {}, member)).rejects.toMatchObject({ code: 'permission_denied' })
+      await expect(k.registry.execute(name, {}, member)).rejects.toMatchObject({
+        code: 'permission_denied',
+      })
     }
   })
 
@@ -132,8 +155,13 @@ describe('merged module manifests', () => {
     expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('contribute-hub')
     expect(await activations.get('contribute-hub')).toBe(false)
     expect(await k.modules.isToolActive('contribute_hub.list')).toBe(false)
-    const agent: ToolContext = { principal: { id: 'agent', kind: 'agent', roles: ['agent'] }, requestId: 'r-hub' }
-    await expect(k.registry.execute('contribute_hub.list', {}, agent)).rejects.toMatchObject({ code: 'module_inactive' })
+    const agent: ToolContext = {
+      principal: { id: 'agent', kind: 'agent', roles: ['agent'] },
+      requestId: 'r-hub',
+    }
+    await expect(k.registry.execute('contribute_hub.list', {}, agent)).rejects.toMatchObject({
+      code: 'module_inactive',
+    })
     await activations.set('contribute-hub', true)
     expect(await k.modules.isToolActive('contribute_hub.get')).toBe(true)
   })
@@ -161,22 +189,58 @@ describe('merged module manifests', () => {
   it('declares who needs whom: Calls needs Messages, and every requirement names a known module', () => {
     const ids = new Set<string>(moduleManifests.map((m) => m.id))
     expect(moduleManifests.find((m) => m.id === 'calls')?.requires).toEqual(['messages'])
-    for (const m of moduleManifests) for (const id of m.requires ?? []) expect(ids.has(id), `${m.id} requires ${id}`).toBe(true)
+    for (const m of moduleManifests)
+      for (const id of m.requires ?? []) expect(ids.has(id), `${m.id} requires ${id}`).toBe(true)
   })
 
   it('through the kernel: the core stays on, Messages waits for Calls, and every plugin can be switched off', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
     await registerAdminTools(k)
     await ensureSystemModulesActive(k)
-    const owner: ToolContext = { principal: { id: 'owner', kind: 'human', roles: ['admin'] }, requestId: 'r-off' }
+    const owner: ToolContext = {
+      principal: { id: 'owner', kind: 'human', roles: ['admin'] },
+      requestId: 'r-off',
+    }
     await k.approvalMode.set('allow_all', 'owner') // past the approval gate: the refusals are the kernel's own
-    const off = (id: string) => k.registry.execute('kernel.module_deactivate', { module_id: id }, owner)
+    const off = (id: string) =>
+      k.registry.execute('kernel.module_deactivate', { module_id: id }, owner)
     await expect(off('members')).rejects.toMatchObject({ code: 'core_module' })
-    await expect(off('messages')).rejects.toMatchObject({ code: 'module_required', details: { requiredBy: ['calls'] } })
-    await expect(off('drive')).rejects.toMatchObject({ code: 'module_required', details: { requiredBy: ['repos'] } })
-    for (const id of ['calls', 'messages', 'website', 'email', 'brand', 'memory', 'repos', 'drive', 'contacts', 'calendar', 'assistant']) await off(id)
-    for (const id of ['calls', 'messages', 'website', 'email', 'brand', 'memory', 'repos', 'drive', 'contacts', 'calendar', 'assistant'])
+    await expect(off('messages')).rejects.toMatchObject({
+      code: 'module_required',
+      details: { requiredBy: ['calls'] },
+    })
+    await expect(off('drive')).rejects.toMatchObject({
+      code: 'module_required',
+      details: { requiredBy: ['repos'] },
+    })
+    for (const id of [
+      'calls',
+      'messages',
+      'website',
+      'email',
+      'brand',
+      'memory',
+      'repos',
+      'drive',
+      'contacts',
+      'calendar',
+      'assistant',
+    ])
+      await off(id)
+    for (const id of [
+      'calls',
+      'messages',
+      'website',
+      'email',
+      'brand',
+      'memory',
+      'repos',
+      'drive',
+      'contacts',
+      'calendar',
+      'assistant',
+    ])
       expect(await activations.get(id), id).toBe(false)
     expect(await activations.get('members')).toBe(true)
   })
@@ -200,11 +264,19 @@ describe('merged module manifests', () => {
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
     await registerAdminTools(k)
     await ensureSystemModulesActive(k)
-    const owner: ToolContext = { principal: { id: 'owner', kind: 'human', roles: ['admin'] }, requestId: 'r-a-off' }
-    const agent: ToolContext = { principal: { id: 'orchestrator', kind: 'agent', roles: ['admin', 'agent'] }, requestId: 'r-a-on' }
+    const owner: ToolContext = {
+      principal: { id: 'owner', kind: 'human', roles: ['admin'] },
+      requestId: 'r-a-off',
+    }
+    const agent: ToolContext = {
+      principal: { id: 'orchestrator', kind: 'agent', roles: ['admin', 'agent'] },
+      requestId: 'r-a-on',
+    }
     await k.approvalMode.set('allow_all', 'owner')
     await k.registry.execute('kernel.module_deactivate', { module_id: 'assistant' }, owner)
-    await expect(k.registry.execute('kernel.module_activate', { module_id: 'assistant' }, agent)).rejects.toMatchObject({ code: 'module_switched_off' })
+    await expect(
+      k.registry.execute('kernel.module_activate', { module_id: 'assistant' }, agent),
+    ).rejects.toMatchObject({ code: 'module_switched_off' })
     expect(await activations.get('assistant')).toBe(false)
     await ensureSystemModulesActive(k)
     expect(await activations.get('assistant')).toBe(false)
@@ -218,8 +290,51 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    expect([...SYSTEM_MODULE_IDS]).toEqual(['website', 'email', 'members', 'memory', 'brand', 'messages', 'drive', 'contribute', 'traces', 'calls', 'contacts', 'repos', 'calendar', 'assistant', 'domains', 'coworkers', 'company-modules'])
-    const { kernel: k, activations } = kernel()
+    // Contacts is an official module (plan/phase-module-releases.md step 3): its manifest says `system`.
+    expect([...SYSTEM_MODULE_IDS]).toEqual([
+      'website',
+      'email',
+      'members',
+      'memory',
+      'brand',
+      'messages',
+      'drive',
+      'contribute',
+      'traces',
+      'calls',
+      'repos',
+      'calendar',
+      'assistant',
+      'domains',
+      'coworkers',
+      'company-modules',
+    ])
+    const { kernel: k, activations } = await bootedKernel()
+    const system = k.modules
+      .list()
+      .filter((m) => m.system === true)
+      .map((m) => m.id)
+    expect([...SYSTEM_MODULE_IDS, ...system].sort()).toEqual(
+      [
+        'website',
+        'email',
+        'members',
+        'memory',
+        'brand',
+        'messages',
+        'drive',
+        'contribute',
+        'traces',
+        'calls',
+        'contacts',
+        'repos',
+        'calendar',
+        'assistant',
+        'domains',
+        'coworkers',
+        'company-modules',
+      ].sort(),
+    )
     await ensureSystemModulesActive(k)
     expect(await activations.get('website')).toBe(true)
     expect(await activations.get('email')).toBe(true)

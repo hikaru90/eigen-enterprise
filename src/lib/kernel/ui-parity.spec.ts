@@ -12,6 +12,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { SettingsPort } from '$lib/kernel/settings-tools'
 import { registerModuleTools } from '$lib/kernel/wiring'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel } from '../../../modules/index'
 import { scanRoutes } from './route-scan'
 import { DEBT_CEILING, debtSummaryMarkdown, parityKind, UI_PARITY } from './ui-parity'
@@ -19,8 +20,8 @@ import { DEBT_CEILING, debtSummaryMarkdown, parityKind, UI_PARITY } from './ui-p
 /**
  * The registry-first gate (plan/phase-company-brain.md CB4; AGENTS.md "No
  * UI-only actions"). Static: the routes are parsed, never served; the
- * registry is built with every module and the kernel admin, settings and
- * agent-admin tools, in memory.
+ * registry is built with every module (official ones from source) and the
+ * kernel admin, settings and agent-admin tools, in memory.
  */
 
 const SRC = path.resolve(import.meta.dirname, '../..')
@@ -45,7 +46,13 @@ async function productionRegistry() {
   }
   await registerAdminTools(kernel, { settings })
   kernel.modules.register(agentAdminManifest)
-  registerModuleTools(kernel.registry, kernel.modules, createAgentAdminTools({ runtime: {} as AgentRuntime }))
+  registerModuleTools(
+    kernel.registry,
+    kernel.modules,
+    createAgentAdminTools({ runtime: {} as AgentRuntime }),
+  )
+  // The official modules (Contacts …), as the loader loads their bundles at boot.
+  await registerOfficialModulesFromSource(kernel)
   return {
     tools: new Set(kernel.registry.list().map((t) => t.name)),
     modules: new Set(kernel.modules.list().map((m) => m.id)),
@@ -88,7 +95,9 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
   it('owes debt only to registered modules, each with a note', async () => {
     const { modules } = await productionRegistry()
     const bad = Object.entries(UI_PARITY)
-      .filter(([, entry]) => 'debt' in entry && (!modules.has(entry.debt) || entry.note.trim() === ''))
+      .filter(
+        ([, entry]) => 'debt' in entry && (!modules.has(entry.debt) || entry.note.trim() === ''),
+      )
       .map(([key]) => key)
     expect(bad).toEqual([])
   })
@@ -96,7 +105,14 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
   it('gives every humanOnly, transport and noEffect entry a reason', () => {
     const silent = Object.entries(UI_PARITY)
       .filter(([, entry]) => {
-        const reason = 'humanOnly' in entry ? entry.humanOnly : 'transport' in entry ? entry.transport : 'noEffect' in entry ? entry.noEffect : null
+        const reason =
+          'humanOnly' in entry
+            ? entry.humanOnly
+            : 'transport' in entry
+              ? entry.transport
+              : 'noEffect' in entry
+                ? entry.noEffect
+                : null
         return reason !== null && reason.trim() === ''
       })
       .map(([key]) => key)
@@ -105,10 +121,15 @@ describe('registry-first: every mutating entry point is mapped (src/lib/kernel/u
 
   it('only shrinks debt: the debt count is exactly DEBT_CEILING', () => {
     const debt = Object.values(UI_PARITY).filter((entry) => parityKind(entry) === 'debt').length
-    expect(debt, `Debt may only shrink. Above the ceiling: give the new action a registry tool. Below it: lower DEBT_CEILING to ${debt}.`).toBe(DEBT_CEILING)
+    expect(
+      debt,
+      `Debt may only shrink. Above the ceiling: give the new action a registry tool. Below it: lower DEBT_CEILING to ${debt}.`,
+    ).toBe(DEBT_CEILING)
   })
 
   it('keeps plan/parity-debt.md generated from the map', async () => {
-    await expect(debtSummaryMarkdown()).toMatchFileSnapshot(path.resolve(SRC, '../plan/parity-debt.md'))
+    await expect(debtSummaryMarkdown()).toMatchFileSnapshot(
+      path.resolve(SRC, '../plan/parity-debt.md'),
+    )
   })
 })

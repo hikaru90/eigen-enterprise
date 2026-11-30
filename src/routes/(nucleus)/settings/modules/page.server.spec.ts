@@ -9,6 +9,7 @@ import {
 } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel, ensureSystemModulesActive } from '../../../../../modules/index'
 
 vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
@@ -61,6 +62,8 @@ async function freshKernel(): Promise<WiredKernel> {
   })
   await registerAdminTools(kernel, { approvals })
   await ensureSystemModulesActive(kernel)
+  // The official modules (Contacts …), as the loader loads their bundles at boot.
+  await registerOfficialModulesFromSource(kernel)
   return kernel
 }
 
