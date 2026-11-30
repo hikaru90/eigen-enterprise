@@ -1,5 +1,5 @@
-import type { MessagesChat } from '$lib/ports/messages'
 import type { InboxDeps, InboxSourceItem } from './inbox'
+import type { MessagesChat } from '$lib/ports/messages'
 
 /**
  * The inbox's sources (see inbox.ts), mapped structurally: which source an item

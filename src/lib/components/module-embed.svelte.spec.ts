@@ -20,6 +20,8 @@ vi.mock('$app/navigation', () => ({
   afterNavigate: vi.fn(),
   onNavigate: vi.fn(),
   beforeNavigate: vi.fn((cb: (n: unknown) => void) => nav.before.push(cb)),
+  replaceState: vi.fn(),
+  pushState: vi.fn(),
 }))
 vi.mock('$app/forms', () => ({
   deserialize: (text: string) => JSON.parse(text),

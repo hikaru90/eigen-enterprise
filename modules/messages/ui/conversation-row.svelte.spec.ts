@@ -1,10 +1,10 @@
+import type { ConversationView } from './view'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
 import { companyWith, onItem } from '$lib/test/company-presence-double'
 import ConversationRow from './conversation-row.svelte'
-import type { ConversationView } from './view'
 
 const general: ConversationView = {
   id: 'c1',

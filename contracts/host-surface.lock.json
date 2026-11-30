@@ -201,6 +201,7 @@
       "boundModuleActivations",
       "clearPorts",
       "getPort",
+      "onPortChange",
       "portAccess",
       "providePort",
       "providedPorts",

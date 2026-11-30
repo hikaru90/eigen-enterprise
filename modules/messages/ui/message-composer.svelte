@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { isSendKey } from '$lib/components/keys/enter-sends'
   import type { Snippet } from 'svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
@@ -12,6 +11,7 @@
   import Smile from '@lucide/svelte/icons/smile'
   import Strikethrough from '@lucide/svelte/icons/strikethrough'
   import { tick } from 'svelte'
+  import { isSendKey } from '$lib/components/keys/enter-sends'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import { m } from '$lib/paraglide/messages.js'

@@ -1,7 +1,7 @@
+import type { CoworkerActor, CoworkerView } from './service'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CoworkerActor, CoworkerView } from './service'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'

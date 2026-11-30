@@ -33,7 +33,8 @@ export const MESSAGES_TOOL_NAMES = [
 /**
  * Messages: the team's chat — channels (public/private) and direct messages
  * between members (plan/phase-workspace.md C1). A system module; the people's
- * surface is /messages, the CLI's is these tools.
+ * surface is /messages, the CLI's is these tools. An official module since
+ * plan/phase-module-releases.md §10: the loader seeds it from this manifest (`system`).
  */
 export const messagesManifest: ModuleManifest = {
   id: MESSAGES_MODULE_ID,
@@ -42,4 +43,5 @@ export const messagesManifest: ModuleManifest = {
   description: 'Team chat: channels and direct messages between the people in your company.',
   tools: [...MESSAGES_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  system: true,
 }

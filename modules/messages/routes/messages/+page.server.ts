@@ -1,5 +1,5 @@
-import type { PageServerLoad } from '$lib/module-kit/types'
 import { redirect } from '@sveltejs/kit'
+import type { PageServerLoad } from '$lib/module-kit/types'
 import { resolveMaxUploadBytes } from '$lib/server/drive'
 import { listConversations, REACTION_EMOJI } from '../../service'
 
@@ -8,7 +8,7 @@ import { listConversations, REACTION_EMOJI } from '../../service'
  * counts, the pickers' people and groups, and the event id the page loaded
  * at — the live stream resumes from it so nothing committed in between is lost.
  */
-export const load: PageServerLoad = async ({ locals }) => {
+export const load = (async ({ locals }) => {
   if (!locals.user) throw redirect(302, '/login')
   const { messagesDeps } = await import('../../live')
   const d = await messagesDeps()
@@ -30,4 +30,4 @@ export const load: PageServerLoad = async ({ locals }) => {
     people,
     groups: groups.map((g) => ({ id: g.id, name: g.name })),
   }
-}
+}) satisfies PageServerLoad

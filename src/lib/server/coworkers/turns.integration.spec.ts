@@ -1,4 +1,3 @@
-import { messagesChat } from '../../../../modules/messages/ports'
 import type { CoworkerTurnsHandle } from './live-turns'
 import type { CoworkerView } from './service'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -12,6 +11,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { messagesChat } from '../../../../modules/messages/ports'
 
 /**
  * AI Co-workers C3 on the test database (plan/phase-ai-coworkers.md §8): a person

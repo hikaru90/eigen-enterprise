@@ -1,10 +1,10 @@
-import type { TypingBoardPort } from '$lib/ports/messages'
 import type { CoworkerRunStore } from './run-store'
 import type { CoworkerView } from './service'
 import { randomUUID } from 'node:crypto'
 import type { AgentRuntime } from '$lib/kernel/agent-runtime'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import type { KernelRegistry } from '$lib/kernel/registry'
+import type { TypingBoardPort } from '$lib/ports/messages'
 import type { SlotSource } from '$lib/server/llm/slots'
 import { coworkerAgentSource, CoworkerTriggerListener, type MessageFrames } from './agents'
 import { onCoworkersChanged } from './changes'
@@ -228,13 +228,8 @@ export async function startCoworkerTurns(input: {
   })
   await handle.reload()
   const unsubscribe = onCoworkersChanged(() => handle.reload())
-  // A Messages version swap: the sweep moves the listener's subscriptions to the new hub.
-  const followMessages = () =>
-    frames.resync().catch((err: unknown) => console.error('[coworkers] following a Messages swap failed', err))
-  const resume = () => {
-    void followMessages()
-    return handle.turns.resume().catch((err: unknown) => console.error('[coworkers] resuming unfinished co-worker turns failed', err))
-  }
+  const resume = () =>
+    handle.turns.resume().catch((err: unknown) => console.error('[coworkers] resuming unfinished co-worker turns failed', err))
   void resume()
   const sweep = setInterval(resume, STALE_AFTER_MS)
   ;(sweep as { unref?: () => void }).unref?.()
@@ -243,6 +238,7 @@ export async function startCoworkerTurns(input: {
     stop: () => {
       clearInterval(sweep)
       unsubscribe()
+      frames.stop()
       handle.stop()
     },
   }

@@ -1,6 +1,7 @@
 import type { ActionResult } from '@sveltejs/kit'
 import { applyAction, deserialize } from '$app/forms'
-import { goto, invalidateAll } from '$app/navigation'
+import { goto, invalidateAll, pushState, replaceState } from '$app/navigation'
+import { page } from '$app/state'
 import {
   ISLAND_HOST_GLOBAL,
   type IslandClientEntry,
@@ -33,6 +34,8 @@ export type IslandHostDeps = {
    * `/_embed/<id>/<name>?/<action>` (`embedActionUrl`). Absent: the form's own action.
    */
   actionUrl?: (href: string) => string
+  /** §13: shallow routing, the core's own replaceState/pushState, and its page.state. */
+  shallow: Pick<IslandHostApi, 'replaceState' | 'pushState' | 'pageState'>
   /** §13: the page's navigation hub (`islandNavigation.api`). */
   navigation: IslandNavigationApi
   /** §13: the core's client services (`clientService`). */
@@ -74,12 +77,25 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
       await deps.applyAction(result)
       return result
     },
+    replaceState: (url, state) => deps.shallow.replaceState(url, state),
+    pushState: (url, state) => deps.shallow.pushState(url, state),
+    pageState: () => deps.shallow.pageState(),
     beforeNavigate: (cb) => deps.navigation.beforeNavigate(cb),
     afterNavigate: (cb) => deps.navigation.afterNavigate(cb),
     onNavigate: (cb) => deps.navigation.onNavigate(cb),
     service: (name) => deps.service(name),
   }
 }
+
+/** The core's shallow routing (SvelteKit's own; page.state is App.PageState, a plain record here). */
+// The island hands over a URL it already built with its own resolve(); here it only passes through.
+/* eslint-disable svelte/no-navigation-without-resolve */
+export const coreShallowRouting: IslandHostDeps['shallow'] = {
+  replaceState: (url, state) => replaceState(url, state as App.PageState),
+  pushState: (url, state) => pushState(url, state as App.PageState),
+  pageState: () => ({ ...(page.state as Record<string, unknown>) }),
+}
+/* eslint-enable svelte/no-navigation-without-resolve */
 
 let current: Sync | null = null
 
@@ -99,6 +115,7 @@ export function installIslandHost(sync: Sync, pageData: () => Record<string, unk
     },
     navigation: islandNavigation.api,
     service: clientService,
+    shallow: coreShallowRouting,
   })
   ;(window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL] = api
   return () => {

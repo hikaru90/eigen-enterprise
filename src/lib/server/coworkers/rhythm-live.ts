@@ -1,6 +1,6 @@
-import { messagesChatNow } from './messages-port'
 import type { NoticeDeps } from './notices'
 import type { RhythmDeps, RhythmTarget, TargetAccess } from './rhythms'
+import { messagesChatNow } from './messages-port'
 
 /**
  * Live wiring of the rhythms and the "Needs you" notices (C6): the Postgres

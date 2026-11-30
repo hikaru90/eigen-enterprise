@@ -27,9 +27,9 @@ import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { getPort, portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
-import type { CallContextPort as MessagesCallContextPort, CallLogPort as MessagesCallLogPort } from '$lib/ports/messages'
 import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
+import type { CallContextPort as MessagesCallContextPort, CallLogPort as MessagesCallLogPort } from '$lib/ports/messages'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
@@ -90,8 +90,6 @@ export type { ChatGatewayBoot } from './chat-gateway/index'
 
 /** The traces module's id (modules/traces, an official module: never imported here). */
 const TRACES_MODULE_ID = 'traces'
-/** The messages module's id (modules/messages, an official module: never imported here). */
-const MESSAGES_MODULE_ID = 'messages'
 /** The Make a wish module's id (modules/contribute, an official module: never imported here). */
 const CONTRIBUTE_MODULE_ID = 'contribute'
 const DOMAINS_MODULE_ID = 'domains'
@@ -155,9 +153,8 @@ export const SYSTEM_MODULE_IDS = [
   MEMORY_MODULE_ID,
   // Brand (C3) is an official module since plan/phase-module-releases.md §10: the loader seeds it
   // from its manifest (`system`), so the picker still never sits behind an activation step.
-  // Messages (phase-workspace C1): the team's chat is part of the OS. An official module since
-  // plan/phase-module-releases.md §10; its id stays here (no import) so it is switched on at every boot, as before.
-  MESSAGES_MODULE_ID,
+  // Messages (phase-workspace C1) is an official module since plan/phase-module-releases.md §10: the
+  // loader seeds it from its manifest (`system`), so the team's chat is still on from the first boot.
   // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
   DRIVE_MODULE_ID,
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.

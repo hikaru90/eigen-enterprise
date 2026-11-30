@@ -244,6 +244,10 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     expect(kernel.registry.isDynamicallyGated('brand.visual_set_activate')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('brand.set_activate')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('brand.social_post_delete')).toBe(true)
+    // Messages: reachable, self-seeded on (its manifest's `system`), as before the move.
+    const messages = data.modules.find((m: { id: string }) => m.id === 'messages')
+    expect(messages).toMatchObject({ name: 'Messages', active: true })
+    expect(messages.tools).toEqual(expect.arrayContaining(['messages.post', 'messages.read', 'messages.presence']))
     // Website: reachable, self-seeded on (its manifest's `system`), publish / connect / deploy gated.
     const website = data.modules.find((m: { id: string }) => m.id === 'website')
     expect(website).toMatchObject({ name: 'Website', active: true })
@@ -252,7 +256,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     )
     expect(kernel.registry.isDynamicallyGated('website.publish_page')).toBe(true)
     expect(kernel.registry.isDynamicallyGated('website.app_deploy')).toBe(true)
-    const official = ['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces', 'website']
+    const official = ['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'messages', 'module-hub', 'recap', 'repos', 'traces', 'website']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

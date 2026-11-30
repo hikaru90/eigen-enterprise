@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PageProps } from '$lib/module-kit/types'
+  import type { Mentionable } from '../../ui/mention'
   import type { load } from './+page.server'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
@@ -30,12 +30,6 @@
   import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
   import { mentionNamesOf } from '$lib/coworkers/handle'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { createDrafts } from '../../ui/drafts'
-  import type { Mentionable } from '../../ui/mention'
-  import ConversationRow from '../../ui/conversation-row.svelte'
-  import MessageComposer from '../../ui/message-composer.svelte'
-  import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
-  import { clipboardFiles, matchUploadedAttachments } from '../../ui/paste'
   import {
     applyPresence,
     presenceLabel,
@@ -45,6 +39,24 @@
     type PresenceView,
   } from '$lib/messages/presence'
   import PresenceDot from '$lib/messages/presence-dot.svelte'
+  import PresenceSelf from '$lib/messages/presence-self.svelte'
+  import type { ReplyQuote as Quote } from '$lib/messages/quote'
+  import { ResumableStream } from '$lib/messages/resumable-stream'
+  import { getSelfPresence } from '$lib/messages/self-presence.svelte'
+  import type { PageProps } from '$lib/module-kit/types'
+  import { m as msg } from '$lib/paraglide/messages.js'
+  import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
+  import { getPresenceFocus } from '$lib/presence/focus.svelte'
+  import { syncAppBadge, totalUnread } from '$lib/pwa/badge'
+  import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
+  import { docTitle } from '$lib/shell/title'
+  import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
+  import ConversationRow from '../../ui/conversation-row.svelte'
+  import { createDrafts } from '../../ui/drafts'
+  import MessageComposer from '../../ui/message-composer.svelte'
+  import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
+  import { clipboardFiles, matchUploadedAttachments } from '../../ui/paste'
+  import ReplyQuote from '../../ui/reply-quote.svelte'
   import {
     applyTyping,
     typingLine,
@@ -52,11 +64,6 @@
     type TypingFrame,
     type TypingMap,
   } from '../../ui/typing'
-  import PresenceSelf from '$lib/messages/presence-self.svelte'
-  import type { ReplyQuote as Quote } from '$lib/messages/quote'
-  import ReplyQuote from '../../ui/reply-quote.svelte'
-  import { ResumableStream } from '$lib/messages/resumable-stream'
-  import { getSelfPresence } from '$lib/messages/self-presence.svelte'
   import {
     applyFrame,
     formatSize,
@@ -75,13 +82,6 @@
     type MessageView,
   } from '../../ui/view'
   import { uploadVoiceRecording } from '../../ui/voice-upload'
-  import { m as msg } from '$lib/paraglide/messages.js'
-  import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
-  import { getPresenceFocus } from '$lib/presence/focus.svelte'
-  import { syncAppBadge, totalUnread } from '$lib/pwa/badge'
-  import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
-  import { docTitle } from '$lib/shell/title'
-  import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
 
   /**
    * Messages (phase-workspace C1/C2, polish-1 Slack layout): a full-bleed app

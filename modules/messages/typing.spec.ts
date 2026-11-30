@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { TypingBoard, typingStreamFor, type TypingFrame } from './typing'
-import { addCoworker, fixture } from './test-fixtures'
 import { createChannel, openDm } from './service'
+import { addCoworker, fixture } from './test-fixtures'
+import { TypingBoard, typingStreamFor, type TypingFrame } from './typing'
 
 describe('TypingBoard (who is writing where, in this process)', () => {
   it('start shows a typist in its conversation; stop clears it, and every change is told', () => {

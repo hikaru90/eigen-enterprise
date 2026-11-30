@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { ReplyQuote } from '$lib/messages/quote'
   import ImageIcon from '@lucide/svelte/icons/image'
   import Mic from '@lucide/svelte/icons/mic'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Phone from '@lucide/svelte/icons/phone'
   import X from '@lucide/svelte/icons/x'
+  import type { ReplyQuote } from '$lib/messages/quote'
 
   /**
    * A quoted original (Contribute 2a58bcc8, WhatsApp-style "Reply"): a thin

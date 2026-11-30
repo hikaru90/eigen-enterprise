@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { isSendKey } from '$lib/components/keys/enter-sends'
   import { tick } from 'svelte'
+  import { isSendKey } from '$lib/components/keys/enter-sends'
   import { Button } from '$lib/components/ui/button'
-  import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
+  import VoiceDictation from '$lib/voice/voice-dictation.svelte'
 
   /** Editing one message in place: Enter saves, Esc cancels. Seeded once from the message body. */
   let { body, onsave, oncancel }: { body: string; onsave: (body: string) => void; oncancel: () => void } = $props()

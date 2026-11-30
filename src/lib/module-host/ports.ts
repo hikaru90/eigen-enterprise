@@ -17,6 +17,31 @@ import type { ActivationStore } from '$lib/kernel/modules'
 type Provided = { impl: unknown; provider: string }
 
 const ports = new Map<string, Provided>()
+const watchers = new Map<string, Set<() => void>>()
+
+/** Tells `name`'s watchers that its provider changed (each one's failure is logged; the rest still hear). */
+function changed(name: string): void {
+  for (const cb of [...(watchers.get(name) ?? [])])
+    try {
+      cb()
+    } catch (err) {
+      console.error(`[ports] a watcher of port ${name} failed`, err)
+    }
+}
+
+/**
+ * Calls `cb` whenever port `name` is (re)provided or withdrawn (a module load, version swap,
+ * rollback or failure-restore), so a consumer holding something long-lived from it (a subscription)
+ * re-acquires it. Returns the unsubscribe.
+ */
+export function onPortChange(name: string, cb: () => void): () => void {
+  let set = watchers.get(name)
+  if (!set) watchers.set(name, (set = new Set()))
+  set.add(cb)
+  return () => {
+    set.delete(cb)
+  }
+}
 let boundActivations: Pick<ActivationStore, 'get'> | null = null
 
 /** The activation store `getPort` checks providers against (the loader and from-source registration bind the kernel's). */
@@ -47,6 +72,7 @@ export function providePort(name: string, impl: unknown, providerModuleId: strin
   if (held && held.provider !== providerModuleId)
     throw new Error(`port ${name} is already provided by module ${held.provider}`)
   ports.set(name, { impl, provider: providerModuleId })
+  if (held?.impl !== impl) changed(name)
 }
 
 /** Removes every port `moduleId` provides; returns their names. */
@@ -56,6 +82,7 @@ export function withdrawPorts(moduleId: string): string[] {
     if (p.provider === moduleId) {
       ports.delete(name)
       out.push(name)
+      changed(name)
     }
   return out.sort()
 }
@@ -103,5 +130,6 @@ export const portAccess = (activations: Pick<ActivationStore, 'get'>): PortAcces
 /** Test seam: forget every port and the bound store. */
 export function clearPorts(): void {
   ports.clear()
+  watchers.clear()
   boundActivations = null
 }

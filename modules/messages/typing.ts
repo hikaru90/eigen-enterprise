@@ -10,7 +10,7 @@ import { canUse, type MessagesDeps } from './service'
  */
 
 export type { Typist, TypingEntry, TypingFrame } from '$lib/ports/messages'
-import type { TypingBoardPort, Typist, TypingEntry, TypingFrame } from '$lib/ports/messages'
+import type { TypingBoardPort, TypingEntry, TypingFrame } from '$lib/ports/messages'
 
 const keyOf = (e: TypingEntry) => `${e.conversationId}|${e.threadRootId ?? ''}|${e.userId}`
 

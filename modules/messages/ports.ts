@@ -1,8 +1,8 @@
-import type { CallContextPort, CallLogPort, MessagesChat, MessagesLive } from '$lib/ports/messages'
 import type { MessagesDeps } from './service'
+import type { CallContextPort, CallLogPort, MessagesChat, MessagesLive } from '$lib/ports/messages'
 import { mentionsOf } from './mentions'
-import { typingBoard } from './typing'
 import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine } from './service'
+import { typingBoard } from './typing'
 
 /**
  * The ports Messages gives the core and other modules (plan/phase-module-releases.md §11; types in

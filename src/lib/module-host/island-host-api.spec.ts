@@ -12,6 +12,7 @@ const nav = {
   afterNavigate: () => () => {},
   onNavigate: () => () => {},
 }
+const noShallow = { replaceState: () => {}, pushState: () => {}, pageState: () => ({}) }
 const noService = (): never => {
   throw new Error('no service')
 }
@@ -30,6 +31,7 @@ describe('island host API: coreData', () => {
       sync: noop,
       navigation: nav,
       service: noService,
+      shallow: noShallow,
     })
     expect(api.coreData()).toEqual({ shell: { user: 'u1' } })
     data = { shell: { user: 'u2' }, island: { id: 'contacts' }, other: 1 }
@@ -67,6 +69,7 @@ describe('island host API: submit', () => {
       sync: async () => void calls.push('sync'),
       navigation: nav,
       service: noService,
+      shallow: noShallow,
     })
     vi.stubGlobal('FormData', class {})
     const form = { action: 'https://os.test/drive/github?/setRepo' } as HTMLFormElement
@@ -105,6 +108,7 @@ describe('island host API: navigation and client services (§13)', () => {
         if (name !== 'presence.focus') throw new Error('service_unavailable')
         return service
       },
+      shallow: noShallow,
     })
     const cb = () => {}
     expect(api.beforeNavigate(cb)).toBe(off)
@@ -113,5 +117,43 @@ describe('island host API: navigation and client services (§13)', () => {
     expect(navigation.beforeNavigate).toHaveBeenCalledWith(cb)
     expect(api.service('presence.focus')).toBe(service)
     expect(() => api.service('nope')).toThrow('service_unavailable')
+  })
+})
+
+describe('island host API: shallow routing (§13)', () => {
+  it("replaceState/pushState go to the core's own, and pageState reads the core's page.state", () => {
+    const calls: unknown[] = []
+    let state: Record<string, unknown> = {}
+    const api = createIslandHostApi({
+      goto: noop,
+      invalidateAll: noop,
+      applyAction: noop,
+      deserialize: () => ({ type: 'success', status: 200 }),
+      publicEnv: {},
+      pageData: () => ({}),
+      fetch,
+      sync: noop,
+      navigation: nav,
+      service: noService,
+      shallow: {
+        replaceState: (url, s) => {
+          calls.push(['replace', url, s])
+          state = s
+        },
+        pushState: (url, s) => {
+          calls.push(['push', url, s])
+          state = s
+        },
+        pageState: () => state,
+      },
+    })
+    api.replaceState('/messages?c=1', { c: '1' })
+    expect(api.pageState()).toEqual({ c: '1' })
+    api.pushState('/messages?c=2', { c: '2' })
+    expect(calls).toEqual([
+      ['replace', '/messages?c=1', { c: '1' }],
+      ['push', '/messages?c=2', { c: '2' }],
+    ])
+    expect(api.pageState()).toEqual({ c: '2' })
   })
 })

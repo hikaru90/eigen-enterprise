@@ -8,7 +8,7 @@ import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
 import { getPort } from '$lib/module-host/ports'
-import { registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -215,7 +215,8 @@ describe('merged module manifests', () => {
   })
 
   it('declares who needs whom: Calls needs Messages, and every requirement names a known module', () => {
-    const ids = new Set<string>(moduleManifests.map((m) => m.id))
+    // Messages is an official module: a requirement may name one (registered from its source).
+    const ids = new Set<string>([...moduleManifests.map((m) => m.id), ...officialSourceIds()])
     expect(moduleManifests.find((m) => m.id === 'calls')?.requires).toEqual(['messages'])
     for (const m of moduleManifests)
       for (const id of m.requires ?? []) expect(ids.has(id), `${m.id} requires ${id}`).toBe(true)
@@ -318,12 +319,11 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts, GitHub repos, Calendar, Brand and Website are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
+    // Contacts, GitHub repos, Calendar, Brand, Website and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
       'members',
       'memory',
-      'messages',
       'drive',
       'contribute',
       'traces',

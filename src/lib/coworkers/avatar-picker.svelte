@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Upload from '@lucide/svelte/icons/upload'
   import X from '@lucide/svelte/icons/x'
+  import { onDestroy } from 'svelte'
   import { Button } from '$lib/components/ui/button'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import { m } from '$lib/paraglide/messages.js'

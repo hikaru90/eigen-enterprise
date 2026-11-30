@@ -1,6 +1,6 @@
-import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
-import { getPort } from '$lib/module-host/ports'
 import type { CoworkerMessages } from './turns'
+import { getPort, onPortChange } from '$lib/module-host/ports'
+import type { MessageFrames, MessagesChat, MessagesLive, StreamFrame, TypingBoardPort, TypingEntry } from '$lib/ports/messages'
 
 /**
  * Messages is an official module (plan/phase-module-releases.md §11): the co-workers reach it
@@ -24,9 +24,9 @@ export const liveCoworkerMessages: CoworkerMessages = {
 
 /**
  * The hub frames and typing board of whichever Messages is loaded now. A subscription is held
- * against the hub it was made on; `resync()` (called by the turns' sweep and after co-worker
- * changes) moves every subscription to the current hub when Messages was swapped, and the typing
- * board follows the same swap.
+ * against the hub it was made on; when `messages.live` changes (a Messages load, swap, rollback or
+ * failure-restore: onPortChange) `resync()` moves every subscription to the current hub at once,
+ * and the typing board follows. While Messages is withdrawn mid-swap the old ones stay (logged).
  */
 export class LiveMessagesFrames implements MessageFrames {
   private hub: MessageFrames
@@ -43,9 +43,23 @@ export class LiveMessagesFrames implements MessageFrames {
     this.board = live.typing()
   }
 
-  static async start(lookup: () => Promise<MessagesLive> = () => getPort<MessagesLive>('messages.live')): Promise<LiveMessagesFrames> {
+  private unwatch: () => void = () => {}
+
+  static async start(
+    lookup: () => Promise<MessagesLive> = () => getPort<MessagesLive>('messages.live'),
+    watch: (cb: () => void) => () => void = (cb) => onPortChange('messages.live', cb),
+  ): Promise<LiveMessagesFrames> {
     const live = await lookup()
-    return new LiveMessagesFrames(live, await live.hub(), lookup)
+    const frames = new LiveMessagesFrames(live, await live.hub(), lookup)
+    frames.unwatch = watch(() => {
+      frames.resync().catch((err: unknown) => console.error('[coworkers] following a Messages change failed', err))
+    })
+    return frames
+  }
+
+  /** Stops following Messages (the subscriptions are the listener's to drop). */
+  stop(): void {
+    this.unwatch()
   }
 
   subscribe(userId: string, send: (frame: StreamFrame) => void): () => void {

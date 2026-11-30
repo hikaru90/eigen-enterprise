@@ -1,6 +1,6 @@
 import type { DriveFolderOption } from '../../../../ui/composer'
-import type { RequestHandler } from '$lib/module-kit/types'
 import { json } from '@sveltejs/kit'
+import type { RequestHandler } from '$lib/module-kit/types'
 import { driveJson, driveService, type Actor, DriveError } from '$lib/server/drive'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 

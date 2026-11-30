@@ -1,5 +1,5 @@
-import type { CoworkerPresencePort, CoworkerPresenceStatus, TypingBoardPort } from '$lib/ports/messages'
 import type { CoworkerView } from './service'
+import type { CoworkerPresencePort, CoworkerPresenceStatus, TypingBoardPort } from '$lib/ports/messages'
 
 /**
  * The co-workers' presence in Messages (Contribute 14aea69d), from facts: a

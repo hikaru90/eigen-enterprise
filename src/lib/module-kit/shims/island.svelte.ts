@@ -20,6 +20,9 @@ export const island: { props: IslandProps | null; coreData: Record<string, unkno
   coreData: {},
 })
 
+/** §13: bumped by this island's shallow routing, so `page.state` re-reads the core's. */
+export const shallow = $state({ tick: 0 })
+
 /** The current island props; throws before the first hydrate (a shim used outside an island). */
 export function islandProps(): IslandProps {
   if (!island.props) throw new Error('module island: no island props (used before hydrate)')
