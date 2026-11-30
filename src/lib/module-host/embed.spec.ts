@@ -110,6 +110,23 @@ describe('loadEmbed (plan/phase-module-releases.md §11)', () => {
     )
   })
 
+  it("registers the embed load's depends(...) on the host page's load, so invalidate(dep) reruns the host load and the embed gets new data", async () => {
+    const depends = vi.fn()
+    mount([
+      {
+        name: 'card',
+        load: async (e) => {
+          ;(e.depends as (...deps: string[]) => void)('app:card', 'hello:more')
+          return {}
+        },
+        render: () => ({ html: '', head: '' }),
+        client: 'embed-card.js',
+      },
+    ])
+    await loadEmbed({ ...hostEvent(), depends } as unknown as ServerLoadEvent, 'hello.card')
+    expect(depends.mock.calls).toEqual([['app:card', 'hello:more']])
+  })
+
   it('is null when the module is not loaded or is switched off', async () => {
     expect(await loadEmbed(hostEvent(), 'hello.card')).toBeNull()
     mount([{ name: 'card', render: () => ({ html: '', head: '' }), client: 'embed-card.js' }])
