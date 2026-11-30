@@ -3635,6 +3635,50 @@ export type CoreApiTools = {
     input: Record<string, unknown>
     output: unknown
   }
+  "kernel.module_release_install": {
+    input: {
+      "id": string
+      "version": string
+    }
+    output: {
+      "id": string
+      "previousVersion": string | null
+      "version": string
+    }
+  }
+  "kernel.module_release_rollback": {
+    input: {
+      "id": string
+    }
+    output: {
+      "id": string
+      "previousVersion": string
+      "version": string
+    }
+  }
+  "kernel.module_release_status": {
+    input: Record<string, never>
+    output: {
+      "modules": Array<{
+        "available": Array<string>
+        "distribution": string | null
+        "id": string
+        "loaded": ({
+          "mounts": Array<{
+            "kind": "page" | "api"
+            "prefix": string
+          }>
+          "version": string
+        }) | null
+        "recorded": ({
+          "installedAt": string
+          "installedBy": string | null
+          "previousVersion": string | null
+          "version": string
+        }) | null
+      }>
+    }
+  }
   "kernel.release_install": {
     input: {
       "release": string
@@ -5846,6 +5890,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.module_activate",
   "kernel.module_deactivate",
   "kernel.module_list",
+  "kernel.module_release_install",
+  "kernel.module_release_rollback",
+  "kernel.module_release_status",
   "kernel.release_install",
   "kernel.release_rollback",
   "kernel.release_status",

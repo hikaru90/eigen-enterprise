@@ -39,6 +39,8 @@ export function registerModuleTools(
   registry: KernelRegistry,
   modules: ModuleRegistry,
   tools: ToolDescriptor[],
+  /** `removable`: an official module's tools (the loader), unregistered again on a version swap. */
+  options: { removable?: boolean } = {},
 ): void {
   for (const tool of tools) {
     const manifest = modules.get(tool.module)
@@ -51,7 +53,7 @@ export function registerModuleTools(
     if (!manifest.tools.includes(tool.name)) {
       throw new Error(`tool ${tool.name} is missing from manifest "${tool.module}".tools`)
     }
-    registry.register(tool)
+    registry.register(tool, options.removable === true ? { removable: true } : {})
   }
 
   for (const manifest of modules.list()) {

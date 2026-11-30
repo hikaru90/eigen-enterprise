@@ -1,0 +1,216 @@
+import type postgres from 'postgres'
+import { readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { manifestSchema } from '$lib/kernel/manifest-schema'
+import type { ModuleManifest } from '$lib/kernel/modules'
+import type { ToolDescriptor } from '$lib/kernel/types'
+import type { WiredKernel } from '$lib/kernel/wiring'
+import { registerModuleTools } from '$lib/kernel/wiring'
+import { CORE_API_VERSION } from '../../../contracts/core-api-version'
+import { satisfiesCoreApi } from '../../../contracts/module-manifest'
+import {
+  HOST_SURFACE_GLOBAL,
+  OFFICIAL_MODULE_JSON,
+  OFFICIAL_MODULE_SERVER,
+  officialModuleJson,
+  type HostSurface,
+  type OfficialModuleDefinition,
+  type OfficialModuleJson,
+} from '../../../contracts/official-module'
+import { applyModuleMigrations, readModuleMigrations } from './migrations'
+import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
+import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
+
+/**
+ * The official-module loader (plan/phase-module-releases.md §9): adds a module bundle to the
+ * RUNNING core and swaps it for another version, with no restart.
+ *
+ * loadVersion(dir):
+ *   1. read + check module.json (format, coreApi against this core, the host surface hash);
+ *   2. run its pending migrations with the app's owner connection;
+ *   3. import server.mjs natively, check its manifest and build its tools;
+ *   4. SWAP: stop() the old version → unregister its tools and manifest → register the new
+ *      manifest and tools → put it in the mount table → start() it.
+ * Anything failing in 1–3 leaves the old version fully in place. A failure in 4 puts the old
+ * version back (manifest, tools, mount, start) and rethrows. The new version's migrations stay
+ * applied either way: they only add (expand/contract), so the old version runs on them.
+ */
+
+/** What an official module's `tools(ctx)` receives: the kernel it is loaded into (as core module wiring sees it). */
+export type OfficialToolContext = Pick<WiredKernel, 'registry' | 'modules' | 'activations' | 'eventSink' | 'approvals'>
+
+export type ModuleLoader = {
+  loadVersion(dir: string): Promise<LoadedModule>
+  /** The tools the loaded version of `id` registered. */
+  loadedTools(id: string): ToolDescriptor[]
+}
+
+type Live = { module: LoadedModule; manifest: ModuleManifest; tools: ToolDescriptor[] }
+
+/**
+ * Import of the bundle's server.mjs from disk. `@vite-ignore` keeps the bundler away from it: in
+ * the built app (adapter-node) a non-literal `import(url)` stays Node's own native ESM import, so
+ * the bundle is never part of the core's build graph. A `new Function('u', 'return import(u)')`
+ * would bypass Vite too, but it fails under vitest, whose module runner evaluates code in a vm
+ * context with no dynamic-import callback (ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING); there, this
+ * import goes through vitest's runner, which imports the bundle's bare specifiers (zod) from the
+ * same node_modules as the core. Each bundle path is its own URL, so every version is a fresh
+ * module instance and re-loading a version reuses its first instance.
+ */
+const nativeImport = (url: string): Promise<{ default?: unknown }> => import(/* @vite-ignore */ url)
+
+export function createModuleLoader(deps: {
+  kernel: OfficialToolContext
+  /** The app's owner connection (migrations run DDL). */
+  sql: postgres.Sql
+  log?: (line: string) => void
+}): ModuleLoader {
+  const { kernel, sql } = deps
+  const log = deps.log ?? console.info
+  const live = new Map<string, Live>()
+
+  return {
+    loadedTools: (id) => [...(live.get(id)?.tools ?? [])],
+    async loadVersion(rawDir) {
+      const dir = resolve(rawDir)
+      // ── 1. module.json ───────────────────────────────────────────────────────────────
+      const json = await readModuleJson(dir)
+      if (!satisfiesCoreApi(json.coreApi, CORE_API_VERSION))
+        throw new Error(
+          `module ${json.id} ${json.version} needs core-api ${json.coreApi}, but this core is ${CORE_API_VERSION}; it was not loaded`,
+        )
+      if (json.hostSurface !== HOST_SURFACE_SHA256)
+        throw new Error(
+          `module ${json.id} ${json.version} was built against host surface ${json.hostSurface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
+        )
+      const g = globalThis as unknown as Record<symbol, HostSurface | undefined>
+      g[HOST_SURFACE_GLOBAL] ??= HOST_SURFACE
+
+      // ── 2. migrations ────────────────────────────────────────────────────────────────
+      const migrations = await readModuleMigrations(dir, json.migrations)
+      await applyModuleMigrations({ sql, moduleId: json.id, migrations, log })
+
+      // ── 3. server.mjs, manifest, tools ───────────────────────────────────────────────
+      const serverUrl = pathToFileURL(join(dir, OFFICIAL_MODULE_SERVER)).href
+      let imported: { default?: unknown }
+      try {
+        imported = await nativeImport(serverUrl)
+      } catch (err) {
+        throw new Error(`module ${json.id} ${json.version}: ${OFFICIAL_MODULE_SERVER} could not be imported: ${(err as Error).message}`, { cause: err })
+      }
+      const definition = checkDefinition(json, imported.default)
+      const parsedManifest = manifestSchema.safeParse(definition.manifest)
+      if (!parsedManifest.success) {
+        const issue = parsedManifest.error.issues[0]
+        throw new Error(`module ${json.id} ${json.version}: its manifest is invalid at ${issue.path.join('.')}: ${issue.message}`)
+      }
+      const manifest = definition.manifest as ModuleManifest
+      if (manifest.id !== json.id)
+        throw new Error(`module ${json.id} ${json.version}: its manifest says id ${manifest.id}, module.json says ${json.id}; they must be equal`)
+      const tools = (await definition.tools(kernel)) as ToolDescriptor[]
+      if (!Array.isArray(tools)) throw new Error(`module ${json.id} ${json.version}: tools(ctx) did not return an array`)
+      const names = new Set(tools.map((t) => t.name))
+      const unlisted = manifest.tools.filter((n) => !names.has(n))
+      if (unlisted.length > 0)
+        throw new Error(`module ${json.id} ${json.version}: its manifest lists tools it does not provide: ${unlisted.join(', ')}`)
+      for (const t of tools)
+        if (t.module !== json.id) throw new Error(`module ${json.id} ${json.version}: tool ${t.name} says it belongs to module ${t.module}`)
+
+      const next: Live = { module: { id: json.id, version: json.version, json, dir, definition }, manifest, tools }
+      const old = live.get(json.id) ?? null
+      if (!old && kernel.modules.get(json.id))
+        throw new Error(`module ${json.id} is already a core module of this app; an official bundle cannot replace it`)
+
+      // ── 4. swap ──────────────────────────────────────────────────────────────────────
+      if (old) {
+        try {
+          await old.module.definition.stop?.()
+        } catch (err) {
+          throw new Error(`module ${json.id}: stopping version ${old.module.version} failed, so ${json.version} was not swapped in: ${(err as Error).message}`, { cause: err })
+        }
+      }
+      let step = 'unregister the old version'
+      try {
+        if (old) unmount(old)
+        step = 'register the new manifest and tools'
+        mount(next)
+        step = 'put it in the mount table'
+        setLoadedModule(next.module)
+        step = 'start it'
+        live.set(json.id, next)
+        await definition.start?.()
+      } catch (err) {
+        live.delete(json.id)
+        const why = `module ${json.id} ${json.version} could not be swapped in (at "${step}"): ${(err as Error).message}`
+        try {
+          try {
+            await next.module.definition.stop?.()
+          } catch {
+            // The new version is being thrown away; its stop failing changes nothing we restore.
+          }
+          if (kernel.modules.isOfficialModule(json.id)) unmount(next)
+          removeLoadedModule(json.id)
+          if (old) {
+            mount(old)
+            setLoadedModule(old.module)
+            live.set(json.id, old)
+            await old.module.definition.start?.()
+          }
+        } catch (restoreErr) {
+          throw new Error(
+            `${why}; putting ${old ? `version ${old.module.version}` : 'nothing'} back failed too, so module ${json.id} is not running: ${(restoreErr as Error).message}`,
+            { cause: restoreErr },
+          )
+        }
+        throw new Error(`${why}; ${old ? `version ${old.module.version} runs again` : 'nothing was loaded'}`, { cause: err })
+      }
+      log(`[modules] ${json.id} ${json.version} loaded${old ? ` (was ${old.module.version})` : ''}`)
+      return next.module
+    },
+  }
+
+  function mount(v: Live): void {
+    kernel.modules.registerOfficialModule(v.manifest)
+    try {
+      registerModuleTools(kernel.registry, kernel.modules, v.tools, { removable: true })
+    } catch (err) {
+      for (const t of v.tools) if (kernel.registry.get(t.name)?.module === v.module.id) kernel.registry.unregister(t.name)
+      kernel.modules.unregisterOfficialModule(v.module.id)
+      throw err
+    }
+  }
+
+  function unmount(v: Live): void {
+    for (const t of v.tools) if (kernel.registry.get(t.name)) kernel.registry.unregister(t.name)
+    kernel.modules.unregisterOfficialModule(v.module.id)
+  }
+}
+
+export async function readModuleJson(dir: string): Promise<OfficialModuleJson> {
+  const path = join(dir, OFFICIAL_MODULE_JSON)
+  let raw: unknown
+  try {
+    raw = JSON.parse(await readFile(path, 'utf8'))
+  } catch (err) {
+    throw new Error(`${path} cannot be read as JSON: ${(err as Error).message}`, { cause: err })
+  }
+  const parsed = officialModuleJson.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    throw new Error(`${path} is not a valid official-module description at ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+  }
+  return parsed.data
+}
+
+function checkDefinition(json: OfficialModuleJson, value: unknown): OfficialModuleDefinition {
+  const where = `module ${json.id} ${json.version}: the default export of ${OFFICIAL_MODULE_SERVER}`
+  if (typeof value !== 'object' || value === null) throw new Error(`${where} is not an object`)
+  const d = value as Partial<OfficialModuleDefinition>
+  if (typeof d.tools !== 'function') throw new Error(`${where} has no tools(ctx) function`)
+  if (!Array.isArray(d.routes)) throw new Error(`${where} has no routes array`)
+  if (d.start !== undefined && typeof d.start !== 'function') throw new Error(`${where} has a start that is not a function`)
+  if (d.stop !== undefined && typeof d.stop !== 'function') throw new Error(`${where} has a stop that is not a function`)
+  return d as OfficialModuleDefinition
+}
+

@@ -4,6 +4,11 @@ import type { ApprovalRequest, ApprovalStatus, ApprovalStore } from './approvals
 import type { DbHandle } from './db-stores'
 import type { ToolDescriptor } from './types'
 import { asc, eq } from 'drizzle-orm'
+import {
+  createModuleReleaseTools,
+  KERNEL_MODULE_RELEASE_TOOL_NAMES,
+  type ModuleReleasePort,
+} from '$lib/module-host/tools'
 import { kernelApprovals } from '$lib/server/db/kernel.schema'
 import {
   createAdminTools,
@@ -21,8 +26,8 @@ import {
   type MemberAiCapPort,
 } from './member-ai-cap-tools'
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
-import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
+import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import { registerModuleTools } from './wiring'
 
@@ -49,6 +54,8 @@ export type RegisterAdminToolsOptions = {
   notifications?: NotificationsPort
   /** Overrides the live company-operations port (tests inject fakes). */
   operations?: OperationsPort
+  /** Overrides the live official-module releases port (tests inject fakes). */
+  moduleReleases?: ModuleReleasePort
   /** Overrides the live daily-AI-cap-per-member port (tests inject fakes). */
   memberAiCap?: MemberAiCapPort
   /** Overrides the live AI-usage read behind the company overview (tests inject fakes). */
@@ -84,6 +91,7 @@ export async function registerAdminTools(
       ...KERNEL_SETTINGS_TOOL_NAMES,
       ...KERNEL_NOTIFICATION_TOOL_NAMES,
       ...KERNEL_OPERATIONS_TOOL_NAMES,
+      ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
       ...KERNEL_AI_USAGE_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
@@ -110,6 +118,7 @@ export async function registerAdminTools(
     }),
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
+    ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort() }),
     ...createAiUsageTools({ port: options.aiUsage ?? liveAiUsagePort() }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
@@ -192,6 +201,18 @@ function liveOperationsPort(): OperationsPort {
     releaseStatus: async () => (await live()).releaseStatus(),
     installRelease: async (release, author) => (await live()).installRelease(release, author),
     rollbackRelease: async (author, to) => (await live()).rollbackRelease(author, to),
+  }
+}
+
+/** The live official-module releases port (the process's loader, started at boot), loaded on first use. */
+function liveModuleReleasePort(): ModuleReleasePort {
+  const host = async () => (await import('$lib/module-host/boot')).officialModuleHost()
+  const ops = async () => (await import('$lib/server/settings/operations')).liveOperationsPort
+  return {
+    canManage: async (userId) => (await ops()).can(userId, 'updates.manage'),
+    status: async () => (await host()).status(),
+    install: async (id, version, by) => (await host()).install(id, version, by),
+    rollback: async (id, by) => (await host()).rollback(id, by),
   }
 }
 

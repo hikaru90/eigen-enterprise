@@ -1387,6 +1387,13 @@
       "when": 1795200000205,
       "tag": "0205_message_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1795200000206,
+      "tag": "0206_official_modules",
+      "breakpoints": true
     }
   ]
 }

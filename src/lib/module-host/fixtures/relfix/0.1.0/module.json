@@ -1,0 +1,11 @@
+{
+  "format": "eigen.official-module/1",
+  "id": "relfix",
+  "version": "0.1.0",
+  "coreApi": "^1.0.0",
+  "hostSurface": "0000000000000000000000000000000000000000000000000000000000000000",
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mounts": [{ "prefix": "/m/relfix", "kind": "page" }],
+  "css": [],
+  "migrations": ["0001_relfix_init"]
+}

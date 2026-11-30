@@ -1,0 +1,104 @@
+import type postgres from 'postgres'
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { officialModuleId, officialModuleVersion, OFFICIAL_MODULE_JSON } from '../../../contracts/official-module'
+
+/**
+ * Where official-module bundles live and which version runs (plan/phase-module-releases.md §9).
+ *
+ * Bundles: `<root>/<id>/<version>/` with root = `${process.cwd()}/modules-dist` (the core release
+ * ships it), and `<root>/DISTRIBUTION.json` = {"modules": {"<id>": "<version>"}} naming the
+ * default versions. Fixed layout, no env override.
+ *
+ * Record: kernel_official_modules (id, version, previous_version, installed_at, installed_by).
+ * Boot loads the recorded version of a module when a row exists, else the DISTRIBUTION one.
+ */
+
+export const OFFICIAL_MODULES_DIST = 'modules-dist'
+export const DISTRIBUTION_JSON = 'DISTRIBUTION.json'
+
+export const defaultDistRoot = (): string => join(process.cwd(), OFFICIAL_MODULES_DIST)
+
+export const bundleDir = (root: string, id: string, version: string): string => join(root, id, version)
+
+/** The DISTRIBUTION map, or null when the root does not exist (no official modules shipped yet). */
+export async function readDistribution(root: string): Promise<Record<string, string> | null> {
+  if (!existsSync(root)) return null
+  const path = join(root, DISTRIBUTION_JSON)
+  let raw: unknown
+  try {
+    raw = JSON.parse(await readFile(path, 'utf8'))
+  } catch (err) {
+    throw new Error(`${path} cannot be read as JSON (${root} exists, so it must name the default module versions): ${(err as Error).message}`, { cause: err })
+  }
+  const modules = (raw as { modules?: unknown })?.modules
+  if (typeof modules !== 'object' || modules === null || Array.isArray(modules))
+    throw new Error(`${path} must be {"modules": {"<id>": "<version>"}}`)
+  const out: Record<string, string> = {}
+  for (const [id, version] of Object.entries(modules)) {
+    if (!officialModuleId.safeParse(id).success) throw new Error(`${path}: "${id}" is not a module id`)
+    if (!officialModuleVersion.safeParse(version).success) throw new Error(`${path}: ${id} has version "${String(version)}", not MAJOR.MINOR.PATCH`)
+    out[id] = version as string
+  }
+  return out
+}
+
+/** The versions of `id` that have a bundle (a module.json) under root, sorted by semver. */
+export async function availableVersions(root: string, id: string): Promise<string[]> {
+  const dir = join(root, id)
+  if (!existsSync(dir)) return []
+  const entries = await readdir(dir, { withFileTypes: true })
+  return entries
+    .filter((e) => e.isDirectory() && officialModuleVersion.safeParse(e.name).success && existsSync(join(dir, e.name, OFFICIAL_MODULE_JSON)))
+    .map((e) => e.name)
+    .sort(compareSemver)
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i]
+  return 0
+}
+
+export type OfficialModuleRecord = {
+  id: string
+  version: string
+  previousVersion: string | null
+  installedAt: Date
+  installedBy: string | null
+}
+
+type Row = { id: string; version: string; previous_version: string | null; installed_at: Date; installed_by: string | null }
+const toRecord = (r: Row): OfficialModuleRecord => ({
+  id: r.id,
+  version: r.version,
+  previousVersion: r.previous_version,
+  installedAt: r.installed_at,
+  installedBy: r.installed_by,
+})
+
+export function officialModuleStore(sql: postgres.Sql) {
+  return {
+    async list(): Promise<OfficialModuleRecord[]> {
+      return (await sql<Row[]>`SELECT * FROM kernel_official_modules ORDER BY id`).map(toRecord)
+    },
+    async get(id: string): Promise<OfficialModuleRecord | null> {
+      const [row] = await sql<Row[]>`SELECT * FROM kernel_official_modules WHERE id = ${id}`
+      return row ? toRecord(row) : null
+    },
+    async record(input: { id: string; version: string; previousVersion: string | null; installedBy: string | null }): Promise<void> {
+      await sql`
+        INSERT INTO kernel_official_modules (id, version, previous_version, installed_at, installed_by)
+        VALUES (${input.id}, ${input.version}, ${input.previousVersion}, now(), ${input.installedBy})
+        ON CONFLICT (id) DO UPDATE SET
+          version = EXCLUDED.version,
+          previous_version = EXCLUDED.previous_version,
+          installed_at = EXCLUDED.installed_at,
+          installed_by = EXCLUDED.installed_by
+      `
+    },
+  }
+}
+export type OfficialModuleStore = ReturnType<typeof officialModuleStore>

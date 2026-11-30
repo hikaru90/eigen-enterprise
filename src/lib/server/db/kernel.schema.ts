@@ -35,6 +35,19 @@ export const kernelEvents = pgTable('kernel_events', {
   payload: jsonb('payload').notNull(),
 })
 
+/**
+ * The official modules the loader runs (plan/phase-module-releases.md §9): per module, the
+ * version boot loads and the one a rollback goes back to. No row = the DISTRIBUTION version.
+ * Bookkeeping of their migrations lives in drizzle.__ee_module_migrations (migration 0206).
+ */
+export const kernelOfficialModules = pgTable('kernel_official_modules', {
+  id: text('id').primaryKey(),
+  version: text('version').notNull(),
+  previousVersion: text('previous_version'),
+  installedAt: timestamp('installed_at', { withTimezone: true }).defaultNow().notNull(),
+  installedBy: text('installed_by'),
+})
+
 export const kernelModuleActivations = pgTable('kernel_module_activations', {
   moduleId: text('module_id').primaryKey(),
   active: boolean('active').default(false).notNull(),
