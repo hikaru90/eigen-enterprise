@@ -28,7 +28,7 @@
 
   const list = $derived(data.list)
   const answer = $derived.by(() => {
-    if (!form || !('action' in form)) return null
+    if (!form || typeof form !== 'object' || !('action' in form)) return null
     const failed = shownErrorOf(form)
     if (failed) return { kind: 'error' as const, ...failed }
     const f = form as { message?: string; reconcileError?: string | null }

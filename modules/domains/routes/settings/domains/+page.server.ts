@@ -47,7 +47,7 @@ function logFailure(tool: string, err: unknown): void {
   )
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load = (async ({ locals }) => {
   const { user } = await requireCapability(locals, 'company.manage', REASON)
   const config = domainsFromEnv()
   let list: DomainsList | null = null
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     mailNotes,
     registrant: config ? await registrantDefaults(user) : null,
   }
-}
+}) satisfies PageServerLoad
 
 const field = (f: FormData, name: string) =>
   String(f.get(name) ?? '')
@@ -131,7 +131,7 @@ function badTarget(action: string, host: string, value: string) {
   })
 }
 
-export const actions: Actions = {
+export const actions = {
   /** "Shows" picker, after the confirmation that names what the host shows now. */
   setTarget: async ({ locals, request }) => {
     const { user } = await requireCapability(locals, 'company.manage', REASON)
@@ -231,4 +231,4 @@ export const actions: Actions = {
       reconcileError: null,
     }
   },
-}
+} satisfies Actions
