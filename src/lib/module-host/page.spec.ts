@@ -17,7 +17,13 @@ const json = (css: string[] = []): OfficialModuleJson => ({
   migrations: [],
 })
 const mount = (routes: ModuleRoute[], css: string[] = []) =>
-  setLoadedModule({ id: 'hello', version: '1.2.3', json: json(css), dir: '/x', definition: { manifest: {}, tools: () => [], routes } })
+  setLoadedModule({
+    id: 'hello',
+    version: '1.2.3',
+    json: json(css),
+    dir: '/x',
+    definition: { manifest: {}, tools: () => [], routes },
+  })
 const noRender = () => ({ html: '', head: '' })
 
 const loadEvent = (pathname: string, core: Record<string, unknown> = { user: 'u1' }) =>
@@ -29,7 +35,11 @@ const loadEvent = (pathname: string, core: Record<string, unknown> = { user: 'u1
   }) as unknown as ServerLoadEvent
 
 const actionEvent = (pathname: string) =>
-  ({ url: new URL(`https://os.test${pathname}`), params: { moduleId: 'hello' }, locals: {} }) as unknown as RequestEvent
+  ({
+    url: new URL(`https://os.test${pathname}`),
+    params: { moduleId: 'hello' },
+    locals: {},
+  }) as unknown as RequestEvent
 
 const parentOf = (e: Record<string, unknown>) => (e.parent as () => Promise<unknown>)()
 
@@ -91,13 +101,20 @@ describe('page load', () => {
     ])
     const props = {
       data: { a: 1, b: 2, c: 3, shared: 'inner' },
-      layoutData: [{ a: 1, shared: 'outer' }, { a: 1, shared: 'outer' }, { a: 1, b: 2, shared: 'inner' }],
+      layoutData: [
+        { a: 1, shared: 'outer' },
+        { a: 1, shared: 'outer' },
+        { a: 1, b: 2, shared: 'inner' },
+      ],
       form: null,
       url: 'https://os.test/m/hello/42',
       params: { id: '42' },
       status: 200,
     }
-    expect(render).toHaveBeenCalledWith(props)
+    // The core's layout data reaches the server render (page.data inside the module) …
+    expect(render).toHaveBeenCalledWith({ ...props, coreData: { user: 'u1' } })
+    // … and never the payload the browser gets.
+    expect(island.props).not.toHaveProperty('coreData')
     expect(island).toEqual({
       id: 'hello',
       version: '1.2.3',
@@ -126,7 +143,13 @@ describe('page load', () => {
   })
 
   it('refuses a load that returns a non-object', async () => {
-    mount([{ pattern: '/m/hello', layoutLoads: [], page: { load: () => 'nope', render: noRender, client: 'a.js' } }])
+    mount([
+      {
+        pattern: '/m/hello',
+        layoutLoads: [],
+        page: { load: () => 'nope', render: noRender, client: 'a.js' },
+      },
+    ])
     await expect(load(loadEvent('/m/hello'))).rejects.toThrow(/must return an object/)
   })
 })
@@ -135,7 +158,13 @@ describe('page actions', () => {
   it('dispatches default and named actions with module params', async () => {
     const def = vi.fn(() => ({ ok: 'default' }))
     const save = vi.fn((e: { params: Record<string, string> }) => ({ saved: e.params.id }))
-    mount([{ pattern: '/m/hello/[id]', layoutLoads: [], page: { actions: { default: def, save }, render: noRender, client: 'a.js' } }])
+    mount([
+      {
+        pattern: '/m/hello/[id]',
+        layoutLoads: [],
+        page: { actions: { default: def, save }, render: noRender, client: 'a.js' },
+      },
+    ])
     expect(await actions.default!(actionEvent('/m/hello/7'))).toEqual({ ok: 'default' })
     expect(await actions.save!(actionEvent('/m/hello/7'))).toEqual({ saved: '7' })
     expect(def.mock.calls[0]).toMatchObject([{ params: { id: '7' } }])
@@ -150,7 +179,11 @@ describe('page actions', () => {
     expect(await status(actions.default!(actionEvent('/m/hello')))).toBe(404)
     mount([
       { pattern: '/m/hello', layoutLoads: [], page: { render: noRender, client: 'a.js' } },
-      { pattern: '/m/hello/x', layoutLoads: [], page: { actions: { save: () => null }, render: noRender, client: 'a.js' } },
+      {
+        pattern: '/m/hello/x',
+        layoutLoads: [],
+        page: { actions: { save: () => null }, render: noRender, client: 'a.js' },
+      },
     ])
     expect(await status(actions.default!(actionEvent('/m/hello')))).toBe(405)
     expect(await status(actions.other!(actionEvent('/m/hello/x')))).toBe(404)

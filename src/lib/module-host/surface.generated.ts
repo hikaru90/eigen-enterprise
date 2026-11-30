@@ -2,82 +2,76 @@
 // The host surface: every core module official-module code imports, by specifier.
 import type { HostSurface } from '../../../contracts/official-module'
 import * as s0 from '@sveltejs/kit'
-import * as s1 from '$app/forms'
-import * as s2 from '$app/navigation'
-import * as s3 from '$app/paths'
-import * as s4 from '$app/state'
-import * as s5 from '$lib/calls/devices'
-import * as s6 from '$lib/errors/agent-report'
-import * as s7 from '$lib/kernel/cloudevents'
-import * as s8 from '$lib/kernel/events'
-import * as s9 from '$lib/kernel/principals'
-import * as s10 from '$lib/navigation/resolve-app-path'
-import * as s11 from '$lib/paraglide/messages.js'
-import * as s12 from '$lib/server/auth/user-role'
-import * as s13 from '$lib/server/boot'
-import * as s14 from '$lib/server/db'
-import * as s15 from '$lib/server/db/contacts.schema'
-import * as s16 from '$lib/server/db/context'
-import * as s17 from '$lib/server/db/email.schema'
-import * as s18 from '$lib/server/db/execute-rows'
-import * as s19 from '$lib/server/db/inbox.schema'
-import * as s20 from '$lib/server/db/team.schema'
-import * as s21 from '$lib/server/errors/report'
-import * as s22 from '$lib/server/llm/company-provider'
-import * as s23 from '$lib/server/llm/errors'
-import * as s24 from '$lib/server/llm/llm-client'
-import * as s25 from '$lib/server/mail/mailbox-access'
-import * as s26 from '$lib/server/members/db-store'
-import * as s27 from '$lib/server/members/groups-db-store'
-import * as s28 from '$lib/server/memory/llm-json-content'
-import * as s29 from '$lib/server/memory/user-timezone'
-import * as s30 from '$lib/server/ontology/llm-json'
-import * as s31 from '$lib/shell/title'
-import * as s32 from '$lib/table/sort'
-import * as s33 from '$lib/utils'
-import * as s34 from '$lib/utils.js'
-import * as s35 from '$lib/voice/dictation-insert'
-import * as s36 from '$lib/voice/transcribe-voice-clip'
+import * as s1 from '$app/paths'
+import * as s2 from '$lib/calls/devices'
+import * as s3 from '$lib/errors/agent-report'
+import * as s4 from '$lib/kernel/cloudevents'
+import * as s5 from '$lib/kernel/events'
+import * as s6 from '$lib/kernel/principals'
+import * as s7 from '$lib/navigation/resolve-app-path'
+import * as s8 from '$lib/paraglide/messages.js'
+import * as s9 from '$lib/server/auth/user-role'
+import * as s10 from '$lib/server/boot'
+import * as s11 from '$lib/server/db'
+import * as s12 from '$lib/server/db/contacts.schema'
+import * as s13 from '$lib/server/db/context'
+import * as s14 from '$lib/server/db/email.schema'
+import * as s15 from '$lib/server/db/execute-rows'
+import * as s16 from '$lib/server/db/inbox.schema'
+import * as s17 from '$lib/server/db/team.schema'
+import * as s18 from '$lib/server/errors/report'
+import * as s19 from '$lib/server/llm/company-provider'
+import * as s20 from '$lib/server/llm/errors'
+import * as s21 from '$lib/server/llm/llm-client'
+import * as s22 from '$lib/server/mail/mailbox-access'
+import * as s23 from '$lib/server/members/db-store'
+import * as s24 from '$lib/server/members/groups-db-store'
+import * as s25 from '$lib/server/memory/llm-json-content'
+import * as s26 from '$lib/server/memory/user-timezone'
+import * as s27 from '$lib/server/ontology/llm-json'
+import * as s28 from '$lib/shell/title'
+import * as s29 from '$lib/table/sort'
+import * as s30 from '$lib/utils'
+import * as s31 from '$lib/utils.js'
+import * as s32 from '$lib/voice/dictation-insert'
+import * as s33 from '$lib/voice/transcribe-voice-clip'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
-  '$app/forms': s1,
-  '$app/navigation': s2,
-  '$app/paths': s3,
-  '$app/state': s4,
-  '$lib/calls/devices': s5,
-  '$lib/errors/agent-report': s6,
-  '$lib/kernel/cloudevents': s7,
-  '$lib/kernel/events': s8,
-  '$lib/kernel/principals': s9,
-  '$lib/navigation/resolve-app-path': s10,
-  '$lib/paraglide/messages.js': s11,
-  '$lib/server/auth/user-role': s12,
-  '$lib/server/boot': s13,
-  '$lib/server/db': s14,
-  '$lib/server/db/contacts.schema': s15,
-  '$lib/server/db/context': s16,
-  '$lib/server/db/email.schema': s17,
-  '$lib/server/db/execute-rows': s18,
-  '$lib/server/db/inbox.schema': s19,
-  '$lib/server/db/team.schema': s20,
-  '$lib/server/errors/report': s21,
-  '$lib/server/llm/company-provider': s22,
-  '$lib/server/llm/errors': s23,
-  '$lib/server/llm/llm-client': s24,
-  '$lib/server/mail/mailbox-access': s25,
-  '$lib/server/members/db-store': s26,
-  '$lib/server/members/groups-db-store': s27,
-  '$lib/server/memory/llm-json-content': s28,
-  '$lib/server/memory/user-timezone': s29,
-  '$lib/server/ontology/llm-json': s30,
-  '$lib/shell/title': s31,
-  '$lib/table/sort': s32,
-  '$lib/utils': s33,
-  '$lib/utils.js': s34,
-  '$lib/voice/dictation-insert': s35,
-  '$lib/voice/transcribe-voice-clip': s36,
+  '$app/paths': s1,
+  '$lib/calls/devices': s2,
+  '$lib/errors/agent-report': s3,
+  '$lib/kernel/cloudevents': s4,
+  '$lib/kernel/events': s5,
+  '$lib/kernel/principals': s6,
+  '$lib/navigation/resolve-app-path': s7,
+  '$lib/paraglide/messages.js': s8,
+  '$lib/server/auth/user-role': s9,
+  '$lib/server/boot': s10,
+  '$lib/server/db': s11,
+  '$lib/server/db/contacts.schema': s12,
+  '$lib/server/db/context': s13,
+  '$lib/server/db/email.schema': s14,
+  '$lib/server/db/execute-rows': s15,
+  '$lib/server/db/inbox.schema': s16,
+  '$lib/server/db/team.schema': s17,
+  '$lib/server/errors/report': s18,
+  '$lib/server/llm/company-provider': s19,
+  '$lib/server/llm/errors': s20,
+  '$lib/server/llm/llm-client': s21,
+  '$lib/server/mail/mailbox-access': s22,
+  '$lib/server/members/db-store': s23,
+  '$lib/server/members/groups-db-store': s24,
+  '$lib/server/memory/llm-json-content': s25,
+  '$lib/server/memory/user-timezone': s26,
+  '$lib/server/ontology/llm-json': s27,
+  '$lib/shell/title': s28,
+  '$lib/table/sort': s29,
+  '$lib/utils': s30,
+  '$lib/utils.js': s31,
+  '$lib/voice/dictation-insert': s32,
+  '$lib/voice/transcribe-voice-clip': s33,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '979ce08fad6c93c45225e1d44b3b5cee7c1f5eb909f8d129e0f6e3702033b341'
+  '4434d4ac85ea542047a635ed45c5886a0d1c0b8c83535090b42b16cae3d8e35a'

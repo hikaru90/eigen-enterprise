@@ -190,7 +190,14 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     expect(result.exitCode).toBe(0)
     expect(result.stderr).toBe('')
     const data = JSON.parse(result.stdout)
-    expect(data.modules).toEqual([
+    // The official modules (Contacts …) are registered from source: ee reaches their tools too.
+    const contacts = data.modules.find((m: { id: string }) => m.id === 'contacts')
+    expect(contacts).toMatchObject({ name: 'Contacts', active: true })
+    expect(contacts.tools).toEqual(
+      expect.arrayContaining(['contacts.list', 'contacts.create', 'contacts.log_contact']),
+    )
+    expect(kernel.registry.isDynamicallyGated('contacts.create')).toBe(true)
+    expect(data.modules.filter((m: { id: string }) => m.id !== 'contacts')).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },
       { ...listed('fixture', 'Fixture', ['fixture.owner_only'], true), core: false },

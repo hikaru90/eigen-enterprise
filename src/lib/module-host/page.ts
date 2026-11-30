@@ -33,12 +33,17 @@ type Data = Record<string, unknown>
 const asData = (value: unknown, what: string): Data => {
   if (value === undefined || value === null) return {}
   if (typeof value !== 'object' || Array.isArray(value))
-    throw new Error(`${what} returned ${Array.isArray(value) ? 'an array' : typeof value}; a load must return an object`)
+    throw new Error(
+      `${what} returned ${Array.isArray(value) ? 'an array' : typeof value}; a load must return an object`,
+    )
   return value as Data
 }
 
-const moduleEvent = (event: RequestEvent, params: Record<string, string>, parent?: () => Promise<Data>): ModuleEvent =>
-  ({ ...event, params, ...(parent ? { parent } : {}) }) as unknown as ModuleEvent
+const moduleEvent = (
+  event: RequestEvent,
+  params: Record<string, string>,
+  parent?: () => Promise<Data>,
+): ModuleEvent => ({ ...event, params, ...(parent ? { parent } : {}) }) as unknown as ModuleEvent
 
 const clientUrl = (id: string, version: string, file: string): string =>
   officialModuleAssetUrl(id, version, `${OFFICIAL_MODULE_CLIENT_DIR}/${file}`)
@@ -50,18 +55,29 @@ export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayl
   const { module, route, params } = resolved
   const page = route.page as NonNullable<typeof route.page>
   const core = (await event.parent()) as Data
-  const where = (i: number | 'page') => `module ${module.id} route ${route.pattern} ${i === 'page' ? 'page' : `layout ${i}`} load`
+  const where = (i: number | 'page') =>
+    `module ${module.id} route ${route.pattern} ${i === 'page' ? 'page' : `layout ${i}`} load`
 
   const layoutData: Data[] = []
   let merged: Data = {}
   for (const [i, layoutLoad] of route.layoutLoads.entries()) {
     const outer = merged
-    const own = layoutLoad ? asData(await layoutLoad(moduleEvent(event, params, async () => ({ ...core, ...outer }))), where(i)) : {}
+    const own = layoutLoad
+      ? asData(
+          await layoutLoad(moduleEvent(event, params, async () => ({ ...core, ...outer }))),
+          where(i),
+        )
+      : {}
     merged = { ...outer, ...own }
     layoutData.push(merged)
   }
   const layouts = merged
-  const pageOwn = page.load ? asData(await page.load(moduleEvent(event, params, async () => ({ ...core, ...layouts }))), where('page')) : {}
+  const pageOwn = page.load
+    ? asData(
+        await page.load(moduleEvent(event, params, async () => ({ ...core, ...layouts }))),
+        where('page'),
+      )
+    : {}
   const props: IslandProps = {
     data: { ...layouts, ...pageOwn },
     layoutData,
@@ -70,7 +86,9 @@ export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayl
     params,
     status: 200,
   }
-  const { html, head } = page.render(props)
+  // page.data inside the module = the core's layout data + the module's (module keys win), as
+  // SvelteKit gives a page; coreData reaches the server render only, never the payload.
+  const { html, head } = page.render({ ...props, coreData: core })
   return {
     island: {
       id: module.id,
@@ -100,8 +118,11 @@ export const actions: Record<string, (event: RequestEvent) => Promise<unknown>> 
         const resolved = resolveRoute(event.url.pathname, 'page')
         if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
         const moduleActions = resolved.route.page.actions
-        if (!moduleActions) throw error(405, 'POST method not allowed. No form actions exist for this page')
-        const action: ModuleAction | undefined = Object.hasOwn(moduleActions, name) ? moduleActions[name] : undefined
+        if (!moduleActions)
+          throw error(405, 'POST method not allowed. No form actions exist for this page')
+        const action: ModuleAction | undefined = Object.hasOwn(moduleActions, name)
+          ? moduleActions[name]
+          : undefined
         if (!action) throw error(404, `No action with name '${name}' found`)
         return action(moduleEvent(event, resolved.params))
       }

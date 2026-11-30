@@ -1,23 +1,7 @@
 {
   "format": "eigen.host-surface/1",
   "specifiers": {
-    "$app/forms": ["applyAction", "deserialize", "enhance"],
-    "$app/navigation": [
-      "afterNavigate",
-      "beforeNavigate",
-      "disableScrollHandling",
-      "goto",
-      "invalidate",
-      "invalidateAll",
-      "onNavigate",
-      "preloadCode",
-      "preloadData",
-      "pushState",
-      "refreshAll",
-      "replaceState"
-    ],
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
-    "$app/state": ["navigating", "page", "updated"],
     "$lib/calls/devices": [
       "DEVICES_KEY",
       "DEVICE_KINDS",

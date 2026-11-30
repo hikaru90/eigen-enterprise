@@ -21,8 +21,12 @@ describe('host surface generator', () => {
   it('lists the fixture specifiers with their core export names', async () => {
     const { specifiers } = await generateSurface()
     expect(Object.keys(specifiers)).toEqual(
-      expect.arrayContaining(['@sveltejs/kit', '$lib/server/db/context', '$app/forms']),
+      expect.arrayContaining(['@sveltejs/kit', '$lib/server/db/context', '$app/paths']),
     )
+    // $app/state, stores, navigation and forms are the server build's own stand-ins (SERVER_SHIMS),
+    // never the core's request-bound copies.
+    for (const spec of ['$app/state', '$app/stores', '$app/navigation', '$app/forms'])
+      expect(Object.keys(specifiers)).not.toContain(spec)
     expect(specifiers['$lib/server/db/context']).toContain('getDb')
     expect(specifiers['@sveltejs/kit']).toEqual(expect.arrayContaining(['fail', 'json']))
   })

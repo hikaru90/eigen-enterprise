@@ -29,12 +29,26 @@ export const CLIENT_SHIMS = {
 }
 
 /**
+ * `$app/*` the SERVER build maps to src/lib/module-kit/shims/server: the core's own copies only work
+ * inside the core's SvelteKit render, so an island's server render reads its own props instead
+ * (state/stores: page from the props render() got, page.data = {...coreData, ...data};
+ * navigation/forms: inert).
+ */
+export const SERVER_SHIMS = {
+  '$app/state': 'server/state.ts',
+  '$app/stores': 'server/stores.ts',
+  '$app/navigation': 'server/navigation.ts',
+  '$app/forms': 'server/forms.ts',
+}
+
+/**
  * Server rule: is this import specifier read from the host surface?
  * `$lib/...` except `.svelte` files, `$lib/components/**` and `$lib/module-kit/**` (bundled);
  * `@sveltejs/kit` (and subpaths), `$app/*`, `$env/*`.
  */
 export function isHostSpecifier(spec) {
   if (spec === '@sveltejs/kit' || spec.startsWith('@sveltejs/kit/')) return true
+  if (Object.hasOwn(SERVER_SHIMS, spec)) return false
   if (spec.startsWith('$app/') || spec.startsWith('$env/')) return true
   if (spec === '$lib' || spec.startsWith('$lib/')) {
     if (spec.endsWith('.svelte')) return false

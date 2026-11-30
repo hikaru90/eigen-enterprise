@@ -126,6 +126,18 @@ describe('module build: the hello fixture', () => {
     expect(named.page!.render(props({ data: { text: 'Hello, Cy!' } })).html).toContain('Hello, Cy!')
   })
 
+  it("server render: $app/state's page.data is the core's layout data (coreData) + the module's", () => {
+    const named = mod.routes.find((r) => r.pattern === '/m/hello/[name]')!
+    const inShell = named.page!.render({
+      ...props({ data: { text: 'Hi' } }),
+      coreData: { shell: { user: 'u1' } },
+    })
+    expect(inShell.html).toContain('inside the shell')
+    expect(named.page!.render(props({ data: { text: 'Hi' } })).html).not.toContain(
+      'inside the shell',
+    )
+  })
+
   it('writes one client entry per page and the module css', () => {
     for (const r of mod.routes.filter((r) => r.page)) {
       const entry = readFileSync(path.join(OUT, 'client', r.page!.client), 'utf8')

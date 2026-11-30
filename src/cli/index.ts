@@ -3,6 +3,7 @@ import type { CommandOutcome } from './commands'
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { bootstrapKernel } from '../../modules/index'
 import { CliArgsError, parseCliArgs } from './args'
 import { dispatchCommand, renderOutcome, validateParsedCommand } from './commands'
@@ -44,6 +45,9 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<CliRun
 
   const kernel = deps.buildKernel ? deps.buildKernel() : bootstrapKernel()
   await registerAdminTools(kernel)
+  // The official modules (Contacts …): the CLI runs from the repository, so it registers them from
+  // source exactly as the specs do; the ee CLI reaches every tool the app has.
+  await registerOfficialModulesFromSource(kernel)
 
   let principal
   try {
