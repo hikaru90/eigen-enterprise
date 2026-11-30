@@ -2102,7 +2102,6 @@
     ],
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-copy": ["ownerModuleBlurb"],
-    "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
