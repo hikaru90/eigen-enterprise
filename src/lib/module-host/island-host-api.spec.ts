@@ -7,6 +7,14 @@ vi.mock('./island-public-env', () => ({ publicEnv: {} }))
 import { createIslandHostApi, embedActionUrl } from './island-host-api'
 
 const noop = async () => {}
+const nav = {
+  beforeNavigate: () => () => {},
+  afterNavigate: () => () => {},
+  onNavigate: () => () => {},
+}
+const noService = (): never => {
+  throw new Error('no service')
+}
 
 describe('island host API: coreData', () => {
   it("returns the core's current page.data without the island payload, read on every call", () => {
@@ -20,6 +28,8 @@ describe('island host API: coreData', () => {
       pageData: () => data,
       fetch,
       sync: noop,
+      navigation: nav,
+      service: noService,
     })
     expect(api.coreData()).toEqual({ shell: { user: 'u1' } })
     data = { shell: { user: 'u2' }, island: { id: 'contacts' }, other: 1 }
@@ -30,14 +40,16 @@ describe('island host API: coreData', () => {
 describe('island host API: embed form posts (plan/phase-module-releases.md §11)', () => {
   it('embedActionUrl sends a post to the host page itself to the embed route, anything else as written', () => {
     const host = 'https://os.test/settings/company?tab=1'
-    expect(embedActionUrl('https://os.test/settings/company?/greet', host, '/_embed/hello/card')).toBe(
+    expect(
+      embedActionUrl('https://os.test/settings/company?/greet', host, '/_embed/hello/card'),
+    ).toBe('https://os.test/_embed/hello/card?/greet')
+    expect(embedActionUrl('?/greet', host, '/_embed/hello/card')).toBe(
       'https://os.test/_embed/hello/card?/greet',
     )
-    expect(embedActionUrl('?/greet', host, '/_embed/hello/card')).toBe('https://os.test/_embed/hello/card?/greet')
     expect(embedActionUrl('/api/x', host, '/_embed/hello/card')).toBe('https://os.test/api/x')
-    expect(embedActionUrl('https://other.test/settings/company?/greet', host, '/_embed/hello/card')).toBe(
-      'https://other.test/settings/company?/greet',
-    )
+    expect(
+      embedActionUrl('https://other.test/settings/company?/greet', host, '/_embed/hello/card'),
+    ).toBe('https://other.test/settings/company?/greet')
   })
 })
 
@@ -53,13 +65,53 @@ describe('island host API: submit', () => {
       pageData: () => ({}),
       fetch: async () => new Response('{}'),
       sync: async () => void calls.push('sync'),
+      navigation: nav,
+      service: noService,
     })
     vi.stubGlobal('FormData', class {})
     const form = { action: 'https://os.test/drive/github?/setRepo' } as HTMLFormElement
-    expect(await api.submit(form, null)).toEqual({ type: 'success', status: 200, data: { ok: true } })
+    expect(await api.submit(form, null)).toEqual({
+      type: 'success',
+      status: 200,
+      data: { ok: true },
+    })
     expect(calls).toEqual(['applyAction'])
     await api.invalidateAll()
     expect(calls).toEqual(['applyAction', 'invalidateAll', 'sync'])
     vi.unstubAllGlobals()
+  })
+})
+
+describe('island host API: navigation and client services (§13)', () => {
+  it('hands navigation registrations and service lookups to the core', () => {
+    const off = vi.fn()
+    const navigation = {
+      beforeNavigate: vi.fn(() => off),
+      afterNavigate: vi.fn(() => off),
+      onNavigate: vi.fn(() => off),
+    }
+    const service = { get: () => 1, subscribe: () => () => {} }
+    const api = createIslandHostApi({
+      goto: noop,
+      invalidateAll: noop,
+      applyAction: noop,
+      deserialize: () => ({ type: 'success', status: 200 }),
+      publicEnv: {},
+      pageData: () => ({}),
+      fetch,
+      sync: noop,
+      navigation,
+      service: (name) => {
+        if (name !== 'presence.focus') throw new Error('service_unavailable')
+        return service
+      },
+    })
+    const cb = () => {}
+    expect(api.beforeNavigate(cb)).toBe(off)
+    expect(api.afterNavigate(cb)).toBe(off)
+    expect(api.onNavigate(cb)).toBe(off)
+    expect(navigation.beforeNavigate).toHaveBeenCalledWith(cb)
+    expect(api.service('presence.focus')).toBe(service)
+    expect(() => api.service('nope')).toThrow('service_unavailable')
   })
 })

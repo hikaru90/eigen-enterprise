@@ -1,6 +1,7 @@
 import type { HeartbeatBody, PresenceView } from './presence'
 import { getContext, setContext } from 'svelte'
 import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /**
  * My own status on every nucleus page (Contribute e4ef6be1): shown at the
@@ -35,6 +36,9 @@ async function refusal(res: Response): Promise<ShownError> {
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 export class SelfPresence {
+  /** Every change of what the getters read, for listeners outside Svelte (§13 client services). */
+  readonly changes = new ChangeFeed()
+
   #view = $state<PresenceView | null>(null)
   #error = $state<ShownError | null>(null)
   #saving = $state(false)
@@ -76,6 +80,7 @@ export class SelfPresence {
     this.#view = presence
     if (typeof shareWhere === 'boolean') this.#shareWhere = shareWhere
     this.#error = null
+    this.changes.notify()
   }
 
   /** The heartbeat's `post` (PresenceHeartbeat): sends one beat and takes the answer as my status. */
@@ -93,6 +98,7 @@ export class SelfPresence {
           return
         }
         this.#error = await refusal(res)
+        this.changes.notify()
         console.error('[presence] heartbeat refused', res.status, this.#error.error)
       })
       .catch((err: unknown) => {
@@ -101,6 +107,7 @@ export class SelfPresence {
         // the server's window runs out on its own, and the next visible beat reports an outage.
         if (this.env.hidden()) return
         this.#error = { error: `Status could not be updated: ${reason(err)}`, agent: null }
+        this.changes.notify()
         console.error('[presence] heartbeat failed', err)
       })
   }
@@ -108,6 +115,7 @@ export class SelfPresence {
   /** My own Do not disturb switch. */
   async setDoNotDisturb(on: boolean): Promise<void> {
     this.#saving = true
+    this.changes.notify()
     try {
       const res = await this.env.fetch(ROUTE, {
         method: 'PUT',
@@ -116,19 +124,23 @@ export class SelfPresence {
       })
       if (!res.ok) {
         this.#error = await refusal(res)
+        this.changes.notify()
         return
       }
       this.receive(((await res.json()) as { presence: MyPresenceView }).presence)
     } catch (err) {
       this.#error = { error: `Status could not be saved: ${reason(err)}`, agent: null }
+      this.changes.notify()
     } finally {
       this.#saving = false
+      this.changes.notify()
     }
   }
 
   /** My own Share where I am switch (on by default on the server). */
   async setShareWhere(on: boolean): Promise<void> {
     this.#saving = true
+    this.changes.notify()
     try {
       const res = await this.env.fetch(`${ROUTE}/where`, {
         method: 'PUT',
@@ -137,13 +149,16 @@ export class SelfPresence {
       })
       if (!res.ok) {
         this.#error = await refusal(res)
+        this.changes.notify()
         return
       }
       this.receive(((await res.json()) as { presence: MyPresenceView }).presence)
     } catch (err) {
       this.#error = { error: `Sharing where you are could not be saved: ${reason(err)}`, agent: null }
+      this.changes.notify()
     } finally {
       this.#saving = false
+      this.changes.notify()
     }
   }
 }

@@ -154,6 +154,36 @@ describe('page load', () => {
   })
 })
 
+describe('page load: shell flags (plan/phase-module-releases.md §13)', () => {
+  const page = (data: Record<string, unknown>): ModuleRoute => ({
+    pattern: '/m/hello',
+    layoutLoads: [],
+    page: { load: () => data, render: noRender, client: 'm.js' },
+  })
+
+  it('lifts shell.callTab into the core page data, where the nucleus layout reads callTab', async () => {
+    mount([page({ shell: { callTab: true }, call: 'c1' })])
+    const out = (await load(loadEvent('/m/hello'))) as Record<string, unknown>
+    expect(out.callTab).toBe(true)
+    expect(Object.keys(out).sort()).toEqual(['callTab', 'island'])
+    // The module's data keeps its own keys; `shell` would hide the core's own page.data.shell.
+    expect((out.island as { props: { data: unknown } }).props.data).toEqual({ call: 'c1' })
+  })
+
+  it('adds nothing for a page without shell flags', async () => {
+    mount([page({ x: 1 })])
+    const out = (await load(loadEvent('/m/hello'))) as Record<string, unknown>
+    expect(Object.keys(out)).toEqual(['island'])
+  })
+
+  it('refuses any shell key outside the fixed list (nothing else from module data reaches the shell)', async () => {
+    mount([page({ shell: { callTab: true, showWelcome: true } })])
+    await expect(load(loadEvent('/m/hello'))).rejects.toThrow(/only callTab/)
+    mount([page({ shell: { callTab: 'yes' } })])
+    await expect(load(loadEvent('/m/hello'))).rejects.toThrow(/returned shell/)
+  })
+})
+
 describe('page actions', () => {
   it('dispatches default and named actions with module params', async () => {
     const def = vi.fn(() => ({ ok: 'default' }))

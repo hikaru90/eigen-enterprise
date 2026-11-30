@@ -5,6 +5,7 @@ import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { init, parse } from 'es-module-lexer'
 import { transform } from 'esbuild'
+import { ISLAND_CLIENT_SERVICES } from '../../contracts/official-module.ts'
 
 export const REPO = path.resolve(import.meta.dirname, '../..')
 export const SRC_LIB = path.join(REPO, 'src/lib')
@@ -29,6 +30,31 @@ export const CLIENT_SHIMS = {
 }
 
 /**
+ * §13: core client state an island reaches as a client service. In the CLIENT build each specifier
+ * resolves to its module-kit bridge (same getters, kept in sync with the core's keeper); in the
+ * SERVER build to a stand-in that renders what the core's own server render shows (an empty,
+ * never-connected keeper). The specifier list is the contract's `ISLAND_CLIENT_SERVICES`, locked in
+ * contracts/host-surface.lock.json (`clientBridges`).
+ */
+const BRIDGE_FILES = {
+  '$lib/calls/live-calls.svelte': 'live-calls.ts',
+  '$lib/messages/self-presence.svelte': 'self-presence.ts',
+  '$lib/presence/company-presence.svelte': 'company-presence.ts',
+  '$lib/presence/focus.svelte': 'focus.ts',
+}
+for (const spec of Object.keys(ISLAND_CLIENT_SERVICES)) {
+  if (!BRIDGE_FILES[spec])
+    throw new Error(`module-build: no bridge file for client service specifier "${spec}"`)
+}
+export const CLIENT_BRIDGES = Object.fromEntries(
+  Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `bridges/${file}`]),
+)
+export const SERVER_BRIDGES = Object.fromEntries(
+  Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `server/bridges/${file}`]),
+)
+export { ISLAND_CLIENT_SERVICES }
+
+/**
  * `$app/*` the SERVER build maps to src/lib/module-kit/shims/server: the core's own copies only work
  * inside the core's SvelteKit render, so an island's server render reads its own props instead
  * (state/stores: page from the props render() got, page.data = {...coreData, ...data};
@@ -39,6 +65,7 @@ export const SERVER_SHIMS = {
   '$app/stores': 'server/stores.ts',
   '$app/navigation': 'server/navigation.ts',
   '$app/forms': 'server/forms.ts',
+  ...SERVER_BRIDGES,
 }
 
 /**

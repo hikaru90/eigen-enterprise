@@ -1,5 +1,6 @@
 import type { CallChatMessageDto, CallDto } from './client'
 import { getContext, setContext } from 'svelte'
+import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /**
  * The person's live calls on any nucleus page (plan/video-calls.md owner
@@ -30,6 +31,9 @@ const RETRY_MS = [5_000, 15_000, 60_000]
 const isLive = (c: CallDto) => c.state === 'scheduled' || c.state === 'ringing' || c.state === 'active'
 
 export class LiveCalls {
+  /** Every change of what the getters read, for listeners outside Svelte (§13 client services). */
+  readonly changes = new ChangeFeed()
+
   #calls = $state<Record<string, Entry>>({})
   #status = $state<'connecting' | 'live' | 'reconnecting'>('connecting')
   #error = $state<string | null>(null)
@@ -128,6 +132,7 @@ export class LiveCalls {
 
   #set(next: Record<string, Entry>): void {
     this.#calls = next
+    this.changes.notify()
     for (const [id, t] of this.#timers) {
       if (!next[id]?.ringing) {
         clearTimeout(t)
@@ -156,6 +161,7 @@ export class LiveCalls {
       this.#failures = 0
       this.#status = 'live'
       this.#error = null
+      this.changes.notify()
       this.#set({})
     })
     source.addEventListener('error', (e) => {
@@ -164,10 +170,12 @@ export class LiveCalls {
         // The server's own `error` frame (its snapshot failed), not a dropped connection.
         const { error } = JSON.parse(e.data) as { error?: string }
         this.#error = error ?? 'the call feed failed'
+        this.changes.notify()
         console.error('[calls] call feed:', this.#error)
         return
       }
       this.#status = 'reconnecting'
+      this.changes.notify()
       if (source.readyState === CLOSED) {
         // The browser gave up (e.g. a non-200 answer): try again, slower each time.
         const wait = RETRY_MS[Math.min(this.#failures++, RETRY_MS.length - 1)]
