@@ -38,6 +38,7 @@ export const CLIENT_SHIMS = {
  */
 const BRIDGE_FILES = {
   '$lib/calls/live-calls.svelte': 'live-calls.ts',
+  '$lib/calls/call-presence.svelte': 'call-presence.ts',
   '$lib/messages/self-presence.svelte': 'self-presence.ts',
   '$lib/presence/company-presence.svelte': 'company-presence.ts',
   '$lib/presence/focus.svelte': 'focus.ts',

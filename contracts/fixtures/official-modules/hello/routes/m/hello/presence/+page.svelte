@@ -5,4 +5,4 @@
 </script>
 
 <FocusBadge />
-<a data-testid="hello-asset" href={waveUrl}>wave</a>
+<p data-testid="hello-asset" data-src={waveUrl}>wave</p>

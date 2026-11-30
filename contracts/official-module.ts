@@ -307,6 +307,8 @@ export type IslandClientService<T = unknown> = {
  */
 export const ISLAND_CLIENT_SERVICES = {
   '$lib/calls/live-calls.svelte': 'calls.live',
+  // Which call this browser is in (src/lib/calls/call-presence.svelte.ts): the call button's check.
+  '$lib/calls/call-presence.svelte': 'calls.presence',
   '$lib/messages/self-presence.svelte': 'presence.self',
   '$lib/presence/company-presence.svelte': 'presence.company',
   '$lib/presence/focus.svelte': 'presence.focus',

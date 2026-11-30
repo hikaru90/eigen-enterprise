@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }))
 
+import { CallPresence, type PresenceChannel, type PresenceMessage } from '$lib/calls/call-presence.svelte'
 import type { CallDto } from '$lib/calls/client'
 import { LiveCalls } from '$lib/calls/live-calls.svelte'
 import { SelfPresence } from '$lib/messages/self-presence.svelte'
@@ -19,6 +20,7 @@ afterEach(() => drop())
 
 const keepers = () => ({
   liveCalls: new LiveCalls(),
+  callPresence: new CallPresence(),
   selfPresence: new SelfPresence({ fetch: vi.fn(), hidden: () => false }),
   company: new CompanyPresence({
     me: 'u1',
@@ -35,6 +37,7 @@ describe('core client services', () => {
     const k = keepers()
     drop = registerCoreClientServices(k)
     expect(clientService('calls.live').get()).toBe(k.liveCalls)
+    expect(clientService('calls.presence').get()).toBe(k.callPresence)
     expect(clientService('presence.self').get()).toBe(k.selfPresence)
     expect(clientService('presence.company').get()).toBe(k.company)
     expect(clientService('presence.focus').get()).toBe(k.focus)
@@ -61,6 +64,25 @@ describe('core client services', () => {
     off()
     focus.set(null)
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces when this browser joins or leaves a call in another tab', () => {
+    const presence = new CallPresence()
+    let deliver: (m: PresenceMessage) => void = () => {}
+    const channel: PresenceChannel = {
+      postMessage: () => {},
+      addEventListener: (_t, fn) => (deliver = (m) => fn({ data: m } as MessageEvent<PresenceMessage>)),
+      close: () => {},
+    }
+    presence.connect(() => channel)
+    const fn = vi.fn()
+    keeperService(presence).subscribe(fn)
+    deliver({ type: 'here', call: { id: 'c1', title: 'Standup' } })
+    expect(fn).toHaveBeenCalledTimes(1)
+    expect(presence.current?.id).toBe('c1')
+    deliver({ type: 'gone', id: 'c1' })
+    expect(fn).toHaveBeenCalledTimes(2)
+    expect(presence.current).toBeNull()
   })
 
   it('announces live call frames', () => {

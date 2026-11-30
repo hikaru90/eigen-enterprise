@@ -293,14 +293,27 @@ function serverImports(lock) {
   }
 }
 
+/**
+ * A relative import inside src/lib as its `$lib/…` specifier (a core component importing its
+ * sibling keeper, `./call-presence.svelte`), so a bridged keeper is bridged however it is imported.
+ */
+function libSpecifier(id, importer) {
+  // The bridges themselves reach the real keeper file relatively.
+  if (!importer || !id.startsWith('.') || importer.startsWith(SHIMS + path.sep)) return null
+  const full = path.resolve(path.dirname(importer.split('?')[0]), id)
+  if (!full.startsWith(SRC_LIB + path.sep)) return null
+  return `$lib/${path.relative(SRC_LIB, full).split(path.sep).join('/')}`.replace(/\.(ts|js)$/, '')
+}
+
 /** Client: `$app/*` and `$env/dynamic/public` → island shims; any other `$app/*` / `$env/*` fails. */
 function clientImports(seen) {
   return {
     name: 'eigen-island-shims',
     enforce: 'pre',
-    resolveId(id) {
+    resolveId(id, importer) {
       if (CLIENT_SHIMS[id]) return path.join(SHIMS, CLIENT_SHIMS[id])
-      if (CLIENT_BRIDGES[id]) return path.join(SHIMS, CLIENT_BRIDGES[id])
+      const bridge = CLIENT_BRIDGES[id] ?? CLIENT_BRIDGES[libSpecifier(id, importer)]
+      if (bridge) return path.join(SHIMS, bridge)
       if (id.startsWith('$app/') || id.startsWith('$env/')) {
         this.error(
           `"${id}" is not available in a module island (supported: ${Object.keys(CLIENT_SHIMS).join(', ')})`,

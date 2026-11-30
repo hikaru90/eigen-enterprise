@@ -83,7 +83,7 @@
   // client services (plan/phase-module-releases.md §13); registered in the browser only, before
   // any island hydrates (IslandHost hydrates after mount), removed on destroy.
   const dropClientServices = browser
-    ? registerCoreClientServices({ liveCalls, selfPresence, company, focus, appUpdate })
+    ? registerCoreClientServices({ liveCalls, callPresence, selfPresence, company, focus, appUpdate })
     : () => {}
   // The shell's own feeds (unread counter, everyone's presence) open once the
   // shell shows — not in a full-screen call tab (lib/shell/shell-feeds.ts).
