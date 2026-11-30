@@ -94,7 +94,8 @@ export type AppToolDeps = {
 const firstLine = (s: string) => s.split('\n')[0] ?? s
 
 /** Agent-callable tools that change the server: each MUST be approval-gated. */
-export const APP_AGENT_GATED_TOOLS = ['website.app_deploy', 'website.app_env_set'] as const
+import { APP_AGENT_GATED_TOOLS } from './manifest'
+export { APP_AGENT_GATED_TOOLS }
 
 export const EE_UNAVAILABLE_APPS =
   "Deploying needs the server's deploy agent (ee). This copy of Eigen Enterprise isn't running on a server set up with ee."

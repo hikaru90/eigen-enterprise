@@ -6,7 +6,6 @@ import {
   setLoadedModule,
 } from '$lib/module-host/mount-table'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
-import { AppUserError } from '../../../../../modules/website/apps/contract'
 
 const { kernelHolder, isUserAdminMock } = vi.hoisted(() => ({
   kernelHolder: { kernel: null as unknown },
@@ -159,106 +158,6 @@ describe('/m/[moduleId] load', () => {
   it('404s for /m/brand: the Brand page is /brand (one entry per module)', async () => {
     kernelHolder.kernel = await kernel(['brand'])
     await expect(load(event('brand'))).rejects.toMatchObject({ status: 404 })
-  })
-})
-
-describe('/m/[moduleId]: the Website module page also carries recent activity (W5)', () => {
-  it('reads website.activity through the kernel as the owner and passes it to the panel', async () => {
-    const k = await kernel(['website'])
-    kernelHolder.kernel = k
-    const data = (await load(event('website'))) as {
-      module: { id: string }
-      activity: { managed: boolean; items: Array<{ text: string }> } | null
-      activityError: unknown
-    }
-    expect(data.module.id).toBe('website')
-    expect(data.activity).toEqual({
-      managed: false,
-      items: [
-        {
-          at: '2026-10-20T10:00:00Z',
-          source: 'tool',
-          kind: 'page',
-          text: 'Published the About page',
-          workload: null,
-          href: null,
-        },
-      ],
-    })
-    expect(data.activityError).toBeNull()
-    const [tool, input] = k.registry.execute.mock.calls.find(([t]) => t === 'website.activity') as [
-      string,
-      unknown,
-    ]
-    expect(tool).toBe('website.activity')
-    expect(input).toEqual({ limit: 10 })
-  })
-
-  it('a non-admin gets no activity read at all (the kernel would refuse; nothing is disguised)', async () => {
-    isUserAdminMock.mockImplementation(async () => false)
-    try {
-      const k = await kernel(['website'])
-      kernelHolder.kernel = k
-      const data = (await load(event('website'))) as { activity: unknown; activityError: unknown }
-      expect(data.activity).toBeNull()
-      expect(data.activityError).toBeNull()
-      expect(k.registry.execute.mock.calls.filter(([t]) => t === 'website.activity')).toEqual([])
-    } finally {
-      isUserAdminMock.mockImplementation(async () => true)
-    }
-  })
-
-  it('a failing activity read keeps the page up and repeats its plain sentence', async () => {
-    const k = await kernel(['website'])
-    kernelHolder.kernel = k
-    k.registry.execute.mockImplementation(async (tool: string) => {
-      if (tool === 'website.activity')
-        throw new AppUserError(
-          "The server's deploy agent could not read the server status. Try again; if it keeps happening, ask in the chat.",
-        )
-      return { configured: true, sender: 'hi@k.test', senderVerified: false }
-    })
-    const data = (await load(event('website'))) as {
-      activity: unknown
-      activityError: { error: string; agent: { tool?: string } } | null
-    }
-    expect(data.activity).toBeNull()
-    expect(data.activityError?.error).toBe(
-      "The server's deploy agent could not read the server status. Try again; if it keeps happening, ask in the chat.",
-    )
-    expect(data.activityError?.agent.tool).toBe('website.activity')
-  })
-
-  it('an unexpected activity failure becomes an explicit sentence, never a broken page', async () => {
-    const k = await kernel(['website'])
-    kernelHolder.kernel = k
-    k.registry.execute.mockImplementation(async (tool: string) => {
-      if (tool === 'website.activity') throw new Error('boom')
-      return { configured: true, sender: 'hi@k.test', senderVerified: false }
-    })
-    const data = (await load(event('website'))) as {
-      activityError: { error: string; agent: { cause?: string } } | null
-    }
-    expect(data.activityError?.error).toBe(
-      'Activity could not be loaded. Try again; if it keeps happening, ask in the chat.',
-    )
-    expect(data.activityError?.agent.cause).toBe('boom')
-  })
-
-  it('another module never triggers an activity read', async () => {
-    const k = await kernel(['email'])
-    kernelHolder.kernel = k
-    const data = (await load(event('email'))) as { activity: unknown }
-    expect(data.activity).toBeNull()
-    expect(k.registry.execute.mock.calls.filter(([t]) => t === 'website.activity')).toEqual([])
-  })
-
-  it('an inactive website module shows no activity (the page shows "Not active")', async () => {
-    const k = await kernel([])
-    kernelHolder.kernel = k
-    const data = (await load(event('website'))) as { activity: unknown }
-    expect(data.activity).toBeNull()
-    expect(k.registry.execute).not.toHaveBeenCalled()
   })
 })
 

@@ -33,8 +33,6 @@ vi.mock('$lib/server/members', () => ({
 vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: async () => ({ name: 'Kindred', logo: null }) }))
 vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
-  logAppFailure: () => {},
-  plainAppMessage: () => 'unavailable',
 }))
 // Settings → Modules reads the kernel (kernel.module_list, past its guard).
 // Drive → GitHub reads its activation and the (empty) connected tokens past its guard.
@@ -66,7 +64,7 @@ import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
-import { load as website } from './m/website/+page.server'
+import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'

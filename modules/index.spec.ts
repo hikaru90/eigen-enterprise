@@ -294,7 +294,8 @@ describe('buildKernel wires the owner-chosen approval mode', () => {
 
 describe("module activation is the agent's own fix (owner, 2026-10-20)", () => {
   it('the orchestrator activates a module with no approval; deactivating waits for the owner', async () => {
-    const { kernel, approvalStore } = makeInMemoryKernel()
+    // Website is an official module (plan/phase-module-releases.md §10): registered from source, as at boot.
+    const { kernel, approvalStore } = await makeBootedKernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
     await registerAdminTools(kernel)
     const agent: ToolContext = {
@@ -343,7 +344,6 @@ describe('moduleManifests', () => {
     expect(moduleManifests.map((m) => m.id)).toEqual([
       'memory',
       'email',
-      'website',
       'orchestrator',
       'members',
       'coworkers',
@@ -356,7 +356,7 @@ describe('moduleManifests', () => {
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces'])
+    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces', 'website'])
   })
 })
 
@@ -367,7 +367,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
     expect(kernel.modules.list().map((m) => m.id)).toEqual([
       'memory',
       'email',
-      'website',
       'orchestrator',
       'members',
       'coworkers',
@@ -389,6 +388,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'recap',
       'repos',
       'traces',
+      'website',
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')
@@ -701,7 +701,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
   })
 
   it('runs owlery tools through the full pipeline (status reads the unset config)', async () => {
-    const { kernel, activations } = makeInMemoryKernel()
+    const { kernel, activations } = await makeBootedKernel()
     const { ensureSystemModulesActive } = await import('./index')
     await ensureSystemModulesActive(kernel)
     expect(await activations.get('email')).toBe(true)

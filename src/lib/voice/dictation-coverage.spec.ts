@@ -19,7 +19,7 @@ const repo = path.resolve(here, '../../..')
 /** Components with raw free-text fields and no dictation, each with why. */
 const NO_DICTATION: Record<string, string> = {
   'src/lib/calls/new-call-form.svelte': 'the guests field filters members to pick as chips (search-as-filter)',
-  'src/lib/components/app-build-form.svelte': 'shell commands, a port variable and a directory: code',
+  'modules/website/components/app-build-form.svelte': 'shell commands, a port variable and a directory: code',
   'src/lib/components/assistant/run-title-editor.svelte': 'inline rename that saves on blur: tapping a mic would end the edit',
   'src/lib/components/auth-code-step.svelte': 'one-time sign-in code',
   'src/lib/components/domains/domain-buy.svelte': 'domain names and the registrant’s legal contact record (addresses, phone)',

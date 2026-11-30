@@ -20,6 +20,7 @@ import {
 } from './index'
 import { APP_AGENT_GATED_TOOLS } from './website/apps/tools'
 import { createSubstrateTools } from './website/hosting/tools'
+import { websiteManifest } from './website/manifest'
 
 /** Plan/phase-platform.md step 1: the merged module cut. */
 
@@ -94,7 +95,8 @@ describe('chat-gateway.owner-messenger (the recap, an official module, sends thr
 
 describe('merged module manifests', () => {
   it('owner-facing modules carry a plain name and a one-line description', () => {
-    const byId = new Map(moduleManifests.map((m) => [m.id, m]))
+    // Website is an official module (plan/phase-module-releases.md §10): its manifest from source.
+    const byId = new Map([...moduleManifests, websiteManifest].map((m) => [m.id, m]))
     expect(byId.get('website')).toMatchObject({
       name: 'Website',
       description: 'Your apps, services and site: link GitHub repos, deploy, domains, logs.',
@@ -199,8 +201,8 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('every pre-merge tool name still exists, owned by the module it was merged into', () => {
-    const { kernel: k } = kernel()
+  it('every pre-merge tool name still exists, owned by the module it was merged into', async () => {
+    const { kernel: k } = await bootedKernel()
     const mergedInto = new Map<string, string>()
     for (const [target, parts] of Object.entries(MODULE_MERGES)) {
       for (const part of parts) mergedInto.set(part, target)
@@ -272,7 +274,7 @@ describe('merged module manifests', () => {
   })
 
   it('boot seeds the plugins on once: one the owner switched off stays off; the core is always switched back on', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
     await ensureSystemModulesActive(k)
     await activations.set('email', false)
     await activations.set('members', false)
@@ -316,9 +318,8 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts, GitHub repos, Calendar and Brand are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
+    // Contacts, GitHub repos, Calendar, Brand and Website are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
-      'website',
       'email',
       'members',
       'memory',
@@ -390,8 +391,13 @@ describe('merged module manifests', () => {
 })
 
 describe('D11: agent deploys go through approval, never around it', () => {
-  it('every agent-callable app tool that changes the server is approval-gated', () => {
-    for (const name of APP_AGENT_GATED_TOOLS) expect(APPROVAL_REQUIRED_TOOLS.has(name)).toBe(true)
+  it('every agent-callable app tool that changes the server is approval-gated', async () => {
+    // Website is an official module (plan/phase-module-releases.md §10): gated by its manifest's approvalGated.
+    const { kernel: k } = await bootedKernel()
+    for (const name of APP_AGENT_GATED_TOOLS) {
+      expect(websiteManifest.approvalGated).toContain(name)
+      expect(k.registry.isDynamicallyGated(name), name).toBe(true)
+    }
   })
 })
 
@@ -419,16 +425,16 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
     requestId: 'd-w2',
   }
 
-  it('both domain tools are registered, owned by the website module', () => {
-    const { kernel: k } = kernel()
+  it('both domain tools are registered, owned by the website module', async () => {
+    const { kernel: k } = await bootedKernel()
     for (const name of ['website.app_domain_set', 'website.app_domain_remove']) {
       expect(k.registry.get(name), name).toBeDefined()
       expect(k.registry.get(name)!.module, name).toBe('website')
     }
   })
 
-  it('the app tool cut is exactly this (new per-app domain tools included)', () => {
-    const { kernel: k } = kernel()
+  it('the app tool cut is exactly this (new per-app domain tools included)', async () => {
+    const { kernel: k } = await bootedKernel()
     const registered = k.registry
       .list()
       .map((t) => t.name)
@@ -439,7 +445,9 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
   it('the domain tools are NOT approval-gated: the agent is refused outright (human only, D11)', async () => {
     expect(APPROVAL_REQUIRED_TOOLS.has('website.app_domain_set')).toBe(false)
     expect(APPROVAL_REQUIRED_TOOLS.has('website.app_domain_remove')).toBe(false)
-    const { kernel: k, activations } = kernel()
+    expect(websiteManifest.approvalGated).not.toContain('website.app_domain_set')
+    expect(websiteManifest.approvalGated).not.toContain('website.app_domain_remove')
+    const { kernel: k, activations } = await bootedKernel()
     await activations.set('website', true)
     for (const name of ['website.app_domain_set', 'website.app_domain_remove']) {
       await expect(
@@ -451,7 +459,9 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
   it('the email switch is human-only too: no approval path, the agent is refused outright', async () => {
     expect(APPROVAL_REQUIRED_TOOLS.has('website.app_mail_enable')).toBe(false)
     expect(APPROVAL_REQUIRED_TOOLS.has('website.app_mail_disable')).toBe(false)
-    const { kernel: k, activations } = kernel()
+    expect(websiteManifest.approvalGated).not.toContain('website.app_mail_enable')
+    expect(websiteManifest.approvalGated).not.toContain('website.app_mail_disable')
+    const { kernel: k, activations } = await bootedKernel()
     await activations.set('website', true)
     for (const name of ['website.app_mail_enable', 'website.app_mail_disable']) {
       await expect(k.registry.execute(name, { name: 'shop' }, agent)).rejects.toMatchObject({
@@ -462,8 +472,8 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
 })
 
 describe('website.activity read tool (plan/phase-website-apps-ux.md W5)', () => {
-  it('is registered, owned by the website module, readable by admin and agent', () => {
-    const { kernel: k } = kernel()
+  it('is registered, owned by the website module, readable by admin and agent', async () => {
+    const { kernel: k } = await bootedKernel()
     const t = k.registry.get('website.activity')
     expect(t).toBeDefined()
     expect(t!.module).toBe('website')
@@ -474,9 +484,10 @@ describe('website.activity read tool (plan/phase-website-apps-ux.md W5)', () => 
     expect(t!.outputSchema).toBeDefined()
   })
 
-  it('is a read: never approval-gated, and not in the app-tool cut', () => {
-    const { kernel: k } = kernel()
+  it('is a read: never approval-gated, and not in the app-tool cut', async () => {
+    const { kernel: k } = await bootedKernel()
     expect(APPROVAL_REQUIRED_TOOLS.has('website.activity')).toBe(false)
+    expect(k.registry.isDynamicallyGated('website.activity')).toBe(false)
     const appCut = k.registry
       .list()
       .map((t) => t.name)
@@ -504,7 +515,7 @@ describe('D11 stays exactly as strict after the merge', () => {
         calls.push(`${method} ${path}`)
         return { status: 200, data: {} }
       })
-      const { kernel: k, activations } = kernel()
+      const { kernel: k, activations } = await bootedKernel()
       await activations.set('website', true)
       // Swap in the hosting descriptors with a recording ee client (same descriptors, injected transport).
       const recording = new Map(createSubstrateTools({ client }).map((t) => [t.name, t]))
