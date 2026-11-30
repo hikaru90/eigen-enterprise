@@ -69,16 +69,25 @@ export const load: LayoutServerLoad = async (event) => {
   const manifest = kernel.modules.get(DRIVE_MODULE_ID)
   if (!manifest) throw error(404, 'No such module')
   const active = (await kernel.activations.get(DRIVE_MODULE_ID)) === true
-  const drive = await driveFiles()
   const actor: DriveActor = { kind: 'user', userId: event.locals.user.id }
   const capabilities = await userCapabilities(event.locals.user.id)
   const github =
     capabilities['repos.manage'] && kernel.modules.get(REPOS_MODULE_ID)
       ? { connectedRepos: await connectedRepoCount() }
       : null
+  // Switched off: the rail says "Not active" (its pages still open); Drive's port answers only
+  // while Drive is on, so no storage line and no source sections then.
+  if (!active)
+    return {
+      github,
+      drive: { name: manifest.name, active, storageUsed: null as string | null },
+      sources: [],
+      rootHref: null as string | null,
+    }
+  const drive = await driveFiles()
   return {
     github,
-    drive: { name: manifest.name, active, storageUsed: formatBytes(await drive.storageBytes()) },
+    drive: { name: manifest.name, active, storageUsed: formatBytes(await drive.storageBytes()) as string | null },
     sources: await drive.sourceRoots(actor),
     rootHref: await rootHrefOf(drive, actor, event.url.pathname),
   }

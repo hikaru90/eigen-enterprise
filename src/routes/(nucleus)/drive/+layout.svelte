@@ -108,10 +108,12 @@
       {/each}
     </nav>
     <div class="hidden flex-col gap-1 px-2 text-xs text-muted-foreground md:mt-auto md:flex">
-      <span class="flex items-center gap-1.5">
-        <HardDriveIcon class="size-3.5" aria-hidden="true" />
-        <span data-testid="drive-storage">{data.drive.storageUsed} used</span>
-      </span>
+      {#if data.drive.storageUsed !== null}
+        <span class="flex items-center gap-1.5">
+          <HardDriveIcon class="size-3.5" aria-hidden="true" />
+          <span data-testid="drive-storage">{data.drive.storageUsed} used</span>
+        </span>
+      {/if}
       <span>Files stay on this company's server.</span>
     </div>
   </aside>
