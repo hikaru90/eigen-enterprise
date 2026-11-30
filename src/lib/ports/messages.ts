@@ -9,6 +9,9 @@
  * - `messages.live`: this process's live parts, the stream hub's frames and the typing board.
  * - `messages.calls`: who may be in a DM/channel call, and the call line a finished call leaves
  *   (plan/video-calls.md §2); structurally Calls' CallContextPort and CallLogPort.
+ *
+ * Provided now (Calls, an official module, looks them up at call time):
+ * - `messages.call-contexts` (`MessagesCallContexts`) and `messages.call-log` (`MessagesCallLog`).
  */
 import type { ReplyQuote } from '$lib/messages/quote'
 

@@ -15,7 +15,7 @@ const OUTSIDE_SHELL_ALLOWLIST = new Set([
   'claim', // signed out: the installer's one-time owner claim
   'owner-link', // signed out: `ee owner-link`, the owner back in without passkey or email
   'invite', // signed out: accept an invite
-  'join/[token]', // public: a guest's personal call link (no account, no install — proposal 844bab56)
+  'join/[...path]', // public: a guest's personal call link (no account, no install — proposal 844bab56)
   'welcome/profile', // signed in, full screen before the shell: the required profile step (P-5 profile gate)
   // public company website (/s index and /s/<slug> pages): Website, an official module, served by the page host
   's/[...path]',

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ActiveCall } from './active-call.svelte'
+import { ActiveCall } from '../../../modules/calls/ui/active-call.svelte'
+import { FakeRoom, fakeCall, fakeEnv, fakeToken } from '../../../modules/calls/ui/fake-room'
 import { CallPresence, type PresenceChannel, type PresenceMessage, type TrackedCall } from './call-presence.svelte'
-import { FakeRoom, fakeCall, fakeEnv, fakeToken } from './fake-room'
 
 /** A BroadcastChannel stand-in: a message reaches every other tab's channel, never the sender's. */
 function bus() {
