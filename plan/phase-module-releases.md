@@ -1,0 +1,102 @@
+# Module releases: each module ships on its own
+
+**Status:** DRAFT v3, 2026-11-30. The owner said yes to the direction; this rewrite states it plainly. Nothing is built yet.
+
+**Owner's words (2026-11-30):**
+- "From the start I wanted the modular architecture. The problem now is we have a monolith. Every time I want to deploy something and build a new module, I have to rebuild the whole thing, and the build takes like 30 minutes … So please change it so that we can have different modules which all have their own releases."
+- "i dont want separate resources for the modules. they should use the same db. they should just talk to the kernel for it to store the things they want to store"
+
+## 1. The goal
+
+A change to one module, say Contacts, is released and running on a box within minutes. Nothing else is rebuilt, re-tested or restarted, and the core's version doesn't change.
+
+## 2. Today
+
+- **The app is built as one piece.** eigenEnterprise is one SvelteKit app. All 22 modules (`modules/`) are compiled into it: `modules/index.ts` imports every module, and their pages live in `src/routes/(nucleus)/…` (100 pages, 278 endpoints). SvelteKit fixes its pages at build time.
+- **One database.** All modules keep their data in tables of the same Postgres database (213 tables, one `drizzle/` migration folder). They reach it through the core's shared connection. **This stays as it is.**
+- **So any change ships as a whole new release.** It goes through the full gate, a full build and a restart of the whole app. v0.5.49 spent 13m 37s in the gates and 3m 54s in the GitHub build, plus the box upgrade.
+- **Even the release commit pays for a full gate.** `[release] vX.Y.Z` only changes the version number in `package.json` and `package-lock.json`, but the test cache treats the lockfile as touching everything, so it re-runs every test.
+
+Modules that companies vibe-code on their own box (`phase-upgrades-u2.md`) already load at runtime without a rebuild. **Our own modules never got that path.** This plan gives it to them.
+
+## 3. What we are building
+
+**The core** is what everything stands on and changes rarely: kernel and registry, sign-in and members, the shell (frame, navigation), the assistant and its memory, and two new parts:
+- **the module loader**, which adds a module to the running app;
+- **the page host**, which shows a module's pages.
+
+**A module** is a package built from its folder `modules/<id>/`. Its bundle holds:
+- its manifest (id, version, the core version it needs);
+- its tools (what people, the CLI and the agent can do);
+- its pages and endpoints;
+- its new migrations.
+
+It is built and signed on its own and has its own version number.
+
+**One process, one database, as today.** A module runs inside the app, not as its own server. It uses the same tables in the same database, through the connection the kernel gives it when it loads. When a module brings a migration, the kernel runs it on that database.
+
+**Pages keep their URLs.** The core keeps one generic route that hands `/m/<id>/…` (and today's addresses like `/drive` and `/messages`) to the module that owns them. The module's page code (its load, form actions and Svelte component) moves almost unchanged.
+
+**What modules may use from the core is a named list:**
+- `@eigen/host` on the server: database connection, AI gateway, events, files, errors;
+- `@eigen/ui` in the browser: buttons, forms, design tokens.
+
+That list is the contract. It is versioned, so a module says which core versions it works with. Today modules reach into the core's insides (`$lib/…`); after this they only use the list.
+
+## 4. How a module release works, start to finish
+
+1. Change something in `modules/contacts/`.
+2. `npm run push` sees that only Contacts changed and runs **only Contacts' tests**.
+3. Tag `mod/contacts/v1.4.3`. CI builds **only Contacts**, signs it and publishes it.
+4. On the box, Settings → Updates shows "Contacts 1.4.3" on its own line. Installing it, from the page, the CLI or the agent (`kernel.module_release_install`):
+   1. checks the signature;
+   2. runs Contacts' new migrations;
+   3. loads the new code;
+   4. switches Contacts' tools and pages over.
+
+   The rest of the app keeps running.
+5. `kernel.module_release_rollback` puts the previous Contacts back the same way.
+
+Core changes (kernel, shell, assistant) still go through the normal core release.
+
+## 5. Steps
+
+| # | Step | Done when | Size |
+|---|---|---|---|
+| **1** | **The release commit costs no test time** | • The test cache ignores the version number in `package.json` and `package-lock.json`.<br>• `npm run gate:times` also shows the GitHub build and the box upgrade, so "push → running" is one measured number. | a day |
+| **2** | **The loader and the page host** | • The core exposes `@eigen/host` and `@eigen/ui`.<br>• The kernel loads a signed module bundle: tools, pages, migrations. It swaps a new version in and rolls back while the app runs.<br>• Modules are built, signed and tagged one by one, and the three tools (status, install, rollback) exist.<br>• **Proof:** a small test module with a page, a table and a tool is installed, upgraded and rolled back on a box without a core restart. | about a week |
+| **3** | **Contacts first** | • Contacts is out of the core build, with the same URLs, tools and data, and its tests are green.<br>• A Contacts-only change goes from push to running on ee-one in **5 minutes or less**. | days |
+| **4** | **All other modules** | • Each module is moved the same way: pages and endpoints out of `src/routes`, `$lib` imports onto `@eigen/host`, its own tests and releases.<br>• One module per worktree, in parallel.<br>• Nothing is removed: every URL, tool and event stays. | mostly mechanical |
+| **5** | **The core is just the core** | • A boundary check fails if the core imports a module.<br>• The core's gate runs core tests plus one quick check per module. | small |
+
+Each module ships on its own from the day it moves; it doesn't have to wait for step 4 to finish.
+
+**Order of the moves** (smallest first):
+1. Contacts.
+2. Calendar, traces, recap, repos, demo, module-hub.
+3. Website, brand, contribute, domains.
+4. Calls, messages, drive, email, coworkers.
+
+## 6. What stays the same
+
+- **One database, the same tables, no data moves.** Existing migrations stay in `drizzle/`, and new ones ship with their module.
+- **One app process on the box.** No new services and no extra memory.
+- **Every URL, tool, event and CLI command.**
+- **Company-built modules (U2)** keep running in their own sandbox, because their code is unreviewed. Ours is signed by us, so it runs inside the app.
+
+## 7. Risks
+
+- **A module change can't break other modules, but a crash can still take the app down**, as today, since everything shares one process. That's acceptable for our own signed code.
+- **The named list is a contract.** If the core changes something on it, or upgrades Svelte, affected modules have to be rebuilt. CI rebuilds all our modules against every core release candidate.
+- **Version combinations:** a signed `DISTRIBUTION.json` pins the core and module versions tested together, and fresh installs get exactly that set. A box may run a newer module if the module says it works with that core.
+- **Old code stays in memory after a swap.** A replaced module version's code is kept in memory until the next app restart, because Node can't unload it. That's harmless at module-release frequency.
+- **The one technical unknown** is rendering, on the server, a page the core didn't compile, and bringing it alive in the browser. Step 2's proof settles it before any real module moves.
+
+## 8. Decisions (orchestrator, 2026-11-30; the owner may veto)
+
+- **D1** One process and one database. The kernel gives modules the connection and runs their migrations, and existing tables stay where they are (owner).
+- **D2** Modules use only `@eigen/host` and `@eigen/ui`, which are versioned with the core.
+- **D3** Pages keep their URLs and move almost unchanged, behind the core's generic route.
+- **D4** One repo, with releases per module through `mod/<id>/vX.Y.Z` tags; CI builds only the tagged module.
+- **D5** Company-built modules keep their sandbox. Ours run inside the app.
+- **D6** Step 1 ships first and on its own.

@@ -2,6 +2,16 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 — Plan: each module ships on its own (owner: "change it so that we can have different modules which all have their own releases"; `plan/phase-module-releases.md`, DRAFT v3)
+
+- **Measured:** v0.5.49 spent 13m 37s in the gates (e2e 8m 37s, components 2m 48s) and 3m 54s in the GitHub build, plus the box upgrade, which isn't timed yet. The `[release]` commit only bumps the version in `package.json` and `package-lock.json`, but the test cache treats the lockfile as global, so every release re-runs the full gate.
+- **Cause:** all 22 official modules are compiled into the one SvelteKit app (their pages are file routes in `src/routes`), so any module change means a full build and release. Company modules (U2) already load at runtime; official modules never got that path.
+- **Plan:** a module becomes a signed bundle (manifest, tools, pages, new migrations) that the core's module loader adds to the running app, with its own tag `mod/<id>/vX.Y.Z`, its own CI build and its own tests. It keeps one process and one database: the kernel hands the module the shared connection and runs its migrations, and existing tables stay where they are. Pages keep their URLs behind a generic core route. Modules use only `@eigen/host` / `@eigen/ui` (versioned with the core).
+- **v1 → v3 (owner: "i dont want separate resources for the modules. they should use the same db"):** v1's per-module schemas, processes and blue-green slots are dropped.
+- **Steps:** 1. the release commit costs no test time; 2. the loader and the page host (proof on a test module); 3. Contacts first, push → running on ee-one in 5 minutes or less; 4. all other modules in parallel; 5. a boundary check so the core imports no module.
+- **Decisions (owner may veto):** D1–D6 in the plan §8.
+- **Next:** step 1.
+
 ## 2026-11-29 — v0.5.48 refuses to install: release key mismatch; fix release v0.5.49
 
 - **Broke:** ee-one and ee-demo (both on 0.5.46) try 0.5.48 every 15 min (target set in /ops) and fail at "verifying the release signature": "the release SHA256SUMS is not signed by the eigenEnterprise release key". `d429592e` (2026-11-27) embedded a new public key (`…j7of…`) in `ee/install.sh` + `ee/src/release-key.ts`, but the CI secret `EE_RELEASE_SIGNING_KEY` (set 2026-11-16) still holds the old key (`…Kvl3…`). 0.5.48 is signed with the old key and its own installer trusts only the new one, so it refuses itself. 0.5.46's `ee upgrade` preflight (old key) passed; the new release's installer did not. Each failed try also took a safety copy and an off-box backup.
