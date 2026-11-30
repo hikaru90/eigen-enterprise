@@ -328,11 +328,10 @@ describe('moduleManifests', () => {
       'contribute-hub',
       'trace-hub',
       'assistant',
-      'domains',
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'contribute', 'demo', 'module-hub', 'recap', 'repos', 'traces'])
+    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces'])
   })
 })
 
@@ -354,13 +353,13 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'contribute-hub',
       'trace-hub',
       'assistant',
-      'domains',
       'company-modules',
       // Official modules, after the compiled-in ones (the loader adds them at boot).
       'calendar',
       'contacts',
       'contribute',
       'demo',
+      'domains',
       'module-hub',
       'recap',
       'repos',

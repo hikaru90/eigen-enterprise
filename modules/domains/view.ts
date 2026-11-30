@@ -1,10 +1,10 @@
 import { isIP } from 'node:net'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { registrableDomainOf } from '$lib/domains/hostname'
-import type { ErrorReport } from '$lib/errors/agent-report'
+import type { DomainView, HostView } from '$lib/domains/list'
 import { KernelError } from '$lib/kernel/errors'
 import { showsOf, type Shows } from '$lib/server/domains/targets'
-import type { EeCertificate, EeStatus } from '$lib/server/ee/client'
+import type { EeStatus } from '$lib/server/ee/client'
 import {
   callsRecords,
   claimRecord,
@@ -12,8 +12,6 @@ import {
   normalizeName,
   webRecords,
   type ExpectedRecord,
-  type MailRecordInput,
-  type ObservedRecord,
 } from './dns'
 
 /**
@@ -22,57 +20,12 @@ import {
  * → certificate. Composed from the stores that run things, never copied.
  */
 
-/** A mail domain as the email platform keeps it (structural: modules don't import each other). */
-export type MailDomain = {
-  name: string
-  /** Amazon SES verified it: mail can be sent from it. */
-  sendable: boolean
-  /** Receiving is switched on for it. */
-  receiving: boolean
-  records: readonly MailRecordInput[]
-}
+/** A mail domain as the email platform keeps it (port email.mail-domains; modules don't import each other). */
+export type { MailDomain } from '$lib/ports/email'
+import type { MailDomain } from '$lib/ports/email'
 
-export type HostEmail = { sending: boolean; receiving: boolean }
-
-export type HostView = {
-  host: string
-  shows: Shows
-  /** Email rides along on the same name (A and MX don't clash); null = not a mail domain. */
-  email: HostEmail | null
-  records: ObservedRecord[]
-  /** Managed box: the control plane's claim on this host (its `_ee-verify` TXT is in `records`); null = no claim. */
-  claim: { verified: boolean } | null
-  /** ee's certificate for the host; null when ee does not serve it. */
-  certificate: EeCertificate | null
-}
-
-export type DomainView = {
-  /** The registrable domain (public suffix list). */
-  name: string
-  /** Bought through eigenEnterprise (renewal at the control plane) or the company's own DNS. */
-  source: 'bought' | 'connected'
-  /** Bought only: the control plane's state, its error, renewal date and switch; null for connected. */
-  bought: Omit<BoughtDomain, 'name'> | null
-  hosts: HostView[]
-}
-
-/**
- * One source of the view that could not be read (the control plane's bought
- * domains, ee's status, the mail domains): the rest is still listed, and this
- * says plainly what is missing — loud, but local.
- */
-export type DomainsSourceError = ErrorReport & { source: 'bought' | 'server' | 'mail' }
-
-export type DomainsList = {
-  /** False when this copy runs without ee: no web hosts, only what the other stores know. */
-  managed: boolean
-  reason: string | null
-  domains: DomainView[]
-  /** The apps a hostname can show (ee's app workloads), for the "Shows" picker. */
-  apps: string[]
-  /** Sources that failed; empty when everything was read. */
-  errors: DomainsSourceError[]
-}
+// The view's shapes are the core's (src/lib/domains/list.ts): domains.list answers them to the core.
+export type { DomainsList, DomainsSourceError, DomainView, HostEmail, HostView } from '$lib/domains/list'
 
 /** A host before its records are looked up. */
 export type PlannedHost = Omit<HostView, 'records'> & { expected: ExpectedRecord[] }

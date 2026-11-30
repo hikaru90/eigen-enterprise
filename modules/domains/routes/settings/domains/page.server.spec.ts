@@ -1,11 +1,11 @@
-import type { DomainsList } from '../../../../../modules/domains/view'
+import type { DomainsList } from '../../../view'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { DomainsApiError } from '$lib/server/domains/client'
 import { SubstrateError, type EeStatus } from '$lib/server/ee/client'
-import { cachedResolver, type DnsResolver } from '../../../../../modules/domains/dns'
-import { createDomainsTools, type DomainsEe } from '../../../../../modules/domains/tools'
+import { cachedResolver, type DnsResolver } from '../../../dns'
+import { createDomainsTools, type DomainsEe } from '../../../tools'
 
 const { roleMock, configMock, modeMock, holder } = vi.hoisted(() => ({
   roleMock: vi.fn(async (): Promise<string | null> => 'owner'),
@@ -17,11 +17,11 @@ const { roleMock, configMock, modeMock, holder } = vi.hoisted(() => ({
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: configMock }))
 vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: async () => 'Acme GmbH' }))
-vi.mock('../../../../../modules/email/platform/service', () => ({
-  emailPlatform: () => ({ owlery: { mode: modeMock } }),
+vi.mock('../../../live', () => ({
+  mailDomains: async () => ({ mode: modeMock, list: async () => [] }),
 }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: holder.registry }) }))
-vi.mock('../../../../../modules/index', () => ({
+vi.mock('../../../../index', () => ({
   ensureSystemModulesActive: async () => undefined,
 }))
 

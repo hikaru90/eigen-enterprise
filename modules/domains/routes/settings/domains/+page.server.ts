@@ -1,10 +1,10 @@
-import type { DomainsList, HostView } from '../../../../../modules/domains/view'
-import type { Actions, PageServerLoad } from './$types'
+import type { DomainsList, HostView } from '../../../view'
 import { fail } from '@sveltejs/kit'
 import { decodeShows } from '$lib/domains/host-status'
 import { mailNote } from '$lib/domains/rows'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { KernelError } from '$lib/kernel/errors'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { registrantDefaults } from '$lib/server/domains/registrant-defaults'
@@ -12,7 +12,7 @@ import { HostTargetError, type TargetChange } from '$lib/server/domains/targets'
 import { SubstrateError } from '$lib/server/ee/client'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
-import { emailPlatform } from '../../../../../modules/email/platform/service'
+import { mailDomains } from '../../../live'
 
 /**
  * Settings › Domains (plan/domains-one-claim.md, "Settings › Domains (the one
@@ -63,7 +63,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       plain: plainDomainsMessage,
     })
   }
-  const mode = await emailPlatform().owlery.mode()
+  const mode = await (await mailDomains()).mode()
   const mailNotes: Record<string, string> = {}
   for (const d of list?.domains ?? []) {
     if (!d.bought || d.hosts.some((h) => h.email !== null)) continue

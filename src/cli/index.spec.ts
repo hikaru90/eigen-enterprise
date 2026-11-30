@@ -229,7 +229,13 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     expect(contribute).toMatchObject({ name: 'Make a wish', internal: true })
     expect(contribute.tools).toEqual(expect.arrayContaining(['contribute.list', 'contribute.propose', 'contribute.vote']))
     expect(kernel.registry.isDynamicallyGated('contribute.propose')).toBe(true)
-    const official = ['calendar', 'contacts', 'contribute', 'demo', 'module-hub', 'recap', 'repos', 'traces']
+    // Domains too: registered from source, internal, its five tools reachable.
+    const domains = data.modules.find((m: { id: string }) => m.id === 'domains')
+    expect(domains).toMatchObject({ name: 'Domains', internal: true })
+    expect(domains.tools).toEqual(
+      expect.arrayContaining(['domains.list', 'domains.set_target', 'domains.remove', 'domains.recheck', 'domains.retry_certificate']),
+    )
+    const official = ['calendar', 'contacts', 'contribute', 'demo', 'domains', 'module-hub', 'recap', 'repos', 'traces']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

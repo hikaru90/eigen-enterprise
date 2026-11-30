@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canOpen, GUARDED_PAGES, pageCapability } from '$lib/access/capabilities'
+import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { MEMBER_ROLES, type MemberRole } from '$lib/server/auth/roles'
-import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { SubstrateUnavailableError } from '$lib/server/ee/client'
 import { buildShellNav } from '$lib/shell/nav'
 import { settingsSections } from '$lib/shell/settings-nav'
@@ -57,16 +57,20 @@ vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: () => null }))
 vi.mock('../../../modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
+// Domains is an official module: its page reads Email's mail domains through port email.mail-domains.
+vi.mock('../../../modules/domains/live', () => ({
+  mailDomains: async () => ({ list: async () => [], mode: async () => null }),
+}))
 
+import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
+import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as brandEditor } from './brand/editor/[setId]/+page.server'
 import { load as brandExtract } from './brand/extract/+page.server'
-import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from './m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
 import { _coworkersDeps, load as coworkers } from './settings/coworkers/+page.server'
-import { load as domains } from './settings/domains/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'

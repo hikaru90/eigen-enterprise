@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PageProps } from './$types'
+  import type { load, actions } from './+page.server'
   import { invalidateAll } from '$app/navigation'
   import DomainBuy from '$lib/components/domains/domain-buy.svelte'
   import DomainConnect from '$lib/components/domains/domain-connect.svelte'
@@ -9,6 +9,7 @@
   import { Button } from '$lib/components/ui/button'
   import { EMPTY_REGISTRANT } from '$lib/domains/registrant-defaults'
   import { shownErrorOf } from '$lib/errors/agent-report'
+  import type { PageProps } from '$lib/module-kit/types'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -19,7 +20,7 @@
    * Email show their address and link here. "Buy a domain" (managed boxes)
    * and "Connect one you have" stay as they were.
    */
-  let { data, form }: PageProps = $props()
+  let { data, form }: PageProps<typeof load, typeof actions> = $props()
 
   let panel = $state<'buy' | 'connect' | null>(null)
   /** A purchase just made here: its progress shows until it is ready. */

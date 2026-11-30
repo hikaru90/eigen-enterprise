@@ -1,4 +1,4 @@
-import type { DomainsList, HostView } from '../../../../../modules/domains/view'
+import type { DomainsList, HostView } from '../../../view'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'

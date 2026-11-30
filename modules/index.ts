@@ -1,10 +1,8 @@
 import type { CallContextPort, CallLogPort } from './calls/context-port'
 import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
-import type { MailDomain } from './domains/view'
 import type { MessagesDeps } from './messages/service'
 import { join } from 'node:path'
-import type { BoughtDomain } from '$lib/domains/contract'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
   ModeAwareApprovalPolicy,
@@ -31,6 +29,7 @@ import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { EmailMailDomains } from '$lib/ports/email'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
@@ -53,8 +52,6 @@ import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hu
 import { createContributeHubTools } from './contribute-hub/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
-import { DOMAINS_MODULE_ID, domainsManifest } from './domains/manifest'
-import { createDomainsTools } from './domains/tools'
 import { driveSourceWriter } from './drive'
 import {
   DRIVE_MODULE_ID,
@@ -107,6 +104,7 @@ export type { ChatGatewayBoot } from './chat-gateway/index'
 const TRACES_MODULE_ID = 'traces'
 /** The Make a wish module's id (modules/contribute, an official module: never imported here). */
 const CONTRIBUTE_MODULE_ID = 'contribute'
+const DOMAINS_MODULE_ID = 'domains'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -141,7 +139,8 @@ export const moduleManifests = [
   // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
   // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
-  domainsManifest,
+  // Domains (plan/domains-one-claim.md D2) is an official module (modules/domains, plan/phase-module-releases.md §10):
+  // registered from its bundle; it reads Email's mail domains through port email.mail-domains.
   // The company's own modules (plan/phase-upgrades-u2.md §8): the modules.* tools.
   companyModulesManifest,
 ] as const
@@ -185,7 +184,9 @@ export const SYSTEM_MODULE_IDS = [
   // Assistant (round 5): the shell's top bar and panel and the conversations — an
   // official plugin, switchable; the agent engine, registry and approvals stay core.
   ASSISTANT_MODULE_ID,
-  // Domains (plan/domains-one-claim.md D2): a global setting, core like Members.
+  // Domains (plan/domains-one-claim.md D2): a global setting, core like Members. An official module since
+  // plan/phase-module-releases.md §10, loaded from its bundle; its id stays here (no import) because it is
+  // internal, and the loader's `system` seeding refuses an internal module — as for traces.
   DOMAINS_MODULE_ID,
   // AI co-workers and the org chart (plan/phase-ai-coworkers.md C1): core like Members.
   COWORKERS_MODULE_ID,
@@ -329,28 +330,25 @@ function driveSourceWriterPort(): DriveSourceWriterPort {
 }
 
 /**
- * The email platform's mail domains as the domains module reads them (modules
- * never import each other; the composition root adapts). Lazy: building the
- * kernel touches no database.
+ * The email platform's mail domains and sending mode as port `email.mail-domains`
+ * (plan/phase-module-releases.md §11), for the domains module. Lazy: building the kernel touches no database.
  */
-async function liveMailDomains(): Promise<MailDomain[]> {
-  const { emailPlatform } = await import('./email/platform/service')
-  return (await emailPlatform().listDomains()).map((d) => ({
-    name: d.name,
-    sendable: d.sendable,
-    receiving: d.receiving,
-    records: d.records,
-  }))
-}
-
-/** Domains bought through eigenEnterprise; a box without the domains service (EE_DOMAINS_* unset) has none. */
-async function liveBoughtDomains(): Promise<BoughtDomain[]> {
-  const [{ domainsFromEnv }, { domainsClient }] = await Promise.all([
-    import('$lib/server/domains/env'),
-    import('$lib/server/domains/client'),
-  ])
-  const config = domainsFromEnv()
-  return config ? domainsClient(config).list() : []
+function emailMailDomainsPort(): EmailMailDomains {
+  return {
+    list: async () => {
+      const { emailPlatform } = await import('./email/platform/service')
+      return (await emailPlatform().listDomains()).map((d) => ({
+        name: d.name,
+        sendable: d.sendable,
+        receiving: d.receiving,
+        records: d.records,
+      }))
+    },
+    mode: async () => {
+      const { emailPlatform } = await import('./email/platform/service')
+      return emailPlatform().owlery.mode()
+    },
+  }
 }
 
 export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
@@ -438,7 +436,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),
-    ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
@@ -455,6 +452,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
   // central board's install): the port is unavailable, and Make a wish shows no such tab.
   providePort('contribute-hub.board', contributeHubBoardPort(), CONTRIBUTE_HUB_MODULE_ID)
+  providePort('email.mail-domains', emailMailDomainsPort(), EMAIL_MODULE_ID)
 
   return {
     registry,
