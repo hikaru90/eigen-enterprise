@@ -1,12 +1,12 @@
-import type { Actions, PageServerLoad } from './$types'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { error, fail, redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
-import { ReposError } from '../../../../../modules/repos/errors'
-import { reposService } from '../../../../../modules/repos/live'
-import { REPOS_MODULE_ID } from '../../../../../modules/repos/manifest'
+import { ReposError } from '../../../errors'
+import { reposService } from '../../../live'
+import { REPOS_MODULE_ID } from '../../../manifest'
 
 /**
  * GitHub repos (plan/github-drive.md §1, §2): admin only. The token is pasted
@@ -23,11 +23,8 @@ async function requireAdmin(locals: App.Locals): Promise<{ userId: string }> {
   return { userId: user.id }
 }
 
-/** The kernel build wires the plugin's ports (Drive's source writer, the GitHub client). */
-async function service() {
-  await appKernel()
-  return reposService()
-}
+/** The repos service (Drive's source writer is looked up through its port on every call). */
+const service = () => reposService()
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null)
 
@@ -56,7 +53,7 @@ async function act<T extends Record<string, unknown>>(
 const refuse = (action: string, sentence: string, ctx: Ctx & { cause: string }) =>
   fail(400, { action, ...refusalReport(sentence, ctx) })
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load = (async ({ locals }) => {
   await requireAdmin(locals)
   const kernel = await appKernel()
   const active = (await kernel.activations.get(REPOS_MODULE_ID)) === true
@@ -130,9 +127,9 @@ export const load: PageServerLoad = async ({ locals }) => {
       }),
     ),
   }
-}
+}) satisfies PageServerLoad
 
-export const actions: Actions = {
+export const actions = {
   addToken: async ({ locals, request }) => {
     const me = await requireAdmin(locals)
     const token = field(await request.formData(), 'token')
@@ -224,4 +221,4 @@ export const actions: Actions = {
       },
     )
   },
-}
+} satisfies Actions

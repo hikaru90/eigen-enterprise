@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { PageProps } from './$types'
+  import type { PageProps } from '$lib/module-kit/types'
+  import type { actions, load } from './+page.server'
   import type { SubmitFunction } from '@sveltejs/kit'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -14,7 +15,7 @@
   import { docTitle } from '$lib/shell/title'
 
   /** GitHub repos: paste a read-only token, pick repos, see how each sync went. Admin only. */
-  let { data, form }: PageProps = $props()
+  let { data, form }: PageProps<typeof load, typeof actions> = $props()
 
   type Feedback = {
     action?: string

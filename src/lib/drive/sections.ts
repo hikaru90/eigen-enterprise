@@ -1,4 +1,3 @@
-import { REPOS_DRIVE_SOURCE } from '../../../modules/repos/manifest'
 
 /** The Drive rail's sections: the fixed ones, and one per source root (read-only source folders). */
 export type DriveSection = 'overview' | 'mine' | 'shared' | 'messages' | 'archived' | 'trash' | 'github' | `source:${string}`
@@ -9,7 +8,8 @@ export type DriveSection = 'overview' | 'mine' | 'shared' | 'messages' | 'archiv
  * source root of `GITHUB_SOURCE`.
  */
 export const GITHUB_PAGE = '/drive/github'
-export const GITHUB_SOURCE = REPOS_DRIVE_SOURCE
+/** The Drive source id the GitHub repos module writes its copies as (its REPOS_DRIVE_SOURCE; the core never imports a module). */
+export const GITHUB_SOURCE = 'repos'
 
 /** The GitHub folder's button to the settings page: connect the first repo, or manage them. */
 export function githubButtonLabel(connectedRepos: number): string {

@@ -209,7 +209,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
     expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
     expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
-    const official = ['contacts', 'demo', 'module-hub']
+    const official = ['contacts', 'demo', 'module-hub', 'repos']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },
