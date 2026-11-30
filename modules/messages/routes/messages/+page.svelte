@@ -18,7 +18,6 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import CallButton from '$lib/calls/call-button.svelte'
-  import { browserPresenceChannel, CallPresence, setCallPresence } from '$lib/calls/call-presence.svelte'
   import { callsClient } from '$lib/calls/client'
   import { getLiveCalls } from '$lib/calls/live-calls.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -95,10 +94,6 @@
   // Calls (plan/video-calls.md §2): the header's Call / Join button reads the layout's one call feed.
   const liveCalls = getLiveCalls()
   const calls = callsClient()
-  // Which call this browser is in, across its tabs (the Call button's "already in a call" check):
-  // this island runs outside the nucleus layout's context, so it keeps its own listener on the same
-  // BroadcastChannel (call-presence.svelte.ts), as the Calls pages do; connected on mount, closed on destroy.
-  const callPresence = setCallPresence(new CallPresence())
 
   /** kind: a person or an AI co-worker (plan/phase-ai-coworkers.md §6: shown with the AI mark). */
   type Person = {
@@ -950,7 +945,6 @@
   }
 
   onMount(() => {
-    callPresence.connect(browserPresenceChannel)
     connect()
     heartbeat = setInterval(() => void reportViewing(), 20_000)
     // "2h ago" / "Today" stay true while the page is open.
@@ -968,7 +962,6 @@
   })
 
   onDestroy(() => {
-    callPresence.close()
     clearPending(pendingFiles)
     clearPending(threadPendingFiles)
     stream?.close()
