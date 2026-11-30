@@ -55,7 +55,8 @@ echo "→ building $NAME in a linux/$ARCH container"
 # -co: tracked + untracked-but-not-ignored. Files deleted in the worktree but
 # not yet committed still come back from ls-files — keep only what exists.
 (cd "$ROOT" && git ls-files -co --exclude-standard -z | while IFS= read -r -d '' f; do [ -f "$f" ] && printf '%s\0' "$f"; done | COPYFILE_DISABLE=1 tar --no-xattrs --null -cf "$OUT/src.tar" -T -)
-docker run --rm --platform "linux/$ARCH" -v "$OUT:/out" -w /work node:22-bookworm sh -euc "
+# The source tar has no .git: the module build records this commit (EE_BUILD_COMMIT) in each module.json.
+docker run --rm --platform "linux/$ARCH" -e EE_BUILD_COMMIT="$(git -C "$ROOT" rev-parse HEAD)" -v "$OUT:/out" -w /work node:22-bookworm sh -euc "
   tar -xf /out/src.tar -C /work
   npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
   node scripts/npm-prepare.mjs

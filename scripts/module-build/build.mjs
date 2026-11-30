@@ -97,8 +97,26 @@ function readMigrations(dir) {
   return tags
 }
 
+/**
+ * The commit a bundle is built from (module.json `commit`). EE_BUILD_COMMIT names it explicitly —
+ * scripts/release.sh builds inside a container that has the source files but no .git — else the
+ * repo's HEAD. Neither → a loud error, never a made-up commit.
+ */
+export function buildCommit(env = process.env, head = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()) {
+  const given = env.EE_BUILD_COMMIT?.trim()
+  if (given) {
+    if (!/^[0-9a-f]{40}$/.test(given)) throw new Error(`EE_BUILD_COMMIT must be a 40-hex commit, got ${JSON.stringify(given)}`)
+    return given
+  }
+  try {
+    return head()
+  } catch (err) {
+    throw new Error('module build: no commit to record — set EE_BUILD_COMMIT (no .git here) or build inside the repo', { cause: err })
+  }
+}
+
 function gitHead() {
-  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
+  return buildCommit()
 }
 
 /** A client entry (`IslandClientEntry`) for one island root: a page's or an embed's. */
