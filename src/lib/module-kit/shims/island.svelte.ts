@@ -4,10 +4,10 @@
  * `$app/*` to the small shims next to this file, which read the island's props from here and reach
  * the core router through `window.__eigenIslandHost` (contract `IslandHostApi`).
  *
- * One island of a bundle is on screen at a time: the generated client entry sets `island.props` on
- * hydrate and on every `update(props)`; `enhance` sets `form` after an action. An embed (§11) gets
- * its own host API through `hydrate(target, props, host)`, kept in `islandHostOf` (bundles are
- * separate copies, so a page of one module and an embed of another each keep their own).
+ * Every client entry (a page's, an embed's) is built as its own self-contained bundle, so each
+ * island has its own copy of this state: the generated entry sets `island.props` on hydrate and on
+ * every `update(props)`; `enhance` sets `form` after an action. An embed (§11) gets its own host
+ * API through `hydrate(target, props, host)`.
  */
 import {
   ISLAND_HOST_GLOBAL,
@@ -27,26 +27,14 @@ export function islandProps(): IslandProps {
 }
 
 let ownHost: IslandHostApi | null = null
-let live = false
 
 /**
- * The generated entry's hydrate: claims this bundle's island state (one island per bundle on
- * screen; a second one, e.g. a module's embed placed on that module's own page, fails loud) and
- * keeps the host API it was given (an embed's), or none (the window's).
+ * The generated entry's hydrate: keeps the host API it was given (an embed's), or none (the
+ * window's). Every client entry is its own bundle with its own copy of this state, so two islands
+ * of one module on screen together never share it.
  */
-export function claimIsland(host: IslandHostApi | undefined): void {
-  if (live)
-    throw new Error(
-      'module island: this module already has an island on screen; one module cannot show two islands at once (an embed on its own module’s page)',
-    )
-  live = true
+export function setIslandHost(host: IslandHostApi | undefined): void {
   ownHost = host ?? null
-}
-
-/** The generated entry's destroy. */
-export function releaseIsland(): void {
-  live = false
-  ownHost = null
 }
 
 /** The island's host: the one hydrate was given, else the core's on window; throws when neither. */

@@ -151,6 +151,21 @@ describe('module build: the hello fixture', () => {
     expect(css).toContain('.bg-primary')
   })
 
+  it('builds every client entry self-contained: no shared chunk, so no shim state is shared between two islands', () => {
+    const clients = [
+      ...mod.routes.filter((r) => r.page).map((r) => r.page!.client),
+      ...(mod.embeds ?? []).map((e) => e.client),
+    ]
+    expect(clients.length).toBeGreaterThan(1)
+    expect(existsSync(path.join(OUT, 'client/chunks'))).toBe(false)
+    for (const client of clients) {
+      const entry = readFileSync(path.join(OUT, 'client', client), 'utf8')
+      // Neither a static nor a dynamic import of another file: its own runtime and shims.
+      expect(entry).not.toMatch(/\bimport\s*(\(|[\w{*][^;]*?\bfrom\b|["'])/)
+      expect(entry).toContain('no island props (used before hydrate)')
+    }
+  })
+
   it('§11: lists the port and the embed in module.json; the embed loads, acts and renders', async () => {
     const meta = officialModuleJson.parse(
       JSON.parse(readFileSync(path.join(OUT, 'module.json'), 'utf8')),

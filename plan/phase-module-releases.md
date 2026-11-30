@@ -111,7 +111,7 @@ Each module ships on its own from the day it moves; it doesn't have to wait for 
 **The build** (`scripts/module-build/`, `npm run module:build -- <id>`) writes `dist/modules/<id>/<version>/`:
 - `module.json`: format, id, version, coreApi, hostSurface hash, commit, mounts, css, migration tags.
 - `server.mjs`: esbuild, ESM. Every import of a host-surface specifier (`$lib/…`, `@sveltejs/kit`, `$app/environment`, `$env/…`) becomes a read of `globalThis[HOST_SURFACE_GLOBAL][specifier]`, so there is one copy of every stateful core module (db pool, request context, kernel). Svelte components are compiled for the server with the module's own Svelte. The default export is an `OfficialModuleDefinition`: manifest, tools, routes with their loads, actions, endpoints and server render.
-- `client/`: one island entry per page. It holds the page wrapped in the module's own layouts, its own Svelte runtime and its own copy of the UI components. `$app/*` maps to small island shims that call the core router through `window.__eigenIslandHost`.
+- `client/`: one island entry per page and per embed, each a self-contained bundle (no shared chunks: two islands of one module on screen together share no shim state). It holds the page wrapped in the module's own layouts, its own Svelte runtime and its own copy of the UI components. `$app/*` maps to small island shims that call the core router through `window.__eigenIslandHost`.
 - The module's own Tailwind CSS, against the core's design tokens.
 - `migrations/`: the drizzle/ format, with the same lint.
 
