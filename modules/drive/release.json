@@ -1,0 +1,11 @@
+{
+  "id": "drive",
+  "version": "1.0.0",
+  "coreApi": "^1.0.0",
+  "mounts": [
+    { "prefix": "/drive", "kind": "page" },
+    { "prefix": "/api/drive", "kind": "api" },
+    { "prefix": "/api/messages/drive-folders", "kind": "api" }
+  ],
+  "ports": ["drive.files", "drive.side-files", "drive.source-writer"]
+}

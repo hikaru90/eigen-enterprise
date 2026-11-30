@@ -1,4 +1,5 @@
 import type { IslandClientService } from '../../../contracts/official-module'
+import type { AppUpdate } from '$lib/app-update/state.svelte'
 import type { LiveCalls } from '$lib/calls/live-calls.svelte'
 import type { SelfPresence } from '$lib/messages/self-presence.svelte'
 import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
@@ -27,6 +28,8 @@ export type CoreClientKeepers = {
   selfPresence: SelfPresence | null
   company: CompanyPresence | null
   focus: PresenceFocus
+  /** The tab's stale-build state (the root layout's reload banner reads it). */
+  appUpdate: AppUpdate
 }
 
 /** Register them (browser only); returns their removal. */
@@ -36,6 +39,7 @@ export function registerCoreClientServices(keepers: CoreClientKeepers): () => vo
     registerClientService('presence.self', keeperService(keepers.selfPresence)),
     registerClientService('presence.company', keeperService(keepers.company)),
     registerClientService('presence.focus', keeperService(keepers.focus)),
+    registerClientService('app.update', keeperService(keepers.appUpdate)),
   ]
   return () => {
     for (const off of offs) off()

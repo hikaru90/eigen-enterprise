@@ -9,7 +9,10 @@ import {
 import { clientService, registerClientService } from '../../module-host/client-services'
 import { keeperService } from '../../module-host/core-client-services'
 import { createIslandNavigationHub } from '../../module-host/island-navigation'
+import { AppUpdate } from '../../app-update/state.svelte'
 import { PresenceFocus } from '../../presence/focus.svelte'
+import * as islandAppUpdate from './bridges/app-update'
+import { updated as islandUpdated } from './state'
 import Harness from './island-services-test-harness.svelte'
 import { setIslandHost } from './island.svelte'
 
@@ -98,5 +101,27 @@ describe('island shims: navigation lifecycle and client services (§13)', () => 
     dropService()
     expect(() => render(Harness)).toThrow(/service_unavailable/)
     dropService = () => {}
+  })
+
+  it("an island's stale-build state is the core's keeper (app.update), and updated reads through it", async () => {
+    const core = new AppUpdate()
+    const check = vi.spyOn(core, 'check').mockResolvedValue(true)
+    const changed = vi.fn()
+    core.changes.subscribe(changed)
+    const drop = registerClientService('app.update', keeperService(core))
+    try {
+      islandAppUpdate.appUpdate.inline += 1
+      expect(core.inline).toBe(1)
+      expect(changed).toHaveBeenCalledTimes(1)
+      core.detected = true
+      expect(islandAppUpdate.appUpdate.detected).toBe(true)
+      expect(await islandAppUpdate.checkUpdated()).toBe(true)
+      expect(await islandUpdated.check()).toBe(true)
+      expect(check).toHaveBeenCalledTimes(2)
+      expect(islandUpdated.current).toBe(false)
+    } finally {
+      drop()
+    }
+    expect(() => islandAppUpdate.appUpdate.detected).toThrow(/service_unavailable/)
   })
 })

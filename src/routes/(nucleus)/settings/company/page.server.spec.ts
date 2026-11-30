@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryCompanyProfileStore } from '$lib/server/company/store'
-import { sha256Hex, type BlobStore } from '../../../../../modules/drive/storage'
+import { sha256Hex, type BlobStore } from '$lib/server/drive-files/storage'
 
 const { roleMock, storage, embedMock } = vi.hoisted(() => ({
   roleMock: vi.fn(async (_id: string): Promise<string | null> => 'admin'),

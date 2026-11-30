@@ -303,6 +303,9 @@ export const ISLAND_CLIENT_SERVICES = {
   '$lib/messages/self-presence.svelte': 'presence.self',
   '$lib/presence/company-presence.svelte': 'presence.company',
   '$lib/presence/focus.svelte': 'presence.focus',
+  // The tab's stale-build state (src/lib/app-update/state.svelte.ts): an island's lazy-load failure
+  // after a release is the core's, so the core's reload banner sees it.
+  '$lib/app-update/state.svelte': 'app.update',
 } as const
 export type IslandClientServiceName =
   (typeof ISLAND_CLIENT_SERVICES)[keyof typeof ISLAND_CLIENT_SERVICES]

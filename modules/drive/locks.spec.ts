@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { LOCK_TTL_MS, memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /** Edit locks (W-6): one editor session per file, heartbeat, stale release, takeover, and writes that respect it. */

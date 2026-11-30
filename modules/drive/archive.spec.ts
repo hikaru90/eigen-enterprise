@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, MESSAGES_SYSTEM_OWNER, type Actor } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /**

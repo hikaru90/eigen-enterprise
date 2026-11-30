@@ -230,8 +230,8 @@ async function buildTextFilesCsv(userId: string): Promise<string> {
 
   const dataRows: string[][] = []
   if (rows.length > 0) {
-    const { driveService } = await import('../../../../modules/drive')
-    const drive = await driveService()
+    const { driveFiles } = await import('$lib/server/drive-files/port')
+    const drive = await driveFiles()
     for (const row of rows) {
       const { content } = await drive.readText({ kind: 'user', userId }, row.id)
       dataRows.push([

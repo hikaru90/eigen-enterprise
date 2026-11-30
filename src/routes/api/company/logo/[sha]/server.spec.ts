@@ -4,7 +4,7 @@ const { storage } = vi.hoisted(() => ({ storage: { current: null as unknown } })
 vi.mock('$lib/server/company/live', () => ({ companyStorage: () => storage.current }))
 
 import { memoryCompanyProfileStore } from '$lib/server/company/store'
-import { sha256Hex } from '../../../../../../modules/drive/storage'
+import { sha256Hex } from '$lib/server/drive-files/storage'
 import { GET } from './+server'
 
 const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>')

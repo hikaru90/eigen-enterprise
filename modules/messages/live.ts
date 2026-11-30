@@ -43,49 +43,55 @@ const kernelAudit: MessagesAudit = async ({ type, principalId, payload }) => {
 }
 
 /**
- * Attachments through the live Drive's public seam ($lib/server/drive, as the
- * routes use it — never the drive module's internals): system-made folders,
- * uploads as the person (Drive access + size limit). The folder's first
- * grants go through the access contract ($lib/server/access); the Drive
- * service registered the folder resolver when it started.
+ * Attachments through the live Drive, port drive.files (plan/phase-module-releases.md §11: Drive is
+ * an official module, never imported): system-made folders, uploads as the person (Drive access +
+ * size limit). The folder's first grants go through the access contract ($lib/server/access); the
+ * Drive service registered the folder resolver when it started. The port is looked up per call, so
+ * a Drive version swap is picked up; Drive not loaded → port_unavailable, loudly.
  */
 async function liveAttachmentPort(): Promise<AttachmentPort> {
-  const { driveService, DriveError } = await import('$lib/server/drive')
+  const { driveFiles } = await import('$lib/server/drive-files/port')
   const { access } = await import('$lib/server/access')
-  const drive = await driveService()
+  const drive = { get: driveFiles }
   const system = { kind: 'agent', id: 'messages' } as const
   const info = (v: { id: string; name: string; mime?: string; size?: number; parentId: string | null; ownerId: string }): DriveFileInfo => {
     if (v.mime === undefined || v.size === undefined) throw new Error(`drive file ${v.id} has no mime/size`)
     return { id: v.id, name: v.name, mime: v.mime, size: v.size, folderId: v.parentId, ownerId: v.ownerId }
   }
   return {
-    createSystemFolder: async (parentId, name) => (await drive.createFolder(system, parentId, name)).id,
+    createSystemFolder: async (parentId, name) => (await (await drive.get()).createFolder(system, parentId, name)).id,
     async initFolderGrants(creatorId, folderId, grants) {
       await access.initializeGrants(creatorId, 'folder', folderId, grants)
     },
     async upload(actorId, folderId, file) {
+      const port = await drive.get()
       try {
-        return { ok: true, file: info(await drive.upload({ kind: 'user', userId: actorId }, folderId, file, 'keep_both')) }
+        return { ok: true, file: info(await port.upload({ kind: 'user', userId: actorId }, folderId, file)) }
       } catch (err) {
         // Size/name problems are per file, in the Drive's own words; access refusals stay failures.
-        if (err instanceof DriveError && (err.code === 'too_large' || err.code === 'invalid')) return { ok: false, error: err.message }
+        const code = port.errorCode(err)
+        if (code === 'too_large' || code === 'invalid') return { ok: false, error: (err as Error).message }
         throw err
       }
     },
     async fileInfo(actorId, fileId) {
+      const port = await drive.get()
       try {
-        return info((await drive.fileInfo({ kind: 'user', userId: actorId }, fileId)).file)
+        return info((await port.fileInfo({ kind: 'user', userId: actorId }, fileId)).file)
       } catch (err) {
-        if (err instanceof DriveError && (err.code === 'not_found' || err.code === 'forbidden')) return null
+        const code = port.errorCode(err)
+        if (code === 'not_found' || code === 'forbidden') return null
         throw err
       }
     },
     async read(actorId, fileId) {
+      const port = await drive.get()
       try {
-        const { file, bytes } = await drive.readFile({ kind: 'user', userId: actorId }, fileId)
+        const { file, bytes } = await port.readFile({ kind: 'user', userId: actorId }, fileId)
         return { mime: file.mime, bytes }
       } catch (err) {
-        if (err instanceof DriveError && (err.code === 'not_found' || err.code === 'forbidden')) return null
+        const code = port.errorCode(err)
+        if (code === 'not_found' || code === 'forbidden') return null
         throw err
       }
     },
@@ -95,23 +101,24 @@ async function liveAttachmentPort(): Promise<AttachmentPort> {
 /**
  * Drive items for presence (plan/phase-multiplayer-presence.md): may this
  * viewer open the file/folder someone has open, and its name — Drive's own
- * access check as the viewer, through its public seam. Runs outside any
+ * access check as the viewer, through port drive.files. Runs outside any
  * request's DB scope: a feed's lookups happen long after (or inside another
  * person's) request, whose reserved connection is gone by then.
  */
 let whereDrive: WhereDrivePort | null = null
 export async function liveWhereDrive(): Promise<WhereDrivePort> {
   if (whereDrive) return whereDrive
-  const [{ driveService, DriveError }, { appDbAsyncLocal }] = await Promise.all([import('$lib/server/drive'), import('$lib/server/db')])
-  const drive = await driveService()
+  const [{ driveFiles }, { appDbAsyncLocal }] = await Promise.all([import('$lib/server/drive-files/port'), import('$lib/server/db')])
   whereDrive = {
     itemName: (viewerId, kind, id) =>
       appDbAsyncLocal.exit(async () => {
         const actor = { kind: 'user', userId: viewerId } as const
+        const drive = await driveFiles()
         try {
           return kind === 'drive_file' ? (await drive.fileInfo(actor, id)).file.name : (await drive.folderInfo(actor, id)).name
         } catch (err) {
-          if (err instanceof DriveError && (err.code === 'not_found' || err.code === 'forbidden')) return null
+          const code = drive.errorCode(err)
+          if (code === 'not_found' || code === 'forbidden') return null
           throw err
         }
       }),

@@ -4,7 +4,7 @@ import DOMPurify, { type Config } from 'isomorphic-dompurify'
 import sharp from 'sharp'
 import { bareLogoType, isLogoType, LOGO_TYPE_LABEL, refuseLogoFile, type LogoType } from '$lib/company/identity'
 import { checkLogoCrop, type LogoCrop } from '$lib/company/logo-crop'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '../../../../modules/drive/storage'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 
 /**
  * The company logo (Settings → Company): PNG, JPEG, WebP or SVG, at most

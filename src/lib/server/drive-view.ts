@@ -1,9 +1,9 @@
-import { driveViewSecret, mintViewToken, readViewToken, type ViewScope } from '$lib/server/drive'
+import { driveViewSecret, mintViewToken, readViewToken, type ViewScope } from '$lib/server/drive-files/view-token'
 
 /**
  * Rendered HTML in Drive: the page loads from /api/drive/view/<token>/<path>,
  * its relative links (styles, scripts, images) resolving inside the folder
- * the HTML file sits in. See modules/drive/view-token.ts.
+ * the HTML file sits in. See src/lib/server/drive-files/view-token.ts.
  */
 export const DRIVE_VIEW_PREFIX = '/api/drive/view/'
 

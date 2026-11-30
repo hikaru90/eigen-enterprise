@@ -7,7 +7,7 @@ import { memoryEditLockStore } from './locks'
 import { ARTIFACT_TOOL_NAMES, ARTIFACT_WRITE_TOOLS, DRIVE_TOOL_NAMES, driveManifest } from './manifest'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 

@@ -1,16 +1,15 @@
-import { hkdfSync } from 'node:crypto'
 import { join } from 'node:path'
 import { liveDriveAccess } from './access-port'
 import { BLOB_GC_GRACE_MS, sweepUnreferencedBlobs } from './blob-gc'
 import { dbDriveStore, dbEditLockStore } from './db-store'
 import { createDriveService, resolveMaxUploadBytes, type DriveService } from './service'
 import { createDriveSourceWriter, type DriveSourceWriter } from './source-writer'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from './storage'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from '$lib/server/drive-files/storage'
 
 export * from './service'
 export type { DriveSourceId, DriveSourceItem, DriveSourceRoot, DriveSourceWriter } from './source-writer'
 export { LOCK_HEARTBEAT_MS, LOCK_TTL_MS } from './locks'
-export { mintViewToken, readViewToken, VIEW_TOKEN_TTL_MS, type ViewScope } from './view-token'
+export { driveViewSecret, mintViewToken, readViewToken, VIEW_TOKEN_TTL_MS, type ViewScope } from '$lib/server/drive-files/view-token'
 export { viewMimeFor } from './preview'
 export { BLOB_GC_GRACE_MS } from './blob-gc'
 
@@ -56,17 +55,6 @@ export async function driveSourceWriter(env: Record<string, string | undefined> 
  */
 export async function sweepDriveBlobs(env: Record<string, string | undefined> = process.env, now: Date = new Date()): Promise<{ removed: number }> {
   return sweepUnreferencedBlobs({ store: dbDriveStore, blobs: diskBlobStore(resolveDriveStorageDir(env), driveBlobKey(env)) }, new Date(now.getTime() - BLOB_GC_GRACE_MS))
-}
-
-/**
- * The key that signs rendered-HTML view tokens (./view-token.ts): derived
- * from TENANT_MASTER_KEY, so both blue-green slots accept each other's
- * tokens. Fails loud without it.
- */
-export function driveViewSecret(env: Record<string, string | undefined> = process.env): Buffer {
-  const master = env.TENANT_MASTER_KEY?.trim()
-  if (!master) throw new Error('TENANT_MASTER_KEY is required to sign Drive view links')
-  return Buffer.from(hkdfSync('sha256', Buffer.from(master, 'utf8'), Buffer.alloc(0), 'eigenEnterprise drive view token v1', 32))
 }
 
 /**

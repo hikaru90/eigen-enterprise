@@ -7,7 +7,7 @@ const env: Record<string, string | undefined> = {}
 vi.mock('$lib/server/env/private-env', () => ({ env }))
 
 const { companyExportFiles } = await import('./files')
-const { blobPath, diskBlobStore, driveBlobKey, isSealed } = await import('../../../../../modules/drive/storage')
+const { blobPath, diskBlobStore, driveBlobKey, isSealed } = await import('$lib/server/drive-files/storage')
 
 type Row = Record<string, unknown>
 function fakeSql(answers: { folders: Row[]; live: Row[]; shas: Row[] }) {

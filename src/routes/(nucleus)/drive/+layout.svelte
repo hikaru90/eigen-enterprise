@@ -66,8 +66,7 @@
       : []),
     ...after,
   ])
-  const rootHref = $derived((page.data as { root?: { href: string } }).root?.href ?? null)
-  const current = $derived(driveSection(page.url.pathname, rootHref, data.sources, page.url.search))
+  const current = $derived(driveSection(page.url.pathname, data.rootHref, data.sources, page.url.search))
 </script>
 
 <div class="flex min-h-0 w-full flex-1 flex-col md:flex-row" data-testid="drive-page">
@@ -109,14 +108,19 @@
       {/each}
     </nav>
     <div class="hidden flex-col gap-1 px-2 text-xs text-muted-foreground md:mt-auto md:flex">
-      <span class="flex items-center gap-1.5">
-        <HardDriveIcon class="size-3.5" aria-hidden="true" />
-        <span data-testid="drive-storage">{data.drive.storageUsed} used</span>
-      </span>
+      {#if data.drive.storageUsed !== null}
+        <span class="flex items-center gap-1.5">
+          <HardDriveIcon class="size-3.5" aria-hidden="true" />
+          <span data-testid="drive-storage">{data.drive.storageUsed} used</span>
+        </span>
+      {/if}
       <span>Files stay on this company's server.</span>
     </div>
   </aside>
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+  <!-- Drive's pages are module islands (plan/phase-module-releases.md §10): the island's wrapper keeps the column's flex sizing. -->
+  <div
+    class="flex min-h-0 min-w-0 flex-1 flex-col [&>[data-island]]:flex [&>[data-island]]:min-h-0 [&>[data-island]]:min-w-0 [&>[data-island]]:flex-1 [&>[data-island]]:flex-col"
+  >
     {@render children()}
   </div>
 </div>

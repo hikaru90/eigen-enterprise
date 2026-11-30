@@ -44,7 +44,7 @@ export const manifestSchema = z.object({
   /** Sources that did not exist at backup time (e.g. the agent never ran). */
   absent: z.array(z.enum(SNAPSHOT_FILES)).default([]),
   /**
-   * sealed: the blob is sealed at rest by the os (modules/drive/storage.ts):
+   * sealed: the blob is sealed at rest by the os (src/lib/server/drive-files/storage.ts):
    * stored as-is under blobs/<sha256>.sealed, its bytes are not the plaintext
    * the name hashes (the os's AEAD tag guards them; TENANT_MASTER_KEY comes
    * back with ee state). Absent = plain, as before sealing.
@@ -114,9 +114,9 @@ export async function sqliteBackup(src: string, dest: string): Promise<void> {
   }
 }
 
-/** The first bytes of a blob the os sealed at rest (mirrors SEAL_MAGIC in modules/drive/storage.ts). */
+/** The first bytes of a blob the os sealed at rest (mirrors SEAL_MAGIC in src/lib/server/drive-files/storage.ts). */
 export const DRIVE_SEAL_MAGIC = Buffer.from('EEDRIVE-SEALED\u0000\u0001', 'latin1')
-/** The os's per-store seal marker (modules/drive/storage.ts SEAL_STATE_FILE). */
+/** The os's per-store seal marker (src/lib/server/drive-files/storage.ts SEAL_STATE_FILE). */
 export const DRIVE_SEAL_STATE_FILE = 'seal-state'
 
 async function startsWithSealMagic(path: string): Promise<boolean> {

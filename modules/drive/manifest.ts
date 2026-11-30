@@ -209,7 +209,7 @@ export const DRIVE_TOOL_NAMES = [
 
 /**
  * Drive: the company's files and folders (plan/phase-workspace.md D1). A
- * system module (self-seeded active); the people's surface is /drive, the
+ * system module (seeded active by the module loader, `system`); the people's surface is /drive, the
  * agent's is these tools — every call access-checked like a page request.
  */
 export const driveManifest: ModuleManifest = {
@@ -221,4 +221,19 @@ export const driveManifest: ModuleManifest = {
   toolNamespaces: ['drive', 'artifacts'],
   tools: [...DRIVE_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Wait on the approval mode (registerModuleTools): an agent's writes, document creation, archive,
+  // file management, spreadsheet writes and copies, co-edit batches, and artifact writes/exports.
+  approvalGated: [
+    'drive.write_text',
+    'drive.create_document',
+    'drive.archive',
+    'drive.unarchive',
+    ...DRIVE_WRITE_TOOLS,
+    ...DRIVE_SHEET_WRITE_TOOLS,
+    ...DRIVE_SHEET_COPY_TOOL_NAMES,
+    ...DRIVE_SHEET_LIVE_WRITE_TOOLS,
+    ...ARTIFACT_WRITE_TOOLS,
+  ],
+  // The company's files are core, like Memory: the loader seeds Drive active from this manifest.
+  system: true,
 }
