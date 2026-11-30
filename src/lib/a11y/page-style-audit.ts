@@ -4,7 +4,7 @@ import {
   pairContrast,
   type ContrastPair,
   type ThemeLayer,
-} from '../../../modules/brand/style-format/contrast'
+} from '../brand-theme/contrast'
 
 /**
  * Page-level accessibility style audit (Contribute b73604ff, part 2).

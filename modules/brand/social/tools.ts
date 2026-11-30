@@ -41,7 +41,7 @@ export type BrandSocialToolDeps = {
 }
 
 async function liveMedia(): Promise<SocialMediaService> {
-  const { liveSocial } = await import('$lib/server/brand/social')
+  const { liveSocial } = await import('../server/social')
   return liveSocial().media()
 }
 

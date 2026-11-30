@@ -9,10 +9,10 @@ import {
   type AssistantAttachmentKind,
   type AssistantAttachmentMeta,
 } from '$lib/components/assistant/attachments'
+import { detectSignatureMime } from '$lib/files/signature'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
 import type { ChatAttachment } from '$lib/server/llm/llm-client'
-import { detectGuideMime } from '../../../../modules/brand/extract/guide'
 
 /**
  * Reading a file attached to an assistant message (see $lib/components/assistant/attachments).
@@ -88,7 +88,7 @@ function ooxmlKind(bytes: Uint8Array): 'docx' | 'pptx' | null {
 }
 
 function detect(bytes: Uint8Array): Detected | null {
-  const mime = detectGuideMime(bytes)
+  const mime = detectSignatureMime(bytes)
   if (mime === 'application/pdf') return { kind: 'pdf' }
   const office = ooxmlKind(bytes)
   if (office) return { kind: office }

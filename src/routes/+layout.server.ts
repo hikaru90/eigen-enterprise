@@ -5,12 +5,12 @@ import { normalizeUiLocale } from '$lib/i18n/ui-locale'
 import { cookieMaxAge, cookieName } from '$lib/paraglide/runtime'
 import { hasCompanyIcons, identityTokens } from '$lib/pwa/identity'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
+import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
 import { getDb } from '$lib/server/db'
 import { userPreference } from '$lib/server/db/schema'
 import { listAuthorLayersForUser } from '$lib/server/memory/authorship'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { profileGateRedirect } from '$lib/server/profile/gate'
-import { defaultBrandStore } from '../../modules/brand/store'
 
 export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) => {
   // P-5 profile gate: no shell page before the profile (first name, last name,
@@ -67,7 +67,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
   // the root layout can emit the global :root override. Null = no active set
   // = the app keeps its own style (legit state, never a fallback); every
   // other store failure propagates loud.
-  const [activeVisualSet, company] = await Promise.all([defaultBrandStore().findActiveVisualSet(), companyIdentity()])
+  const [activeVisualSet, company] = await Promise.all([findActiveVisualTokens(), companyIdentity()])
   // The installed app's identity (src/lib/pwa/identity.ts): the head links the
   // company's icons — its logo, else its monogram (null = the product's) — and
   // names the home-screen app.

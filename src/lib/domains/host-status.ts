@@ -1,5 +1,4 @@
-import type { ObservedRecord } from '../../../modules/domains/dns'
-import type { HostView } from '../../../modules/domains/view'
+import type { HostView, ObservedRecord } from '$lib/domains/list'
 import type { Shows, ShowsTarget } from '$lib/server/domains/targets'
 
 /**

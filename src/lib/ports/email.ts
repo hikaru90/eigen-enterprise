@@ -44,3 +44,35 @@ export type PersonalMail = {
     mail: PersonalInvitation,
   ): Promise<{ sent: true } | { sent: false; reason: string }>
 }
+
+/**
+ * `email.mail-domains`: the email platform's mail domains and how this server sends, as Domains
+ * reads them (Settings › Domains and `domains.list`, plan/domains-one-claim.md D2).
+ */
+
+/** A DNS record a mail domain needs (the fields of the platform's `DnsRecord` Domains reads). */
+export type MailRecordInput = {
+  purpose: string
+  type: 'MX' | 'TXT' | 'CNAME'
+  name: string
+  /** Null only for a DKIM key the owner published outside ee. */
+  value: string | null
+  priority: number | null
+}
+
+/** A mail domain as the email platform keeps it. */
+export type MailDomain = {
+  name: string
+  /** Amazon SES verified it: mail can be sent from it. */
+  sendable: boolean
+  /** Receiving is switched on for it. */
+  receiving: boolean
+  records: readonly MailRecordInput[]
+}
+
+export type EmailMailDomains = {
+  /** Every mail domain of the email platform. */
+  list(): Promise<MailDomain[]>
+  /** How this server sends: its own Amazon SES, the managed service, or null (email not set up). */
+  mode(): Promise<'own' | 'managed' | null>
+}
