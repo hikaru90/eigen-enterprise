@@ -7,7 +7,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
-import { officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
