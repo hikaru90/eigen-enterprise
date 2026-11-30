@@ -149,6 +149,11 @@ export const CORE_ROUTES: readonly string[] = [
   '/settings',
   // The generic module page; each plugin's /m/<id> belongs to that plugin.
   '/m',
+  // An official module's embed actions (plan/phase-module-releases.md §11): the embed host checks
+  // the module itself (not loaded or switched off → 404), wherever the embed is placed.
+  '/_embed',
+  // Dev/e2e-only pages that place module embeds on a core page (they 404 outside dev).
+  '/e2e-harness',
   // APIs (src/routes/api)
   '/api/activity',
   '/api/admin',

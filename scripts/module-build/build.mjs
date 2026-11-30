@@ -26,7 +26,7 @@ import {
   officialModuleJson,
   officialModuleMount,
 } from '../../contracts/official-module.ts'
-import { entryName, scanRoutes, underPrefix } from './routes.mjs'
+import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
   CLIENT_SHIMS,
   SERVER_SHIMS,
@@ -57,11 +57,14 @@ export function resolveModuleDir(arg) {
 
 function readRelease(dir) {
   const release = JSON.parse(readFileSync(path.join(dir, 'release.json'), 'utf8'))
-  const keys = Object.keys(release).sort().join(',')
+  const keys = Object.keys(release).filter((k) => k !== 'ports').sort().join(',')
   if (keys !== 'coreApi,id,mounts,version') {
     throw new Error(
-      `${dir}/release.json: expected exactly id, version, coreApi, mounts (got ${keys})`,
+      `${dir}/release.json: expected id, version, coreApi, mounts and optionally ports (got ${Object.keys(release).sort().join(',')})`,
     )
+  }
+  if (release.ports !== undefined && (!Array.isArray(release.ports) || release.ports.some((p) => typeof p !== 'string'))) {
+    throw new Error(`${dir}/release.json: ports must be an array of port names (<id>.<name>)`)
   }
   release.mounts = release.mounts.map((m) => officialModuleMount.parse(m))
   return release
@@ -90,8 +93,28 @@ function gitHead() {
   return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
 }
 
+/** A client entry (`IslandClientEntry`) for one island root: a page's or an embed's. */
+const clientEntrySource = (rootFile) =>
+  [
+    `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
+    `import Root from ${js(rootFile)}`,
+    `import { island, islandHost, claimIsland, releaseIsland } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
+    `/** IslandClientEntry (contracts/official-module.ts). */`,
+    `export function hydrate(target, props, host) {`,
+    `  claimIsland(host)`,
+    `  island.coreData = islandHost().coreData()`,
+    `  island.props = props`,
+    `  const app = svelteHydrate(Root, { target, props: { get island() { return island.props } } })`,
+    `  return {`,
+    `    update(next) { island.coreData = islandHost().coreData(); island.props = next },`,
+    `    destroy() { unmount(app); releaseIsland() },`,
+    `  }`,
+    `}`,
+    '',
+  ].join('\n')
+
 /** Generated sources: island roots, client entries, the server entry. */
-function generate(dir, routes, gen) {
+function generate(dir, routes, embeds, gen) {
   const officialPath = path.join(dir, 'official.ts')
   if (!existsSync(officialPath)) throw new Error(`${dir}/official.ts is missing`)
   const server = [
@@ -105,6 +128,7 @@ function generate(dir, routes, gen) {
     `const actionsOf = (mod, file) => { const a = mod.actions; if (a === undefined) return undefined; if (!a || typeof a !== 'object' || Object.values(a).some((f) => typeof f !== 'function')) throw new Error(file + ': actions must be an object of functions'); return a }`,
     `if (!official || typeof official.tools !== 'function' || !official.manifest) throw new Error(${js(`${officialPath}: default export must be { manifest, tools(ctx), start?, stop? }`)})`,
     `if ('routes' in official) throw new Error(${js(`${officialPath}: routes come from routes/, not official.ts`)})`,
+    `if ('embeds' in official) throw new Error(${js(`${officialPath}: embeds come from embeds/, not official.ts`)})`,
   ]
   const clientEntries = {}
   const routeExprs = []
@@ -142,25 +166,7 @@ function generate(dir, routes, gen) {
       const name = entryName(route.pattern)
       if (clientEntries[name]) throw new Error(`two pages share the client entry name "${name}"`)
       const entryFile = path.join(gen, `entry-${i}.svelte.js`)
-      writeFileSync(
-        entryFile,
-        [
-          `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
-          `import Root from ${js(rootFile)}`,
-          `import { island, islandHost } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
-          `/** IslandClientEntry (contracts/official-module.ts). */`,
-          `export function hydrate(target, props) {`,
-          `  island.coreData = islandHost().coreData()`,
-          `  island.props = props`,
-          `  const app = svelteHydrate(Root, { target, props: { get island() { return island.props } } })`,
-          `  return {`,
-          `    update(next) { island.coreData = islandHost().coreData(); island.props = next },`,
-          `    destroy() { unmount(app) },`,
-          `  }`,
-          `}`,
-          '',
-        ].join('\n'),
-      )
+      writeFileSync(entryFile, clientEntrySource(rootFile))
       clientEntries[name] = entryFile
       const page = route.page.server ? imp(route.page.server, true) : null
       const root = imp(rootFile, false)
@@ -176,7 +182,48 @@ function generate(dir, routes, gen) {
       parts.push(`endpoint: endpointOf(${imp(route.endpoint, true)}, ${js(route.endpoint)})`)
     routeExprs.push(`  { ${parts.join(', ')} },`)
   })
-  server.push('const routes = [', ...routeExprs, ']', 'export default { ...official, routes }', '')
+  // §11: embeds/<name>/{+embed.svelte, +embed.server.ts}: an island root of its own.
+  const embedExprs = []
+  for (const e of embeds) {
+    const rootFile = path.join(gen, `embed-root-${e.name}.svelte`)
+    writeFileSync(
+      rootFile,
+      [
+        '<script>',
+        `  import Embed from ${js(e.svelte)}`,
+        '  let { island } = $props()',
+        '</script>',
+        '',
+        '<Embed data={island.data} form={island.form} />',
+        '',
+      ].join('\n'),
+    )
+    const name = `embed-${e.name}`
+    if (clientEntries[name]) throw new Error(`two islands share the client entry name "${name}"`)
+    const entryFile = path.join(gen, `embed-entry-${e.name}.svelte.js`)
+    writeFileSync(entryFile, clientEntrySource(rootFile))
+    clientEntries[name] = entryFile
+    const mod = e.server ? imp(e.server, true) : null
+    const root = imp(rootFile, false)
+    const parts = [
+      `name: ${js(e.name)}`,
+      mod ? `load: loadOf(${mod}, ${js(e.server)}) ?? undefined` : null,
+      mod ? `actions: actionsOf(${mod}, ${js(e.server)})` : null,
+      `render: renderWith(${root})`,
+      `client: ${js(`${name}.js`)}`,
+    ].filter(Boolean)
+    embedExprs.push(`  { ${parts.join(', ')} },`)
+  }
+  server.push(
+    'const routes = [',
+    ...routeExprs,
+    ']',
+    'const embeds = [',
+    ...embedExprs,
+    ']',
+    'export default { ...official, routes, embeds }',
+    '',
+  )
   const serverEntry = path.join(gen, 'server-entry.js')
   writeFileSync(serverEntry, server.join('\n'))
   return { serverEntry, clientEntries }
@@ -298,6 +345,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
     throw new Error(`${dir}/release.json: version "${release.version}" is not semver`)
   const migrations = readMigrations(dir)
   const routes = scanRoutes(path.join(dir, 'routes'))
+  const embeds = scanEmbeds(path.join(dir, 'embeds'))
   for (const r of routes) {
     for (const [kind, has] of [
       ['page', r.page],
@@ -323,7 +371,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   rmSync(gen, { recursive: true, force: true })
   mkdirSync(gen, { recursive: true })
   try {
-    const { serverEntry, clientEntries } = generate(dir, routes, gen)
+    const { serverEntry, clientEntries } = generate(dir, routes, embeds, gen)
 
     await viteBuild({
       ...baseConfig([serverImports(lock), libResolver(), svelte(svelteOptions())]),
@@ -381,6 +429,8 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       mounts: release.mounts,
       css,
       migrations,
+      ...(embeds.length ? { embeds: embeds.map((e) => e.name) } : {}),
+      ...(release.ports?.length ? { ports: release.ports } : {}),
     })
     writeFileSync(path.join(out, 'module.json'), `${JSON.stringify(moduleJson, null, 2)}\n`)
   } finally {

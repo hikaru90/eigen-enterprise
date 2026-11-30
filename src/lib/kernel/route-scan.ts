@@ -229,11 +229,13 @@ export function entryPointsOf(file: string, read: SourceReader): string[] {
     if (methods.some((m) => declaringFile(file, m, read, 0) === MODULE_HOST_ENDPOINT)) return []
     return methods.sort()
   }
-  if (base.startsWith('+page.server.')) {
+  // An official module's embed (plan/phase-module-releases.md §11): its actions, like a page's.
+  if (base.startsWith('+page.server.') || base.startsWith('+embed.server.')) {
     if (!names.has('actions')) return []
     const binding = exportedBindingOf(file, 'actions', read, 0)
-    // A forwarder to an official module's pages: the module's actions are scanned from its routes.
-    if (binding.file === MODULE_HOST_PAGE) return []
+    // A forwarder to an official module's pages or embeds: the module's actions are scanned from
+    // its routes/ and embeds/ instead.
+    if (binding.file === MODULE_HOST_PAGE || binding.file === MODULE_HOST_EMBED) return []
     return actionKeys(binding, read)
       .map((a) => `?/${a}`)
       .sort()
@@ -250,6 +252,8 @@ function routeIdOf(file: string): string {
 /** The official-module page and endpoint hosts that core forwarders re-export (plan/phase-module-releases.md §9). */
 const MODULE_HOST_PAGE = 'lib/module-host/page.ts'
 const MODULE_HOST_ENDPOINT = 'lib/module-host/endpoint.ts'
+/** The embed action dispatch the core's `/_embed/[id]/[name]` route re-exports (§11). */
+const MODULE_HOST_EMBED = 'lib/module-host/embed.ts'
 
 const ROUTE_HANDLER_FILES = new Set(['+page.server.js', '+page.server.ts', '+server.js', '+server.ts'])
 
@@ -287,6 +291,20 @@ export function scanRoutes(srcRoot: string): string[] {
       const urlPath = path.posix.dirname(file).slice(routesRel.length) || '/'
       const routeId = path.posix.basename(file).startsWith('+page.server.') ? `/(nucleus)${urlPath}` : urlPath
       for (const entry of entryPointsOf(file, read)) keys.push(`${routeId} ${entry}`)
+    }
+  }
+  // Their embeds (§11): modules/<id>/embeds/<name>/+embed.server.ts, keyed as the core route the
+  // embed's forms post to, `/(nucleus)/_embed/<id>/<name> ?/<action>`.
+  for (const id of readdirSync(modulesDir, { withFileTypes: true })) {
+    if (!id.isDirectory()) continue
+    const embedsRel = `../modules/${id.name}/embeds`
+    if (!existsSync(path.join(srcRoot, embedsRel))) continue
+    for (const name of readdirSync(path.join(srcRoot, embedsRel), { withFileTypes: true })) {
+      if (!name.isDirectory()) continue
+      const file = `${embedsRel}/${name.name}/+embed.server.ts`
+      if (!existsSync(path.join(srcRoot, file))) continue
+      for (const entry of entryPointsOf(file, read))
+        keys.push(`/(nucleus)/_embed/${id.name}/${name.name} ${entry}`)
     }
   }
   return [...new Set(keys)].sort()

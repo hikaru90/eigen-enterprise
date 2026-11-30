@@ -43,6 +43,8 @@ const HEX40 = /^[0-9a-f]{40}$/
 const HEX64 = /^[0-9a-f]{64}$/
 /** A URL prefix a module owns: `/m/email/people`, `/api/contacts`. Lowercase segments, no params. */
 const PREFIX = /^(\/[a-z0-9][a-z0-9-]*)+$/
+/** An embed's or a port's own name (after `<module id>.`): `card`, `source-writer`. */
+const LOCAL_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 export const officialModuleId = z.string().min(2).max(24).regex(MODULE_ID)
 export const officialModuleVersion = z.string().regex(SEMVER)
@@ -72,8 +74,29 @@ export const officialModuleJson = z
     css: z.array(z.string().min(1)).max(16),
     /** Migration tags (file names without `.sql`), in order; the same list as migrations/meta/_journal.json. */
     migrations: z.array(z.string().regex(/^\d{4}_[a-z0-9_]+$/)),
+    /**
+     * §11: the module's embeds, by their own name (`card` → global name `<id>.card`), the same
+     * list as the server entry's `embeds`. Absent in bundles built before embeds existed.
+     */
+    embeds: z.array(z.string().regex(LOCAL_NAME)).max(32).optional(),
+    /**
+     * §11: the ports the module provides, by their global name (`<id>.<name>`), the same keys as
+     * `ports(ctx)` returns (from release.json's `ports`). Absent in bundles built before ports existed.
+     */
+    ports: z.array(z.string().min(3)).max(32).optional(),
   })
   .strict()
+  .superRefine((json, ctx) => {
+    for (const port of json.ports ?? []) {
+      const [owner, ...rest] = port.split('.')
+      if (owner !== json.id || rest.length !== 1 || !LOCAL_NAME.test(rest[0]))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ports'],
+          message: `port "${port}" must be named ${json.id}.<name> (lowercase, dashes)`,
+        })
+    }
+  })
 export type OfficialModuleJson = z.infer<typeof officialModuleJson>
 
 // ─── The server entry (default export of server.mjs) ────────────────────────────────────────
@@ -109,14 +132,58 @@ export type ModuleRoute = {
   endpoint?: Partial<Record<(typeof MODULE_HTTP_METHODS)[number], ModuleEndpoint>>
 }
 
+/**
+ * §11: an embed, one module's island placed inside another page (core or module). Source:
+ * `embeds/<name>/+embed.server.ts` (`load`, `actions`) + `+embed.svelte`; global name `<id>.<name>`.
+ * A host page loads it with `loadEmbed(event, '<id>.<name>')` (the embed's `load` gets the HOST
+ * page's event: its URL and params) and renders `<ModuleEmbed embed={…} />`. Its form actions post
+ * to `/_embed/<id>/<name>?/<action>` (`EMBED_ACTION_PREFIX`), dispatched like a page's.
+ */
+export type ModuleEmbedEntry = {
+  /** The embed's own name (module.json `embeds`), without `<id>.`. */
+  name: string
+  load?: ModuleLoad
+  actions?: Record<string, ModuleAction>
+  /** Server render of the embed's island root (`+embed.svelte` with `data`, `form`). */
+  render: (props: IslandProps) => { html: string; head: string }
+  /** The embed's client entry, a path under client/ (an `IslandClientEntry`). */
+  client: string
+}
+/** The core route embed form actions post to: `/_embed/<id>/<name>?/<action>`. */
+export const EMBED_ACTION_PREFIX = '/_embed'
+export const embedActionPath = (id: string, name: string): string =>
+  `${EMBED_ACTION_PREFIX}/${id}/${name}`
+
+/**
+ * What `tools(ctx)`, `ports(ctx)` and `start(ctx)` receive: one context per loaded module (the
+ * loader and the from-source registration build the same one). Typed loosely here; core-side it is
+ * `OfficialModuleContext` (src/lib/module-host/context.ts):
+ *  - `registry`, `modules`, `activations`, `approvals`: the kernel's (as core module wiring sees them);
+ *  - `eventSink`: the kernel's event sink (the "events" of plan §11);
+ *  - `ports.get(name)`: a port another module provides (`<provider-id>.<name>`, its type in
+ *    `src/lib/ports/<provider-id>.ts`), resolved AT CALL TIME (never cache it across calls), so a
+ *    provider's version swap is picked up; rejects with `port_unavailable` when no loaded module
+ *    provides it or its provider is switched off.
+ */
+export type OfficialModuleContext = Record<string, unknown> & {
+  ports: { get: <T = unknown>(name: string) => Promise<T> }
+}
+
 export type OfficialModuleDefinition = {
   /** The kernel `ModuleManifest` (validated by `manifestSchema`). Its id equals module.json's id. */
   manifest: unknown
-  /** The module's registry tools (`ToolDescriptor[]`), built with the kernel's tool context. */
+  /** The module's registry tools (`ToolDescriptor[]`), built with the module context. */
   tools: (ctx: unknown) => unknown[] | Promise<unknown[]>
   routes: ModuleRoute[]
-  /** Background work (ticks, subscriptions). Called after the tools are registered. */
-  start?: () => void | Promise<void>
+  /**
+   * §11: the ports this module provides, `{ '<id>.<name>': impl }`; the keys are exactly module.json's
+   * `ports`. Called on every load of the version; a swap replaces the old version's ports in one step.
+   */
+  ports?: (ctx: unknown) => Record<string, unknown> | Promise<Record<string, unknown>>
+  /** §11: the module's embeds (exactly module.json's `embeds`, by name). */
+  embeds?: ModuleEmbedEntry[]
+  /** Background work (ticks, subscriptions). Called after the tools are registered, with the module context. */
+  start?: (ctx: unknown) => void | Promise<void>
   /** Undo `start` before a swap or rollback: clear timers, close subscriptions. */
   stop?: () => void | Promise<void>
 }
@@ -148,7 +215,12 @@ export type IslandProps = {
  * (on the first load and after a client navigation to another page of the module alike).
  */
 export type IslandClientEntry = {
-  hydrate: (target: HTMLElement, props: IslandProps) => IslandInstance
+  /**
+   * `host` (§11, optional): the host API this island talks to. An embed gets its own (its forms post
+   * to `/_embed/…`, its invalidation refreshes the host page and then the embed); without it the
+   * island uses `window[ISLAND_HOST_GLOBAL]` (a module page, and every bundle built before §11).
+   */
+  hydrate: (target: HTMLElement, props: IslandProps, host?: IslandHostApi) => IslandInstance
 }
 export type IslandInstance = { update: (props: IslandProps) => void; destroy: () => void }
 

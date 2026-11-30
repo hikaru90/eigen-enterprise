@@ -105,7 +105,10 @@ describe('module build: the hello fixture', () => {
     })
     const ping = mod.routes.find((r) => r.pattern === '/api/m/hello/ping')!
     expect(await (await ping.endpoint!.GET!({ params: {} })).json()).toEqual({ pong: true })
-    const [tool] = (await mod.tools({})) as {
+    // The tool reaches hello.greeter through ctx.ports (§11): here, hello's own ports(ctx).
+    const provided = (await mod.ports!({})) as Record<string, unknown>
+    const ctx = { ports: { get: async (name: string) => provided[name] } }
+    const [tool] = (await mod.tools(ctx)) as {
       name: string
       handler: (ctx: unknown, input: unknown) => Promise<unknown>
     }[]
@@ -146,6 +149,43 @@ describe('module build: the hello fixture', () => {
     const css = readFileSync(path.join(OUT, 'client/hello.css'), 'utf8')
     expect(css).toContain('.flex')
     expect(css).toContain('.bg-primary')
+  })
+
+  it('§11: lists the port and the embed in module.json; the embed loads, acts and renders', async () => {
+    const meta = officialModuleJson.parse(
+      JSON.parse(readFileSync(path.join(OUT, 'module.json'), 'utf8')),
+    )
+    expect(meta.ports).toEqual(['hello.greeter'])
+    expect(meta.embeds).toEqual(['card'])
+    expect(Object.keys((await mod.ports!({})) as object)).toEqual(['hello.greeter'])
+    const [card] = mod.embeds!
+    expect(card.name).toBe('card')
+    expect(card.client).toBe('embed-card.js')
+    expect(
+      readFileSync(path.join(OUT, 'client', card.client), 'utf8'),
+    ).toMatch(/export\s*\{[^}]*\bhydrate\b/)
+    const before = (await card.load!({ params: {}, url: new URL('https://x/host') })) as {
+      greeted: number
+      hostPath: string
+    }
+    expect(before.hostPath).toBe('/host')
+    const post = new Request('http://x/_embed/hello/card?/greet', {
+      method: 'POST',
+      body: new URLSearchParams({ name: 'Ada' }),
+    })
+    expect(await card.actions!.greet({ params: {}, request: post })).toEqual({
+      greeting: 'Hello, Ada!',
+    })
+    expect(
+      ((await card.load!({ params: {}, url: new URL('https://x/host') })) as { greeted: number })
+        .greeted,
+    ).toBe(before.greeted + 1)
+    const { html } = card.render(
+      props({ data: { greeted: 3, hostPath: '/host' }, layoutData: [], form: { greeting: 'Hi!' } }),
+    )
+    expect(html).toContain('Hello card')
+    expect(html).toContain('Greeted 3')
+    expect(html).toContain('Hi!')
   })
 
   it('refuses to load without the host surface', async () => {

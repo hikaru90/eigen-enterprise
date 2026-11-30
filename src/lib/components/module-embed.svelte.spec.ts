@@ -1,0 +1,148 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import type { EmbedPayload } from '$lib/module-host/embed'
+import {
+  ISLAND_HOST_GLOBAL,
+  type IslandHostApi,
+  type IslandProps,
+} from '../../../contracts/official-module'
+import ModuleEmbed from './module-embed.svelte'
+
+vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
+
+const nav = vi.hoisted(() => ({ onInvalidate: async () => {} }))
+vi.mock('$app/navigation', () => ({
+  goto: vi.fn(async () => {}),
+  invalidateAll: vi.fn(() => nav.onInvalidate()),
+  afterNavigate: vi.fn(),
+}))
+vi.mock('$app/forms', () => ({
+  deserialize: (text: string) => JSON.parse(text),
+  applyAction: async () => {},
+}))
+
+const entries = vi.hoisted(
+  () =>
+    new Map<
+      string,
+      { hydrate: (target: HTMLElement, props: unknown, host?: unknown) => unknown }
+    >(),
+)
+vi.mock('$lib/module-host/island-host-api', async (importOriginal) => {
+  const real = await importOriginal<typeof import('$lib/module-host/island-host-api')>()
+  return {
+    ...real,
+    importIslandEntry: async (url: string) => {
+      const entry = entries.get(url)
+      if (!entry) throw new Error(`no test entry ${url}`)
+      return entry
+    },
+  }
+})
+
+function fakeEntry(url: string) {
+  const update = vi.fn()
+  const destroy = vi.fn()
+  let host: IslandHostApi | undefined
+  const hydrate = vi.fn((target: HTMLElement, _props: IslandProps, h?: IslandHostApi) => {
+    host = h
+    return { update, destroy }
+  })
+  entries.set(url, { hydrate })
+  return { hydrate, update, destroy, host: () => host! }
+}
+
+const card = (n: number, html = `<p>card ${n}</p>`): EmbedPayload => ({
+  id: 'hello',
+  version: '1.0.0',
+  embed: 'hello.card',
+  client: '/card.js',
+  css: ['/_modules/hello/1.0.0/client/hello.css'],
+  html,
+  head: '',
+  props: {
+    data: { n },
+    layoutData: [],
+    form: null,
+    url: 'https://os.test/host',
+    params: {},
+    status: 200,
+  },
+})
+
+afterEach(() => {
+  entries.clear()
+  nav.onInvalidate = async () => {}
+  vi.unstubAllGlobals()
+})
+
+describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
+  it('renders nothing for a null embed (module not loaded or switched off)', () => {
+    const { container } = render(ModuleEmbed, { embed: null })
+    expect(container.querySelector('[data-embed]')).toBeNull()
+  })
+
+  it('prints the server html and hydrates with the props and its own host API (never the window one)', async () => {
+    const a = fakeEntry('/card.js')
+    const { container } = render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    const target = container.querySelector('[data-embed="hello.card"]') as HTMLElement
+    expect(target.innerHTML).toContain('card 1')
+    expect(a.hydrate.mock.calls[0][0]).toBe(target)
+    expect(a.hydrate.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ data: { n: 1 }, form: null }),
+    )
+    expect(a.host()).toBeTruthy()
+    expect((window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL]).toBeUndefined()
+    expect(
+      document.head.querySelector('link[href="/_modules/hello/1.0.0/client/hello.css"]'),
+    ).not.toBeNull()
+  })
+
+  it("invalidateAll refreshes the HOST page first, then updates the embed from the host's new payload", async () => {
+    const a = fakeEntry('/card.js')
+    const view = render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    // The host's load runs again and hands the component the new payload through its prop.
+    nav.onInvalidate = async () => {
+      await view.rerender({ embed: card(2) })
+    }
+    await a.host().invalidateAll()
+    expect(a.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 2 }, form: null }))
+    expect(a.hydrate).toHaveBeenCalledTimes(1)
+  })
+
+  it('a form post goes to /_embed/<id>/<name>?/<action>; the host refreshes and the embed gets the new data and the result', async () => {
+    const a = fakeEntry('/card.js')
+    const view = render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: unknown) =>
+        new Response(JSON.stringify({ type: 'success', status: 200, data: { greeting: 'Hi' } })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    nav.onInvalidate = async () => {
+      await view.rerender({ embed: card(5) })
+    }
+    const form = document.createElement('form')
+    form.setAttribute('action', '?/greet')
+    form.method = 'POST'
+    document.body.append(form)
+    await a.host().submit(form, null)
+    form.remove()
+    expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe('/_embed/hello/card')
+    expect(new URL(fetchMock.mock.calls[0][0]).search).toBe('?/greet')
+    expect(a.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { n: 5 }, form: { greeting: 'Hi' } }),
+    )
+  })
+
+  it('destroys the island when the host page drops the embed (module switched off)', async () => {
+    const a = fakeEntry('/card.js')
+    const view = render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    await view.rerender({ embed: null })
+    expect(a.destroy).toHaveBeenCalledTimes(1)
+    expect(view.container.querySelector('[data-embed]')).toBeNull()
+  })
+})

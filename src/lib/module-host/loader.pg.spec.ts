@@ -26,6 +26,7 @@ import { packBundle } from '../../../scripts/module-release-pack.mjs'
 import { createOfficialModuleHost } from './boot'
 import { createModuleLoader, type OfficialToolContext } from './loader'
 import { clearLoadedModules, getLoadedModule } from './mount-table'
+import { clearPorts, getPort, providedPorts } from './ports'
 import { HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -91,6 +92,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
   beforeEach(async () => {
     await reset()
     clearLoadedModules()
+    clearPorts()
     ;(globalThis as unknown as { __relfix: Probe }).__relfix = { events: [], failStart: null }
   })
   afterAll(async () => {
@@ -148,6 +150,42 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
       'stop 0.2.0',
       'start 0.1.0',
     ])
+  })
+
+  it('ports (§11): provided on load, a swap serves the new impl at call time, a failed swap restores the old one; start gets the ctx', async () => {
+    const root = distRoot()
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    type V = { version: () => string }
+    const now = async () => (await getPort<V>('relfix.version', k.activations)).version()
+
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    expect(await now()).toBe('0.1.0')
+    expect((probe() as Probe & { startCtx?: string }).startCtx).toBe('function')
+    await loader.loadVersion(join(root, 'relfix', '0.2.0'))
+    expect(await now()).toBe('0.2.0')
+
+    probe().failStart = '0.1.0'
+    await expect(loader.loadVersion(join(root, 'relfix', '0.1.0'))).rejects.toThrow(
+      /version 0\.2\.0 runs again/,
+    )
+    expect(await now()).toBe('0.2.0')
+    expect(providedPorts('relfix')).toEqual(['relfix.version'])
+  })
+
+  it('refuses a bundle whose ports(ctx) differ from module.json, leaving the running version alone', async () => {
+    const root = distRoot((v, json) => {
+      if (v === '0.2.0') json.ports = []
+    })
+    const k = kernel()
+    await k.activations.set('relfix', true)
+    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    await loader.loadVersion(join(root, 'relfix', '0.1.0'))
+    await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(
+      /ports\(ctx\) provides \[relfix\.version\], module\.json lists \[\]/,
+    )
+    expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
   })
 
   it('a failed swap (the new start throws) puts the old version back: tools, manifest, mount and start', async () => {
