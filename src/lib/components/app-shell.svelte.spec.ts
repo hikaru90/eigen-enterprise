@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { SelfPresence } from '$lib/messages/self-presence.svelte'
+import type { EmbedPayload } from '$lib/module-host/embed'
 import { CompanyPresence } from '$lib/presence/company-presence.svelte'
 import type { WhereReport } from '$lib/presence/where'
 import { buildShellNav } from '$lib/shell/nav'
@@ -29,6 +30,25 @@ const nav = buildShellNav(
 
 const children = createRawSnippet(() => ({ render: () => '<p>Page body</p>' }))
 
+// The top bar's "Make a wish" button is the Make a wish module's embed (contribute.wish-button):
+// its server render here, its island a no-op (the button itself: modules/contribute/components).
+vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
+vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/module-host/island-host-api')>()),
+  importIslandEntry: async () => ({ hydrate: () => ({ update: () => {}, destroy: () => {} }) }),
+}))
+const wish: EmbedPayload = {
+  id: 'contribute',
+  version: '1.0.0',
+  embed: 'contribute.wish-button',
+  client: '/_modules/contribute/1.0.0/client/wish-button.js',
+  css: [],
+  html: '<button type="button" data-testid="contribute-trigger" aria-label="Make a wish: propose an improvement">Make a wish</button>',
+  head: '',
+  props: { data: {}, layoutData: [], form: null, url: 'http://x/m/website', params: {}, status: 200 },
+}
+const WISH = '[data-embed="contribute.wish-button"]'
+
 function renderShell(
   pathname = '/m/website',
   user: { name: string; email: string; image?: string | null } = {
@@ -40,7 +60,7 @@ function renderShell(
   assistant = true,
 ) {
   return render(AppShell, {
-    shell: { companyName: 'Kindred Digital Labs', companyLogo, capabilities, nav, assistant },
+    shell: { companyName: 'Kindred Digital Labs', companyLogo, capabilities, nav, assistant, wish },
     pathname,
     user,
     presence,
@@ -114,21 +134,30 @@ describe('app-shell.svelte', () => {
         urls.filter((u) => u.startsWith('/api/assistant') || u.startsWith('/api/chat')),
       ).toEqual([])
       // The Make a wish button still sits at the top right.
-      expect(topbar.element().lastElementChild?.matches('[data-testid="contribute-trigger"]')).toBe(
-        true,
-      )
+      expect(topbar.element().lastElementChild?.matches(WISH)).toBe(true)
     })
   })
 
-  it('has the Make a wish button at the top right of the top bar, opening the wish composer', async () => {
+  it('places the Make a wish button (the contribute.wish-button embed) at the top right of the top bar', async () => {
     renderShell()
     const topbar = page.getByTestId('shell-topbar')
     const trigger = topbar.getByTestId('contribute-trigger')
     await expect.element(trigger).toHaveAccessibleName('Make a wish: propose an improvement')
     const bar = topbar.element()
-    expect(bar.lastElementChild?.matches('[data-testid="contribute-trigger"]')).toBe(true)
-    await trigger.click()
-    await expect.element(page.getByTestId('contribute-input')).toBeInTheDocument()
+    expect(bar.lastElementChild?.matches(WISH)).toBe(true)
+    expect(bar.lastElementChild?.contains(trigger.element())).toBe(true)
+  })
+
+  it('has no Make a wish button while the Make a wish module is not loaded', async () => {
+    render(AppShell, {
+      shell: { companyName: 'K', companyLogo: null, capabilities, nav, assistant: true, wish: null },
+      pathname: '/m/website',
+      user: { name: 'Alex', email: 'alex@k.test' },
+      presence: null,
+      children,
+    })
+    await expect.element(page.getByTestId('shell-topbar')).toBeInTheDocument()
+    await expect.element(page.getByTestId('contribute-trigger')).not.toBeInTheDocument()
   })
 
   it('marks the current page', async () => {

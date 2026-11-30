@@ -15,6 +15,25 @@
       "remember",
       "selectedDevice"
     ],
+    "$lib/contribute/contract": [
+      "HUB_CONTRIBUTION_KEYS",
+      "HUB_HEADERS",
+      "HUB_MAX_SKEW_MS",
+      "HUB_PATHS",
+      "hubContributionV1",
+      "hubRegisterV1",
+      "signHubRequest",
+      "verifyHubRequest"
+    ],
+    "$lib/contribute/hub-board": ["groupHubProposals"],
+    "$lib/contribute/types": [
+      "CONTRIBUTION_AREAS",
+      "CONTRIBUTION_KINDS",
+      "CONTRIBUTION_MAX_LENGTH",
+      "CONTRIBUTION_NOTE_MAX_LENGTH",
+      "CONTRIBUTION_STATUSES",
+      "OPEN_STATUSES"
+    ],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
     "$lib/gestures/swipe-action": ["swipe"],
     "$lib/i18n/ui-locale": ["UI_LOCALE_OPTIONS", "normalizeUiLocale"],
@@ -1785,6 +1804,20 @@
       "sweepTarballs",
       "tokenRequest"
     ],
+    "$lib/server/gitstore/keys": [
+      "CompanyKeyError",
+      "KeyRing",
+      "RECIPIENTS_PATH",
+      "SealedRootKeyStore",
+      "ageDecrypt",
+      "ageEncrypt",
+      "assertScope",
+      "deriveBackupKey",
+      "generateRootKey",
+      "recoveryCodeFromIdentity",
+      "resolveCompanyKeysDir",
+      "rootKeyFromRecoveryCode"
+    ],
     "$lib/server/job-queue/constants": [
       "CALENDAR_MAIL_PROPOSAL_JOB",
       "COMPANY_EXPORT_JOB",
@@ -1843,6 +1876,7 @@
       "languageName",
       "outputLanguageInstruction"
     ],
+    "$lib/server/llm/provider-ready": ["isCompanyProviderReady", "isUserProviderReady"],
     "$lib/server/llm/user-language": ["userOutputLanguage"],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members": [
@@ -1888,6 +1922,12 @@
     "$lib/server/observability/redact-for-log": ["redactForLog"],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
     "$lib/server/org/person-run": ["NotAMemberError", "isWaitingForApproval", "personRun"],
+    "$lib/server/overview/sources": [
+      "companyIdentity",
+      "foundingCompanyName",
+      "humanContext",
+      "overviewResultSources"
+    ],
     "$lib/server/plugins/background": ["pluginOn"],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],

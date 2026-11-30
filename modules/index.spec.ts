@@ -324,7 +324,6 @@ describe('moduleManifests', () => {
       'coworkers',
       'messages',
       'drive',
-      'contribute',
       'calls',
       'contribute-hub',
       'trace-hub',
@@ -333,7 +332,7 @@ describe('moduleManifests', () => {
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces'])
+    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'contribute', 'demo', 'module-hub', 'recap', 'repos', 'traces'])
   })
 })
 
@@ -351,7 +350,6 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'coworkers',
       'messages',
       'drive',
-      'contribute',
       'calls',
       'contribute-hub',
       'trace-hub',
@@ -361,6 +359,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       // Official modules, after the compiled-in ones (the loader adds them at boot).
       'calendar',
       'contacts',
+      'contribute',
       'demo',
       'module-hub',
       'recap',

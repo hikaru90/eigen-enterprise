@@ -195,10 +195,8 @@ export default defineConfig({
       'src/routes/timeline/timeline-tasks-ux.svelte.spec.ts',
       'src/lib/components/memory-sharing.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/projects/team-projects.svelte.spec.ts',
-      'src/lib/components/contribute/contribute-composer.svelte.spec.ts',
-      'src/lib/components/contribute/contribute-board.svelte.spec.ts',
-      'src/lib/components/contribute/contribute-views.svelte.spec.ts',
-      'src/lib/components/contribute/share-settings-card.svelte.spec.ts',
+      // Make a wish (an official module, plan/phase-module-releases.md §10).
+      'modules/contribute/components/*.svelte.spec.ts',
       // Product signals (plan/traces-phone-home.md T4).
       'modules/traces/embeds/*/*.svelte.spec.ts',
       'src/lib/voice/voice-dictation.svelte.spec.ts',

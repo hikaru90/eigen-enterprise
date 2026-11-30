@@ -1,17 +1,16 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import { invalidate } from '$app/navigation'
-  import ContributeViews from '$lib/components/contribute/contribute-views.svelte'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
-  import { CONTRIBUTE_DEPENDENCY } from '$lib/contribute/board'
-  import { contributeClient } from '$lib/contribute/client'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
-  /** /contribute ("Make a wish"): what people wished for, voted on, and picked up by an agent. */
+  /**
+   * /contribute ("Make a wish"): what people wished for, voted on, and picked up by an agent. The
+   * board is the Make a wish module's embed (contribute.board).
+   */
   let { data }: PageProps = $props()
-  const client = contributeClient()
 </script>
 
 <svelte:head>
@@ -28,13 +27,6 @@
     {/snippet}
   </PageHeader>
   <div class="mt-6">
-    <ContributeViews
-      proposals={data.proposals}
-      hub={data.hub}
-      canManage={data.canManage}
-      sharing={data.sharing}
-      {client}
-      onchanged={() => invalidate(CONTRIBUTE_DEPENDENCY)}
-    />
+    <ModuleEmbed embed={data.board} />
   </div>
 </PageFrame>

@@ -10,7 +10,7 @@ import { DEMO_MODULE_ID } from '$lib/server/demo/guest-access'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
-import { CONTRIBUTE_HUB_MODULE_ID } from '../../../../../modules/contribute/hub/manifest'
+import { CONTRIBUTE_HUB_MODULE_ID } from '../../../../../modules/contribute-hub/manifest'
 import { TRACE_HUB_MODULE_ID } from '../../../../../modules/trace-hub/manifest'
 
 /**
