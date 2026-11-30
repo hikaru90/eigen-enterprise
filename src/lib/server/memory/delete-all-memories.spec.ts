@@ -15,9 +15,9 @@ vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
 vi.mock('$lib/server/graph/age', () => ({
   deleteAllUserGraphVertices: deleteAllUserGraphVerticesMock,
 }))
-// Documents are Drive files: their files go to the Drive trash.
-vi.mock('../../../../modules/drive', () => ({
-  driveService: async () => ({ moveToTrash: moveToTrashMock }),
+// Documents are Drive files: their files go to the Drive trash (through port drive.files).
+vi.mock('$lib/server/drive-files/port', () => ({
+  driveFiles: async () => ({ moveToTrash: moveToTrashMock }),
 }))
 
 describe('deleteAllMemoriesForUser', () => {

@@ -4,7 +4,8 @@
     "$lib/calls/live-calls.svelte": "calls.live",
     "$lib/messages/self-presence.svelte": "presence.self",
     "$lib/presence/company-presence.svelte": "presence.company",
-    "$lib/presence/focus.svelte": "presence.focus"
+    "$lib/presence/focus.svelte": "presence.focus",
+    "$lib/app-update/state.svelte": "app.update"
   },
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],

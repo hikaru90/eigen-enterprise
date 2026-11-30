@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
@@ -67,6 +69,9 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
   }
 
   beforeAll(async () => {
+    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
+    bindPortActivations({ get: async () => true })
     // Notes are Drive files (drizzle/0191): the live Drive keeps their bytes here.
     process.env.DRIVE_STORAGE_DIR = await mkdtemp(join(tmpdir(), 'ee-share-drive-'))
     db = await import('$lib/server/db')
@@ -110,6 +115,7 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
   }, 30_000)
 
   afterAll(async () => {
+    clearPorts()
     await operator`delete from "user" where id in (${ana}, ${ben}, ${boss})`
     await operator.end()
     await db.closeAppDbPool()

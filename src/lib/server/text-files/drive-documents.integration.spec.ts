@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 
 /**
  * Memory's documents are Drive files (wish f3fc516e, drizzle/0191), on the
@@ -32,6 +34,9 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   const user = (userId: string) => ({ kind: 'user' as const, userId })
 
   beforeAll(async () => {
+    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
+    bindPortActivations({ get: async () => true })
     dir = await mkdtemp(join(tmpdir(), 'ee-memory-docs-'))
     process.env.DRIVE_STORAGE_DIR = dir
     db = await import('$lib/server/db')
@@ -50,6 +55,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   })
 
   afterAll(async () => {
+    clearPorts()
     await operator`delete from access_grant where resource_type = 'file' and resource_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
     await operator`delete from drive_revision where file_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
     await operator`delete from drive_file where owner_id in (${ana}, ${ben}, ${boss})`
