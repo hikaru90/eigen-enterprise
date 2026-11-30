@@ -13,7 +13,7 @@ import {
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /**

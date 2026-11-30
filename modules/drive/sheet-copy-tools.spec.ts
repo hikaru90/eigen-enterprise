@@ -11,7 +11,7 @@ import { memoryEditLockStore } from './locks'
 import { DRIVE_SHEET_COPY_TOOL_NAMES, DRIVE_TOOL_NAMES } from './manifest'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 

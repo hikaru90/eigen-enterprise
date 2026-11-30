@@ -66,8 +66,7 @@
       : []),
     ...after,
   ])
-  const rootHref = $derived((page.data as { root?: { href: string } }).root?.href ?? null)
-  const current = $derived(driveSection(page.url.pathname, rootHref, data.sources, page.url.search))
+  const current = $derived(driveSection(page.url.pathname, data.rootHref, data.sources, page.url.search))
 </script>
 
 <div class="flex min-h-0 w-full flex-1 flex-col md:flex-row" data-testid="drive-page">
@@ -116,7 +115,10 @@
       <span>Files stay on this company's server.</span>
     </div>
   </aside>
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+  <!-- Drive's pages are module islands (plan/phase-module-releases.md §10): the island's wrapper keeps the column's flex sizing. -->
+  <div
+    class="flex min-h-0 min-w-0 flex-1 flex-col [&>[data-island]]:flex [&>[data-island]]:min-h-0 [&>[data-island]]:min-w-0 [&>[data-island]]:flex-1 [&>[data-island]]:flex-col"
+  >
     {@render children()}
   </div>
 </div>

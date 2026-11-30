@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '../../../../modules/drive/storage'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 
 /**
  * Profile pictures (P-5): the browser crops and resizes to a square 256 px

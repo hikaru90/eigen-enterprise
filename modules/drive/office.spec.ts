@@ -6,7 +6,7 @@ import { OfficeNotSupportedError, type OfficeKind } from '$lib/office/kinds'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, DriveError, type Actor } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /** Text extraction is each format's own work (src/lib/office/<kind>/text.ts); here only the dispatch is under test. */

@@ -7,7 +7,7 @@ import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, type Actor } from './service'
 import { createDriveSourceWriter } from './source-writer'
-import { diskBlobStore, sha256Hex } from './storage'
+import { diskBlobStore, sha256Hex } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /**

@@ -6,7 +6,7 @@ import { tickCoworkerRhythms } from './coworker-rhythms-tick'
 import { tickManagedDomains } from './domains-tick'
 import { drainUserJobQueue } from './drain'
 import { tickPatterns } from './patterns-tick'
-import { tickDriveBlobs } from './drive-blobs-tick'
+import { moduleTick } from './module-ticks'
 import { tickEmailPlatform } from './email-tick'
 import { ensureOvernightJobsEnqueued } from './ensure-overnight'
 import { recoverStaleRunningJobs } from './recover-stale-running'
@@ -45,8 +45,9 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   // GitHub repos syncs on its own 60 s tick (an official module: modules/repos start()/stop()).
   // Reminders before people's events (plan/calendar.md K3), while Calendar is on.
   if (await pluginOn('calendar', 'calendar reminders')) await tickCalendarReminders()
-  // Drive is a system module: its unreferenced-blob sweep runs hourly, plugin or not.
-  await tickDriveBlobs()
+  // Drive is a system module: its unreferenced-blob sweep runs hourly, plugin or not. Drive is an
+  // official module, so it provides the sweep as its module tick from start() (modules/drive/blobs-tick.ts).
+  await moduleTick('drive')?.()
   // Contribute is a system module (always on); sharing has its own owner switch in Settings → Company.
   await tickContributeShare()
   // Product signals (plan/traces-phone-home.md): on by default; the owner's switch in Settings → Company.

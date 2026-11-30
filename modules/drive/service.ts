@@ -1,5 +1,5 @@
 import type { AccessLevel, DriveAccessPort, Grant, GrantSubject } from './access-port'
-import type { BlobStore } from './storage'
+import type { BlobStore } from '$lib/server/drive-files/storage'
 import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
 import {
@@ -237,29 +237,10 @@ export function presentRevisions(revs: DriveRevision[]): ListedRevision[] {
   })
 }
 
-export const DEFAULT_MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+// The upload limit is core-owned (Messages' composer reads it too): src/lib/server/drive-files/limits.ts.
+export { DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+import { formatBytes } from '$lib/server/drive-files/limits'
 
-/** DRIVE_MAX_UPLOAD_BYTES when set (must be a positive integer, else refuse), else 100 MB. */
-export function resolveMaxUploadBytes(env: Record<string, string | undefined>): number {
-  const raw = env.DRIVE_MAX_UPLOAD_BYTES?.trim()
-  if (!raw) return DEFAULT_MAX_UPLOAD_BYTES
-  const n = Number(raw)
-  if (!Number.isSafeInteger(n) || n <= 0)
-    throw new Error(`DRIVE_MAX_UPLOAD_BYTES must be a positive whole number of bytes, got "${raw}"`)
-  return n
-}
-
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let v = n / 1024
-  let i = 0
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024
-    i++
-  }
-  return `${v >= 10 ? Math.round(v) : v.toFixed(1)} ${units[i]}`
-}
 
 function cleanName(raw: string): string {
   const name = raw.trim()
@@ -1219,6 +1200,17 @@ export function createDriveService(deps: DriveDeps) {
       if (!item.trashedAt) throw new DriveError('invalid', 'Move it to the trash first.')
       if (type === 'folder') await purgeFolder(actor, item as DriveFolder)
       else await purgeFile(actor, item as DriveFile)
+    },
+
+    /**
+     * Where a folder's or file's path starts for `actor` (its PathRoot): the Drive area's rail
+     * marks the section from it (the layout stays in the core; it asks through port drive.files).
+     */
+    async pathRoot(actor: Actor, type: ItemType, id: string): Promise<PathRoot> {
+      const item = type === 'folder' ? await requireFolder(actor, id, 'view') : await requireFile(actor, id, 'view')
+      const parentId = type === 'folder' ? item.id : (item as DriveFile).folderId
+      const chain = parentId ? (await chainFrom(parentId)).reverse() : []
+      return (await pathFor(actor, chain, item)).root
     },
 
     async fileInfo(actor: Actor, id: string) {

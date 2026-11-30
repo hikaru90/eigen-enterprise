@@ -126,8 +126,8 @@ export async function deleteAllMemoriesForUser(userId: string): Promise<DeleteAl
   })
 
   if (counts.documentFileIds.length > 0) {
-    const { driveService } = await import('../../../../modules/drive')
-    const drive = await driveService()
+    const { driveFiles } = await import('$lib/server/drive-files/port')
+    const drive = await driveFiles()
     for (const id of counts.documentFileIds) {
       try {
         await drive.moveToTrash({ kind: 'user', userId }, 'file', id)

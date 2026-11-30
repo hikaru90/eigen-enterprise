@@ -1,5 +1,5 @@
 import type { BrowserProbe } from '$lib/server/browser/executable'
-import type { ViewScope } from './view-token'
+import type { ViewScope } from '$lib/server/drive-files/view-token'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { actsAsMember } from '$lib/kernel/principals'
