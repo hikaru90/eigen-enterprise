@@ -1,4 +1,4 @@
-import type { ChatGatewayBoot, RecapBoot } from '../../../modules/index'
+import type { ChatGatewayBoot } from '../../../modules/index'
 import type { OrchestratorBoot, OrchestratorStatus } from '../../../modules/orchestrator/bootstrap'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   bootstrapKernel: vi.fn(),
   bootstrapOrchestrator: vi.fn(),
   bootstrapChatGateway: vi.fn(),
-  bootstrapRecap: vi.fn(),
   registerAdminTools: vi.fn(async () => undefined),
   startCoworkerTurns: vi.fn(async () => ({ stop: () => {} })),
 }))
@@ -21,7 +20,6 @@ vi.mock('../../../modules/index', () => ({
   buildKernel: mocks.buildKernel,
   bootstrapKernel: mocks.bootstrapKernel,
   bootstrapChatGateway: mocks.bootstrapChatGateway,
-  bootstrapRecap: mocks.bootstrapRecap,
   ensureSystemModulesActive: async () => {},
   providePublishPort: () => {},
   startCompanyModules: async () => {},
@@ -90,24 +88,6 @@ function installFakeOrchestrator(): void {
   )
 }
 
-/** Fake recap stage with a scheduler whose ticks are observable. */
-function fakeRecapBoot(ticks: Date[] = []): RecapBoot {
-  return {
-    manifest: { id: 'recap' },
-    runNowTool: { name: 'recap.run_now' },
-    runDaily: async () => {
-      throw new Error('not used in boot spec')
-    },
-    scheduler: {
-      maybeRun: async (now: Date): Promise<boolean> => {
-        ticks.push(now)
-        return true
-      },
-      lastRunDay: () => null,
-    },
-  } as unknown as RecapBoot
-}
-
 beforeEach(() => {
   // boot.ts memoizes per module instance — reset for a fresh memo per test.
   vi.resetModules()
@@ -117,7 +97,6 @@ beforeEach(() => {
   mocks.buildKernel.mockImplementation(fakeKernel)
   mocks.bootstrapKernel.mockImplementation(fakeKernel)
   mocks.bootstrapChatGateway.mockResolvedValue(null)
-  mocks.bootstrapRecap.mockResolvedValue(null)
   installFakeOrchestrator()
 })
 
@@ -189,7 +168,6 @@ describe('bootApp — startup composition root', () => {
     expect(boot.status()).toEqual({
       orchestrator: { chatGateway: 'active', loopRunning: false },
       gatewayBooted: true,
-      recapBooted: false,
     })
   })
 
@@ -223,7 +201,6 @@ describe('bootApp — startup composition root', () => {
     expect(boot.status()).toEqual({
       orchestrator: { chatGateway: 'inactive', loopRunning: false },
       gatewayBooted: false,
-      recapBooted: false,
     })
   })
 
@@ -263,107 +240,91 @@ describe('bootApp — startup composition root', () => {
   })
 })
 
-describe('bootApp — recap stage wiring + scheduler tick', () => {
+/**
+ * The recap left the core build (plan/phase-module-releases.md §10): boot no longer composes a recap
+ * stage (AppBoot.recap, status().recapBooted and options.recap are gone). The module host loads it
+ * and calls its start(ctx) / stop(); the same facts hold through the loaded module.
+ */
+describe('recap: an official module, its tick armed by start() and cleared by stop()', () => {
+  type RecapOfficial = {
+    start: (ctx: unknown) => void
+    stop: () => void
+  }
+  async function recapModule(): Promise<RecapOfficial> {
+    return (await import('../../../modules/recap/official')).default as unknown as RecapOfficial
+  }
+  /** A module context whose recap activation is observable: every scheduler tick asks it first. */
+  function recapCtx(isActive: () => Promise<boolean>) {
+    const asked: string[] = []
+    const ctx = {
+      eventSink: {},
+      activations: {
+        get: async (id: string) => {
+          asked.push(id)
+          return isActive()
+        },
+      },
+      ports: { get: async () => ({}) },
+    }
+    return { ctx, ticks: () => asked.filter((id) => id === 'recap').length }
+  }
+
   beforeEach(() => {
     vi.useFakeTimers()
   })
-  afterEach(() => {
+  afterEach(async () => {
+    ;(await recapModule()).stop()
     vi.useRealTimers()
-    const host = globalThis as { __eeRecapTick?: ReturnType<typeof setInterval> }
-    if (host.__eeRecapTick) {
-      clearInterval(host.__eeRecapTick)
-      host.__eeRecapTick = undefined
-    }
   })
 
-  it('calls bootstrapRecap with the composed kernel + env and exposes its boot', async () => {
+  it('boot composes no recap stage: status reports the orchestrator and the gateway only', async () => {
     const { bootApp } = await import('./boot')
-    const env = { TELEGRAM_BOT_TOKEN: 'token' }
-    const recapBoot = fakeRecapBoot()
-    mocks.bootstrapRecap.mockResolvedValue(recapBoot)
-
-    const boot = await bootApp({ env, recap: { startTick: false } })
-
-    expect(mocks.bootstrapRecap).toHaveBeenCalledTimes(1)
-    const [kernelArg, optionsArg] = mocks.bootstrapRecap.mock.calls[0]
-    expect(kernelArg).toBe(boot.kernel)
-    expect(optionsArg).toEqual({ env })
-    expect(boot.recap).toBe(recapBoot)
-    expect(boot.status().recapBooted).toBe(true)
-  })
-
-  it('inactive recap stage: null boot, no tick, status says not booted', async () => {
-    const { bootApp } = await import('./boot')
-
     const boot = await bootApp({ env: {} })
+    expect(Object.keys(boot.status()).sort()).toEqual(['gatewayBooted', 'orchestrator'])
+    expect('recap' in boot).toBe(false)
+  })
 
-    expect(boot.recap).toBeNull()
-    expect(boot.status().recapBooted).toBe(false)
+  it('start() ticks the scheduler on a 5-minute cadence (inactive recap: each tick only checks the switch)', async () => {
+    const recap = await recapModule()
+    const { ctx, ticks } = recapCtx(async () => false)
+    recap.start(ctx)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(ticks()).toBe(2)
+  })
+
+  it('stop() clears the tick', async () => {
+    const recap = await recapModule()
+    const { ctx, ticks } = recapCtx(async () => false)
+    recap.start(ctx)
+    recap.stop()
     await vi.advanceTimersByTimeAsync(30 * 60_000)
-    expect(mocks.bootstrapRecap).toHaveBeenCalledTimes(1)
+    expect(ticks()).toBe(0)
   })
 
-  it('ticks the scheduler (~5 min cadence) once the recap stage booted', async () => {
-    const { bootApp } = await import('./boot')
-    const ticks: Date[] = []
-    mocks.bootstrapRecap.mockResolvedValue(fakeRecapBoot(ticks))
-
-    await bootApp({ env: {}, recap: { intervalMs: 5 * 60_000 } })
-
+  it('a second start() (a version swap) replaces the previous timer: exactly one tick per cadence', async () => {
+    const recap = await recapModule()
+    const first = recapCtx(async () => false)
+    const second = recapCtx(async () => false)
+    recap.start(first.ctx)
+    recap.start(second.ctx)
     await vi.advanceTimersByTimeAsync(5 * 60_000)
-    await vi.advanceTimersByTimeAsync(5 * 60_000)
-    expect(ticks).toHaveLength(2)
-  })
-
-  it('startTick: false opts out of the interval entirely (tests)', async () => {
-    const { bootApp } = await import('./boot')
-    const ticks: Date[] = []
-    mocks.bootstrapRecap.mockResolvedValue(fakeRecapBoot(ticks))
-
-    await bootApp({ env: {}, recap: { startTick: false } })
-
-    await vi.advanceTimersByTimeAsync(30 * 60_000)
-    expect(ticks).toHaveLength(0)
-  })
-
-  it('HMR guard: a re-composition replaces the previous timer — exactly one tick per cadence', async () => {
-    const firstTicks: Date[] = []
-    const secondTicks: Date[] = []
-    mocks.bootstrapRecap.mockResolvedValueOnce(fakeRecapBoot(firstTicks))
-    mocks.bootstrapRecap.mockResolvedValue(fakeRecapBoot(secondTicks))
-
-    const first = await import('./boot')
-    await first.bootApp({ env: {} })
-    // Simulate an HMR re-evaluation: fresh module registry → fresh memo.
-    vi.resetModules()
-    const second = await import('./boot')
-    await second.bootApp({ env: {} })
-
-    await vi.advanceTimersByTimeAsync(5 * 60_000)
-    expect(firstTicks).toHaveLength(0) // old timer was cleared
-    expect(secondTicks).toHaveLength(1) // only the newest boot ticks
+    expect(first.ticks()).toBe(0)
+    expect(second.ticks()).toBe(1)
   })
 
   it('a throwing scheduler tick does not kill the interval', async () => {
-    const { bootApp } = await import('./boot')
+    const recap = await recapModule()
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     let calls = 0
-    const recapBoot = {
-      scheduler: {
-        maybeRun: async (): Promise<boolean> => {
-          calls += 1
-          if (calls === 1) throw new Error('telegram down')
-          return true
-        },
-        lastRunDay: () => null,
-      },
-    } as unknown as RecapBoot
-    mocks.bootstrapRecap.mockResolvedValue(recapBoot)
-
-    await bootApp({ env: {}, recap: { intervalMs: 60_000 } })
-
-    await vi.advanceTimersByTimeAsync(60_000)
-    await vi.advanceTimersByTimeAsync(60_000)
+    const { ctx } = recapCtx(async () => {
+      calls += 1
+      if (calls === 1) throw new Error('telegram down')
+      return false
+    })
+    recap.start(ctx)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(calls).toBe(2)
     expect(errSpy).toHaveBeenCalled()
     errSpy.mockRestore()

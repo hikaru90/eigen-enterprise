@@ -1563,6 +1563,7 @@
       "mailTemplates"
     ],
     "$lib/server/db/execute-rows": ["rowsFromDbExecute"],
+    "$lib/server/db/gateway.schema": ["kernelGatewayAllowlist", "kernelGatewaySessions"],
     "$lib/server/db/inbox.schema": [
       "inboxAttachments",
       "inboxLabels",
@@ -1570,6 +1571,19 @@
       "inboxMessages",
       "mailboxAddresses",
       "mailboxes"
+    ],
+    "$lib/server/db/kernel.schema": [
+      "companyExport",
+      "kernelApprovalMode",
+      "kernelApprovals",
+      "kernelEvents",
+      "kernelModuleActivations",
+      "kernelModuleEventCursor",
+      "kernelModuleSharing",
+      "kernelModuleVersions",
+      "kernelModules",
+      "kernelOfficialModules",
+      "kernelPrincipals"
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/team.schema": ["accessGrant", "memberGroup", "memberGroupMember"],

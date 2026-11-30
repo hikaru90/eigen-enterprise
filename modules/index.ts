@@ -28,6 +28,8 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
+import { providePort } from '$lib/module-host/ports'
+import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { AppDatabase } from '$lib/server/db/context'
 import { createGitHubTokenClient } from '$lib/server/github/token'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
@@ -89,8 +91,6 @@ import { createRepoTools, type RepoEngine } from './orchestrator/repo/tools'
 import { provideConnectedReposPort } from './orchestrator/repos-context'
 import { createRoadmapTools } from './orchestrator/roadmap/tools'
 import { createWebTools } from './orchestrator/web/tools'
-import { createRecapModule, type RecapBoot } from './recap'
-import { RECAP_MODULE_ID } from './recap/types'
 import { provideReposPorts, reposService } from './repos/live'
 import { REPOS_MODULE_ID, reposManifest } from './repos/manifest'
 import { createReposTools } from './repos/tools'
@@ -98,12 +98,10 @@ import { traceHubManifest } from './traces/hub/manifest'
 import { createTraceHubTools } from './traces/hub/tools'
 import { TRACES_MODULE_ID, tracesManifest } from './traces/manifest'
 import { createTracesTools } from './traces/tools'
-import { createWebsiteFoundingTools } from './website/founding-tools'
-
-export type { RecapBoot } from './recap'
 import { createActivityTools } from './website/activity-tools'
 import { createDomainTools } from './website/apps/domain-tools'
 import { APP_AGENT_GATED_TOOLS, createAppTools } from './website/apps/tools'
+import { createWebsiteFoundingTools } from './website/founding-tools'
 import { createGitHubConnectTools } from './website/github/connect-tools'
 import { createGitHubTools } from './website/github/tools'
 import { createSubstrateTools } from './website/hosting/tools'
@@ -477,6 +475,8 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
     ),
   ])
+  // The chat gateway's ports (the recap, an official module, sends through them): lazy.
+  provideChatGatewayPorts()
 
   return {
     registry,
@@ -568,52 +568,29 @@ async function pooledDb(): Promise<AppDatabase> {
   return createScopedDrizzle(appSql)
 }
 
-// ─── AGENT-C ADDITIVE BLOCK: recap module boot stage (daily owner recap) ─────
-// Follows the bootstrapChatGateway pattern exactly: activation-gated (fail
-// closed, needs nothing while 'recap' is inactive), manifest + tool registered
-// through the kernel's validated registerModuleTools path, deps injected with
-// no new side doors (Telegram client + allowlist store reused from
-// chat-gateway, event sink from the kernel). Scheduling stays in-module
-// (modules/recap/schedule.ts); the caller owns tick cadence:
-//   const boot = await bootstrapRecap(kernel, { env: process.env })
-//   if (boot) setInterval(() => boot.scheduler.maybeRun(new Date()), 5 * 60_000)
-// The scheduler self-guards to one run per UTC day and retries the same day
-// after a failed delivery.
+// ─── chat-gateway.owner-messenger (plan/phase-module-releases.md §11) ─────────
+// The recap (an official module) reaches the owners through this port: the gateway's
+// allowlist and a plain-text Telegram send. Provided with every kernel (the app, the CLI),
+// whether or not the bot is configured: the send resolves the token at delivery time and
+// fails loud there (chatGatewayEnv), it never stops boot. A switched-off chat gateway makes
+// the port unavailable (port_unavailable, from the registry).
 
-export type RecapBootOptions = {
-  /** Process env (or any env record); TELEGRAM_BOT_TOKEN is required once recap is active. */
-  env: Record<string, string | undefined>
-  /** Overrides the pooled app DB handle (tests inject fakes). */
-  db?: AppDatabase
+/** The live owner messenger: lazy, so providing it touches no database and reads no env. */
+export function liveOwnerMessenger(
+  env: Record<string, string | undefined> = process.env,
+): ChatGatewayOwnerMessenger {
+  return {
+    allowlist: async () => new DbAllowlistStore(await pooledDb()).list(),
+    sendText: async (chatId, text) => telegramClientFromEnv(env).sendMessage(chatId, text),
+  }
 }
 
-/**
- * Recap boot stage: while the module is inactive this returns null and needs
- * no TELEGRAM_BOT_TOKEN; once active the token is mandatory (fail loud).
- */
-export async function bootstrapRecap(
-  kernel: WiredKernel,
-  options: RecapBootOptions,
-): Promise<RecapBoot | null> {
-  if (!(await kernel.activations.get(RECAP_MODULE_ID))) return null
-
-  const db = options.db ?? (await pooledDb())
-  const recapBoot = createRecapModule(
-    {
-      db,
-      telegram: telegramClientFromEnv(options.env),
-      allowlist: new DbAllowlistStore(db),
-      eventSink: kernel.eventSink,
-    },
-    { isActive: () => kernel.activations.get(RECAP_MODULE_ID) },
-  )
-
-  kernel.modules.register(recapBoot.manifest)
-  registerModuleTools(kernel.registry, kernel.modules, [recapBoot.runNowTool])
-
-  return recapBoot
+/** Provides the chat gateway's ports (a static core module, so through `providePort`). */
+export function provideChatGatewayPorts(
+  messenger: ChatGatewayOwnerMessenger = liveOwnerMessenger(),
+): void {
+  providePort('chat-gateway.owner-messenger', messenger, CHAT_GATEWAY_MODULE_ID)
 }
-// ─── END AGENT-C ADDITIVE BLOCK ──────────────────────────────────────────────
 
 // ─── Calls ↔ Messages (plan/video-calls.md §2) ───────────────────────────────
 // Who may be in a DM/channel call is Messages' answer. Modules never import

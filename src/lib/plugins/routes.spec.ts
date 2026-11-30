@@ -7,7 +7,6 @@ import { officialManifestsFromSource, officialSourceIds } from '$lib/module-host
 import { buildShellNav, IN_SHELL, NESTED_IN } from '$lib/shell/nav'
 import { chatGatewayManifest } from '../../../modules/chat-gateway/manifest'
 import { moduleManifests } from '../../../modules/index'
-import { recapManifest } from '../../../modules/recap/manifest'
 import { allRoutePrefixes, PLUGIN_ROUTES, routeOwner } from './routes'
 
 /**
@@ -58,10 +57,9 @@ const samplePath = (dir: string[]) =>
 
 const plugins = [
   ...moduleManifests,
-  // Official modules (Contacts …): loaded from their bundles at boot.
+  // Official modules (Contacts, Recap …): loaded from their bundles at boot.
   ...(await officialManifestsFromSource()),
   chatGatewayManifest(async () => ({ allowlistCount: 0, sessionsCount: 0 })).manifest,
-  recapManifest,
 ].filter((m) => m.internal !== true)
 const owner = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
 

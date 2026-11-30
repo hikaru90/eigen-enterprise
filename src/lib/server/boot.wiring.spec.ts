@@ -23,7 +23,7 @@ async function loadOfficialModules(
 
 /**
  * The REAL production composition (boot.ts → buildKernel → bootstrapOrchestrator
- * → gateway/recap stages) — no stage is mocked. Only the kernel's storage is
+ * → gateway stage) — no stage is mocked. Only the kernel's storage is
  * in-memory (buildKernel's own injection seam), so no DB is needed. Pins the
  * production incident "unknown tool: kernel.module_activate": the web
  * server's kernel never registered the admin tools (only the CLI did).
@@ -42,7 +42,6 @@ describe('bootApp — production wiring', () => {
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      recap: { startTick: false },
       coworkers: { start: false },
       officialModules: { start: false },
     })
@@ -85,7 +84,6 @@ describe('bootApp — production wiring', () => {
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      recap: { startTick: false },
       coworkers: { start: false },
       officialModules: { start: false },
     })
@@ -147,7 +145,6 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      recap: { startTick: false },
       coworkers: { start: false },
       officialModules: { start: false },
     })
@@ -592,8 +589,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
 /**
  * CB3 announced change: the tools a non-admin member reached through the brain
  * (the old admin agent identity) and no longer does — the admins' tools. Not
- * in this composition, lost the same way: recap.run_now and chat-gateway.status
- * (owner/admin, when those modules are on).
+ * in this composition, lost the same way: chat-gateway.status (owner/admin, when
+ * that module is on). recap.run_now (an official module, always registered now) is listed.
  */
 const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.avatar_upload',
@@ -766,6 +763,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'modules.test',
   'modules.write_file',
   'owlery.status',
+  'recap.run_now',
   'repo.merge',
   'repo.read_file',
   'repo.run',

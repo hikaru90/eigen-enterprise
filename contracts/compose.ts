@@ -10,13 +10,7 @@ import type { WiredKernel } from '$lib/kernel/wiring'
 import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { bootApp } from '$lib/server/boot'
 import type { AppDatabase } from '$lib/server/db/context'
-import {
-  APPROVAL_REQUIRED_TOOLS,
-  bootstrapChatGateway,
-  bootstrapRecap,
-  buildKernel,
-} from '../modules/index'
-import { RECAP_MODULE_ID } from '../modules/recap/types'
+import { APPROVAL_REQUIRED_TOOLS, bootstrapChatGateway, buildKernel } from '../modules/index'
 import { CORE_API_VERSION } from './core-api-version'
 import { snapshotContract, type CoreApiLock } from './lock'
 
@@ -44,16 +38,15 @@ const SNAPSHOT_GATEWAY_ENV = { TELEGRAM_BOT_TOKEN: 'core-api-snapshot-never-sent
 
 /**
  * The production composition (boot.ts → buildKernel → admin tools →
- * orchestrator → chat gateway → recap), with the kernel's storage in memory —
+ * orchestrator → chat gateway), with the kernel's storage in memory —
  * the same seam boot.wiring.spec.ts uses — so no database or network is
  * needed. Every module is part of the contract, so the activation-gated
- * stages (chat gateway, recap) register their tools here too; they return no
- * running stage, so no poll loop or tick starts.
+ * chat gateway stage registers its tools here too; it returns no running
+ * stage, so no poll loop starts. The recap is an official module (below).
  */
 export async function composeContractKernel(): Promise<WiredKernel> {
   const activations = new InMemoryActivationStore()
   await activations.set(CHAT_GATEWAY_MODULE_ID, true)
-  await activations.set(RECAP_MODULE_ID, true)
   const boot = await bootApp({
     env: {},
     buildKernel: () =>
@@ -65,17 +58,12 @@ export async function composeContractKernel(): Promise<WiredKernel> {
         vcsCommitter: null,
       }),
     journeys: new InMemoryJourneyStore(),
-    recap: { startTick: false },
     coworkers: { start: false },
     // Official modules (plan/phase-module-releases.md) are part of the contract too: registered
     // below from their source, as the loader registers their bundles at boot (no modules-dist here).
     officialModules: { start: false },
     bootstrapChatGateway: async (kernel, brain) => {
       await bootstrapChatGateway(kernel, brain, { env: SNAPSHOT_GATEWAY_ENV, db: NO_DATABASE })
-      return null
-    },
-    bootstrapRecap: async (kernel) => {
-      await bootstrapRecap(kernel, { env: SNAPSHOT_GATEWAY_ENV, db: NO_DATABASE })
       return null
     },
   })

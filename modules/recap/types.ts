@@ -70,3 +70,12 @@ export type RecapDeps = {
   allowlist: AllowlistReader
   eventSink: EventSink
 }
+
+/**
+ * The deps, or how to resolve them at call time (the official module resolves its db handle and the
+ * chat gateway's port on every run, so a provider's version swap is picked up).
+ */
+export type RecapDepsSource = RecapDeps | (() => Promise<RecapDeps>)
+
+export const resolveRecapDeps = async (source: RecapDepsSource): Promise<RecapDeps> =>
+  typeof source === 'function' ? source() : source

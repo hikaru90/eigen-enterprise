@@ -1,8 +1,8 @@
-import type { RecapDeps } from './types'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { recapManifest } from './manifest'
 import { createRecapScheduler, runDailyRecap, type RecapRunResult, type RecapScheduler } from './schedule'
 import { createRecapRunNowTool } from './tools'
+import { resolveRecapDeps, type RecapDepsSource } from './types'
 
 export { recapManifest }
 
@@ -25,11 +25,11 @@ export type RecapModuleOptions = {
 /**
  * Module composition: builds the recap runtime from injected ports (db,
  * telegram client, allowlist, event sink) and exposes the manifest + tool for
- * registration through the kernel's validated path (modules/index.ts). The
+ * registration (official.ts). The
  * scheduler shares the exact run path of recap.run_now.
  */
-export function createRecapModule(deps: RecapDeps, options: RecapModuleOptions): RecapBoot {
-  const runDaily = (now: Date) => runDailyRecap(deps, now)
+export function createRecapModule(deps: RecapDepsSource, options: RecapModuleOptions): RecapBoot {
+  const runDaily = async (now: Date) => runDailyRecap(await resolveRecapDeps(deps), now)
   const scheduler = createRecapScheduler({ isActive: options.isActive, runOnce: runDaily })
   return {
     manifest: recapManifest,
