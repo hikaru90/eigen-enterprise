@@ -18,6 +18,7 @@
     "contract:lock": "vite-node --config vitest.config.ts --options.transformMode.ssr='.*' scripts/core-api-lock.ts -- --write",
     "contract:check": "vite-node --config vitest.config.ts --options.transformMode.ssr='.*' scripts/core-api-lock.ts -- --check",
     "push": "scripts/push.sh",
+    "module:build": "node scripts/module-build/build.mjs",
     "lint:migrations": "node scripts/check-migrations.mjs lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

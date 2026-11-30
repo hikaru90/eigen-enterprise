@@ -1,0 +1,195 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+// Shared rules of the official-module build (plan/phase-module-releases.md §9; README.md here).
+// Which imports become host-surface reads, which stay external, how core files are found.
+import { builtinModules } from 'node:module'
+import path from 'node:path'
+import { init, parse } from 'es-module-lexer'
+import { transform } from 'esbuild'
+
+export const REPO = path.resolve(import.meta.dirname, '../..')
+export const SRC_LIB = path.join(REPO, 'src/lib')
+export const LOCK_PATH = path.join(REPO, 'contracts/host-surface.lock.json')
+export const SURFACE_TS_PATH = path.join(REPO, 'src/lib/module-host/surface.generated.ts')
+export const FIXTURE_DIRS = [path.join(REPO, 'contracts/fixtures/official-modules/hello')]
+export const HOST_SURFACE_FORMAT = 'eigen.host-surface/1'
+
+const ROOT_PKG = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8'))
+const RUNTIME_DEPS = Object.keys(ROOT_PKG.dependencies ?? {})
+const BUILTINS = new Set(builtinModules)
+
+/** `$app/*` the client build maps to src/lib/module-kit/shims (the island has no SvelteKit router). */
+export const CLIENT_SHIMS = {
+  '$app/navigation': 'navigation.ts',
+  '$app/forms': 'forms.ts',
+  '$app/state': 'state.ts',
+  '$app/stores': 'stores.ts',
+  '$app/paths': 'paths.ts',
+  '$app/environment': 'environment.ts',
+  '$env/dynamic/public': 'env-public.ts',
+}
+
+/**
+ * Server rule: is this import specifier read from the host surface?
+ * `$lib/...` except `.svelte` files, `$lib/components/**` and `$lib/module-kit/**` (bundled);
+ * `@sveltejs/kit` (and subpaths), `$app/*`, `$env/*`.
+ */
+export function isHostSpecifier(spec) {
+  if (spec === '@sveltejs/kit' || spec.startsWith('@sveltejs/kit/')) return true
+  if (spec.startsWith('$app/') || spec.startsWith('$env/')) return true
+  if (spec === '$lib' || spec.startsWith('$lib/')) {
+    if (spec.endsWith('.svelte')) return false
+    if (spec === '$lib/components' || spec.startsWith('$lib/components/')) return false
+    if (spec === '$lib/module-kit' || spec.startsWith('$lib/module-kit/')) return false
+    return true
+  }
+  return false
+}
+
+/** Server rule: node builtins and the root package.json `dependencies` resolve from the core at runtime. */
+export function isServerExternal(spec) {
+  if (spec.startsWith('node:') || BUILTINS.has(spec)) return true
+  return RUNTIME_DEPS.some((dep) => spec === dep || spec.startsWith(`${dep}/`))
+}
+
+const EXTS = ['', '.ts', '.js', '.svelte.ts', '.svelte.js', '/index.ts', '/index.js']
+
+/** Resolve a path without extension the way Vite/TS would (`.js` written for a `.ts` file included). */
+export function resolveFile(base) {
+  const candidates = []
+  for (const ext of EXTS) candidates.push(base + ext)
+  if (base.endsWith('.js')) candidates.push(base.slice(0, -3) + '.ts')
+  for (const c of candidates) if (existsSync(c) && statSync(c).isFile()) return c
+  return null
+}
+
+/** The core file (or kit runtime file) behind a host specifier. Throws when there is none. */
+export function coreFileOf(spec) {
+  let file = null
+  if (spec === '$lib' || spec.startsWith('$lib/'))
+    file = resolveFile(path.join(SRC_LIB, spec.slice(5)))
+  else if (spec === '@sveltejs/kit')
+    file = path.join(REPO, 'node_modules/@sveltejs/kit/src/exports/index.js')
+  else if (spec.startsWith('$app/')) {
+    const name = spec.slice(5)
+    file = resolveFile(path.join(REPO, 'node_modules/@sveltejs/kit/src/runtime/app', name))
+  }
+  if (!file) throw new Error(`host surface: cannot resolve "${spec}" to a core file`)
+  return file
+}
+
+let lexerReady = null
+async function lexer() {
+  lexerReady ??= init
+  await lexerReady
+}
+
+/** Value imports of a TS/JS source (type-only imports are dropped). For .svelte, every <script> block. */
+export async function importsOf(file) {
+  await lexer()
+  const source = readFileSync(file, 'utf8')
+  const chunks = []
+  if (file.endsWith('.svelte')) {
+    // Structure only: pull out the <script> blocks; their imports may be used by the template alone,
+    // so keep every value import (verbatimModuleSyntax) and only drop `import type`.
+    for (const m of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+      const out = await transform(m[1], {
+        loader: 'ts',
+        tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: true } },
+      })
+      chunks.push(out.code)
+    }
+  } else {
+    const loader = file.endsWith('.ts') ? 'ts' : 'js'
+    chunks.push((await transform(source, { loader, format: 'esm' })).code)
+  }
+  const specs = []
+  for (const code of chunks) {
+    const [imports] = parse(code)
+    for (const imp of imports) if (imp.n && imp.d === -1) specs.push(imp.n)
+    for (const imp of imports) if (imp.d > -1 && imp.n) specs.push(imp.n)
+  }
+  return specs
+}
+
+/** Runtime export names of a core file, following `export * from` (relative or $lib). */
+export async function exportNamesOf(spec, seen = new Set()) {
+  if (spec === '$env/dynamic/private' || spec === '$env/dynamic/public') return ['env']
+  if (spec.startsWith('$env/')) {
+    throw new Error(
+      `host surface: "${spec}" is not supported (static env is inlined per build; use $env/dynamic/*)`,
+    )
+  }
+  if (spec.startsWith('@sveltejs/kit/'))
+    throw new Error(`host surface: "${spec}" is not supported; import from @sveltejs/kit`)
+  return exportsOfFile(coreFileOf(spec), seen)
+}
+
+async function exportsOfFile(file, seen) {
+  if (seen.has(file)) return []
+  seen.add(file)
+  await lexer()
+  const loader = file.endsWith('.ts') ? 'ts' : 'js'
+  const { code } = await transform(readFileSync(file, 'utf8'), { loader, format: 'esm' })
+  const [imports, exports] = parse(code)
+  const names = new Set(exports.map((e) => e.n))
+  for (const imp of imports) {
+    if (!imp.n || imp.d !== -1) continue
+    const stmt = code.slice(imp.ss, imp.se)
+    if (!/^export\s*\*\s*from/.test(stmt)) continue
+    let target = null
+    if (imp.n.startsWith('.')) target = resolveFile(path.resolve(path.dirname(file), imp.n))
+    else if (imp.n.startsWith('$lib/')) target = coreFileOf(imp.n)
+    if (!target)
+      throw new Error(`host surface: cannot follow "export * from '${imp.n}'" in ${file}`)
+    for (const n of await exportsOfFile(target, seen)) if (n !== 'default') names.add(n)
+  }
+  return [...names].sort()
+}
+
+/** Every module source dir: modules/<id>/ with a release.json, plus the fixtures. */
+export function moduleDirs({ withFixtures = true } = {}) {
+  const dirs = []
+  const root = path.join(REPO, 'modules')
+  for (const name of readdirSync(root).sort()) {
+    const dir = path.join(root, name)
+    if (existsSync(path.join(dir, 'release.json'))) dirs.push(dir)
+  }
+  if (withFixtures) dirs.push(...FIXTURE_DIRS)
+  return dirs
+}
+
+/** Host specifiers a module's server side imports (official.ts + routes/ + what they import, transitively). */
+export async function hostSpecifiersOf(dir) {
+  const entries = [path.join(dir, 'official.ts')]
+  const routes = path.join(dir, 'routes')
+  if (existsSync(routes)) entries.push(...walk(routes).filter((f) => /\.(ts|js|svelte)$/.test(f)))
+  const found = new Set()
+  const seen = new Set()
+  const queue = [...entries]
+  while (queue.length) {
+    const file = queue.shift()
+    if (seen.has(file)) continue
+    seen.add(file)
+    for (const spec of await importsOf(file)) {
+      if (isHostSpecifier(spec)) {
+        found.add(spec)
+        continue
+      }
+      let next = null
+      if (spec.startsWith('.')) next = resolveFile(path.resolve(path.dirname(file), spec))
+      else if (spec.startsWith('$lib/')) next = resolveFile(path.join(SRC_LIB, spec.slice(5)))
+      if (next && !next.includes('/node_modules/')) queue.push(next)
+    }
+  }
+  return [...found].sort()
+}
+
+export function walk(dir) {
+  const out = []
+  for (const name of readdirSync(dir).sort()) {
+    const p = path.join(dir, name)
+    if (statSync(p).isDirectory()) out.push(...walk(p))
+    else out.push(p)
+  }
+  return out
+}

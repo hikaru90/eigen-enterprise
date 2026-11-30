@@ -1,0 +1,26 @@
+/**
+ * Types for official-module route files (plan/phase-module-releases.md §9). A module's routes live
+ * outside src/routes, so SvelteKit generates no `./$types` for them; these loose versions replace it.
+ * Type-only: the module build bundles `$lib/module-kit/**` and these imports vanish.
+ */
+import type { RequestEvent } from '@sveltejs/kit'
+
+type Params = Record<string, string>
+/** The event a module load, action or endpoint gets (`parent()` returns the merged outer layout data). */
+export type ModuleRequestEvent<P extends Params = Params> = Omit<
+  RequestEvent,
+  'params' | 'parent'
+> & {
+  params: P
+  parent: () => Promise<Record<string, unknown>>
+}
+
+export type PageServerLoad<P extends Params = Params> = (
+  event: ModuleRequestEvent<P>,
+) => Record<string, unknown> | void | Promise<Record<string, unknown> | void>
+export type LayoutServerLoad<P extends Params = Params> = PageServerLoad<P>
+export type Action<P extends Params = Params> = (event: ModuleRequestEvent<P>) => unknown
+export type Actions<P extends Params = Params> = Record<string, Action<P>>
+export type RequestHandler<P extends Params = Params> = (
+  event: ModuleRequestEvent<P>,
+) => Response | Promise<Response>

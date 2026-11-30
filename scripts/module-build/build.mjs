@@ -1,0 +1,432 @@
+#!/usr/bin/env node
+// The official-module build (plan/phase-module-releases.md §9; README.md here):
+//   node scripts/module-build/build.mjs <dir-or-id> [--out <dist root>]
+//   node scripts/module-build/build.mjs --all [--out <dist root>]
+// writes <dist root>/<id>/<version>/{module.json, server.mjs, client/, migrations/} and updates
+// <dist root>/DISTRIBUTION.json. Default dist root: modules-dist/ at the repo root.
+import { execFileSync } from 'node:child_process'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import path from 'node:path'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { compile as twCompile, optimize as twOptimize } from '@tailwindcss/node'
+import { Scanner } from '@tailwindcss/oxide'
+import { build as viteBuild } from 'vite'
+import {
+  MODULE_HTTP_METHODS,
+  OFFICIAL_MODULE_FORMAT,
+  officialModuleAssetUrl,
+  officialModuleJson,
+  officialModuleMount,
+} from '../../contracts/official-module.ts'
+import { entryName, scanRoutes, underPrefix } from './routes.mjs'
+import {
+  CLIENT_SHIMS,
+  REPO,
+  SRC_LIB,
+  isHostSpecifier,
+  isServerExternal,
+  moduleDirs,
+} from './rules.mjs'
+import { lockSha, readLock } from './surface.mjs'
+
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const CORE_CSS = path.join(REPO, 'src/routes/layout.css')
+const SHIMS = path.join(SRC_LIB, 'module-kit/shims')
+const HOST_PREFIX = '\0eigen-host:'
+const js = JSON.stringify
+
+/** Find a module's source dir: a path, or an id under modules/. */
+export function resolveModuleDir(arg) {
+  const asPath = path.resolve(arg)
+  if (existsSync(path.join(asPath, 'release.json'))) return asPath
+  const asId = path.join(REPO, 'modules', arg)
+  if (existsSync(path.join(asId, 'release.json'))) return asId
+  throw new Error(
+    `no official module at "${arg}" (expected <dir>/release.json or modules/${arg}/release.json)`,
+  )
+}
+
+function readRelease(dir) {
+  const release = JSON.parse(readFileSync(path.join(dir, 'release.json'), 'utf8'))
+  const keys = Object.keys(release).sort().join(',')
+  if (keys !== 'coreApi,id,mounts,version') {
+    throw new Error(
+      `${dir}/release.json: expected exactly id, version, coreApi, mounts (got ${keys})`,
+    )
+  }
+  release.mounts = release.mounts.map((m) => officialModuleMount.parse(m))
+  return release
+}
+
+/** Migrations: NNNN_name.sql files must be exactly the journal's tags, in order. */
+function readMigrations(dir) {
+  const mdir = path.join(dir, 'migrations')
+  if (!existsSync(mdir)) return []
+  const journal = JSON.parse(readFileSync(path.join(mdir, 'meta/_journal.json'), 'utf8'))
+  const tags = journal.entries.map((e, i) => {
+    if (e.idx !== i) throw new Error(`${mdir}/meta/_journal.json: entry ${i} has idx ${e.idx}`)
+    return e.tag
+  })
+  const files = readdirSync(mdir)
+    .filter((f) => f.endsWith('.sql'))
+    .map((f) => f.slice(0, -4))
+    .sort()
+  if (files.join(',') !== tags.join(',')) {
+    throw new Error(`${mdir}: .sql files [${files}] do not match the journal tags [${tags}]`)
+  }
+  return tags
+}
+
+function gitHead() {
+  return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()
+}
+
+/** Generated sources: island roots, client entries, the server entry. */
+function generate(dir, routes, gen) {
+  const officialPath = path.join(dir, 'official.ts')
+  if (!existsSync(officialPath)) throw new Error(`${dir}/official.ts is missing`)
+  const server = [
+    `import official from ${js(officialPath)}`,
+    `import { render } from 'svelte/server'`,
+    `const METHODS = ${js(MODULE_HTTP_METHODS)}`,
+    `const renderWith = (Root) => (props) => { const r = render(Root, { props: { island: props } }); return { html: r.body, head: r.head } }`,
+    `const endpointOf = (mod, file) => { const out = {}; for (const m of METHODS) if (typeof mod[m] === 'function') out[m] = mod[m]; if (!Object.keys(out).length) throw new Error(file + ': exports no HTTP method'); return out }`,
+    `const loadOf = (mod, file) => { if (mod.load !== undefined && typeof mod.load !== 'function') throw new Error(file + ': load is not a function'); return mod.load ?? null }`,
+    `const actionsOf = (mod, file) => { const a = mod.actions; if (a === undefined) return undefined; if (!a || typeof a !== 'object' || Object.values(a).some((f) => typeof f !== 'function')) throw new Error(file + ': actions must be an object of functions'); return a }`,
+    `if (!official || typeof official.tools !== 'function' || !official.manifest) throw new Error(${js(`${officialPath}: default export must be { manifest, tools(ctx), start?, stop? }`)})`,
+    `if ('routes' in official) throw new Error(${js(`${officialPath}: routes come from routes/, not official.ts`)})`,
+  ]
+  const clientEntries = {}
+  const routeExprs = []
+  let n = 0
+  const imp = (file, star) => {
+    const name = `m${n++}`
+    server.push(star ? `import * as ${name} from ${js(file)}` : `import ${name} from ${js(file)}`)
+    return name
+  }
+  routes.forEach((route, i) => {
+    const layoutLoads = route.layouts.map((l) =>
+      l.server ? `loadOf(${imp(l.server, true)}, ${js(l.server)})` : 'null',
+    )
+    const parts = [`pattern: ${js(route.pattern)}`, `layoutLoads: [${layoutLoads.join(', ')}]`]
+    if (route.page) {
+      // The island root: module layouts (outer → inner) around the page.
+      const lines = ['<script>']
+      route.layouts.forEach(
+        (l, li) => l.svelte && lines.push(`  import L${li} from ${js(l.svelte)}`),
+      )
+      lines.push(
+        `  import Page from ${js(route.page.svelte)}`,
+        '  let { island } = $props()',
+        '</script>',
+        '',
+      )
+      let markup = '<Page data={island.data} form={island.form} />'
+      for (let li = route.layouts.length - 1; li >= 0; li--) {
+        if (route.layouts[li].svelte)
+          markup = `<L${li} data={island.layoutData[${li}]}>${markup}</L${li}>`
+      }
+      lines.push(markup, '')
+      const rootFile = path.join(gen, `root-${i}.svelte`)
+      writeFileSync(rootFile, lines.join('\n'))
+      const name = entryName(route.pattern)
+      if (clientEntries[name]) throw new Error(`two pages share the client entry name "${name}"`)
+      const entryFile = path.join(gen, `entry-${i}.svelte.js`)
+      writeFileSync(
+        entryFile,
+        [
+          `import { hydrate as svelteHydrate, unmount } from 'svelte'`,
+          `import Root from ${js(rootFile)}`,
+          `import { island } from ${js(path.join(SHIMS, 'island.svelte.ts'))}`,
+          `/** IslandClientEntry (contracts/official-module.ts). */`,
+          `export function hydrate(target, props) {`,
+          `  island.props = props`,
+          `  const app = svelteHydrate(Root, { target, props: { get island() { return island.props } } })`,
+          `  return {`,
+          `    update(next) { island.props = next },`,
+          `    destroy() { unmount(app) },`,
+          `  }`,
+          `}`,
+          '',
+        ].join('\n'),
+      )
+      clientEntries[name] = entryFile
+      const page = route.page.server ? imp(route.page.server, true) : null
+      const root = imp(rootFile, false)
+      const pageParts = [
+        page ? `load: loadOf(${page}, ${js(route.page.server)}) ?? undefined` : null,
+        page ? `actions: actionsOf(${page}, ${js(route.page.server)})` : null,
+        `render: renderWith(${root})`,
+        `client: ${js(`${name}.js`)}`,
+      ].filter(Boolean)
+      parts.push(`page: { ${pageParts.join(', ')} }`)
+    }
+    if (route.endpoint)
+      parts.push(`endpoint: endpointOf(${imp(route.endpoint, true)}, ${js(route.endpoint)})`)
+    routeExprs.push(`  { ${parts.join(', ')} },`)
+  })
+  server.push('const routes = [', ...routeExprs, ']', 'export default { ...official, routes }', '')
+  const serverEntry = path.join(gen, 'server-entry.js')
+  writeFileSync(serverEntry, server.join('\n'))
+  return { serverEntry, clientEntries }
+}
+
+const svelteOptions = () => ({
+  configFile: false,
+  emitCss: false,
+  compilerOptions: {
+    css: 'injected',
+    runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true),
+  },
+})
+
+/** `$lib/x` → the core file, resolved by Vite (extensions, `.js` → `.ts`). */
+function libResolver() {
+  return {
+    name: 'eigen-lib',
+    enforce: 'pre',
+    async resolveId(id, importer) {
+      if (id !== '$lib' && !id.startsWith('$lib/')) return null
+      return this.resolve(path.join(SRC_LIB, id.slice(5)), importer, { skipSelf: true })
+    },
+  }
+}
+
+/** Server: host specifiers become reads of the host surface; deps and builtins stay external. */
+function serverImports(lock) {
+  return {
+    name: 'eigen-host-surface',
+    enforce: 'pre',
+    resolveId(id) {
+      if (isHostSpecifier(id)) {
+        if (!lock.specifiers[id]) {
+          this.error(
+            `"${id}" is not in contracts/host-surface.lock.json: run node scripts/module-build/surface.mjs`,
+          )
+        }
+        return HOST_PREFIX + id
+      }
+      if (isServerExternal(id)) return { id, external: true }
+      return null
+    },
+    load(id) {
+      if (!id.startsWith(HOST_PREFIX)) return null
+      const spec = id.slice(HOST_PREFIX.length)
+      const names = lock.specifiers[spec]
+      const lines = [
+        `const surface = globalThis[Symbol.for('eigen.host-surface/1')]`,
+        `if (!surface) throw new Error('official module: the host surface is not set (globalThis[Symbol.for("eigen.host-surface/1")])')`,
+        `const ns = surface[${js(spec)}]`,
+        `if (!ns) throw new Error(${js(`official module: the host surface has no "${spec}"`)})`,
+        ...names.map((name, i) => `const e${i} = ns[${js(name)}]`),
+        `export { ${names.map((name, i) => `e${i} as ${name === 'default' ? 'default' : js(name)}`).join(', ')} }`,
+      ]
+      return lines.join('\n')
+    },
+  }
+}
+
+/** Client: `$app/*` and `$env/dynamic/public` → island shims; any other `$app/*` / `$env/*` fails. */
+function clientImports(seen) {
+  return {
+    name: 'eigen-island-shims',
+    enforce: 'pre',
+    resolveId(id) {
+      if (CLIENT_SHIMS[id]) return path.join(SHIMS, CLIENT_SHIMS[id])
+      if (id.startsWith('$app/') || id.startsWith('$env/')) {
+        this.error(
+          `"${id}" is not available in a module island (supported: ${Object.keys(CLIENT_SHIMS).join(', ')})`,
+        )
+      }
+      return null
+    },
+    transform(_code, id) {
+      const file = id.split('?')[0]
+      if (!file.includes('/node_modules/') && /\.(svelte|ts|js)$/.test(file)) seen.add(file)
+      return null
+    },
+  }
+}
+
+const baseConfig = (plugins) => ({
+  configFile: false,
+  envDir: false,
+  root: REPO,
+  logLevel: 'warn',
+  clearScreen: false,
+  plugins,
+})
+
+/** The module's Tailwind: core theme by reference, utilities for the classes its sources use. */
+async function buildCss(files, moduleDir) {
+  const sources = [...files].filter(
+    (f) => f.startsWith(moduleDir) || f.startsWith(path.join(SRC_LIB, 'components')),
+  )
+  const input = `@reference ${js(CORE_CSS)};\n@layer utilities {\n  @tailwind utilities;\n}\n`
+  const compiler = await twCompile(input, { base: path.dirname(CORE_CSS), onDependency: () => {} })
+  const scanner = new Scanner({})
+  const candidates = scanner.scanFiles(
+    sources.map((file) => ({
+      content: readFileSync(file, 'utf8'),
+      extension: path.extname(file).slice(1),
+    })),
+  )
+  return twOptimize(compiler.build(candidates), { minify: true }).code
+}
+
+/** Build one module into <distRoot>/<id>/<version>/. Returns { id, version, out }. */
+export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dist') } = {}) {
+  if (!existsSync(path.join(REPO, '.svelte-kit/tsconfig.json'))) {
+    throw new Error(
+      '.svelte-kit/tsconfig.json is missing (tsconfig.json extends it): run npx svelte-kit sync',
+    )
+  }
+  const release = readRelease(dir)
+  if (!SEMVER.test(release.version))
+    throw new Error(`${dir}/release.json: version "${release.version}" is not semver`)
+  const migrations = readMigrations(dir)
+  const routes = scanRoutes(path.join(dir, 'routes'))
+  for (const r of routes) {
+    for (const [kind, has] of [
+      ['page', r.page],
+      ['api', r.endpoint],
+    ]) {
+      if (has && !release.mounts.some((m) => m.kind === kind && underPrefix(r.pattern, m.prefix))) {
+        throw new Error(
+          `${r.dir}: ${r.pattern} (${kind}) lies under none of the module's ${kind} mounts`,
+        )
+      }
+    }
+  }
+  const lock = readLock()
+  const hostSurface = lockSha()
+  const out = path.join(distRoot, release.id, release.version)
+  rmSync(out, { recursive: true, force: true })
+  mkdirSync(out, { recursive: true })
+  const gen = path.join(
+    REPO,
+    'node_modules/.cache/module-build',
+    `${release.id}-${release.version}-${process.pid}`,
+  )
+  rmSync(gen, { recursive: true, force: true })
+  mkdirSync(gen, { recursive: true })
+  try {
+    const { serverEntry, clientEntries } = generate(dir, routes, gen)
+
+    await viteBuild({
+      ...baseConfig([serverImports(lock), libResolver(), svelte(svelteOptions())]),
+      ssr: { noExternal: true, target: 'node' },
+      build: {
+        ssr: serverEntry,
+        outDir: out,
+        emptyOutDir: false,
+        minify: false,
+        sourcemap: false,
+        rolldownOptions: {
+          output: { format: 'es', entryFileNames: 'server.mjs', codeSplitting: false },
+        },
+      },
+    })
+
+    const seen = new Set()
+    const css = []
+    if (Object.keys(clientEntries).length) {
+      await viteBuild({
+        ...baseConfig([clientImports(seen), libResolver(), svelte(svelteOptions())]),
+        base: officialModuleAssetUrl(release.id, release.version, ''),
+        build: {
+          outDir: path.join(out, 'client'),
+          emptyOutDir: true,
+          modulePreload: false,
+          sourcemap: false,
+          rolldownOptions: {
+            input: clientEntries,
+            preserveEntrySignatures: 'exports-only',
+            output: {
+              format: 'es',
+              entryFileNames: '[name].js',
+              chunkFileNames: 'chunks/[name]-[hash].js',
+              assetFileNames: 'assets/[name]-[hash][extname]',
+            },
+          },
+        },
+      })
+      const cssText = await buildCss(seen, dir)
+      writeFileSync(path.join(out, 'client', `${release.id}.css`), cssText)
+      css.push(`${release.id}.css`)
+    }
+
+    if (migrations.length)
+      cpSync(path.join(dir, 'migrations'), path.join(out, 'migrations'), { recursive: true })
+
+    const moduleJson = officialModuleJson.parse({
+      format: OFFICIAL_MODULE_FORMAT,
+      id: release.id,
+      version: release.version,
+      coreApi: release.coreApi,
+      hostSurface,
+      commit: gitHead(),
+      mounts: release.mounts,
+      css,
+      migrations,
+    })
+    writeFileSync(path.join(out, 'module.json'), `${JSON.stringify(moduleJson, null, 2)}\n`)
+  } finally {
+    rmSync(gen, { recursive: true, force: true })
+  }
+  updateDistribution(distRoot, release.id, release.version)
+  return { id: release.id, version: release.version, out }
+}
+
+const semverParts = (v) => v.split('.').map(Number)
+const newer = (a, b) => {
+  const [x, y] = [semverParts(a), semverParts(b)]
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
+  return false
+}
+
+/** DISTRIBUTION.json names the version per id the core ships: the newest one built. */
+function updateDistribution(distRoot, id, version) {
+  const file = path.join(distRoot, 'DISTRIBUTION.json')
+  const dist = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { modules: {} }
+  const current = dist.modules[id]
+  if (!current || newer(version, current)) dist.modules[id] = version
+  dist.modules = Object.fromEntries(
+    Object.entries(dist.modules).sort(([a], [b]) => a.localeCompare(b)),
+  )
+  writeFileSync(file, `${JSON.stringify(dist, null, 2)}\n`)
+}
+
+async function main() {
+  const args = process.argv.slice(2)
+  const outAt = args.indexOf('--out')
+  const distRoot = outAt >= 0 ? path.resolve(args[outAt + 1] ?? '') : undefined
+  if (outAt >= 0 && !args[outAt + 1]) throw new Error('--out needs a directory')
+  const rest = args.filter((_, i) => i !== outAt && i !== outAt + 1)
+  const dirs = rest.includes('--all')
+    ? moduleDirs({ withFixtures: false })
+    : rest.map(resolveModuleDir)
+  if (!dirs.length && !rest.includes('--all')) {
+    throw new Error('usage: build.mjs <dir-or-id>... | --all [--out <dist root>]')
+  }
+  if (!dirs.length) console.log('no official modules under modules/ (none has a release.json)')
+  for (const dir of dirs) {
+    const { id, version, out } = await buildModule(dir, { distRoot })
+    console.log(`built ${id}@${version} → ${path.relative(process.cwd(), out)}`)
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  main().catch((e) => {
+    console.error(e instanceof Error ? e.message : e)
+    process.exit(1)
+  })
+}
