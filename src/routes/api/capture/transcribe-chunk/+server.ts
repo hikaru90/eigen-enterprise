@@ -2,7 +2,7 @@ import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
 import { STT_MAX_AUDIO_BYTES, sttFormatFromMime } from '$lib/server/llm/stt-audio'
 import { transcribeAudio } from '$lib/server/llm/stt-client'
-import { readAudioUpload } from '../audio-upload'
+import { readAudioUpload } from '$lib/server/llm/audio-upload'
 
 /**
  * Max size for a streaming partial. The scheduler sends the **cumulative** audio

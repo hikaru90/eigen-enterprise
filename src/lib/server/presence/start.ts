@@ -1,10 +1,10 @@
-import type { InCallWatcher } from './calls-watch'
+import type { CallsInCallWatcher } from '$lib/ports/calls'
 import { PresenceTracker } from './tracker'
 
 export type PresenceStartDeps = {
   now: () => Date
   /** The "in a call" watcher, fed into the tracker. */
-  watcher: (onChange: (inCall: Set<string>) => void) => Pick<InCallWatcher, 'follow' | 'reconcile'>
+  watcher: (onChange: (inCall: Set<string>) => void) => CallsInCallWatcher
   memberIds: () => Promise<string[]>
   /** Who switched "Share where I am" off (user_preference.share_where = false). */
   shareWhereOff: () => Promise<string[]>

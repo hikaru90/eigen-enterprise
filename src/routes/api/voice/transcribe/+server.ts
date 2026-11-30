@@ -9,7 +9,7 @@ import { transcribeAudio } from '$lib/server/llm/stt-client'
 import { judgeTranscript } from '$lib/server/llm/stt-judge'
 import { loadTranscriptionPrompt } from '$lib/server/llm/stt-vocabulary'
 import { loadWritingSamples } from '$lib/server/llm/stt-writing-samples'
-import { readAudioUpload } from '../../capture/audio-upload'
+import { readAudioUpload } from '$lib/server/llm/audio-upload'
 import { TRANSCRIBE_FAILED_MESSAGE } from './messages'
 
 const ATTEMPTED = 'Transcribing a voice message (POST /api/voice/transcribe)'

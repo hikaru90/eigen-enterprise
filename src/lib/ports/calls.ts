@@ -40,3 +40,20 @@ export type CallsScheduler = {
   /** Whether the person is in this call (can see and join it). */
   canJoin(userId: string, callId: string): Promise<boolean>
 }
+
+/**
+ * `calls.in-call`: who is in a call right now, read from Calls' live state (its hub's frames and
+ * its service), for the company presence's "In a call". `watcher()` prepares the live feed once
+ * and answers a factory: each watcher reports the set of people in the room of a live call,
+ * every time it changes.
+ */
+export type CallsInCallWatcher = {
+  /** Follows exactly these members' calls: subscribes newcomers (reading their live calls), drops who left. */
+  follow(memberIds: readonly string[]): Promise<void>
+  /** Re-reads every call still believed live (an end missed while the feed was down). */
+  reconcile(): Promise<void>
+}
+
+export type CallsInCall = {
+  watcher(): Promise<(onChange: (inCall: Set<string>) => void) => CallsInCallWatcher>
+}
