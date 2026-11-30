@@ -14,23 +14,44 @@ export const KERNEL_MODULE_RELEASE_TOOL_NAMES = [
   'kernel.module_release_status',
   'kernel.module_release_install',
   'kernel.module_release_rollback',
+  'kernel.module_release_available',
 ] as const
 
 export type ModuleReleasePort = {
   /** Whether this person is the owner or an admin (Settings → Updates' capability). */
   canManage(userId: string): Promise<boolean>
   status(): Promise<ModuleReleaseStatus>
-  install(id: string, version: string, by: string): Promise<{ id: string; version: string; previousVersion: string | null }>
-  rollback(id: string, by: string): Promise<{ id: string; version: string; previousVersion: string }>
+  install(
+    id: string,
+    version: string,
+    by: string,
+  ): Promise<{ id: string; version: string; previousVersion: string | null }>
+  rollback(
+    id: string,
+    by: string,
+  ): Promise<{ id: string; version: string; previousVersion: string }>
+  available(
+    id: string,
+  ): Promise<{ id: string; source: string; released: string[]; local: string[] }>
 }
 
 const statusOutput = z.object({
   modules: z.array(
     z.object({
       id: z.string(),
-      loaded: z.object({ version: z.string(), mounts: z.array(z.object({ prefix: z.string(), kind: z.enum(['page', 'api']) })) }).nullable(),
+      loaded: z
+        .object({
+          version: z.string(),
+          mounts: z.array(z.object({ prefix: z.string(), kind: z.enum(['page', 'api']) })),
+        })
+        .nullable(),
       recorded: z
-        .object({ version: z.string(), previousVersion: z.string().nullable(), installedAt: z.string(), installedBy: z.string().nullable() })
+        .object({
+          version: z.string(),
+          previousVersion: z.string().nullable(),
+          installedAt: z.string(),
+          installedBy: z.string().nullable(),
+        })
         .nullable(),
       distribution: z.string().nullable(),
       available: z.array(z.string()),
@@ -39,12 +60,19 @@ const statusOutput = z.object({
 })
 const installInput = z.object({ id: officialModuleId, version: officialModuleVersion }).strict()
 const rollbackInput = z.object({ id: officialModuleId }).strict()
+const availableInput = z.object({ id: officialModuleId }).strict()
 
 async function manager(port: ModuleReleasePort, ctx: ToolContext): Promise<string> {
   if (ctx.principal.kind !== 'human')
-    throw new KernelError('no_person', 'This runs as a person (their own capability); this call runs as no person.')
+    throw new KernelError(
+      'no_person',
+      'This runs as a person (their own capability); this call runs as no person.',
+    )
   if (!(await port.canManage(ctx.principal.id)))
-    throw new KernelError('permission_denied', 'Only the owner or an admin can see or change module releases.')
+    throw new KernelError(
+      'permission_denied',
+      'Only the owner or an admin can see or change module releases.',
+    )
   return ctx.principal.id
 }
 
@@ -69,13 +97,18 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       name: 'kernel.module_release_install',
       module: 'kernel',
       summary:
-        'Load another version of one official module into the running app, with no restart: its migrations run, its tools and pages swap in, and the version that ran before is kept as the rollback target. `version` must be one of kernel.module_release_status’s `available`. Owner or admin; waits for a person’s approval.',
+        'Load another version of one official module into the running app, with no restart: its migrations run, its tools and pages swap in, and the version that ran before is kept as the rollback target. A version on this server (kernel.module_release_status’s `available`) loads as is; any other is downloaded from this server’s release source (kernel.module_release_available’s `released`), refused unless its signature and checksum are the eigenEnterprise release key’s, and unpacked first. Owner or admin; waits for a person’s approval.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: (input: { id: string; version: string }) => `Installed version ${input.version} of the ${input.id} module`,
+      activity: (input: { id: string; version: string }) =>
+        `Installed version ${input.version} of the ${input.id} module`,
       inputSchema: installInput,
-      outputSchema: z.object({ id: z.string(), version: z.string(), previousVersion: z.string().nullable() }),
+      outputSchema: z.object({
+        id: z.string(),
+        version: z.string(),
+        previousVersion: z.string().nullable(),
+      }),
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         const i = installInput.parse(input)
@@ -91,7 +124,8 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       approvalAlways: true,
-      activity: (input: { id: string }) => `Rolled the ${input.id} module back to its previous version`,
+      activity: (input: { id: string }) =>
+        `Rolled the ${input.id} module back to its previous version`,
       inputSchema: rollbackInput,
       outputSchema: z.object({ id: z.string(), version: z.string(), previousVersion: z.string() }),
       permission: { roles: ['admin', 'agent'] },
@@ -99,6 +133,26 @@ export function createModuleReleaseTools(deps: { port: ModuleReleasePort }): Too
         const i = rollbackInput.parse(input)
         const by = await manager(port, ctx)
         return port.rollback(i.id, `human:${by}`)
+      },
+    },
+    {
+      name: 'kernel.module_release_available',
+      module: 'kernel',
+      summary:
+        'Read which versions of one official module are released at this server’s release source (`released`, oldest first; for a GitHub source the mod/<id>/v<version> releases), and which are already on this server (`local`). kernel.module_release_install takes any of them. Owner or admin.',
+      auditClass: 'read',
+      inputSchema: availableInput,
+      outputSchema: z.object({
+        id: z.string(),
+        source: z.string(),
+        released: z.array(z.string()),
+        local: z.array(z.string()),
+      }),
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = availableInput.parse(input)
+        await manager(port, ctx)
+        return port.available(i.id)
       },
     },
   ]

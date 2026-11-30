@@ -60,8 +60,15 @@ docker run --rm --platform "linux/$ARCH" -v "$OUT:/out" -w /work node:22-bookwor
   npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
   node scripts/npm-prepare.mjs
   PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com PUBLIC_POSTHOG_KEY= BETTER_AUTH_SECRET=build-only AGE_GRAPH_NAME=eigen_graph LLM_API_KEY=build-only DATABASE_URL=postgres://build@localhost/build ORIGIN=http://localhost npm run build
+  # The official modules' default versions (plan/phase-module-releases.md §9): every modules/*/release.json
+  # (never the contract fixtures), built against this core's host surface into <app>/modules-dist/<id>/<version>/
+  # with DISTRIBUTION.json naming them, which the loader reads at boot. No official module yet: {\"modules\":{}}.
+  node scripts/module-build/surface.mjs --check
+  rm -rf modules-dist
+  node scripts/module-build/build.mjs --all
+  [ -f modules-dist/DISTRIBUTION.json ] || { mkdir -p modules-dist && printf '{\"modules\":{}}\n' > modules-dist/DISTRIBUTION.json; }
   mkdir -p /stage
-  cp -r build drizzle scripts package.json package-lock.json ee.json /stage/
+  cp -r build drizzle scripts modules-dist package.json package-lock.json ee.json /stage/
   mkdir -p /stage/src/lib/server/db && cp src/lib/server/db/enable_rls.sql /stage/src/lib/server/db/
   # Production packages only: what build/server and the preStart scripts (postgres) import at runtime.
   # Build and test tools (paraglide's 250 MB native binary, vite, eslint, three for the client …) stay out.
