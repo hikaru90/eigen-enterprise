@@ -24,10 +24,25 @@ const loaded = new Map<string, LoadedModule>()
  * markOfficialModulesReady; a failed app boot calls failOfficialModules, and waiting requests fail loud.
  */
 let settle: { resolve: () => void; reject: (err: unknown) => void }
-let ready = new Promise<void>((resolve, reject) => {
-  settle = { resolve, reject }
-})
-ready.catch(() => {}) // observed by officialModulesReady callers; never an unhandled rejection
+let settled = false
+let ready = pending()
+function pending(): Promise<void> {
+  settled = false
+  const p = new Promise<void>((resolve, reject) => {
+    settle = {
+      resolve: () => {
+        settled = true
+        resolve()
+      },
+      reject: (err) => {
+        settled = true
+        reject(err)
+      },
+    }
+  })
+  p.catch(() => {}) // observed by officialModulesReady callers; never an unhandled rejection
+  return p
+}
 export function officialModulesReady(): Promise<void> {
   return ready
 }
@@ -36,6 +51,14 @@ export function markOfficialModulesReady(): void {
 }
 export function failOfficialModules(err: unknown): void {
   settle.reject(err)
+}
+/**
+ * A boot is about to load the official modules: from now on officialModulesReady waits for THAT
+ * load. Only a re-composed boot changes anything (dev: Vite re-evaluates the server code in the same
+ * process and this file can keep its state); while the first load is still pending it is a no-op.
+ */
+export function officialModulesLoading(): void {
+  if (settled) ready = pending()
 }
 
 /**
@@ -70,6 +93,7 @@ export function listLoadedModules(): LoadedModule[] {
 export function clearLoadedModules(): void {
   loaded.clear()
   ready = Promise.resolve()
+  settled = true
 }
 
 const isUnder = (path: string, prefix: string): boolean => path === prefix || path.startsWith(`${prefix}/`)

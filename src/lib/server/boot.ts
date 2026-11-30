@@ -5,10 +5,10 @@ import { createPersonToolExecutor, type BackgroundRunHandle, type BackgroundRunI
 import { DbJourneyStore, type JourneyStore } from '$lib/kernel/playbook'
 import type { PersonDirectory } from '$lib/kernel/principals'
 import type { WiredKernel } from '$lib/kernel/wiring'
-import { markOfficialModulesReady } from '$lib/module-host/mount-table'
+import { markOfficialModulesReady, officialModulesLoading } from '$lib/module-host/mount-table'
 import { createDurableEngine } from '$lib/server/agent/durable-engine'
 import { ledgerSpentUsdToday } from '$lib/server/agent/ledger-spend'
-import { provideAgentRuntime } from '$lib/server/agent/runtime-host'
+import { provideAgentRuntime, withdrawAgentRuntime } from '$lib/server/agent/runtime-host'
 import {
   bootstrapChatGateway,
   bootstrapKernel,
@@ -125,6 +125,10 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   const orchestratorFn = options.bootstrapOrchestrator ?? bootstrapOrchestrator
   const gatewayFn = options.bootstrapChatGateway ?? bootstrapChatGateway
 
+  // A re-composed boot (dev: Vite re-evaluated the server code in this process) runs on a new
+  // kernel: the official modules it loads, and the co-workers' turns, wait for THIS boot's load and
+  // runtime, never the previous composition's.
+  withdrawAgentRuntime()
   const kernel = buildKernelFn()
   // The kernel admin surface (kernel.module_list / module_activate / approvals)
   // is part of the web server's kernel, not only the CLI's: the orchestrator's
@@ -145,6 +149,7 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   // kernel; one that fails is logged loudly by the loader and the others (and the app) keep running.
   // Requests to module URLs wait for this (mount-table officialModulesReady).
   if (!building && (options.officialModules?.start ?? true)) {
+    officialModulesLoading()
     void (async () => {
       const [{ startOfficialModules }, { appSql }] = await Promise.all([
         import('$lib/module-host/boot'),

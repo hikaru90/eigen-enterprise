@@ -49,6 +49,12 @@ export type ModuleLoader = {
   loadVersion(dir: string): Promise<LoadedModule>
   /** The tools the loaded version of `id` registered. */
   loadedTools(id: string): ToolDescriptor[]
+  /**
+   * Stops every module this loader runs and takes it out of the kernel, the port registry and the
+   * mount table: a re-composed boot (boot.ts startOfficialModules) does this to the previous one
+   * before it loads the modules again. Every module is taken out; a stop() that throws fails it loud.
+   */
+  stopAll(): Promise<void>
 }
 
 type Live = {
@@ -67,9 +73,34 @@ type Live = {
  * context with no dynamic-import callback (ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING); there, this
  * import goes through vitest's runner, which imports the bundle's bare specifiers (zod) from the
  * same node_modules as the core. Each bundle path is its own URL, so every version is a fresh
- * module instance and re-loading a version reuses its first instance.
+ * module instance and re-loading a version reuses its first instance (per host surface, below).
  */
 const nativeImport = (url: string): Promise<{ default?: unknown }> => import(/* @vite-ignore */ url)
+
+/**
+ * A bundle takes the core functions it calls from the host surface when it is evaluated, and the
+ * process keeps one evaluation per URL. In dev, Vite's SSR full reload (any watched file that the
+ * server graph cannot hot-update, e.g. a second dev server's SvelteKit sync rewriting
+ * .svelte-kit/generated) evaluates the whole core again: a fresh tick registry, mount table, port
+ * registry, host surface. The process and its import cache stay, so a bundle evaluated against the
+ * previous core would keep registering into that one. Hence one instance of a bundle per host
+ * surface: its URL carries the surface's token (a single token for the life of a production process).
+ */
+const SURFACE_INSTANCES = Symbol.for('eigen.host-surface-instances')
+type SurfaceInstances = { next: number; tokens: WeakMap<HostSurface, string> }
+
+function bundleUrlForThisSurface(serverUrl: string): string {
+  const g = globalThis as unknown as Record<symbol, SurfaceInstances | HostSurface | undefined>
+  const reg = (g[SURFACE_INSTANCES] ??= { next: 1, tokens: new WeakMap() }) as SurfaceInstances
+  let token = reg.tokens.get(HOST_SURFACE)
+  if (!token) {
+    token = String(reg.next++)
+    reg.tokens.set(HOST_SURFACE, token)
+  }
+  // The bundle reads the surface while it evaluates: the one of the core that imports it.
+  g[HOST_SURFACE_GLOBAL] = HOST_SURFACE
+  return `${serverUrl}?surface=${token}`
+}
 
 export function createModuleLoader(deps: {
   kernel: OfficialToolContext
@@ -86,6 +117,28 @@ export function createModuleLoader(deps: {
   return {
     loadedTools: (id) => [...(live.get(id)?.tools ?? [])],
     loadVersion: (rawDir) => inModuleLifecycle(`load ${rawDir}`, () => swapIn(rawDir)),
+    stopAll: () => inModuleLifecycle('stop all', stopAll),
+  }
+
+  async function stopAll(): Promise<void> {
+    const all = [...live.values()].reverse()
+    const failed: string[] = []
+    // Every module stops before any is taken out, so a consumer lets go of a port (its watchers)
+    // before the port's provider withdraws it.
+    for (const v of all)
+      try {
+        await v.module.definition.stop?.()
+      } catch (err) {
+        failed.push(`module ${v.module.id} ${v.module.version}: ${(err as Error).message}`)
+      }
+    for (const v of all) {
+      live.delete(v.module.id)
+      unmount(v)
+      removeLoadedModule(v.module.id)
+      log(`[modules] ${v.module.id} ${v.module.version} stopped`)
+    }
+    if (failed.length > 0)
+      throw new Error(`stopping the official modules failed: ${failed.join('; ')}`)
   }
 
   async function swapIn(rawDir: string): Promise<LoadedModule> {
@@ -100,9 +153,6 @@ export function createModuleLoader(deps: {
       throw new Error(
         `module ${json.id} ${json.version} was built against host surface ${json.hostSurface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
       )
-    const g = globalThis as unknown as Record<symbol, HostSurface | undefined>
-    g[HOST_SURFACE_GLOBAL] ??= HOST_SURFACE
-
     // ── 2. migrations ────────────────────────────────────────────────────────────────
     const migrations = await readModuleMigrations(dir, json.migrations)
     await applyModuleMigrations({ sql, moduleId: json.id, migrations, log })
@@ -111,7 +161,7 @@ export function createModuleLoader(deps: {
     const serverUrl = pathToFileURL(join(dir, OFFICIAL_MODULE_SERVER)).href
     let imported: { default?: unknown }
     try {
-      imported = await nativeImport(serverUrl)
+      imported = await nativeImport(bundleUrlForThisSurface(serverUrl))
     } catch (err) {
       throw new Error(
         `module ${json.id} ${json.version}: ${OFFICIAL_MODULE_SERVER} could not be imported: ${(err as Error).message}`,
