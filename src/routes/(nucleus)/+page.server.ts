@@ -20,6 +20,7 @@ import { onboardingFactsFor } from '$lib/server/onboarding/assisted'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 import { completeWelcomeOnboarding, setAccountName } from '$lib/server/onboarding/welcome'
 import { loadDashboard } from '$lib/server/overview/dashboard'
+import { loadEmbed } from '$lib/module-host/embed'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
 export const load: PageServerLoad = async (event) => {
@@ -90,7 +91,10 @@ export const load: PageServerLoad = async (event) => {
     providerMissing,
     showWelcome,
     // The dashboard (polish P-2) once the full-screen first-run tour is done.
-    dashboard: showWelcome ? null : await loadDashboard(userId),
+    // Its product signals notice is the traces module's embed (traces.signals-notice; Got it is its own action).
+    dashboard: showWelcome
+      ? null
+      : { ...(await loadDashboard(userId)), signalsNotice: await loadEmbed(event, 'traces.signals-notice') },
     // The tiles this person closed with their × (Contribute 06894ad7): hidden on every device.
     hiddenTiles: showWelcome ? [] : await getHiddenTiles(userId),
     greetingName: greetingName(event.locals.user, displayName),
@@ -140,28 +144,6 @@ export const actions: Actions = {
           input,
           plain: (e) => (e instanceof KernelError ? e.message : 'Your answer could not be saved. Try again.'),
           nextSteps: ['decisions.answer (src/lib/kernel/decision-tools.ts → src/lib/server/decisions/service.ts answerQuestion) refused or failed.'],
-        }),
-      })
-    }
-  },
-  /** The owner's one-time product signals notice: "Got it" is traces.notice_seen as the person, through the registry. */
-  signalsNoticeSeen: async ({ locals }) => {
-    const user = locals.user
-    if (!user) throw redirect(302, '/login')
-    try {
-      await _dashboardDeps.run(user, 'traces.notice_seen', {})
-      return { action: 'signalsNoticeSeen' as const, ok: true as const }
-    } catch (err) {
-      const refused = err instanceof KernelError
-      if (!refused) console.error('[dashboard] traces.notice_seen failed', err)
-      return fail(refused ? 400 : 500, {
-        action: 'signalsNoticeSeen' as const,
-        ...errorReport(err, {
-          attempted: 'Marking the product signals notice seen (Needs you)',
-          tool: 'traces.notice_seen',
-          input: {},
-          plain: (e) => (e instanceof KernelError ? e.message : 'That could not be saved. Try again.'),
-          nextSteps: ['traces.notice_seen (modules/traces/tools.ts → modules/traces/service.ts noticeSeen) refused or failed.'],
         }),
       })
     }

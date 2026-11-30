@@ -1,4 +1,4 @@
-import type { TraceHubDeps, TraceHubReply, TraceHubRequest } from '../../../../modules/traces/hub/service'
+import type { TraceHubDeps, TraceHubReply, TraceHubRequest } from '../../../../modules/trace-hub/service'
 import { json } from '@sveltejs/kit'
 
 /**
@@ -11,10 +11,10 @@ import { json } from '@sveltejs/kit'
 export type TraceHubRuntime = { active: () => Promise<boolean>; deps: () => Promise<TraceHubDeps> }
 
 export const liveTraceHubRuntime: TraceHubRuntime = {
-  active: async () => (await import('../../../../modules/traces/hub/live')).traceHubActive(),
+  active: async () => (await import('../../../../modules/trace-hub/live')).traceHubActive(),
   deps: async () => {
     const [{ traceHubReadDeps }, { contributeHubDeps }, { authenticate }] = await Promise.all([
-      import('../../../../modules/traces/hub/live'),
+      import('../../../../modules/trace-hub/live'),
       import('../../../../modules/contribute/hub/live'),
       import('../../../../modules/contribute/hub/service'),
     ])
@@ -36,7 +36,7 @@ export async function traceHubRoute(
   if (!(await runtime.active())) return json({ error: 'Not found', code: 'not_found' }, { status: 404 })
   const [{ HubError, HUB_ERROR_STATUS }, { TraceHubError, TRACE_HUB_ERROR_STATUS }] = await Promise.all([
     import('../../../../modules/contribute/hub/errors'),
-    import('../../../../modules/traces/hub/service'),
+    import('../../../../modules/trace-hub/service'),
   ])
   try {
     // The raw body, read once: the signature covers exactly these bytes.

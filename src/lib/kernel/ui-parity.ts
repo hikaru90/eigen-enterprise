@@ -448,8 +448,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/org ?/setPosition': tool('org.set_position'),
   // CB2: a decision question's answer buttons in the dashboard's Needs you.
   '/(nucleus) ?/decisionAnswer': tool('decisions.answer'),
-  // The owner's one-time product signals notice in Needs you (plan/traces-phone-home.md §4).
-  '/(nucleus) ?/signalsNoticeSeen': tool('traces.notice_seen'),
   // Wish 75a4e570: What's happening's Refresh on the dashboard.
   '/(nucleus) ?/patternsRefresh': tool('dashboard.patterns_refresh'),
   '/(nucleus)/settings/members ?/createGroup': tool('members.group_create'),
@@ -477,8 +475,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/company ?/removeLogo': tool('settings.logo_remove'),
   '/(nucleus)/settings/company ?/saveName': tool('settings.update'),
   '/(nucleus)/settings/company ?/setSharing': human(CONSENT_HUB),
-  '/(nucleus)/settings/company ?/setSignals': tool('traces.settings_set'),
   '/(nucleus)/settings/company/signals ?/withdraw': tool('traces.withdraw'),
+  // Product signals' embeds (the traces module, plan/phase-module-releases.md §11): the owner's switch in
+  // Settings → Company and the one-time notice in the dashboard's Needs you (plan/traces-phone-home.md §4).
+  '/(nucleus)/_embed/traces/signals-settings ?/setSignals': tool('traces.settings_set'),
+  '/(nucleus)/_embed/traces/signals-notice ?/signalsNoticeSeen': tool('traces.notice_seen'),
   '/(nucleus)/settings/company ?/uploadLogo': tool('settings.logo_set'),
   '/(nucleus)/settings/domains ?/addHost': tool('domains.set_target'),
   '/(nucleus)/settings/domains ?/recheck': tool('domains.recheck'),

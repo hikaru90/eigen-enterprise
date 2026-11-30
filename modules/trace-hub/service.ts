@@ -1,7 +1,7 @@
 import type { HubTraceStore, RunsFilter, StatsFilter, StoredSpan, StatsRow } from './store'
 import { z } from 'zod'
-import { SPAN_KINDS, SPAN_OUTCOMES } from '../enums'
-import { hubTraceBatchV1 } from '../payload'
+import { SPAN_KINDS, SPAN_OUTCOMES } from '$lib/traces/enums'
+import { hubTraceBatchV1 } from '$lib/traces/payload'
 import { STATS_GROUPS } from './store'
 
 /**

@@ -18,3 +18,14 @@ export async function traceHubActive(): Promise<boolean> {
   const { appKernel } = await import('$lib/server/boot')
   return (await appKernel()).activations.get(TRACE_HUB_MODULE_ID)
 }
+
+/** The makers' hub (trace-hub active): roll up finished days and drop expired / revoked spans, at most hourly. */
+let lastRetention = 0
+export async function traceHubRetentionTick(now = Date.now()): Promise<void> {
+  if (now - lastRetention < 60 * 60_000) return
+  if (!(await traceHubActive())) return
+  lastRetention = now
+  const { runRetention } = await import('./service')
+  const out = await runRetention(await traceHubReadDeps())
+  if (out.rolledUp + out.expired + out.revoked > 0) console.info('[trace-hub] retention', out)
+}

@@ -6,7 +6,16 @@ import { AssistantController } from '$lib/components/assistant/assistant-control
 import type { TileId } from '$lib/dashboard/tiles'
 import type { Dashboard } from '$lib/server/overview/dashboard'
 import { buildShellNav } from '$lib/shell/nav'
+import type { EmbedPayload } from '$lib/module-host/embed'
 import Harness from './dashboard-test-harness.svelte'
+
+// The product signals notice is the traces module's embed: its island entry is not loaded here (the
+// embed's own markup and action are specced in modules/traces/embeds/signals-notice).
+vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
+vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/module-host/island-host-api')>()),
+  importIslandEntry: async () => ({ hydrate: () => ({ update: () => {}, destroy: () => {} }) }),
+}))
 
 /**
  * The dashboard with the Assistant on (unchanged) and switched off (round 5:
@@ -371,15 +380,32 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
   })
 
-  it('Needs you holds the owner’s one-time product signals notice: what is shared, Settings to switch it off, and Got it posting traces.notice_seen', async () => {
+  const signalsEmbed = (notice: { sentence: string; href: string } | null): EmbedPayload => ({
+    id: 'traces',
+    version: '1.0.0',
+    embed: 'traces.signals-notice',
+    client: '/_modules/traces/1.0.0/client/embed-signals-notice.js',
+    css: [],
+    html: notice ? `<div data-testid="dashboard-signals-notice">${notice.sentence}</div>` : '',
+    head: '',
+    props: { data: { notice }, layoutData: [], form: null, url: 'https://os.test/', params: {}, status: 200 },
+  })
+
+  it('Needs you places the traces module’s product signals notice (traces.signals-notice) and counts it while there is one', async () => {
     renderDashboard(controller(), {}, {
-      signalsNotice: { sentence: 'This box shares usage statistics with the eigenEnterprise makers. You can switch it off in Settings → Company.', href: '/settings/company' },
+      signalsNotice: signalsEmbed({ sentence: 'This box shares usage statistics with the eigenEnterprise makers. You can switch it off in Settings → Company.', href: '/settings/company' }),
     })
     const row = page.getByTestId('dashboard-signals-notice')
     await expect.element(row).toHaveTextContent(/shares usage statistics/)
-    await expect.element(row.getByTestId('dashboard-signals-open')).toHaveAttribute('href', '/settings/company')
-    expect(row.element().querySelector('form')!.getAttribute('action')).toBe('/?/signalsNoticeSeen')
+    expect(row.element().closest('[data-embed]')!.getAttribute('data-embed')).toBe('traces.signals-notice')
+    expect(row.element().closest('li')).not.toBeNull()
     // 1 approval + the notice.
     await expect.element(page.getByText('2 waiting on you')).toBeInTheDocument()
+  })
+
+  it('no notice (seen, or not the owner): nothing placed, nothing counted', async () => {
+    renderDashboard(controller(), {}, { signalsNotice: signalsEmbed(null) })
+    await expect.element(page.getByText('1 waiting on you')).toBeInTheDocument()
+    expect(document.querySelector('[data-embed="traces.signals-notice"]')).toBeNull()
   })
 })

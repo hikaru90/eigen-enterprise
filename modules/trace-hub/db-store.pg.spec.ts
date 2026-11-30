@@ -1,4 +1,4 @@
-import type { HubSpanV1 } from '../payload'
+import type { HubSpanV1 } from '$lib/traces/payload'
 import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'

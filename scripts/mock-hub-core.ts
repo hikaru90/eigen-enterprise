@@ -28,7 +28,7 @@ import {
   verifyHubRequest,
 } from '../modules/contribute/share/contract'
 import { memoryBundleStorage } from '../modules/module-hub/bundles'
-import { hubTraceBatchV1 } from '../modules/traces/payload'
+import { hubTraceBatchV1 } from '../src/lib/traces/payload'
 import { TRACE_PATHS } from '../modules/traces/worker'
 import { lockCatalog } from '../modules/module-hub/checks'
 import { MODULE_HUB_ERROR_STATUS, ModuleHubError } from '../modules/module-hub/errors'

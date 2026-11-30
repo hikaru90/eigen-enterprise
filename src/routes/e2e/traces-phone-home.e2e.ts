@@ -25,7 +25,7 @@ const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 51
 const HUB_URL = `http://127.0.0.1:${process.env.MOCK_HUB_PORT ?? 5198}`
 
 /**
- * The Tier A keys of a span (modules/traces/payload.ts hubSpanV1), stated here on purpose: the
+ * The Tier A keys of a span (src/lib/traces/payload.ts hubSpanV1), stated here on purpose: the
  * journey checks the allowlist from outside (and Playwright's loader cannot import the module).
  */
 const TIER_A_KEYS = [

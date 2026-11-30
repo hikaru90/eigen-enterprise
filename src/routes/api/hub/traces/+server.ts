@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { liveTraceHubRuntime, traceHubRoute } from '$lib/server/traces/hub-route'
-import { ingestTraces, withdrawAll } from '../../../../../modules/traces/hub/service'
+import { ingestTraces, withdrawAll } from '../../../../../modules/trace-hub/service'
 
 /**
  * POST /api/hub/traces — a box sends one batch of Tier A spans (plan/traces-phone-home.md T3);

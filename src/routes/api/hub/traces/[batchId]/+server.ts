@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { liveTraceHubRuntime, traceHubRoute } from '$lib/server/traces/hub-route'
-import { withdrawBatch } from '../../../../../../modules/traces/hub/service'
+import { withdrawBatch } from '../../../../../../modules/trace-hub/service'
 
 /** DELETE /api/hub/traces/:batchId — a box withdraws one batch it sent. Signed; 404 while trace-hub is off. */
 

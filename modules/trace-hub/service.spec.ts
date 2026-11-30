@@ -1,6 +1,6 @@
 import type { HubTraceStore } from './store'
 import { describe, expect, it, vi } from 'vitest'
-import { toHubSpansV1 } from '../payload'
+import { toHubSpansV1 } from '$lib/traces/payload'
 import { hubReleaseHealth, ingestTraces, MAX_BODY_BYTES, runRetention, TraceHubError, withdrawAll, withdrawBatch, type TraceHubDeps } from './service'
 
 const INSTALL = '11111111-1111-4111-8111-111111111111'

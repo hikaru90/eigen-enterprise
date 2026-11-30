@@ -92,10 +92,9 @@ import { createRepoTools, type RepoEngine } from './orchestrator/repo/tools'
 import { provideConnectedReposPort } from './orchestrator/repos-context'
 import { createRoadmapTools } from './orchestrator/roadmap/tools'
 import { createWebTools } from './orchestrator/web/tools'
-import { traceHubManifest } from './traces/hub/manifest'
-import { createTraceHubTools } from './traces/hub/tools'
-import { TRACES_MODULE_ID, tracesManifest } from './traces/manifest'
-import { createTracesTools } from './traces/tools'
+import { traceHubManifest } from './trace-hub/manifest'
+import { createTraceHubTools } from './trace-hub/tools'
+import { createWebsiteFoundingTools } from './website/founding-tools'
 import { createActivityTools } from './website/activity-tools'
 import { createDomainTools } from './website/apps/domain-tools'
 import { APP_AGENT_GATED_TOOLS, createAppTools } from './website/apps/tools'
@@ -109,6 +108,9 @@ import { createWebsiteTools } from './website/tools'
 export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 export { providePublishPort, startCompanyModules } from './company-modules/live'
 export type { ChatGatewayBoot } from './chat-gateway/index'
+
+/** The traces module's id (modules/traces, an official module: never imported here). */
+const TRACES_MODULE_ID = 'traces'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -128,8 +130,8 @@ export const moduleManifests = [
   messagesManifest,
   driveManifest,
   contributeManifest,
-  // Product signals (plan/traces-phone-home.md): usage statistics shared with the makers, no content.
-  tracesManifest,
+  // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
+  // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
   callsManifest,
   // Calendar (plan/calendar.md) and GitHub repos (plan/github-drive.md) are official modules (plan/phase-module-releases.md §10):
   // registered from their bundles, self-seeded by their manifests (`system`).
@@ -171,6 +173,9 @@ export const SYSTEM_MODULE_IDS = [
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.
   CONTRIBUTE_MODULE_ID,
   // Product signals (plan/traces-phone-home.md): on by default, the owner's switch in Settings → Company.
+  // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays here
+  // (no import) because it is internal, and the loader's `system` seeding refuses an internal module —
+  // this keeps it switched back on at every boot, as before.
   TRACES_MODULE_ID,
   // Calls (plan/video-calls.md): video calls ring on any nucleus page; part of the OS.
   CALLS_MODULE_ID,
@@ -431,7 +436,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createMessagesTools(),
     ...createDriveTools(),
     ...createContributeTools(),
-    ...createTracesTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),

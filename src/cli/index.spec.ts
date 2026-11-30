@@ -220,7 +220,11 @@ describe('runCli: happy paths through the full registry pipeline', () => {
       expect.arrayContaining(['calendar.list', 'calendar.create_event', 'calendar.accept_proposal']),
     )
     expect(kernel.registry.isDynamicallyGated('calendar.create_event')).toBe(true)
-    const official = ['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos']
+    // Product signals too: registered from source, its tools reachable (internal: no module card).
+    const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
+    expect(traces).toMatchObject({ name: 'Product signals', internal: true })
+    expect(traces.tools).toEqual(expect.arrayContaining(['traces.sent_list', 'traces.settings_set', 'traces.notice_seen']))
+    const official = ['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

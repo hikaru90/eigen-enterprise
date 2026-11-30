@@ -79,6 +79,9 @@ export const hubTraceBatchV1 = z
   .strict()
 export type HubTraceBatchV1 = z.infer<typeof hubTraceBatchV1>
 
+/** Where a source's reading stands: the last row read (time, id). */
+export type TraceCursor = { at: Date; id: string }
+
 /** The box's own rows, as the exporter reads them (only the columns a span may use). */
 export type TraceSourceRow =
   | {

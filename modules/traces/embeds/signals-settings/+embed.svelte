@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { TracesSettingsView } from '../../../../modules/traces/service'
+  import type { TracesSettingsView } from '../../service'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -11,13 +11,17 @@
    * how the product behaved — usage statistics only, never content. On by default; the exact
    * field list; the last send and problem; the owner's switch (off can also delete everything
    * sent). Admins see it read-only. "What was sent" lists every batch and its exact JSON.
+   * The traces.signals-settings embed (plan/phase-module-releases.md §11), placed by the core's
+   * Settings → Company page; its switch posts to this embed's own setSignals action.
    */
   type Props = {
-    status: TracesSettingsView
-    canSwitch: boolean
-    result: { error?: string; agent?: AgentReport; ok?: boolean } | null
+    data: { status: TracesSettingsView; canSwitch: boolean }
+    form: { error?: string; agent?: AgentReport; ok?: boolean } | null
   }
-  let { status, canSwitch, result }: Props = $props()
+  let { data, form }: Props = $props()
+  const status = $derived(data.status)
+  const canSwitch = $derived(data.canSwitch)
+  const result = $derived(form)
 
   let withdraw = $state(false)
   let busy = $state(false)
