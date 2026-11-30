@@ -30,15 +30,9 @@ export type PresencePort = Pick<
  * while one of its turns is writing, capped when today's AI budget is used up
  * (wish 32162c64), paused when switched off or removed.
  */
-export const COWORKER_PRESENCE_STATUSES = ['available', 'busy', 'capped', 'paused'] as const
-export type CoworkerPresenceStatus = (typeof COWORKER_PRESENCE_STATUSES)[number]
-
-export type CoworkerPresencePort = {
-  /** Each co-worker's status by user id (absent: removed, shown as paused). */
-  statuses(): Promise<Map<string, CoworkerPresenceStatus>>
-  /** Called when a status may have changed (switched on/off, a turn started or ended); returns unsubscribe. */
-  subscribe(onChange: () => void): () => void
-}
+export const COWORKER_PRESENCE_STATUSES = ['available', 'busy', 'capped', 'paused'] as const satisfies readonly CoworkerPresenceStatus[]
+export type { CoworkerPresencePort, CoworkerPresenceStatus } from '$lib/ports/messages'
+import type { CoworkerPresencePort, CoworkerPresenceStatus } from '$lib/ports/messages'
 
 /** Drive items as one viewer may open them (Drive's own access check; live: Drive's public seam). */
 export type WhereDrivePort = {

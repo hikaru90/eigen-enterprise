@@ -3,46 +3,14 @@
  * in-memory in memory-store.ts for tests).
  */
 
-export type ConversationKind = 'channel' | 'dm'
+import type { CallOutcome } from '$lib/ports/messages'
 
-export type Conversation = {
-  id: string
-  kind: ConversationKind
-  /** Channels only. */
-  name: string | null
-  topic: string
-  private: boolean
-  archived: boolean
-  dmKey: string | null
-  createdBy: string
-  createdAt: Date
-}
+// The types the core reads through Messages' ports live in $lib/ports/messages (one definition).
+export type { CallOutcome, CallSummary, Conversation, ConversationKind, Message, Person } from '$lib/ports/messages'
+import type { CallSummary, Conversation, Message, Person } from '$lib/ports/messages'
 
-/** How a call in this conversation ended (posted by Calls through the composition root). */
-export const CALL_OUTCOMES = ['ended', 'missed', 'declined'] as const
-export type CallOutcome = (typeof CALL_OUTCOMES)[number]
-
-/**
- * A call line's structured data (plan/video-calls.md §2): rendered as
- * "Call, 4 min" / "Missed call" — never a free-text body parsed later.
- * `durationSeconds` is set exactly when the call was answered (`ended`).
- */
-export type CallSummary = { callId: string; outcome: CallOutcome; durationSeconds: number | null }
-
-export type Message = {
-  id: string
-  conversationId: string
-  authorId: string
-  body: string
-  parentId: string | null
-  /** The message this one quotes ("Reply"); always in the same conversation. */
-  replyToId: string | null
-  createdAt: Date
-  editedAt: Date | null
-  deletedAt: Date | null
-  /** A call line (empty body); null for every ordinary message. */
-  call: CallSummary | null
-}
+/** How a call in this conversation ended (posted by Calls through its port). */
+export const CALL_OUTCOMES = ['ended', 'missed', 'declined'] as const satisfies readonly CallOutcome[]
 
 export type MessageEventKind =
   | 'message.created'
@@ -88,16 +56,6 @@ export type ThreadStats = {
 
 /** How many repliers a thread summary shows (the avatars under a message). */
 export const THREAD_REPLIERS = 3
-
-export type Person = {
-  id: string
-  name: string
-  email: string
-  /** The profile picture route (P-5), or null/absent before the person adds one. */
-  image?: string | null
-  /** A person or an AI co-worker (plan/phase-ai-coworkers.md); the live directory always sets it. */
-  kind?: 'human' | 'coworker'
-}
 
 export type MessagesStore = {
   insertConversation(c: Conversation, memberIds: string[]): Promise<void>
