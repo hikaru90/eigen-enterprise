@@ -4,7 +4,11 @@
   import { page } from '$app/state'
   import { htmlAttr as attr } from '$lib/module-host/html-attr'
   import { installIslandHost } from '$lib/module-host/island-host-api'
-  import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
+  import {
+    createIslandMount,
+    syncAllIslands,
+    syncIslandsOnHistory,
+  } from '$lib/module-host/island-mount'
   import { islandNavigation } from '$lib/module-host/island-navigation'
   import type { IslandPayload } from '$lib/module-host/page'
 
@@ -36,8 +40,11 @@
       () => syncAllIslands(),
       () => page.data as Record<string, unknown>,
     )
+    // Back/Forward over a shallow entry (pushState) is no navigation: the island re-reads page.state.
+    const stopHistory = syncIslandsOnHistory(window)
     void mount.sync()
     return () => {
+      stopHistory()
       uninstall()
       mount.destroy()
     }

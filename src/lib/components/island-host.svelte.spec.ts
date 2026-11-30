@@ -102,6 +102,18 @@ describe('IslandHost', () => {
     expect(a.hydrate).toHaveBeenCalledTimes(1)
   })
 
+  it('updates the island on Back/Forward (popstate), so it re-reads the restored page.state', async () => {
+    const a = fakeEntry('/a.js')
+    const view = render(IslandHost, { island: island('/a.js', 1), form: null })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    await vi.waitFor(() => expect(a.update).toHaveBeenCalledTimes(1))
+    expect(a.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 1 } }))
+    view.unmount()
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+    expect(a.update).toHaveBeenCalledTimes(1)
+  })
+
   it('destroys the old entry and hydrates the new one on fresh html when the entry changes', async () => {
     const a = fakeEntry('/a.js')
     const b = fakeEntry('/b.js')

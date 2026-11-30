@@ -11,12 +11,13 @@ import ModuleEmbed from './module-embed.svelte'
 vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
 
 const nav = vi.hoisted(() => ({
-  onInvalidate: async () => {},
+  onInvalidate: async (_dep?: unknown) => {},
   before: [] as ((n: unknown) => void)[],
 }))
 vi.mock('$app/navigation', () => ({
   goto: vi.fn(async () => {}),
   invalidateAll: vi.fn(() => nav.onInvalidate()),
+  invalidate: vi.fn((dep: unknown) => nav.onInvalidate(dep)),
   afterNavigate: vi.fn(),
   onNavigate: vi.fn(),
   beforeNavigate: vi.fn((cb: (n: unknown) => void) => nav.before.push(cb)),
@@ -142,6 +143,20 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     await a.host().invalidateAll()
     expect(a.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 2 }, form: null }))
     expect(a.hydrate).toHaveBeenCalledTimes(1)
+  })
+
+  it("invalidate(dep) reruns the host page's loads that depend on it, then updates the embed", async () => {
+    const a = fakeEntry('/card.js')
+    const view = render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    const deps: unknown[] = []
+    nav.onInvalidate = async (dep) => {
+      deps.push(dep)
+      await view.rerender({ embed: card(2) })
+    }
+    await a.host().invalidate('hello:card')
+    expect(deps).toEqual(['hello:card'])
+    expect(a.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 2 }, form: null }))
   })
 
   it('a form post goes to /_embed/<id>/<name>?/<action>; after the island’s invalidateAll (enhance’s update, after its reset) the embed gets the new data and the result', async () => {

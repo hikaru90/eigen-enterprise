@@ -3,7 +3,7 @@
  * outside src/routes, so SvelteKit generates no `./$types` for them; these loose versions replace it.
  * Type-only: the module build bundles `$lib/module-kit/**` and these imports vanish.
  */
-import type { ActionFailure, RequestEvent } from '@sveltejs/kit'
+import type { ActionFailure, RequestEvent, ServerLoadEvent } from '@sveltejs/kit'
 
 type Params = Record<string, string>
 /** The event a module load, action or endpoint gets (`parent()` returns the merged outer layout data). */
@@ -15,8 +15,15 @@ export type ModuleRequestEvent<P extends Params = Params> = Omit<
   parent: () => Promise<Record<string, unknown>>
 }
 
+/**
+ * A module load's event: also the core load's `depends`, so `invalidate(dep)` in the browser
+ * reruns this page's load (the core page load it runs in) and no other.
+ */
+export type ModuleLoadEvent<P extends Params = Params> = ModuleRequestEvent<P> &
+  Pick<ServerLoadEvent, 'depends'>
+
 export type PageServerLoad<P extends Params = Params> = (
-  event: ModuleRequestEvent<P>,
+  event: ModuleLoadEvent<P>,
 ) => Record<string, unknown> | void | Promise<Record<string, unknown> | void>
 export type LayoutServerLoad<P extends Params = Params> = PageServerLoad<P>
 export type Action<P extends Params = Params> = (event: ModuleRequestEvent<P>) => unknown

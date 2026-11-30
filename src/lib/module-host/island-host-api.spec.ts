@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('$app/forms', () => ({ applyAction: vi.fn(), deserialize: vi.fn() }))
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }))
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn(), invalidateAll: vi.fn() }))
 vi.mock('./island-public-env', () => ({ publicEnv: {} }))
 
 import { createIslandHostApi, embedActionUrl } from './island-host-api'
@@ -22,6 +22,7 @@ describe('island host API: coreData', () => {
     let data: Record<string, unknown> = { shell: { user: 'u1' }, island: { id: 'contacts' } }
     const api = createIslandHostApi({
       goto: noop,
+      invalidate: noop,
       invalidateAll: noop,
       applyAction: noop,
       deserialize: () => ({ type: 'success', status: 200 }),
@@ -60,6 +61,7 @@ describe('island host API: submit', () => {
     const calls: string[] = []
     const api = createIslandHostApi({
       goto: noop,
+      invalidate: noop,
       invalidateAll: async () => void calls.push('invalidateAll'),
       applyAction: async () => void calls.push('applyAction'),
       deserialize: () => ({ type: 'success', status: 200, data: { ok: true } }),
@@ -85,6 +87,28 @@ describe('island host API: submit', () => {
   })
 })
 
+describe('island host API: invalidate(dep)', () => {
+  it("invalidates the core's loads that depend on it, then every island re-reads its props", async () => {
+    const calls: unknown[] = []
+    const api = createIslandHostApi({
+      goto: noop,
+      invalidate: async (dep) => void calls.push(['invalidate', dep]),
+      invalidateAll: async () => void calls.push('invalidateAll'),
+      applyAction: noop,
+      deserialize: () => ({ type: 'success', status: 200 }),
+      publicEnv: {},
+      pageData: () => ({}),
+      fetch,
+      sync: async () => void calls.push('sync'),
+      navigation: nav,
+      service: noService,
+      shallow: noShallow,
+    })
+    await api.invalidate('app:calls')
+    expect(calls).toEqual([['invalidate', 'app:calls'], 'sync'])
+  })
+})
+
 describe('island host API: navigation and client services (§13)', () => {
   it('hands navigation registrations and service lookups to the core', () => {
     const off = vi.fn()
@@ -96,6 +120,7 @@ describe('island host API: navigation and client services (§13)', () => {
     const service = { get: () => 1, subscribe: () => () => {} }
     const api = createIslandHostApi({
       goto: noop,
+      invalidate: noop,
       invalidateAll: noop,
       applyAction: noop,
       deserialize: () => ({ type: 'success', status: 200 }),
@@ -126,6 +151,7 @@ describe('island host API: shallow routing (§13)', () => {
     let state: Record<string, unknown> = {}
     const api = createIslandHostApi({
       goto: noop,
+      invalidate: noop,
       invalidateAll: noop,
       applyAction: noop,
       deserialize: () => ({ type: 'success', status: 200 }),

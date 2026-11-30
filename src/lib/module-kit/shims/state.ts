@@ -29,9 +29,14 @@ export const page = {
   get route() {
     return { id: null }
   },
-  /** The core's page.state (§13 shallow routing), re-read after this island's replaceState/pushState. */
+  /**
+   * The core's page.state (§13 shallow routing), re-read after this island's replaceState/pushState
+   * and after every update from the core (`island.props`): navigation, invalidation, and Back/Forward,
+   * which may restore another history entry's state without a navigation (the page host syncs on popstate).
+   */
   get state() {
     void shallow.tick
+    void island.props
     return islandHost().pageState()
   },
 }

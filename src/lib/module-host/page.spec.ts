@@ -152,6 +152,26 @@ describe('page load', () => {
     ])
     await expect(load(loadEvent('/m/hello'))).rejects.toThrow(/must return an object/)
   })
+
+  it("registers a module load's depends(...) on the core load, so invalidate(dep) reruns only it", async () => {
+    const depends = vi.fn()
+    mount([
+      {
+        pattern: '/m/hello',
+        layoutLoads: [(e) => void (e.depends as (...d: string[]) => void)('hello:layout')],
+        page: {
+          load: (e) => {
+            ;(e.depends as (...d: string[]) => void)('app:calls', 'hello:more')
+            return {}
+          },
+          render: noRender,
+          client: 'a.js',
+        },
+      },
+    ])
+    await load({ ...loadEvent('/m/hello'), depends } as unknown as ServerLoadEvent)
+    expect(depends.mock.calls).toEqual([['hello:layout'], ['app:calls', 'hello:more']])
+  })
 })
 
 describe('page load: shell flags (plan/phase-module-releases.md §13)', () => {

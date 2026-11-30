@@ -22,6 +22,24 @@ export async function syncAllIslands(): Promise<void> {
   await Promise.all([...live].map((sync) => sync()))
 }
 
+/**
+ * Back/Forward (`popstate` on `history`, the window) re-syncs every live island, so each re-reads
+ * the core's `page.state`. A popstate between two shallow entries (pushState/replaceState) changes
+ * the core's page.state without a navigation, so no afterNavigate reaches the islands; a popstate
+ * that navigates is synced again by afterNavigate with the new props. Every host on the page
+ * listens; one popstate syncs once. Returns the removal.
+ */
+const popsSeen = new WeakSet<Event>()
+export function syncIslandsOnHistory(history: EventTarget): () => void {
+  const onPop = (event: Event) => {
+    if (popsSeen.has(event)) return
+    popsSeen.add(event)
+    void syncAllIslands()
+  }
+  history.addEventListener('popstate', onPop)
+  return () => history.removeEventListener('popstate', onPop)
+}
+
 export function createIslandMount(opts: {
   target: () => HTMLElement
   /** The payload to show now (read after a tick, so the component's new props are in). */

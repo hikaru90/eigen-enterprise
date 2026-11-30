@@ -1,6 +1,6 @@
 import type { ActionResult } from '@sveltejs/kit'
 import { applyAction, deserialize } from '$app/forms'
-import { goto, invalidateAll, pushState, replaceState } from '$app/navigation'
+import { goto, invalidate, invalidateAll, pushState, replaceState } from '$app/navigation'
 import { page } from '$app/state'
 import {
   ISLAND_HOST_GLOBAL,
@@ -21,6 +21,8 @@ type Sync = () => Promise<void>
 
 export type IslandHostDeps = {
   goto: IslandHostApi['goto']
+  /** The core's `invalidate` (SvelteKit's). */
+  invalidate: (resource: string | URL | ((url: URL) => boolean)) => Promise<void>
   invalidateAll: () => Promise<void>
   applyAction: (result: ActionResult) => Promise<void>
   deserialize: (text: string) => ActionResult
@@ -46,6 +48,10 @@ export type IslandHostDeps = {
 export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
   return {
     goto: (href, opts) => deps.goto(href, opts),
+    invalidate: async (resource) => {
+      await deps.invalidate(resource)
+      await deps.sync()
+    },
     invalidateAll: async () => {
       await deps.invalidateAll()
       await deps.sync()
@@ -104,6 +110,7 @@ export function installIslandHost(sync: Sync, pageData: () => Record<string, unk
   current = sync
   const api = createIslandHostApi({
     goto,
+    invalidate,
     invalidateAll,
     applyAction,
     deserialize: (text) => deserialize(text),
