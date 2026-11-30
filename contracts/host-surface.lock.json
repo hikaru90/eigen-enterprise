@@ -46,19 +46,6 @@
       "requirePerson"
     ],
     "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
-    "$lib/module-hub/contract": [
-      "MAX_PUBLISH_BODY_BYTES",
-      "MODULE_HUB_CHECKS",
-      "MODULE_HUB_PATHS",
-      "bundleShaSchema",
-      "hubModulePublishV1",
-      "hubModuleRunV1",
-      "hubProblemSchema",
-      "hubPublishAnswer",
-      "hubRefusalAnswer",
-      "hubRunAnswer",
-      "hubRunView"
-    ],
     "$lib/module-hub/core-api-lock": ["CORE_API_LOCK"],
     "$lib/navigation/resolve-app-path": ["resolveAppPath"],
     "$lib/paraglide/messages.js": [
@@ -1492,14 +1479,6 @@
       "wish_trigger_label",
       "wish_votes_one",
       "wish_votes_other"
-    ],
-    "$lib/plugins/routes": [
-      "CORE_ROUTES",
-      "PLUGIN_ROUTES",
-      "allRoutePrefixes",
-      "moduleHref",
-      "pluginOffMessage",
-      "routeOwner"
     ],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
     "$lib/server/auth/user-role": [
