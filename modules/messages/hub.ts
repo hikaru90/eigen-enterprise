@@ -6,8 +6,6 @@ import {
   messageDtos,
   summarize,
   unreadFor,
-  type ConversationSummary,
-  type MessageDto,
   type MessagesDeps,
 } from './service'
 

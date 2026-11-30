@@ -1,6 +1,6 @@
 import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
-import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, ReactionDto, VoiceClipDto } from '$lib/ports/messages'
+import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage } from '$lib/ports/messages'
 import { mentionHandleOf } from '$lib/coworkers/handle'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { isSingleEmoji } from '$lib/messages/emoji'
