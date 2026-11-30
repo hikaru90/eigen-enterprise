@@ -1,0 +1,78 @@
+<script lang="ts">
+  import type { ActionResult } from '@sveltejs/kit'
+  import { onMount, untrack } from 'svelte'
+  import { applyAction, deserialize } from '$app/forms'
+  import { afterNavigate, goto, invalidateAll } from '$app/navigation'
+  import { page } from '$app/state'
+  import type { EmbedPayload } from '$lib/module-host/embed'
+  import { createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
+  import { createIslandMount } from '$lib/module-host/island-mount'
+  import { publicEnv } from '$lib/module-host/island-public-env'
+  import { embedActionPath } from '../../../contracts/official-module'
+
+  /**
+   * A present embed (ModuleEmbed renders this only when the payload is not null). The embed gets
+   * its own host API (never the window's): its forms post to `/_embed/<id>/<name>?/<action>`, and
+   * after a post or `invalidateAll()` the HOST page is invalidated first, so the host's load runs
+   * `loadEmbed` again and hands this component the new payload through its `embed` prop; then the
+   * island is updated from that prop (`sync` reads it after a tick). The last action result stays
+   * the island's `form` until the next post.
+   */
+  let { embed }: { embed: EmbedPayload } = $props()
+
+  // The island owns this markup once hydrated: Svelte prints it once and never re-renders it.
+  const initialHtml = untrack(() => embed.html)
+
+  let target: HTMLElement
+  let form: unknown = null
+
+  const host = createIslandHostApi({
+    goto,
+    invalidateAll: () => invalidateAll(),
+    applyAction: async (result: ActionResult) => {
+      // The result belongs to the embed, never to the host page's `form`; a redirect or an error
+      // is the page's business, as SvelteKit's applyAction handles it.
+      if (result.type === 'success' || result.type === 'failure') form = result.data ?? null
+      else await applyAction(result)
+    },
+    deserialize: (text) => deserialize(text),
+    publicEnv: { ...publicEnv } as Record<string, string>,
+    pageData: () => page.data as Record<string, unknown>,
+    fetch: (...args) => fetch(...args),
+    // `mount` is created below; the host API only calls this after a post or an invalidation.
+    sync: () => mount.sync(),
+    actionUrl: (href) =>
+      embedActionUrl(
+        href,
+        window.location.href,
+        embedActionPath(embed.id, embed.embed.split('.')[1]),
+      ),
+  })
+  const mount = createIslandMount({
+    target: () => target,
+    current: () => ({ ...embed, props: { ...embed.props, form } }),
+    host,
+  })
+
+  onMount(() => {
+    void mount.sync()
+    return () => mount.destroy()
+  })
+
+  afterNavigate(() => {
+    void mount.sync()
+  })
+</script>
+
+<svelte:head>
+  {#each embed.css as href (href)}
+    <link rel="stylesheet" {href} />
+  {/each}
+  <!-- eslint-disable-next-line svelte/no-at-html-tags -- the module's own server render -->
+  {@html embed.head}
+</svelte:head>
+
+<div bind:this={target} data-island={embed.id} data-embed={embed.embed}>
+  <!-- eslint-disable-next-line svelte/no-at-html-tags -- the module's own server render -->
+  {@html initialHtml}
+</div>

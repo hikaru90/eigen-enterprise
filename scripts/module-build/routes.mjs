@@ -82,3 +82,37 @@ export function entryName(pattern) {
     .replace(/[^a-z0-9]+/gi, '-')
     .toLowerCase()
 }
+
+const EMBED_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+const EMBED_FILES = new Set(['+embed.svelte', '+embed.server.ts'])
+
+/**
+ * The embeds/ folder of an official module (plan/phase-module-releases.md §11): one folder per
+ * embed, `embeds/<name>/+embed.svelte` (required) and `+embed.server.ts` (load, actions; optional).
+ * @returns {{ name: string, dir: string, svelte: string, server: string|null }[]}
+ */
+export function scanEmbeds(embedsDir) {
+  if (!existsSync(embedsDir)) return []
+  return readdirSync(embedsDir)
+    .sort()
+    .map((name) => {
+      const dir = path.join(embedsDir, name)
+      if (!statSync(dir).isDirectory())
+        throw new Error(`${dir}: embeds/ holds one folder per embed`)
+      if (!EMBED_NAME.test(name))
+        throw new Error(`${dir}: embed name "${name}" must be lowercase letters, digits and dashes`)
+      const files = readdirSync(dir)
+      for (const f of files)
+        if (f.startsWith('+') && !EMBED_FILES.has(f))
+          throw new Error(
+            `${path.join(dir, f)}: unsupported embed file (allowed: ${[...EMBED_FILES].join(', ')})`,
+          )
+      if (!files.includes('+embed.svelte')) throw new Error(`${dir}: +embed.svelte is missing`)
+      return {
+        name,
+        dir,
+        svelte: path.join(dir, '+embed.svelte'),
+        server: files.includes('+embed.server.ts') ? path.join(dir, '+embed.server.ts') : null,
+      }
+    })
+}

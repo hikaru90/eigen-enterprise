@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { IslandInstance } from '../../../contracts/official-module'
-  import { onMount, tick, untrack } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { afterNavigate } from '$app/navigation'
   import { page } from '$app/state'
-  import { importIslandEntry, installIslandHost } from '$lib/module-host/island-host-api'
+  import { installIslandHost } from '$lib/module-host/island-host-api'
+  import { createIslandMount } from '$lib/module-host/island-mount'
   import type { IslandPayload } from '$lib/module-host/page'
 
   /**
@@ -18,49 +18,22 @@
   const initialHtml = untrack(() => island.html)
 
   let target: HTMLElement
-  let instance: IslandInstance | null = null
-  let entryUrl: string | null = null
-  let queue: Promise<void> = Promise.resolve()
-
-  async function apply(): Promise<void> {
-    await tick()
-    const next = island
-    const props = { ...next.props, form: form ?? null }
-    if (instance && entryUrl === next.client) {
-      instance.update(props)
-      return
-    }
-    if (instance) {
-      instance.destroy()
-      instance = null
-      // eslint-disable-next-line svelte/no-dom-manipulating -- the island owns this subtree, not the core runtime
-      target.innerHTML = next.html
-    }
-    entryUrl = next.client
-    const entry = await importIslandEntry(next.client)
-    instance = entry.hydrate(target, props)
-  }
-
-  /** Bring the island in line with the current props; calls run one after another. */
-  function sync(): Promise<void> {
-    // A failed run still rejects for its caller; the next run starts regardless.
-    const run = queue.catch(() => undefined).then(apply)
-    queue = run
-    return run
-  }
+  const mount = createIslandMount({
+    target: () => target,
+    current: () => ({ ...island, props: { ...island.props, form: form ?? null } }),
+  })
 
   onMount(() => {
-    const uninstall = installIslandHost(sync, () => page.data as Record<string, unknown>)
-    void sync()
+    const uninstall = installIslandHost(mount.sync, () => page.data as Record<string, unknown>)
+    void mount.sync()
     return () => {
       uninstall()
-      instance?.destroy()
-      instance = null
+      mount.destroy()
     }
   })
 
   afterNavigate(() => {
-    void sync()
+    void mount.sync()
   })
 </script>
 

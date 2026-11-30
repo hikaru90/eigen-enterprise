@@ -1,4 +1,4 @@
-import type { OfficialToolContext } from './loader'
+import type { OfficialToolContext } from './context'
 import type { ModuleManifest } from '$lib/kernel/modules'
 
 /**

@@ -191,11 +191,13 @@ export function moduleDirs({ withFixtures = true } = {}) {
   return dirs
 }
 
-/** Host specifiers a module's server side imports (official.ts + routes/ + what they import, transitively). */
+/** Host specifiers a module's server side imports (official.ts + routes/ + embeds/ + what they import, transitively). */
 export async function hostSpecifiersOf(dir) {
   const entries = [path.join(dir, 'official.ts')]
-  const routes = path.join(dir, 'routes')
-  if (existsSync(routes)) entries.push(...walk(routes).filter((f) => /\.(ts|js|svelte)$/.test(f)))
+  for (const tree of ['routes', 'embeds']) {
+    const root = path.join(dir, tree)
+    if (existsSync(root)) entries.push(...walk(root).filter((f) => /\.(ts|js|svelte)$/.test(f)))
+  }
   const found = new Set()
   const seen = new Set()
   const queue = [...entries]

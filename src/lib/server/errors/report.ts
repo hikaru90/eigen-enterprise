@@ -110,6 +110,10 @@ const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
   data_not_found: ['The module asked for a data file that does not exist under extensions/<id>/.'],
   data_conflict: ['The data file changed since the etag the module had: read it again, then write with the new etag.'],
   data_quota: ['A module data file is at most 1 MiB, and a module holds at most 200 MiB: split the data or delete old files.'],
+  port_unavailable: [
+    'An official module asked for a port (`details.port`) that no loaded, switched-on module provides (plan/phase-module-releases.md §11).',
+    "If `details.module` is set, that provider is switched off: switch it on (`ee kernel module_activate`). Otherwise install or load the provider module (`kernel.module_release_status`).",
+  ],
 }
 
 function causeChain(err: unknown): string | undefined {

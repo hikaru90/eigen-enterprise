@@ -25,6 +25,11 @@ export type IslandHostDeps = {
   pageData: () => Record<string, unknown>
   fetch: typeof fetch
   sync: () => Promise<void>
+  /**
+   * Where a form posts (§11): an embed rewrites its relative `?/<action>` posts to
+   * `/_embed/<id>/<name>?/<action>` (`embedActionUrl`). Absent: the form's own action.
+   */
+  actionUrl?: (href: string) => string
 }
 
 /** The host API over explicit dependencies (the real ones in `installIslandHost`). */
@@ -42,10 +47,11 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
     },
     submit: async (form, submitter) => {
       // As use:enhance: the submitter's formaction wins, its name/value goes with the data.
-      const action =
+      const own =
         submitter && submitter.hasAttribute('formaction')
           ? (submitter as HTMLButtonElement).formAction
           : form.action
+      const action = deps.actionUrl ? deps.actionUrl(own) : own
       const body = submitter ? new FormData(form, submitter) : new FormData(form)
       const response = await deps.fetch(action, {
         method: 'POST',
@@ -93,4 +99,16 @@ export async function importIslandEntry(url: string): Promise<IslandClientEntry>
   if (typeof entry.hydrate !== 'function')
     throw new Error(`island entry ${url} exports no hydrate()`)
   return entry as IslandClientEntry
+}
+
+/**
+ * An embed's form post target (§11): a post to the host page itself (a relative `?/<action>`, which
+ * the browser resolves against the host page's URL) goes to the embed's action route
+ * `/_embed/<id>/<name>?/<action>`; any other address is posted to as written.
+ */
+export function embedActionUrl(href: string, hostHref: string, actionPath: string): string {
+  const url = new URL(href, hostHref)
+  const host = new URL(hostHref)
+  if (url.origin !== host.origin || url.pathname !== host.pathname) return url.href
+  return new URL(`${actionPath}${url.search}`, host).href
 }

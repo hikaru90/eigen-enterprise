@@ -1,22 +1,27 @@
-import type { OfficialToolContext } from './loader'
 import { existsSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { registerModuleTools } from '$lib/kernel/wiring'
+import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
+import { providePort } from './ports'
 
 /**
  * Official modules from their SOURCE (`modules/<id>/official.ts`, every `modules/<id>` with a
  * release.json), registered into a kernel the way the loader registers a bundle: the manifest
- * (registerOfficialModule), its tools (removable, gated by the manifest's approvalGated), then
- * system seeding. For the processes that run from the repository: specs, the core-api contract
+ * (registerOfficialModule), its tools (removable, gated by the manifest's approvalGated), its
+ * ports (§11), then system seeding; `start` is not called (no background work in these processes). For the processes that run from the repository: specs, the core-api contract
  * snapshot and the `npm run ee` CLI (tsx). The running app loads built bundles at boot
  * (boot.ts → loader.ts) and never imports module source.
  */
 type OfficialSource = {
-  default: { manifest: unknown; tools: (ctx: unknown) => unknown[] | Promise<unknown[]> }
+  default: {
+    manifest: unknown
+    tools: (ctx: unknown) => unknown[] | Promise<unknown[]>
+    ports?: (ctx: unknown) => Record<string, unknown> | Promise<Record<string, unknown>>
+  }
 }
 
 const MODULES_DIR = resolve(import.meta.dirname, '../../../modules')
@@ -56,6 +61,8 @@ export async function registerOfficialModulesFromSource(
   kernel: OfficialToolContext,
 ): Promise<string[]> {
   const ids: string[] = []
+  // The same context the loader gives a bundle (§11): tools(ctx) and ports(ctx) see one ctx.
+  const ctx = officialModuleContext(kernel)
   for (const id of officialSourceIds()) {
     if (kernel.modules.get(id)) continue
     const definition = await loadSource(id)
@@ -65,8 +72,10 @@ export async function registerOfficialModulesFromSource(
         `modules/${id}/official.ts: its manifest says id ${manifest.id}; the folder must carry the module id`,
       )
     kernel.modules.registerOfficialModule(manifest)
-    const tools = (await definition.tools(kernel)) as ToolDescriptor[]
+    const tools = (await definition.tools(ctx)) as ToolDescriptor[]
     registerModuleTools(kernel.registry, kernel.modules, tools, { removable: true })
+    for (const [name, impl] of Object.entries((await definition.ports?.(ctx)) ?? {}))
+      providePort(name, impl, id)
     await seedSystemModule(kernel, manifest)
     ids.push(id)
   }

@@ -24,8 +24,11 @@ export default {
     },
   ],
   routes: [],
-  start: () => {
+  // §11: a port; start(ctx) sees the same ctx (it records whether ctx.ports is there).
+  ports: () => ({ 'relfix.version': { version: () => VERSION } }),
+  start: (ctx) => {
     probe().events.push(`start ${VERSION}`)
+    probe().startCtx = typeof ctx?.ports?.get
     if (probe().failStart === VERSION) throw new Error(`start of ${VERSION} failed on purpose`)
   },
   stop: () => {

@@ -5,7 +5,13 @@
   "coreApi": "^1.0.0",
   "hostSurface": "0000000000000000000000000000000000000000000000000000000000000000",
   "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "mounts": [{ "prefix": "/m/relfix", "kind": "page" }],
+  "mounts": [
+    {
+      "prefix": "/m/relfix",
+      "kind": "page"
+    }
+  ],
   "css": [],
-  "migrations": ["0001_relfix_init"]
+  "migrations": ["0001_relfix_init"],
+  "ports": ["relfix.version"]
 }

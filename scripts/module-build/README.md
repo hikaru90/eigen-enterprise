@@ -15,8 +15,10 @@ node scripts/module-build/surface.mjs --check         # exits 1 when the lock or
 
 ```
 modules/<id>/
-  release.json          { "id", "version" (semver), "coreApi": "^1.0.0", "mounts": [{ "prefix", "kind": "page"|"api" }] }
-  official.ts           default export { manifest, tools(ctx), start?, stop? }  (OfficialModuleDefinition minus routes)
+  release.json          { "id", "version" (semver), "coreApi": "^1.0.0", "mounts": [{ "prefix", "kind": "page"|"api" }],
+                          "ports"?: ["<id>.<name>", …] }  (the ports official.ts provides; copied to module.json)
+  official.ts           default export { manifest, tools(ctx), ports?(ctx), start?(ctx), stop? }  (OfficialModuleDefinition minus routes, embeds)
+  embeds/<name>/        +embed.svelte (data, form), +embed.server.ts (load, actions; optional): embed <id>.<name> (§11)
   routes/<url path>/    +page.svelte, +page.server.ts (load, actions), +layout.svelte, +layout.server.ts (load),
                         +server.ts (GET/POST/PUT/PATCH/DELETE); segments: static, [param], [...rest] (last only)
   migrations/           NNNN_name.sql + meta/_journal.json (the drizzle/ format)
@@ -43,6 +45,14 @@ modules/<id>/
   `hydrate(target, props)` → `{ update, destroy }`; hashed shared chunks in `client/chunks/`.
   Vite `base` is `/_modules/<id>/<version>/`. `client/<id>.css`: the module's Tailwind.
 - `migrations/`: copied as is.
+- §11 embeds: `embeds` in server.mjs, one `{ name, load, actions, render, client }` per `embeds/<name>/`
+  (`render` = `svelte/server` render of `+embed.svelte` with `data` and `form`; `client/embed-<name>.js`
+  is its client entry, the same machinery as a page's); module.json `embeds` lists the names.
+  module.json `ports` = release.json `ports`; the loader refuses a bundle whose `ports(ctx)` keys differ.
+- Every client entry's `hydrate(target, props, host?)` keeps `host` (an embed's own host API: its
+  forms post to `/_embed/<id>/<name>?/<action>`, its `invalidateAll` refreshes the host page and
+  then the embed). One island per bundle is on screen at a time: a second hydrate throws (so an
+  embed cannot sit on its own module's page).
 
 `<dist root>/DISTRIBUTION.json` = `{ "modules": { "<id>": "<version>" } }`: after each build the
 entry for that id becomes the built version unless a newer (semver) version is already listed.

@@ -213,6 +213,7 @@ export default defineConfig({
       'src/routes/login/login-page.svelte.spec.ts',
       // Official modules' page host (plan/phase-module-releases.md §9).
       'src/lib/components/island-host.svelte.spec.ts',
+      'src/lib/components/module-embed.svelte.spec.ts',
     ],
     exclude: ['src/routes/demo/playwright/**/*.ts', '**/*.e2e.ts'],
     fileParallelism: false,

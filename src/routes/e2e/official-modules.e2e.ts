@@ -8,7 +8,10 @@ import { gotoHydrated, registerUser } from './test-helpers'
  * (built by scripts/e2e-hello-module.sh into modules-dist/: 0.1.0 named by DISTRIBUTION.json,
  * 0.2.0 with a "module v2" heading) is loaded at boot; its page renders on the server and
  * hydrates, its form action, endpoint and tool work, and 0.2.0 is installed and rolled back
- * through the kernel tools while the same dev server keeps running.
+ * through the kernel tools while the same dev server keeps running. §11: its `hello.greet` tool
+ * reaches the `hello.greeter` port at call time, and its `hello.card` embed sits on a core page
+ * (the dev-only /e2e-harness/embed), rendered on the server, hydrated, with a working action that
+ * refreshes the host page; after the install of 0.2.0 the same page shows the v2 card.
  */
 
 type ToolResult = { ok: true; value: unknown } | { ok: false; text: string }
@@ -171,11 +174,53 @@ test.describe('Official modules: hello bundle in the running app', () => {
         expect(await ping.json()).toEqual({ pong: true })
       })
 
-      await test.step('the tool hello.greet through the registry, once hello is switched on', async () => {
+      await test.step('the tool hello.greet through the registry (via its hello.greeter port), once hello is switched on', async () => {
         await toolApprovedIfAsked(page, 'kernel.module_activate', { module_id: 'hello' })
         expect(await tool(page, 'hello.greet', { name: 'Linus' })).toEqual({
           greeting: 'Hello, Linus!',
         })
+      })
+
+      await test.step('embed hello.card on a core page: server HTML, hydration, action, host refresh', async () => {
+        const res = await page.request.get('/e2e-harness/embed')
+        expect(res.status()).toBe(200)
+        const html = await res.text()
+        expect(html).toContain('data-embed="hello.card"')
+        expect(html).toContain('Hello card</h2>')
+        expect(html).toContain('On /e2e-harness/embed')
+
+        await gotoHydrated(page, '/e2e-harness/embed')
+        const cardCounter = page.getByRole('button', { name: /^Card clicked \d+$/ })
+        await expect(async () => {
+          await cardCounter.click()
+          await expect(cardCounter).not.toHaveText('Card clicked 0', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+        expect(
+          (await islandScripts(page)).some((p) => p.startsWith('/_modules/hello/0.1.0/client/embed-card')),
+        ).toBe(true)
+
+        const hostLoads = async () =>
+          Number((await page.getByTestId('host-loads').textContent())?.replace(/\D+/g, ''))
+        const greeted = async () =>
+          Number((await page.getByTestId('hello-card-greeted').textContent())?.replace(/\D+/g, ''))
+        const loadsBefore = await hostLoads()
+        const greetedBefore = await greeted()
+        await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true))
+        const posted = page.waitForRequest(
+          (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/_embed/hello/card',
+        )
+        await page.getByRole('textbox', { name: 'Card name' }).fill('Ada')
+        await page.getByRole('button', { name: 'Greet from card' }).click()
+        await posted
+        await expect(page.getByTestId('hello-card').getByText('Hello, Ada!')).toBeVisible()
+        await expect(page.getByTestId('hello-card-greeted')).toHaveText(`Greeted ${greetedBefore + 1}`)
+        expect(await hostLoads()).toBeGreaterThan(loadsBefore)
+        await page.getByRole('textbox', { name: 'Card name' }).fill('')
+        await page.getByRole('button', { name: 'Greet from card' }).click()
+        await expect(page.getByTestId('hello-card').getByText('Name is required')).toBeVisible()
+        expect(
+          await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload),
+        ).toBe(true)
       })
 
       await test.step('status: 0.1.0 loaded, 0.2.0 available', async () => {
@@ -209,6 +254,13 @@ test.describe('Official modules: hello bundle in the running app', () => {
           scripts.some((p) => p.startsWith('/_modules/hello/0.1.0/')),
           scripts.join('\n'),
         ).toBe(false)
+        // The embed on the core page is v2 now, with the port-backed tool still answering.
+        expect(await (await page.request.get('/e2e-harness/embed')).text()).toContain(
+          'Hello card v2</h2>',
+        )
+        await gotoHydrated(page, '/e2e-harness/embed')
+        await expect(page.getByRole('heading', { name: 'Hello card v2' })).toBeVisible()
+        expect(await tool(page, 'hello.greet', { name: 'Ada' })).toEqual({ greeting: 'Hello, Ada!' })
       })
 
       await test.step('rollback (approved): 0.1.0 is back', async () => {

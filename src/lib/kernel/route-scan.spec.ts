@@ -164,3 +164,26 @@ describe('route scanner: forwarders to official modules (plan/phase-module-relea
     expect(entryPointsOf('routes/m/y/+page.server.ts', reader(files))).toEqual(['?/save'])
   })
 })
+
+describe('route scanner: official-module embeds (plan/phase-module-releases.md §11)', () => {
+  it("lists an embed's actions like a page's", () => {
+    const files = {
+      '../modules/hello/embeds/card/+embed.server.ts': `
+        export const load = () => ({})
+        export const actions = { greet: async () => ({}), wave: async () => ({}) }
+      `,
+    }
+    expect(entryPointsOf('../modules/hello/embeds/card/+embed.server.ts', reader(files))).toEqual([
+      '?/greet',
+      '?/wave',
+    ])
+  })
+
+  it('lists nothing for the core _embed forwarder (the embeds are scanned instead)', () => {
+    const files = {
+      'routes/(nucleus)/_embed/[id]/[name]/+page.server.ts': `export { embedActions as actions } from '$lib/module-host/embed'`,
+      'lib/module-host/embed.ts': `export const embedActions = new Proxy({}, {})`,
+    }
+    expect(entryPointsOf('routes/(nucleus)/_embed/[id]/[name]/+page.server.ts', reader(files))).toEqual([])
+  })
+})

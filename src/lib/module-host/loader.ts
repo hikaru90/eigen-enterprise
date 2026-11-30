@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url'
 import { manifestSchema } from '$lib/kernel/manifest-schema'
 import type { ModuleManifest } from '$lib/kernel/modules'
 import type { ToolDescriptor } from '$lib/kernel/types'
-import type { WiredKernel } from '$lib/kernel/wiring'
 import { registerModuleTools } from '$lib/kernel/wiring'
 import { CORE_API_VERSION } from '../../../contracts/core-api-version'
 import { satisfiesCoreApi } from '../../../contracts/module-manifest'
@@ -18,9 +17,11 @@ import {
   type OfficialModuleDefinition,
   type OfficialModuleJson,
 } from '../../../contracts/official-module'
+import { officialModuleContext, type OfficialToolContext } from './context'
 import { seedSystemModule } from './kernel-glue'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
+import { providePort, withdrawPorts } from './ports'
 import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
 
 /**
@@ -38,11 +39,7 @@ import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
  * applied either way: they only add (expand/contract), so the old version runs on them.
  */
 
-/** What an official module's `tools(ctx)` receives: the kernel it is loaded into (as core module wiring sees it). */
-export type OfficialToolContext = Pick<
-  WiredKernel,
-  'registry' | 'modules' | 'activations' | 'eventSink' | 'approvals'
->
+export type { OfficialToolContext } from './context'
 
 export type ModuleLoader = {
   loadVersion(dir: string): Promise<LoadedModule>
@@ -50,7 +47,13 @@ export type ModuleLoader = {
   loadedTools(id: string): ToolDescriptor[]
 }
 
-type Live = { module: LoadedModule; manifest: ModuleManifest; tools: ToolDescriptor[] }
+type Live = {
+  module: LoadedModule
+  manifest: ModuleManifest
+  tools: ToolDescriptor[]
+  /** The ports it provides (§11), `{ '<id>.<name>': impl }`. */
+  ports: Record<string, unknown>
+}
 
 /**
  * Import of the bundle's server.mjs from disk. `@vite-ignore` keeps the bundler away from it: in
@@ -73,6 +76,8 @@ export function createModuleLoader(deps: {
   const { kernel, sql } = deps
   const log = deps.log ?? console.info
   const live = new Map<string, Live>()
+  // One context for every module of this kernel: tools(ctx), ports(ctx) and start(ctx) (§11).
+  const ctx = officialModuleContext(kernel)
 
   return {
     loadedTools: (id) => [...(live.get(id)?.tools ?? [])],
@@ -119,7 +124,7 @@ export function createModuleLoader(deps: {
         throw new Error(
           `module ${json.id} ${json.version}: its manifest says id ${manifest.id}, module.json says ${json.id}; they must be equal`,
         )
-      const tools = (await definition.tools(kernel)) as ToolDescriptor[]
+      const tools = (await definition.tools(ctx)) as ToolDescriptor[]
       if (!Array.isArray(tools))
         throw new Error(`module ${json.id} ${json.version}: tools(ctx) did not return an array`)
       const names = new Set(tools.map((t) => t.name))
@@ -134,10 +139,14 @@ export function createModuleLoader(deps: {
             `module ${json.id} ${json.version}: tool ${t.name} says it belongs to module ${t.module}`,
           )
 
+      const ports = await definition.ports?.(ctx) ?? {}
+      checkPortsAndEmbeds(json, definition, ports)
+
       const next: Live = {
         module: { id: json.id, version: json.version, json, dir, definition },
         manifest,
         tools,
+        ports,
       }
       const old = live.get(json.id) ?? null
       if (!old && kernel.modules.get(json.id))
@@ -167,7 +176,7 @@ export function createModuleLoader(deps: {
         await seedSystemModule(kernel, manifest)
         step = 'start it'
         live.set(json.id, next)
-        await definition.start?.()
+        await definition.start?.(ctx)
       } catch (err) {
         live.delete(json.id)
         const why = `module ${json.id} ${json.version} could not be swapped in (at "${step}"): ${(err as Error).message}`
@@ -183,7 +192,7 @@ export function createModuleLoader(deps: {
             mount(old)
             setLoadedModule(old.module)
             live.set(json.id, old)
-            await old.module.definition.start?.()
+            await old.module.definition.start?.(ctx)
           }
         } catch (restoreErr) {
           throw new Error(
@@ -205,7 +214,9 @@ export function createModuleLoader(deps: {
     kernel.modules.registerOfficialModule(v.manifest)
     try {
       registerModuleTools(kernel.registry, kernel.modules, v.tools, { removable: true })
+      for (const [name, impl] of Object.entries(v.ports)) providePort(name, impl, v.module.id)
     } catch (err) {
+      withdrawPorts(v.module.id)
       for (const t of v.tools)
         if (kernel.registry.get(t.name)?.module === v.module.id) kernel.registry.unregister(t.name)
       kernel.modules.unregisterOfficialModule(v.module.id)
@@ -214,9 +225,32 @@ export function createModuleLoader(deps: {
   }
 
   function unmount(v: Live): void {
+    withdrawPorts(v.module.id)
     for (const t of v.tools) if (kernel.registry.get(t.name)) kernel.registry.unregister(t.name)
     kernel.modules.unregisterOfficialModule(v.module.id)
   }
+}
+
+/** §11: `ports(ctx)` gives exactly module.json's ports, `embeds` exactly its embeds. */
+function checkPortsAndEmbeds(
+  json: OfficialModuleJson,
+  definition: OfficialModuleDefinition,
+  ports: unknown,
+): void {
+  const where = `module ${json.id} ${json.version}`
+  if (typeof ports !== 'object' || ports === null || Array.isArray(ports))
+    throw new Error(`${where}: ports(ctx) did not return an object of port implementations`)
+  const same = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',')
+  const given = Object.keys(ports)
+  if (!same(given, json.ports ?? []))
+    throw new Error(
+      `${where}: ports(ctx) provides [${given.sort().join(', ')}], module.json lists [${(json.ports ?? []).join(', ')}]; they must be equal`,
+    )
+  const embeds = (definition.embeds ?? []).map((e) => e.name)
+  if (!same(embeds, json.embeds ?? []))
+    throw new Error(
+      `${where}: its server entry has embeds [${embeds.sort().join(', ')}], module.json lists [${(json.embeds ?? []).join(', ')}]; they must be equal`,
+    )
 }
 
 export async function readModuleJson(dir: string): Promise<OfficialModuleJson> {
@@ -243,6 +277,10 @@ function checkDefinition(json: OfficialModuleJson, value: unknown): OfficialModu
   const d = value as Partial<OfficialModuleDefinition>
   if (typeof d.tools !== 'function') throw new Error(`${where} has no tools(ctx) function`)
   if (!Array.isArray(d.routes)) throw new Error(`${where} has no routes array`)
+  if (d.ports !== undefined && typeof d.ports !== 'function')
+    throw new Error(`${where} has ports that is not a function`)
+  if (d.embeds !== undefined && !Array.isArray(d.embeds))
+    throw new Error(`${where} has embeds that is not an array`)
   if (d.start !== undefined && typeof d.start !== 'function')
     throw new Error(`${where} has a start that is not a function`)
   if (d.stop !== undefined && typeof d.stop !== 'function')
