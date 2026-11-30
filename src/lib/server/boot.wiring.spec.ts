@@ -689,6 +689,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'kernel.module_activate',
   'kernel.module_deactivate',
   'kernel.module_list',
+  'kernel.module_release_available',
   'kernel.module_release_install',
   'kernel.module_release_rollback',
   'kernel.module_release_status',

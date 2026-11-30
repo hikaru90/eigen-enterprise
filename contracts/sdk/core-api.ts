@@ -3635,6 +3635,17 @@ export type CoreApiTools = {
     input: Record<string, unknown>
     output: unknown
   }
+  "kernel.module_release_available": {
+    input: {
+      "id": string
+    }
+    output: {
+      "id": string
+      "local": Array<string>
+      "released": Array<string>
+      "source": string
+    }
+  }
   "kernel.module_release_install": {
     input: {
       "id": string
@@ -5890,6 +5901,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.module_activate",
   "kernel.module_deactivate",
   "kernel.module_list",
+  "kernel.module_release_available",
   "kernel.module_release_install",
   "kernel.module_release_rollback",
   "kernel.module_release_status",

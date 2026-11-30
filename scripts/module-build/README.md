@@ -73,3 +73,49 @@ in every module file and `$lib/components` file the client bundle includes, insi
 each core file's runtime export names, and writes `contracts/host-surface.lock.json` and
 `src/lib/module-host/surface.generated.ts` (`HOST_SURFACE`, `HOST_SURFACE_SHA256`), both
 prettier-formatted. A build fails when a module imports a specifier missing from the lock.
+
+## Releases
+
+**In every core release.** `scripts/release.sh` (in its build container, after `npm run build`) runs
+`surface.mjs --check` and `build.mjs --all` (every `modules/*/release.json`, never the fixtures) and
+ships `modules-dist/` in the tarball: `<app>/modules-dist/<id>/<version>/` + `DISTRIBUTION.json`
+(`{"modules":{}}` while no module has moved). These are the defaults a box boots.
+
+**On its own train.** `scripts/module-release.sh <id>` builds `modules/<id>` into
+`dist/module-release/`: `<id>-<version>.tar.gz` (the bundle dir at the archive root; packed by
+`scripts/module-release-pack.mjs`: ustar, sorted, mtime 0, root-owned, gzip with no name or time,
+so one bundle gives one sha256 on any machine) and `SHA256SUMS`, signed (`SHA256SUMS.sig`) with
+`~/.config/eigenenterprise/release-signing.pem` when it exists, like `scripts/release.sh`. One build
+for every CPU: `server.mjs` is JS and the core's packages resolve at runtime.
+
+Cutting one (the owner):
+
+```sh
+# bump "version" in modules/<id>/release.json, commit, push (npm run push -- origin main)
+git tag mod/<id>/v<version> && git push origin mod/<id>/v<version>
+```
+
+`.github/workflows/module-release.yml` refuses a tag whose version is not the release.json one,
+builds, signs with `EE_RELEASE_SIGNING_KEY`, refuses unless the signature verifies against the key
+`ee/install.sh` embeds, and publishes the GitHub Release `mod/<id>/v<version>` with
+`--latest=false` (install.sh reads `releases/latest/download`, which must stay the core). Notes: the
+commits touching `modules/<id>` since the previous `mod/<id>/v*` tag.
+
+**On a box** (`src/lib/module-host/{download,verify}.ts`): `kernel.module_release_install {id,
+version}` loads a version found under `modules-dist/` or `$EE_STATE_DIR/official-modules/`; any
+other is fetched from the box's release source (ee's `settings.releaseSource`, the one the core
+upgrades from):
+
+| source | files at                                                                     |
+| ------ | ---------------------------------------------------------------------------- |
+| github | `https://github.com/<repo>/releases/download/mod%2F<id>%2Fv<version>/<file>` |
+| dir    | `<path>/mod/<id>/v<version>/<file>` (copy `dist/module-release/*` there)     |
+| url    | `<base>/mod/<id>/v<version>/<file>`                                          |
+
+It verifies `SHA256SUMS.sig` with the release key or its backup (`ee/src/release-key.ts`) and the
+tarball's sha256, refuses any entry that is not a relative file or directory (absolute, `..`, link,
+device), unpacks into `$EE_STATE_DIR/official-modules/<id>/<version>/` and loads it. That root holds
+a `node_modules` link to the running core's, re-made when the core moves. Boot loads the recorded
+version from there with no network. `kernel.module_release_available {id}` lists the released
+versions (GitHub: the public releases API, unauthenticated; dir: its folders; a url source cannot
+be listed and says so).

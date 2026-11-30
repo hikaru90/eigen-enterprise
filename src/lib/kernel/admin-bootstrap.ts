@@ -213,6 +213,7 @@ function liveModuleReleasePort(): ModuleReleasePort {
     status: async () => (await host()).status(),
     install: async (id, version, by) => (await host()).install(id, version, by),
     rollback: async (id, by) => (await host()).rollback(id, by),
+    available: async (id) => (await host()).available(id),
   }
 }
 

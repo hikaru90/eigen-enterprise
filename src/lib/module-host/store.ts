@@ -2,7 +2,11 @@ import type postgres from 'postgres'
 import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { officialModuleId, officialModuleVersion, OFFICIAL_MODULE_JSON } from '../../../contracts/official-module'
+import {
+  officialModuleId,
+  officialModuleVersion,
+  OFFICIAL_MODULE_JSON,
+} from '../../../contracts/official-module'
 
 /**
  * Where official-module bundles live and which version runs (plan/phase-module-releases.md §9).
@@ -10,6 +14,11 @@ import { officialModuleId, officialModuleVersion, OFFICIAL_MODULE_JSON } from '.
  * Bundles: `<root>/<id>/<version>/` with root = `${process.cwd()}/modules-dist` (the core release
  * ships it), and `<root>/DISTRIBUTION.json` = {"modules": {"<id>": "<version>"}} naming the
  * default versions. Fixed layout, no env override.
+ *
+ * Installed (downloaded) bundles: `$EE_STATE_DIR/official-modules/<id>/<version>/`, written by
+ * kernel.module_release_install after the release's signature and sha256 check (verify.ts). That
+ * root also holds a `node_modules` link to the running core's node_modules, so a bundle's bare
+ * imports (zod, …) resolve from the core exactly as they do under modules-dist/.
  *
  * Record: kernel_official_modules (id, version, previous_version, installed_at, installed_by).
  * Boot loads the recorded version of a module when a row exists, else the DISTRIBUTION one.
@@ -20,7 +29,18 @@ export const DISTRIBUTION_JSON = 'DISTRIBUTION.json'
 
 export const defaultDistRoot = (): string => join(process.cwd(), OFFICIAL_MODULES_DIST)
 
-export const bundleDir = (root: string, id: string, version: string): string => join(root, id, version)
+export const OFFICIAL_MODULES_STATE = 'official-modules'
+
+/** `$EE_STATE_DIR/official-modules`, or null on a server that does not run under ee (nothing can be installed there). */
+export const defaultInstalledRoot = (
+  env: Record<string, string | undefined> = process.env,
+): string | null => {
+  const state = env.EE_STATE_DIR?.trim()
+  return state ? join(state, OFFICIAL_MODULES_STATE) : null
+}
+
+export const bundleDir = (root: string, id: string, version: string): string =>
+  join(root, id, version)
 
 /** The DISTRIBUTION map, or null when the root does not exist (no official modules shipped yet). */
 export async function readDistribution(root: string): Promise<Record<string, string> | null> {
@@ -30,15 +50,20 @@ export async function readDistribution(root: string): Promise<Record<string, str
   try {
     raw = JSON.parse(await readFile(path, 'utf8'))
   } catch (err) {
-    throw new Error(`${path} cannot be read as JSON (${root} exists, so it must name the default module versions): ${(err as Error).message}`, { cause: err })
+    throw new Error(
+      `${path} cannot be read as JSON (${root} exists, so it must name the default module versions): ${(err as Error).message}`,
+      { cause: err },
+    )
   }
   const modules = (raw as { modules?: unknown })?.modules
   if (typeof modules !== 'object' || modules === null || Array.isArray(modules))
     throw new Error(`${path} must be {"modules": {"<id>": "<version>"}}`)
   const out: Record<string, string> = {}
   for (const [id, version] of Object.entries(modules)) {
-    if (!officialModuleId.safeParse(id).success) throw new Error(`${path}: "${id}" is not a module id`)
-    if (!officialModuleVersion.safeParse(version).success) throw new Error(`${path}: ${id} has version "${String(version)}", not MAJOR.MINOR.PATCH`)
+    if (!officialModuleId.safeParse(id).success)
+      throw new Error(`${path}: "${id}" is not a module id`)
+    if (!officialModuleVersion.safeParse(version).success)
+      throw new Error(`${path}: ${id} has version "${String(version)}", not MAJOR.MINOR.PATCH`)
     out[id] = version as string
   }
   return out
@@ -50,7 +75,12 @@ export async function availableVersions(root: string, id: string): Promise<strin
   if (!existsSync(dir)) return []
   const entries = await readdir(dir, { withFileTypes: true })
   return entries
-    .filter((e) => e.isDirectory() && officialModuleVersion.safeParse(e.name).success && existsSync(join(dir, e.name, OFFICIAL_MODULE_JSON)))
+    .filter(
+      (e) =>
+        e.isDirectory() &&
+        officialModuleVersion.safeParse(e.name).success &&
+        existsSync(join(dir, e.name, OFFICIAL_MODULE_JSON)),
+    )
     .map((e) => e.name)
     .sort(compareSemver)
 }
@@ -72,11 +102,19 @@ export type OfficialModuleRecord = {
 
 // installed_at is a Date on a plain pool, but text on the app's pool: drizzle's postgres-js driver
 // turns the timestamp parsers off on the client it wraps (appSql is shared with it).
-type Row = { id: string; version: string; previous_version: string | null; installed_at: Date | string; installed_by: string | null }
+type Row = {
+  id: string
+  version: string
+  previous_version: string | null
+  installed_at: Date | string
+  installed_by: string | null
+}
 const toRecord = (r: Row): OfficialModuleRecord => {
   const installedAt = new Date(r.installed_at)
   if (Number.isNaN(installedAt.getTime()))
-    throw new Error(`kernel_official_modules row ${r.id}: installed_at ${JSON.stringify(r.installed_at)} is not a time`)
+    throw new Error(
+      `kernel_official_modules row ${r.id}: installed_at ${JSON.stringify(r.installed_at)} is not a time`,
+    )
   return {
     id: r.id,
     version: r.version,
@@ -95,7 +133,12 @@ export function officialModuleStore(sql: postgres.Sql) {
       const [row] = await sql<Row[]>`SELECT * FROM kernel_official_modules WHERE id = ${id}`
       return row ? toRecord(row) : null
     },
-    async record(input: { id: string; version: string; previousVersion: string | null; installedBy: string | null }): Promise<void> {
+    async record(input: {
+      id: string
+      version: string
+      previousVersion: string | null
+      installedBy: string | null
+    }): Promise<void> {
       await sql`
         INSERT INTO kernel_official_modules (id, version, previous_version, installed_at, installed_by)
         VALUES (${input.id}, ${input.version}, ${input.previousVersion}, now(), ${input.installedBy})
