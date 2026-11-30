@@ -57,7 +57,7 @@
 <div class="mt-4"><NextUpStrip today={data.today} {logError} /></div>
 
 <SectionHeader
-  title="Everyone"
+  title={`Everyone · ${data.contacts.length}`}
   description="Your contacts and the ones shared with the whole team or with you, by name. Select some to share them or make them private."
   testid="contacts-section"
 />
