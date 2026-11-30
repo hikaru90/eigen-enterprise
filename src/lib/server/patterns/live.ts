@@ -11,8 +11,10 @@ import { kernelEvents } from '$lib/server/db/kernel.schema'
 import { patternDigest } from '$lib/server/db/patterns.schema'
 import { stripMarkdownJsonFences } from '$lib/server/memory/llm-json-content'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import { MESSAGES_MODULE_ID } from '../../../../modules/messages/manifest'
 import { messageActivityEvents } from './message-activity'
+
+/** Messages' module id (modules/messages, an official module: never imported here). */
+const MESSAGES_MODULE_ID = 'messages'
 
 /**
  * Production wiring of the What's happening digest: the audit trail's changes, the kernel

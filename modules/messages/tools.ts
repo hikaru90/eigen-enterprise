@@ -123,7 +123,7 @@ async function liveWhereDrive(): Promise<WhereDrivePort> {
 }
 
 async function liveCoworkers(): Promise<CoworkerPresencePort> {
-  return (await import('$lib/server/coworkers/presence')).liveCoworkerPresence()
+  return (await import('$lib/server/coworkers/presence')).liveCoworkerPresence((await import('./typing')).typingBoard())
 }
 
 function livePush(d: MessagesDeps, c: Conversation, m: MessageDto): void {

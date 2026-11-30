@@ -9,6 +9,26 @@
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
     "$env/dynamic/private": ["env"],
+    "$lib/ai-usage/usage": [
+      "NEAR_CAP_SHARE",
+      "formatAiUsd",
+      "formatTokens",
+      "replyCostLine",
+      "replyCostSchema",
+      "usageMeter",
+      "usageSentence"
+    ],
+    "$lib/ai-usage/view": [
+      "AI_USAGE_PERIODS",
+      "dailyBars",
+      "formatShown",
+      "periodLabel",
+      "periodOf",
+      "periodRange",
+      "providerUsdOf",
+      "shownAmount",
+      "usedProducts"
+    ],
     "$lib/app-version": ["APP_VERSION"],
     "$lib/brand-theme/emitter": [
       "accessibleTokens",
@@ -27,6 +47,16 @@
     ],
     "$lib/brand-theme/fonts": ["FONT_CLASS_DISTANCE", "FONT_CLASS_TABLE", "classifyFontFamily"],
     "$lib/brand-theme/tint": ["grayscaleTint"],
+    "$lib/calls/client": [
+      "CallRequestError",
+      "brainClient",
+      "callsClient",
+      "chatClient",
+      "guestCallsClient",
+      "guestChatClient",
+      "problemOf",
+      "shownProblemOf"
+    ],
     "$lib/calls/devices": [
       "DEVICES_KEY",
       "DEVICE_KINDS",
@@ -38,6 +68,14 @@
       "readRemembered",
       "remember",
       "selectedDevice"
+    ],
+    "$lib/calls/format": [
+      "CALLS_DEPENDENCY",
+      "callClock",
+      "callLineLabel",
+      "durationLabel",
+      "historyOf",
+      "readingTurns"
     ],
     "$lib/contribute/contract": [
       "HUB_CONTRIBUTION_KEYS",
@@ -57,6 +95,13 @@
       "CONTRIBUTION_NOTE_MAX_LENGTH",
       "CONTRIBUTION_STATUSES",
       "OPEN_STATUSES"
+    ],
+    "$lib/coworkers/handle": [
+      "COWORKER_EMAIL_DOMAIN",
+      "coworkerEmail",
+      "coworkerSlugFromEmail",
+      "mentionHandleOf",
+      "mentionNamesOf"
     ],
     "$lib/domains/contract": [
       "DOMAIN_STATES",
@@ -139,6 +184,18 @@
       "requirePerson"
     ],
     "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
+    "$lib/messages/emoji": ["MAX_EMOJI_CODEPOINTS", "isSingleEmoji"],
+    "$lib/messages/handles": ["handlesOf", "mentionedIds"],
+    "$lib/messages/presence": [
+      "HEARTBEAT_MS",
+      "IDLE_AFTER_MS",
+      "PresenceHeartbeat",
+      "applyPresence",
+      "presenceLabel",
+      "presenceOf"
+    ],
+    "$lib/messages/quote": ["QUOTE_SNIPPET_MAX", "attachmentMarker", "quoteSnippet"],
+    "$lib/messages/resumable-stream": ["ResumableStream"],
     "$lib/module-host/ports": [
       "bindPortActivations",
       "boundModuleActivations",
@@ -1594,6 +1651,48 @@
       "wish_votes_one",
       "wish_votes_other"
     ],
+    "$lib/presence/where": ["DASHBOARD_AREA", "WHERE_ITEM_KINDS", "parseWhereReport", "sameWhere"],
+    "$lib/profile/profile": [
+      "AVATAR_ROUTE",
+      "AVATAR_SIZE",
+      "MAX_NAME_LENGTH",
+      "PROFILE_STEP_PATH",
+      "avatarUrl",
+      "initialsOf",
+      "isAvatarSha",
+      "isProfileComplete",
+      "normalizeProfileNames",
+      "safeNextPath"
+    ],
+    "$lib/push/client": [
+      "PushRequestError",
+      "fetchVapidPublicKey",
+      "getExistingPushSubscription",
+      "getPushServiceWorkerRegistration",
+      "getPushSupportState",
+      "postSubscribe",
+      "postTestPush",
+      "postUnsubscribe",
+      "shownPushFailure",
+      "subscribeToPush",
+      "unsubscribeFromPush"
+    ],
+    "$lib/pwa/badge": ["syncAppBadge", "totalUnread"],
+    "$lib/server/access": [
+      "ACCESS_LEVELS",
+      "AccessError",
+      "LEVEL_RANK",
+      "RESOURCE_TYPES",
+      "access",
+      "canAccess",
+      "createAccess",
+      "initializeGrants",
+      "kernelAudit",
+      "listGrants",
+      "registerResourceResolver",
+      "setGrants",
+      "subjectKey"
+    ],
     "$lib/server/activity/kernel-events": [
       "FEED_EVENT_TYPES",
       "FEED_PAYLOAD_FIELDS",
@@ -1631,6 +1730,32 @@
       "resolveCompanyIdentity",
       "saveCompanyLogo",
       "saveCompanyName"
+    ],
+    "$lib/server/coworkers/presence": ["coworkerPresencePort", "liveCoworkerPresence"],
+    "$lib/server/coworkers/service": [
+      "ACCOUNTABILITIES_MAX",
+      "ACCOUNTABILITY_MAX",
+      "COWORKER_EMAIL_DOMAIN",
+      "CoworkerError",
+      "DAILY_CAP_MAX_USD",
+      "LENS_MAX",
+      "NAME_MAX",
+      "TITLE_MAX",
+      "accountableHumanFor",
+      "accountableHumansFor",
+      "coworkerAgentId",
+      "coworkerEmail",
+      "createCoworker",
+      "getCoworker",
+      "listCoworkers",
+      "listEnabledCoworkers",
+      "orgChart",
+      "presentCoworker",
+      "removeCoworker",
+      "setCoworkerEnabled",
+      "setOrgPosition",
+      "slugify",
+      "updateCoworker"
     ],
     "$lib/server/crypto/envelope": [
       "ENVELOPE_KEY_IDS",
@@ -1736,6 +1861,16 @@
       "kernelModules",
       "kernelOfficialModules",
       "kernelPrincipals"
+    ],
+    "$lib/server/db/messages.schema": [
+      "messageAttachments",
+      "messageConversationMembers",
+      "messageConversations",
+      "messageDriveFolders",
+      "messageEvents",
+      "messageMentions",
+      "messageReactions",
+      "messages"
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
@@ -1928,6 +2063,46 @@
       "setTarget",
       "showsOf"
     ],
+    "$lib/server/drive": [
+      "DOCUMENT_KINDS",
+      "DRIVE_MODULE_ID",
+      "DRIVE_STATUS",
+      "DriveError",
+      "LOCK_HEARTBEAT_MS",
+      "LOCK_TTL_MS",
+      "ON_CONFLICT",
+      "SUGGEST_DEFAULT_DAYS",
+      "TEXT_PREVIEW_MAX_BYTES",
+      "UploadConflictError",
+      "VIEW_TOKEN_TTL_MS",
+      "archiveBody",
+      "batchBody",
+      "batchMoveBody",
+      "batchShareBody",
+      "driveAttempted",
+      "driveErrorReport",
+      "driveJson",
+      "drivePage",
+      "driveService",
+      "driveViewSecret",
+      "formatBytes",
+      "grantsBody",
+      "isRevisioned",
+      "itemType",
+      "liveSuggestChat",
+      "mintViewToken",
+      "officeKind",
+      "parseBody",
+      "parseCsv",
+      "previewKind",
+      "readViewToken",
+      "renderDriveMarkdown",
+      "requestActor",
+      "resolveMaxUploadBytes",
+      "suggestArchive",
+      "suggestBody",
+      "viewMimeFor"
+    ],
     "$lib/server/ee/client": [
       "BACKUP_SNAPSHOT_ID",
       "EE_CONTROL_SOCKET",
@@ -2094,6 +2269,14 @@
       "overviewResultSources"
     ],
     "$lib/server/plugins/background": ["pluginOn"],
+    "$lib/server/presence": ["PresenceTracker", "presence", "shareWhereStore"],
+    "$lib/server/presence/tracker": [
+      "HEARTBEAT_STATES",
+      "MAX_CLIENTS_PER_PERSON",
+      "OFFLINE_AFTER_MS",
+      "PRESENCE_STATUSES",
+      "PresenceTracker"
+    ],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
     "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
@@ -2146,6 +2329,20 @@
       "parseTranscribeErrorResponse",
       "readTranscribeErrorResponse",
       "transcribeVoiceClip"
+    ],
+    "$lib/voice/voice-message": [
+      "IDLE_VOICE_VIEW",
+      "TRANSCRIBING_TICK_MS",
+      "VOICE_AUDIO_BITS_PER_SECOND",
+      "VOICE_MESSAGE_BITS_PER_SECOND",
+      "VOICE_MESSAGE_MAX_MS",
+      "VOICE_TIMESLICE_MS",
+      "WAVEFORM_BARS",
+      "WAVEFORM_INTERVAL_MS",
+      "createVoiceMessageSession",
+      "formatVoiceTimer",
+      "isVoiceRecordingSupported",
+      "micLevelFromSamples"
     ],
     "@sveltejs/kit": [
       "VERSION",

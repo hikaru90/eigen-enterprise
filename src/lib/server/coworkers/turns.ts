@@ -1,16 +1,14 @@
-import type { MessageDto, MessagesDeps } from '../../../../modules/messages/service'
-import type { Conversation, Person } from '../../../../modules/messages/store'
+import type { Conversation, MessageDto, MessagesChat, Person } from '$lib/ports/messages'
 import type { RhythmRow } from './rhythms'
 import type { CoworkerRunPatch, CoworkerRunRow, CoworkerRunStore, ThreadKey } from './run-store'
 import type { CoworkerView, OrgChartEntry } from './service'
+import { mentionHandleOf } from '$lib/coworkers/handle'
 import { KernelError } from '$lib/kernel/errors'
 import type { CoworkerStopReason } from '$lib/server/db/coworkers.schema'
 import { facingErrorMessage } from '$lib/server/llm/eigen-inference-facing'
 import { emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
 import type { SlotSource } from '$lib/server/llm/slots'
 import type { AssignedTaskView } from '$lib/server/memory/assigned-tasks/service'
-import { primaryHandle } from '../../../../modules/messages/notify'
-import { canUse, listMessages, listThread } from '../../../../modules/messages/service'
 import { assembleCoworkerPrompt, coworkerTurnInput, type CoworkerPromptInput, type PromptPerson } from './prompt'
 import { decideClaim, isThreadTurn } from './run-store'
 import { coworkerRunSessionId, coworkerSessionId, coworkerTaskSessionId, coworkerTriggerFor, TASK_COMMENT_KEY, threadRootOf } from './triggers'
@@ -95,11 +93,14 @@ export class TurnPrompts {
   }
 }
 
+/** What a turn reads of Messages (an official module): its `messages.chat` port, under its own access rules. */
+export type CoworkerMessages = Pick<MessagesChat, 'getConversation' | 'getMessage' | 'memberIds' | 'listPeople' | 'canUse' | 'listMessages' | 'listThread'>
+
 export type CoworkerTurnsDeps = {
   /** Where the company's calls go: on eigenInference a stop note names no model or provider (wish 60bd7be2). */
   aiSource: () => Promise<SlotSource>
   runs: CoworkerRunStore
-  messages: MessagesDeps
+  messages: CoworkerMessages
   coworkers: CoworkerDirectory
   /** The company as the co-worker may read it (name, what it does, brand voice). */
   company: (coworkerId: string) => Promise<CompanyContext>
@@ -270,9 +271,9 @@ export class CoworkerTurns {
 
   private async trigger(coworkerId: string, m: HeardMessage): Promise<void> {
     const d = this.deps.messages
-    const c = await d.store.getConversation(m.conversationId)
+    const c = await d.getConversation(m.conversationId)
     if (!c) return
-    const people = await d.directory.listPeople()
+    const people = await d.listPeople()
     const kind = coworkerTriggerFor({
       coworkerId,
       message: { id: m.id, authorId: m.authorId, body: m.body, parentId: m.parentId, deleted: m.deleted, isCallLine: m.call !== null },
@@ -281,7 +282,7 @@ export class CoworkerTurns {
     })
     if (!kind) return
     // A member of the conversation: it may post there, like a person (a private channel it is not in does not ask it).
-    if (!(await canUse(d, coworkerId, c, 'edit'))) return
+    if (!(await d.canUse(coworkerId, c, 'edit'))) return
     // Switched off or removed in any process since this one loaded it: it does not take turns.
     const view = await this.deps.coworkers.get(coworkerId)
     if (!view.enabled || view.removedAt) return
@@ -308,7 +309,7 @@ export class CoworkerTurns {
     const d = this.deps.messages
     for (;;) {
       if (this.stopped) return
-      const c = await d.store.getConversation(key.conversationId)
+      const c = await d.getConversation(key.conversationId)
       if (!c) return
       let thread: ThreadView | null = null
       let unreadable: string | null = null
@@ -360,18 +361,18 @@ export class CoworkerTurns {
   /** The thread as the co-worker may read it: a channel thread or DM thread (root + replies), or a DM's main log. */
   private async readThread(coworkerId: string, c: Conversation, threadRootId: string | null): Promise<ThreadView> {
     const d = this.deps.messages
-    const people = new Map((await d.directory.listPeople()).map((p) => [p.id, p]))
+    const people = new Map((await d.listPeople()).map((p) => [p.id, p]))
     let all: MessageDto[]
     let shown: MessageDto[]
     let hasOlder: boolean
     if (threadRootId) {
-      const { parent, replies } = await listThread(d, coworkerId, threadRootId)
+      const { parent, replies } = await d.listThread(coworkerId, threadRootId)
       all = [parent, ...replies]
       const keep = TRANSCRIPT_LIMIT - 1
       shown = [parent, ...replies.slice(-keep)]
       hasOlder = replies.length > keep
     } else {
-      const page = await listMessages(d, coworkerId, c.id, { limit: TRANSCRIPT_LIMIT })
+      const page = await d.listMessages(coworkerId, c.id, { limit: TRANSCRIPT_LIMIT })
       all = page.messages
       shown = page.messages
       hasOlder = page.hasMore
@@ -475,12 +476,12 @@ export class CoworkerTurns {
             ? [view.accountableHuman]
             : []
       if (accountableList.length === 0) throw new Error(`co-worker ${view.id} has no accountable human (removed)`)
-      const directory = await this.deps.messages.directory.listPeople()
+      const directory = await this.deps.messages.listPeople()
       const humanHandles: string[] = []
       for (const h of accountableList) {
         const person = directory.find((p) => p.id === h.id)
         if (!person) throw new Error(`the accountable human ${h.id} is not in the people directory`)
-        humanHandles.push(primaryHandle(person))
+        humanHandles.push(mentionHandleOf(person))
       }
       const body = stopNote({
         reason,
@@ -508,13 +509,13 @@ export class CoworkerTurns {
     work: { triggerBody: string; followUp?: boolean; task?: AssignedTaskView } | null = null,
   ): Promise<CoworkerPromptInput> {
     const d = this.deps.messages
-    const [peopleList, chart, company] = await Promise.all([d.directory.listPeople(), this.deps.coworkers.orgChart(), this.deps.company(view.id)])
+    const [peopleList, chart, company] = await Promise.all([d.listPeople(), this.deps.coworkers.orgChart(), this.deps.company(view.id)])
     const people = new Map(peopleList.map((p) => [p.id, p]))
     const person = (id: string | null): PromptPerson => {
       const p: Person | undefined = id ? people.get(id) : undefined
       if (!p) return { id: id ?? 'unknown', name: 'Former member', kind: 'human', handle: null }
       if (p.kind === undefined) throw new Error(`the people directory gives no kind (human | coworker) for ${p.id}`)
-      return { id: p.id, name: p.name.trim() || p.email, kind: p.kind, handle: primaryHandle(p) }
+      return { id: p.id, name: p.name.trim() || p.email, kind: p.kind, handle: mentionHandleOf(p) }
     }
     const byId = new Map(chart.people.map((e) => [e.id, e]))
     const accountableList =
@@ -526,8 +527,8 @@ export class CoworkerTurns {
     if (accountableList.length === 0) throw new Error(`co-worker ${view.id} has no accountable human (removed)`)
     const managerIds = view.reportsToUserIds.length > 0 ? view.reportsToUserIds : view.reportsToUserId ? [view.reportsToUserId] : []
     const managers = managerIds.map((id) => byId.get(id)).filter((e): e is OrgChartEntry => Boolean(e))
-    const triggerMessage = run.triggerMessageId ? await d.store.getMessage(run.triggerMessageId) : null
-    const memberIds = c?.kind === 'dm' ? await d.store.memberIds(c.id) : []
+    const triggerMessage = run.triggerMessageId ? await d.getMessage(run.triggerMessageId) : null
+    const memberIds = c?.kind === 'dm' ? await d.memberIds(c.id) : []
     const t = work?.task
     return {
       self: {
@@ -685,8 +686,8 @@ export class CoworkerTurns {
     const rhythm = run.rhythmId ? await this.deps.rhythms.get(run.rhythmId) : null
     if (!rhythm) return { stop: 'unavailable', error: 'the rhythm was deleted before this run' }
     const d = this.deps.messages
-    const c = run.conversationId ? await d.store.getConversation(run.conversationId) : null
-    if (!c || !(await canUse(d, view.id, c, 'edit'))) {
+    const c = run.conversationId ? await d.getConversation(run.conversationId) : null
+    if (!c || !(await d.canUse(view.id, c, 'edit'))) {
       return { stop: 'not_member', error: `${view.name} is not a member of the rhythm's conversation (any more), so it could not post there` }
     }
     const thread = await this.readThread(view.id, c, null)
@@ -698,11 +699,11 @@ export class CoworkerTurns {
 
   private async prepareEvent(run: CoworkerRunRow, view: CoworkerView): Promise<Prepared> {
     const d = this.deps.messages
-    const c = run.conversationId ? await d.store.getConversation(run.conversationId) : null
-    if (!c || !(await canUse(d, view.id, c, 'edit'))) {
+    const c = run.conversationId ? await d.getConversation(run.conversationId) : null
+    if (!c || !(await d.canUse(view.id, c, 'edit'))) {
       return { stop: 'not_member', error: `${view.name} is not a member of the event's conversation (any more), so it could not answer there` }
     }
-    const message = run.triggerMessageId ? await d.store.getMessage(run.triggerMessageId) : null
+    const message = run.triggerMessageId ? await d.getMessage(run.triggerMessageId) : null
     if (!message || message.deletedAt) return { stop: 'unavailable', error: 'the message was deleted before this run' }
     const thread = await this.readThread(view.id, c, run.threadRootId)
     return {
@@ -742,7 +743,7 @@ export class CoworkerTurns {
     try {
       const detail = await this.facing(rawDetail)
       const view = known ?? (await this.deps.coworkers.get(run.coworkerUserId))
-      const people = await this.deps.messages.directory.listPeople()
+      const people = await this.deps.messages.listPeople()
       const accountableList =
         view.accountableHumans.length > 0
           ? view.accountableHumans
@@ -757,7 +758,7 @@ export class CoworkerTurns {
         for (const h of accountableList) {
           const human = people.find((p) => p.id === h.id)
           if (!human) throw new Error(`the accountable human of co-worker ${view.id} is not in the people directory`)
-          humanHandles.push(primaryHandle(human))
+          humanHandles.push(mentionHandleOf(human))
         }
         const body = stopNote({
           reason,

@@ -1,3 +1,4 @@
+import { messagesChatNow } from './messages-port'
 import type { CoworkerRunRow } from './run-store'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolPrincipal } from '$lib/kernel/types'
@@ -73,13 +74,12 @@ export function runEntry(row: CoworkerRunRow, visible: ReadonlySet<string>, read
 
 /** Live: Messages decides who may see a conversation. */
 export async function liveRunLocations(reader: ToolPrincipal, conversationIds: string[]): Promise<Set<string>> {
-  const [{ messagesDeps }, { canUse }] = await Promise.all([import('../../../../modules/messages/live'), import('../../../../modules/messages/service')])
-  const d = await messagesDeps()
+  const d = await messagesChatNow()
   const out = new Set<string>()
   for (const id of new Set(conversationIds)) {
-    const c = await d.store.getConversation(id)
+    const c = await d.getConversation(id)
     if (!c) continue
-    const may = actsAsMember(reader) ? await canUse(d, reader.id, c) : c.kind === 'channel' && !c.private && !c.archived
+    const may = actsAsMember(reader) ? await d.canUse(reader.id, c) : c.kind === 'channel' && !c.private && !c.archived
     if (may) out.add(id)
   }
   return out

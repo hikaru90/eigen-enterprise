@@ -1,4 +1,4 @@
-import type { Conversation, Person } from '../../../../modules/messages/store'
+import type { Conversation, Person } from '$lib/ports/messages'
 import type { CoworkerRunRow, NewCoworkerRun } from './run-store'
 import type { CoworkerView } from './service'
 import type { HeardMessage } from './turns'
@@ -13,7 +13,7 @@ import {
 } from '$lib/server/db/coworker-events.schema'
 import type { DecideManyItem, DecideManyOptions, DecisionResult } from '$lib/server/decisions/decide'
 import type { DecisionKind } from '$lib/server/decisions/kind'
-import { mentionedIds } from '../../../../modules/messages/notify'
+import { mentionedIds } from '$lib/messages/handles'
 import { threadRootOf } from './triggers'
 
 /**

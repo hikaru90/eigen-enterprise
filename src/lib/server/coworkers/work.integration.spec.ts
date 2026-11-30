@@ -1,3 +1,4 @@
+import { messagesChat } from '../../../../modules/messages/ports'
 import type { CoworkerTurnsHandle } from './live-turns'
 import type { CoworkerView } from './service'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -133,7 +134,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
         typing: new (await import('../../../../modules/messages/typing')).TypingBoard(),
         registry,
         runtime,
-        messages: deps,
+        messages: messagesChat(async () => deps),
         hub,
         coworkers: {
           get: svc.getCoworker,

@@ -3,12 +3,12 @@
  * the core reads through them live here (modules/messages re-exports them), so the core's co-workers,
  * shell and Calls compile against one definition without importing the module.
  *
- * Planned ports (not provided yet; the page move is blocked, see plan/progress.md):
+ * The ports:
  * - `messages.chat`: reads as a person or co-worker under Messages' own access rules (canUse), the
  *   member directory, the sidebar's unread seed and the bell's mentions.
  * - `messages.live`: this process's live parts, the stream hub's frames and the typing board.
- * - `messages.calls`: who may be in a DM/channel call, and the call line a finished call leaves
- *   (plan/video-calls.md §2); structurally Calls' CallContextPort and CallLogPort.
+ * - `messages.call-contexts`: who may be in a DM/channel call (plan/video-calls.md §2).
+ * - `messages.call-log`: the call line a finished DM/channel call leaves.
  */
 import type { ReplyQuote } from '$lib/messages/quote'
 
@@ -175,6 +175,12 @@ export type MessagesChat = {
   getMessage(id: string): Promise<Message | null>
   memberIds(conversationId: string): Promise<string[]>
   listPeople(): Promise<Person[]>
+  /** The person's company role (null: not a member). */
+  role(userId: string): Promise<'owner' | 'admin' | 'member' | null>
+  /** Every channel (archived ones too). */
+  listChannels(): Promise<Conversation[]>
+  /** The DMs this person is in. */
+  listDmsFor(userId: string): Promise<Conversation[]>
   /** Whether the person may see (view) or post to (edit) the conversation. */
   canUse(userId: string, c: Conversation, level?: AccessLevel): Promise<boolean>
   /** A page of the conversation as the reader sees it (throws when they may not). */
@@ -198,23 +204,36 @@ export type MessagesLive = {
   typing(): TypingBoardPort
 }
 
-/** `messages.calls` › contexts: who may be in a DM/channel call (Calls' CallContextPort). */
-export type MessagesCallContexts = {
-  open(actorId: string, kind: ConversationKind, contextId: string): Promise<{ title: string; memberIds: string[] } | null>
+/** A call's conversation as Calls sees it. */
+export type CallContext = {
+  /** "#general", or the DM's people ("Ann Example, Ben Example"). */
+  title: string
+  /** Everyone who may be in this conversation's call (the actor included). */
+  memberIds: string[]
+}
+
+/** `messages.call-contexts`: who may be in a DM/channel call (plan/video-calls.md §2). */
+export type CallContextPort = {
+  /** The conversation as `actorId` may start a call in it (they may post there), or null — not found and forbidden look the same. */
+  open(actorId: string, kind: ConversationKind, contextId: string): Promise<CallContext | null>
+  /** Whether the person may be in this conversation's call right now. */
   isMember(userId: string, kind: ConversationKind, contextId: string): Promise<boolean>
 }
 
-/** `messages.calls` › log: a finished DM/channel call becomes one call line (Calls' CallLogPort). */
-export type MessagesCallLog = {
-  callEnded(ended: {
-    callId: string
-    contextKind: ConversationKind
-    contextId: string
-    startedBy: string
-    outcome: CallOutcome
-    durationSeconds: number | null
-    endedAt: Date
-  }): Promise<void>
+/** How a DM/channel call ended, for the conversation's history. */
+export type CallEnded = {
+  callId: string
+  contextKind: ConversationKind
+  contextId: string
+  /** Who started the call (the history line's author). */
+  startedBy: string
+  outcome: CallOutcome
+  /** From the first answer to the end, whole seconds; set exactly when answered (`ended`). */
+  durationSeconds: number | null
+  endedAt: Date
 }
 
-export type MessagesCalls = { contexts: MessagesCallContexts; log: MessagesCallLog }
+/** `messages.call-log`: a finished DM/channel call becomes one call line, once per call. Meetings are not told. */
+export type CallLogPort = {
+  callEnded(ended: CallEnded): Promise<void>
+}

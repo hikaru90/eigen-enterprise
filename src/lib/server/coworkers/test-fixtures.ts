@@ -8,6 +8,7 @@ import { createTaskTools } from '../../../../modules/memory/task-tools'
 import { MessagesHub } from '../../../../modules/messages/hub'
 import { addCoworker, fixture } from '../../../../modules/messages/test-fixtures'
 import { createMessagesTools } from '../../../../modules/messages/tools'
+import { messagesChat } from '../../../../modules/messages/ports'
 import { TypingBoard } from '../../../../modules/messages/typing'
 import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from './live-turns'
 import { MemoryRhythmStore } from './rhythms'
@@ -162,7 +163,7 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
     typing,
     registry,
     runtime,
-    messages: f.deps,
+    messages: messagesChat(async () => f.deps),
     hub,
     coworkers: {
       get: async (id) => {

@@ -1,4 +1,4 @@
-import type { StreamFrame } from '../../../../modules/messages/hub'
+import type { StreamFrame } from '$lib/ports/messages'
 import type { CoworkerTurns, HeardMessage, TurnPrompts } from './turns'
 import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
 import { coworkerPrincipal } from '$lib/kernel/principals'

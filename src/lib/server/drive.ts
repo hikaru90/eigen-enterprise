@@ -50,6 +50,8 @@ export {
   type PreviewKind,
 } from '../../../modules/drive/preview'
 export { DRIVE_MODULE_ID } from '../../../modules/drive/manifest'
+/** The Drive upload limit (DRIVE_MAX_UPLOAD_BYTES), e.g. for Messages' attachment picker. */
+export { resolveMaxUploadBytes } from '../../../modules/drive/service'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'

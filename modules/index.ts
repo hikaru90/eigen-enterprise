@@ -1,7 +1,6 @@
 import type { CallContextPort, CallLogPort } from './calls/context-port'
 import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
-import type { MessagesDeps } from './messages/service'
 import { join } from 'node:path'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -26,8 +25,9 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
-import { portAccess, providePort } from '$lib/module-host/ports'
+import { getPort, portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
+import type { CallContextPort as MessagesCallContextPort, CallLogPort as MessagesCallLogPort } from '$lib/ports/messages'
 import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
 import type { ReposConnectedPort } from '$lib/ports/repos'
@@ -74,8 +74,6 @@ import { MEMBERS_MODULE_ID, membersManifest } from './members/manifest'
 import { createMembersTools } from './members/tools'
 import { MEMORY_MODULE_ID, memoryManifest } from './memory/manifest'
 import { createMemoryTools } from './memory/tools'
-import { MESSAGES_MODULE_ID, messagesManifest } from './messages/manifest'
-import { createMessagesTools } from './messages/tools'
 import { createAllowlistAdminTools } from './orchestrator/allowlist-tools'
 import { orchestratorManifest } from './orchestrator/manifest'
 import { createRepoEngine } from './orchestrator/repo/index'
@@ -92,6 +90,8 @@ export type { ChatGatewayBoot } from './chat-gateway/index'
 
 /** The traces module's id (modules/traces, an official module: never imported here). */
 const TRACES_MODULE_ID = 'traces'
+/** The messages module's id (modules/messages, an official module: never imported here). */
+const MESSAGES_MODULE_ID = 'messages'
 /** The Make a wish module's id (modules/contribute, an official module: never imported here). */
 const CONTRIBUTE_MODULE_ID = 'contribute'
 const DOMAINS_MODULE_ID = 'domains'
@@ -114,7 +114,6 @@ export const moduleManifests = [
   orchestratorManifest,
   membersManifest,
   coworkersManifest,
-  messagesManifest,
   driveManifest,
   // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
@@ -156,7 +155,8 @@ export const SYSTEM_MODULE_IDS = [
   MEMORY_MODULE_ID,
   // Brand (C3) is an official module since plan/phase-module-releases.md §10: the loader seeds it
   // from its manifest (`system`), so the picker still never sits behind an activation step.
-  // Messages (phase-workspace C1): the team's chat is part of the OS.
+  // Messages (phase-workspace C1): the team's chat is part of the OS. An official module since
+  // plan/phase-module-releases.md §10; its id stays here (no import) so it is switched on at every boot, as before.
   MESSAGES_MODULE_ID,
   // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
   DRIVE_MODULE_ID,
@@ -424,7 +424,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createMembersTools(),
     ...createCoworkersTools(),
     ...createAssistantTools(),
-    ...createMessagesTools(),
     ...createDriveTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
@@ -562,66 +561,21 @@ export function provideChatGatewayPorts(
 }
 
 // ─── Calls ↔ Messages (plan/video-calls.md §2) ───────────────────────────────
-// Who may be in a DM/channel call is Messages' answer. Modules never import
-// each other, so the adapter lives here in the composition root: Calls codes
-// against its CallContextPort, Messages stays call-agnostic.
+// Who may be in a DM/channel call is Messages' answer, and a finished call leaves a line there.
+// Messages is an official module: Calls reaches it through its ports `messages.call-contexts` and
+// `messages.call-log`, looked up at call time (a Messages version swap is picked up; Messages off →
+// port_unavailable, loud).
 
-/** CallContextPort over Messages' own access rules (a DM's people; a channel's readers). */
-export function callContextsFromMessages(load: () => Promise<MessagesDeps>): CallContextPort {
-  const conversation = async (kind: 'dm' | 'channel', id: string) => {
-    const svc = await import('./messages/service')
-    if (!svc.isId(id)) return null
-    const d = await load()
-    const c = await d.store.getConversation(id)
-    return c && c.kind === kind ? { d, svc, c } : null
-  }
-  return {
-    async open(actorId, kind, id) {
-      const found = await conversation(kind, id)
-      // Starting a call is like posting: archived channels and read-only members cannot.
-      if (!found || !(await found.svc.canUse(found.d, actorId, found.c, 'edit'))) return null
-      const members = await found.svc.conversationMembers(found.d, actorId, found.c.id)
-      const title =
-        found.c.kind === 'channel'
-          ? `#${found.c.name}`
-          : members.map((p) => p.name.trim() || p.email).join(', ')
-      return { title, memberIds: members.map((p) => p.id) }
-    },
-    async isMember(userId, kind, id) {
-      const found = await conversation(kind, id)
-      return !!found && (await found.svc.canUse(found.d, userId, found.c, 'view'))
-    },
-  }
-}
+const messagesCallContexts = (): Promise<MessagesCallContextPort> => getPort<MessagesCallContextPort>('messages.call-contexts')
 
-/**
- * CallLogPort into Messages: a DM/channel call that is over becomes one call
- * line in that conversation ("Call, 4 min" / "Missed call"), structured data
- * on the message, once per call (a repeat is a no-op on the Messages side).
- */
-export function callLogToMessages(load: () => Promise<MessagesDeps>): CallLogPort {
-  return {
-    async callEnded(ended) {
-      const svc = await import('./messages/service')
-      await svc.postCallLine(await load(), {
-        conversationId: ended.contextId,
-        authorId: ended.startedBy,
-        call: {
-          callId: ended.callId,
-          outcome: ended.outcome,
-          durationSeconds: ended.durationSeconds,
-        },
-      })
-    },
-  }
-}
-
-const liveMessagesDeps = async (): Promise<MessagesDeps> =>
-  (await import('./messages/live')).messagesDeps()
-
-const liveCallsPorts = () => ({
-  contexts: callContextsFromMessages(liveMessagesDeps),
-  log: callLogToMessages(liveMessagesDeps),
+const liveCallsPorts = (): { contexts: CallContextPort; log: CallLogPort } => ({
+  contexts: {
+    open: async (actorId, kind, id) => (await messagesCallContexts()).open(actorId, kind, id),
+    isMember: async (userId, kind, id) => (await messagesCallContexts()).isMember(userId, kind, id),
+  },
+  log: {
+    callEnded: async (ended) => (await getPort<MessagesCallLogPort>('messages.call-log')).callEnded(ended),
+  },
 })
 
 /** This process's Calls service, its conversations answered by the live Messages. */
