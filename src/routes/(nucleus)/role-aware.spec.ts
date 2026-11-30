@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canOpen, GUARDED_PAGES, pageCapability } from '$lib/access/capabilities'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { MEMBER_ROLES, type MemberRole } from '$lib/server/auth/roles'
+import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { SubstrateUnavailableError } from '$lib/server/ee/client'
 import { buildShellNav } from '$lib/shell/nav'
 import { settingsSections } from '$lib/shell/settings-nav'
@@ -118,6 +119,8 @@ const activations = new Map(manifests.map((m) => [m.id, true]))
 
 describe('role-aware UI: the capability set and the route guards agree', () => {
   beforeEach(() => {
+    // No boot here: an empty, ready module table (Settings → Company places a traces embed).
+    clearLoadedModules()
     _backupsDeps.client = () =>
       ({
         backups: async () => {

@@ -325,10 +325,7 @@ describe('moduleManifests', () => {
       'messages',
       'drive',
       'contribute',
-      'traces',
       'calls',
-      'repos',
-      'calendar',
       'contribute-hub',
       'trace-hub',
       'assistant',
@@ -336,7 +333,7 @@ describe('moduleManifests', () => {
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['contacts', 'demo', 'module-hub', 'recap'])
+    expect(officialSourceIds()).toEqual(['calendar', 'contacts', 'demo', 'module-hub', 'recap', 'repos', 'traces'])
   })
 })
 
@@ -355,20 +352,20 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'messages',
       'drive',
       'contribute',
-      'traces',
       'calls',
-      'repos',
-      'calendar',
       'contribute-hub',
       'trace-hub',
       'assistant',
       'domains',
       'company-modules',
       // Official modules, after the compiled-in ones (the loader adds them at boot).
+      'calendar',
       'contacts',
       'demo',
       'module-hub',
       'recap',
+      'repos',
+      'traces',
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')

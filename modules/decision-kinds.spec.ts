@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
+import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
@@ -35,10 +36,11 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
   })
 
-  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module', () => {
+  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module', async () => {
     const kinds = DECISION_KINDS.list()
     expect(new Set(kinds.map((k) => k.id)).size).toBe(kinds.length)
-    const moduleIds = new Set(moduleManifests.map((m) => m.id))
+    // Official modules (traces …) load from their bundles; their manifests come from source here.
+    const moduleIds = new Set([...moduleManifests, ...(await officialManifestsFromSource())].map((m) => m.id))
     for (const kind of kinds) {
       expect(DECISION_STATUSES).toContain(kind.status)
       expect(moduleIds.has(kind.module), `${kind.id}: module ${kind.module}`).toBe(true)

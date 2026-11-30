@@ -8,6 +8,7 @@ vi.mock('$lib/server/db', () => ({}))
 import { InMemoryApprovalModeStore, InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { buildKernel } from '../../../../modules/index'
 import { BRIEFING_BOOTSTRAP_MESSAGES, BRIEFING_TOOLS } from './handle-agent-chat-post'
 
@@ -27,7 +28,9 @@ describe('briefing turns name tools that exist, for every member', () => {
     vcsCommitter: null,
   })
 
-  it('every briefing tool is a registry tool a member may use', () => {
+  it('every briefing tool is a registry tool a member may use', async () => {
+    // Calendar and the other official modules register from source, as the loader does at boot.
+    await registerOfficialModulesFromSource(kernel)
     for (const name of BRIEFING_TOOLS) {
       const tool = kernel.registry.get(name)
       expect(tool, name).toBeDefined()
