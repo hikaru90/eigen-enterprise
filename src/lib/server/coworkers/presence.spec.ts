@@ -1,7 +1,7 @@
-import type { CoworkerView } from './service'
+import type { CoworkerView } from '../../../../modules/coworkers/server/service'
 import { describe, expect, it } from 'vitest'
 import { TypingBoard } from '../../../../modules/messages/typing'
-import { coworkerPresencePort } from './presence'
+import { coworkerPresencePort } from '../../../../modules/coworkers/server/presence'
 
 const view = (id: string, extra: Partial<CoworkerView>) => ({ id, enabled: true, removedAt: null, ...extra }) as CoworkerView
 

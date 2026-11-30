@@ -42,7 +42,6 @@ describe('bootApp — production wiring', () => {
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      coworkers: { start: false },
       officialModules: { start: false },
     })
     await loadOfficialModules(boot.kernel)
@@ -84,7 +83,6 @@ describe('bootApp — production wiring', () => {
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      coworkers: { start: false },
       officialModules: { start: false },
     })
     await loadOfficialModules(boot.kernel)
@@ -145,7 +143,6 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
           vcsCommitter: null,
         }),
       journeys: new InMemoryJourneyStore(),
-      coworkers: { start: false },
       officialModules: { start: false },
     })
     await loadOfficialModules(boot.kernel)

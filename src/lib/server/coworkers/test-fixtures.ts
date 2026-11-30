@@ -1,4 +1,4 @@
-import type { CoworkerView, OrgChartEntry } from './service'
+import type { CoworkerView, OrgChartEntry } from '../../../../modules/coworkers/server/service'
 import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
 import type { AgentRuntime } from '$lib/kernel/agent-runtime'
 import { KernelRegistry } from '$lib/kernel/registry'
@@ -10,11 +10,11 @@ import { messagesChat } from '../../../../modules/messages/ports'
 import { addCoworker, fixture } from '../../../../modules/messages/test-fixtures'
 import { createMessagesTools } from '../../../../modules/messages/tools'
 import { TypingBoard } from '../../../../modules/messages/typing'
-import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from './live-turns'
-import { MemoryRhythmStore } from './rhythms'
-import { MemoryCoworkerRunStore } from './run-store'
-import { coworkerAgentId, coworkerEmail } from './service'
-import { checkCoworkerDelegation, queueTaskWork } from './task-work'
+import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from '../../../../modules/coworkers/server/live-turns'
+import { MemoryRhythmStore } from '../../../../modules/coworkers/server/rhythms'
+import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
+import { coworkerAgentId, coworkerEmail } from '../../../../modules/coworkers/server/service'
+import { checkCoworkerDelegation, queueTaskWork } from '../../../../modules/coworkers/server/task-work'
 
 /**
  * The co-worker turns over in-memory Messages (owner Olga, members Bea and

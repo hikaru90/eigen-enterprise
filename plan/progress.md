@@ -2,9 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 — Module releases: AI co-workers out of the core build (on the Messages move)
+
+- **Co-workers are an official module** (`modules/coworkers`: `official.ts`, `release.json`, services in `server/`, pages `/coworkers` and Settings → Co-workers in `routes/` with core forwarders). Internal and always on: its id stays in `SYSTEM_MODULE_IDS` as a string (like traces); its approval gate is the manifest's `approvalGated`. Tools, URLs and ui-parity keys unchanged.
+- **Ports it provides (types in `$lib/ports/coworkers`):** `coworkers.directory` (Memory's writer check), `coworkers.tasks` (a task given to a co-worker queues its turn; the delegation chain), `coworkers.presence` (Messages), `coworkers.notices` (Needs you on the dashboard and in the bell). It reads Messages only through `messages.chat` / `messages.live` (+ `onPortChange`).
+- **Core-owned pieces:** the org-chart/co-worker shapes (`$lib/ports/coworkers`), `CoworkerError` (`$lib/coworkers/errors`, one class across the bundle), `foundingInterviewAnswers()` in overview/sources (the co-workers' company context), and `$lib/server/agent/runtime-host` — boot provides the agent runtime there and the module's `start()` waits for it. **Decision:** not a port `orchestrator.agent-runtime`, because a port answers to its provider's activation and the orchestrator module (agent tools) is deliberately not a system module (manifests.spec pins `repo.merge` inactive).
+- **Boot/tick:** the co-worker turns start in the module's `start()` (stop() stops them); the rhythms pass is its module tick. Removed internal API: `AppBootOptions.coworkers` and `job-queue/coworker-rhythms-tick.ts` (behaviour kept in the module).
+- **Semantics with Co-workers not loaded:** Memory refuses a co-worker principal's writes (`permission_denied`, it does not work then); giving a co-worker a task fails loud before the task exists (`port_unavailable`, as when its turn cannot be queued); Messages shows every co-worker as paused (no statuses); the dashboard/bell show no co-worker rows (like a switched-off module's embed — the notices stay stored).
+- **Specs:** co-worker specs that compose Messages/Memory from source live in `src/lib/server/coworkers/` (spec-only; module code may not import another module).
+- **Next:** e2e (`coworkers`, messages and dashboard journeys); the brain eval harness now boots the co-workers' own turns from the bundle and also starts its own (check before the next eval run).
+
 ## 2026-11-30 (evening) — 14 official modules on GitHub (`85899ec5`, CI gate green)
 
-- **Out of the core build, each with its own release train:** brand, calendar, calls, contacts, contribute, demo, domains, drive, messages, module-hub, recap, repos, traces, website. Co-workers is moving now. Email stays core (§12).
+- **Out of the core build, each with its own release train:** brand, calendar, calls, contacts, contribute, demo, domains, drive, messages, module-hub, recap, repos, traces, website. Email stays core (§12).
 - **Since the end-of-session entry:**
   - The three brand/website e2e regressions are fixed. Cause: module CSS repeated core utilities and reset the layer order. It now keeps the core's layer order and carries only its own classes.
   - Hydration fixed for every module page: Svelte's `<!---->` markers cut the core's `{@html}` short, so module HTML now sits in its own root element. An embed's outer element keeps `data-island`/`data-embed`.

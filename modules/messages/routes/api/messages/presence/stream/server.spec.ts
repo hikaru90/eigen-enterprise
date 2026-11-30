@@ -9,7 +9,7 @@ vi.mock('../../../../../live', () => ({
   liveWhereDrive: async () => ({ itemName: async () => null }),
 }))
 vi.mock('$lib/server/presence', () => ({ presence: async () => holder.tracker }))
-vi.mock('$lib/server/coworkers/presence', () => ({ liveCoworkerPresence: async () => NO_COWORKERS }))
+vi.mock('../../../../../coworker-presence', () => ({ coworkerPresenceVia: () => NO_COWORKERS }))
 
 const { GET } = await import('./+server')
 

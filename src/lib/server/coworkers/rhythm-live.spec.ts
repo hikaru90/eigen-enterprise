@@ -3,12 +3,12 @@ import { canUse, createChannel, listConversations, openDm } from '../../../../mo
 import { addCoworker, fixture } from '../../../../modules/messages/test-fixtures'
 
 let f: ReturnType<typeof fixture>
-vi.mock('./messages-port', async () => {
+vi.mock('../../../../modules/coworkers/server/messages-port', async () => {
   const { messagesChat } = await import('../../../../modules/messages/ports')
   return { messagesChatNow: async () => messagesChat(async () => f.deps) }
 })
 
-const { liveRhythmTargets } = await import('./rhythm-live')
+const { liveRhythmTargets } = await import('../../../../modules/coworkers/server/rhythm-live')
 
 /** The targets as they were computed before (from Messages' summaries): the behaviour listFor keeps. */
 async function viaSummaries(coworkerId: string, readerId: string) {

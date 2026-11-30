@@ -1,3 +1,4 @@
+import type { CoworkerActor, CoworkerView } from '../../../../modules/coworkers/server/service'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +8,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { coworkerPrincipal, delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
-import type { CoworkerActor, CoworkerView } from '$lib/server/coworkers/service'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
@@ -131,7 +131,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
         insert into "user" (id, name, email, email_verified, onboarding_completed, role)
         values (${id}, ${`${role} ${id.slice(4, 7)}`}, ${`${id}@test.local`}, true, true, ${role})`
     }
-    const svc = await import('$lib/server/coworkers')
+    const svc = await import('../../../../modules/coworkers/server')
     mara = await svc.createCoworker(admin, { templateId: 'marketing-manager', name: `Mara ${tag}` }, svc.coworkerDeps())
     gus = await svc.createCoworker(admin, { templateId: 'go-to-market-manager', name: `Gus ${tag}` }, svc.coworkerDeps())
 

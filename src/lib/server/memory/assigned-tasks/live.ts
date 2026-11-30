@@ -1,4 +1,5 @@
 import type { AssignedTaskDeps, TaskNotification } from './service'
+import type { CoworkersTasksPort } from '$lib/ports/coworkers'
 import { dbAssignedTaskStore } from './db-store'
 
 /**
@@ -25,6 +26,12 @@ async function liveNotify(userId: string, n: TaskNotification): Promise<void> {
   }
 }
 
+/** `coworkers.tasks`, now. */
+async function coworkersTasks(): Promise<CoworkersTasksPort> {
+  const { getPort } = await import('$lib/module-host/ports')
+  return getPort<CoworkersTasksPort>('coworkers.tasks')
+}
+
 let deps: AssignedTaskDeps | null = null
 
 export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
@@ -44,9 +51,11 @@ export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
       },
     },
     notify: liveNotify,
-    // A task given to an AI co-worker queues its turn (plan/phase-ai-coworkers.md C6).
-    coworkerWork: async (e) => (await import('$lib/server/coworkers/task-work')).liveCoworkerTaskWork(e),
-    coworkerDelegation: async (assigner, assigneeId) => (await import('$lib/server/coworkers/task-work')).liveCoworkerDelegation(assigner, assigneeId),
+    // A task given to an AI co-worker queues its turn (plan/phase-ai-coworkers.md C6), through the co-workers'
+    // port `coworkers.tasks` (an official module), looked up at call time. Co-workers not loaded: giving a
+    // co-worker a task is refused before the task exists (port_unavailable), as when its turn cannot be queued.
+    coworkerWork: async (e) => (await coworkersTasks()).work(e),
+    coworkerDelegation: async (assigner, assigneeId) => (await coworkersTasks()).delegation(assigner, assigneeId),
   }
   return deps
 }

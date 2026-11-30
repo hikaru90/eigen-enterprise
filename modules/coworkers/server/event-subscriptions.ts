@@ -1,8 +1,11 @@
 import type { EventObservationStore, EventSubscriptionStore } from './events'
 import type { CoworkerActor, CoworkerView } from './service'
+import type { EventSubscriptionsView } from '$lib/ports/coworkers'
 import { isAdminRole } from '$lib/server/auth/roles'
-import { COWORKER_EVENT_KINDS, type CoworkerEventKind, type CoworkerEventOutcome } from './events'
+import { COWORKER_EVENT_KINDS, type CoworkerEventKind } from './events'
 import { CoworkerError } from './service'
+
+export type { EventSubscriptionsView } from '$lib/ports/coworkers'
 
 /**
  * Which company events an AI co-worker notices (C7): coworkers.event_subscriptions_get (every
@@ -17,14 +20,6 @@ export type EventSubscriptionDeps = {
   now?: () => Date
 }
 
-export type EventSubscriptionsView = {
-  userId: string
-  /** Every kind of the closed set, on or off. */
-  kinds: { kind: CoworkerEventKind; on: boolean }[]
-  /** What became of the events it heard, by outcome: in the last hour and the last 24 hours. */
-  lastHour: Record<CoworkerEventOutcome, number>
-  lastDay: Record<CoworkerEventOutcome, number>
-}
 
 export async function getEventSubscriptions(d: EventSubscriptionDeps, userId: string): Promise<EventSubscriptionsView> {
   await d.coworkers.get(userId)

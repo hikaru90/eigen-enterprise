@@ -1,6 +1,6 @@
 import type { Conversation, Person } from '../../../../modules/messages/store'
-import type { CoworkerView } from './service'
-import type { HeardMessage } from './turns'
+import type { CoworkerView } from '../../../../modules/coworkers/server/service'
+import type { HeardMessage } from '../../../../modules/coworkers/server/turns'
 import { describe, expect, it, vi } from 'vitest'
 import { decideMany, type DecideDeps } from '$lib/server/decisions/decide'
 import { defineDecisionKind } from '$lib/server/decisions/kind'
@@ -16,9 +16,9 @@ import {
   type ChannelMessageEvent,
   type CoworkerEventMineInput,
   type EventDecideMany,
-} from './events'
-import { MemoryCoworkerRunStore } from './run-store'
-import { coworkerEmail } from './service'
+} from '../../../../modules/coworkers/server/events'
+import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
+import { coworkerEmail } from '../../../../modules/coworkers/server/service'
 
 /**
  * C7 · event reactions, routed once (plan/phase-ai-coworkers.md §8, owner 2026-11-24): which

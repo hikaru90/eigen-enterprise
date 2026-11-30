@@ -131,12 +131,31 @@
       "CONTRIBUTION_STATUSES",
       "OPEN_STATUSES"
     ],
+    "$lib/coworkers/action-result": ["feedbackFor"],
+    "$lib/coworkers/avatar-presets": [
+      "COWORKER_AVATAR_PRESETS",
+      "COWORKER_AVATAR_PRESET_BASE",
+      "COWORKER_AVATAR_PRESET_IDS",
+      "avatarShaFromUrl",
+      "coworkerAvatarPresetUrl",
+      "isCoworkerAvatarPresetId",
+      "isCoworkerAvatarPresetUrl",
+      "presetIdFromAvatarUrl"
+    ],
+    "$lib/coworkers/errors": ["CoworkerError"],
     "$lib/coworkers/handle": [
       "COWORKER_EMAIL_DOMAIN",
       "coworkerEmail",
       "coworkerSlugFromEmail",
       "mentionHandleOf",
       "mentionNamesOf"
+    ],
+    "$lib/coworkers/model-family": [
+      "EIGENINFERENCE_LABEL",
+      "chatModelOption",
+      "modelFamily",
+      "modelName",
+      "shownModel"
     ],
     "$lib/domains/contract": [
       "DOMAIN_STATES",
@@ -274,6 +293,7 @@
       "requirePerson"
     ],
     "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
+    "$lib/memory/reminder-format": ["WEEKDAY_LABELS", "dueLine", "nextLine", "rhythmLine"],
     "$lib/messages/emoji": ["MAX_EMOJI_CODEPOINTS", "isSingleEmoji"],
     "$lib/messages/handles": ["handlesOf", "mentionedIds"],
     "$lib/messages/presence": [
@@ -286,6 +306,18 @@
     ],
     "$lib/messages/quote": ["QUOTE_SNIPPET_MAX", "attachmentMarker", "quoteSnippet"],
     "$lib/messages/resumable-stream": ["ResumableStream"],
+    "$lib/module-host/mount-table": [
+      "clearLoadedModules",
+      "failOfficialModules",
+      "getLoadedModule",
+      "listLoadedModules",
+      "markOfficialModulesReady",
+      "matchPattern",
+      "officialModulesReady",
+      "removeLoadedModule",
+      "resolveRoute",
+      "setLoadedModule"
+    ],
     "$lib/module-host/ports": [
       "bindPortActivations",
       "boundModuleActivations",
@@ -2288,6 +2320,7 @@
       "urlPatterns"
     ],
     "$lib/presence/where": ["DASHBOARD_AREA", "WHERE_ITEM_KINDS", "parseWhereReport", "sameWhere"],
+    "$lib/profile/crop": ["MAX_ZOOM", "clampCrop", "initialCrop", "panBy", "sourceRect", "zoomTo"],
     "$lib/profile/profile": [
       "AVATAR_ROUTE",
       "AVATAR_SIZE",
@@ -2338,6 +2371,20 @@
       "listKernelEvents",
       "toFeedItem"
     ],
+    "$lib/server/activity/trace-context": [
+      "addTraceTokens",
+      "currentTraceTokens",
+      "getCurrentTraceGroupId",
+      "runWithTrace",
+      "traceStorage"
+    ],
+    "$lib/server/activity/trace-cost": [
+      "aggregateActivityCostByGroupId",
+      "aggregateActivityCostFromRows",
+      "aggregateUserActivityCost"
+    ],
+    "$lib/server/agent/ledger-spend": ["createLedgerSpentUsdToday", "ledgerSpentUsdToday"],
+    "$lib/server/agent/runtime-host": ["agentRuntime", "clearAgentRuntime", "provideAgentRuntime"],
     "$lib/server/api-keys/api-key-utils": ["generateApiKey", "hashApiKey"],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
     "$lib/server/auth/capabilities": ["capabilitiesFor", "roleCan"],
@@ -2372,32 +2419,6 @@
       "saveCompanyLogo",
       "saveCompanyName"
     ],
-    "$lib/server/coworkers/presence": ["coworkerPresencePort", "liveCoworkerPresence"],
-    "$lib/server/coworkers/service": [
-      "ACCOUNTABILITIES_MAX",
-      "ACCOUNTABILITY_MAX",
-      "COWORKER_EMAIL_DOMAIN",
-      "CoworkerError",
-      "DAILY_CAP_MAX_USD",
-      "LENS_MAX",
-      "NAME_MAX",
-      "TITLE_MAX",
-      "accountableHumanFor",
-      "accountableHumansFor",
-      "coworkerAgentId",
-      "coworkerEmail",
-      "createCoworker",
-      "getCoworker",
-      "listCoworkers",
-      "listEnabledCoworkers",
-      "orgChart",
-      "presentCoworker",
-      "removeCoworker",
-      "setCoworkerEnabled",
-      "setOrgPosition",
-      "slugify",
-      "updateCoworker"
-    ],
     "$lib/server/crypto/envelope": [
       "ENVELOPE_KEY_IDS",
       "decryptEnvelope",
@@ -2423,6 +2444,25 @@
       "getDb",
       "withBillingUserDbRead",
       "withDbUser"
+    ],
+    "$lib/server/db/auth-db": ["authDb", "authSql", "closeAuthDbPool"],
+    "$lib/server/db/auth.schema": [
+      "account",
+      "accountRelations",
+      "claimConsumed",
+      "companyJoin",
+      "demoGuestAccess",
+      "demoGuestAiUsage",
+      "memberInvite",
+      "memberOpenJoin",
+      "passkey",
+      "session",
+      "sessionRelations",
+      "user",
+      "userAccountKindEnum",
+      "userKindEnum",
+      "userRelations",
+      "verification"
     ],
     "$lib/server/db/brand.schema": [
       "brandAssets",
@@ -2479,6 +2519,25 @@
       "hubInstalls",
       "hubRequestCounts",
       "hubSeenSignatures"
+    ],
+    "$lib/server/db/coworker-events.schema": [
+      "COWORKER_EVENT_KINDS",
+      "COWORKER_EVENT_OUTCOMES",
+      "COWORKER_EVENT_ROUTE_OUTCOMES",
+      "coworkerEventObservation",
+      "coworkerEventRoute",
+      "coworkerEventSubscription"
+    ],
+    "$lib/server/db/coworkers.schema": [
+      "COWORKER_RUN_STATUSES",
+      "COWORKER_STOP_REASONS",
+      "COWORKER_TRIGGER_KINDS",
+      "coworkerProfile",
+      "coworkerRhythm",
+      "coworkerRun",
+      "coworkerRunNotice",
+      "orgPosition",
+      "orgPositionReport"
     ],
     "$lib/server/db/drive.schema": [
       "driveEditLock",
@@ -2834,6 +2893,20 @@
     "$lib/server/llm/audio-upload": ["readAudioUpload"],
     "$lib/server/llm/batch-json": ["extractBatchChatContent", "parseBatchJsonArray"],
     "$lib/server/llm/company-provider": ["companyOwnerId", "onCompanyProvider"],
+    "$lib/server/llm/eigen-inference-facing": [
+      "POOL_PROVIDER_NAMES",
+      "facingChatModel",
+      "facingErrorMessage",
+      "poolModelIdentifiers"
+    ],
+    "$lib/server/llm/empty-reply": [
+      "EMPTY_REPLY_CAUSES",
+      "EmptyReplyError",
+      "emptyReplyCause",
+      "emptyReplyReport",
+      "emptyReplySentence",
+      "findEmptyReplyError"
+    ],
     "$lib/server/llm/errors": [
       "LLM_CUT_SHORT_MESSAGE",
       "LLM_DAILY_CAP_MESSAGE",
@@ -2863,6 +2936,38 @@
       "resolveRoutingRuleById",
       "sttCredentialSource"
     ],
+    "$lib/server/llm/member-daily-cap": [
+      "assertGatewayCallWithinMemberDailyCap",
+      "assertWithinMemberDailyCap",
+      "liveMemberDailyCapDeps",
+      "memberAiUsageToday",
+      "nextUtcMidnight",
+      "parseStoredCapUsd",
+      "utcDayStart"
+    ],
+    "$lib/server/llm/model-pool": [
+      "CHOOSABLE_SLOTS",
+      "MODEL_POOL",
+      "MODEL_SLOTS",
+      "ModelNotInPoolError",
+      "ModelNotServedError",
+      "POOL_PROVIDERS",
+      "assertPoolModel",
+      "chatModels",
+      "isChoosableSlot",
+      "isModelSlot",
+      "isPoolModel",
+      "isPoolProvider",
+      "isServedOn",
+      "modelMaxTools",
+      "modelSupportsTemperature",
+      "poolFor",
+      "poolProviderLabel",
+      "providerRoute",
+      "recommendedModel",
+      "ttsSendsVoice",
+      "visionModel"
+    ],
     "$lib/server/llm/output-language": [
       "OutputScriptError",
       "assertOutputScript",
@@ -2870,6 +2975,15 @@
       "outputLanguageInstruction"
     ],
     "$lib/server/llm/provider-ready": ["isCompanyProviderReady", "isUserProviderReady"],
+    "$lib/server/llm/slots": [
+      "companyPoolProvider",
+      "companySlotSource",
+      "liveSlotDeps",
+      "poolProviderOf",
+      "resolveSlot",
+      "routesByPoolModel",
+      "slotRoute"
+    ],
     "$lib/server/llm/stt-audio": [
       "STT_CLIP_MAX_AUDIO_BYTES",
       "STT_CLIP_MAX_SECONDS",
@@ -2928,7 +3042,28 @@
     "$lib/server/members/account-of": ["accountOf"],
     "$lib/server/members/db-store": ["dbMemberStore"],
     "$lib/server/members/groups-db-store": ["dbGroupStore"],
+    "$lib/server/memory/assigned-tasks/live": ["assignedTaskDeps"],
+    "$lib/server/memory/assigned-tasks/service": [
+      "AssignedTaskError",
+      "FORMER_MEMBER",
+      "TASKS_URL",
+      "assignTask",
+      "commentOnTask",
+      "completeTask",
+      "getTask",
+      "listAssignees",
+      "listTasks",
+      "markTaskSeen",
+      "needsYouTasks"
+    ],
     "$lib/server/memory/llm-json-content": ["parseLlmJsonPayload", "stripMarkdownJsonFences"],
+    "$lib/server/memory/reminders/schedule": [
+      "ReminderScheduleError",
+      "WEEKDAYS",
+      "dueOccurrences",
+      "nextOccurrence",
+      "validateSchedule"
+    ],
     "$lib/server/memory/user-timezone": [
       "getUserEventNotificationPrefs",
       "getUserPreferredTimezone"
@@ -2943,10 +3078,14 @@
       "recordFoundingInterview"
     ],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
+    "$lib/server/org/form-input": ["cardInput", "reportsToInput", "seatInput"],
+    "$lib/server/org/org-people": ["loadOrgPeople"],
+    "$lib/server/org/page-actions": ["field", "runAction"],
     "$lib/server/org/person-run": ["NotAMemberError", "isWaitingForApproval", "personRun"],
     "$lib/server/overview/sources": [
       "companyIdentity",
       "foundingCompanyName",
+      "foundingInterviewAnswers",
       "humanContext",
       "overviewResultSources"
     ],
@@ -2958,6 +3097,17 @@
       "OFFLINE_AFTER_MS",
       "PRESENCE_STATUSES",
       "PresenceTracker"
+    ],
+    "$lib/server/profile/avatar": [
+      "AVATAR_MIME",
+      "MAX_AVATAR_BYTES",
+      "MAX_AVATAR_PX",
+      "MIN_AVATAR_PX",
+      "avatarBlobs",
+      "checkAvatar",
+      "resolveAvatarStorageDir",
+      "stageCoworkerAvatar",
+      "webpDimensions"
     ],
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/qa/compose-answer": [

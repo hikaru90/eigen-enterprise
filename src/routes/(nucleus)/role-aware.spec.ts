@@ -50,7 +50,7 @@ vi.mock('$lib/server/boot', () => ({
 }))
 
 // Settings → Domains reads the mail domains and (on a managed box) the control plane, past its guard.
-vi.mock('$lib/server/coworkers/model-options', () => ({ liveCoworkerModelOptions: async () => [] }))
+vi.mock('../../../modules/coworkers/server/model-options', () => ({ liveCoworkerModelOptions: async () => [] }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: () => null }))
 vi.mock('../../../modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
@@ -62,13 +62,13 @@ vi.mock('../../../modules/domains/live', () => ({
 
 import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
+import { _coworkersDeps, load as coworkers } from '../../../modules/coworkers/routes/settings/coworkers/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
-import { _coworkersDeps, load as coworkers } from './settings/coworkers/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'

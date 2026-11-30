@@ -65,13 +65,13 @@ export function inboxItemsFrom(data: InboxSourceData): InboxSourceItem[] {
 
 /** The live sources: the same services the dashboard's Needs you and Memory › Questions read. */
 export async function liveInboxSources(userId: string): Promise<InboxSourceItem[]> {
-  const [{ listQuestions }, { teamQuestionDeps }, { needsYouTasks }, { assignedTaskDeps }, { needsYouNotices }, { liveNoticeDeps }] = await Promise.all([
+  const [{ listQuestions }, { teamQuestionDeps }, { needsYouTasks }, { assignedTaskDeps }, { coworkerNoticesFor }] = await Promise.all([
     import('$lib/server/memory/team-questions/service'),
     import('$lib/server/memory/team-questions/live'),
     import('$lib/server/memory/assigned-tasks/service'),
     import('$lib/server/memory/assigned-tasks/live'),
-    import('$lib/server/coworkers/notices'),
-    import('$lib/server/coworkers/rhythm-live'),
+    // AI co-workers are an official module: their rows come through their `coworkers.notices` port.
+    import('$lib/server/overview/coworker-notices'),
   ])
   // Messages is an official module: its mentions come through its `messages.chat` port, looked up now.
   const { getPort } = await import('$lib/module-host/ports')
@@ -79,7 +79,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const [questions, tasks, notices, mentions] = await Promise.all([
     listQuestions(await teamQuestionDeps(), userId, { forMe: true }),
     needsYouTasks(await assignedTaskDeps(), userId),
-    needsYouNotices(await liveNoticeDeps(), userId),
+    coworkerNoticesFor(userId),
     chat.mentionsOf(userId),
   ])
   return inboxItemsFrom({ questions: questions.questions, tasks, notices, mentions })
