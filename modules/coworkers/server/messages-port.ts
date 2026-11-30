@@ -26,12 +26,16 @@ export const liveCoworkerMessages: CoworkerMessages = {
  * The hub frames and typing board of whichever Messages is loaded now. A subscription is held
  * against the hub it was made on; when `messages.live` changes (a Messages load, swap, rollback or
  * failure-restore: onPortChange) `resync()` moves every subscription to the current hub at once,
- * and the typing board follows. While Messages is withdrawn mid-swap the old ones stay (logged).
+ * and the typing board follows: every open "is typing…" entry is cleared from the old board and
+ * shown on the new one, and its stop clears it wherever it is shown then. While Messages is
+ * withdrawn mid-swap the old ones stay (logged).
  */
 export class LiveMessagesFrames implements MessageFrames {
   private hub: MessageFrames
   private board: TypingBoardPort
   private readonly subs = new Map<number, { userId: string; send: (f: StreamFrame) => void; off: () => void }>()
+  /** Open typing entries, each with the stop of the board it is shown on now. */
+  private readonly typists = new Map<number, { entry: TypingEntry; stop: () => void }>()
   private next = 0
 
   private constructor(
@@ -71,8 +75,17 @@ export class LiveMessagesFrames implements MessageFrames {
     }
   }
 
-  /** "<name> is typing…" on the current board. */
-  readonly typing = { start: (entry: TypingEntry): (() => void) => this.board.start(entry) }
+  /** "<name> is typing…" on the current board, following it across a Messages swap until stopped. */
+  readonly typing = {
+    start: (entry: TypingEntry): (() => void) => {
+      const id = this.next++
+      this.typists.set(id, { entry, stop: this.board.start(entry) })
+      return () => {
+        this.typists.get(id)?.stop()
+        this.typists.delete(id)
+      }
+    },
+  }
 
   /** Follows a Messages swap: the current port's hub and board (a no-op while it is the same one). */
   async resync(): Promise<void> {
@@ -81,10 +94,15 @@ export class LiveMessagesFrames implements MessageFrames {
     const hub = await live.hub()
     this.live = live
     this.hub = hub
-    this.board = live.typing()
+    const board = live.typing()
+    this.board = board
     for (const s of this.subs.values()) {
       s.off()
       s.off = hub.subscribe(s.userId, s.send)
+    }
+    for (const t of this.typists.values()) {
+      t.stop()
+      t.stop = board.start(t.entry)
     }
   }
 }
