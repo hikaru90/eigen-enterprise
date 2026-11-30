@@ -321,8 +321,7 @@ describe('moduleManifests', () => {
       'assistant',
       'company-modules',
     ])
-    // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['brand', 'calendar', 'calls', 'contacts', 'contribute', 'coworkers', 'demo', 'domains', 'drive', 'messages', 'module-hub', 'recap', 'repos', 'traces', 'website'])
+    // The official modules (loaded from their bundles at boot) are pinned once, in modules/official-modules.spec.ts.
   })
 })
 
@@ -339,22 +338,8 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'trace-hub',
       'assistant',
       'company-modules',
-      // Official modules, after the compiled-in ones (the loader adds them at boot).
-      'brand',
-      'calendar',
-      'calls',
-      'contacts',
-      'contribute',
-      'coworkers',
-      'demo',
-      'domains',
-      'drive',
-      'messages',
-      'module-hub',
-      'recap',
-      'repos',
-      'traces',
-      'website',
+      // Official modules, after the compiled-in ones (the loader adds them at boot; pinned in official-modules.spec.ts).
+      ...officialSourceIds(),
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')
