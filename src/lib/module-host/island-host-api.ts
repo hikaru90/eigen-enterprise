@@ -10,8 +10,9 @@ import { publicEnv } from './island-public-env'
 
 /**
  * The browser side of the page host (plan/phase-module-releases.md §9): what islands reach the
- * core router through (`window.__eigenIslandHost`). After every invalidation or form post it calls
- * the mounted IslandHost's `sync`, which hands the island its new props.
+ * core router through (`window.__eigenIslandHost`). After every invalidation it calls the mounted
+ * IslandHost's `sync`, which hands the island its new props; a form post only posts and applies
+ * the result to the core (the island's `enhance` invalidates after its reset, as SvelteKit's).
  */
 type Sync = () => Promise<void>
 
@@ -59,10 +60,12 @@ export function createIslandHostApi(deps: IslandHostDeps): IslandHostApi {
         headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
         cache: 'no-store',
       })
+      // The core's `form` takes the result (the island's next props carry it); the island's
+      // `enhance` then resets the form and invalidates, in SvelteKit's order. Refreshing here,
+      // before that reset, let the reset undo the new data (a checkbox ticked by new data
+      // went back to its server-rendered default).
       const result = deps.deserialize(await response.text())
-      if (result.type === 'success') await deps.invalidateAll()
       await deps.applyAction(result)
-      await deps.sync()
       return result
     },
   }

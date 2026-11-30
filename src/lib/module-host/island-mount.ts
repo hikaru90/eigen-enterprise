@@ -20,9 +20,13 @@ export function createIslandMount(opts: {
   let instance: IslandInstance | null = null
   let entryUrl: string | null = null
   let queue: Promise<void> = Promise.resolve()
+  let destroyed = false
 
   async function apply(): Promise<void> {
     await tick()
+    // A sync that outlived its component (an invalidation that removed the embed, e.g. a notice
+    // marked seen) would hydrate the island again into a detached target.
+    if (destroyed) return
     const next = opts.current()
     if (instance && entryUrl === next.client) {
       instance.update(next.props)
@@ -36,6 +40,7 @@ export function createIslandMount(opts: {
     }
     entryUrl = next.client
     const entry = await importIslandEntry(next.client)
+    if (destroyed) return
     instance = opts.host
       ? entry.hydrate(target, next.props, opts.host)
       : entry.hydrate(target, next.props)
@@ -49,6 +54,7 @@ export function createIslandMount(opts: {
       return run
     },
     destroy() {
+      destroyed = true
       instance?.destroy()
       instance = null
     },
