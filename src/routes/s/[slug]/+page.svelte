@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ActionData, PageData } from './$types'
+  import WaterFlow from '$lib/brand-theme/water-flow.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
-  import WaterFlow from '../../../../modules/brand/water-flow.svelte'
   import { renderWebsiteMarkdown } from '../../../../modules/website/markdown'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()

@@ -1,6 +1,6 @@
 import type { PickerNode } from '../picker-index'
 import { clampChroma, converter, parse, wcagContrast } from 'culori'
-import { classifyFontFamily } from '../../style-format/fonts'
+import { classifyFontFamily } from '$lib/brand-theme/fonts'
 
 /**
  * Deterministic token derivation for the brand-picker style index (B2a).

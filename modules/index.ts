@@ -28,7 +28,7 @@ import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
-import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
@@ -37,8 +37,6 @@ import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
-import { BRAND_MODULE_ID, BRAND_WRITE_TOOLS, brandManifest } from './brand/manifest'
-import { createBrandTools } from './brand/tools'
 import { CALLS_MODULE_ID, CALLS_WRITE_TOOLS, callsManifest } from './calls/manifest'
 import { createCallsTools } from './calls/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
@@ -62,7 +60,8 @@ import {
   DRIVE_WRITE_TOOLS,
   driveManifest,
 } from './drive/manifest'
-import { resolveDriveStorageDir } from './drive/storage'
+import { resolveMaxUploadBytes } from './drive/service'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from './drive/storage'
 import { createDriveTools } from './drive/tools'
 import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
 import { createInboxTools } from './email/inbox/tools'
@@ -117,7 +116,9 @@ export const moduleManifests = [
   memoryManifest,
   emailManifest,
   websiteManifest,
-  brandManifest,
+  // Brand is an official module (modules/brand, plan/phase-module-releases.md §10): registered from
+  // its bundle, self-seeded by its manifest (`system`); the core reads the active visual set itself
+  // ($lib/server/brand-theme) to re-skin the app.
   orchestratorManifest,
   membersManifest,
   coworkersManifest,
@@ -161,7 +162,8 @@ export const SYSTEM_MODULE_IDS = [
   // Memory (phase-cohesion C3): the owner's notes/tasks/projects/capture and the
   // agent's memory tools are core, never an optional extension.
   MEMORY_MODULE_ID,
-  BRAND_MODULE_ID,
+  // Brand (C3) is an official module since plan/phase-module-releases.md §10: the loader seeds it
+  // from its manifest (`system`), so the picker still never sits behind an activation step.
   // Messages (phase-workspace C1): the team's chat is part of the OS.
   MESSAGES_MODULE_ID,
   // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
@@ -202,15 +204,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   ...EMAIL_PLATFORM_WRITE_TOOLS,
   // The inbox: working mail and mailboxes as the calling person (parity with Email › Inbox).
   ...EMAIL_INBOX_WRITE_TOOLS,
-  // Phase-2c (G8/D5): guideline-set activation is a strategic brand decision —
-  // human-admin principal AND an explicit approval decision.
-  'brand.set_activate',
-  // Phase-2d M5 (V9): visual-set activation is THE strategic go-live moment —
-  // once approved, the set's tokens apply globally to every user-facing
-  // surface (root :root override, public hero, shader tints).
-  'brand.visual_set_activate',
-  // Brand › Social: an agent's delete of a post and its files waits on the approval mode.
-  ...BRAND_WRITE_TOOLS,
+  // Brand: brand.set_activate, brand.visual_set_activate and the Social post delete wait on the
+  // approval mode; an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Website founding journey: publishing is a public, owner-owned act — the
   // journey's website.publish_page artifacts gate here (approval_required),
   // surfacing as the chatbox approval card until the owner decides.
@@ -330,6 +325,28 @@ function driveSourceWriterPort(): DriveSourceWriterPort {
 }
 
 /**
+ * Drive's side files as port `drive.side-files` (§11), for Brand › Social's uploads
+ * (<drive dir>/brand-social, like the company logo). Each area's store is built on first use and
+ * kept, so the port touches no disk until a route reads or writes a file; no storage or key → loud.
+ */
+export function driveSideFilesPort(
+  env: Record<string, string | undefined> = process.env,
+): DriveSideFilesPort {
+  const stores = new Map<DriveSideArea, DriveSideFileStore>()
+  return {
+    store: (area) => {
+      let store = stores.get(area)
+      if (!store) {
+        store = diskBlobStore(join(resolveDriveStorageDir(env), area), driveBlobKey(env))
+        stores.set(area, store)
+      }
+      return store
+    },
+    maxUploadBytes: () => resolveMaxUploadBytes(env),
+  }
+}
+
+/**
  * The email platform's mail domains and sending mode as port `email.mail-domains`
  * (plan/phase-module-releases.md §11), for the domains module. Lazy: building the kernel touches no database.
  */
@@ -393,6 +410,8 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
 
   // Drive (a static core module) provides its source writer to the repos module (§11).
   providePort('drive.source-writer', driveSourceWriterPort(), DRIVE_MODULE_ID)
+  // ...and its side files to Brand › Social (uploaded post files under <drive dir>/brand-social).
+  providePort('drive.side-files', driveSideFilesPort(), DRIVE_MODULE_ID)
 
   // The orchestrator's "Connected GitHub repos" block, from the repos module's port, looked up on
   // every turn. Repos switched off (a plugin switched off is really off) or not installed: no block.
@@ -413,7 +432,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createEmailTools(),
     ...createWebsiteTools(),
     ...createWebsiteFoundingTools(),
-    ...createBrandTools(),
     ...createRepoTools({
       engine: options.repoEngine ?? createRepoEngine({ eventSink }),
     }),

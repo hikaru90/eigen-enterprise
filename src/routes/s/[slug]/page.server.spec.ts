@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { grayscaleTint } from '../../../../modules/brand/style-format/tint'
+import { grayscaleTint } from '$lib/brand-theme/tint'
 
 const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
   getPageMock: vi.fn(),
@@ -9,8 +9,8 @@ const { getPageMock, findActiveVisualSetMock } = vi.hoisted(() => ({
 vi.mock('../../../../modules/website/store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
-vi.mock('../../../../modules/brand/store', () => ({
-  defaultBrandStore: () => ({ findActiveVisualSet: findActiveVisualSetMock }),
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: findActiveVisualSetMock,
 }))
 
 import { load } from './+page.server'

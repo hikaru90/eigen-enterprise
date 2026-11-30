@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyFontFamily } from '../style-format/fonts'
+import { classifyFontFamily } from '$lib/brand-theme/fonts'
 import {
   BUILD_EPOCH,
   corpusSlug,

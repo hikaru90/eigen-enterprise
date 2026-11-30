@@ -1,6 +1,6 @@
 import type { BrandCorpusItem } from './corpus'
 import { describe, expect, it } from 'vitest'
-import { classifyFontFamily, FONT_CLASS_DISTANCE } from './fonts'
+import { classifyFontFamily, FONT_CLASS_DISTANCE } from '$lib/brand-theme/fonts'
 import { brandSeedsSchema } from './seeds'
 import { oklabDistance, styleDistance, styleVector, VECTOR_ROLES, type StyleVector } from './vector'
 

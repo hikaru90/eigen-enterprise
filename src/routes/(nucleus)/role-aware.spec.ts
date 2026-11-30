@@ -62,10 +62,10 @@ vi.mock('../../../modules/domains/live', () => ({
   mailDomains: async () => ({ list: async () => [], mode: async () => null }),
 }))
 
+import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
+import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
-import { load as brandEditor } from './brand/editor/[setId]/+page.server'
-import { load as brandExtract } from './brand/extract/+page.server'
 import { load as website } from './m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'

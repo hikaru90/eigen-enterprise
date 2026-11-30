@@ -5,6 +5,7 @@
  * Shared by the server (validation) and the upload form (accept list, limits),
  * so it imports nothing from node.
  */
+import { detectSignatureMime } from '$lib/files/signature'
 
 export const GUIDE_MIMES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] as const
 export type GuideMime = (typeof GUIDE_MIMES)[number]
@@ -50,26 +51,6 @@ export class GuideUploadError extends Error {
 
 export type BrandGuideMeta = { filename: string; mime: GuideMime; sizeBytes: number }
 
-function startsWith(bytes: Uint8Array, signature: readonly number[], offset = 0): boolean {
-  if (bytes.length < offset + signature.length) return false
-  return signature.every((byte, i) => bytes[offset + i] === byte)
-}
-
-/** The format signature (magic bytes) of the four accepted formats; null for anything else. */
-export function detectGuideMime(bytes: Uint8Array): GuideMime | null {
-  if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf' // %PDF-
-  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
-  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg'
-  // RIFF....WEBP
-  if (
-    startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
-    startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
-  ) {
-    return 'image/webp'
-  }
-  return null
-}
-
 function megabytes(bytes: number): string {
   return (bytes / MB).toFixed(1)
 }
@@ -86,7 +67,7 @@ export function checkGuideUpload(input: { filename: string; bytes: Uint8Array })
     )
   }
   if (input.bytes.length === 0) throw new GuideUploadError('empty', `“${filename}” is empty.`)
-  const mime = detectGuideMime(input.bytes)
+  const mime = detectSignatureMime(input.bytes)
   if (mime === null) {
     throw new GuideUploadError(
       'unsupported_type',
