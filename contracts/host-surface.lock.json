@@ -2,6 +2,7 @@
   "format": "eigen.host-surface/1",
   "clientBridges": {
     "$lib/calls/live-calls.svelte": "calls.live",
+    "$lib/calls/call-presence.svelte": "calls.presence",
     "$lib/messages/self-presence.svelte": "presence.self",
     "$lib/presence/company-presence.svelte": "presence.company",
     "$lib/presence/focus.svelte": "presence.focus",

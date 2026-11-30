@@ -200,6 +200,14 @@ describe('module build: the hello fixture', () => {
     }
   })
 
+  it("points a bundled asset's URL at where /_modules serves it: under the version's client/ folder", () => {
+    const presence = mod.routes.find((r) => r.pattern === '/m/hello/presence')!
+    const entry = readFileSync(path.join(OUT, 'client', presence.page!.client), 'utf8')
+    const url = /["'`](\/_modules\/hello\/0\.1\.0\/[^"'`]*wave[^"'`]*\.txt)["'`]/.exec(entry)?.[1]
+    expect(url).toMatch(/^\/_modules\/hello\/0\.1\.0\/client\/assets\/wave-[\w-]+\.txt$/)
+    expect(existsSync(path.join(OUT, url!.slice('/_modules/hello/0.1.0/'.length)))).toBe(true)
+  })
+
   it('§13: a page load returns shell flags; the guard page renders with the inert server navigation', async () => {
     const call = mod.routes.find((r) => r.pattern === '/m/hello/call')!
     expect(await call.page!.load!({ params: {} })).toEqual({

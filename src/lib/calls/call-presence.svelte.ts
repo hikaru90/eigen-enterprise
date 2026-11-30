@@ -1,4 +1,5 @@
 import { getContext, setContext } from 'svelte'
+import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /**
  * Which call this browser is in, across its tabs. A call runs in its own tab
@@ -40,6 +41,8 @@ export type TrackedCall = {
 export const PRESENCE_CHANNEL = 'ee-calls-presence'
 
 export class CallPresence {
+  /** Fires on every change of `current` (a module island's bridge listens, §13). */
+  readonly changes = new ChangeFeed()
   /** Calls live in other tabs of this browser, by id. */
   // Raw: replaced whole on every change, and posted as is (a $state proxy cannot be cloned onto the channel).
   #others = $state.raw<Record<string, PresentCall>>({})
@@ -78,6 +81,7 @@ export class CallPresence {
       if (now?.id === this.#mine?.id && now?.title === this.#mine?.title) return
       if (!now) return this.#announceGone()
       this.#mine = now
+      this.changes.notify()
       this.#channel?.postMessage({ type: 'here', call: now })
     }
     const unsubscribe = active.subscribe(sync)
@@ -92,6 +96,7 @@ export class CallPresence {
     const mine = this.#mine
     if (!mine) return
     this.#mine = null
+    this.changes.notify()
     this.#channel?.postMessage({ type: 'gone', id: mine.id })
   }
 
@@ -102,12 +107,14 @@ export class CallPresence {
         return
       case 'here':
         this.#others = { ...this.#others, [m.call.id]: m.call }
+        this.changes.notify()
         return
       case 'gone': {
         if (!(m.id in this.#others)) return
         const next = { ...this.#others }
         delete next[m.id]
         this.#others = next
+        this.changes.notify()
       }
     }
   }

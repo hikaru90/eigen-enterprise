@@ -1,5 +1,6 @@
 import type { IslandClientService } from '../../../contracts/official-module'
 import type { AppUpdate } from '$lib/app-update/state.svelte'
+import type { CallPresence } from '$lib/calls/call-presence.svelte'
 import type { LiveCalls } from '$lib/calls/live-calls.svelte'
 import type { SelfPresence } from '$lib/messages/self-presence.svelte'
 import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
@@ -25,6 +26,7 @@ export function keeperService<T extends { changes: ChangeFeed } | null>(
 /** The nucleus layout's keepers, as it creates them. */
 export type CoreClientKeepers = {
   liveCalls: LiveCalls
+  callPresence: CallPresence
   selfPresence: SelfPresence | null
   company: CompanyPresence | null
   focus: PresenceFocus
@@ -36,6 +38,7 @@ export type CoreClientKeepers = {
 export function registerCoreClientServices(keepers: CoreClientKeepers): () => void {
   const offs = [
     registerClientService('calls.live', keeperService(keepers.liveCalls)),
+    registerClientService('calls.presence', keeperService(keepers.callPresence)),
     registerClientService('presence.self', keeperService(keepers.selfPresence)),
     registerClientService('presence.company', keeperService(keepers.company)),
     registerClientService('presence.focus', keeperService(keepers.focus)),
