@@ -140,6 +140,36 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     )
   })
 
+  it("one embed's invalidateAll refreshes EVERY live embed on the page from the host's new data, each once", async () => {
+    const a = fakeEntry('/card.js')
+    const b = fakeEntry('/other.js')
+    const other = (n: number): EmbedPayload => ({
+      ...card(n),
+      embed: 'hello.other',
+      client: '/other.js',
+    })
+    const viewA = render(ModuleEmbed, { embed: card(1) })
+    const viewB = render(ModuleEmbed, { embed: other(1) })
+    const gone = fakeEntry('/gone.js')
+    const viewGone = render(ModuleEmbed, {
+      embed: { ...card(1), embed: 'hello.gone', client: '/gone.js' },
+    })
+    await vi.waitFor(() => expect(b.hydrate).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(gone.hydrate).toHaveBeenCalledTimes(1))
+    await viewGone.rerender({ embed: null })
+    nav.onInvalidate = async () => {
+      await viewA.rerender({ embed: card(2) })
+      await viewB.rerender({ embed: other(3) })
+    }
+    await a.host().invalidateAll()
+    expect(a.update).toHaveBeenCalledTimes(1)
+    expect(a.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 2 } }))
+    expect(b.update).toHaveBeenCalledTimes(1)
+    expect(b.update).toHaveBeenCalledWith(expect.objectContaining({ data: { n: 3 } }))
+    expect(gone.update).not.toHaveBeenCalled()
+    expect(gone.hydrate).toHaveBeenCalledTimes(1)
+  })
+
   it('destroys the island when the host page drops the embed (module switched off)', async () => {
     const a = fakeEntry('/card.js')
     const view = render(ModuleEmbed, { embed: card(1) })

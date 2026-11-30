@@ -10,6 +10,18 @@ import { importIslandEntry } from './island-host-api'
  */
 export type IslandMountSource = { client: string; html: string; props: IslandProps }
 
+/**
+ * Every live mount on the page (browser only: a mount joins on its first `sync`, which only the
+ * browser calls, and leaves on `destroy`). A refresh of the host page reaches all of them, not
+ * only the island that asked for it: another embed's post changes this one's data too.
+ */
+const live = new Set<() => Promise<void>>()
+
+/** After a host-page refresh: every live island re-reads its payload (each once). */
+export async function syncAllIslands(): Promise<void> {
+  await Promise.all([...live].map((sync) => sync()))
+}
+
 export function createIslandMount(opts: {
   target: () => HTMLElement
   /** The payload to show now (read after a tick, so the component's new props are in). */
@@ -46,15 +58,20 @@ export function createIslandMount(opts: {
       : entry.hydrate(target, next.props)
   }
 
+  function sync(): Promise<void> {
+    if (destroyed) return Promise.resolve()
+    live.add(sync)
+    // A failed run still rejects for its caller; the next run starts regardless.
+    const run = queue.catch(() => undefined).then(apply)
+    queue = run
+    return run
+  }
+
   return {
-    sync() {
-      // A failed run still rejects for its caller; the next run starts regardless.
-      const run = queue.catch(() => undefined).then(apply)
-      queue = run
-      return run
-    },
+    sync,
     destroy() {
       destroyed = true
+      live.delete(sync)
       instance?.destroy()
       instance = null
     },

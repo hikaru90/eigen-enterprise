@@ -151,6 +151,21 @@ describe('module build: the hello fixture', () => {
     expect(css).toContain('.bg-primary')
   })
 
+  it('builds every client entry self-contained: no shared chunk, so no shim state is shared between two islands', () => {
+    const clients = [
+      ...mod.routes.filter((r) => r.page).map((r) => r.page!.client),
+      ...(mod.embeds ?? []).map((e) => e.client),
+    ]
+    expect(clients.length).toBeGreaterThan(1)
+    expect(existsSync(path.join(OUT, 'client/chunks'))).toBe(false)
+    for (const client of clients) {
+      const entry = readFileSync(path.join(OUT, 'client', client), 'utf8')
+      // Neither a static nor a dynamic import of another file: its own runtime and shims.
+      expect(entry).not.toMatch(/\bimport\s*(\(|[\w{*][^;]*?\bfrom\b|["'])/)
+      expect(entry).toContain('no island props (used before hydrate)')
+    }
+  })
+
   it('§11: lists the port and the embed in module.json; the embed loads, acts and renders', async () => {
     const meta = officialModuleJson.parse(
       JSON.parse(readFileSync(path.join(OUT, 'module.json'), 'utf8')),
@@ -161,9 +176,9 @@ describe('module build: the hello fixture', () => {
     const [card] = mod.embeds!
     expect(card.name).toBe('card')
     expect(card.client).toBe('embed-card.js')
-    expect(
-      readFileSync(path.join(OUT, 'client', card.client), 'utf8'),
-    ).toMatch(/export\s*\{[^}]*\bhydrate\b/)
+    expect(readFileSync(path.join(OUT, 'client', card.client), 'utf8')).toMatch(
+      /export\s*\{[^}]*\bhydrate\b/,
+    )
     const before = (await card.load!({ params: {}, url: new URL('https://x/host') })) as {
       greeted: number
       hostPath: string
@@ -193,4 +208,26 @@ describe('module build: the hello fixture', () => {
     const url = `${pathToFileURL(path.join(OUT, 'server.mjs')).href}?no-surface`
     await expect(import(/* @vite-ignore */ url)).rejects.toThrow(/host surface is not set/)
   })
+})
+
+describe('module build: Svelte components are compiled with the module’s own Svelte', () => {
+  const dist = path.join(REPO, 'node_modules/.cache/module-build-spec', `brand-${process.pid}`)
+  afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+  it('brand bundles @lucide/svelte and the module-icon helper (never a host read or an external import)', () => {
+    execFileSync(
+      'node',
+      [
+        path.join(REPO, 'scripts/module-build/build.mjs'),
+        path.join(REPO, 'modules/brand'),
+        '--out',
+        dist,
+      ],
+      { cwd: REPO, stdio: 'pipe' },
+    )
+    const server = readFileSync(path.join(dist, 'brand/1.0.0/server.mjs'), 'utf8')
+    expect(server).not.toContain('"$lib/shell/module-icon"')
+    expect(server).not.toMatch(/(?:from|import)\s*["']@lucide\/svelte/)
+    expect(server).toContain('lucide')
+  }, 120_000)
 })

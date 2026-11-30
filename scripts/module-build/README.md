@@ -42,7 +42,7 @@ modules/<id>/
   `svelte/server` render of a generated island root: the layouts' `+layout.svelte` (outer → inner,
   `data = props.layoutData[level]`, `children` snippet) around `+page.svelte` (`data`, `form`).
 - `client/<entry>.js`: one entry per page (`page.client`, a path under `client/`), exporting
-  `hydrate(target, props)` → `{ update, destroy }`; hashed shared chunks in `client/chunks/`.
+  `hydrate(target, props)` → `{ update, destroy }`; each entry is its own self-contained bundle (no shared chunks), so two islands of one module share no shim state.
   Vite `base` is `/_modules/<id>/<version>/`. `client/<id>.css`: the module's Tailwind.
 - `migrations/`: copied as is.
 - §11 embeds: `embeds` in server.mjs, one `{ name, load, actions, render, client }` per `embeds/<name>/`

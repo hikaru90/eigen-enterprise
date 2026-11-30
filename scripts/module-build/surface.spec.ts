@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { isHostSpecifier, isServerExternal } from './rules.mjs'
 import { generateSurface } from './surface.mjs'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
@@ -41,5 +42,18 @@ describe('host surface generator', () => {
       },
     )
     expect(out).toContain('up to date')
+  })
+})
+
+describe('Svelte components never cross the host surface', () => {
+  it('a core file that carries Svelte components (module-icon: @lucide/svelte) is bundled, not a host read', () => {
+    expect(isHostSpecifier('$lib/shell/module-icon')).toBe(false)
+    expect(isHostSpecifier('$lib/shell/title')).toBe(true)
+  })
+
+  it('a package that ships Svelte components is never external on the server', () => {
+    expect(isServerExternal('@lucide/svelte/icons/palette')).toBe(false)
+    expect(isServerExternal('svelte')).toBe(false)
+    expect(isServerExternal('zod')).toBe(true)
   })
 })
