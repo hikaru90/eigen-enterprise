@@ -30,9 +30,6 @@ vi.mock('./email-tick', () => ({
 vi.mock('./domains-tick', () => ({
   tickManagedDomains: domainsTickMock,
 }))
-vi.mock('./repos-tick', () => ({
-  tickRepos: vi.fn(async () => {}),
-}))
 vi.mock('./drive-blobs-tick', () => ({
   tickDriveBlobs: vi.fn(async () => {}),
 }))

@@ -47,7 +47,7 @@ const view = (s: SourceView) => ({
 
 async function liveService(): Promise<ReposService> {
   const { reposService } = await import('./live')
-  return reposService()
+  return await reposService()
 }
 
 export function createReposTools(opts: ReposToolDeps = {}): ToolDescriptor[] {

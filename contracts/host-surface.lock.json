@@ -48,6 +48,16 @@
     "$lib/kernel/registry": ["KernelRegistry", "kernelRegistry"],
     "$lib/module-hub/core-api-lock": ["CORE_API_LOCK"],
     "$lib/navigation/resolve-app-path": ["resolveAppPath"],
+    "$lib/office/kinds": [
+      "OFFICE_KINDS",
+      "OFFICE_LABEL",
+      "OFFICE_MIME",
+      "OfficeNotSupportedError",
+      "READ_ONLY_OFFICE_KINDS",
+      "XLSM_MIME",
+      "hasOfficeSignature",
+      "isOfficeKind"
+    ],
     "$lib/paraglide/messages.js": [
       "calendar_call_add",
       "calendar_call_add_hint",
@@ -1492,6 +1502,12 @@
       "personFor"
     ],
     "$lib/server/boot": ["appKernel", "bootApp"],
+    "$lib/server/crypto/envelope": [
+      "ENVELOPE_KEY_IDS",
+      "decryptEnvelope",
+      "encryptEnvelope",
+      "envelopeKeyId"
+    ],
     "$lib/server/db": [
       "activateTenantDbSession",
       "appDbAsyncLocal",
@@ -1565,6 +1581,7 @@
       "kernelPrincipals"
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
+    "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
     "$lib/server/db/team.schema": ["accessGrant", "memberGroup", "memberGroupMember"],
     "$lib/server/demo/guest-access": [
       "DEFAULT_DEMO_AI_CALLS_PER_IP",
@@ -1590,6 +1607,14 @@
     ],
     "$lib/server/env/private-env": ["env"],
     "$lib/server/errors/report": ["GENERIC_SENTENCE", "errorReport", "refusalReport"],
+    "$lib/server/github/git": ["gitBlobSha", "verifyGitBlobSha"],
+    "$lib/server/github/tar": ["TarError", "readTarGz"],
+    "$lib/server/github/token": [
+      "createGitHubTokenClient",
+      "isGitHubTokenError",
+      "sweepTarballs",
+      "tokenRequest"
+    ],
     "$lib/server/job-queue/constants": [
       "CALENDAR_MAIL_PROPOSAL_JOB",
       "COMPANY_EXPORT_JOB",
@@ -1689,7 +1714,9 @@
       "getUserPreferredTimezone"
     ],
     "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
+    "$lib/server/observability/redact-for-log": ["redactForLog"],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
+    "$lib/server/plugins/background": ["pluginOn"],
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],

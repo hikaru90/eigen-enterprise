@@ -1,7 +1,7 @@
-import type { ReposService } from '../../../../../modules/repos/service'
+import type { ReposService } from '../../../service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CLASSIC_TOKEN_MESSAGE } from '../../../../../modules/repos/errors'
-import { TOKEN, setup } from '../../../../../modules/repos/test-setup'
+import { CLASSIC_TOKEN_MESSAGE } from '../../../errors'
+import { TOKEN, setup } from '../../../test-setup'
 
 const { holder, adminMock } = vi.hoisted(() => ({
   holder: { service: null as unknown },
@@ -11,7 +11,7 @@ vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: adminMock }))
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({ activations: { get: async (id: string) => id === 'repos' } }),
 }))
-vi.mock('../../../../../modules/repos/live', () => ({
+vi.mock('../../../live', () => ({
   reposService: () => holder.service as ReposService,
 }))
 

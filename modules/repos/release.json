@@ -1,0 +1,7 @@
+{
+  "id": "repos",
+  "version": "1.0.0",
+  "coreApi": "^1.0.0",
+  "mounts": [{ "prefix": "/drive/github", "kind": "page" }],
+  "ports": ["repos.connected"]
+}

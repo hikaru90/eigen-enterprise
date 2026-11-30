@@ -37,7 +37,7 @@ vi.mock('$lib/server/website/owner-run', () => ({
 }))
 // Settings → Modules reads the kernel (kernel.module_list, past its guard).
 // Drive → GitHub reads its activation and the (empty) connected tokens past its guard.
-vi.mock('../../../modules/repos/live', () => ({ reposService: () => ({ tokens: async () => [] }) }))
+vi.mock('../../../modules/repos/live', () => ({ reposService: async () => ({ tokens: async () => [] }) }))
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
@@ -59,7 +59,7 @@ vi.mock('../../../modules/email/platform/service', () => ({
 
 import { load as brandEditor } from './brand/editor/[setId]/+page.server'
 import { load as brandExtract } from './brand/extract/+page.server'
-import { load as driveGithub } from './drive/github/+page.server'
+import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from './m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'

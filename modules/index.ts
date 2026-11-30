@@ -3,8 +3,11 @@ import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
 import type { MailDomain } from './domains/view'
 import type { MessagesDeps } from './messages/service'
-import type { DriveSourcePort } from './repos/drive-port'
+import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { ReposConnectedPort } from '$lib/ports/repos'
 import { join } from 'node:path'
+import { KernelError } from '$lib/kernel/errors'
+import { portAccess, providePort } from '$lib/module-host/ports'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -28,10 +31,8 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
-import { providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
 import type { AppDatabase } from '$lib/server/db/context'
-import { createGitHubTokenClient } from '$lib/server/github/token'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
@@ -91,9 +92,6 @@ import { createRepoTools, type RepoEngine } from './orchestrator/repo/tools'
 import { provideConnectedReposPort } from './orchestrator/repos-context'
 import { createRoadmapTools } from './orchestrator/roadmap/tools'
 import { createWebTools } from './orchestrator/web/tools'
-import { provideReposPorts, reposService } from './repos/live'
-import { REPOS_MODULE_ID, reposManifest } from './repos/manifest'
-import { createReposTools } from './repos/tools'
 import { traceHubManifest } from './traces/hub/manifest'
 import { createTraceHubTools } from './traces/hub/tools'
 import { TRACES_MODULE_ID, tracesManifest } from './traces/manifest'
@@ -133,7 +131,6 @@ export const moduleManifests = [
   // Product signals (plan/traces-phone-home.md): usage statistics shared with the makers, no content.
   tracesManifest,
   callsManifest,
-  reposManifest,
   calendarManifest,
   // The central Contribute board (plan/contribute-phone-home.md §3): registered everywhere, never
   // self-seeded — off until the owner switches it on, on os.cerberusblue.com only.
@@ -178,8 +175,7 @@ export const SYSTEM_MODULE_IDS = [
   CALLS_MODULE_ID,
   // Contacts (plan/contribute-round-3.md W1) is an official module since step 3 of
   // plan/phase-module-releases.md: the loader seeds it from its manifest (`system`).
-  // GitHub repos (plan/github-drive.md): read-only repo copies in Drive; idle until a token is pasted.
-  REPOS_MODULE_ID,
+  // GitHub repos (plan/github-drive.md) is an official module too: seeded from its manifest (`system`).
   // Calendar (plan/calendar.md): each member's appointments and colleagues' availability.
   CALENDAR_MODULE_ID,
   // Assistant (round 5): the shell's top bar and panel and the conversations — an
@@ -310,24 +306,12 @@ export type BootstrapKernelOptions = {
  * lazy db provider so nothing connects until an operation actually runs;
  * inject fakes for in-memory use.
  */
-const GITHUB_TIMEOUT_MS = 20_000
 /**
- * A tarball download (plan/github-drive-full-mirror.md §3) runs inside one
- * repo's sync claim (CLAIM_LEASE_MS, 10 min), so it must end well before the
- * claim lapses and another process could take the same repo.
+ * Drive's source writer as port `drive.source-writer` (plan/phase-module-releases.md §11), for the
+ * GitHub repos module. Lazy: the live writer is built on first use, so building the kernel touches
+ * no database; scratchDir fails loud without Drive storage (never a default).
  */
-const GITHUB_TARBALL_TIMEOUT_MS = 8 * 60_000
-/** The download cap: the plan's 2 GB per repo (§2.4). */
-const GITHUB_TARBALL_MAX_BYTES = 2 * 1024 ** 3
-/** Where tarballs are streamed: under Drive's storage dir (fails loud without one, never a default). */
-const githubTarballDir = () => join(resolveDriveStorageDir(process.env), 'github-tarballs')
-
-/**
- * Drive's source writer as the repos plugin's DriveSourcePort (modules never
- * import each other; the composition root adapts). The live writer is built
- * lazily on first use, so building the kernel touches no database.
- */
-function reposDrivePort(): DriveSourcePort {
+function driveSourceWriterPort(): DriveSourceWriterPort {
   return {
     ensureRoot: async (...a) => (await driveSourceWriter()).ensureRoot(...a),
     upsertFolder: async (...a) => (await driveSourceWriter()).upsertFolder(...a),
@@ -336,6 +320,7 @@ function reposDrivePort(): DriveSourcePort {
     upsertMany: async (...a) => (await driveSourceWriter()).upsertMany(...a),
     remove: async (...a) => (await driveSourceWriter()).remove(...a),
     list: async (...a) => (await driveSourceWriter()).list(...a),
+    scratchDir: (name) => join(resolveDriveStorageDir(process.env), name),
   }
 }
 
@@ -404,37 +389,21 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...(options.principalScope ? { principalScope: options.principalScope } : {}),
   })
 
-  provideReposPorts({
-    drive: reposDrivePort(),
-    client: (token) =>
-      createGitHubTokenClient({
-        token,
-        fetch,
-        timeoutMs: GITHUB_TIMEOUT_MS,
-        tarballDir: githubTarballDir(),
-        tarballTimeoutMs: GITHUB_TARBALL_TIMEOUT_MS,
-        tarballMaxBytes: GITHUB_TARBALL_MAX_BYTES,
-        // Test seam (the e2e mock GitHub); same precedent as llm/oauth/github-copilot.ts.
-        apiBase: process.env.GITHUB_TOKEN_API_BASE_URL?.trim() || 'https://api.github.com',
-        codeloadOrigin:
-          process.env.GITHUB_CODELOAD_BASE_URL?.trim() || 'https://codeload.github.com',
-      }),
-    tarballDir: githubTarballDir,
-    tarballMaxBytes: GITHUB_TARBALL_MAX_BYTES,
-  })
+  // Drive (a static core module) provides its source writer to the repos module (§11).
+  providePort('drive.source-writer', driveSourceWriterPort(), DRIVE_MODULE_ID)
 
-  // The orchestrator's "Connected GitHub repos" block: only while the plugin is
-  // on (a plugin switched off is really off), only repos that have synced.
+  // The orchestrator's "Connected GitHub repos" block, from the repos module's port, looked up on
+  // every turn. Repos switched off (a plugin switched off is really off) or not installed: no block.
+  const ports = portAccess(activations)
   provideConnectedReposPort(async () => {
-    if ((await activations.get(REPOS_MODULE_ID)) !== true) return []
-    return (await reposService().briefs()).map((b) => ({
-      fullName: b.fullName,
-      lastPushAt: b.lastPushAt,
-      openPulls: b.openPulls,
-      summary: b.summaryFirstSentence,
-      summaryStale: b.summaryStale,
-      driveFolderId: b.driveFolderId,
-    }))
+    let connected: ReposConnectedPort
+    try {
+      connected = await ports.get<ReposConnectedPort>('repos.connected')
+    } catch (err) {
+      if (err instanceof KernelError && err.code === 'port_unavailable') return []
+      throw err
+    }
+    return connected.list()
   })
 
   registerModuleTools(registry, modules, [
@@ -467,7 +436,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),
-    ...createReposTools(),
     ...createCalendarTools(),
     ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.

@@ -10,7 +10,6 @@ import { tickDriveBlobs } from './drive-blobs-tick'
 import { tickEmailPlatform } from './email-tick'
 import { ensureOvernightJobsEnqueued } from './ensure-overnight'
 import { recoverStaleRunningJobs } from './recover-stale-running'
-import { tickRepos } from './repos-tick'
 import { tickTraces } from './traces-tick'
 import { loadJobQueueSnapshot } from './snapshot'
 
@@ -43,7 +42,7 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
     // Bought domains become mail domains (plan/managed-domains.md DM5).
     await tickManagedDomains()
   }
-  if (await pluginOn('repos', 'GitHub repo sync')) await tickRepos()
+  // GitHub repos syncs on its own 60 s tick (an official module: modules/repos start()/stop()).
   // Reminders before people's events (plan/calendar.md K3), while Calendar is on.
   if (await pluginOn('calendar', 'calendar reminders')) await tickCalendarReminders()
   // Drive is a system module: its unreferenced-blob sweep runs hourly, plugin or not.

@@ -22,4 +22,6 @@ export const reposManifest: ModuleManifest = {
   requires: ['drive'],
   tools: [...REPOS_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Seeded on (idle until a token is pasted), as when it was in SYSTEM_MODULE_IDS.
+  system: true,
 }
