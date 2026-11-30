@@ -166,3 +166,24 @@ The gate fails when they are stale. A bundle built against another surface is re
    - `npm run check`, eslint, `contract:check` and `surface:check`.
 
    No URL, tool, event or behaviour may change.
+
+## 11. Step 2c: ports and embeds (orchestrator, 2026-11-30; found by the first wave of moves)
+
+The first wave hit two kinds of coupling that `modules/index.ts` used to solve by hand:
+- **Live objects passed between modules:** repos writes its copies into Drive through a port; recap sends through chat-gateway's Telegram client and allowlist.
+- **One module's UI inside another page:** traces' card in Settings → Company and its notice on the dashboard; calendar's proposal card in the Email inbox.
+
+Tools and events cover neither without changing behaviour, so the contract grows two small, general parts.
+
+**Ports: in-process capabilities modules give each other.**
+- **Name and type:** a port is named `<provider-id>.<name>` (e.g. `drive.source-writer`). Its TypeScript type lives in the core, `src/lib/ports/<provider-id>.ts` (types only), so provider and consumer compile against the same interface without importing each other. Those files are part of the host surface, so they are versioned with the core.
+- **Providing:** an official module provides ports from `official.ts` (`ports(ctx) → { name: impl }`). A static core module still in `modules/index.ts` provides them through the same registry (`providePort`), so it doesn't matter whether the provider has moved yet.
+- **Consuming:** consumers call `ctx.ports.get(name)` **at call time** (never cached across calls), so a provider's version swap is picked up. A missing or switched-off provider throws `port_unavailable` with a sentence; it never silently degrades.
+- **Lifecycle:** `tools(ctx)` and `start(ctx)` get the same `ctx` (registry, modules, activations, events, approvals, ports). `stop()` is unchanged.
+
+**Embeds: one module's island placed inside another page.**
+- **Source:** the module declares `embeds/<name>/+embed.server.ts` (`load`, `actions`) + `+embed.svelte`. Its global name is `<id>.<name>`.
+- **Placing it:** a host page (core or module) loads it with `loadEmbed(event, '<id>.<name>')` and renders `<ModuleEmbed embed={…} />`. The embed's load gets the host page's event (its URL and params).
+- **When the module is off or not loaded,** the embed is `null` and nothing renders, the same as a switched-off plugin.
+- **Embed form actions** post to `/_embed/<id>/<name>?/<action>` (a core route with the same Proxy dispatch as pages). `use:enhance` then invalidates the host page.
+- **ui-parity** scans embed actions as `/(nucleus)/_embed/<id>/<name> ?/<action>`. Entries that moved keep their tools; only the key changes.
