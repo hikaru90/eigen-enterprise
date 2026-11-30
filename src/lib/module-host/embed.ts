@@ -79,7 +79,8 @@ export async function loadEmbed(
     layoutData: [],
     form: null,
     url: event.url.href,
-    params: event.params as Record<string, string>,
+    // A plain copy: the payload must not carry the host's tracked params object.
+    params: { ...(event.params as Record<string, string>) },
     status: 200,
   }
   const { html, head } = embed.render({ ...props, coreData: core })

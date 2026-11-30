@@ -123,6 +123,9 @@ test.describe('Official modules: hello bundle in the running app', () => {
   }) => {
     const context = await browser.newContext()
     const page = await context.newPage()
+    // The dev server loads hundreds of modules per page; the browser's default resource-timing
+    // buffer (250 entries) fills before a late island entry (the embed's) is recorded.
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(100_000))
     const { email } = await registerUser(context, page)
     const owner: CompanyOwnerSwap = await becomeCompanyOwner(email)
     try {
