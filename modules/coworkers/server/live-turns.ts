@@ -158,7 +158,7 @@ export async function liveTurnCost(coworkerId: string, runId: string): Promise<n
 export async function liveEventDeps(): Promise<Omit<CoworkerEventRouterDeps, 'queueRun'>> {
   const [{ coworkerEventMine }, { liveCoworkerEventStores }, coworkers, { ledgerSpentUsdToday }, { decideMany }, { withDbUser }, { assertGatewayCallWithinMemberDailyCap }, { LlmDailyCapError }] =
     await Promise.all([
-      import('../../../../modules/coworkers/decision-kinds'),
+      import('../decision-kinds'),
       import('./db-event-store'),
       import('./index'),
       import('$lib/server/agent/ledger-spend'),

@@ -2,16 +2,15 @@ import { raceWithTimeout } from '$lib/server/async/race-with-timeout'
 import { pluginOn } from '$lib/server/plugins/background'
 import { tickCalendarReminders } from './calendar-reminders-tick'
 import { tickContributeShare } from './contribute-share-tick'
-import { tickCoworkerRhythms } from './coworker-rhythms-tick'
 import { tickManagedDomains } from './domains-tick'
 import { drainUserJobQueue } from './drain'
-import { tickPatterns } from './patterns-tick'
-import { moduleTick } from './module-ticks'
 import { tickEmailPlatform } from './email-tick'
 import { ensureOvernightJobsEnqueued } from './ensure-overnight'
+import { moduleTick } from './module-ticks'
+import { tickPatterns } from './patterns-tick'
 import { recoverStaleRunningJobs } from './recover-stale-running'
-import { tickTraces } from './traces-tick'
 import { loadJobQueueSnapshot } from './snapshot'
+import { tickTraces } from './traces-tick'
 
 export type TickGlobalJobQueueResult = {
   enqueued: number
@@ -52,8 +51,9 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   await tickContributeShare()
   // Product signals (plan/traces-phone-home.md): on by default; the owner's switch in Settings → Company.
   await tickTraces()
-  // AI co-workers are core: their rhythms' due slots run on every tick (plan/phase-ai-coworkers.md C6).
-  await tickCoworkerRhythms()
+  // AI co-workers are core: their rhythms' due slots run on every tick (plan/phase-ai-coworkers.md C6). An
+  // official module, so it provides the rhythms' pass as its module tick from start() (it logs its own failures).
+  await moduleTick('coworkers')?.()
   // What's happening on the dashboard: the brain's daily digest of observable activity (wish 75a4e570).
   await tickPatterns()
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0

@@ -13,13 +13,13 @@ import { MessagesError } from '../../../../../service'
  */
 export const GET: RequestHandler = ({ locals, request }) =>
   messagesRoute(locals.user, 'Opening the live presence feed (/api/messages)', async (userId, d) => {
-    const [{ presence }, { liveCoworkerPresence }, { liveWhereDrive }, { typingBoard }] = await Promise.all([
+    const [{ presence }, { coworkerPresenceVia }, { liveWhereDrive }, { typingBoard }] = await Promise.all([
       import('$lib/server/presence'),
-      import('$lib/server/coworkers/presence'),
+      import('../../../../../coworker-presence'),
       import('../../../../../live'),
       import('../../../../../typing'),
     ])
-    const feed = await presenceStreamFor(d, presence, userId, await liveCoworkerPresence(typingBoard()), await liveWhereDrive())
+    const feed = await presenceStreamFor(d, presence, userId, coworkerPresenceVia(typingBoard()), await liveWhereDrive())
     if (!feed) throw new MessagesError('forbidden', 'only members of the company see presence')
     return presenceStreamResponse(feed, userId, request.signal)
   })

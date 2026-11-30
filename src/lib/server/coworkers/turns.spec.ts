@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
 import { createChannel, postMessage } from '../../../../modules/messages/service'
-import { decideClaim, type CoworkerRunRow } from './run-store'
+import { decideClaim, type CoworkerRunRow } from '../../../../modules/coworkers/server/run-store'
 import { turnsFixture } from './test-fixtures'
-import { stopNote, THREAD_TURN_BUDGET } from './turns'
+import { stopNote, THREAD_TURN_BUDGET } from '../../../../modules/coworkers/server/turns'
 
 /**
  * The co-worker turn and its budgets (plan/phase-ai-coworkers.md §6, C3): a

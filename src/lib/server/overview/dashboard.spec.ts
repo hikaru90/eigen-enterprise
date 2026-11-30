@@ -64,7 +64,11 @@ vi.mock('$lib/server/db', () => {
 
 vi.mock('$lib/server/memory/assigned-tasks/live', () => ({ assignedTaskDeps: async () => assignedTasks.deps }))
 vi.mock('$lib/server/memory/reminders/live', () => ({ reminderDeps: async () => reminders.deps }))
-vi.mock('$lib/server/coworkers/rhythm-live', () => ({ liveNoticeDeps: async () => notices.deps }))
+// AI co-workers are an official module: the dashboard reads their rows through coworkers.notices (here: their source).
+vi.mock('./coworker-notices', async () => {
+  const { needsYouNotices } = await import('../../../../modules/coworkers/server/notices')
+  return { coworkerNoticesFor: async (userId: string) => needsYouNotices(notices.deps as never, userId) }
+})
 vi.mock('$lib/server/patterns/dashboard-read', () => ({
   dashboardPatterns: async () => ({ digestId: null, createdAt: null, windowStart: null, windowEnd: null, items: [] }),
 }))
@@ -82,15 +86,15 @@ vi.mock('../../../../modules/company-modules/notices-live', async () => {
   }
 })
 
-import { MemoryCoworkerRunStore } from '$lib/server/coworkers/run-store'
-import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memory-store'
-import { assignTask, completeTask, type AssignedTaskDeps } from '$lib/server/memory/assigned-tasks/service'
-import { memoryReminderStore } from '$lib/server/memory/reminders/memory-store'
-import { createReminder, type ReminderDeps } from '$lib/server/memory/reminders/service'
 import { decide } from '$lib/server/decisions/decide'
 import { decisionKindCatalog, defineDecisionKind } from '$lib/server/decisions/kind'
 import { decisionsPort } from '$lib/server/decisions/service'
 import { inMemoryDecisionStore } from '$lib/server/decisions/store'
+import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memory-store'
+import { assignTask, completeTask, type AssignedTaskDeps } from '$lib/server/memory/assigned-tasks/service'
+import { memoryReminderStore } from '$lib/server/memory/reminders/memory-store'
+import { createReminder, type ReminderDeps } from '$lib/server/memory/reminders/service'
+import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
 import { loadDashboard } from './dashboard'
 
 const shareKind = defineDecisionKind<{ title: string }, 'share' | 'keep'>({

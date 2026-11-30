@@ -42,7 +42,7 @@ export async function liveCoworkerPresence(board: Pick<TypingBoardPort, 'busy' |
   const [{ listCoworkers }, { onCoworkersChanged }, { ledgerSpentUsdToday }] = await Promise.all([
     import('./index'),
     import('./changes'),
-    import('../agent/ledger-spend'),
+    import('$lib/server/agent/ledger-spend'),
   ])
   return coworkerPresencePort({ list: listCoworkers, board, onCoworkersChanged, spentToday: ledgerSpentUsdToday })
 }

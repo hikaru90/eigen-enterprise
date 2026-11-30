@@ -6,7 +6,7 @@ const { roleMock } = vi.hoisted(() => ({
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 
 import { KernelError } from '$lib/kernel/errors'
-import { CoworkerError } from '$lib/server/coworkers/service'
+import { CoworkerError } from '../../server/service'
 import { _coworkersPageDeps, actions, load } from './+page.server'
 
 type Call = { user: string; tool: string; input: unknown }

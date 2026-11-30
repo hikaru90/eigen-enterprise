@@ -1,5 +1,4 @@
 import type { CompanyContext } from './turns'
-import type { JourneyState } from '$lib/kernel/playbook'
 
 /**
  * What a co-worker's prompt says about the company (plan/phase-ai-coworkers.md
@@ -13,21 +12,12 @@ import type { JourneyState } from '$lib/kernel/playbook'
  * Read in the co-worker's own database session (a turn has no request).
  */
 export async function liveCompanyContext(coworkerId: string): Promise<CompanyContext> {
-  const [{ foundingCompanyName }, { getDb, withDbUser }, { kernelJourneys }, { WEBSITE_FOUNDING_JOURNEY }, { desc, eq }] = await Promise.all([
+  const [{ foundingCompanyName, foundingInterviewAnswers }, { withDbUser }] = await Promise.all([
     import('$lib/server/overview/sources'),
     import('$lib/server/db'),
-    import('$lib/server/db/journey.schema'),
-    import('../../../../modules/orchestrator/brain'),
-    import('drizzle-orm'),
   ])
   return withDbUser(coworkerId, async () => {
-    const [journey] = await getDb()
-      .select({ state: kernelJourneys.state })
-      .from(kernelJourneys)
-      .where(eq(kernelJourneys.kind, WEBSITE_FOUNDING_JOURNEY.kind))
-      .orderBy(desc(kernelJourneys.createdAt))
-      .limit(1)
-    const answers: JourneyState['answers'] = journey?.state.answers ?? {}
+    const answers = await foundingInterviewAnswers()
     const answer = (key: string) => answers[key]?.trim() || null
     return { name: await foundingCompanyName(), profile: answer('positioning'), brandVoice: answer('tone') }
   })
