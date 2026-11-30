@@ -1,9 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm'
-import { DEMO_MODULE_ID } from '../../../../modules/demo/manifest'
 import { authDb } from '$lib/server/db/auth-db'
 import { demoGuestAccess, demoGuestAiUsage, user } from '$lib/server/db/auth.schema'
 import { kernelModuleActivations } from '$lib/server/db/kernel.schema'
 import {
+  DEMO_MODULE_ID,
   resolveActiveDemoGuest,
   type ActiveDemoGuest,
   type DemoGuestStore,

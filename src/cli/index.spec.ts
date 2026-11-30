@@ -197,7 +197,15 @@ describe('runCli: happy paths through the full registry pipeline', () => {
       expect.arrayContaining(['contacts.list', 'contacts.create', 'contacts.log_contact']),
     )
     expect(kernel.registry.isDynamicallyGated('contacts.create')).toBe(true)
-    expect(data.modules.filter((m: { id: string }) => m.id !== 'contacts')).toEqual([
+    // Demo: reachable, never self-seeded (off), its seed and guest access gated.
+    const demo = data.modules.find((m: { id: string }) => m.id === 'demo')
+    expect(demo).toMatchObject({ name: 'Demo company', internal: true, active: false })
+    expect(demo.tools).toEqual(
+      expect.arrayContaining(['demo.seed_company', 'demo.status', 'demo.guest_access_set']),
+    )
+    expect(kernel.registry.isDynamicallyGated('demo.seed_company')).toBe(true)
+    expect(kernel.registry.isDynamicallyGated('demo.guest_access_set')).toBe(true)
+    expect(data.modules.filter((m: { id: string }) => !['contacts', 'demo'].includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },
       { ...listed('fixture', 'Fixture', ['fixture.owner_only'], true), core: false },

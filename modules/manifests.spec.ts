@@ -7,7 +7,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
-import { registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -85,7 +85,11 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', () => {
+  it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
+    // Demo is an official module (loaded from its bundle), listed with the core's internal modules.
+    const official = await officialManifestsFromSource()
+    expect(official.find((m) => m.id === 'demo')?.internal).toBe(true)
+    expect(official.filter((m) => m.internal === true).map((m) => m.id)).toEqual(['demo'])
     expect(moduleManifests.filter((m) => m.internal === true).map((m) => m.id)).toEqual([
       'orchestrator',
       'members',
@@ -96,7 +100,6 @@ describe('merged module manifests', () => {
       'trace-hub',
       'module-hub',
       'domains',
-      'demo',
       'company-modules',
     ])
   })
@@ -109,7 +112,7 @@ describe('merged module manifests', () => {
   })
 
   it('the demo module is never self-seeded: off on every company (its tools fail closed) until the owner switches it on', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
     await ensureSystemModulesActive(k)
     expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('demo')
     expect(await activations.get('demo')).toBe(false)
@@ -126,10 +129,12 @@ describe('merged module manifests', () => {
   })
 
   it('demo.seed_company waits on the approval mode once the demo module is on; a member may not call it at all', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
     await activations.set('demo', true)
-    expect(APPROVAL_REQUIRED_TOOLS.has('demo.seed_company')).toBe(true)
-    expect(APPROVAL_REQUIRED_TOOLS.has('demo.status')).toBe(false)
+    // An official module: gated by its manifest's approvalGated (the seed and guest access).
+    expect(k.registry.isDynamicallyGated('demo.seed_company')).toBe(true)
+    expect(k.registry.isDynamicallyGated('demo.guest_access_set')).toBe(true)
+    expect(k.registry.isDynamicallyGated('demo.status')).toBe(false)
     const owner: ToolContext = {
       principal: { id: 'u-owner', kind: 'human', roles: ['admin', 'member'] },
       requestId: 'r-demo',

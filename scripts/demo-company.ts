@@ -13,6 +13,7 @@ import { KernelError } from '$lib/kernel/errors'
  * installed box the tool is the way (the release ships no scripts/*.ts).
  */
 import type { ToolContext } from '$lib/kernel/types'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { personFor } from '$lib/server/auth/user-role'
 import { dbMemberStore } from '$lib/server/members/db-store'
 import { DEMO_MODULE_ID, DEMO_SEED_TOOL } from '../modules/demo/manifest'
@@ -36,6 +37,8 @@ async function main(argv: string[]): Promise<number> {
   const kernel = bootstrapKernel()
   // What the app does at boot (src/lib/server/boot.ts): the admin tools, the system modules on.
   await registerAdminTools(kernel)
+  // The official modules (demo among them) from source, as the ee CLI does; the app loads their bundles.
+  await registerOfficialModulesFromSource(kernel)
   await ensureSystemModulesActive(kernel)
   const owner = await claimedOwner()
   await kernel.registry.execute('kernel.module_activate', { module_id: DEMO_MODULE_ID }, owner)
