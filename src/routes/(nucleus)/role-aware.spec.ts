@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { canOpen, GUARDED_PAGES, pageCapability } from '$lib/access/capabilities'
+import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { MEMBER_ROLES, type MemberRole } from '$lib/server/auth/roles'
-import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { SubstrateUnavailableError } from '$lib/server/ee/client'
 import { buildShellNav } from '$lib/shell/nav'
 import { settingsSections } from '$lib/shell/settings-nav'
@@ -58,8 +58,8 @@ vi.mock('../../../modules/email/platform/service', () => ({
   emailPlatform: () => ({ listDomains: async () => [], owlery: { mode: async () => null } }),
 }))
 
-import { load as brandEditor } from './brand/editor/[setId]/+page.server'
-import { load as brandExtract } from './brand/extract/+page.server'
+import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
+import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from './m/website/+page.server'
 import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'

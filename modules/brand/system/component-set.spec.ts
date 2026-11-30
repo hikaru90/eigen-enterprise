@@ -1,17 +1,15 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { googleFontLinks, primaryFamily, withFontFallback } from '$lib/brand-theme/font-stack'
+import { REQUIRED_VISUAL_ROLES } from '../store'
 import {
   BUTTON_VARIANTS,
   COLOR_ROLES,
   COMPONENT_SET,
   TYPE_SCALE,
-  googleFontLinks,
-  primaryFamily,
   systemScopeCss,
-  withFontFallback,
 } from './component-set'
-import { REQUIRED_VISUAL_ROLES } from '../store'
 
 const UI_DIR = path.resolve(__dirname, '../../../src/lib/components/ui')
 

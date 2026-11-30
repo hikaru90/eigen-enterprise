@@ -24,7 +24,7 @@ export type BrandMaterialToolDeps = {
 }
 
 async function liveLogo(): Promise<MaterialLogo | null> {
-  const { currentCompanyLogo } = await import('$lib/server/brand/material')
+  const { currentCompanyLogo } = await import('../server/material')
   return currentCompanyLogo()
 }
 

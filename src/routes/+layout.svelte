@@ -14,10 +14,10 @@
   import { fullReloadHref, watchStaleChunks } from '$lib/app-update/detect'
   import { appUpdate, checkUpdated } from '$lib/app-update/state.svelte'
   import favicon from '$lib/assets/favicon.png'
+  import { activeVisualSetStyleTag, brandShellVars } from '$lib/brand-theme/emitter'
+  import { googleFontLinks, withFontFallbacks } from '$lib/brand-theme/font-stack'
   import { startCaptureQueueRunner } from '$lib/capture/queue'
   import AppUpdatedBanner from '$lib/components/app-updated-banner.svelte'
-  import { activeVisualSetStyleTag, brandShellVars } from '../../modules/brand/style-format/emitter'
-  import { googleFontLinks, withFontFallbacks } from '../../modules/brand/system/component-set'
 
   // E2E hydration marker: SvelteKit hydration replaces the SSR DOM, wiping values
   // typed into pre-hydration inputs. Tests wait for this flag before interacting.

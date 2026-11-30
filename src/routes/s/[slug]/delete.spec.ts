@@ -10,8 +10,8 @@ const { getPageMock, isUserAdminMock, ownerRunMock } = vi.hoisted(() => ({
 vi.mock('../../../../modules/website/store', () => ({
   defaultWebsiteStore: () => ({ getPage: getPageMock }),
 }))
-vi.mock('../../../../modules/brand/store', () => ({
-  defaultBrandStore: () => ({ findActiveVisualSet: async () => null }),
+vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
+  findActiveVisualTokens: async () => null,
 }))
 vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: isUserAdminMock }))
 vi.mock('$lib/server/auth/require-admin', () => ({

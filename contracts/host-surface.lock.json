@@ -2,7 +2,24 @@
   "format": "eigen.host-surface/1",
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
+    "$env/dynamic/private": ["env"],
     "$lib/app-version": ["APP_VERSION"],
+    "$lib/brand-theme/emitter": [
+      "accessibleTokens",
+      "activeVisualSetCss",
+      "activeVisualSetStyleTag",
+      "brandShellVars",
+      "toCssText"
+    ],
+    "$lib/brand-theme/font-stack": [
+      "FONT_ROLES",
+      "fontFamilies",
+      "googleFontLinks",
+      "primaryFamily",
+      "withFontFallback",
+      "withFontFallbacks"
+    ],
+    "$lib/brand-theme/fonts": ["FONT_CLASS_DISTANCE", "FONT_CLASS_TABLE", "classifyFontFamily"],
     "$lib/calls/devices": [
       "DEVICES_KEY",
       "DEVICE_KINDS",
@@ -16,6 +33,7 @@
       "selectedDevice"
     ],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
+    "$lib/files/signature": ["SIGNATURE_MIMES", "detectSignatureMime"],
     "$lib/gestures/swipe-action": ["swipe"],
     "$lib/i18n/ui-locale": ["UI_LOCALE_OPTIONS", "normalizeUiLocale"],
     "$lib/kernel/cloudevents": ["KERNEL_EVENT_SOURCE", "eventType", "moduleSource", "toCloudEvent"],
@@ -71,6 +89,7 @@
       "hasOfficeSignature",
       "isOfficeKind"
     ],
+    "$lib/office/pdf/pdfjs": ["loadPdfJs", "openPdf", "pdfAssetUrl"],
     "$lib/paraglide/messages.js": [
       "calendar_call_add",
       "calendar_call_add_hint",
@@ -1504,6 +1523,7 @@
       "wish_votes_other"
     ],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
+    "$lib/server/auth/require-admin": ["requireAdmin"],
     "$lib/server/auth/require-capability": ["requireCapability", "userCapabilities"],
     "$lib/server/auth/user-role": [
       "MEMBER_ROLES",
@@ -1516,6 +1536,22 @@
       "personFor"
     ],
     "$lib/server/boot": ["appKernel", "bootApp"],
+    "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],
+    "$lib/server/browser/executable": [
+      "BROWSER_UNAVAILABLE_MESSAGE",
+      "BrowserUnavailableError",
+      "defaultBrowserProbe",
+      "requireBrowserExecutable"
+    ],
+    "$lib/server/company/live": ["companyStorage"],
+    "$lib/server/company/service": [
+      "readCompanyLogo",
+      "readCompanyLogoOriginal",
+      "removeCompanyLogo",
+      "resolveCompanyIdentity",
+      "saveCompanyLogo",
+      "saveCompanyName"
+    ],
     "$lib/server/crypto/envelope": [
       "ENVELOPE_KEY_IDS",
       "decryptEnvelope",
@@ -1535,6 +1571,25 @@
       "getDb",
       "withBillingUserDbRead",
       "withDbUser"
+    ],
+    "$lib/server/db/brand.schema": [
+      "brandAssets",
+      "brandCalibrationCases",
+      "brandCorpusStaging",
+      "brandCriteria",
+      "brandExtractionGuides",
+      "brandExtractionRounds",
+      "brandExtractionSessions",
+      "brandGlossary",
+      "brandGuidelineSets",
+      "brandJudgeMetrics",
+      "brandLexicon",
+      "brandSocialMedia",
+      "brandSocialPosts",
+      "brandValidations",
+      "brandVisualSets",
+      "brandVisualTokens",
+      "brandVoiceExamples"
     ],
     "$lib/server/db/calendar.schema": [
       "calendarAttendees",
@@ -1892,7 +1947,16 @@
     "$lib/server/push/person": ["personHasPush", "pushToPerson"],
     "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
     "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
+    "$lib/shell/area-nav": [
+      "ASSISTANT_TABS",
+      "BRAND_TABS",
+      "DRIVE_TABS",
+      "WEBSITE_TABS",
+      "currentAreaTab",
+      "openableTabs"
+    ],
     "$lib/shell/href": ["appHref"],
+    "$lib/shell/module-copy": ["ownerModuleBlurb"],
     "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],

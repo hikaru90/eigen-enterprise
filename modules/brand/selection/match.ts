@@ -1,6 +1,6 @@
 import type { BrandCorpusItem } from '../style-format/corpus'
-import type { FontClass } from '../style-format/fonts'
 import { converter } from 'culori'
+import type { FontClass } from '$lib/brand-theme/fonts'
 import {
   FONT_CLASS_ORDER,
   styleDistance,

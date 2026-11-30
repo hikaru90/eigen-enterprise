@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { brandCorpus } from '../corpus/runtime'
-import { loadPickerIndex, toVisualSetVars } from '../taxonomy/load-index'
 import {
   AA_TEXT,
   AA_UI,
@@ -12,7 +10,9 @@ import {
   pairContrast,
   parseColor,
   type ContrastPair,
-} from './contrast'
+} from '$lib/brand-theme/contrast'
+import { brandCorpus } from '../corpus/runtime'
+import { loadPickerIndex, toVisualSetVars } from '../taxonomy/load-index'
 
 const ratio = (a: string, b: string) => contrastRatio(parseColor(a, 'a'), parseColor(b, 'b'))
 

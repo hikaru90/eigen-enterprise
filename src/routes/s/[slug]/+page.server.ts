@@ -1,10 +1,10 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail, redirect } from '@sveltejs/kit'
+import { grayscaleTint } from '$lib/brand-theme/tint'
 import { KernelError } from '$lib/kernel/errors'
-import { errorReport } from '$lib/server/errors/report'
 import { isUserAdmin } from '$lib/server/auth/user-role'
-import { defaultBrandStore } from '../../../../modules/brand/store'
-import { grayscaleTint } from '../../../../modules/brand/style-format/tint'
+import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
+import { errorReport } from '$lib/server/errors/report'
 import { isPubliclyRenderable } from '../../../../modules/website/render-gate'
 import { defaultWebsiteStore } from '../../../../modules/website/store'
 
@@ -35,7 +35,7 @@ export const load: PageServerLoad = async (event) => {
   // tenant brands project onto the L axis (grayscaleTint) and keep the flow
   // live instead of tripping the static fallback. Null set = the constants
   // above, byte-identical to the pre-brand hero.
-  const activeVisualSet = await defaultBrandStore().findActiveVisualSet()
+  const activeVisualSet = await findActiveVisualTokens()
   const heroBg = activeVisualSet?.cssVars['--background'] ?? HERO_BG
   const heroFg = activeVisualSet?.cssVars['--foreground'] ?? HERO_FG
   const h1Color = activeVisualSet?.cssVars['--foreground'] ?? HERO_H1_COLOR

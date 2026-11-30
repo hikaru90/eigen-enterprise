@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import type { DriveSideFilesPort } from '$lib/ports/drive'
+import { socialMediaFiles } from './social'
+
+describe('socialMediaFiles (Drive’s side files, area brand-social)', () => {
+  it('keeps Social’s files in Drive’s brand-social area, with Drive’s upload limit', async () => {
+    const store = { put: async () => ({ sha256: 'x', size: 1 }), get: async () => new Uint8Array(), remove: async () => {} }
+    const areas: string[] = []
+    const port: DriveSideFilesPort = {
+      store: (area) => (areas.push(area), store),
+      maxUploadBytes: () => 1234,
+    }
+    expect(await socialMediaFiles(async () => port)).toEqual({ blobs: store, maxUploadBytes: 1234 })
+    expect(areas).toEqual(['brand-social'])
+  })
+
+  it('fails loud when Drive does not provide the port (never a default location)', async () => {
+    await expect(socialMediaFiles()).rejects.toMatchObject({ code: 'port_unavailable' })
+  })
+})
