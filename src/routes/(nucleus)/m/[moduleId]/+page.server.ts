@@ -2,6 +2,8 @@ import type { ActivityResult } from '../../../../../modules/website/activity-too
 import type { PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
+import { officialModulesReady, resolveRoute } from '$lib/module-host/mount-table'
+import { load as officialModulePage } from '$lib/module-host/page'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport } from '$lib/server/errors/report'
@@ -29,6 +31,13 @@ const ACTIVITY_ITEMS = 10
  */
 export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) throw redirect(302, '/login')
+  // An official module that mounts a page at its own /m/<id> owns this URL (plan/phase-module-
+  // releases.md §9): this route outranks the /m/[moduleId]/[...path] forwarder, so it forwards.
+  await officialModulesReady()
+  if (resolveRoute(`/m/${event.params.moduleId}`, 'page')?.route.page) {
+    const { island } = await officialModulePage(event)
+    return { island, module: null, activity: null, activityError: null }
+  }
   const kernel = await appKernel()
   const manifest = kernel.modules.get(event.params.moduleId)
   // Internal modules (the agent's own machinery) have no owner-facing page.
@@ -72,5 +81,8 @@ export const load: PageServerLoad = async (event) => {
     }
   }
 
-  return { module, activity, activityError }
+  return { island: null, module, activity, activityError }
 }
+
+/** Form actions of an official module's page at /m/<id> (the page host's dispatcher). */
+export { actions } from '$lib/module-host/page'
