@@ -28,6 +28,17 @@ export type ModuleManifest = {
   requires?: string[]
   /** Tool names owned by this module (namespaced "<namespace>.toolname"). */
   tools: string[]
+  /**
+   * Its tools (a subset of `tools`) that wait on the company's approval mode, as the compiled-in
+   * APPROVAL_REQUIRED_TOOLS do. For a module the loader adds at runtime (an official module,
+   * plan/phase-module-releases.md), whose tools the core cannot list.
+   */
+  approvalGated?: string[]
+  /**
+   * A system module: switched on once by itself (it has no activation record yet), as the
+   * compiled-in SYSTEM_MODULE_IDS are. For a module the loader adds at runtime.
+   */
+  system?: boolean
   permissions: {
     roles: string[]
   }
@@ -153,7 +164,9 @@ export class ModuleRegistry {
   /** Removes an official module's manifest (a version swap or rollback); core manifests stay refused. */
   unregisterOfficialModule(id: string): void {
     if (!this.officialModules.has(id)) {
-      throw new Error(`${id} is not an official module the loader registered; only those can be unregistered`)
+      throw new Error(
+        `${id} is not an official module the loader registered; only those can be unregistered`,
+      )
     }
     const manifest = this.requireManifest(id)
     for (const namespace of manifestNamespaces(manifest)) this.namespaces.delete(namespace)
@@ -181,6 +194,12 @@ export class ModuleRegistry {
       const issue = parsed.error.issues[0]
       throw new Error(
         `invalid module manifest ${manifest.id}: ${issue.path.join('.')}: ${issue.message}`,
+      )
+    }
+    const notOwned = (manifest.approvalGated ?? []).filter((name) => !manifest.tools.includes(name))
+    if (notOwned.length > 0) {
+      throw new Error(
+        `module ${manifest.id}: approvalGated names tools it does not list in tools: ${notOwned.join(', ')}`,
       )
     }
     if (manifest.requires?.includes(manifest.id)) {
@@ -277,7 +296,11 @@ export async function moduleSwitchedOff(store: ActivationStore, id: string): Pro
  * `switchedOff` as structured detail (what the agent may do about it is
  * decided from that, never from the message).
  */
-export async function moduleInactiveError(store: ActivationStore, moduleId: string, tool: string): Promise<KernelError> {
+export async function moduleInactiveError(
+  store: ActivationStore,
+  moduleId: string,
+  tool: string,
+): Promise<KernelError> {
   const switchedOff = await moduleSwitchedOff(store, moduleId)
   const message = switchedOff
     ? `module ${moduleId} is switched off; cannot execute ${tool}. Only the owner or an admin can switch it back on, in Settings → Plugins.`

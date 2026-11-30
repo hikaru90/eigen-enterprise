@@ -2,8 +2,9 @@
  * `$app/forms` inside a module island. `enhance` follows SvelteKit's contract: the optional
  * `submit` callback may cancel, and may return a callback that gets `{ result, update }`; the post
  * itself goes through the core (`IslandHostApi.submit`), which posts the form element as is
- * (so changes to `formData` inside `submit` are not sent). Supported: enhance, applyAction.
+ * (so changes to `formData` inside `submit` are not sent). Supported: enhance, applyAction, deserialize.
  */
+import { parse } from 'devalue'
 import { island, islandHost, islandProps } from './island.svelte'
 
 export type ActionResult =
@@ -45,6 +46,17 @@ function asResult(value: unknown): ActionResult {
     throw new Error('module island: the host returned no ActionResult from submit')
   }
   return r
+}
+
+/**
+ * An action response body (a `fetch` to `?/name` with `x-sveltekit-action`) as an ActionResult, as
+ * SvelteKit's `deserialize`: `data` is devalue-encoded. The core defines no custom transport, so
+ * no decoders.
+ */
+export function deserialize(result: string): ActionResult {
+  const parsed = JSON.parse(result) as ActionResult & { data?: unknown }
+  if (typeof parsed.data === 'string') parsed.data = parse(parsed.data) as Record<string, unknown>
+  return parsed
 }
 
 /** Apply a result without reloading: form prop for success/failure, goto for redirect, throw for error. */

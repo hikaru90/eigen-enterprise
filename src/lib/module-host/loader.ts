@@ -18,6 +18,7 @@ import {
   type OfficialModuleDefinition,
   type OfficialModuleJson,
 } from '../../../contracts/official-module'
+import { seedSystemModule } from './kernel-glue'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
 import { removeLoadedModule, setLoadedModule, type LoadedModule } from './mount-table'
 import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
@@ -38,7 +39,10 @@ import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
  */
 
 /** What an official module's `tools(ctx)` receives: the kernel it is loaded into (as core module wiring sees it). */
-export type OfficialToolContext = Pick<WiredKernel, 'registry' | 'modules' | 'activations' | 'eventSink' | 'approvals'>
+export type OfficialToolContext = Pick<
+  WiredKernel,
+  'registry' | 'modules' | 'activations' | 'eventSink' | 'approvals'
+>
 
 export type ModuleLoader = {
   loadVersion(dir: string): Promise<LoadedModule>
@@ -97,37 +101,59 @@ export function createModuleLoader(deps: {
       try {
         imported = await nativeImport(serverUrl)
       } catch (err) {
-        throw new Error(`module ${json.id} ${json.version}: ${OFFICIAL_MODULE_SERVER} could not be imported: ${(err as Error).message}`, { cause: err })
+        throw new Error(
+          `module ${json.id} ${json.version}: ${OFFICIAL_MODULE_SERVER} could not be imported: ${(err as Error).message}`,
+          { cause: err },
+        )
       }
       const definition = checkDefinition(json, imported.default)
       const parsedManifest = manifestSchema.safeParse(definition.manifest)
       if (!parsedManifest.success) {
         const issue = parsedManifest.error.issues[0]
-        throw new Error(`module ${json.id} ${json.version}: its manifest is invalid at ${issue.path.join('.')}: ${issue.message}`)
+        throw new Error(
+          `module ${json.id} ${json.version}: its manifest is invalid at ${issue.path.join('.')}: ${issue.message}`,
+        )
       }
       const manifest = definition.manifest as ModuleManifest
       if (manifest.id !== json.id)
-        throw new Error(`module ${json.id} ${json.version}: its manifest says id ${manifest.id}, module.json says ${json.id}; they must be equal`)
+        throw new Error(
+          `module ${json.id} ${json.version}: its manifest says id ${manifest.id}, module.json says ${json.id}; they must be equal`,
+        )
       const tools = (await definition.tools(kernel)) as ToolDescriptor[]
-      if (!Array.isArray(tools)) throw new Error(`module ${json.id} ${json.version}: tools(ctx) did not return an array`)
+      if (!Array.isArray(tools))
+        throw new Error(`module ${json.id} ${json.version}: tools(ctx) did not return an array`)
       const names = new Set(tools.map((t) => t.name))
       const unlisted = manifest.tools.filter((n) => !names.has(n))
       if (unlisted.length > 0)
-        throw new Error(`module ${json.id} ${json.version}: its manifest lists tools it does not provide: ${unlisted.join(', ')}`)
+        throw new Error(
+          `module ${json.id} ${json.version}: its manifest lists tools it does not provide: ${unlisted.join(', ')}`,
+        )
       for (const t of tools)
-        if (t.module !== json.id) throw new Error(`module ${json.id} ${json.version}: tool ${t.name} says it belongs to module ${t.module}`)
+        if (t.module !== json.id)
+          throw new Error(
+            `module ${json.id} ${json.version}: tool ${t.name} says it belongs to module ${t.module}`,
+          )
 
-      const next: Live = { module: { id: json.id, version: json.version, json, dir, definition }, manifest, tools }
+      const next: Live = {
+        module: { id: json.id, version: json.version, json, dir, definition },
+        manifest,
+        tools,
+      }
       const old = live.get(json.id) ?? null
       if (!old && kernel.modules.get(json.id))
-        throw new Error(`module ${json.id} is already a core module of this app; an official bundle cannot replace it`)
+        throw new Error(
+          `module ${json.id} is already a core module of this app; an official bundle cannot replace it`,
+        )
 
       // ── 4. swap ──────────────────────────────────────────────────────────────────────
       if (old) {
         try {
           await old.module.definition.stop?.()
         } catch (err) {
-          throw new Error(`module ${json.id}: stopping version ${old.module.version} failed, so ${json.version} was not swapped in: ${(err as Error).message}`, { cause: err })
+          throw new Error(
+            `module ${json.id}: stopping version ${old.module.version} failed, so ${json.version} was not swapped in: ${(err as Error).message}`,
+            { cause: err },
+          )
         }
       }
       let step = 'unregister the old version'
@@ -137,6 +163,8 @@ export function createModuleLoader(deps: {
         mount(next)
         step = 'put it in the mount table'
         setLoadedModule(next.module)
+        step = 'switch it on (a system module)'
+        await seedSystemModule(kernel, manifest)
         step = 'start it'
         live.set(json.id, next)
         await definition.start?.()
@@ -163,7 +191,10 @@ export function createModuleLoader(deps: {
             { cause: restoreErr },
           )
         }
-        throw new Error(`${why}; ${old ? `version ${old.module.version} runs again` : 'nothing was loaded'}`, { cause: err })
+        throw new Error(
+          `${why}; ${old ? `version ${old.module.version} runs again` : 'nothing was loaded'}`,
+          { cause: err },
+        )
       }
       log(`[modules] ${json.id} ${json.version} loaded${old ? ` (was ${old.module.version})` : ''}`)
       return next.module
@@ -175,7 +206,8 @@ export function createModuleLoader(deps: {
     try {
       registerModuleTools(kernel.registry, kernel.modules, v.tools, { removable: true })
     } catch (err) {
-      for (const t of v.tools) if (kernel.registry.get(t.name)?.module === v.module.id) kernel.registry.unregister(t.name)
+      for (const t of v.tools)
+        if (kernel.registry.get(t.name)?.module === v.module.id) kernel.registry.unregister(t.name)
       kernel.modules.unregisterOfficialModule(v.module.id)
       throw err
     }
@@ -198,7 +230,9 @@ export async function readModuleJson(dir: string): Promise<OfficialModuleJson> {
   const parsed = officialModuleJson.safeParse(raw)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
-    throw new Error(`${path} is not a valid official-module description at ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    throw new Error(
+      `${path} is not a valid official-module description at ${issue.path.join('.') || '(root)'}: ${issue.message}`,
+    )
   }
   return parsed.data
 }
@@ -209,8 +243,9 @@ function checkDefinition(json: OfficialModuleJson, value: unknown): OfficialModu
   const d = value as Partial<OfficialModuleDefinition>
   if (typeof d.tools !== 'function') throw new Error(`${where} has no tools(ctx) function`)
   if (!Array.isArray(d.routes)) throw new Error(`${where} has no routes array`)
-  if (d.start !== undefined && typeof d.start !== 'function') throw new Error(`${where} has a start that is not a function`)
-  if (d.stop !== undefined && typeof d.stop !== 'function') throw new Error(`${where} has a stop that is not a function`)
+  if (d.start !== undefined && typeof d.start !== 'function')
+    throw new Error(`${where} has a start that is not a function`)
+  if (d.stop !== undefined && typeof d.stop !== 'function')
+    throw new Error(`${where} has a stop that is not a function`)
   return d as OfficialModuleDefinition
 }
-

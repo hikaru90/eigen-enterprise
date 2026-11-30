@@ -10,12 +10,7 @@ import type { EventSink } from './events'
 import type { PrincipalStore } from './principals'
 import type { KernelRegistry } from './registry'
 import type { ToolDescriptor } from './types'
-import {
-  manifestNamespaces,
-  ModuleRegistry,
-  toolNamespace,
-  type ActivationStore,
-} from './modules'
+import { manifestNamespaces, ModuleRegistry, toolNamespace, type ActivationStore } from './modules'
 
 export type WiredKernel = {
   registry: KernelRegistry
@@ -53,7 +48,13 @@ export function registerModuleTools(
     if (!manifest.tools.includes(tool.name)) {
       throw new Error(`tool ${tool.name} is missing from manifest "${tool.module}".tools`)
     }
-    registry.register(tool, options.removable === true ? { removable: true } : {})
+    // A manifest's approvalGated tools wait on the approval mode (data on the manifest, so a
+    // module the loader adds at runtime keeps its gate; plan/phase-module-releases.md step 3).
+    const gated = manifest.approvalGated?.includes(tool.name) === true
+    registry.register(tool, {
+      ...(options.removable === true ? { removable: true } : {}),
+      ...(gated ? { gated: true } : {}),
+    })
   }
 
   for (const manifest of modules.list()) {
