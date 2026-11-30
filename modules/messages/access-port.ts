@@ -22,6 +22,8 @@ export type AccessGroup = { id: string; name: string; memberIds: string[] }
 export type AccessPort = {
   /** Owner/admin always manage; otherwise the strongest grant. Fail closed. */
   canAccess(userId: string, resourceType: AccessResourceType, resourceId: string, level: AccessLevel): Promise<boolean>
+  /** The ids among these on which the user holds `level`: `canAccess` for each, in a few reads. */
+  canAccessMany(userId: string, resourceType: AccessResourceType, resourceIds: readonly string[], level: AccessLevel): Promise<Set<string>>
   /** The actor needs view. */
   listGrants(actorId: string, resourceType: AccessResourceType, resourceId: string): Promise<Grant[]>
   /** Replaces the full set; the actor needs manage. */
@@ -40,12 +42,13 @@ export const levelSatisfies = (held: AccessLevel, wanted: AccessLevel) => RANK[h
 
 /** Adapter over the real access module. */
 export function accessPortFrom(deps: {
-  access: Pick<Access, 'canAccess' | 'listGrants' | 'setGrants' | 'initializeGrants'>
+  access: Pick<Access, 'canAccess' | 'canAccessMany' | 'listGrants' | 'setGrants' | 'initializeGrants'>
   listGroups: () => Promise<AccessGroup[]>
 }): AccessPort {
   const { access } = deps
   return {
     canAccess: (u, t, id, level) => access.canAccess(u, t, id, level),
+    canAccessMany: (u, t, ids, level) => access.canAccessMany(u, t, ids, level),
     listGrants: (a, t, id) => access.listGrants(a, t, id),
     async setGrants(a, t, id, grants) {
       await access.setGrants(a, t, id, grants)
@@ -60,10 +63,13 @@ export function accessPortFrom(deps: {
 }
 
 /** The live port: the real access module, its Postgres store, kernel audit, member groups. */
-export async function liveAccessPort(channelExists: (id: string) => Promise<boolean>): Promise<AccessPort> {
+export async function liveAccessPort(
+  channelExists: (id: string) => Promise<boolean>,
+  channelsAmong: (ids: readonly string[]) => Promise<Set<string>>,
+): Promise<AccessPort> {
   const accessMod = await import('$lib/server/access')
   const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
-  accessMod.registerResourceResolver('channel', channelExists)
+  accessMod.registerResourceResolver('channel', channelExists, channelsAmong)
   return accessPortFrom({
     access: accessMod.access,
     listGroups: async () => (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),
@@ -94,6 +100,12 @@ export class FakeAccessPort implements AccessPort {
         (s.kind === 'group' && this.groups.some((gr) => gr.id === s.groupId && gr.memberIds.includes(userId)))
       return applies && levelSatisfies(g.level, level)
     })
+  }
+
+  async canAccessMany(userId: string, t: AccessResourceType, ids: readonly string[], level: AccessLevel): Promise<Set<string>> {
+    const out = new Set<string>()
+    for (const id of ids) if (await this.canAccess(userId, t, id, level)) out.add(id)
+    return out
   }
 
   async listGrants(actorId: string, t: AccessResourceType, id: string): Promise<Grant[]> {

@@ -2356,6 +2356,7 @@
       "RESOURCE_TYPES",
       "access",
       "canAccess",
+      "canAccessMany",
       "createAccess",
       "initializeGrants",
       "kernelAudit",

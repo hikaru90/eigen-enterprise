@@ -100,6 +100,29 @@ export async function canUse(
   return d.access.canAccess(userId, 'channel', c.id, level)
 }
 
+/**
+ * The ids of the conversations among `cs` the person may see (view) or post to (edit): `canUse` for
+ * each, with all the channels checked in one access read (a page listing a few hundred channels
+ * per co-worker stays a few reads, not a few per channel).
+ */
+export async function usableAmong(
+  d: MessagesDeps,
+  userId: string,
+  cs: readonly Conversation[],
+  level: AccessLevel = 'view',
+): Promise<Set<string>> {
+  const out = new Set<string>()
+  const channels = cs.filter((c) => c.kind !== 'dm' && !(c.archived && level !== 'view')).map((c) => c.id)
+  const dms = cs.filter((c) => c.kind === 'dm')
+  const [allowed, dmMembers] = await Promise.all([
+    channels.length === 0 ? new Set<string>() : d.access.canAccessMany(userId, 'channel', channels, level),
+    Promise.all(dms.map(async (c) => [c.id, await d.store.memberIds(c.id)] as const)),
+  ])
+  for (const id of allowed) out.add(id)
+  for (const [id, members] of dmMembers) if (members.includes(userId)) out.add(id)
+  return out
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isId = (v: string) => UUID.test(v)
 

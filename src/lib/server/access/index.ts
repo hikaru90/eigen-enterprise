@@ -4,7 +4,7 @@ import { dbAccessStore } from './db-store'
 import { createAccess, type AccessAudit } from './service'
 
 export * from './types'
-export { createAccess, subjectKey, type Access, type AccessDeps, type AccessStore, type ResourceResolver } from './service'
+export { createAccess, subjectKey, type Access, type AccessDeps, type AccessStore, type ResourceBatchResolver, type ResourceResolver } from './service'
 
 /** Every grant change lands in kernel_events (Overview activity, audit). */
 export const kernelAudit: AccessAudit = async ({ type, principalId, payload }) => {
@@ -17,6 +17,7 @@ export const kernelAudit: AccessAudit = async ({ type, principalId, payload }) =
 export const access = createAccess({ store: dbAccessStore, audit: kernelAudit })
 
 export const canAccess = access.canAccess
+export const canAccessMany = access.canAccessMany
 export const listGrants = access.listGrants
 export const setGrants = access.setGrants
 export const initializeGrants = access.initializeGrants

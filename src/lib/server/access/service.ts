@@ -31,6 +31,9 @@ export type AccessStore = {
 /** Whether a resource of this type with this id exists (registered by the owning module: Drive, Messages). */
 export type ResourceResolver = (resourceId: string) => Promise<boolean>
 
+/** Which of these ids exist, in one read (optional; without it `canAccessMany` asks the per-id resolver for each). */
+export type ResourceBatchResolver = (resourceIds: readonly string[]) => Promise<Set<string>>
+
 export type AccessAudit = (event: { type: CoreEventType; principalId: string; payload: Record<string, unknown> }) => Promise<void>
 
 export type AccessDeps = {
@@ -48,17 +51,33 @@ export function subjectKey(s: Subject): string {
 
 export function createAccess(deps: AccessDeps) {
   const resolvers: Partial<Record<ResourceType, ResourceResolver>> = { ...deps.resolvers }
+  const batchResolvers: Partial<Record<ResourceType, ResourceBatchResolver>> = {}
 
-  function registerResourceResolver(resourceType: ResourceType, resolve: ResourceResolver): void {
+  function registerResourceResolver(resourceType: ResourceType, resolve: ResourceResolver, resolveMany?: ResourceBatchResolver): void {
     if (!isType(resourceType)) throw new AccessError('unknown_resource_type', `unknown resource type: ${String(resourceType)}`)
     resolvers[resourceType] = resolve
+    if (resolveMany) batchResolvers[resourceType] = resolveMany
+    else delete batchResolvers[resourceType]
   }
 
-  async function resourceExists(resourceType: ResourceType, resourceId: string): Promise<boolean> {
+  function resolverOf(resourceType: ResourceType): ResourceResolver {
     const resolve = resolvers[resourceType]
     // Fail loud: a module that stores resources must say how to recognise them.
     if (!resolve) throw new AccessError('unknown_resource_type', `no resolver registered for resource type "${resourceType}"`)
-    return resolve(resourceId)
+    return resolve
+  }
+
+  async function resourceExists(resourceType: ResourceType, resourceId: string): Promise<boolean> {
+    return resolverOf(resourceType)(resourceId)
+  }
+
+  /** Which of these ids exist: the batch resolver when registered, else the per-id one for each. */
+  async function existingResources(resourceType: ResourceType, resourceIds: readonly string[]): Promise<Set<string>> {
+    const resolve = resolverOf(resourceType)
+    const many = batchResolvers[resourceType]
+    if (many) return many(resourceIds)
+    const found = await Promise.all(resourceIds.map(async (id) => ((await resolve(id)) ? id : null)))
+    return new Set(found.filter((id): id is string => id !== null))
   }
 
   function targetsOf(resourceType: ResourceType, resourceId: string, chain: ResourceChain | undefined) {
@@ -175,6 +194,43 @@ export function createAccess(deps: AccessDeps) {
     return have !== null && LEVEL_RANK[have] >= LEVEL_RANK[level]
   }
 
+  /**
+   * The ids among `resourceIds` (flat resources: no folder chain) on which the user holds `level`:
+   * for each id exactly what `canAccess` answers, with the user's role, groups and the grants read
+   * once for all of them (a list of a few hundred channels is a handful of reads, not a few per channel).
+   */
+  async function canAccessMany(
+    userId: string,
+    resourceType: ResourceType,
+    resourceIds: readonly string[],
+    level: AccessLevel,
+  ): Promise<Set<string>> {
+    const out = new Set<string>()
+    if (!userId || !isLevel(level) || !isType(resourceType)) return out
+    const ids = [...new Set(resourceIds.filter((id) => typeof id === 'string' && id !== ''))]
+    if (ids.length === 0) return out
+    const role = await deps.store.userRole(userId)
+    if (!role) return out
+    const existing = await existingResources(resourceType, ids)
+    const live = ids.filter((id) => existing.has(id))
+    if (role === 'owner' || role === 'admin') return new Set(live)
+    if (live.length === 0) return out
+    const [groups, grants] = await Promise.all([
+      deps.store.groupIdsOf(userId),
+      deps.store.grantsOn(live.map((resourceId) => ({ resourceType, resourceId }))),
+    ])
+    const groupSet = new Set(groups)
+    for (const g of grants) {
+      if (g.resourceType !== resourceType || !existing.has(g.resourceId)) continue
+      const applies =
+        g.subject.kind === 'company' ||
+        (g.subject.kind === 'user' && g.subject.userId === userId) ||
+        (g.subject.kind === 'group' && groupSet.has(g.subject.groupId))
+      if (applies && LEVEL_RANK[g.level] >= LEVEL_RANK[level]) out.add(g.resourceId)
+    }
+    return out
+  }
+
   async function listGrants(
     actorId: string,
     resourceType: ResourceType,
@@ -213,7 +269,7 @@ export function createAccess(deps: AccessDeps) {
     return next
   }
 
-  return { canAccess, effectiveLevel, listGrants, setGrants, initializeGrants, registerResourceResolver }
+  return { canAccess, canAccessMany, effectiveLevel, listGrants, setGrants, initializeGrants, registerResourceResolver }
 }
 
 export type Access = ReturnType<typeof createAccess>

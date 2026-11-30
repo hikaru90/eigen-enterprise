@@ -44,18 +44,23 @@ export const liveRhythmTargets: TargetAccess = {
     const names = new Map(people.map((p) => [p.id, p.name.trim() || p.email]))
     const open = channels.filter((c) => !c.archived).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
     const dmsNewestFirst = [...dms].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-    const checked = await Promise.all(
-      [...open, ...dmsNewestFirst].map(async (c) => {
-        if (!(await d.canUse(coworkerUserId, c, 'edit'))) return null
-        const readable = member ? await d.canUse(readerId, c, 'view') : c.kind === 'channel' && !c.private
-        if (!readable) return null
-        if (c.kind === 'channel') return { id: c.id, kind: c.kind, title: `#${c.name ?? ''}` }
-        const others = (await d.memberIds(c.id)).filter((id) => id !== coworkerUserId)
-        const title = others.length === 0 ? 'Just you' : others.map((id) => names.get(id) ?? 'Former member').join(', ')
-        return { id: c.id, kind: c.kind, title }
-      }),
+    // Each check over all of them at once (usableAmong): per channel one by one, a few hundred
+    // channels took a few hundred access reads per co-worker, and the page lists every co-worker.
+    const postable = await d.usableAmong(coworkerUserId, [...open, ...dmsNewestFirst], 'edit')
+    const candidates = [...open, ...dmsNewestFirst].filter((c) => postable.has(c.id))
+    const readable = member
+      ? await d.usableAmong(readerId, candidates, 'view')
+      : new Set(candidates.filter((c) => c.kind === 'channel' && !c.private).map((c) => c.id))
+    return Promise.all(
+      candidates
+        .filter((c) => readable.has(c.id))
+        .map(async (c): Promise<RhythmTarget> => {
+          if (c.kind === 'channel') return { id: c.id, kind: c.kind, title: `#${c.name ?? ''}` }
+          const others = (await d.memberIds(c.id)).filter((id) => id !== coworkerUserId)
+          const title = others.length === 0 ? 'Just you' : others.map((id) => names.get(id) ?? 'Former member').join(', ')
+          return { id: c.id, kind: c.kind, title }
+        }),
     )
-    return checked.filter((t): t is RhythmTarget => t !== null)
   },
 }
 

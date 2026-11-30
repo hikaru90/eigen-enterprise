@@ -1,7 +1,7 @@
 import type { MessagesDeps } from './service'
 import type { MessagesCallContexts, MessagesCallLog, MessagesChat, MessagesLive } from '$lib/ports/messages'
 import { mentionsOf } from './mentions'
-import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine } from './service'
+import { canUse, conversationMembers, isId, listConversations, listMessages, listThread, postCallLine, usableAmong } from './service'
 import { typingBoard } from './typing'
 
 /**
@@ -22,6 +22,7 @@ export function messagesChat(load: () => Promise<MessagesDeps>): MessagesChat {
     listChannels: async () => (await load()).store.listChannels(),
     listDmsFor: async (userId) => (await load()).store.listDmsFor(userId),
     canUse: async (userId, c, level) => canUse(await load(), userId, c, level),
+    usableAmong: async (userId, cs, level) => usableAmong(await load(), userId, cs, level),
     listMessages: async (readerId, conversationId, opts) => listMessages(await load(), readerId, conversationId, opts),
     listThread: async (readerId, parentId) => listThread(await load(), readerId, parentId),
     async unreadSeed(userId) {

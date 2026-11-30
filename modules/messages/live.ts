@@ -133,12 +133,19 @@ export function messagesDeps(): Promise<MessagesDeps> {
     const store = dbMessagesStore(db)
     return {
       store,
-      access: await liveAccessPort(async (id) => {
-        const { isId } = await import('./service')
-        if (!isId(id)) return false
-        const c = await store.getConversation(id)
-        return c?.kind === 'channel'
-      }),
+      access: await liveAccessPort(
+        async (id) => {
+          const { isId } = await import('./service')
+          if (!isId(id)) return false
+          const c = await store.getConversation(id)
+          return c?.kind === 'channel'
+        },
+        // The same answer for many ids in one read: the channels among them.
+        async (ids) => {
+          const wanted = new Set(ids)
+          return new Set((await store.listChannels()).filter((c) => wanted.has(c.id)).map((c) => c.id))
+        },
+      ),
       directory: await liveDirectory(),
       audit: kernelAudit,
       drive: await liveAttachmentPort(),

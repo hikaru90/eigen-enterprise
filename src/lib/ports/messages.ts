@@ -183,6 +183,8 @@ export type MessagesChat = {
   listDmsFor(userId: string): Promise<Conversation[]>
   /** Whether the person may see (view) or post to (edit) the conversation. */
   canUse(userId: string, c: Conversation, level?: AccessLevel): Promise<boolean>
+  /** The ids of the conversations among these the person may see (view) or post to (edit): canUse for each, in a few reads. */
+  usableAmong(userId: string, cs: readonly Conversation[], level?: AccessLevel): Promise<Set<string>>
   /** A page of the conversation as the reader sees it (throws when they may not). */
   listMessages(readerId: string, conversationId: string, opts?: { beforeId?: string | null; limit?: number }): Promise<MessagePage>
   /** A thread as the reader sees it (throws when they may not). */

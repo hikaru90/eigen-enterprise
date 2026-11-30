@@ -109,6 +109,53 @@ describe('canAccess', () => {
   })
 })
 
+describe('canAccessMany (one check over many flat resources)', () => {
+  it('answers exactly as canAccess for each id: role, user, group and company grants, unknown ids', async () => {
+    const grants = [
+      g('channel', 'general', { kind: 'company' }, 'edit'),
+      g('channel', 'secret', { kind: 'group', groupId: 'sales' }, 'view'),
+      g('channel', 'gone', { kind: 'company' }, 'manage'),
+    ]
+    const { access } = setup(grants)
+    const ids = ['general', 'secret', 'gone', '']
+    for (const user of ['o', 'm', 's', 'ghost', ''])
+      for (const level of ['view', 'edit', 'manage'] as const) {
+        const one = new Set<string>()
+        for (const id of ids) if (await access.canAccess(user, 'channel', id, level)) one.add(id)
+        expect(await access.canAccessMany(user, 'channel', ids, level), `${user} ${level}`).toEqual(one)
+      }
+  })
+
+  it('reads the role, the groups and the grants once for all ids', async () => {
+    const { access, store } = setup([g('channel', 'general', { kind: 'company' }, 'view')])
+    const role = vi.spyOn(store, 'userRole')
+    const groups = vi.spyOn(store, 'groupIdsOf')
+    const grantsOn = vi.spyOn(store, 'grantsOn')
+    expect(await access.canAccessMany('m', 'channel', ['general', 'secret'], 'view')).toEqual(new Set(['general']))
+    expect([role.mock.calls.length, groups.mock.calls.length, grantsOn.mock.calls.length]).toEqual([1, 1, 1])
+  })
+
+  it('uses the batch resolver when the owning module registered one', async () => {
+    const store = memoryAccessStore({ users: { m: 'member' }, grants: [g('channel', 'a', { kind: 'company' }, 'view'), g('channel', 'b', { kind: 'company' }, 'view')] })
+    const access = createAccess({ store, audit: async () => {} })
+    const one = vi.fn(async () => true)
+    const many = vi.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => id === 'a')))
+    access.registerResourceResolver('channel', one, many)
+    expect(await access.canAccessMany('m', 'channel', ['a', 'b'], 'view')).toEqual(new Set(['a']))
+    expect(many).toHaveBeenCalledTimes(1)
+    expect(one).not.toHaveBeenCalled()
+  })
+
+  it('fails closed on a bad level or type; throws for an unregistered type', async () => {
+    const { access } = setup([g('channel', 'general', { kind: 'company' }, 'view')])
+    expect(await access.canAccessMany('m', 'channel', ['general'], 'own' as never)).toEqual(new Set())
+    expect(await access.canAccessMany('m', 'drive' as never, ['general'], 'view')).toEqual(new Set())
+    expect(await access.canAccessMany('m', 'channel', [], 'view')).toEqual(new Set())
+    const bare = createAccess({ store: memoryAccessStore({ users: { m: 'member' } }), audit: async () => {} })
+    await expect(bare.canAccessMany('m', 'file', ['x'], 'view')).rejects.toThrow(/no resolver registered for resource type "file"/)
+  })
+})
+
 describe('setGrants / listGrants', () => {
   it('manage-level only; replaces the set; audits before/after as a kernel event', async () => {
     const { access, audit } = setup([g('folder', 'f-root', { kind: 'user', userId: 'm' }, 'manage')])
