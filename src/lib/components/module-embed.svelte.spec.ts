@@ -10,11 +10,16 @@ import ModuleEmbed from './module-embed.svelte'
 
 vi.mock('$lib/module-host/island-public-env', () => ({ publicEnv: {} }))
 
-const nav = vi.hoisted(() => ({ onInvalidate: async () => {} }))
+const nav = vi.hoisted(() => ({
+  onInvalidate: async () => {},
+  before: [] as ((n: unknown) => void)[],
+}))
 vi.mock('$app/navigation', () => ({
   goto: vi.fn(async () => {}),
   invalidateAll: vi.fn(() => nav.onInvalidate()),
   afterNavigate: vi.fn(),
+  onNavigate: vi.fn(),
+  beforeNavigate: vi.fn((cb: (n: unknown) => void) => nav.before.push(cb)),
 }))
 vi.mock('$app/forms', () => ({
   deserialize: (text: string) => JSON.parse(text),
@@ -77,6 +82,28 @@ afterEach(() => {
 })
 
 describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
+  it("§13: hands the core router's beforeNavigate to the island's host API (an island can cancel)", async () => {
+    const a = fakeEntry('/card.js')
+    render(ModuleEmbed, { embed: card(1) })
+    await vi.waitFor(() => expect(a.hydrate).toHaveBeenCalledTimes(1))
+    const off = a.host().beforeNavigate((n) => n.cancel())
+    const cancel = vi.fn()
+    const navigation = {
+      type: 'link',
+      from: null,
+      to: null,
+      willUnload: false,
+      complete: Promise.resolve(),
+      cancel,
+    }
+    for (const cb of nav.before) cb(navigation)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    off()
+    const again = { ...navigation, cancel: vi.fn() }
+    for (const cb of nav.before) cb(again)
+    expect(again.cancel).not.toHaveBeenCalled()
+  })
+
   it('renders nothing for a null embed (module not loaded or switched off)', () => {
     const { container } = render(ModuleEmbed, { embed: null })
     expect(container.querySelector('[data-embed]')).toBeNull()

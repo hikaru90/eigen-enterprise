@@ -28,6 +28,7 @@ import {
 } from '../../contracts/official-module.ts'
 import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
+  CLIENT_BRIDGES,
   CLIENT_SHIMS,
   SERVER_SHIMS,
   REPO,
@@ -298,6 +299,7 @@ function clientImports(seen) {
     enforce: 'pre',
     resolveId(id) {
       if (CLIENT_SHIMS[id]) return path.join(SHIMS, CLIENT_SHIMS[id])
+      if (CLIENT_BRIDGES[id]) return path.join(SHIMS, CLIENT_BRIDGES[id])
       if (id.startsWith('$app/') || id.startsWith('$env/')) {
         this.error(
           `"${id}" is not available in a module island (supported: ${Object.keys(CLIENT_SHIMS).join(', ')})`,

@@ -1,11 +1,13 @@
 import type { RequestEvent, ServerLoadEvent } from '@sveltejs/kit'
 import { error } from '@sveltejs/kit'
 import {
+  moduleShellFlags,
   officialModuleAssetUrl,
   OFFICIAL_MODULE_CLIENT_DIR,
   type IslandProps,
   type ModuleAction,
   type ModuleEvent,
+  type ModuleShellFlags,
 } from '../../../contracts/official-module'
 import { officialModulesReady, resolveRoute } from './mount-table'
 
@@ -48,7 +50,24 @@ const moduleEvent = (
 const clientUrl = (id: string, version: string, file: string): string =>
   officialModuleAssetUrl(id, version, `${OFFICIAL_MODULE_CLIENT_DIR}/${file}`)
 
-export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayload }> {
+/**
+ * §13: the shell flags a module page's load returned under `shell` (a fixed list,
+ * `moduleShellFlags`): lifted into the core page data, where the nucleus layout reads them.
+ * Anything else under `shell` fails the page loud; nothing else from module data reaches the shell.
+ */
+function shellFlags(data: Data, where: string): ModuleShellFlags {
+  if (data.shell === undefined) return {}
+  const parsed = moduleShellFlags.safeParse(data.shell)
+  if (!parsed.success)
+    throw new Error(
+      `${where} returned shell ${JSON.stringify(data.shell)}: only ${Object.keys(moduleShellFlags.shape).join(', ')} (booleans) may be set`,
+    )
+  return parsed.data
+}
+
+export async function load(
+  event: ServerLoadEvent,
+): Promise<{ island: IslandPayload } & ModuleShellFlags> {
   await officialModulesReady()
   const resolved = resolveRoute(event.url.pathname, 'page')
   if (!resolved || !resolved.route.page) throw error(404, 'Not Found')
@@ -78,8 +97,11 @@ export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayl
         where('page'),
       )
     : {}
+  // §13: `shell` is for the core shell, never module data (in page.data it would hide the core's own `shell`).
+  const { shell: shellData, ...data } = { ...layouts, ...pageOwn }
+  const shell = shellFlags({ shell: shellData }, `module ${module.id} route ${route.pattern}`)
   const props: IslandProps = {
-    data: { ...layouts, ...pageOwn },
+    data,
     layoutData,
     form: null,
     url: event.url.href,
@@ -90,6 +112,7 @@ export async function load(event: ServerLoadEvent): Promise<{ island: IslandPayl
   // SvelteKit gives a page; coreData reaches the server render only, never the payload.
   const { html, head } = page.render({ ...props, coreData: core })
   return {
+    ...shell,
     island: {
       id: module.id,
       version: module.version,

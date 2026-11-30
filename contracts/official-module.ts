@@ -230,7 +230,15 @@ export type IslandInstance = { update: (props: IslandProps) => void; destroy: ()
  */
 export const ISLAND_HOST_GLOBAL = '__eigenIslandHost'
 export type IslandHostApi = {
-  goto: (href: string, opts?: { replaceState?: boolean; noScroll?: boolean; keepFocus?: boolean; invalidateAll?: boolean }) => Promise<void>
+  goto: (
+    href: string,
+    opts?: {
+      replaceState?: boolean
+      noScroll?: boolean
+      keepFocus?: boolean
+      invalidateAll?: boolean
+    },
+  ) => Promise<void>
   invalidateAll: () => Promise<void>
   /** Post a form action the way `use:enhance` does; resolves to the deserialized ActionResult. */
   submit: (form: HTMLFormElement, submitter: HTMLElement | null) => Promise<unknown>
@@ -238,7 +246,74 @@ export type IslandHostApi = {
   publicEnv: Record<string, string>
   /** The core's current `page.data` without `island`: the island's `page.data` = {...coreData(), ...props.data}. */
   coreData: () => Record<string, unknown>
+  /**
+   * §13: the core router's navigation lifecycle, fanned out to islands. Each returns its removal
+   * (the module-kit shim calls it when the registering component is destroyed).
+   * `beforeNavigate`: link clicks, goto, Back/Forward and leaving the page (`type: 'leave'`,
+   * `beforeunload`); `cancel()` stops it (on leave: the browser asks). `afterNavigate`: after
+   * every navigation once the islands hold their new props; registered outside a navigation, the
+   * callback also gets the current page once (`type: 'enter'`), as SvelteKit does on mount.
+   */
+  beforeNavigate: (cb: (nav: IslandBeforeNavigate) => void) => () => void
+  afterNavigate: (cb: (nav: IslandNavigation) => void) => () => void
+  onNavigate: (
+    cb: (nav: IslandNavigation) => void | (() => void) | Promise<void | (() => void)>,
+  ) => () => void
+  /**
+   * §13: a core client service by name (`ISLAND_CLIENT_SERVICES`); throws an Error with
+   * `code: 'service_unavailable'` when the core has none registered under it.
+   */
+  service: (name: string) => IslandClientService
 }
+
+/** §13: one navigation as the core router reports it (SvelteKit's `Navigation`, loosely typed). */
+export type IslandNavigationTarget = {
+  url: URL
+  params: Record<string, string> | null
+  route: { id: string | null }
+}
+export type IslandNavigation = {
+  from: IslandNavigationTarget | null
+  to: IslandNavigationTarget | null
+  type: string
+  willUnload: boolean
+  delta?: number
+  complete: Promise<void>
+}
+export type IslandBeforeNavigate = IslandNavigation & { cancel: () => void }
+
+/**
+ * §13: shared live browser state the core owns, as a plain object: `get()` is the current value
+ * (the core's own keeper, its methods included, or null where the core has none), `subscribe(fn)`
+ * calls `fn` after every change and returns its removal.
+ */
+export type IslandClientService<T = unknown> = {
+  get: () => T
+  subscribe: (fn: () => void) => () => void
+}
+
+/**
+ * §13: the client services and the module-source specifiers bridged to them in island builds
+ * (`specifier → service name`). Module code keeps calling `getLiveCalls()` etc.; the island build
+ * resolves these imports to module-kit bridges over `IslandHostApi.service(name)`. Part of the
+ * host-surface lock (`clientBridges`), so changing it changes the surface version.
+ */
+export const ISLAND_CLIENT_SERVICES = {
+  '$lib/calls/live-calls.svelte': 'calls.live',
+  '$lib/messages/self-presence.svelte': 'presence.self',
+  '$lib/presence/company-presence.svelte': 'presence.company',
+  '$lib/presence/focus.svelte': 'presence.focus',
+} as const
+export type IslandClientServiceName =
+  (typeof ISLAND_CLIENT_SERVICES)[keyof typeof ISLAND_CLIENT_SERVICES]
+
+/**
+ * §13: what a module page may set on the core shell, from its load's `shell` key (a fixed list;
+ * any other key fails the page). The page host lifts it into the core page data, where the
+ * nucleus layout reads it (`callTab`: the call's own tab, shown without the shell).
+ */
+export const moduleShellFlags = z.object({ callTab: z.boolean().optional() }).strict()
+export type ModuleShellFlags = z.infer<typeof moduleShellFlags>
 
 export const OFFICIAL_MODULE_LIMITS = { mounts: 16, css: 16 } as const
 export const isHex64 = (s: string): boolean => HEX64.test(s)
