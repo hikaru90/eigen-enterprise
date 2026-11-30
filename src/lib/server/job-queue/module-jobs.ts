@@ -5,7 +5,12 @@
  * `stop()`. The drain runs a module job through here; a job whose module is
  * not loaded fails loud (and is retried by the queue like any failed job).
  */
-export type ModuleJob = { jobType: string; payload: Record<string, unknown> }
+export type ModuleJob = {
+  jobType: string
+  payload: Record<string, unknown>
+  /** The queue row's person (the drain passes the row; a per-person job such as Calendar's mail reading needs it). */
+  userId?: string
+}
 export type ModuleJobHandler = (job: ModuleJob) => Promise<void>
 
 const handlers = new Map<string, ModuleJobHandler>()

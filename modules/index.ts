@@ -28,6 +28,9 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
+import { providePort } from '$lib/module-host/ports'
+import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
+import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
 import { createGitHubTokenClient } from '$lib/server/github/token'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
@@ -35,8 +38,6 @@ import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
 import { BRAND_MODULE_ID, BRAND_WRITE_TOOLS, brandManifest } from './brand/manifest'
 import { createBrandTools } from './brand/tools'
-import { CALENDAR_MODULE_ID, CALENDAR_WRITE_TOOLS, calendarManifest } from './calendar/manifest'
-import { createCalendarTools } from './calendar/tools'
 import { CALLS_MODULE_ID, CALLS_WRITE_TOOLS, callsManifest } from './calls/manifest'
 import { createCallsTools } from './calls/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
@@ -136,7 +137,8 @@ export const moduleManifests = [
   tracesManifest,
   callsManifest,
   reposManifest,
-  calendarManifest,
+  // Calendar (plan/calendar.md) is an official module (modules/calendar, plan/phase-module-releases.md §10):
+  // registered from its bundle, self-seeded by its manifest (`system`).
   // The central Contribute board (plan/contribute-phone-home.md §3): registered everywhere, never
   // self-seeded — off until the owner switches it on, on os.cerberusblue.com only.
   contributeHubManifest,
@@ -182,8 +184,8 @@ export const SYSTEM_MODULE_IDS = [
   // plan/phase-module-releases.md: the loader seeds it from its manifest (`system`).
   // GitHub repos (plan/github-drive.md): read-only repo copies in Drive; idle until a token is pasted.
   REPOS_MODULE_ID,
-  // Calendar (plan/calendar.md): each member's appointments and colleagues' availability.
-  CALENDAR_MODULE_ID,
+  // Calendar (plan/calendar.md) is an official module since plan/phase-module-releases.md §10:
+  // the loader seeds it from its manifest (`system`).
   // Assistant (round 5): the shell's top bar and panel and the conversations — an
   // official plugin, switchable; the agent engine, registry and approvals stay core.
   ASSISTANT_MODULE_ID,
@@ -273,8 +275,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // the Company Brain's switch and shares wait on the approval mode.
   ...CALLS_WRITE_TOOLS,
   // Calendar: changes to the person's calendar (and accepting a mailed appointment, which
-  // sends an invitation) wait on the approval mode.
-  ...CALENDAR_WRITE_TOOLS,
+  // sends an invitation) wait on the approval mode; an official module now, gated by its
+  // manifest's approvalGated (registerModuleTools).
   // Contacts: an agent's adds, edits and logged contacts wait on the approval mode (internal);
   // an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Contribute: a proposal or vote made through the agent waits on the approval mode (internal).
@@ -470,13 +472,17 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),
     ...createReposTools(),
-    ...createCalendarTools(),
     ...createDomainsTools({ mail: liveMailDomains, bought: liveBoughtDomains }),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,
     ),
   ])
+
+  // Ports static core modules give official ones (plan/phase-module-releases.md §11): Calls books a
+  // call on a Calendar event; Email reads a member's own mail for appointments and sends the invitation.
+  providePort('calls.scheduler', callsSchedulerPort(), CALLS_MODULE_ID)
+  providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
 
   return {
     registry,

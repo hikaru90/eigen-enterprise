@@ -103,6 +103,9 @@ const PREVIEW = 'A preview: renders or checks a draft; nothing is saved or sent.
 const AI_DRAFT = 'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
 
 export const UI_PARITY: Record<string, UiParity> = {
+  // ─── Calendar's proposal card on a mail in Email › Inbox (the calendar.mail-proposal embed) ───
+  '/(nucleus)/_embed/calendar/mail-proposal ?/acceptProposal': tool('calendar.accept_proposal'),
+  '/(nucleus)/_embed/calendar/mail-proposal ?/dismissProposal': tool('calendar.dismiss_proposal'),
   // ─── Drive › GitHub (repos) ───────────────────────────────────────────────
   '/(nucleus)/drive/github ?/addToken': human(GITHUB_TOKEN),
   '/(nucleus)/drive/github ?/removeToken': human(GITHUB_TOKEN),
@@ -127,11 +130,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/domains/[id] ?/receiving': tool('email.domain_set_receiving'),
   '/(nucleus)/m/email/domains/[id] ?/recheck': tool('email.domain_recheck'),
   '/(nucleus)/m/email/domains/[id] ?/tracking': tool('email.domain_set_tracking'),
-  '/(nucleus)/m/email/inbox ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/email/inbox ?/createLabel': tool('email.label_create'),
   '/(nucleus)/m/email/inbox ?/createMine': tool('email.mailbox_create_mine'),
   '/(nucleus)/m/email/inbox ?/deleteLabel': tool('email.label_delete'),
-  '/(nucleus)/m/email/inbox ?/dismissProposal': tool('calendar.dismiss_proposal'),
   '/(nucleus)/m/email/inbox ?/label': tool('email.mail_label'),
   '/(nucleus)/m/email/inbox ?/move': tool('email.mail_move'),
   '/(nucleus)/m/email/inbox ?/read': tool('email.mail_mark_read'),

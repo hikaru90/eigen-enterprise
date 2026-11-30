@@ -209,7 +209,14 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
     expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
     expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
-    const official = ['contacts', 'demo', 'module-hub']
+    // Calendar: reachable, self-seeded on (its manifest's `system`), its writes gated.
+    const calendar = data.modules.find((m: { id: string }) => m.id === 'calendar')
+    expect(calendar).toMatchObject({ name: 'Calendar', active: true })
+    expect(calendar.tools).toEqual(
+      expect.arrayContaining(['calendar.list', 'calendar.create_event', 'calendar.accept_proposal']),
+    )
+    expect(kernel.registry.isDynamicallyGated('calendar.create_event')).toBe(true)
+    const official = ['calendar', 'contacts', 'demo', 'module-hub']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

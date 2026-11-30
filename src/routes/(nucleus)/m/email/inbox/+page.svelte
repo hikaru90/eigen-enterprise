@@ -13,12 +13,12 @@
   import { resolve } from '$app/paths'
   import { navigating } from '$app/state'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { ResumableStream } from '$lib/messages/resumable-stream'
   import { docTitle } from '$lib/shell/title'
-  import ProposalCard from '../../../../../../modules/calendar/ui/proposal-card.svelte'
   import ComposeForm from '../../../../../../modules/email/inbox/ui/compose-form.svelte'
   import { labelDot } from '../../../../../../modules/email/inbox/ui/display'
   import FolderNav from '../../../../../../modules/email/inbox/ui/folder-nav.svelte'
@@ -156,16 +156,6 @@
     inbox?.compose ? `${inbox.compose.mode}:${inbox.compose.parentId ?? ''}:${inbox.box.id}` : '',
   )
   const messageHref = (id: string) => inboxHref(base, { ...here, m: id })
-  /** Calendar K7: the appointment's day in Calendar, and its dialog there (Edit). */
-  const calendarBase = resolve('/m/calendar')
-  const proposalLinks = $derived(
-    inbox?.proposal
-      ? {
-          edit: `${calendarBase}?date=${inbox.proposal.localStart.slice(0, 10)}&proposal=${inbox.proposal.id}`,
-          day: `${calendarBase}?date=${inbox.proposal.localStart.slice(0, 10)}`,
-        }
-      : null,
-  )
 
   /** A form action's refusal: its sentence and agent report (the server's `{ error, agent }`). */
   function failureOf(data: unknown): ShownError {
@@ -705,15 +695,8 @@
             aria-label="Reading pane"
           >
             {#if inbox.reader}
-              {#if inbox.proposal && proposalLinks}
-                <div class="border-b border-border p-3">
-                  <ProposalCard
-                    proposal={inbox.proposal}
-                    editHref={proposalLinks.edit}
-                    calendarHref={proposalLinks.day}
-                  />
-                </div>
-              {/if}
+              <!-- Calendar K7: the appointment found in this mail (Calendar's embed; nothing while Calendar is off). -->
+              <ModuleEmbed embed={inbox.proposal} />
               {#key inbox.reader.id}
                 <MailReader
                   bind:this={reader}
