@@ -47,6 +47,16 @@ const moduleEvent = (
   parent?: () => Promise<Data>,
 ): ModuleEvent => ({ ...event, params, ...(parent ? { parent } : {}) }) as unknown as ModuleEvent
 
+/**
+ * A module load's event: a module event with the core load's own `depends`, so a module's
+ * `depends(dep)` registers on the core page load and the client's `invalidate(dep)` reruns it.
+ */
+const moduleLoadEvent = (
+  event: ServerLoadEvent,
+  params: Record<string, string>,
+  parent: () => Promise<Data>,
+): ModuleEvent => ({ ...moduleEvent(event, params, parent), depends: event.depends })
+
 const clientUrl = (id: string, version: string, file: string): string =>
   officialModuleAssetUrl(id, version, `${OFFICIAL_MODULE_CLIENT_DIR}/${file}`)
 
@@ -83,7 +93,7 @@ export async function load(
     const outer = merged
     const own = layoutLoad
       ? asData(
-          await layoutLoad(moduleEvent(event, params, async () => ({ ...core, ...outer }))),
+          await layoutLoad(moduleLoadEvent(event, params, async () => ({ ...core, ...outer }))),
           where(i),
         )
       : {}
@@ -93,7 +103,7 @@ export async function load(
   const layouts = merged
   const pageOwn = page.load
     ? asData(
-        await page.load(moduleEvent(event, params, async () => ({ ...core, ...layouts }))),
+        await page.load(moduleLoadEvent(event, params, async () => ({ ...core, ...layouts }))),
         where('page'),
       )
     : {}

@@ -241,8 +241,15 @@ export type IslandHostApi = {
   ) => Promise<void>
   invalidateAll: () => Promise<void>
   /**
+   * The core's `invalidate(resource)`: reruns only the loads that depend on it (a module load's
+   * `depends(dep)` registers on the core page load), then every island re-reads its props.
+   */
+  invalidate: (resource: string | URL | ((url: URL) => boolean)) => Promise<void>
+  /**
    * §13: shallow routing, the core's own `$app/navigation` replaceState/pushState (a history entry
-   * with `state`, no navigation, no load). `pageState()` is the core's current `page.state`.
+   * with `state`, no navigation, no load). `pageState()` is the core's current `page.state`; an
+   * island re-reads it after its own replaceState/pushState and after every `update(props)`
+   * (navigation, invalidation, and Back/Forward, which may restore another entry's state).
    */
   replaceState: (url: string, state: Record<string, unknown>) => void
   pushState: (url: string, state: Record<string, unknown>) => void

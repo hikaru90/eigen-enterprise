@@ -22,12 +22,9 @@ export const goto: (
 
 export const invalidateAll = (): Promise<void> => islandHost().invalidateAll()
 
-/**
- * The island host has no per-dependency invalidation (`IslandHostApi`), so `invalidate(dep)` reruns
- * every load, which is what invalidateAll does: more work, same result.
- */
-export const invalidate = (_dep: string | URL | ((url: URL) => boolean)): Promise<void> =>
-  islandHost().invalidateAll()
+/** The core's invalidate: only the loads that `depends(dep)` rerun (a module load's register on the core's). */
+export const invalidate = (resource: string | URL | ((url: URL) => boolean)): Promise<void> =>
+  islandHost().invalidate(resource)
 
 /** The core's navigation as SvelteKit's type (the same fields; the core router made it). */
 const asKit = <T>(nav: IslandNavigation | IslandBeforeNavigate): T => nav as unknown as T
@@ -46,7 +43,7 @@ export function onNavigate(
   onDestroy(islandHost().onNavigate((nav) => callback(asKit<OnNavigate>(nav))))
 }
 
-/** Shallow routing (§13): the core's own; the island's `page.state` follows. */
+/** Shallow routing (§13): the core's own; the island's `page.state` follows (Back/Forward too). */
 export function replaceState(url: string | URL, state: App.PageState): void {
   islandHost().replaceState(String(url), state as Record<string, unknown>)
   shallow.tick++

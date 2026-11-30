@@ -2,12 +2,23 @@
   import type { ActionResult } from '@sveltejs/kit'
   import { onMount, untrack } from 'svelte'
   import { applyAction, deserialize } from '$app/forms'
-  import { afterNavigate, beforeNavigate, goto, invalidateAll, onNavigate } from '$app/navigation'
+  import {
+    afterNavigate,
+    beforeNavigate,
+    goto,
+    invalidate,
+    invalidateAll,
+    onNavigate,
+  } from '$app/navigation'
   import { page } from '$app/state'
   import { clientService } from '$lib/module-host/client-services'
   import type { EmbedPayload } from '$lib/module-host/embed'
   import { coreShallowRouting, createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
-  import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
+  import {
+    createIslandMount,
+    syncAllIslands,
+    syncIslandsOnHistory,
+  } from '$lib/module-host/island-mount'
   import { islandNavigation } from '$lib/module-host/island-navigation'
   import { publicEnv } from '$lib/module-host/island-public-env'
   import { embedActionPath } from '../../../contracts/official-module'
@@ -39,6 +50,7 @@
 
   const host = createIslandHostApi({
     goto,
+    invalidate: (resource) => invalidate(resource),
     invalidateAll: () => invalidateAll(),
     applyAction: async (result: ActionResult) => {
       // The result belongs to the embed, never to the host page's `form`; a redirect or an error
@@ -69,8 +81,13 @@
   })
 
   onMount(() => {
+    // Back/Forward over a shallow entry (pushState) is no navigation: the island re-reads page.state.
+    const stopHistory = syncIslandsOnHistory(window)
     void mount.sync()
-    return () => mount.destroy()
+    return () => {
+      stopHistory()
+      mount.destroy()
+    }
   })
 
   // §13: the core router's lifecycle reaches the islands through the page's one hub.

@@ -13,7 +13,7 @@ import { createIslandNavigationHub } from '../../module-host/island-navigation'
 import { PresenceFocus } from '../../presence/focus.svelte'
 import * as islandAppUpdate from './bridges/app-update'
 import Harness from './island-services-test-harness.svelte'
-import { setIslandHost } from './island.svelte'
+import { island, setIslandHost } from './island.svelte'
 import { updated as islandUpdated } from './state'
 
 /**
@@ -24,6 +24,8 @@ import { updated as islandUpdated } from './state'
 let hub: ReturnType<typeof createIslandNavigationHub>
 let focus: PresenceFocus
 let dropService: () => void
+/** The core's page.state, as the host API reads it (Back/Forward restores another one). */
+let coreState: Record<string, unknown>
 
 beforeEach(() => {
   hub = createIslandNavigationHub({
@@ -31,9 +33,12 @@ beforeEach(() => {
   })
   focus = new PresenceFocus(() => {})
   dropService = registerClientService('presence.focus', keeperService(focus))
+  coreState = {}
   const host = {
     ...hub.api,
     service: clientService,
+    coreData: () => ({}),
+    pageState: () => coreState,
   } as unknown as IslandHostApi
   ;(window as unknown as Record<string, unknown>)[ISLAND_HOST_GLOBAL] = host
   setIslandHost(undefined)
@@ -83,6 +88,27 @@ describe('island shims: navigation lifecycle and client services (§13)', () => 
     await expect.element(page.getByTestId('arrived')).toHaveTextContent('arrived: enter')
     await hub.after({ ...leaving(), type: 'popstate' }, async () => {})
     await expect.element(page.getByTestId('arrived')).toHaveTextContent('arrived: popstate')
+  })
+
+  it("re-reads the core's page.state on every update from the core (Back/Forward restoring a shallow entry)", async () => {
+    const props = (n: number) => ({
+      data: { n },
+      layoutData: [],
+      form: null,
+      url: 'https://os.test/messages',
+      params: {},
+      status: 200,
+    })
+    island.props = props(1)
+    coreState = { thread: 't1' }
+    render(Harness)
+    await expect.element(page.getByTestId('state')).toHaveTextContent('state: t1')
+    // Back: the core router restored the earlier entry's state and the page host updated the
+    // island (the generated entry's update(props) sets island.props).
+    coreState = {}
+    island.props = props(1)
+    await expect.element(page.getByTestId('state')).toHaveTextContent('state: none')
+    island.props = null
   })
 
   it('drops its registrations and its subscription when destroyed', async () => {
