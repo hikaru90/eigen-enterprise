@@ -2,6 +2,27 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 — Module releases step 3 (Contacts, release pipeline) + first moves + ports/embeds
+
+- **Step 3 D, release pipeline (`f2b33a4d`, pushed `2f0c91c8`):**
+  - Every core release ships `modules-dist/` (the default module versions).
+  - Each module has its own signed train: tag `mod/<id>/v<version>` → `.github/workflows/module-release.yml` (`--latest=false`, so it never becomes the repo's latest).
+  - `kernel.module_release_install` downloads, verifies (release key) and unpacks into `$EE_STATE_DIR/official-modules/`, then loads; `kernel.module_release_available` lists released versions.
+  - To cut a module release: bump `modules/<id>/release.json`, push, `git tag mod/<id>/v<version> && git push origin mod/<id>/v<version>`.
+- **Step 3 E, Contacts is an official module (`171fabc9`, pushed):**
+  - Pages and endpoints are in `modules/contacts/routes/`, with forwarders at `/m/email/people` and `/api/contacts`. Approval gating and system seeding are manifest data.
+  - A module page's `page.data` = core layout data + module data. On the server it arrives through `coreData` at render time; in the browser through `host.coreData()`.
+  - The CLI and specs register official modules from source (`src/lib/module-host/source.ts`).
+  - The bundle is 1.2 MB and builds in 2.1 s.
+- **Gate fixes:** ui-parity scans module route trees (same keys) and skips forwarders; the shell guard checks module page titles; export rules cover the two new tables; approval copy covers the release tools (the dashboard said "Run kernel.…").
+- **The release gate on `3052b969`:** 76 passed, 3 failed.
+  - `page-frame`: real, fixed by the approval copy.
+  - `brand-picker` and `brand-wide`: dropped connections under load; both pass on a re-run.
+- **Moves:** demo (`754b7eeb`) and module-hub (`dc2f9d3a`) are out of the core build. `modules/moved-boundary.spec.ts`: the core imports no moved module.
+- **Found by the first wave, and why step 2c was built (§11):** traces and calendar have UI inside other pages; repos and recap get live objects from other modules (Drive's source writer, chat-gateway's Telegram client).
+- **Step 2c (`d5653a2c`, merged `b98dcd58`): ports (in-process capabilities, resolved at call time, `port_unavailable` when the provider is off) and embeds (a module island inside another page, actions under `/_embed/<id>/<name>`).** Its e2e check of the embed's client script fails on main; being fixed.
+- **Next:** traces, calendar, repos and recap move again with ports and embeds; then wave 2 (website, brand, contribute, domains) and wave 3.
+
 ## 2026-11-30 — Module releases step 1 + step 2 shipped on main (owner: "plan, build, use subagents on low. im going away, you are on your own")
 
 - **Step 1 (`a967d007`, pushed, gate green):** a release bump (only the root `version` in `package.json`/`package-lock.json`) no longer re-runs the whole gate. `isVersionBump` in `scripts/test-cache/core.mjs`; Vitest gets the filtered change list via `scripts/test-cache/vcs-provider.mjs` (its default `forceRerunTriggers` would select every spec on a `package.json` change). Checked in a throwaway worktree: a bump plus a one-line Contacts edit selected 6 of 1,337 unit specs.
