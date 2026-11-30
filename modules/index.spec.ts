@@ -336,7 +336,7 @@ describe('moduleManifests', () => {
       'company-modules',
     ])
     // Contacts left the static wiring: an official module, loaded from its bundle at boot.
-    expect(officialSourceIds()).toEqual(['contacts', 'demo', 'module-hub'])
+    expect(officialSourceIds()).toEqual(['contacts', 'demo', 'module-hub', 'recap'])
   })
 })
 
@@ -368,6 +368,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'contacts',
       'demo',
       'module-hub',
+      'recap',
     ])
     const toolNames = kernel.registry.list().map((t) => t.name)
     expect(toolNames).toContain('memory.retrieve_thoughts')
