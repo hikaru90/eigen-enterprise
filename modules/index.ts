@@ -3,11 +3,7 @@ import type { CallsHub } from './calls/hub'
 import type { CallsService } from './calls/service'
 import type { MailDomain } from './domains/view'
 import type { MessagesDeps } from './messages/service'
-import type { DriveSourceWriterPort } from '$lib/ports/drive'
-import type { ReposConnectedPort } from '$lib/ports/repos'
 import { join } from 'node:path'
-import { KernelError } from '$lib/kernel/errors'
-import { portAccess, providePort } from '$lib/module-host/ports'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
@@ -24,6 +20,7 @@ import {
   notifyActivationChange,
   type DbHandle,
 } from '$lib/kernel/db-stores'
+import { KernelError } from '$lib/kernel/errors'
 import type { EventSink } from '$lib/kernel/events'
 import { CHAT_GATEWAY_MODULE_ID, type Brain } from '$lib/kernel/gateway'
 import { ModuleRegistry, type ActivationStore } from '$lib/kernel/modules'
@@ -31,7 +28,10 @@ import type { PrincipalStore } from '$lib/kernel/principals'
 import { KernelRegistry, type PrincipalScope } from '$lib/kernel/registry'
 import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
+import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
+import type { DriveSourceWriterPort } from '$lib/ports/drive'
+import type { ReposConnectedPort } from '$lib/ports/repos'
 import { callsSchedulerPort } from '$lib/server/calendar/calls-port'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -48,14 +48,9 @@ import { telegramClientFromEnv } from './chat-gateway/telegram'
 import { liveCompanyModules } from './company-modules/live'
 import { COMPANY_MODULES_MODULE_ID, companyModulesManifest } from './company-modules/manifest'
 import { COMPANY_MODULES_GATED_TOOLS, createCompanyModulesTools } from './company-modules/tools'
-import { contributeHubManifest } from './contribute/hub/manifest'
-import { createContributeHubTools } from './contribute/hub/tools'
-import {
-  CONTRIBUTE_MODULE_ID,
-  CONTRIBUTE_WRITE_TOOLS,
-  contributeManifest,
-} from './contribute/manifest'
-import { createContributeTools } from './contribute/tools'
+import { contributeHubBoardPort } from './contribute-hub/live'
+import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hub/manifest'
+import { createContributeHubTools } from './contribute-hub/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
 import { DOMAINS_MODULE_ID, domainsManifest } from './domains/manifest'
@@ -110,6 +105,8 @@ export type { ChatGatewayBoot } from './chat-gateway/index'
 
 /** The traces module's id (modules/traces, an official module: never imported here). */
 const TRACES_MODULE_ID = 'traces'
+/** The Make a wish module's id (modules/contribute, an official module: never imported here). */
+const CONTRIBUTE_MODULE_ID = 'contribute'
 
 /**
  * The static module surface of this eigenEnterprise instance
@@ -128,7 +125,8 @@ export const moduleManifests = [
   coworkersManifest,
   messagesManifest,
   driveManifest,
-  contributeManifest,
+  // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
+  // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
   // plan/phase-module-releases.md §10): registered from its bundle, self-seeded from its manifest.
   callsManifest,
@@ -170,6 +168,9 @@ export const SYSTEM_MODULE_IDS = [
   // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
   DRIVE_MODULE_ID,
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.
+  // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays
+  // here (no import) because it is internal, and the loader's `system` seeding refuses an internal
+  // module — this keeps it switched back on at every boot, as before.
   CONTRIBUTE_MODULE_ID,
   // Product signals (plan/traces-phone-home.md): on by default, the owner's switch in Settings → Company.
   // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays here
@@ -274,8 +275,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   // manifest's approvalGated (registerModuleTools).
   // Contacts: an agent's adds, edits and logged contacts wait on the approval mode (internal);
   // an official module now, gated by its manifest's approvalGated (registerModuleTools).
-  // Contribute: a proposal or vote made through the agent waits on the approval mode (internal).
-  ...CONTRIBUTE_WRITE_TOOLS,
+  // Contribute: a proposal or vote made through the agent waits on the approval mode (internal);
+  // an official module now, gated by its manifest's approvalGated (registerModuleTools).
   // Central board: revoking an install refuses it from now on (destructive for that install).
   'contribute_hub.revoke_install',
   // Company modules (plan/phase-upgrades-u2.md §8, D13): a deploy that widens nothing follows the mode.
@@ -434,7 +435,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createAssistantTools(),
     ...createMessagesTools(),
     ...createDriveTools(),
-    ...createContributeTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     ...createCallsTools({ service: liveCallsService }),
@@ -451,6 +451,10 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
   // call on a Calendar event; Email reads a member's own mail for appointments and sends the invitation.
   providePort('calls.scheduler', callsSchedulerPort(), CALLS_MODULE_ID)
   providePort('email.personal-mail', personalMailPort(), EMAIL_MODULE_ID)
+  // The central Contribute board gives Make a wish (an official module) what every install shared:
+  // the "All installs" tab and contribute.list's allInstalls. Switched off (everywhere but the
+  // central board's install): the port is unavailable, and Make a wish shows no such tab.
+  providePort('contribute-hub.board', contributeHubBoardPort(), CONTRIBUTE_HUB_MODULE_ID)
 
   return {
     registry,

@@ -474,12 +474,13 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/company ?/recropLogo': tool('settings.logo_recrop'),
   '/(nucleus)/settings/company ?/removeLogo': tool('settings.logo_remove'),
   '/(nucleus)/settings/company ?/saveName': tool('settings.update'),
-  '/(nucleus)/settings/company ?/setSharing': human(CONSENT_HUB),
   '/(nucleus)/settings/company/signals ?/withdraw': tool('traces.withdraw'),
   // Product signals' embeds (the traces module, plan/phase-module-releases.md §11): the owner's switch in
   // Settings → Company and the one-time notice in the dashboard's Needs you (plan/traces-phone-home.md §4).
   '/(nucleus)/_embed/traces/signals-settings ?/setSignals': tool('traces.settings_set'),
   '/(nucleus)/_embed/traces/signals-notice ?/signalsNoticeSeen': tool('traces.notice_seen'),
+  // Make a wish's sharing card in Settings → Company (the contribute.share-settings embed).
+  '/(nucleus)/_embed/contribute/share-settings ?/setSharing': human(CONSENT_HUB),
   '/(nucleus)/settings/company ?/uploadLogo': tool('settings.logo_set'),
   '/(nucleus)/settings/domains ?/addHost': tool('domains.set_target'),
   '/(nucleus)/settings/domains ?/recheck': tool('domains.recheck'),

@@ -14,7 +14,7 @@
   import { AssistantController } from '$lib/components/assistant/assistant-controller.svelte'
   import AssistantPanel from '$lib/components/assistant/assistant-panel.svelte'
   import { provideAssistant } from '$lib/components/assistant/context'
-  import ContributeButton from '$lib/components/contribute/contribute-button.svelte'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
@@ -547,8 +547,9 @@
       {/if}
       <!-- What needs me: questions asked of me, tasks, co-worker results (the bell). -->
       <NotificationBell />
-      <!-- Top right: anyone proposes an improvement to the app (the Make a wish board). -->
-      <ContributeButton />
+      <!-- Top right: anyone proposes an improvement to the app (the Make a wish board; the
+           Make a wish module's embed contribute.wish-button, nothing while it is not loaded). -->
+      <ModuleEmbed embed={shell.wish} />
     </header>
 
     <div

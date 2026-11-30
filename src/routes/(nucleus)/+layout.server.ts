@@ -1,12 +1,13 @@
 import type { LayoutServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
+import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
+import { loadEmbed } from '$lib/module-host/embed'
 import { pluginOffMessage } from '$lib/plugins/routes'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { buildShellNav, type ShellData } from '$lib/shell/nav'
-import type { UnreadSeed } from '$lib/messages/unread-count.svelte'
 import { ASSISTANT_MODULE_ID } from '../../../modules/assistant/manifest'
 
 /**
@@ -40,9 +41,8 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
   return { cursor, byConversation: Object.fromEntries(conversations.map((c) => [c.id, c.unread])) }
 }
 
-export const load: LayoutServerLoad = async ({
-  locals,
-}): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed }> => {
+export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed }> => {
+  const { locals } = event
   if (!locals.user) return { shell: null }
   // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
   // clear page instead of the plugin's own, which would fail or work regardless.
@@ -64,6 +64,8 @@ export const load: LayoutServerLoad = async ({
       nav: buildShellNav(kernel.modules.list(), activations, capabilities),
       assistant: activations.get(ASSISTANT_MODULE_ID) === true,
       dictation: await speechToTextReadiness(locals.user.id),
+      // The top bar's "Make a wish" button (the Make a wish module's embed; null: not loaded, no button).
+      wish: await loadEmbed(event, 'contribute.wish-button'),
     },
   }
 }
