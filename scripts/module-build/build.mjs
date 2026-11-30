@@ -21,6 +21,7 @@ import { Scanner } from '@tailwindcss/oxide'
 import { build as viteBuild } from 'vite'
 import {
   MODULE_HTTP_METHODS,
+  OFFICIAL_MODULE_CLIENT_DIR,
   OFFICIAL_MODULE_FORMAT,
   officialModuleAssetUrl,
   officialModuleJson,
@@ -433,7 +434,9 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
       for (const [name, entryFile] of Object.entries(clientEntries)) {
         await viteBuild({
           ...baseConfig([clientImports(seen), libResolver(), svelte(svelteOptions())]),
-          base: officialModuleAssetUrl(release.id, release.version, ''),
+          // The files land in client/, which is where /_modules serves them: asset URLs (a worker, a
+          // font) are base + their path inside outDir.
+          base: officialModuleAssetUrl(release.id, release.version, `${OFFICIAL_MODULE_CLIENT_DIR}/`),
           build: {
             outDir: path.join(out, 'client'),
             emptyOutDir: first,
