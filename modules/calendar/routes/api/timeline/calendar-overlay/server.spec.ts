@@ -5,7 +5,7 @@ const { listExternalBusyBlocksMock } = vi.hoisted(() => ({
   listExternalBusyBlocksMock: vi.fn(),
 }))
 
-vi.mock('$lib/server/calendar/external-calendar', () => ({
+vi.mock('../../../../external-calendar', () => ({
   listExternalBusyBlocks: listExternalBusyBlocksMock,
 }))
 

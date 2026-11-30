@@ -1,23 +1,23 @@
-import type { Actions, PageServerLoad } from './$types'
-import { CalendarError } from '../../../../../modules/calendar/errors'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
+import { CalendarError } from '../../../errors'
 import {
   addCall,
   createEventWithCall,
   removeCall,
-} from '../../../../../modules/calendar/event-calls'
-import { eventFormInput, todayIn } from '../../../../../modules/calendar/form'
+} from '../../../event-calls'
+import { eventFormInput, todayIn } from '../../../form'
 import {
   calendarAction,
   calendarLoad,
   liveCalendarDeps,
   personActor,
-} from '../../../../../modules/calendar/http'
+} from '../../../http'
 import {
   acceptProposal,
   dismissProposal,
   openProposals,
-} from '../../../../../modules/calendar/proposals'
-import { reminderMinutes, setReminderMinutes } from '../../../../../modules/calendar/reminders'
+} from '../../../proposals'
+import { reminderMinutes, setReminderMinutes } from '../../../reminders'
 import {
   createEvent,
   defaultVisibility,
@@ -28,14 +28,14 @@ import {
   setShowWeekNumbers,
   showWeekNumbers,
   updateEvent,
-} from '../../../../../modules/calendar/service'
-import { parseDay } from '../../../../../modules/calendar/time'
+} from '../../../service'
+import { parseDay } from '../../../time'
 import {
   parseView,
   viewDays,
   viewHeading,
   viewRange,
-} from '../../../../../modules/calendar/ui/layout'
+} from '../../../ui/layout'
 
 /**
  * /m/calendar (plan/calendar.md K2): the person's own calendar by day, week
@@ -49,18 +49,18 @@ import {
  */
 
 async function liveProposalDeps() {
-  const { proposalDeps } = await import('$lib/server/calendar/mail-proposals')
+  const { proposalDeps } = await import('../../../mail-live')
   return proposalDeps()
 }
 
 const zoneList = (): string[] =>
   [...Intl.supportedValuesOf('timeZone'), 'UTC'].filter((z, i, all) => all.indexOf(z) === i)
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load = (async ({ locals, url }) => {
   const actor = personActor(locals.user)
   return calendarLoad('Opening the calendar', async () => {
     const d = await liveCalendarDeps()
-    const { timeZoneFor } = await import('../../../../../modules/calendar/live')
+    const { timeZoneFor } = await import('../../../live')
     const timeZone = await timeZoneFor(actor.userId)
     let view
     try {
@@ -116,7 +116,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       editProposal: editProposalOf(proposals, url.searchParams.get('proposal')),
     }
   })
-}
+}) satisfies PageServerLoad
 
 /** ?proposal=<id> (Edit from the mail): one of the person's open proposals, else 404. */
 function editProposalOf(proposals: Array<{ id: string }>, id: string | null): string | null {
@@ -134,7 +134,7 @@ const text = (form: FormData, key: string): string => {
   return typeof v === 'string' ? v : ''
 }
 
-export const actions: Actions = {
+export const actions = {
   /** The dialog's Save: a new event, a whole event or series, or one instance of a series. */
   save: async ({ locals, request }) => {
     const actor = personActor(locals.user)
@@ -242,4 +242,4 @@ export const actions: Actions = {
       return { action: 'weekNumbers' as const, ok: true }
     })
   },
-}
+} satisfies Actions

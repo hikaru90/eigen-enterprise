@@ -190,9 +190,10 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       await processOnboardingGroundingPushJob(job.userId)
       return
     case CALENDAR_MAIL_PROPOSAL_JOB: {
-      // Skips itself while Calendar is switched off (owner, 2026-11-12).
-      const { processCalendarMailProposalJob } = await import('$lib/server/calendar/mail-proposals')
-      await processCalendarMailProposalJob(job)
+      // Calendar is loaded from its bundle; its start() provides this handler, which skips itself
+      // while Calendar is switched off (owner, 2026-11-12).
+      const { runModuleJob } = await import('./module-jobs')
+      await runModuleJob(job)
       return
     }
     case COMPANY_EXPORT_JOB: {

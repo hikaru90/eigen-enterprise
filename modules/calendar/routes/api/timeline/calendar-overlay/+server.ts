@@ -1,6 +1,6 @@
-import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
-import { listExternalBusyBlocks } from '$lib/server/calendar/external-calendar'
+import type { RequestHandler } from '$lib/module-kit/types'
+import { listExternalBusyBlocks } from '../../../../external-calendar'
 
 export const GET: RequestHandler = async (event) => {
   const user = event.locals.user

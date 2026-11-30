@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { queueAppointmentScan } from '$lib/server/calendar/mail-proposals'
+import { queueAppointmentScan } from '$lib/server/calendar/mail-scan-hook'
 import { handleInboundSns } from '../../../../../modules/email/inbox/inbound'
 import { inboundDeps } from '../../../../../modules/email/inbox/live'
 import { cachedCertFetcher, SnsSignatureError, verifySnsMessage } from '../../../../../modules/email/platform/sns-signature'

@@ -3,14 +3,8 @@ import type { MoveTarget } from '../../../../../../modules/email/inbox/types'
 import type { Actions, PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
+import { loadEmbed } from '$lib/module-host/embed'
 import { errorReport } from '$lib/server/errors/report'
-import { CalendarError } from '../../../../../../modules/calendar/errors'
-import { calendarAction } from '../../../../../../modules/calendar/http'
-import {
-  acceptProposal,
-  dismissProposal,
-  proposalForMail,
-} from '../../../../../../modules/calendar/proposals'
 import { InboxError } from '../../../../../../modules/email/inbox/errors'
 import { inboxDeps, sendDeps } from '../../../../../../modules/email/inbox/live'
 import { composeDraft, sendMail } from '../../../../../../modules/email/inbox/send'
@@ -52,13 +46,12 @@ import { INBOX_DEPENDENCY } from './dependency'
  * the opened mail); ?/send sends it from a mailbox you read.
  * Calendar K7: an appointment found in an opened mail of your own personal
  * mailbox shows on it (Accept / Edit in Calendar / Dismiss) — only while the
- * Calendar plugin is on, and only to you.
+ * Calendar plugin is on, and only to you: Calendar's `calendar.mail-proposal` embed
+ * (plan/phase-module-releases.md §11), which owns its Accept / Dismiss actions.
  */
 
-async function proposalSide() {
-  return import('$lib/server/calendar/mail-proposals')
-}
-export const load: PageServerLoad = async ({ locals, url, depends }) => {
+export const load: PageServerLoad = async (event) => {
+  const { locals, url, depends } = event
   depends(INBOX_DEPENDENCY)
   const me = await requireMember(locals)
   const query = parseInboxQuery(url.searchParams)
@@ -130,16 +123,9 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
     }
   }
 
-  let proposal: Awaited<ReturnType<typeof proposalForMail>> = null
-  if (thread && box.kind === 'personal') {
-    const side = await proposalSide()
-    if (await side.calendarOn())
-      proposal = await proposalForMail(
-        await side.proposalDeps(),
-        { kind: 'user', userId: me.userId },
-        thread.message.id,
-      )
-  }
+  // The embed (calendar.mail-proposal) finds the proposal for the mail in ?m= itself.
+  const proposal =
+    thread && box.kind === 'personal' ? await loadEmbed(event, 'calendar.mail-proposal') : null
 
   return {
     start: null,
@@ -195,37 +181,6 @@ async function receivingOffFor(
   const d = (await emailPlatform().listDomains()).find((x) => x.name === domainName)
   return d && !d.receiving ? { domainId: d.id, domain: d.name } : null
 }
-
-/** Accept / Dismiss on the mail: the calendar's rules, refused while Calendar is switched off. */
-const proposalAction = (name: 'acceptProposal' | 'dismissProposal') =>
-  (async ({ locals, request }) => {
-    const me = await requireMember(locals)
-    const form = await request.formData()
-    return calendarAction(
-      name,
-      name === 'acceptProposal'
-        ? 'Accepting an appointment found in a mail, from the inbox'
-        : 'Dismissing an appointment found in a mail, from the inbox',
-      async () => {
-        const side = await proposalSide()
-        if (!(await side.calendarOn()))
-          throw new CalendarError(
-            'forbidden',
-            'Calendar is switched off, so appointments from mail can’t be accepted or dismissed.',
-          )
-        const actor = { kind: 'user' as const, userId: me.userId }
-        const d = await side.proposalDeps()
-        if (name === 'acceptProposal')
-          return {
-            action: name,
-            ok: true,
-            invited: (await acceptProposal(d, actor, field(form, 'proposalId'))).invited,
-          }
-        await dismissProposal(d, actor, field(form, 'proposalId'))
-        return { action: name, ok: true }
-      },
-    )
-  }) satisfies Actions[string]
 
 const messageAction = (
   name: string,
@@ -334,8 +289,6 @@ export const actions: Actions = {
       on: field(form, 'on') === '1',
     })
   }),
-  acceptProposal: proposalAction('acceptProposal'),
-  dismissProposal: proposalAction('dismissProposal'),
   read: messageAction('read', async (userId, messageId) =>
     setRead(await inboxDeps(), userId, { messageId, read: true }),
   ),

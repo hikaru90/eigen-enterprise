@@ -316,7 +316,7 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts and GitHub repos are official modules (plan/phase-module-releases.md step 3, §10): their manifests say `system`.
+    // Contacts, GitHub repos and Calendar are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'website',
       'email',
@@ -328,7 +328,6 @@ describe('merged module manifests', () => {
       'contribute',
       'traces',
       'calls',
-      'calendar',
       'assistant',
       'domains',
       'coworkers',

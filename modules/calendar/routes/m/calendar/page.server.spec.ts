@@ -1,30 +1,30 @@
-import type { ProposalDeps, ProposalMailRef } from '../../../../../modules/calendar/proposals'
-import type { CalendarDeps } from '../../../../../modules/calendar/service'
+import type { ProposalDeps, ProposalMailRef } from '../../../proposals'
+import type { CalendarDeps } from '../../../service'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const live = vi.hoisted(() => ({
   deps: null as CalendarDeps | null,
   proposals: null as ProposalDeps | null,
 }))
-vi.mock('../../../../../modules/calendar/live', () => ({
+vi.mock('../../../live', () => ({
   calendarDeps: async () => live.deps,
   timeZoneFor: async () => 'Europe/Berlin',
 }))
-vi.mock('$lib/server/calendar/mail-proposals', () => ({
+vi.mock('../../../mail-live', () => ({
   proposalDeps: async () => live.proposals,
 }))
 
 import {
   memoryProposalStore,
   type ProposalRow,
-} from '../../../../../modules/calendar/proposal-store'
+} from '../../../proposal-store'
 import {
   createEvent,
   defaultVisibility,
   getEvent,
   listCalendar,
-} from '../../../../../modules/calendar/service'
-import { fixture, timed, user } from '../../../../../modules/calendar/test-fixtures'
+} from '../../../service'
+import { fixture, timed, user } from '../../../test-fixtures'
 import { actions, load } from './+page.server'
 
 const MAIL = '10000000-0000-4000-8000-000000000001'

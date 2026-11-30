@@ -1,4 +1,4 @@
-import type { ReminderPush } from '../../../../modules/calendar/reminders'
+import type { ReminderPush } from './reminders'
 
 /**
  * Calendar reminders on the phone (plan/calendar.md K3): the live push for
@@ -25,7 +25,7 @@ async function readerOf(memberId: string): Promise<{ locale: 'en' | 'de'; timeZo
 }
 
 export const liveReminderPush: ReminderPush = async (memberId, reminder) => {
-  const { reminderNotification } = await import('../../../../modules/calendar/reminders')
+  const { reminderNotification } = await import('./reminders')
   const { pushToPerson } = await import('$lib/server/push/person')
   const payload = reminderNotification(reminder, await readerOf(memberId))
   const out = await pushToPerson(memberId, payload)
@@ -36,8 +36,8 @@ export const liveReminderPush: ReminderPush = async (memberId, reminder) => {
 
 /** One pass: send every calendar reminder that is due now. */
 export async function sendCalendarReminders(now: Date = new Date()) {
-  const { calendarDeps } = await import('../../../../modules/calendar/live')
-  const { sendDueReminders } = await import('../../../../modules/calendar/reminders')
+  const { calendarDeps } = await import('./live')
+  const { sendDueReminders } = await import('./reminders')
   return sendDueReminders(await calendarDeps(), liveReminderPush, now, {
     onError: (err, r) =>
       console.error('[calendar] reminder push failed (retried next tick)', {

@@ -1,0 +1,53 @@
+import type { PersonalMail } from '$lib/ports/email'
+
+/**
+ * The `email.personal-mail` port Email gives Calendar (plan/calendar.md §7, K4, K7;
+ * plan/phase-module-releases.md §11): a member's own mail for the appointment reading, and
+ * sending an accepted appointment's invitation from their mailbox. Email is a static core module,
+ * so modules/index.ts provides this with providePort. The mail side's refusals (its plain errors)
+ * come back as `{ sent: false, reason }`; anything else stays a real failure.
+ */
+export function personalMailPort(): PersonalMail {
+  return {
+    async personalMail(userId, messageId) {
+      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
+      const { readableMailbox } = await import('../../../../modules/email/inbox/service')
+      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const deps = await inboxDeps()
+      const message = await deps.store.getMessage(messageId)
+      if (!message) return null
+      const box = await deps.store.getMailbox(message.mailboxId)
+      // The holder's own personal mailbox only (a shared one is never read for appointments).
+      if (!box || box.kind !== 'personal' || box.ownerUserId !== userId) return null
+      let view: Awaited<ReturnType<typeof readableMailbox>>
+      try {
+        view = await readableMailbox(deps, userId, box.id)
+      } catch (err) {
+        // Not (or no longer) theirs to read — e.g. the member left the company.
+        if (err instanceof InboxError && err.code === 'not_found') return null
+        throw err
+      }
+      return { mailbox: { id: view.id, address: view.address, aliases: view.aliases }, message }
+    },
+    async sendInvitation(userId, mail) {
+      const { sendDeps } = await import('../../../../modules/email/inbox/live')
+      const { sendInvitation } = await import('../../../../modules/email/inbox/send')
+      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const { MailNotConfiguredError, MailSetupError } = await import(
+        '$lib/server/mail/company-mail'
+      )
+      try {
+        await sendInvitation(await sendDeps(), userId, mail)
+        return { sent: true }
+      } catch (err) {
+        if (
+          err instanceof InboxError ||
+          err instanceof MailSetupError ||
+          err instanceof MailNotConfiguredError
+        )
+          return { sent: false, reason: err.message }
+        throw err
+      }
+    },
+  }
+}
