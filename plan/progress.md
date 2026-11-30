@@ -2,6 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-11-30 — Module releases step 1 + step 2 shipped on main (owner: "plan, build, use subagents on low. im going away, you are on your own")
+
+- **Step 1 (`a967d007`, pushed, gate green):** a release bump (only the root `version` in `package.json`/`package-lock.json`) no longer re-runs the whole gate. `isVersionBump` in `scripts/test-cache/core.mjs`; Vitest gets the filtered change list via `scripts/test-cache/vcs-provider.mjs` (its default `forceRerunTriggers` would select every spec on a `package.json` change). Checked in a throwaway worktree: a bump plus a one-line Contacts edit selected 6 of 1,337 unit specs.
+- **Step 2 (contract `2845e2ce`; streams A `700306c1`, B `c052de18`, C `7020a3dc`; integration `4915d9ee`; e2e `b1e12f7d`):** the loader and the page host.
+  - **Contract:** `contracts/official-module.ts`, with the bundle format, `HOST_SURFACE_GLOBAL` and the island API. The mount table is `src/lib/module-host/mount-table.ts`.
+  - **A, build:** `npm run module:build -- <dir>|--all` → `modules-dist/<id>/<version>/` (`module.json`, `server.mjs`, `client/`, `migrations/`). Host-surface imports become reads of the global, and pages are islands with their own Svelte. `scripts/module-build/surface.mjs` generates `contracts/host-surface.lock.json` and `src/lib/module-host/surface.generated.ts`; the gate checks them (`surface:check` step).
+  - **B, loader:** migration 0206 (`kernel_official_modules`, `drizzle.__ee_module_migrations`). Load, swap and rollback happen while the app runs, and a failed swap restores the old version. The tools are `kernel.module_release_status`, `kernel.module_release_install` and `kernel.module_release_rollback` (install and rollback `approvalAlways`). Registry and ModuleRegistry can remove only what the loader registered.
+  - **C, page host:** page/endpoint forwarders over the mount table (actions via a Proxy), `/_modules/<id>/<version>/client/…` assets, and `island-host.svelte`.
+  - **Integration:** module URLs wait for boot to finish loading the official modules (and fail loud if boot failed), plus types for `scripts/check-migrations.mjs`.
+- **Proof (`src/routes/e2e/official-modules.e2e.ts`, green twice):** the hello fixture renders on the server, hydrates (a counter), its `use:enhance` action and `fail()` work, plus params, the endpoint and the tool. Install 0.2.0 through the real tool and approval: the page shows v2 with no restart. Rollback brings 0.1.0 back.
+- **Fixed on the way:** the generic `/m/[moduleId]` overview caught module-owned URLs; it now hands them to the module host (the overview markup is in `module-overview.svelte`, unchanged). The build CLI dropped its first argument. The release status read install times as text.
+- **Open:** module bundles aren't in the core release yet, and there are no per-module tags, CI or downloads yet (next: step 3, release pipeline + Contacts). Boot loads official modules in the background, and requests wait for it.
+
 ## 2026-11-30 — Plan: each module ships on its own (owner: "change it so that we can have different modules which all have their own releases"; `plan/phase-module-releases.md`, DRAFT v3)
 
 - **Measured:** v0.5.49 spent 13m 37s in the gates (e2e 8m 37s, components 2m 48s) and 3m 54s in the GitHub build, plus the box upgrade, which isn't timed yet. The `[release]` commit only bumps the version in `package.json` and `package-lock.json`, but the test cache treats the lockfile as global, so every release re-runs the full gate.
