@@ -13,6 +13,7 @@
   import DotMatrix from '$lib/components/dot-matrix.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleCard from '$lib/components/module-card.svelte'
+  import ModuleEmbed from '$lib/components/module-embed.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
@@ -103,6 +104,8 @@
   const decisionQuestions = $derived(dashboard.decisionQuestions)
   // The company's own modules: a failed one, a deploy waiting for an admin, the owner's sharing OK (U2).
   const moduleNotices = $derived(dashboard.moduleNotices)
+  // The traces module's embed carries the notice; it counts in Needs you only while there is one to show.
+  const signalsNoticeShown = $derived(dashboard.signalsNotice?.props.data.notice != null)
   const taskCount = $derived(
     tasks.assignedToMe.length +
       tasks.updates.length +
@@ -110,7 +113,7 @@
       coworkerNotices.length +
       decisionQuestions.length +
       moduleNotices.length +
-      (dashboard.signalsNotice ? 1 : 0) +
+      (signalsNoticeShown ? 1 : 0) +
       dashboard.questionsForMe.length,
   )
   const warnings = $derived((dashboard.backup ? 1 : 0) + (dashboard.update ? 1 : 0))
@@ -684,22 +687,9 @@
                   {/if}
                 </li>
               {/each}
-              {#if dashboard.signalsNotice}
-                <!-- The owner's one-time notice: this box shares product signals (traces.notice_get); Got it = traces.notice_seen. -->
-                <li class={taskRow} data-testid="dashboard-signals-notice">
-                  <span class="flex min-w-0 items-center gap-3">
-                    <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
-                      ><span class="size-2 rounded-full bg-white"></span></span
-                    >
-                    <span class="min-w-0">{dashboard.signalsNotice.sentence}</span>
-                  </span>
-                  <span class="flex shrink-0 items-center gap-1.5">
-                    <a href={resolve('/settings/company')} class={softPill} data-testid="dashboard-signals-open">Settings</a>
-                    <form method="POST" action="{resolve('/')}?/signalsNoticeSeen" use:enhance>
-                      <button type="submit" class={inkPill} data-testid="dashboard-signals-seen">Got it</button>
-                    </form>
-                  </span>
-                </li>
+              {#if signalsNoticeShown}
+                <!-- The owner's one-time notice (the traces module's embed traces.signals-notice): traces.notice_get; Got it = traces.notice_seen. -->
+                <li><ModuleEmbed embed={dashboard.signalsNotice} /></li>
               {/if}
             </ul>
           {/if}

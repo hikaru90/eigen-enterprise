@@ -1,8 +1,8 @@
-import type { Actions, PageServerLoad } from './$types'
+import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { fail } from '@sveltejs/kit'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { errorReport } from '$lib/server/errors/report'
-import { sentGet, sentList, TracesError, withdraw } from '../../../../../../modules/traces/service'
+import { sentGet, sentList, TracesError, withdraw } from '../../../../service'
 
 /**
  * Settings → Company → What was sent (plan/traces-phone-home.md §4): every batch of product
@@ -11,9 +11,9 @@ import { sentGet, sentList, TracesError, withdraw } from '../../../../../../modu
  */
 
 const REASON = 'Only the owner or an admin can see what this box sent the makers.'
-const tracesDeps = async () => (await import('$lib/server/traces/live')).liveTracesDeps()
+const tracesDeps = async () => (await import('../../../../live')).tracesDeps()
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load = (async ({ locals, url }) => {
   const { role } = await requireCapability(locals, 'company.manage', REASON)
   const deps = await tracesDeps()
   const id = url.searchParams.get('batch')
@@ -26,9 +26,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     }
   }
   return { ...(await sentList(deps, 100)), open, canWithdraw: role === 'owner' }
-}
+}) satisfies PageServerLoad
 
-export const actions: Actions = {
+export const actions = {
   withdraw: async ({ locals, request }) => {
     const { user, role } = await requireCapability(locals, 'company.manage', REASON)
     const raw = (await request.formData()).get('batch')
@@ -48,4 +48,4 @@ export const actions: Actions = {
       })
     }
   },
-}
+} satisfies Actions

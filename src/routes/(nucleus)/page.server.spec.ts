@@ -49,6 +49,9 @@ const loadDashboardMock = vi.hoisted(() =>
   vi.fn(async () => ({ overview: { modules: [], actions: [], approvals: [] }, backup: null, update: null })),
 )
 vi.mock('$lib/server/overview/dashboard', () => ({ loadDashboard: loadDashboardMock }))
+// The product signals notice is the traces module's embed (its own spec: modules/traces/embeds/signals-notice).
+const loadEmbedMock = vi.hoisted(() => vi.fn(async (_event: unknown, name: string) => ({ embed: name })))
+vi.mock('$lib/module-host/embed', () => ({ loadEmbed: loadEmbedMock }))
 const hiddenTilesMock = vi.hoisted(() => vi.fn(async () => ['apps']))
 vi.mock('$lib/server/dashboard/hidden-tiles', () => ({ getHiddenTiles: hiddenTilesMock }))
 
@@ -325,11 +328,19 @@ describe('nucleus page server load', () => {
     expect(done).toMatchObject({
       showWelcome: false,
       needsOnboarding: false,
-      dashboard: { overview: { modules: [], actions: [], approvals: [] }, backup: null, update: null },
+      dashboard: {
+        overview: { modules: [], actions: [], approvals: [] },
+        backup: null,
+        update: null,
+        signalsNotice: { embed: 'traces.signals-notice' },
+      },
       // The tiles this person closed (Contribute 06894ad7), from their preference.
       hiddenTiles: ['apps'],
     })
     expect(hiddenTilesMock).toHaveBeenCalledWith('u1')
+    expect(loadEmbedMock).toHaveBeenCalledWith(expect.objectContaining({ url: new URL('https://os.test/') }), 'traces.signals-notice')
+    // Got it is the embed's own action now (/_embed/traces/signals-notice ?/signalsNoticeSeen).
+    expect('signalsNoticeSeen' in actions).toBe(false)
   })
 
   it('greets by the first name of the account, else of the onboarding name', async () => {

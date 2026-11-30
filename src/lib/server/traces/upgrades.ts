@@ -1,5 +1,4 @@
-import type { TraceSourceRow } from '../../../../modules/traces/payload'
-import type { TraceCursor } from '../../../../modules/traces/store'
+import type { TraceCursor, TraceSourceRow } from '$lib/traces/payload'
 import type { UpgradeTraceOutcome } from '$lib/server/ee/client'
 
 /**

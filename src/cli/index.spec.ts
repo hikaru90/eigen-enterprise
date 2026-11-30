@@ -209,7 +209,11 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
     expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
     expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
-    const official = ['contacts', 'demo', 'module-hub']
+    // Product signals too: registered from source, its tools reachable (internal: no module card).
+    const traces = data.modules.find((m: { id: string }) => m.id === 'traces')
+    expect(traces).toMatchObject({ name: 'Product signals', internal: true })
+    expect(traces.tools).toEqual(expect.arrayContaining(['traces.sent_list', 'traces.settings_set', 'traces.notice_seen']))
+    const official = ['contacts', 'demo', 'module-hub', 'traces']
     expect(data.modules.filter((m: { id: string }) => !official.includes(m.id))).toEqual([
       { ...listed('memory', 'Memory', ['memory.echo'], false), core: false },
       { ...listed('email', 'Email', ['email.send_mail'], true), core: false },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toHubSpansV1 } from '../../../../modules/traces/payload'
+import { toHubSpansV1 } from '$lib/traces/payload'
 import { upgradeRowsFrom } from './upgrades'
 
 const R = 'eigenenterprise-0.5.48-aaaaaaaaaaaa'

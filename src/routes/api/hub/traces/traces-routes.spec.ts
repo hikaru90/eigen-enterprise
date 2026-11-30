@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TraceHubRuntime } from '$lib/server/traces/hub-route'
 import { HubError } from '../../../../../modules/contribute/hub/errors'
-import { toHubSpansV1 } from '../../../../../modules/traces/payload'
+import { toHubSpansV1 } from '$lib/traces/payload'
 import { _deps, DELETE, POST } from './+server'
 import { _deps as one, DELETE as deleteOne } from './[batchId]/+server'
 

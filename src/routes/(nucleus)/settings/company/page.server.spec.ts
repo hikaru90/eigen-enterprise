@@ -3,14 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryCompanyProfileStore } from '$lib/server/company/store'
 import { sha256Hex, type BlobStore } from '../../../../../modules/drive/storage'
 
-const { roleMock, storage } = vi.hoisted(() => ({
+const { roleMock, storage, embedMock } = vi.hoisted(() => ({
   roleMock: vi.fn(async (_id: string): Promise<string | null> => 'admin'),
-  storage: { store: null as unknown, blobs: null as unknown, share: null as unknown, traces: null as unknown },
+  storage: { store: null as unknown, blobs: null as unknown, share: null as unknown },
+  embedMock: vi.fn(async (_event: unknown, name: string) => ({ embed: name })),
 }))
 vi.mock('../../../../../modules/contribute/share/live', () => ({
   shareDeps: async () => storage.share,
 }))
-vi.mock('$lib/server/traces/live', () => ({ liveTracesDeps: async () => storage.traces }))
+// Product signals' card is the traces module's embed (its own spec: modules/traces/embeds/signals-settings).
+vi.mock('$lib/module-host/embed', () => ({ loadEmbed: embedMock }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
 vi.mock('$lib/server/company/live', () => ({ companyStorage: () => storage }))
 vi.mock('$lib/server/company/store', async (importOriginal) => ({
@@ -32,7 +34,6 @@ import type { ShareDeps } from '../../../../../modules/contribute/share/service'
 import { HUB_NOT_CONFIGURED } from '../../../../../modules/contribute/share/hub'
 import { memoryInstallKeyStore } from '../../../../../modules/contribute/share/identity'
 import { fixture } from '../../../../../modules/contribute/test-fixtures'
-import { memoryTraceStore } from '../../../../../modules/traces/memory-store'
 import { actions, load } from './+page.server'
 
 function shareFixture() {
@@ -117,11 +118,6 @@ describe('Settings → Company (owner and admins)', () => {
     storage.store = memoryCompanyProfileStore()
     storage.blobs = memoryBlobs()
     storage.share = shareFixture().deps
-    storage.traces = {
-      store: memoryTraceStore(),
-      hub: { config: () => ({ ok: false, message: HUB_NOT_CONFIGURED }), ready: async () => ({ ok: true }), send: async () => ({ status: 200, text: '' }), unauthorized: async () => {} },
-      now: () => new Date('2026-11-21T00:00:00Z'),
-    }
   })
 
   it.each(['member', null])(
@@ -150,7 +146,7 @@ describe('Settings → Company (owner and admins)', () => {
     expect(await load(ev() as never)).toEqual({
       company: { name: 'Founding Name', logo: null },
       share: null,
-      signals: { status: expect.objectContaining({ enabled: true }), canSwitch: false },
+      signals: { embed: 'traces.signals-settings' },
     })
   })
 
@@ -326,14 +322,10 @@ describe('Settings → Company (owner and admins)', () => {
     })
   })
 
-  it('product signals: owner and admins see them; only the owner switches (traces.settings_set)', async () => {
-    const signals = async () => ((await load(ev() as never)) as { signals: { status: { enabled: boolean }; canSwitch: boolean } }).signals
-    expect(await signals()).toMatchObject({ status: { enabled: true }, canSwitch: false })
-    expect(await actions.setSignals!(ev(sharingForm('off')))).toMatchObject({ status: 403, data: { action: 'setSignals' } })
-    roleMock.mockResolvedValue('owner')
-    expect(await signals()).toMatchObject({ canSwitch: true })
-    expect(await actions.setSignals!(ev(sharingForm('off')))).toEqual({ action: 'setSignals', ok: true })
-    expect((await signals()).status.enabled).toBe(false)
-    expect(await actions.setSignals!(ev(sharingForm('maybe')))).toMatchObject({ status: 400 })
+  it('product signals: places the traces module’s card (traces.signals-settings) with this page’s event', async () => {
+    const event = ev()
+    expect(((await load(event as never)) as { signals: unknown }).signals).toEqual({ embed: 'traces.signals-settings' })
+    expect(embedMock).toHaveBeenCalledWith(event, 'traces.signals-settings')
+    expect('setSignals' in actions).toBe(false)
   })
 })

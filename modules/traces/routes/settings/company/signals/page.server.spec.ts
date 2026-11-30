@@ -5,9 +5,9 @@ const { roleMock, deps } = vi.hoisted(() => ({
   deps: { current: null as unknown },
 }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
-vi.mock('$lib/server/traces/live', () => ({ liveTracesDeps: async () => deps.current }))
+vi.mock('../../../../live', () => ({ tracesDeps: async () => deps.current }))
 
-import { memoryTraceStore } from '../../../../../../modules/traces/memory-store'
+import { memoryTraceStore } from '../../../../memory-store'
 import { actions, load } from './+page.server'
 
 const BATCH = '00000000-0000-4000-8000-000000000001'

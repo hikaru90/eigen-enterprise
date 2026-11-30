@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- opening a batch is resolve() + a query string */
-  import type { PageProps } from './$types'
+  import type { load, actions } from './+page.server'
+  import type { PageProps } from '$lib/module-kit/types'
   import { docTitle } from '$lib/shell/title'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -8,7 +9,7 @@
   import { Button } from '$lib/components/ui/button'
 
   /** What was sent (plan/traces-phone-home.md §4): every batch, its exact JSON, and the owner's withdraw. */
-  let { data, form }: PageProps = $props()
+  let { data, form }: PageProps<typeof load, typeof actions> = $props()
   const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   const when = (iso: string | null) => (iso ? dateFmt.format(new Date(iso)) : '—')
   const STATE_WORDS = { pending: 'Waiting', sent: 'Sent', failed: 'Refused by the hub', withdrawn: 'Deleted from the hub' } as const
@@ -32,7 +33,7 @@
       <Button type="submit" size="sm" variant="outline" data-testid="signals-withdraw-all">Delete everything sent from the hub</Button>
     </form>
   {/if}
-  {#if form?.error}
+  {#if form && 'error' in form}
     <ErrorNotice class="text-xs" error={form.error} agent={form.agent ?? null} attempted="Deleting product signals from the makers’ hub" />
   {/if}
 

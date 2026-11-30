@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const { active, stats } = vi.hoisted(() => ({ active: { on: false }, stats: vi.fn(async () => [{ key: 'memory.list_tasks', spans: 3, errors: 1, errorRate: 0.3333, installs: 2, p50Ms: 10, p95Ms: 40, tokensIn: 0, tokensOut: 0, costUsd: 0 }]) }))
 vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: async () => 'owner' }))
-vi.mock('../../../../../modules/traces/hub/live', () => ({
+vi.mock('../../../../../modules/trace-hub/live', () => ({
   traceHubActive: async () => active.on,
   traceHubReadDeps: async () => ({ store: { stats }, now: () => Date.parse('2026-11-21T00:00:00Z') }),
 }))

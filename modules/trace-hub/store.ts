@@ -1,4 +1,4 @@
-import type { HubSpanV1 } from '../payload'
+import type { HubSpanV1 } from '$lib/traces/payload'
 
 /** The makers' hub store (migration 0202, plan/traces-phone-home.md T3). */
 

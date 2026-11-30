@@ -1,4 +1,4 @@
-import type { HubSpanV1 } from '../payload'
+import type { HubSpanV1 } from '$lib/traces/payload'
 import type { HubTraceStore, StatsGroup, StatsRow, StoredSpan } from './store'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'

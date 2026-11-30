@@ -2,6 +2,7 @@
   "format": "eigen.host-surface/1",
   "specifiers": {
     "$app/paths": ["asset", "assets", "base", "match", "resolve", "resolveRoute"],
+    "$lib/app-version": ["APP_VERSION"],
     "$lib/calls/devices": [
       "DEVICES_KEY",
       "DEVICE_KINDS",
@@ -1502,6 +1503,7 @@
       "routeOwner"
     ],
     "$lib/server/auth": ["auth", "normalizeAuthOrigin"],
+    "$lib/server/auth/require-capability": ["requireCapability", "userCapabilities"],
     "$lib/server/auth/user-role": [
       "MEMBER_ROLES",
       "getUserKind",
@@ -1573,6 +1575,17 @@
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/team.schema": ["accessGrant", "memberGroup", "memberGroupMember"],
+    "$lib/server/db/traces.schema": [
+      "hubTraceBatches",
+      "hubTraceDaily",
+      "hubTraceSpans",
+      "traceBatch",
+      "traceExportCursor",
+      "traceShareSettings",
+      "traceValueVerdict"
+    ],
+    "$lib/server/decisions/decide": ["decide", "decideMany", "inputDigest", "liveDecideDeps"],
+    "$lib/server/decisions/kind": ["decisionKindCatalog", "defineDecisionKind", "isDecisionKind"],
     "$lib/server/demo/guest-access": [
       "DEFAULT_DEMO_AI_CALLS_PER_IP",
       "DEFAULT_DEMO_GUEST_EMAIL",
@@ -1618,6 +1631,7 @@
       "listProductionUserIds"
     ],
     "$lib/server/job-queue/module-jobs": ["provideModuleJobHandler", "runModuleJob"],
+    "$lib/server/job-queue/module-ticks": ["moduleTick", "provideModuleTick"],
     "$lib/server/llm/company-provider": ["companyOwnerId", "onCompanyProvider"],
     "$lib/server/llm/errors": [
       "LLM_CUT_SHORT_MESSAGE",
@@ -1697,11 +1711,38 @@
     ],
     "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
     "$lib/server/ontology/llm-json": ["extractChatContent", "userMessage"],
+    "$lib/server/org/person-run": ["NotAMemberError", "isWaitingForApproval", "personRun"],
+    "$lib/server/traces/contribute-hub": ["contributeTraceHub", "isTracesHubInstall"],
+    "$lib/server/traces/upgrades": ["upgradeRowsFrom", "upgradeTraceRows"],
     "$lib/shell/href": ["appHref"],
     "$lib/shell/module-icon": ["iconFor"],
     "$lib/shell/module-tone": ["isDark", "markOf", "toneOf"],
     "$lib/shell/title": ["PRODUCT_NAME", "docTitle"],
     "$lib/table/sort": ["ariaSort", "nextSort", "sortRows"],
+    "$lib/traces/enums": [
+      "AUDIT_CLASSES",
+      "CORE_TOOL_NAMES",
+      "ERROR_CODES",
+      "JOB_TYPES",
+      "KERNEL_ERROR_CODES",
+      "LOG_CONTEXTS",
+      "OPEN_FIELDS",
+      "OPEN_VALUE_SHAPES",
+      "PROVIDER_KINDS",
+      "RUN_KINDS",
+      "SPAN_KINDS",
+      "SPAN_OUTCOMES",
+      "UPGRADE_STEPS",
+      "VERSION_SHAPE",
+      "VIAS"
+    ],
+    "$lib/traces/payload": [
+      "HUB_SPAN_KEYS",
+      "MAX_SPANS_PER_BATCH",
+      "hubSpanV1",
+      "hubTraceBatchV1",
+      "toHubSpansV1"
+    ],
     "$lib/utils": ["cn"],
     "$lib/utils.js": ["cn"],
     "$lib/voice/dictation-insert": ["dictateInto", "inputTakesDictation", "spliceTranscript"],
