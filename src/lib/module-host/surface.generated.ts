@@ -122,13 +122,14 @@ import * as s117 from '$lib/shell/href'
 import * as s118 from '$lib/shell/module-copy'
 import * as s119 from '$lib/shell/module-tone'
 import * as s120 from '$lib/shell/title'
-import * as s121 from '$lib/table/sort'
-import * as s122 from '$lib/traces/enums'
-import * as s123 from '$lib/traces/payload'
-import * as s124 from '$lib/utils'
-import * as s125 from '$lib/utils.js'
-import * as s126 from '$lib/voice/dictation-insert'
-import * as s127 from '$lib/voice/transcribe-voice-clip'
+import * as s121 from '$lib/svelte/change-feed'
+import * as s122 from '$lib/table/sort'
+import * as s123 from '$lib/traces/enums'
+import * as s124 from '$lib/traces/payload'
+import * as s125 from '$lib/utils'
+import * as s126 from '$lib/utils.js'
+import * as s127 from '$lib/voice/dictation-insert'
+import * as s128 from '$lib/voice/transcribe-voice-clip'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -252,14 +253,15 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/shell/module-copy': s118,
   '$lib/shell/module-tone': s119,
   '$lib/shell/title': s120,
-  '$lib/table/sort': s121,
-  '$lib/traces/enums': s122,
-  '$lib/traces/payload': s123,
-  '$lib/utils': s124,
-  '$lib/utils.js': s125,
-  '$lib/voice/dictation-insert': s126,
-  '$lib/voice/transcribe-voice-clip': s127,
+  '$lib/svelte/change-feed': s121,
+  '$lib/table/sort': s122,
+  '$lib/traces/enums': s123,
+  '$lib/traces/payload': s124,
+  '$lib/utils': s125,
+  '$lib/utils.js': s126,
+  '$lib/voice/dictation-insert': s127,
+  '$lib/voice/transcribe-voice-clip': s128,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '8399cb0771a07a660f3a185c3eb964b73f7ad90db1694c1ddd4f2b67d361b82d'
+  'd795726e2f1a6d3020882caa6b8a7b9a7e051a9012cfcd9ff263b555eb505ef4'

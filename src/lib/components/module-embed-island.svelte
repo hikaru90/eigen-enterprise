@@ -2,11 +2,13 @@
   import type { ActionResult } from '@sveltejs/kit'
   import { onMount, untrack } from 'svelte'
   import { applyAction, deserialize } from '$app/forms'
-  import { afterNavigate, goto, invalidateAll } from '$app/navigation'
+  import { afterNavigate, beforeNavigate, goto, invalidateAll, onNavigate } from '$app/navigation'
   import { page } from '$app/state'
+  import { clientService } from '$lib/module-host/client-services'
   import type { EmbedPayload } from '$lib/module-host/embed'
   import { createIslandHostApi, embedActionUrl } from '$lib/module-host/island-host-api'
   import { createIslandMount, syncAllIslands } from '$lib/module-host/island-mount'
+  import { islandNavigation } from '$lib/module-host/island-navigation'
   import { publicEnv } from '$lib/module-host/island-public-env'
   import { embedActionPath } from '../../../contracts/official-module'
 
@@ -47,6 +49,8 @@
         window.location.href,
         embedActionPath(embed.id, embed.embed.split('.')[1]),
       ),
+    navigation: islandNavigation.api,
+    service: clientService,
   })
   const mount = createIslandMount({
     target: () => target,
@@ -59,8 +63,12 @@
     return () => mount.destroy()
   })
 
-  afterNavigate(() => {
+  // §13: the core router's lifecycle reaches the islands through the page's one hub.
+  beforeNavigate((nav) => islandNavigation.before(nav))
+  onNavigate((nav) => islandNavigation.on(nav))
+  afterNavigate((nav) => {
     void mount.sync()
+    void islandNavigation.after(nav, () => syncAllIslands())
   })
 </script>
 

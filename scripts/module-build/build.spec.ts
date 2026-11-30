@@ -11,6 +11,7 @@ import {
   type IslandProps,
   type OfficialModuleDefinition,
 } from '../../contracts/official-module'
+import { ChangeFeed } from '../../src/lib/svelte/change-feed'
 
 const REPO = path.resolve(import.meta.dirname, '../..')
 const FIXTURE = path.join(REPO, 'contracts/fixtures/official-modules/hello')
@@ -44,6 +45,8 @@ beforeAll(async () => {
     '$lib/server/db/context': { getDb: () => ({ execute: async () => [{ one: 1 }] }) },
     '$app/forms': { enhance: () => ({ destroy() {} }) },
     '$lib/utils.js': { cn: (...c: unknown[]) => c.filter(Boolean).join(' ') },
+    '$app/paths': { resolve: (id: string) => id },
+    '$lib/svelte/change-feed': { ChangeFeed },
   }
   mod = (await import(/* @vite-ignore */ pathToFileURL(path.join(OUT, 'server.mjs')).href)).default
 }, 60_000)
@@ -80,6 +83,9 @@ describe('module build: the hello fixture', () => {
       '/api/m/hello/ping',
       '/m/hello',
       '/m/hello/[name]',
+      '/m/hello/call',
+      '/m/hello/guard',
+      '/m/hello/presence',
     ])
     expect((mod.manifest as { id: string }).id).toBe('hello')
     const hello = mod.routes.find((r) => r.pattern === '/m/hello')!
@@ -162,8 +168,28 @@ describe('module build: the hello fixture', () => {
       const entry = readFileSync(path.join(OUT, 'client', client), 'utf8')
       // Neither a static nor a dynamic import of another file: its own runtime and shims.
       expect(entry).not.toMatch(/\bimport\s*(\(|[\w{*][^;]*?\bfrom\b|["'])/)
-      expect(entry).toContain('no island props (used before hydrate)')
+      // Its own copy of the island shim (every entry's hydrate reaches the host through it).
+      expect(entry).toContain('is missing (no core page host)')
     }
+  })
+
+  it('§13: a page load returns shell flags; the guard page renders with the inert server navigation', async () => {
+    const call = mod.routes.find((r) => r.pattern === '/m/hello/call')!
+    expect(await call.page!.load!({ params: {} })).toEqual({
+      shell: { callTab: true },
+      room: 'hello room',
+    })
+    const guard = mod.routes.find((r) => r.pattern === '/m/hello/guard')!
+    expect(guard.page!.render(props({})).html).toContain('blocked 0')
+  })
+
+  it('§13: bridged specifiers: the island entry reads the core service, the server render an empty keeper', () => {
+    const presence = mod.routes.find((r) => r.pattern === '/m/hello/presence')!
+    const client = readFileSync(path.join(OUT, 'client', presence.page!.client), 'utf8')
+    expect(client).toContain('presence.focus')
+    // The core keeper's context getter never reaches the island (it would throw outside the core tree).
+    expect(client).not.toContain('getPresenceFocus() works only under the nucleus layout')
+    expect(presence.page!.render(props({})).html).toContain('focus: none')
   })
 
   it('§11: lists the port and the embed in module.json; the embed loads, acts and renders', async () => {

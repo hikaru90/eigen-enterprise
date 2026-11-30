@@ -1,6 +1,7 @@
+import type { WhereItemKind, WhereReport, WhereView } from './where'
 import { getContext, setContext } from 'svelte'
 import type { PresenceStatus, PresenceView } from '$lib/messages/presence'
-import type { WhereItemKind, WhereReport, WhereView } from './where'
+import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /**
  * Where everyone is working (plan/phase-multiplayer-presence.md): ONE
@@ -67,6 +68,9 @@ const reason = (err: unknown) => (err instanceof Error ? err.message : String(er
 const byName = (a: PresencePerson, b: PresencePerson) => a.name.localeCompare(b.name)
 
 export class CompanyPresence {
+  /** Every change of what the getters read, for listeners outside Svelte (§13 client services). */
+  readonly changes = new ChangeFeed()
+
   #entries = $state<Record<string, CompanyPresenceEntry>>({})
   #directory = $state<Record<string, DirectoryPerson> | null>(null)
   #status = $state<'connecting' | 'live' | 'reconnecting'>('connecting')
@@ -192,12 +196,14 @@ export class CompanyPresence {
     for (const p of frame.people) next[p.userId] = p
     this.#entries = next
     this.#streamError = null
+    this.changes.notify()
     this.#askForStrangers(frame.people)
   }
 
   async #loadDirectory(): Promise<void> {
     if (this.#loading) return
     this.#loading = true
+    this.changes.notify()
     try {
       const res = await this.env.fetch(PEOPLE_ROUTE)
       const body = (await res.json().catch(() => null)) as { people?: DirectoryPerson[]; error?: string } | null
@@ -207,11 +213,14 @@ export class CompanyPresence {
       if (this.#stopped) return
       this.#directory = Object.fromEntries(body.people.map((p) => [p.id, p]))
       this.#directoryError = null
+      this.changes.notify()
     } catch (err) {
       this.#directoryError = `The people list could not be loaded: ${reason(err)}`
+      this.changes.notify()
       console.error('[presence] people directory:', this.#directoryError)
     } finally {
       this.#loading = false
+      this.changes.notify()
     }
   }
 
@@ -234,14 +243,17 @@ export class CompanyPresence {
       this.#failures = 0
       this.#status = 'live'
       this.#streamError = null
+      this.changes.notify()
     })
     source.addEventListener('error', () => {
       if (this.#source !== source) return
       this.#status = 'reconnecting'
+      this.changes.notify()
       if (source.readyState !== CLOSED) return
       // The browser gave up (e.g. a non-200 answer): the places shown would go stale — say so, try again slower each time.
       this.#entries = {}
       this.#streamError = 'Where everyone is working is not live right now (reconnecting).'
+      this.changes.notify()
       console.error('[presence] presence feed closed; reconnecting')
       const wait = RETRY_MS[Math.min(this.#failures++, RETRY_MS.length - 1)]
       clearTimeout(this.#retry)
@@ -255,6 +267,7 @@ export class CompanyPresence {
       if (this.#source !== source || this.#stopped) return
       const { error } = JSON.parse((e as MessageEvent).data as string) as { error?: string }
       this.#streamError = error ?? 'the presence feed failed'
+      this.changes.notify()
       console.error('[presence] presence feed:', this.#streamError)
     })
   }

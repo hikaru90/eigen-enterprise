@@ -177,6 +177,42 @@ test.describe('Official modules: hello bundle in the running app', () => {
         expect(await ping.json()).toEqual({ pong: true })
       })
 
+      await test.step('§13 navigation lifecycle: the guard page blocks leaving while its box is ticked', async () => {
+        await gotoHydrated(page, '/m/hello/guard')
+        await expect(page.getByTestId('hello-guard-arrived')).not.toHaveText('arrived by …')
+        await page.getByRole('checkbox', { name: 'Unsaved changes' }).check()
+        await page.getByRole('link', { name: 'Back to hello' }).click()
+        await expect(page.getByTestId('hello-guard-blocked')).toHaveText('blocked 1')
+        expect(new URL(page.url()).pathname).toBe('/m/hello/guard')
+        await page.getByRole('checkbox', { name: 'Unsaved changes' }).uncheck()
+        await page.getByRole('link', { name: 'Back to hello' }).click()
+        await page.waitForURL('**/m/hello')
+        await expect(page.getByRole('button', { name: /^Clicked \d+$/ })).toBeVisible()
+      })
+
+      await test.step('§13 shell flags: a module page whose load sets shell.callTab shows without the shell', async () => {
+        await gotoHydrated(page, '/m/hello')
+        await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+        await gotoHydrated(page, '/m/hello/call')
+        await expect(page.getByTestId('hello-call-tab')).toHaveText(
+          'In hello room, without the shell',
+        )
+        await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0)
+      })
+
+      await test.step("§13 client services: an island follows the core's presence focus", async () => {
+        await gotoHydrated(page, '/m/hello/presence')
+        const focus = page.getByTestId('hello-focus')
+        await expect(focus).toHaveText('focus: none')
+        // The island sets the CORE keeper; its own view changes only through the core's service.
+        await expect(async () => {
+          await page.getByRole('button', { name: 'Open hello-file' }).click()
+          await expect(focus).toHaveText('focus: drive_file hello-file', { timeout: 500 })
+        }).toPass({ timeout: 15_000 })
+        await page.getByRole('button', { name: 'Close it' }).click()
+        await expect(focus).toHaveText('focus: none')
+      })
+
       await test.step('the tool hello.greet through the registry (via its hello.greeter port), once hello is switched on', async () => {
         await toolApprovedIfAsked(page, 'kernel.module_activate', { module_id: 'hello' })
         expect(await tool(page, 'hello.greet', { name: 'Linus' })).toEqual({
@@ -199,7 +235,9 @@ test.describe('Official modules: hello bundle in the running app', () => {
           await expect(cardCounter).not.toHaveText('Card clicked 0', { timeout: 500 })
         }).toPass({ timeout: 15_000 })
         expect(
-          (await islandScripts(page)).some((p) => p.startsWith('/_modules/hello/0.1.0/client/embed-card')),
+          (await islandScripts(page)).some((p) =>
+            p.startsWith('/_modules/hello/0.1.0/client/embed-card'),
+          ),
         ).toBe(true)
 
         const hostLoads = async () =>
@@ -208,7 +246,9 @@ test.describe('Official modules: hello bundle in the running app', () => {
           Number((await page.getByTestId('hello-card-greeted').textContent())?.replace(/\D+/g, ''))
         const loadsBefore = await hostLoads()
         const greetedBefore = await greeted()
-        await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true))
+        await page.evaluate(
+          () => ((window as unknown as { __noReload: boolean }).__noReload = true),
+        )
         const posted = page.waitForRequest(
           (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/_embed/hello/card',
         )
@@ -216,7 +256,9 @@ test.describe('Official modules: hello bundle in the running app', () => {
         await page.getByRole('button', { name: 'Greet from card' }).click()
         await posted
         await expect(page.getByTestId('hello-card').getByText('Hello, Ada!')).toBeVisible()
-        await expect(page.getByTestId('hello-card-greeted')).toHaveText(`Greeted ${greetedBefore + 1}`)
+        await expect(page.getByTestId('hello-card-greeted')).toHaveText(
+          `Greeted ${greetedBefore + 1}`,
+        )
         expect(await hostLoads()).toBeGreaterThan(loadsBefore)
         await page.getByRole('textbox', { name: 'Card name' }).fill('')
         await page.getByRole('button', { name: 'Greet from card' }).click()
@@ -263,7 +305,9 @@ test.describe('Official modules: hello bundle in the running app', () => {
         )
         await gotoHydrated(page, '/e2e-harness/embed')
         await expect(page.getByRole('heading', { name: 'Hello card v2' })).toBeVisible()
-        expect(await tool(page, 'hello.greet', { name: 'Ada' })).toEqual({ greeting: 'Hello, Ada!' })
+        expect(await tool(page, 'hello.greet', { name: 'Ada' })).toEqual({
+          greeting: 'Hello, Ada!',
+        })
       })
 
       await test.step('rollback (approved): 0.1.0 is back', async () => {

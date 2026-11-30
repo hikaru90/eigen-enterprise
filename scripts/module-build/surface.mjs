@@ -8,6 +8,7 @@ import path from 'node:path'
 import { format, resolveConfig } from 'prettier'
 import {
   HOST_SURFACE_FORMAT,
+  ISLAND_CLIENT_SERVICES,
   LOCK_PATH,
   REPO,
   SURFACE_TS_PATH,
@@ -25,7 +26,14 @@ export async function generateSurface() {
   // Prettier-formatted, so `npm run format` never changes the bytes the sha covers.
   const pretty = async (text, file) =>
     format(text, { ...(await resolveConfig(file)), filepath: file })
-  const lock = await pretty(JSON.stringify({ format: HOST_SURFACE_FORMAT, specifiers }), LOCK_PATH)
+  const lock = await pretty(
+    JSON.stringify({
+      format: HOST_SURFACE_FORMAT,
+      clientBridges: ISLAND_CLIENT_SERVICES,
+      specifiers,
+    }),
+    LOCK_PATH,
+  )
   const sha = createHash('sha256').update(lock).digest('hex')
   // Packages before $-aliases (the import order eslint's perfectionist wants).
   const keys = Object.keys(specifiers).sort(

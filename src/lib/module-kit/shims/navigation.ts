@@ -1,7 +1,13 @@
+import type { IslandBeforeNavigate, IslandNavigation } from '../../../../contracts/official-module'
 /**
  * `$app/navigation` inside a module island: navigation and refresh go through the core router.
- * Supported: goto, invalidate, invalidateAll. Any other name fails the module build (not exported).
+ * Supported: goto, invalidate, invalidateAll, and (§13) the lifecycle beforeNavigate,
+ * afterNavigate, onNavigate, with SvelteKit's call shape: called while a component initialises,
+ * registered with the core router through the island host, dropped when the component is
+ * destroyed. Any other name fails the module build (not exported).
  */
+import type { AfterNavigate, BeforeNavigate, OnNavigate } from '@sveltejs/kit'
+import { onDestroy } from 'svelte'
 import { islandHost } from './island.svelte'
 
 export const goto: (
@@ -22,3 +28,20 @@ export const invalidateAll = (): Promise<void> => islandHost().invalidateAll()
  */
 export const invalidate = (_dep: string | URL | ((url: URL) => boolean)): Promise<void> =>
   islandHost().invalidateAll()
+
+/** The core's navigation as SvelteKit's type (the same fields; the core router made it). */
+const asKit = <T>(nav: IslandNavigation | IslandBeforeNavigate): T => nav as unknown as T
+
+export function beforeNavigate(callback: (navigation: BeforeNavigate) => void): void {
+  onDestroy(islandHost().beforeNavigate((nav) => callback(asKit<BeforeNavigate>(nav))))
+}
+
+export function afterNavigate(callback: (navigation: AfterNavigate) => void): void {
+  onDestroy(islandHost().afterNavigate((nav) => callback(asKit<AfterNavigate>(nav))))
+}
+
+export function onNavigate(
+  callback: (navigation: OnNavigate) => void | (() => void) | Promise<void | (() => void)>,
+): void {
+  onDestroy(islandHost().onNavigate((nav) => callback(asKit<OnNavigate>(nav))))
+}
