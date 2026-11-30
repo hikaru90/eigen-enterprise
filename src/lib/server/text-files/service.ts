@@ -16,7 +16,7 @@ import {
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { MemoryReadOnlyError } from '$lib/server/memory/memory-read-only'
 import { buildLexicalTsQuery } from '$lib/server/retrieval/lexical'
-import type { DriveService } from '../../../../modules/drive/service'
+import type { DriveFilesPort, DriveGrantEntry } from '$lib/ports/drive'
 
 /**
  * Memory's documents are Drive files (wish f3fc516e, drizzle/0191): each one a
@@ -78,10 +78,10 @@ export type TextFileLinkedThought = {
   normalizedText: string
 }
 
-/** The live Drive (tests swap it with `vi.mock`). */
-async function drive(): Promise<DriveService> {
-  const { driveService } = await import('../../../../modules/drive')
-  return driveService()
+/** The live Drive, through port drive.files (tests swap it with `vi.mock('$lib/server/drive-files/port')`). */
+async function drive(): Promise<DriveFilesPort> {
+  const { driveFiles } = await import('$lib/server/drive-files/port')
+  return driveFiles()
 }
 
 const asUser = (userId: string) => ({ kind: 'user' as const, userId })
@@ -125,7 +125,7 @@ async function applyVisibility(
   fileId: string,
   visibility: MemoryVisibility,
 ): Promise<void> {
-  const entries: Parameters<DriveService['setGrants']>[3] = [
+  const entries: DriveGrantEntry[] = [
     { subject: { kind: 'user', userId: ownerId }, level: 'manage' },
   ]
   if (visibility === 'company') entries.push({ subject: { kind: 'company' }, level: 'view' })

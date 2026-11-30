@@ -2,7 +2,7 @@ import type { ExportFile } from './run'
 import type postgres from 'postgres'
 import { join } from 'node:path'
 import { env } from '$lib/server/env/private-env'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '../../../../../modules/drive/storage'
+import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { DM_FILE } from './rules'
 
 /**
@@ -15,7 +15,7 @@ import { DM_FILE } from './rules'
  * A DM's attachments are a DM's (rules.ts): they are not in it. A blob a table
  * points at but the disk doesn't have stops the export — never a silent gap.
  *
- * Blobs are sealed at rest (modules/drive/storage.ts); the export carries
+ * Blobs are sealed at rest (src/lib/server/drive-files/storage.ts); the export carries
  * their plaintext, unsealed as it streams: it is the owner's portable copy and
  * must open on a restore or elsewhere without this server's TENANT_MASTER_KEY.
  */

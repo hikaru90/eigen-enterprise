@@ -1,5 +1,5 @@
 import type { Actor, DriveService } from './service'
-import type { ViewScope } from './view-token'
+import type { ViewScope } from '$lib/server/drive-files/view-token'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { actsAsMember } from '$lib/kernel/principals'
@@ -10,7 +10,7 @@ import { roleCan } from '$lib/server/auth/capabilities'
 import type { MemberRole } from '$lib/server/auth/roles'
 import { EeClient } from '$lib/server/ee/client'
 import { requireHuman } from '$lib/server/ee/human'
-import type { SheetLive } from '$lib/server/sheet-live/service'
+import type { SheetLive } from './sheet-live/service'
 import { appStatus, PREVIEW_ID, runApp, stopApp, type AppPreviewDeps } from './app-preview'
 import { liveSuggestChat, SUGGEST_DEFAULT_DAYS, SUGGEST_MAX_DAYS, SUGGEST_MIN_DAYS, suggestArchive, type SuggestChat } from './archive-suggest'
 import { createArtifactTools } from './artifact-tools'
@@ -133,7 +133,7 @@ async function liveService(): Promise<DriveService> {
 }
 
 async function liveSheetLive(): Promise<SheetLive> {
-  const { sheetLive } = await import('$lib/server/sheet-live/live')
+  const { sheetLive } = await import('./sheet-live/live')
   return sheetLive()
 }
 

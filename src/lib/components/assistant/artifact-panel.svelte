@@ -27,7 +27,7 @@
       </div>
       {#if panel.view}
         <a
-          href={resolve('/(nucleus)/drive/file/[id]', { id: panel.view.fileId })}
+          href={resolve('/(nucleus)/drive/[...path]', { path: `file/${panel.view.fileId}` })}
           class="rounded-md px-2 py-1 text-[13px] text-foreground/70 hover:bg-primary/[0.06] hover:text-foreground"
           data-testid="artifact-open-drive">Open in Drive</a
         >
@@ -66,7 +66,7 @@
     </header>
     {#if panel.exported.status === 'done'}
       <p class="border-b border-border px-3 py-1.5 text-[13px]" data-testid="artifact-exported">
-        Saved <a class="underline" href={resolve('/(nucleus)/drive/file/[id]', { id: panel.exported.fileId })}>{panel.exported.name}</a> in Drive.
+        Saved <a class="underline" href={resolve('/(nucleus)/drive/[...path]', { path: `file/${panel.exported.fileId}` })}>{panel.exported.name}</a> in Drive.
       </p>
     {:else if panel.exported.status === 'failed'}
       <p class="border-b border-border px-3 py-1.5 text-[13px] text-destructive" role="alert">{panel.exported.message}</p>

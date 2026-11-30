@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import { CachedActivationStore } from '$lib/kernel/activation-cache'
 import {
   ModeAwareApprovalPolicy,
@@ -24,7 +23,6 @@ import { type VcsCommitter, vcsCommitterFromEnv } from '$lib/kernel/vcs'
 import { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
 import { portAccess, providePort } from '$lib/module-host/ports'
 import type { ChatGatewayOwnerMessenger } from '$lib/ports/chat-gateway'
-import type { DriveSideArea, DriveSideFileStore, DriveSideFilesPort, DriveSourceWriterPort } from '$lib/ports/drive'
 import type { EmailMailDomains } from '$lib/ports/email'
 import type { ReposConnectedPort } from '$lib/ports/repos'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
@@ -43,19 +41,6 @@ import { CONTRIBUTE_HUB_MODULE_ID, contributeHubManifest } from './contribute-hu
 import { createContributeHubTools } from './contribute-hub/tools'
 import { COWORKERS_GATED_TOOLS, COWORKERS_MODULE_ID, coworkersManifest } from './coworkers/manifest'
 import { createCoworkersTools } from './coworkers/tools'
-import { driveSourceWriter } from './drive'
-import {
-  DRIVE_MODULE_ID,
-  DRIVE_SHEET_COPY_TOOL_NAMES,
-  DRIVE_SHEET_LIVE_WRITE_TOOLS,
-  DRIVE_SHEET_WRITE_TOOLS,
-  ARTIFACT_WRITE_TOOLS,
-  DRIVE_WRITE_TOOLS,
-  driveManifest,
-} from './drive/manifest'
-import { resolveMaxUploadBytes } from './drive/service'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from './drive/storage'
-import { createDriveTools } from './drive/tools'
 import { EMAIL_INBOX_WRITE_TOOLS } from './email/inbox/tool-names'
 import { createInboxTools } from './email/inbox/tools'
 import { EMAIL_MODULE_ID, emailManifest } from './email/manifest'
@@ -107,7 +92,6 @@ export const moduleManifests = [
   orchestratorManifest,
   membersManifest,
   coworkersManifest,
-  driveManifest,
   // Make a wish (modules/contribute) is an official module (plan/phase-module-releases.md §10):
   // registered from its bundle; its approval gate is its manifest's approvalGated.
   // Product signals (plan/traces-phone-home.md) is an official module (modules/traces,
@@ -151,8 +135,8 @@ export const SYSTEM_MODULE_IDS = [
   // from its manifest (`system`), so the picker still never sits behind an activation step.
   // Messages (phase-workspace C1) is an official module since plan/phase-module-releases.md §10: the
   // loader seeds it from its manifest (`system`), so the team's chat is still on from the first boot.
-  // Drive (plan/phase-workspace.md D1): the company's files are core, like Memory.
-  DRIVE_MODULE_ID,
+  // Drive (plan/phase-workspace.md D1) is an official module since plan/phase-module-releases.md §10:
+  // the loader seeds it from its manifest (`system`), so the company's files stay core, like Memory.
   // Contribute: everyone proposes improvements from the top bar; the agent picks them up.
   // An official module since plan/phase-module-releases.md §10, loaded from its bundle; its id stays
   // here (no import) because it is internal, and the loader's `system` seeding refuses an internal
@@ -224,23 +208,8 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'members.set_my_picture',
   // Assistant: naming one's own conversation (internal).
   'assistant.conversation_rename',
-  // Drive: an agent's write replaces a company file's text (kept as a revision).
-  'drive.write_text',
-  // Drive: an agent's new document (internal documents go here, never the website).
-  'drive.create_document',
-  // Drive archive: hides items from everyone's normal view (reversible, nothing deleted).
-  'drive.archive',
-  'drive.unarchive',
-  // Drive file management (create, upload, rename, move, share, trash, delete forever, revisions).
-  ...DRIVE_WRITE_TOOLS,
-  // Drive spreadsheets: an agent's cell writes and sheet/row/column changes (a new revision).
-  ...DRIVE_SHEET_WRITE_TOOLS,
-  // Drive: an editable .xlsx copy of an .xls/.ods (a new file next to the original).
-  ...DRIVE_SHEET_COPY_TOOL_NAMES,
-  // Drive spreadsheets co-edited: a batch of changes into an open workbook's log.
-  ...DRIVE_SHEET_LIVE_WRITE_TOOLS,
-  // Drive artifacts: an agent's new or changed page/deck, and its PDF export (a new file).
-  ...ARTIFACT_WRITE_TOOLS,
+  // Drive (writes, documents, archive, files, sheets, artifacts) is an official module now, gated by
+  // its manifest's approvalGated (registerModuleTools).
   // Calls: ringing, booking meetings / inviting guests (external mail), removing a guest and
   // the Company Brain's switch and shares wait on the approval mode; an official module now, gated
   // by its manifest's approvalGated (registerModuleTools).
@@ -284,46 +253,6 @@ export type BootstrapKernelOptions = {
  * lazy db provider so nothing connects until an operation actually runs;
  * inject fakes for in-memory use.
  */
-/**
- * Drive's source writer as port `drive.source-writer` (plan/phase-module-releases.md §11), for the
- * GitHub repos module. Lazy: the live writer is built on first use, so building the kernel touches
- * no database; scratchDir fails loud without Drive storage (never a default).
- */
-function driveSourceWriterPort(): DriveSourceWriterPort {
-  return {
-    ensureRoot: async (...a) => (await driveSourceWriter()).ensureRoot(...a),
-    upsertFolder: async (...a) => (await driveSourceWriter()).upsertFolder(...a),
-    upsertText: async (...a) => (await driveSourceWriter()).upsertText(...a),
-    upsertBytes: async (...a) => (await driveSourceWriter()).upsertBytes(...a),
-    upsertMany: async (...a) => (await driveSourceWriter()).upsertMany(...a),
-    remove: async (...a) => (await driveSourceWriter()).remove(...a),
-    list: async (...a) => (await driveSourceWriter()).list(...a),
-    scratchDir: (name) => join(resolveDriveStorageDir(process.env), name),
-  }
-}
-
-/**
- * Drive's side files as port `drive.side-files` (§11), for Brand › Social's uploads
- * (<drive dir>/brand-social, like the company logo). Each area's store is built on first use and
- * kept, so the port touches no disk until a route reads or writes a file; no storage or key → loud.
- */
-export function driveSideFilesPort(
-  env: Record<string, string | undefined> = process.env,
-): DriveSideFilesPort {
-  const stores = new Map<DriveSideArea, DriveSideFileStore>()
-  return {
-    store: (area) => {
-      let store = stores.get(area)
-      if (!store) {
-        store = diskBlobStore(join(resolveDriveStorageDir(env), area), driveBlobKey(env))
-        stores.set(area, store)
-      }
-      return store
-    },
-    maxUploadBytes: () => resolveMaxUploadBytes(env),
-  }
-}
-
 /**
  * The email platform's mail domains and sending mode as port `email.mail-domains`
  * (plan/phase-module-releases.md §11), for the domains module. Lazy: building the kernel touches no database.
@@ -386,10 +315,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...(options.principalScope ? { principalScope: options.principalScope } : {}),
   })
 
-  // Drive (a static core module) provides its source writer to the repos module (§11).
-  providePort('drive.source-writer', driveSourceWriterPort(), DRIVE_MODULE_ID)
-  // ...and its side files to Brand › Social (uploaded post files under <drive dir>/brand-social).
-  providePort('drive.side-files', driveSideFilesPort(), DRIVE_MODULE_ID)
+  // Drive's ports (drive.files, drive.source-writer, drive.side-files) come from its official.ts (§11).
 
   // The orchestrator's "Connected GitHub repos" block, from the repos module's port, looked up on
   // every turn. Repos switched off (a plugin switched off is really off) or not installed: no block.
@@ -419,7 +345,6 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createMembersTools(),
     ...createCoworkersTools(),
     ...createAssistantTools(),
-    ...createDriveTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.

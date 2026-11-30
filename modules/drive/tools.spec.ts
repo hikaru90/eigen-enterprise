@@ -7,7 +7,7 @@ import { delegatedPrincipal } from '$lib/kernel/principals'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 import { createDriveTools } from './tools'
 

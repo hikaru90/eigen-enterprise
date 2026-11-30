@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sha256Hex, type BlobStore } from '../../../../modules/drive/storage'
+import { sha256Hex, type BlobStore } from '$lib/server/drive-files/storage'
 import { readCompanyLogo, readCompanyLogoOriginal, removeCompanyLogo, resolveCompanyIdentity, saveCompanyLogo, saveCompanyName, type CompanyDeps } from './service'
 import { memoryCompanyProfileStore } from './store'
 

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { pinChange, type ChangeBody } from '$lib/office/xlsx/collab/protocol'
 import type { SheetEditor } from '$lib/office/xlsx/editor'
 import type { SheetOp } from '$lib/office/xlsx/ops'
-import type { SheetLive } from '$lib/server/sheet-live/service'
+import type { SheetLive } from './sheet-live/service'
 import { officeKind } from './preview'
 import { DriveError } from './service'
 

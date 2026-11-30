@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit'
 import type { PageServerLoad } from '$lib/module-kit/types'
-import { resolveMaxUploadBytes } from '$lib/server/drive'
+import { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
 import { listConversations, REACTION_EMOJI } from '../../service'
 
 /**

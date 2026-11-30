@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { officialManifestsFromSource } from '$lib/module-host/source'
 
 vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
 
@@ -9,7 +8,7 @@ import { MODULE_MERGES } from '$lib/kernel/module-merge'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import type { ToolContext } from '$lib/kernel/types'
 import { getPort } from '$lib/module-host/ports'
-import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { officialManifestsFromSource, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { EeClient } from '$lib/server/ee/client'
 import {
   APPROVAL_REQUIRED_TOOLS,
@@ -323,12 +322,11 @@ describe('merged module manifests', () => {
   })
 
   it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts, GitHub repos, Calendar, Brand, Website and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
+    // Contacts, GitHub repos, Calendar, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
       'members',
       'memory',
-      'drive',
       'contribute',
       'traces',
       'calls',

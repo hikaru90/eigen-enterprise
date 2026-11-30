@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
 import { createDriveService, MESSAGES_SYSTEM_OWNER, type Actor } from './service'
-import { diskBlobStore } from './storage'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from './store'
 
 /** What the full-width Drive browser shows beyond a listing: owner names, sharing badges, Messages. */

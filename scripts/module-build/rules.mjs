@@ -41,6 +41,7 @@ const BRIDGE_FILES = {
   '$lib/messages/self-presence.svelte': 'self-presence.ts',
   '$lib/presence/company-presence.svelte': 'company-presence.ts',
   '$lib/presence/focus.svelte': 'focus.ts',
+  '$lib/app-update/state.svelte': 'app-update.ts',
 }
 for (const spec of Object.keys(ISLAND_CLIENT_SERVICES)) {
   if (!BRIDGE_FILES[spec])

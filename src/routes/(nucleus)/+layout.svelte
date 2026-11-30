@@ -11,6 +11,7 @@
   import { PresenceHeartbeat } from '$lib/messages/presence'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
   import { MessagesUnread } from '$lib/messages/unread-count.svelte'
+  import { appUpdate } from '$lib/app-update/state.svelte'
   import { registerCoreClientServices } from '$lib/module-host/core-client-services'
   import { CompanyPresence, setCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { PresenceFocus, setPresenceFocus } from '$lib/presence/focus.svelte'
@@ -82,7 +83,7 @@
   // client services (plan/phase-module-releases.md §13); registered in the browser only, before
   // any island hydrates (IslandHost hydrates after mount), removed on destroy.
   const dropClientServices = browser
-    ? registerCoreClientServices({ liveCalls, selfPresence, company, focus })
+    ? registerCoreClientServices({ liveCalls, selfPresence, company, focus, appUpdate })
     : () => {}
   // The shell's own feeds (unread counter, everyone's presence) open once the
   // shell shows — not in a full-screen call tab (lib/shell/shell-feeds.ts).

@@ -1,8 +1,8 @@
 import type { DriveAccessPort } from './access-port'
-import type { BlobStore } from './storage'
+import type { BlobStore } from '$lib/server/drive-files/storage'
 import type { DriveFile, DriveFolder, DriveSourceRow, DriveStore, FilePatch, FolderPatch } from './store'
 import { randomUUID } from 'node:crypto'
-import { sha256Hex } from './storage'
+import { sha256Hex } from '$lib/server/drive-files/storage'
 
 /**
  * Drive's system writer for read-only source folders (plan/github-drive.md

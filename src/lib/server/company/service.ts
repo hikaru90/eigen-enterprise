@@ -1,4 +1,4 @@
-import type { BlobStore } from '../../../../modules/drive/storage'
+import type { BlobStore } from '$lib/server/drive-files/storage'
 import type { CompanyLogo, CompanyLogoOriginal, CompanyProfileStore } from './store'
 import {
   companyLogoUrl,

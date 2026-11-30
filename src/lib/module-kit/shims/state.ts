@@ -1,7 +1,9 @@
 /**
  * `$app/state` inside a module island: `page` from the island's props (reactive: the props are
- * `$state`). Supported: page (url, params, data, form, status, error, route, state).
+ * `$state`). Supported: page (url, params, data, form, status, error, route, state), and `updated`
+ * (the core's value, through the `app.update` client service: §13).
  */
+import { coreAppUpdate } from './bridges/app-update'
 import { island, islandHost, islandProps, shallow } from './island.svelte'
 
 export const page = {
@@ -32,4 +34,12 @@ export const page = {
     void shallow.tick
     return islandHost().pageState()
   },
+}
+
+/** SvelteKit's `updated` as the core sees it: the core's keeper answers (`app.update`). */
+export const updated = {
+  get current(): boolean {
+    return coreAppUpdate().buildUpdated
+  },
+  check: (): Promise<boolean> => coreAppUpdate().check(),
 }
