@@ -57,6 +57,8 @@ export default defineConfig({
       '$app/navigation': path.resolve(root, 'src/lib/vitest-stubs/app-navigation.ts'),
       '$app/environment': path.resolve(root, 'src/lib/vitest-stubs/app-environment.ts'),
       '$app/state': path.resolve(root, 'src/lib/vitest-stubs/app-state.svelte.ts'),
+      // Pages that place module embeds read the public env through the island host API.
+      '$env/dynamic/public': path.resolve(root, 'src/lib/vitest-stubs/env-dynamic-public.ts'),
       // PWA plugin is not loaded in this lean browser config.
     },
   },

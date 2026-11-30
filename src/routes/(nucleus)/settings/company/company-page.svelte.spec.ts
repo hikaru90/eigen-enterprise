@@ -15,7 +15,11 @@ vi.mock('$app/forms', () => ({
   deserialize: deserializeMock,
 }))
 
-vi.mock('$app/navigation', () => ({ invalidateAll: invalidateAllMock }))
+// The rest of $app/navigation stays the stub's (the page also places the traces embed, whose host API uses goto/afterNavigate).
+vi.mock('$app/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$app/navigation')>()),
+  invalidateAll: invalidateAllMock,
+}))
 
 type Logo = { url: string; mime: string; original?: { url: string; crop: { left: number; top: number; size: number } } | null }
 const props = (company: { name: string | null; logo: Logo | null }, form: unknown = null) =>
