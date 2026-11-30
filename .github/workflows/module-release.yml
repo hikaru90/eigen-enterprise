@@ -1,0 +1,83 @@
+# Publishes one official module's release on a mod/<id>/v<version> tag (scripts/module-release.sh,
+# plan/phase-module-releases.md §4): a GitHub Release with <id>-<version>.tar.gz, SHA256SUMS over it and
+# SHA256SUMS.sig (Ed25519, secret EE_RELEASE_SIGNING_KEY, verified against the key ee/install.sh embeds).
+# A box installs it with kernel.module_release_install {id, version}, no core release needed.
+# Never the repo's "latest" release: install.sh and `ee upgrade` read releases/latest/download.
+name: module-release
+
+on:
+  push:
+    tags: ['mod/*/v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The notes are the commits touching modules/<id> since the previous mod/<id>/v* tag.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag names a module and its release.json version
+        id: tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          id=$(printf '%s' "$tag" | sed -n 's#^mod/\([a-z0-9][a-z0-9-]*\)/v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$#\1#p')
+          version=$(printf '%s' "$tag" | sed -n 's#^mod/[a-z0-9][a-z0-9-]*/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p')
+          [ -n "$id" ] && [ -n "$version" ] || { echo "tag $tag is not mod/<id>/v<MAJOR.MINOR.PATCH>" >&2; exit 1; }
+          [ -f "modules/$id/release.json" ] || { echo "modules/$id/release.json does not exist: $id is not an official module" >&2; exit 1; }
+          have=$(node -p "require('./modules/$id/release.json').version")
+          [ "$have" = "$version" ] || { echo "tag $tag does not match modules/$id/release.json version $have" >&2; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund --loglevel=error
+      - name: Build the module release
+        run: bash scripts/module-release.sh "${{ steps.tag.outputs.id }}"
+      - name: Sign the release (SHA256SUMS + Ed25519 SHA256SUMS.sig, verified by the box before it installs)
+        env:
+          EE_RELEASE_SIGNING_KEY: ${{ secrets.EE_RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$EE_RELEASE_SIGNING_KEY" ] || { echo "the EE_RELEASE_SIGNING_KEY secret is not set (scripts/release-key.sh prints how) — refusing to publish an unsigned module release" >&2; exit 1; }
+          key=$(mktemp) && trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$EE_RELEASE_SIGNING_KEY" > "$key"
+          out=dist/module-release
+          rm -f "$out/SHA256SUMS.sig"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in "$out/SHA256SUMS" | openssl base64 -A > "$out/SHA256SUMS.sig"
+          # Verify with the key the installer trusts (ee/install.sh), the same one the core embeds
+          # (ee/src/release-key.ts), not one derived from the secret (v0.5.48).
+          sed -n '/BEGIN RELEASE PUBLIC KEY/,/END RELEASE PUBLIC KEY/p' ee/install.sh | sed -n '/-----BEGIN PUBLIC KEY-----/,/-----END PUBLIC KEY-----/p' > release-public.pem
+          grep -q -- '-----BEGIN PUBLIC KEY-----' release-public.pem || { echo "ee/install.sh embeds no release public key" >&2; exit 1; }
+          openssl base64 -d -A < "$out/SHA256SUMS.sig" > sig.bin
+          openssl pkeyutl -verify -pubin -inkey release-public.pem -rawin -in "$out/SHA256SUMS" -sigfile sig.bin \
+            || { echo "the EE_RELEASE_SIGNING_KEY secret is not the release key embedded in ee/install.sh — refusing to publish a module release every box refuses" >&2; exit 1; }
+          (cd "$out" && sha256sum -c --quiet SHA256SUMS)
+          cat "$out/SHA256SUMS"
+          ls -la "$out"
+      - name: Publish the GitHub Release (never "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.tag.outputs.id }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match "mod/$ID/v[0-9]*" --exclude "$GITHUB_REF_NAME" HEAD 2>/dev/null || true)
+          {
+            printf '# %s %s\n\n' "$ID" "$VERSION"
+            if [ -n "$prev" ]; then
+              printf 'Changes to modules/%s since %s:\n\n' "$ID" "$prev"
+              git log --no-merges --format='- %s' "$prev..HEAD" -- "modules/$ID" | head -n 80
+            else
+              printf 'First release of modules/%s:\n\n' "$ID"
+              git log --no-merges --format='- %s' HEAD -- "modules/$ID" | head -n 80
+            fi
+            printf '\nInstall on a server: `ee tool run kernel.module_release_install --input '"'"'{"id":"%s","version":"%s"}'"'"'` (or ask the assistant).\n' "$ID" "$VERSION"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/module-release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$ID $VERSION (module)" \
+            --latest=false \
+            --notes-file notes.md

@@ -13,12 +13,6 @@ import ts from 'typescript'
  *   - `+page.server.ts`: each key of the exported `actions` object, followed
  *     through local consts, imports (relative and `$lib`) and re-exports.
  *
- * Official modules (plan/phase-module-releases.md): their own route files
- * (`modules/<id>/routes/**`, route id = the folder path) are scanned like the
- * core's; the core's forwarders to the module host (files that only re-export
- * `$lib/module-host/page` or `$lib/module-host/endpoint`, and any `actions`
- * that is the module host's dispatcher) carry no entry point of their own.
- *
  * The parse is structural (exports and object keys), never a guess at meaning.
  * Anything it cannot list statically (a spread, a call, a package import)
  * throws, so a new shape fails the gate instead of slipping past it.
@@ -45,9 +39,7 @@ function isExported(node: ts.Node): boolean {
 }
 
 function moduleSpecifierOf(node: ts.ExportDeclaration | ts.ImportDeclaration): null | string {
-  return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
-    ? node.moduleSpecifier.text
-    : null
+  return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : null
 }
 
 /**
@@ -106,8 +98,7 @@ function exportedNames(file: string, read: SourceReader, depth = 0): Set<string>
       const specifier = moduleSpecifierOf(statement)
       const clause = statement.exportClause
       if (clause === undefined) {
-        if (specifier === null)
-          throw new Error(`route-scan: cannot follow a bare star export in ${file}`)
+        if (specifier === null) throw new Error(`route-scan: cannot follow a bare star export in ${file}`)
         for (const name of exportedNames(resolveModule(file, specifier, read), read, depth + 1)) {
           names.add(name)
         }
@@ -184,9 +175,25 @@ function exportedBindingOf(file: string, name: string, read: SourceReader, depth
 }
 
 function propertyName(name: ts.PropertyName, file: string): string {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name))
-    return name.text
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
   throw new Error(`route-scan: cannot list a computed action name statically in ${file}`)
+}
+
+/** The file that declares export `name` of `file`, following `export … from` re-exports (named and star). */
+function declaringFile(file: string, name: string, read: SourceReader, depth: number): string {
+  if (depth > MAX_DEPTH) throw new Error(`route-scan: re-export chain too deep at ${file}`)
+  const source = parse(file, read)
+  for (const st of source.statements) {
+    if (!ts.isExportDeclaration(st) || !st.moduleSpecifier || !ts.isStringLiteral(st.moduleSpecifier)) continue
+    const target = resolveModule(file, st.moduleSpecifier.text, read)
+    if (!st.exportClause) {
+      if (exportedNames(target, read, depth + 1).has(name)) return declaringFile(target, name, read, depth + 1)
+    } else if (ts.isNamedExports(st.exportClause)) {
+      for (const el of st.exportClause.elements)
+        if (!el.isTypeOnly && el.name.text === name) return declaringFile(target, (el.propertyName ?? el.name).text, read, depth + 1)
+    }
+  }
+  return file
 }
 
 /** The keys of an actions object, following identifiers to the object literal they name. */
@@ -197,38 +204,15 @@ function actionKeys(binding: Binding, read: SourceReader, depth = 0): string[] {
     return actionKeys(bindingOf(binding.file, expr.text, read, depth + 1), read, depth + 1)
   }
   if (!ts.isObjectLiteralExpression(expr)) {
-    throw new Error(
-      `route-scan: cannot list actions statically in ${binding.file} (not an object literal)`,
-    )
+    throw new Error(`route-scan: cannot list actions statically in ${binding.file} (not an object literal)`)
   }
   return expr.properties.map((prop) => {
     if (ts.isPropertyAssignment(prop) || ts.isMethodDeclaration(prop)) {
       return propertyName(prop.name, binding.file)
     }
     if (ts.isShorthandPropertyAssignment(prop)) return prop.name.text
-    throw new Error(
-      `route-scan: cannot list actions statically in ${binding.file} (spread or accessor)`,
-    )
+    throw new Error(`route-scan: cannot list actions statically in ${binding.file} (spread or accessor)`)
   })
-}
-
-/** The module host's page and endpoint, which the core's forwarders re-export. */
-const MODULE_HOST_FORWARDS = new Set(['$lib/module-host/page', '$lib/module-host/endpoint'])
-
-/** Where the module host's action dispatcher lives (as the reader names it). */
-const MODULE_HOST_PAGE = 'lib/module-host/page.ts'
-
-/** A core forwarder to the module host: every statement re-exports from it, nothing else. */
-function isModuleHostForwarder(file: string, read: SourceReader): boolean {
-  const statements = parse(file, read).statements
-  return (
-    statements.length > 0 &&
-    statements.every((st) => {
-      if (!ts.isExportDeclaration(st)) return false
-      const specifier = moduleSpecifierOf(st)
-      return specifier !== null && MODULE_HOST_FORWARDS.has(specifier)
-    })
-  )
 }
 
 /**
@@ -236,36 +220,38 @@ function isModuleHostForwarder(file: string, read: SourceReader): boolean {
  * (`POST`, `DELETE`, …), `?/<action>` for `+page.server.ts`. Sorted.
  */
 export function entryPointsOf(file: string, read: SourceReader): string[] {
-  if (isModuleHostForwarder(file, read)) return []
   const names = exportedNames(file, read)
   const base = path.posix.basename(file)
   if (base.startsWith('+server.')) {
-    return MUTATING_METHODS.filter((m) => names.has(m)).sort()
+    // A forwarder to an official module's endpoints: its entry points are the module's own
+    // (scanned from modules/<id>/routes by scanRoutes), not the forwarder's.
+    const methods = MUTATING_METHODS.filter((m) => names.has(m))
+    if (methods.some((m) => declaringFile(file, m, read, 0) === MODULE_HOST_ENDPOINT)) return []
+    return methods.sort()
   }
   if (base.startsWith('+page.server.')) {
     if (!names.has('actions')) return []
-    const actions = exportedBindingOf(file, 'actions', read, 0)
-    // The module host's action dispatcher: the module's own routes carry the actions.
-    if (actions.file === MODULE_HOST_PAGE) return []
-    return actionKeys(actions, read)
+    const binding = exportedBindingOf(file, 'actions', read, 0)
+    // A forwarder to an official module's pages: the module's actions are scanned from its routes.
+    if (binding.file === MODULE_HOST_PAGE) return []
+    return actionKeys(binding, read)
       .map((a) => `?/${a}`)
       .sort()
   }
   throw new Error(`route-scan: not a route handler file: ${file}`)
 }
 
-/** The route id of a route file under `root` (`routes/api/x/+server.ts` → `/api/x`). */
-function routeIdOf(file: string, root = 'routes'): string {
+/** The route id of a route file (`routes/api/x/+server.ts` → `/api/x`). */
+function routeIdOf(file: string): string {
   const dir = path.posix.dirname(file)
-  return dir === root ? '/' : `/${dir.slice(root.length + 1)}`
+  return dir === 'routes' ? '/' : `/${dir.slice('routes/'.length)}`
 }
 
-const ROUTE_HANDLER_FILES = new Set([
-  '+page.server.js',
-  '+page.server.ts',
-  '+server.js',
-  '+server.ts',
-])
+/** The official-module page and endpoint hosts that core forwarders re-export (plan/phase-module-releases.md §9). */
+const MODULE_HOST_PAGE = 'lib/module-host/page.ts'
+const MODULE_HOST_ENDPOINT = 'lib/module-host/endpoint.ts'
+
+const ROUTE_HANDLER_FILES = new Set(['+page.server.js', '+page.server.ts', '+server.js', '+server.ts'])
 
 function walk(root: string, dir: string): string[] {
   const out: string[] = []
@@ -289,17 +275,18 @@ export function scanRoutes(srcRoot: string): string[] {
   for (const file of walk(srcRoot, 'routes')) {
     for (const entry of entryPointsOf(file, read)) keys.push(`${routeIdOf(file)} ${entry}`)
   }
-  // Official modules: modules/<id>/routes (a module has a release.json), next to src/.
+  // Official modules' own route trees (modules/<id>/routes/<url path>/…, plan/phase-module-releases.md §9),
+  // keyed as the core would key the same files: pages sit in the shell group, endpoints at their URL.
   const modulesDir = path.join(srcRoot, '..', 'modules')
-  for (const id of existsSync(modulesDir) ? readdirSync(modulesDir).sort() : []) {
-    const root = `../modules/${id}/routes`
-    if (
-      !existsSync(path.join(modulesDir, id, 'release.json')) ||
-      !existsSync(path.join(srcRoot, root))
-    )
-      continue
-    for (const file of walk(srcRoot, root)) {
-      for (const entry of entryPointsOf(file, read)) keys.push(`${routeIdOf(file, root)} ${entry}`)
+  for (const id of readdirSync(modulesDir, { withFileTypes: true })) {
+    if (!id.isDirectory()) continue
+    const routesRel = `../modules/${id.name}/routes`
+    // No routes/ folder: the module has no pages or endpoints of its own.
+    if (!existsSync(path.join(srcRoot, routesRel))) continue
+    for (const file of walk(srcRoot, routesRel)) {
+      const urlPath = path.posix.dirname(file).slice(routesRel.length) || '/'
+      const routeId = path.posix.basename(file).startsWith('+page.server.') ? `/(nucleus)${urlPath}` : urlPath
+      for (const entry of entryPointsOf(file, read)) keys.push(`${routeId} ${entry}`)
     }
   }
   return [...new Set(keys)].sort()

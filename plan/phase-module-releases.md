@@ -122,7 +122,7 @@ Each module ships on its own from the day it moves; it doesn't have to wait for 
 The gate fails when they are stale. A bundle built against another surface is refused by the loader, loudly.
 
 **The loader** (`src/lib/module-host/`, kernel side):
-- **Where bundles live:** the default versions are under `<app>/modules-dist/<id>/<version>/`, which the core release ships, with `modules-dist/DISTRIBUTION.json` naming them. Installed ones are under `$EE_OFFICIAL_MODULES_DIR/<id>/<version>/`.
+- **Where bundles live:** the default versions are under `<app>/modules-dist/<id>/<version>/`, which the core release ships, with `modules-dist/DISTRIBUTION.json` naming them. Installed ones are under `$EE_STATE_DIR/official-modules/<id>/<version>/`, downloaded from the box's release source and checked against the release key.
 - **Loading a version:**
   1. check `module.json` (format, coreApi, hostSurface);
   2. run its pending migrations with the app's owner connection, one transaction per file, with bookkeeping in `drizzle.__ee_module_migrations`;

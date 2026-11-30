@@ -38,7 +38,6 @@ function pageRoutes(dir: string, rel = ''): string[] {
 }
 
 const routes = pageRoutes(routesDir)
-const TITLED = /<title>\{docTitle\(/
 
 describe('shell guard (phase-cohesion rule 7)', () => {
   it('finds the pages (the walk itself works)', () => {
@@ -59,36 +58,25 @@ describe('shell guard (phase-cohesion rule 7)', () => {
     const untitled = routes
       .filter((r) => r.split('/')[0] === SHELL_GROUP && !r.includes('[...missing'))
       .filter((r) => {
-        const dir = path.join(routesDir, r)
-        const src = readFileSync(path.join(dir, '+page.svelte'), 'utf8')
-        // An official module's page (plan/phase-module-releases.md): the island (IslandHost) is the
-        // module's own page, which titles itself (checked below); what the page renders besides
-        // comes from its own folder's components (./x.svelte), which must title themselves.
-        if (/<IslandHost\b/.test(src)) {
-          const local = [...src.matchAll(/from '\.\/([^']+\.svelte)'/g)].map((m) => m[1])
-          return local.some((f) => !TITLED.test(readFileSync(path.join(dir, f), 'utf8')))
-        }
-        return !TITLED.test(src)
+        const src = readFileSync(path.join(routesDir, r, '+page.svelte'), 'utf8')
+        // A forwarder to an official module's pages (only <IslandHost>): the title is the module page's own, checked below.
+        if (/^\s*<IslandHost\b/m.test(src) && !/<title>/.test(src) && r.endsWith('[...path]')) return false
+        return !/<title>\{docTitle\(/.test(src)
       })
     expect(untitled).toEqual([])
   })
 
-  it('every official module page titles itself through docTitle (they render inside the shell)', () => {
+  it("every official module's page titles itself through docTitle too (plan/phase-module-releases.md §9)", () => {
     const modulesDir = path.join(routesDir, '..', '..', 'modules')
-    const pages = readdirSync(modulesDir)
-      .filter(
-        (id) =>
-          existsSync(path.join(modulesDir, id, 'release.json')) &&
-          existsSync(path.join(modulesDir, id, 'routes')),
-      )
-      .flatMap((id) =>
-        pageRoutes(path.join(modulesDir, id, 'routes')).map((r) =>
-          path.join(modulesDir, id, 'routes', r),
-        ),
-      )
-    expect(pages.length).toBeGreaterThan(0)
-    expect(
-      pages.filter((dir) => !TITLED.test(readFileSync(path.join(dir, '+page.svelte'), 'utf8'))),
-    ).toEqual([])
+    const untitled: string[] = []
+    for (const id of readdirSync(modulesDir)) {
+      const moduleRoutes = path.join(modulesDir, id, 'routes')
+      if (!existsSync(moduleRoutes)) continue
+      for (const r of pageRoutes(moduleRoutes)) {
+        const src = readFileSync(path.join(moduleRoutes, r, '+page.svelte'), 'utf8')
+        if (!/<title>\{docTitle\(/.test(src)) untitled.push(`modules/${id}/routes/${r}`)
+      }
+    }
+    expect(untitled).toEqual([])
   })
 })

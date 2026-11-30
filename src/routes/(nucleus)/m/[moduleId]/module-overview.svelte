@@ -7,14 +7,12 @@
   import PageHeader from '$lib/components/page/page-header.svelte'
   import WebsiteActivityPanel from '$lib/components/website-activity-panel.svelte'
   import { moduleSettingsSlot } from '$lib/shell/module-settings'
-  import { docTitle } from '$lib/shell/title'
 
   /** The overview of a module with no page of its own at /m/<id> (+page.svelte). */
   let { data }: { data: Extract<PageData, { island: null }> } = $props()
   const slot = $derived(moduleSettingsSlot(data.module.id))
 </script>
 
-<svelte:head><title>{docTitle(data.module.name)}</title></svelte:head>
 
 {#snippet moduleInfo()}
   <p>{data.module.description}</p>

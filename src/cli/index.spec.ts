@@ -226,6 +226,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'kernel.module_release_status',
           'kernel.module_release_install',
           'kernel.module_release_rollback',
+          'kernel.module_release_available',
           'settings.member_ai_cap_get',
           'settings.member_ai_cap_set',
           'settings.my_ai_usage',

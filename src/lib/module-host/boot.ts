@@ -1,7 +1,31 @@
 import type postgres from 'postgres'
-import { existsSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { createModuleLoader, readModuleJson, type ModuleLoader, type OfficialToolContext } from './loader'
+import { join } from 'node:path'
+import type { ReleaseSource } from '$lib/server/ee/client'
+import { OFFICIAL_MODULE_JSON } from '../../../contracts/official-module'
+import {
+  describeSource,
+  downloadModuleRelease,
+  listModuleReleaseVersions,
+  type FetchLike,
+} from './download'
+import {
+  createModuleLoader,
+  readModuleJson,
+  type ModuleLoader,
+  type OfficialToolContext,
+} from './loader'
 import { isContractMigration, readModuleMigrations } from './migrations'
 import { getLoadedModule, listLoadedModules } from './mount-table'
 import {
@@ -9,21 +33,33 @@ import {
   bundleDir,
   defaultDistRoot,
   officialModuleStore,
+  defaultInstalledRoot,
   readDistribution,
   type OfficialModuleStore,
 } from './store'
+import { extractModuleTarball, verifyModuleRelease, type ReleaseKeys } from './verify'
 
 /**
  * The official modules of the running app (plan/phase-module-releases.md §9): boot loads each
  * module's recorded version (else its DISTRIBUTION version); install and rollback swap a version
  * in while the app runs and record it. One instance per process (startOfficialModules).
+ *
+ * A version is found under the core's modules-dist/ (the defaults this core shipped) or under the
+ * installed root ($EE_STATE_DIR/official-modules). install of a version that is in neither
+ * downloads it from the box's release source (download.ts), verifies it (verify.ts) and unpacks it
+ * into the installed root first; a release that fails any check is never written there.
  */
 
 export type ModuleReleaseStatus = {
   modules: {
     id: string
     loaded: { version: string; mounts: { prefix: string; kind: 'page' | 'api' }[] } | null
-    recorded: { version: string; previousVersion: string | null; installedAt: string; installedBy: string | null } | null
+    recorded: {
+      version: string
+      previousVersion: string | null
+      installedAt: string
+      installedBy: string | null
+    } | null
     distribution: string | null
     available: string[]
   }[]
@@ -32,8 +68,19 @@ export type ModuleReleaseStatus = {
 export type OfficialModuleHost = {
   loader: ModuleLoader
   status(): Promise<ModuleReleaseStatus>
-  install(id: string, version: string, by: string | null): Promise<{ id: string; version: string; previousVersion: string | null }>
-  rollback(id: string, by: string | null): Promise<{ id: string; version: string; previousVersion: string }>
+  install(
+    id: string,
+    version: string,
+    by: string | null,
+  ): Promise<{ id: string; version: string; previousVersion: string | null }>
+  rollback(
+    id: string,
+    by: string | null,
+  ): Promise<{ id: string; version: string; previousVersion: string }>
+  /** The versions of `id` released at the box's release source, and the ones already on this server. */
+  available(
+    id: string,
+  ): Promise<{ id: string; source: string; released: string[]; local: string[] }>
   /** Loads every module at boot; a module that fails is logged loudly and the others keep loading. */
   loadAll(): Promise<{ loaded: string[]; failed: { id: string; error: string }[] }>
 }
@@ -42,6 +89,15 @@ export function createOfficialModuleHost(deps: {
   kernel: OfficialToolContext
   sql: postgres.Sql
   root?: string
+  /** Where downloaded releases are unpacked; default $EE_STATE_DIR/official-modules, null = none (install of a missing version refuses). */
+  installedRoot?: string | null
+  /** The box's release source (ee's settings.releaseSource); default asks ee over its socket. */
+  releaseSource?: () => Promise<ReleaseSource | null>
+  fetch?: FetchLike
+  /** The trusted release keys; default the ones embedded in ee/src/release-key.ts. */
+  releaseKeys?: ReleaseKeys
+  /** The core's node_modules, linked into the installed root; default <cwd>/node_modules. */
+  coreNodeModules?: string
   log?: (line: string) => void
   logError?: (line: string, err?: unknown) => void
 }): OfficialModuleHost {
@@ -51,42 +107,152 @@ export function createOfficialModuleHost(deps: {
   const store: OfficialModuleStore = officialModuleStore(deps.sql)
   const loader = createModuleLoader({ kernel: deps.kernel, sql: deps.sql, log })
 
+  const installedRoot =
+    deps.installedRoot === undefined ? defaultInstalledRoot() : deps.installedRoot
+  const coreNodeModules = deps.coreNodeModules ?? join(process.cwd(), 'node_modules')
+  const releaseSource = deps.releaseSource ?? liveReleaseSource
+
+  const locate = (id: string, version: string): string | null => {
+    for (const r of [root, installedRoot]) {
+      if (!r) continue
+      const dir = bundleDir(r, id, version)
+      if (existsSync(join(dir, OFFICIAL_MODULE_JSON))) return dir
+    }
+    return null
+  }
   const requireBundle = (id: string, version: string): string => {
-    const dir = bundleDir(root, id, version)
-    if (!existsSync(dir)) throw new Error(`module ${id} ${version} has no bundle at ${dir}`)
+    const dir = locate(id, version)
+    if (!dir)
+      throw new Error(
+        `module ${id} ${version} has no bundle at ${bundleDir(root, id, version)}${installedRoot ? ` or ${bundleDir(installedRoot, id, version)}` : ''}`,
+      )
+    if (installedRoot && dir.startsWith(installedRoot))
+      linkCoreNodeModules(installedRoot, coreNodeModules)
     return dir
+  }
+
+  const requireSource = async (what: string): Promise<ReleaseSource> => {
+    let source: ReleaseSource | null
+    try {
+      source = await releaseSource()
+    } catch (err) {
+      throw new Error(
+        `${what}: could not ask ee where this server's releases come from: ${(err as Error).message}`,
+        { cause: err },
+      )
+    }
+    if (!source)
+      throw new Error(
+        `${what}: this server does not know where its releases come from; run \`ee upgrade\` once on the server, then module releases work from here`,
+      )
+    return source
+  }
+
+  /** Downloads, verifies and unpacks `id` `version` into the installed root; returns its dir. */
+  const fetchRelease = async (id: string, version: string): Promise<string> => {
+    const what = `module ${id} ${version} is not on this server and cannot be downloaded`
+    if (!installedRoot)
+      throw new Error(
+        `${what}: this server does not run under ee ($EE_STATE_DIR is not set), so it has nowhere to install it`,
+      )
+    const source = await requireSource(what)
+    const files = await downloadModuleRelease({ source, id, version, fetch: deps.fetch })
+    verifyModuleRelease({ id, version, ...files, keys: deps.releaseKeys })
+    const final = bundleDir(installedRoot, id, version)
+    mkdirSync(join(installedRoot, id), { recursive: true })
+    const tmp = join(installedRoot, id, `.incoming-${version}-${randomBytes(6).toString('hex')}`)
+    try {
+      extractModuleTarball(files.tarball, tmp)
+      const json = await readModuleJson(tmp)
+      if (json.id !== id || json.version !== version)
+        throw new Error(
+          `the signed release mod/${id}/v${version} holds module ${json.id} ${json.version}, not ${id} ${version}`,
+        )
+      if (existsSync(final)) rmSync(final, { recursive: true, force: true })
+      renameSync(tmp, final)
+    } catch (err) {
+      rmSync(tmp, { recursive: true, force: true })
+      throw err
+    }
+    log(
+      `[modules] downloaded and verified ${id} ${version} from ${describeSource(source)} into ${final}`,
+    )
+    linkCoreNodeModules(installedRoot, coreNodeModules)
+    return final
+  }
+
+  const localVersions = async (id: string): Promise<string[]> => {
+    const all = new Set([
+      ...(await availableVersions(root, id)),
+      ...(installedRoot ? await availableVersions(installedRoot, id) : []),
+    ])
+    return [...all].sort((a, b) => {
+      const [x, y] = [a.split('.').map(Number), b.split('.').map(Number)]
+      for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! - y[i]!
+      return 0
+    })
   }
 
   return {
     loader,
+    async available(id) {
+      const source = await requireSource(`the released versions of module ${id} cannot be listed`)
+      return {
+        id,
+        source: describeSource(source),
+        released: await listModuleReleaseVersions({ source, id, fetch: deps.fetch }),
+        local: await localVersions(id),
+      }
+    },
     async status() {
       const dist = (await readDistribution(root)) ?? {}
       const records = await store.list()
-      const onDisk = existsSync(root)
-        ? (await readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name)
-        : []
-      const ids = new Set([...Object.keys(dist), ...records.map((r) => r.id), ...listLoadedModules().map((m) => m.id), ...onDisk])
+      const onDisk: string[] = []
+      for (const r of [root, installedRoot])
+        if (r && existsSync(r))
+          onDisk.push(
+            ...(await readdir(r, { withFileTypes: true }))
+              .filter((e) => e.isDirectory() && e.name !== 'node_modules')
+              .map((e) => e.name),
+          )
+      const ids = new Set([
+        ...Object.keys(dist),
+        ...records.map((r) => r.id),
+        ...listLoadedModules().map((m) => m.id),
+        ...onDisk,
+      ])
       const modules: ModuleReleaseStatus['modules'] = []
       for (const id of [...ids].sort()) {
         const m = getLoadedModule(id)
         const r = records.find((x) => x.id === id)
         modules.push({
           id,
-          loaded: m ? { version: m.version, mounts: m.json.mounts.map((x) => ({ prefix: x.prefix, kind: x.kind })) } : null,
+          loaded: m
+            ? {
+                version: m.version,
+                mounts: m.json.mounts.map((x) => ({ prefix: x.prefix, kind: x.kind })),
+              }
+            : null,
           recorded: r
-            ? { version: r.version, previousVersion: r.previousVersion, installedAt: r.installedAt.toISOString(), installedBy: r.installedBy }
+            ? {
+                version: r.version,
+                previousVersion: r.previousVersion,
+                installedAt: r.installedAt.toISOString(),
+                installedBy: r.installedBy,
+              }
             : null,
           distribution: dist[id] ?? null,
-          available: await availableVersions(root, id),
+          available: await localVersions(id),
         })
       }
       return { modules }
     },
     async install(id, version, by) {
-      const dir = requireBundle(id, version)
+      const dir = locate(id, version) ? requireBundle(id, version) : await fetchRelease(id, version)
       const before = getLoadedModule(id)?.version ?? (await store.get(id))?.version ?? null
       await loader.loadVersion(dir)
-      const previousVersion = before === version ? ((await store.get(id))?.previousVersion ?? null) : before
+      const previousVersion =
+        before === version ? ((await store.get(id))?.previousVersion ?? null) : before
       await store.record({ id, version, previousVersion, installedBy: by })
       return { id, version, previousVersion }
     },
@@ -94,7 +260,9 @@ export function createOfficialModuleHost(deps: {
       const rec = await store.get(id)
       const current = getLoadedModule(id)
       if (!rec?.previousVersion)
-        throw new Error(`module ${id} has no recorded previous version to roll back to (install one first with kernel.module_release_install)`)
+        throw new Error(
+          `module ${id} has no recorded previous version to roll back to (install one first with kernel.module_release_install)`,
+        )
       if (!current) throw new Error(`module ${id} is not loaded, so there is nothing to roll back`)
       const target = rec.previousVersion
       const targetDir = requireBundle(id, target)
@@ -132,13 +300,41 @@ export function createOfficialModuleHost(deps: {
   }
 }
 
+/**
+ * `<installedRoot>/node_modules` → the running core's node_modules, (re)made when it points
+ * elsewhere (a core upgrade moves the app): a bundle's bare imports resolve from the core.
+ */
+function linkCoreNodeModules(installedRoot: string, coreNodeModules: string): void {
+  const link = join(installedRoot, 'node_modules')
+  let current: string | null = null
+  try {
+    const st = lstatSync(link)
+    if (!st.isSymbolicLink())
+      throw new Error(`${link} exists and is not a link to the core's node_modules; remove it`)
+    current = readlinkSync(link)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+  }
+  if (current === coreNodeModules) return
+  if (current !== null) unlinkSync(link)
+  symlinkSync(coreNodeModules, link, 'dir')
+}
+
+/** ee's settings.releaseSource, over its socket (GET /v1/upgrade). */
+async function liveReleaseSource(): Promise<ReleaseSource | null> {
+  const { EeClient } = await import('$lib/server/ee/client')
+  return (await new EeClient().upgrade()).source
+}
+
 let host: OfficialModuleHost | null = null
 
 /**
  * Boot: creates the process's host and loads every official module (never throws for one
  * module). A re-composed boot (a fresh kernel) gets a fresh host bound to that kernel.
  */
-export async function startOfficialModules(deps: Parameters<typeof createOfficialModuleHost>[0]): Promise<OfficialModuleHost> {
+export async function startOfficialModules(
+  deps: Parameters<typeof createOfficialModuleHost>[0],
+): Promise<OfficialModuleHost> {
   host = createOfficialModuleHost(deps)
   await host.loadAll()
   return host
@@ -146,6 +342,9 @@ export async function startOfficialModules(deps: Parameters<typeof createOfficia
 
 /** The process's host (the kernel.module_release_* tools); loud when boot never started it. */
 export function officialModuleHost(): OfficialModuleHost {
-  if (!host) throw new Error('the official-module loader is not started in this process (boot did not run startOfficialModules)')
+  if (!host)
+    throw new Error(
+      'the official-module loader is not started in this process (boot did not run startOfficialModules)',
+    )
   return host
 }
