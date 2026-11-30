@@ -1,0 +1,164 @@
+import { z } from 'zod'
+
+/**
+ * The official-module bundle (plan/phase-module-releases.md §9): how one of our own modules is
+ * built on its own, then loaded into the running core with no rebuild and no restart.
+ *
+ * Three sides share this file:
+ *  - the module build (`scripts/module-build/`), which writes a bundle;
+ *  - the kernel's loader (`src/lib/module-host/`), which reads, migrates, loads and swaps it;
+ *  - the page host (core routes + `IslandHost.svelte`), which renders its pages.
+ *
+ * Imports only `zod`. Everything here is the contract: change it additively.
+ */
+
+export const OFFICIAL_MODULE_FORMAT = 'eigen.official-module/1'
+/** The bundle's description, at the bundle root. */
+export const OFFICIAL_MODULE_JSON = 'module.json'
+/** The server entry, at the bundle root: an ES module whose default export is an `OfficialModuleDefinition`. */
+export const OFFICIAL_MODULE_SERVER = 'server.mjs'
+/** Client files (island entries, chunks, css), served at `/_modules/<id>/<version>/<path>`. */
+export const OFFICIAL_MODULE_CLIENT_DIR = 'client'
+/** The module's own migrations: `<NNNN>_<name>.sql` + `meta/_journal.json`, the drizzle/ format. */
+export const OFFICIAL_MODULE_MIGRATIONS_DIR = 'migrations'
+/** URL prefix the core serves client files under. */
+export const OFFICIAL_MODULE_ASSET_PREFIX = '/_modules'
+export const officialModuleAssetUrl = (id: string, version: string, path: string): string =>
+  `${OFFICIAL_MODULE_ASSET_PREFIX}/${id}/${version}/${path}`
+
+/**
+ * The host surface: what module code may use from the core. The core sets this global at boot,
+ * before any module loads. Keys are import specifiers exactly as module source writes them
+ * (`$lib/server/db/context`, `@sveltejs/kit`, `$env/dynamic/private`, …); values are the module
+ * namespaces of the core's own copies. The module build rewrites each such import to a read of
+ * this global (one copy of every stateful core module: the db pool, the request context, the kernel).
+ */
+export const HOST_SURFACE_GLOBAL = Symbol.for('eigen.host-surface/1')
+export type HostSurface = Record<string, Record<string, unknown>>
+
+const MODULE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const CARET = /^\^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const HEX40 = /^[0-9a-f]{40}$/
+const HEX64 = /^[0-9a-f]{64}$/
+/** A URL prefix a module owns: `/m/email/people`, `/api/contacts`. Lowercase segments, no params. */
+const PREFIX = /^(\/[a-z0-9][a-z0-9-]*)+$/
+
+export const officialModuleId = z.string().min(2).max(24).regex(MODULE_ID)
+export const officialModuleVersion = z.string().regex(SEMVER)
+
+export const officialModuleMount = z
+  .object({
+    /** Every URL under this prefix belongs to the module. */
+    prefix: z.string().regex(PREFIX),
+    /** `page`: HTML pages (with their form actions); `api`: endpoints. */
+    kind: z.enum(['page', 'api']),
+  })
+  .strict()
+
+export const officialModuleJson = z
+  .object({
+    format: z.literal(OFFICIAL_MODULE_FORMAT),
+    id: officialModuleId,
+    version: officialModuleVersion,
+    /** The core-api range it was built for (caret only). The loader refuses a core outside it. */
+    coreApi: z.string().regex(CARET),
+    /** sha256 of `contracts/host-surface.lock.json` at build time. The loader refuses another surface. */
+    hostSurface: z.string().regex(HEX64),
+    /** The commit it was built from. */
+    commit: z.string().regex(HEX40),
+    mounts: z.array(officialModuleMount).max(16),
+    /** Client stylesheets (paths under client/), linked on every page of the module. */
+    css: z.array(z.string().min(1)).max(16),
+    /** Migration tags (file names without `.sql`), in order; the same list as migrations/meta/_journal.json. */
+    migrations: z.array(z.string().regex(/^\d{4}_[a-z0-9_]+$/)),
+  })
+  .strict()
+export type OfficialModuleJson = z.infer<typeof officialModuleJson>
+
+// ─── The server entry (default export of server.mjs) ────────────────────────────────────────
+
+/**
+ * What a load or action receives: the core's SvelteKit RequestEvent, with `params` set from the
+ * module's route pattern and `parent()` returning the core's layout data merged with the module's
+ * own outer layouts. Typed loosely here so this file stays free of SvelteKit; module code types
+ * it with `$lib/module-kit/types`.
+ */
+export type ModuleEvent = Record<string, unknown> & { params: Record<string, string> }
+export type ModuleLoad = (event: ModuleEvent) => unknown
+export type ModuleAction = (event: ModuleEvent) => unknown
+export type ModuleEndpoint = (event: ModuleEvent) => Response | Promise<Response>
+export const MODULE_HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
+export type ModuleRoute = {
+  /**
+   * SvelteKit-style pattern: `/m/email/people`, `/m/email/people/[id]`, `/api/contacts/[...rest]`.
+   * It lies under one of the module's mounts. Static segments beat `[param]`, which beats `[...rest]`.
+   */
+  pattern: string
+  /** Outer to inner: the module's own `+layout.server.ts` loads on the way to this route. */
+  layoutLoads: (ModuleLoad | null)[]
+  page?: {
+    load?: ModuleLoad
+    actions?: Record<string, ModuleAction>
+    /** Server render of the island root (module layouts + page), with the module's own Svelte. */
+    render: (props: IslandProps) => { html: string; head: string }
+    /** The island's client entry, a path under client/ (see `IslandClientEntry`). */
+    client: string
+  }
+  endpoint?: Partial<Record<(typeof MODULE_HTTP_METHODS)[number], ModuleEndpoint>>
+}
+
+export type OfficialModuleDefinition = {
+  /** The kernel `ModuleManifest` (validated by `manifestSchema`). Its id equals module.json's id. */
+  manifest: unknown
+  /** The module's registry tools (`ToolDescriptor[]`), built with the kernel's tool context. */
+  tools: (ctx: unknown) => unknown[] | Promise<unknown[]>
+  routes: ModuleRoute[]
+  /** Background work (ticks, subscriptions). Called after the tools are registered. */
+  start?: () => void | Promise<void>
+  /** Undo `start` before a swap or rollback: clear timers, close subscriptions. */
+  stop?: () => void | Promise<void>
+}
+
+// ─── The island (a module page in the browser) ──────────────────────────────────────────────
+
+/** Props of an island root, the same values SvelteKit gives a page plus what `page` exposes. */
+export type IslandProps = {
+  /** Merged data of the module's layouts and the page (inner wins), as SvelteKit merges it. */
+  data: Record<string, unknown>
+  /** What each module layout component gets as `data`, outer to inner: the merge of the layout loads up to it (as SvelteKit does). */
+  layoutData: Record<string, unknown>[]
+  /** The action result after a form post, else null. */
+  form: unknown
+  url: string
+  params: Record<string, string>
+  status: number
+}
+
+/**
+ * A client entry (`client/<entry>.js`) exports `hydrate`; it brings its own Svelte runtime.
+ * The page host always puts the server HTML of `props` into `target` first, then calls `hydrate`
+ * (on the first load and after a client navigation to another page of the module alike).
+ */
+export type IslandClientEntry = {
+  hydrate: (target: HTMLElement, props: IslandProps) => IslandInstance
+}
+export type IslandInstance = { update: (props: IslandProps) => void; destroy: () => void }
+
+/**
+ * What the core page host puts on `window` for islands, so module code can navigate and refresh
+ * through the core's SvelteKit router (an island has its own Svelte runtime, not the core's).
+ */
+export const ISLAND_HOST_GLOBAL = '__eigenIslandHost'
+export type IslandHostApi = {
+  goto: (href: string, opts?: { replaceState?: boolean; noScroll?: boolean; keepFocus?: boolean; invalidateAll?: boolean }) => Promise<void>
+  invalidateAll: () => Promise<void>
+  /** Post a form action the way `use:enhance` does; resolves to the deserialized ActionResult. */
+  submit: (form: HTMLFormElement, submitter: HTMLElement | null) => Promise<unknown>
+  /** `$env/dynamic/public` of the core. */
+  publicEnv: Record<string, string>
+}
+
+export const OFFICIAL_MODULE_LIMITS = { mounts: 16, css: 16 } as const
+export const isHex64 = (s: string): boolean => HEX64.test(s)

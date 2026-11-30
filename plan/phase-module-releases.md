@@ -100,3 +100,53 @@ Each module ships on its own from the day it moves; it doesn't have to wait for 
 - **D4** One repo, with releases per module through `mod/<id>/vX.Y.Z` tags; CI builds only the tagged module.
 - **D5** Company-built modules keep their sandbox. Ours run inside the app.
 - **D6** Step 1 ships first and on its own.
+
+## 9. Step 2 design: the contract (orchestrator, 2026-11-30; `contracts/official-module.ts`)
+
+**Module source keeps SvelteKit's shape.**
+- A moved page tree goes to `modules/<id>/routes/<url path>/` with the same files (`+page.server.ts`, `+page.svelte`, `+layout.server.ts`, `+layout.svelte`, `+server.ts`, `[param]`, `[...rest]`), minus the route group.
+- `./$types` imports become `$lib/module-kit/types`. Everything else moves as is.
+- The module declares its `mounts` (URL prefixes it owns, `page` or `api`).
+
+**The build** (`scripts/module-build/`, `npm run module:build -- <id>`) writes `dist/modules/<id>/<version>/`:
+- `module.json`: format, id, version, coreApi, hostSurface hash, commit, mounts, css, migration tags.
+- `server.mjs`: esbuild, ESM. Every import of a host-surface specifier (`$lib/…`, `@sveltejs/kit`, `$app/environment`, `$env/…`) becomes a read of `globalThis[HOST_SURFACE_GLOBAL][specifier]`, so there is one copy of every stateful core module (db pool, request context, kernel). Svelte components are compiled for the server with the module's own Svelte. The default export is an `OfficialModuleDefinition`: manifest, tools, routes with their loads, actions, endpoints and server render.
+- `client/`: one island entry per page. It holds the page wrapped in the module's own layouts, its own Svelte runtime and its own copy of the UI components. `$app/*` maps to small island shims that call the core router through `window.__eigenIslandHost`.
+- The module's own Tailwind CSS, against the core's design tokens.
+- `migrations/`: the drizzle/ format, with the same lint.
+
+**The host surface** is generated (`scripts/module-build/surface.mjs`) from what module code imports:
+- `src/lib/module-host/surface.generated.ts`: the core imports each module namespace and sets the global at boot;
+- `contracts/host-surface.lock.json`: the specifiers and export names, hashed into every bundle.
+
+The gate fails when they are stale. A bundle built against another surface is refused by the loader, loudly.
+
+**The loader** (`src/lib/module-host/`, kernel side):
+- **Where bundles live:** the default versions are under `<app>/modules-dist/<id>/<version>/`, which the core release ships, with `modules-dist/DISTRIBUTION.json` naming them. Installed ones are under `$EE_OFFICIAL_MODULES_DIR/<id>/<version>/`.
+- **Loading a version:**
+  1. check `module.json` (format, coreApi, hostSurface);
+  2. run its pending migrations with the app's owner connection, one transaction per file, with bookkeeping in `drizzle.__ee_module_migrations`;
+  3. import `server.mjs` with native `import()`;
+  4. register its tools (unregistering the previous version's first);
+  5. swap its routes into the mount table;
+  6. call `stop()` on the old version and `start()` on the new.
+
+  All of this happens while the app runs.
+- **What it records:** `kernel_official_modules (id, version, previous_version, installed_at, installed_by)`, which is what boot loads.
+- **Rollback** is to the recorded previous version, refused when a newer migration is `-- ee:contract`.
+- **Tools:** `kernel.module_release_status`, `kernel.module_release_install {id, version}` and `kernel.module_release_rollback {id}` (owner/admin, `approvalAlways` for install and rollback), each with a ui-parity entry.
+
+**The page host** (core routes):
+- **Forwarders:** each mount prefix gets a thin forwarder in `src/routes`: `<prefix>/[...path]/+page.server.ts` + `+page.svelte` for pages, `<prefix>/[...path]/+server.ts` for api. A forwarder only re-exports `$lib/module-host/page.ts` / `endpoint.ts`. Generic `/m/[moduleId]/[...path]` and `/api/m/[moduleId]/[...path]` cover new modules with no core change.
+- **The page `load`:** it resolves the route, runs the module's layout loads and page load (`parent()` chained), renders the island on the server, and returns `{ island: { id, version, client, css, html, head, props } }`.
+- **`actions`:** a Proxy that dispatches any action name to the module.
+- **`IslandHost.svelte`:** it prints the server HTML and hydrates the island's client entry on mount. It calls `update(props)` when the core's data changes, which covers invalidation and form results.
+- **Client files** are served from `/_modules/<id>/<version>/…` with immutable caching.
+
+**Specs and moved modules.** Specs keep importing module source directly. Moved modules are no longer in `modules/index.ts`; the loader registers them at boot from their bundles. The e2e harness builds every moved module before the dev server starts (`npm run module:build -- --all`, seconds per module).
+
+**Streams** (step 2; each in its own worktree; the shared contract is `contracts/official-module.ts`):
+- **A, build:** `scripts/module-build/**`, `src/lib/module-kit/**` (types and island shims), the surface generator and its lock. Fixture: `contracts/fixtures/official-modules/hello/` (one page with a layout, a form action, an endpoint, a table, a tool).
+- **B, loader:** `src/lib/module-host/{loader,migrations,store,tools,registry-swap}.ts`, migration 0206, boot wiring, the three tools.
+- **C, page host:** `src/lib/module-host/{page,endpoint,mounts,assets}.ts`, `src/lib/components/island-host.svelte`, the generic forwarders and the `/_modules` route.
+- **Then integration (orchestrator):** hello built by A, loaded by B, rendered by C in the e2e harness: page, action, endpoint, tool, migration, a version swap and a rollback with no restart.
