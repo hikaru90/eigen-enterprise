@@ -220,13 +220,16 @@ test('every navigation entry and settings section renders inside the one shell',
   await page.getByTestId('shell-drawer').getByTestId('shell-nav-memory').click()
   await expect(page).toHaveURL(/\/m\/memory\/capture$/)
   await page.screenshot({ path: `${SHOTS}/phone-memory.png` })
-  // Phone: the top bar keeps the assistant; asking opens it as a full-screen sheet.
+  // Phone: the top bar keeps the assistant; asking opens it as a right-anchored
+  // sheet (Contribute 5dd81a8a) — most of the screen, the page peeking on the left.
   await page.getByTestId('assistant-bar-input').fill('Hello')
   await page.getByTestId('assistant-bar-input').press('Enter')
   const sheet = page.getByTestId('assistant-panel')
   await expect(sheet).toBeVisible()
   const box = (await sheet.boundingBox())!
-  expect(box.width).toBeGreaterThanOrEqual(389)
+  expect(box.width).toBeGreaterThanOrEqual(340)
+  expect(box.width).toBeLessThanOrEqual(389)
+  expect(box.x + box.width).toBeGreaterThanOrEqual(389)
   await page.screenshot({ path: `${SHOTS}/phone-assistant.png` })
   await page.getByTestId('assistant-close').click()
   await expect(sheet).toHaveCount(0)
