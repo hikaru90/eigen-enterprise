@@ -362,6 +362,8 @@ export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [
   'website.create_page',
   'website.update_page',
   'website.publish_page',
+  // Assisted onboarding's way out of the website step (the onboarding context block names it).
+  'website.skip_founding',
   // Internal documents and repo copies in Drive (WHERE CONTENT GOES, connected repos).
   'drive.list',
   'drive.read',

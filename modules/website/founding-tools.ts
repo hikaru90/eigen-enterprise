@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { FoundingInterviewAnswers, FoundingRecordResult } from '$lib/server/onboarding/founding'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { KernelError } from '$lib/kernel/errors'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { FoundingInterviewAnswers, FoundingRecordResult } from '$lib/server/onboarding/founding'
 import { WEBSITE_MODULE_ID } from './manifest'
 
 /**
@@ -14,11 +14,22 @@ import { WEBSITE_MODULE_ID } from './manifest'
 
 export const WEBSITE_FOUNDING_TOOL = 'website.found_company'
 
+/**
+ * website.skip_founding: the owner declines the website step of assisted
+ * onboarding (or the company already has a website elsewhere). Recorded once
+ * for the company; the chat agent stops offering the website from then on.
+ */
+export const WEBSITE_SKIP_FOUNDING_TOOL = 'website.skip_founding'
+
 export type FoundingPort = {
   isAdmin(userId: string): Promise<boolean>
   /** Throws AlreadyFoundedError when the founding pages exist and no journey is open. */
   found(principal: ToolContext['principal'], answers: FoundingInterviewAnswers): Promise<FoundingRecordResult>
+  /** Records that the company skipped the website step (idempotent: the first skip stays). */
+  skip(principalId: string): Promise<void>
 }
+
+const skipInput = z.object({}).strict()
 
 const input = z
   .object({
@@ -29,13 +40,15 @@ const input = z
   .strict()
 
 async function livePort(): Promise<FoundingPort> {
-  const [{ bootApp }, founding, { isUserAdmin }] = await Promise.all([
+  const [{ bootApp }, founding, { isUserAdmin }, { skipWebsiteFounding }] = await Promise.all([
     import('$lib/server/boot'),
     import('$lib/server/onboarding/founding'),
     import('$lib/server/auth/user-role'),
+    import('$lib/server/onboarding/assisted'),
   ])
   return {
     isAdmin: isUserAdmin,
+    skip: skipWebsiteFounding,
     found: async (principal, answers) => {
       const boot = await bootApp()
       try {
@@ -78,6 +91,28 @@ export function createWebsiteFoundingTools(opts: { port?: () => Promise<Founding
           throw new KernelError('permission_denied', 'Only the owner or an admin founds the company website.')
         }
         return p.found(ctx.principal, { tone: i.tone, companyName: i.company_name, positioning: i.positioning })
+      },
+    },
+    {
+      name: WEBSITE_SKIP_FOUNDING_TOOL,
+      module: WEBSITE_MODULE_ID,
+      summary:
+        'Skip the website step of onboarding for the company: the owner does not want the founding interview now, or the company already has a website. Once skipped, the chat stops offering to build the website. The pages can still be made any time with website.create_page.',
+      auditClass: 'mutate',
+      activity: () => 'Skipped the website step of onboarding',
+      inputSchema: skipInput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, raw) => {
+        skipInput.parse(raw)
+        if (ctx.principal.kind !== 'human') {
+          throw new KernelError('no_person', 'Skipping the website step is a person’s (the owner or an admin); this call runs as no person.')
+        }
+        const p = await port()
+        if (!(await p.isAdmin(ctx.principal.id))) {
+          throw new KernelError('permission_denied', 'Only the owner or an admin skips the website step.')
+        }
+        await p.skip(ctx.principal.id)
+        return { skipped: true }
       },
     },
   ]

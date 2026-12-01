@@ -9,6 +9,7 @@ import {
   websiteStatusFrom,
   type OnboardingFacts,
 } from './onboarding-context'
+import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
 
 const facts = (over: Partial<OnboardingFacts> = {}): OnboardingFacts => ({
   welcomeCompleted: true,
@@ -31,6 +32,10 @@ describe('assisted onboarding — when the agent takes over', () => {
   it('is inactive once the website journey is running or done (the journey drives)', () => {
     expect(assistedOnboardingActive(facts({ website: 'in_progress' }))).toBe(false)
     expect(assistedOnboardingActive(facts({ website: 'done' }))).toBe(false)
+  })
+
+  it('is inactive once the owner skipped the website (it never comes back)', () => {
+    expect(assistedOnboardingActive(facts({ website: 'skipped' }))).toBe(false)
   })
 })
 
@@ -61,6 +66,11 @@ describe('onboarding context block', () => {
     expect(block).toContain(ONBOARDING_START_WEBSITE_MARKER)
     expect(block).toContain('Ask for the company name (one short answer).')
   })
+
+  it('carries the skip protocol: declining or an existing website → the skip tool', () => {
+    const block = onboardingContextBlock(facts(), 'q')
+    expect(block).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
+  })
 })
 
 describe('handoff opening turn', () => {
@@ -83,10 +93,21 @@ describe('start marker protocol (exact token, no heuristics)', () => {
 })
 
 describe('websiteStatusFrom', () => {
+  const none = { journey: null, skipped: false, existingSite: false } as const
   it('maps the latest journey status to website progress', () => {
-    expect(websiteStatusFrom(null)).toBe('not_started')
-    expect(websiteStatusFrom('abandoned')).toBe('not_started')
-    expect(websiteStatusFrom('active')).toBe('in_progress')
-    expect(websiteStatusFrom('completed')).toBe('done')
+    expect(websiteStatusFrom(none)).toBe('not_started')
+    expect(websiteStatusFrom({ ...none, journey: 'abandoned' })).toBe('not_started')
+    expect(websiteStatusFrom({ ...none, journey: 'active' })).toBe('in_progress')
+    expect(websiteStatusFrom({ ...none, journey: 'completed' })).toBe('done')
+  })
+
+  it('a website the company already has counts as done', () => {
+    expect(websiteStatusFrom({ ...none, existingSite: true })).toBe('done')
+    expect(websiteStatusFrom({ ...none, journey: 'abandoned', existingSite: true })).toBe('done')
+  })
+
+  it('a skip by the owner ends the step; a running journey still drives', () => {
+    expect(websiteStatusFrom({ ...none, skipped: true })).toBe('skipped')
+    expect(websiteStatusFrom({ ...none, skipped: true, journey: 'active' })).toBe('in_progress')
   })
 })
