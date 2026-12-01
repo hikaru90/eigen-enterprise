@@ -45,6 +45,10 @@
               The site has no domain of its own yet; it lives at the console's address.
             </p>
           {/if}
+        {:else if data.managed && data.publicHost}
+          <p class="text-sm text-muted-foreground" data-testid="site-not-live">
+            {data.publicHost} isn't live yet. The Domain card below shows what's missing.
+          </p>
         {:else}
           <p class="text-sm text-muted-foreground">
             No public address is reported by a deployment server.
