@@ -1,8 +1,8 @@
 import type { ContactPatch, ContactRow, ContactScope, ContactsStore, Directory, LogEntryRow, ShareRow, SharingChange } from './store'
 import { randomUUID } from 'node:crypto'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
-import type { MemberRole } from '$lib/server/auth/user-role'
 import { formerMemberLabel } from '$lib/members/former-member'
+import type { MemberRole } from '$lib/server/auth/user-role'
 import { ContactsError } from './errors'
 import {
   CHANNEL_TYPES,
@@ -350,7 +350,6 @@ function sharedWithOf(row: ContactRow, ctx: DtoContext): SharedWith[] {
 }
 
 function toDto(row: ContactRow, ctx: DtoContext, v: Viewer): ContactDto {
-  const names = ctx.names
   const shares = ctx.shares.get(row.id) ?? []
   return {
     id: row.id,

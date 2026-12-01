@@ -1,8 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
 
   /**
@@ -15,6 +15,7 @@
     error,
     agent = null,
     askName = false,
+    backup = false,
   }: {
     email: string
     message?: string | undefined
@@ -23,6 +24,8 @@
     agent?: AgentReport | null
     /** Open join on /signup: the person gives their name with the code, like the invite page. */
     askName?: boolean
+    /** The code went to the backup address (Contribute 979cad5c): "Send a new code" sends it there again. */
+    backup?: boolean
   } = $props()
 
   /** A literal `{6}` in markup would be read as a Svelte expression. */
@@ -81,6 +84,7 @@
 <form method="post" action="?/sendCode" use:enhance class="text-center">
   <input type="hidden" name="email" value={email} />
   <input type="hidden" name="acceptTerms" value="on" />
+  {#if backup}<input type="hidden" name="to" value="backup" />{/if}
   <button type="submit" class="text-muted-foreground text-xs underline-offset-2 hover:underline">
     Send a new code
   </button>

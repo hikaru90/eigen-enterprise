@@ -1453,5 +1453,18 @@
   "member_welcome_brain_greeting": "Welcome, {name}.",
   "member_welcome_brain_greeting_unnamed": "Welcome.",
   "member_welcome_brain_intro": "I’m {company}’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
-  "member_welcome_brain_intro_unnamed": "I’m the company’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it."
+  "member_welcome_brain_intro_unnamed": "I’m the company’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
+  "login_send_code_backup": "Can’t reach this mailbox? Send the code to my backup email",
+  "backup_email_title": "Backup email",
+  "backup_email_why": "If you lose access to your main mailbox, you can still get your sign-in code: on the sign-in page, choose “Send the code to my backup email”. The address only works once you confirm it with a code we send there.",
+  "backup_email_label": "Backup email address",
+  "backup_email_send": "Send confirmation code",
+  "backup_email_pending": "We sent a code to {email}. Enter it here to confirm the address (it expires in 10 minutes).",
+  "backup_email_code_label": "Code from the email",
+  "backup_email_confirm": "Confirm",
+  "backup_email_resend": "Send a new code",
+  "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
+  "backup_email_remove": "Remove",
+  "backup_email_change": "Use another address",
+  "backup_email_none": "No backup address yet."
 }

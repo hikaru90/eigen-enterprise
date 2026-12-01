@@ -1,9 +1,9 @@
+import type { Invite, Member, MemberStore } from './service'
 import { and, asc, eq, gt, isNull, ne } from 'drizzle-orm'
 import { authDb } from '$lib/server/db/auth-db'
 import { memberInvite, user } from '$lib/server/db/auth.schema'
 import { coworkerProfile } from '$lib/server/db/coworkers.schema'
 import { formerMember } from '$lib/server/db/team.schema'
-import type { Invite, Member, MemberStore } from './service'
 
 /** Members live in the Better Auth user table (role column); invites in member_invite. */
 

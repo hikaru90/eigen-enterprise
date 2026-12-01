@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { normalizeProfileNames } from '$lib/profile/profile'
+import type { BackupEmailDeps } from '$lib/server/auth/backup-email'
 import type { GroupDeps } from '$lib/server/members/groups'
 import type { OpenJoinDeps } from '$lib/server/members/open-join'
 import type { Actor, MemberDeps } from '$lib/server/members/service'
-import { KernelError } from '$lib/kernel/errors'
-import { normalizeProfileNames } from '$lib/profile/profile'
 import { MEMBERS_MODULE_ID } from './manifest'
 
 /**
@@ -31,6 +32,26 @@ export type MembersToolDeps = {
   groupDeps?: () => Promise<GroupDeps>
   profile?: () => Promise<ProfileDeps>
   openJoinDeps?: () => Promise<OpenJoinDeps>
+  backupEmail?: () => Promise<BackupEmailDeps>
+}
+
+const backupSetInput = z.object({ email: z.string().min(1).max(320) }).strict()
+const backupVerifyInput = z.object({ code: z.string().trim().regex(/^[0-9]{6}$/, 'The code is 6 digits.') }).strict()
+
+async function liveBackupEmail(): Promise<BackupEmailDeps> {
+  const { backupEmailDeps } = await import('$lib/server/auth/backup-email-live')
+  return backupEmailDeps()
+}
+
+/** A refused backup-email step reads as the person's sentence (wrong code, too soon …). */
+async function backupStep<T>(run: () => Promise<T>): Promise<T> {
+  const { BackupEmailError } = await import('$lib/server/auth/backup-email')
+  try {
+    return await run()
+  } catch (err) {
+    if (err instanceof BackupEmailError) throw new KernelError('invalid_input', err.message, { reason: err.code })
+    throw err
+  }
 }
 
 const listInput = z.object({}).strict()
@@ -113,6 +134,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
   const groupDeps = opts.groupDeps ?? liveGroupDeps
   const profile = opts.profile ?? liveProfile
   const openJoinDeps = opts.openJoinDeps ?? liveOpenJoinDeps
+  const backupEmail = opts.backupEmail ?? liveBackupEmail
+  const backup = () => import('$lib/server/auth/backup-email')
   const openJoin = () => import('$lib/server/members/open-join')
   const service = () => import('$lib/server/members/service')
   const groups = () => import('$lib/server/members/groups')
@@ -303,6 +326,64 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const p = await profile()
         await p.saveNames(userId, names)
         return { profile: await p.profile(userId) }
+      },
+    },
+    {
+      name: 'members.get_my_backup_email',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Your own backup email address (Settings → Account) and whether it is confirmed: if your main mailbox is out of reach, the sign-in page can send your code there. null = none set.',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => ({ backup: await (await backup()).getBackupEmail(await backupEmail(), selfOf(ctx)) }),
+    },
+    {
+      name: 'members.set_my_backup_email',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Set your own backup email address (a different one than you sign in with) and mail it a 6-digit code; confirm it with members.verify_my_backup_email. Until confirmed, no sign-in code goes there. A new code at most once a minute.',
+      auditClass: 'external',
+      approvalRisk: 'internal',
+      activity: () => 'Set my backup email address',
+      inputSchema: backupSetInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = backupSetInput.parse(input)
+        const userId = selfOf(ctx)
+        const d = await backupEmail()
+        return { backup: await backupStep(async () => (await backup()).setBackupEmail(d, userId, i.email)) }
+      },
+    },
+    {
+      name: 'members.verify_my_backup_email',
+      module: MEMBERS_MODULE_ID,
+      summary: 'Confirm your own backup email address with the 6-digit code mailed to it (10 minutes, 5 tries).',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Confirmed my backup email address',
+      inputSchema: backupVerifyInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = backupVerifyInput.parse(input)
+        const userId = selfOf(ctx)
+        const d = await backupEmail()
+        return { backup: await backupStep(async () => (await backup()).verifyBackupEmail(d, userId, i.code)) }
+      },
+    },
+    {
+      name: 'members.remove_my_backup_email',
+      module: MEMBERS_MODULE_ID,
+      summary: 'Remove your own backup email address: sign-in codes then only go to the address you sign in with.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Removed my backup email address',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => {
+        const userId = selfOf(ctx)
+        await (await backup()).removeBackupEmail(await backupEmail(), userId)
+        return { backup: null }
       },
     },
     {

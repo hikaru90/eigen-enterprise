@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import LogOut from '@lucide/svelte/icons/log-out'
@@ -8,6 +7,8 @@
   import { resolve } from '$app/paths'
   import { resetPostHog } from '$lib/analytics/posthog-client'
   import { requestSignOut } from '$lib/auth/sign-out'
+  import BackupEmailSettings from '$lib/components/backup-email-settings.svelte'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import ProfileEditor from '$lib/components/profile-editor.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -87,6 +88,11 @@
     </div>
     <ThemeSwitch testid="settings-theme-switch" />
   </section>
+
+  <BackupEmailSettings
+    backup={data.backup}
+    error={form && 'backupError' in form ? (form.backupError ?? null) : null}
+  />
 
   <PushDevices devices={data.pushDevices} onchanged={() => invalidateAll()} />
 

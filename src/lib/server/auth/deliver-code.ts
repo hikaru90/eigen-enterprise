@@ -34,10 +34,11 @@ export function signInCodeEmail(to: string, otp: string): OutgoingEmail {
   return { to, subject: `Your Eigen Enterprise code: ${otp}`, text, html }
 }
 
-export async function deliverSignInCode(input: { email: string; otp: string }, deps: DeliverDeps): Promise<void> {
+/** `to`: where the mail goes when not the account's own address (its verified backup address, Contribute 979cad5c). */
+export async function deliverSignInCode(input: { email: string; otp: string; to?: string }, deps: DeliverDeps): Promise<void> {
   if (deps.dev) deps.record(input.email, input.otp)
   if (deps.mailConfigured) {
-    await deps.send(signInCodeEmail(input.email, input.otp))
+    await deps.send(signInCodeEmail(input.to ?? input.email, input.otp))
     return
   }
   if (!deps.dev) throw new EmailDeliveryNotConfiguredError()

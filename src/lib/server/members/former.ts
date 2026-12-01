@@ -1,7 +1,7 @@
 import { inArray } from 'drizzle-orm'
+import { formerMemberLabel } from '$lib/members/former-member'
 import { authDb } from '$lib/server/db/auth-db'
 import { formerMember } from '$lib/server/db/team.schema'
-import { formerMemberLabel } from '$lib/members/former-member'
 
 /**
  * Removed members' names (former_member, 0216 — Contribute 81f2b4a7), already

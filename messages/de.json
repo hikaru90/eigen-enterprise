@@ -1451,5 +1451,18 @@
   "member_welcome_brain_greeting": "Willkommen, {name}.",
   "member_welcome_brain_greeting_unnamed": "Willkommen.",
   "member_welcome_brain_intro": "Ich bin das Gehirn von {company} — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
-  "member_welcome_brain_intro_unnamed": "Ich bin das Gehirn der Firma — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir."
+  "member_welcome_brain_intro_unnamed": "Ich bin das Gehirn der Firma — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
+  "login_send_code_backup": "Kein Zugriff auf dieses Postfach? Code an meine Backup-Adresse senden",
+  "backup_email_title": "Backup-E-Mail-Adresse",
+  "backup_email_why": "Wenn du keinen Zugriff mehr auf dein Haupt-Postfach hast, bekommst du deinen Anmeldecode trotzdem: Wähle auf der Anmeldeseite „Code an meine Backup-Adresse senden“. Die Adresse funktioniert erst, wenn du sie mit einem Code bestätigt hast, den wir dorthin schicken.",
+  "backup_email_label": "Backup-E-Mail-Adresse",
+  "backup_email_send": "Bestätigungscode senden",
+  "backup_email_pending": "Wir haben einen Code an {email} geschickt. Gib ihn hier ein, um die Adresse zu bestätigen (er gilt 10 Minuten).",
+  "backup_email_code_label": "Code aus der E-Mail",
+  "backup_email_confirm": "Bestätigen",
+  "backup_email_resend": "Neuen Code senden",
+  "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
+  "backup_email_remove": "Entfernen",
+  "backup_email_change": "Andere Adresse verwenden",
+  "backup_email_none": "Noch keine Backup-Adresse."
 }

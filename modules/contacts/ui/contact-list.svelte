@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* eslint-disable svelte/no-navigation-without-resolve -- Edit links add the #details anchor to resolve() */
   import type { ChangeSharing } from '../client'
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
   import { enhance } from '$app/forms'
