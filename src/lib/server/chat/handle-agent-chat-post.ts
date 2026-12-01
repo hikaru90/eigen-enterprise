@@ -44,6 +44,7 @@ import {
   TurnNotEditableError,
   type EditableTurn,
 } from './turn-edit'
+import { turnMemory, type TurnProactiveCapture } from './turn-memory'
 
 function collectErrorMessages(input: unknown): string[] {
   const parts: string[] = []
@@ -359,6 +360,12 @@ export type HandleAgentChatPostOptions = {
    * the operator can see it. Required: no silent failures.
    */
   recordFailure: (record: ChatTurnFailureRecord) => Promise<void>
+  /**
+   * Proactive memory (wish 128d641d): starts, alongside the reply, the decision whether the
+   * person's typed message holds something worth keeping (modules/memory/proactive-capture.ts);
+   * settled when the reply is done. Runs for streamed member messages only.
+   */
+  proactiveMemory: (userId: string, text: string) => TurnProactiveCapture
 }
 
 export async function handleAgentChatPost(
@@ -586,12 +593,33 @@ export async function handleAgentChatPost(
         reserved = await appSql.reserve()
         await activateTenantDbSession(reserved, user.id)
         const scopedDb = createScopedDrizzle(reserved)
+        // The person's tenant context, for the turn and for the memory work around it.
+        const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
+          const run = () => tenantUserAsyncLocal.run(user.id, () => appDbAsyncLocal.run(scopedDb, fn))
+          return requestAiCtx ? requestAiContextAsyncLocal.run(requestAiCtx, run) : run()
+        }
+
+        // Memory saved in this turn (wishes 128d641d, 390d1756): the brain's captures as they
+        // finish, and the proactive capture of the person's message, started now alongside
+        // the reply. A failure to start is logged loud; the reply goes on.
+        let proactive: TurnProactiveCapture | null = null
+        if (userMessageId && message.length > 0) {
+          try {
+            proactive = await inTurn(async () => options.proactiveMemory(user.id, message))
+          } catch (err) {
+            console.error(`[${options.logTag ?? 'api/chat'}] proactive memory capture did not start; the reply goes on`, err)
+          }
+        }
+        const memory = turnMemory({
+          proactive,
+          emit: (evt) => writeLine(evt),
+          logTag: options.logTag ?? 'api/chat',
+        })
 
         // One path: the kernel harness. The reply text comes back from the
         // runtime; stream/surface events flow out through the sinks below.
         const runTurn = () =>
-          tenantUserAsyncLocal.run(user.id, () =>
-            appDbAsyncLocal.run(scopedDb, () =>
+          inTurn(() =>
               runMeasuredTurn(() =>
                 options.dispatch(sessionId, agentUserMessage, {
                   stream: (delta) => {
@@ -604,14 +632,14 @@ export async function handleAgentChatPost(
                       writeLine(evt)
                     }
                     recordIntermediateStep(evt)
+                    memory.observe(evt)
                   },
                 }, user.id, turn),
               ),
-            ),
           )
-        const measured = await (requestAiCtx
-          ? requestAiContextAsyncLocal.run(requestAiCtx, runTurn)
-          : runTurn())
+        const measured = await runTurn()
+        // Before `done` (the surface stops reading there); never throws.
+        await inTurn(() => memory.settle())
         const reply = measured.value
         const usage = await readReplyCost(scopedDb, user.id, measured)
 

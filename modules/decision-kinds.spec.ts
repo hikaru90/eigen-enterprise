@@ -7,6 +7,7 @@ import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
+import { memoryWorthKeeping } from './memory/proactive-capture'
 import { tracesTraceValue } from './traces/decision-kinds'
 import { websitePageAudience } from './website/decision-kinds'
 
@@ -39,6 +40,10 @@ describe('the decision kinds catalog', () => {
     expect(driveFolderFit.choices).toEqual(['fits', 'does_not_fit'])
     expect(driveFolderFit.batch).toBeDefined()
     expect(driveFolderFit.task).toBe('drive.folder_suggest')
+  })
+
+  it('declares Memory’s worth_keeping kind (proactive memory): keep | skip, enforced', () => {
+    expect(DECISION_KINDS.get('memory.worth_keeping')).toBe(memoryWorthKeeping)
   })
 
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {
