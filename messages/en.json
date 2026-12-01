@@ -572,6 +572,7 @@
   "memory_knows_newest": "Showing the newest {count}. Ask the brain about older ones.",
   "memory_knows_no_match": "Nothing in this category.",
   "memory_knows_category": "Category",
+  "memory_knows_change_category": "Filed as",
   "memory_knows_all_categories": "All categories",
   "memory_knows_source_ui": "Typed or spoken in the app",
   "memory_knows_source_assistant": "Through the assistant",

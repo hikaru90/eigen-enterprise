@@ -570,6 +570,7 @@
   "memory_knows_newest": "Die neuesten {count}. Nach älteren fragst du die Brain.",
   "memory_knows_no_match": "Nichts in dieser Kategorie.",
   "memory_knows_category": "Kategorie",
+  "memory_knows_change_category": "Abgelegt als",
   "memory_knows_all_categories": "Alle Kategorien",
   "memory_knows_source_ui": "In der App getippt oder gesprochen",
   "memory_knows_source_assistant": "Über den Assistenten",

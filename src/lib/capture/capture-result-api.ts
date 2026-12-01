@@ -15,6 +15,19 @@ export async function deleteCaptureThought(thoughtId: string): Promise<void> {
   if (!res.ok) throw new Error(await res.text())
 }
 
+/** Re-files a thought under another category (memory.set_thought_category). */
+export async function setCaptureThoughtCategory(thoughtId: string, category: string): Promise<void> {
+  const res = await fetch('/api/capture/category', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ thoughtId, category }),
+  })
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    throw new Error(body?.error ?? `Changing the category failed (HTTP ${res.status}).`)
+  }
+}
+
 export async function retryCaptureEnrich(thoughtId: string): Promise<void> {
   const res = await fetch('/api/capture/enrich-retry', {
     method: 'POST',
