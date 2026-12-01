@@ -8,7 +8,8 @@
  * emitting an exact protocol marker; the runtime only parses that token.
  */
 
-import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
+/** The registry tool that ends the website step (the website module's; called by name, never imported). */
+export const ONBOARDING_SKIP_WEBSITE_TOOL = 'website.skip_founding'
 
 export type OnboardingFacts = {
   /** The scripted first run (welcome boot sequence) is finished or skipped. */
@@ -57,7 +58,7 @@ export function onboardingContextBlock(facts: OnboardingFacts, firstWebsiteQuest
     'Protocol:',
     '- Keep replies short and warm; one question per reply.',
     `- When the owner agrees to start the website, append exactly ${ONBOARDING_START_WEBSITE_MARKER} as the final line of your reply, and in that same reply do this: ${firstWebsiteQuestion}`,
-    `- When the owner declines the website, or says the company already has one, call ${WEBSITE_SKIP_FOUNDING_TOOL} (the website step then ends for good), confirm in one short line, and help with what they want instead. Never offer the website again after that.`,
+    `- When the owner declines the website, or says the company already has one, call ${ONBOARDING_SKIP_WEBSITE_TOOL} (the website step then ends for good), confirm in one short line, and help with what they want instead. Never offer the website again after that.`,
     '- If the owner wants something else first, help with that; the website offer stays open. Never show or mention markers.',
     '[/company onboarding context]',
   ].join('\n')

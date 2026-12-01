@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ONBOARDING_HANDOFF_INSTRUCTION,
+  ONBOARDING_SKIP_WEBSITE_TOOL,
   ONBOARDING_START_WEBSITE_MARKER,
   assistedOnboardingActive,
   onboardingContextBlock,
@@ -9,7 +10,6 @@ import {
   websiteStatusFrom,
   type OnboardingFacts,
 } from './onboarding-context'
-import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
 
 const facts = (over: Partial<OnboardingFacts> = {}): OnboardingFacts => ({
   welcomeCompleted: true,
@@ -69,7 +69,7 @@ describe('onboarding context block', () => {
 
   it('carries the skip protocol: declining or an existing website → the skip tool', () => {
     const block = onboardingContextBlock(facts(), 'q')
-    expect(block).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
+    expect(block).toContain(ONBOARDING_SKIP_WEBSITE_TOOL)
   })
 })
 

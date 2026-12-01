@@ -5,7 +5,6 @@ import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
-import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
 import * as brain from './brain'
 import {
   ORCHESTRATOR_AGENT_ID,
@@ -14,7 +13,7 @@ import {
   ORCHESTRATOR_PERSONA_PROMPT,
   orchestratorAgentConfig,
 } from './brain'
-import { onboardingContextBlock } from './onboarding-context'
+import { ONBOARDING_SKIP_WEBSITE_TOOL, onboardingContextBlock } from './onboarding-context'
 import { connectedReposBlock } from './repos-context'
 
 /** The repos context block's line naming its tools (modules/orchestrator/repos-context.ts). */
@@ -76,8 +75,8 @@ describe('orchestrator: progressive disclosure — the pinned core it is offered
   })
 
   it('pins the tool the onboarding context block tells it to call (skip the website step)', () => {
-    expect(onboardingContextBlock(onboardingFactsForSpec, 'q')).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
-    expect(ORCHESTRATOR_DIRECT_TOOLS).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
+    expect(onboardingContextBlock(onboardingFactsForSpec, 'q')).toContain(ONBOARDING_SKIP_WEBSITE_TOOL)
+    expect(ORCHESTRATOR_DIRECT_TOOLS).toContain(ONBOARDING_SKIP_WEBSITE_TOOL)
   })
 })
 
