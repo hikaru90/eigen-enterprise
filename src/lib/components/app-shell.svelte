@@ -234,7 +234,7 @@
     return Math.min(288, window.innerWidth * 0.85)
   }
   /** A drawer already eased out of sight is unmounted without a second slide. */
-  let skipDrawerOutro = false
+  let skipDrawerOutro = $state(false)
   function hideDraggedDrawer(): void {
     skipDrawerOutro = true
     drawerDrag = null
