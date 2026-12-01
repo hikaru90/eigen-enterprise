@@ -31,7 +31,7 @@
     position: absolute;
     top: -0.25rem;
     right: -0.5rem;
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1;
     color: var(--foreground);

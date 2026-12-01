@@ -420,6 +420,7 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
     'website.app_domain_remove',
     'website.app_mail_enable',
     'website.app_mail_disable',
+    'website.app_usage',
   ]
 
   const agent: ToolContext = {
