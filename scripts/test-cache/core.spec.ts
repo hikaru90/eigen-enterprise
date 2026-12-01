@@ -164,6 +164,55 @@ describe('selectE2e (each file against the commit it last passed on)', () => {
   })
 })
 
+describe('selectE2e by changed lines (records that carry executed lines)', () => {
+  const A = 'src/routes/e2e/a.e2e.ts'
+  const B = 'src/routes/e2e/b.e2e.ts'
+  const allE2e = [A, B]
+  const shell = 'src/lib/components/app-shell.svelte'
+  const state = {
+    ...emptyE2eState(),
+    files: {
+      [A]: { at: 'c1', deps: [shell, 'src/lib/kernel/registry.ts'], lines: { [shell]: [[10, 20]] as [number, number][] } },
+      [B]: { at: 'c1', deps: [shell], lines: { [shell]: [[30, 40]] as [number, number][] } },
+    },
+    importers: { [shell]: ['src/routes/+layout.svelte'] },
+    inner: [shell, 'src/routes/+layout.svelte'],
+    lineMaps: { c1: { fnLines: { [shell]: [[8, 50]] as [number, number][] }, importLines: { [shell]: [[1, 5]] as [number, number][] }, startupLines: {} } },
+  }
+  const at = (changed: string[], hunks: Record<string, { oldStart: number, oldCount: number, newStart: number, newCount: number }[]>, newImportLines = {}) => ({
+    changesByBase: { c1: { changed, global: null } },
+    linesByBase: { c1: { hunks, newImportLines } },
+  })
+  const h = (oldStart: number, oldCount = 1) => ({ oldStart, oldCount, newStart: oldStart, newCount: oldCount })
+  it('a changed line inside a function runs only the tests that executed it', () => {
+    const r = selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(35)] }) })
+    expect(r.files).toEqual([B])
+    expect(r.why[B]).toBe(`it ran ${shell}:35`)
+  })
+  it('a changed line in a function no test executed runs nothing', () => {
+    expect(selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(45)] }) }).files).toEqual([])
+  })
+  it('import lines alone run nothing; a module-level line falls back to the file (and its importers)', () => {
+    expect(selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(3)] }, { [shell]: [[1, 5]] }) }).files).toEqual([])
+    const r = selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(60)] }) })
+    expect(r.files).toEqual([A, B])
+    expect(r.why[A]).toBe(`it ran ${shell}`)
+  })
+  it('a file without line maps (css, a record from before lines) is judged by the file', () => {
+    const css = 'src/app.css'
+    const s2 = { ...state, files: { ...state.files, [A]: { ...state.files[A], deps: [...state.files[A].deps, css] } } }
+    expect(selectE2e({ allE2e, state: s2, ...at([css], { [css]: [h(2)] }) }).files).toEqual([A])
+    const noLines = { ...state, files: { [A]: { at: 'c1', deps: [shell] }, [B]: { at: 'c1', deps: [] } } }
+    expect(selectE2e({ allE2e, state: noLines, ...at([shell], { [shell]: [h(35)] }) }).files).toEqual([A])
+  })
+  it('a changed function line that ran only while the server started runs every file', () => {
+    const boot = { ...state, lineMaps: { c1: { ...state.lineMaps.c1, startupLines: { [shell]: [[44, 46]] as [number, number][] } } } }
+    const r = selectE2e({ allE2e, state: boot, ...at([shell], { [shell]: [h(45)] }) })
+    expect(r.files).toEqual([A, B])
+    expect(r.why[A]).toBe(`${shell}:45 runs only when the server starts`)
+  })
+})
+
 describe('passedE2eFiles (Playwright JSON report)', () => {
   const t = (status: string) => ({ status, results: [] })
   const report = {
@@ -185,7 +234,7 @@ describe('passedE2eFiles (Playwright JSON report)', () => {
 describe('toE2eState (the single-base record before per-file bases)', () => {
   it('gives every recorded file the old base', () => {
     const old = { base: 'c0', map: { tests: { a: ['x'] }, startup: ['s'], importers: { x: ['y'] }, inner: ['x'] } }
-    expect(toE2eState(old)).toEqual({ version: 2, files: { a: { at: 'c0', deps: ['x'] } }, startup: ['s'], importers: { x: ['y'] }, inner: ['x'] })
+    expect(toE2eState(old)).toEqual({ version: 2, files: { a: { at: 'c0', deps: ['x'] } }, startup: ['s'], importers: { x: ['y'] }, inner: ['x'], lineMaps: {} })
     expect(toE2eState(null)).toEqual(emptyE2eState())
     expect(toE2eState({ version: 2, files: {}, startup: [], importers: {}, inner: [] })).toEqual(emptyE2eState())
   })
@@ -222,6 +271,13 @@ describe('merging after a run', () => {
       seen: ['x', 'z'],
     })
     expect(next.files).toEqual({ a: { at: 'c2', deps: ['z'] }, b: { at: 'c1', deps: ['y'] } })
+    // Line maps are kept for every commit a file still stands on, and only those.
+    const withLines = mergeE2eRun(
+      { ...old, lineMaps: { c0: { fnLines: {}, importLines: {}, startupLines: {} }, c1: { fnLines: { f: [[1, 2]] }, importLines: {}, startupLines: {} } } },
+      { at: 'c2', passed: { a: ['z'] }, lines: { a: { f: [[1, 1]] } }, lineMap: { fnLines: { f: [[1, 3]] }, importLines: {}, startupLines: {} }, startup: [], importers: {}, inner: [], seen: [] },
+    )
+    expect(Object.keys(withLines.lineMaps).sort()).toEqual(['c1', 'c2'])
+    expect(withLines.files.a).toEqual({ at: 'c2', deps: ['z'], lines: { f: [[1, 1]] } })
     expect(next.startup).toEqual(['s2'])
     expect(next.importers).toEqual({ x: ['p', 'q'] })
     // x was seen and did not run inner code this time; y was not seen, keeps its old status

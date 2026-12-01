@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { importSpecifiers, resolveChanges } from './derive.mjs'
+import { parseZeroContextDiff } from './lines.mjs'
+import { importLinesOf } from './source-lines.mjs'
 
 export const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const common = path.resolve(root, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim())
@@ -114,6 +116,30 @@ export function e2eTestDeps(e2eFiles) {
     result[e2e] = [...seen].sort()
   }
   return result
+}
+
+/**
+ * What line selection needs for the changes since `base`: the zero-context hunks of every
+ * changed file (working tree against `base`), plus one-line hunks at the lines naming a changed
+ * message key in files that did not change themselves (their lines are the same on both sides),
+ * and the import lines of each file as it is now.
+ * @param {string} base
+ * @param {Record<string, number[]>} messageLines resolveSince(...).messageLines
+ */
+export function linesSince(base, messageLines) {
+  const hunks = parseZeroContextDiff(git(['diff', '-U0', '--no-renames', '--no-color', base]))
+  for (const [file, lines] of Object.entries(messageLines)) {
+    if (hunks[file]) continue
+    hunks[file] = lines.map((l) => ({ oldStart: l, oldCount: 1, newStart: l, newCount: 1 }))
+  }
+  /** @type {Record<string, [number, number][]>} */
+  const newImportLines = {}
+  for (const file of Object.keys(hunks)) {
+    const text = readNow(file)
+    const lines = text == null ? null : importLinesOf(file, text)
+    if (lines) newImportLines[file] = lines
+  }
+  return { hunks, newImportLines }
 }
 
 /** Where scripts/e2e.sh has Playwright write its JSON report. */

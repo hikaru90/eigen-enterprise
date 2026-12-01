@@ -13,7 +13,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { mergeE2eRun, passedE2eFiles, selectE2e, toE2eState } from './core.mjs'
-import { changedSince, e2eTestDeps, forcedFull, head, isCommit, noteSelection, playwrightReport, readJsonl, readState, resolveSince, root, treeClean, writeState } from './lib.mjs'
+import { mergeRanges } from './lines.mjs'
+import { changedSince, e2eTestDeps, forcedFull, linesSince, head, isCommit, noteSelection, playwrightReport, readJsonl, readState, resolveSince, root, treeClean, writeState } from './lib.mjs'
 
 const log = (m) => console.log(`test-cache › e2e: ${m}`)
 const e2eDir = path.join(root, 'src', 'routes', 'e2e')
@@ -28,15 +29,18 @@ const state = toE2eState(readState('e2e'))
 
 /** @type {Record<string, { changed: string[], global: string | null }>} */
 const changesByBase = {}
+/** @type {Record<string, ReturnType<typeof linesSince>>} */
+const linesByBase = {}
 for (const at of new Set(Object.values(state.files).map((r) => r.at))) {
   if (!isCommit(at)) continue
   const r = resolveSince(at, changedSince(at))
   changesByBase[at] = { changed: r.changed, global: r.global }
+  if (state.lineMaps?.[at]) linesByBase[at] = linesSince(at, r.messageLines)
   for (const n of r.notes) log(`since ${at.slice(0, 12)}: ${n}`)
 }
 const sel = forcedFull()
   ? { all: true, reason: 'full run asked for (EE_GATE_FULL=1)', files: allE2e, why: {} }
-  : selectE2e({ allE2e, state, changesByBase, testDeps: e2eTestDeps(allE2e) })
+  : selectE2e({ allE2e, state, changesByBase, testDeps: e2eTestDeps(allE2e), linesByBase })
 const bases = [...new Set(Object.values(state.files).map((r) => r.at))].map((b) => b.slice(0, 12)).join(', ') || 'none'
 
 const dry = process.argv.includes('--dry-run')
@@ -100,15 +104,20 @@ function record() {
   if (!startup || !graph) return log('the run left no startup/graph record; not recording it')
   /** @type {Record<string, Set<string>>} */
   const deps = Object.fromEntries(passed.map((f) => [f, new Set()]))
-  for (const { file, files } of readJsonl(out, 'raw')) {
+  /** @type {Record<string, Record<string, [number, number][]>>} executed lines per e2e file, over its tests */
+  const lines = Object.fromEntries(passed.map((f) => [f, {}]))
+  for (const { file, files, lines: ran } of readJsonl(out, 'raw')) {
     if (!deps[file]) continue
     for (const f of files) deps[file].add(f)
+    for (const [f, r] of Object.entries(ran ?? {})) lines[file][f] = mergeRanges([...(lines[file][f] ?? []), ...r])
   }
   writeState(
     'e2e',
     mergeE2eRun(state, {
       at: startHead,
       passed: Object.fromEntries(Object.entries(deps).map(([k, v]) => [k, [...v]])),
+      lines,
+      lineMap: { fnLines: graph.fnLines ?? {}, importLines: graph.importLines ?? {}, startupLines: startup.lines ?? {} },
       startup: startup.inner,
       importers: graph.importers,
       inner: [...new Set([...graph.inner, ...startup.inner])],

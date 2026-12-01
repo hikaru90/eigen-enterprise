@@ -183,7 +183,7 @@ export function e2eDeps() {
       // inline source maps map coverage back to original lines).
       await session.post('Debugger.enable')
       await session.post('Profiler.enable')
-      await session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true })
+      await session.post('Profiler.startPreciseCoverage', { callCount: false, detailed: false })
       s.middlewares.use((req, res, next) => {
         const url = req.url ?? ''
         if (url === '/__e2e-deps/take' && req.method === 'POST') {

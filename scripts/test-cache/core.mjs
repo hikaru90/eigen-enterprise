@@ -1,6 +1,7 @@
 // Test cache, pure part (scripts/test-cache/README.md): which tests a change can affect.
 // Everything here is data in, data out; git and the file system live in lib.mjs.
 import path from 'node:path'
+import { classifyHunks, mergeRanges, rangesIntersect } from './lines.mjs'
 
 /** Changes that can affect any test: the toolchain, the schema, the messages, the cache itself. */
 const EVERYWHERE = [
@@ -146,12 +147,17 @@ export function expandChanged(changed, importers, inner) {
  * The e2e record: every e2e file with the commit it last passed on (`at`) and the repo files
  * its run there touched (`deps`); plus, for the whole suite, the code that ran while the dev
  * server started, the dev server's import graph and the files whose own code ran.
- * @typedef {{ version: 2, files: Record<string, { at: string, deps: string[] }>, startup: string[], importers: Record<string, string[]>, inner: string[] }} E2eState
+ * Records from the line recorder also carry, per e2e file, the original lines it executed per
+ * repo file (`lines`), and per commit a file stands on, that commit's `lineMaps`: lines inside
+ * functions, import lines and the lines that ran while the server started.
+ * @typedef {[number, number][]} Ranges
+ * @typedef {{ fnLines: Record<string, Ranges>, importLines: Record<string, Ranges>, startupLines: Record<string, Ranges> }} LineMap
+ * @typedef {{ version: 2, files: Record<string, { at: string, deps: string[], lines?: Record<string, Ranges> }>, startup: string[], importers: Record<string, string[]>, inner: string[], lineMaps?: Record<string, LineMap> }} E2eState
  */
 
 /** @returns {E2eState} */
 export function emptyE2eState() {
-  return { version: 2, files: {}, startup: [], importers: {}, inner: [] }
+  return { version: 2, files: {}, startup: [], importers: {}, inner: [], lineMaps: {} }
 }
 
 /**
@@ -162,7 +168,7 @@ export function emptyE2eState() {
  */
 export function toE2eState(stored) {
   if (!stored) return emptyE2eState()
-  if (stored.version === 2) return { ...emptyE2eState(), ...stored }
+  if (stored.version === 2) return { ...emptyE2eState(), ...stored, lineMaps: stored.lineMaps ?? {} }
   if (!stored.base || !stored.map) return emptyE2eState()
   const m = stored.map
   return {
@@ -171,6 +177,7 @@ export function toE2eState(stored) {
     startup: m.startup ?? [],
     importers: m.importers ?? {},
     inner: m.inner ?? [],
+    lineMaps: {},
   }
 }
 
@@ -181,16 +188,22 @@ export function toE2eState(stored) {
  * when one of them can affect every test); a base missing there (the commit is gone) runs.
  * `testDeps[file]`: the repo files the test process itself imports for that e2e file (helpers,
  * $lib fixtures; lib.mjs e2eTestDeps), which the dev server's record cannot see.
- * @param {{ allE2e: string[], state: E2eState, changesByBase: Record<string, { changed: string[], global: string | null }>, testDeps?: Record<string, string[]> }} input
+ * `linesByBase[at]`: the zero-context diff hunks since `at` and the import lines of the files as
+ * they are now. With them and the base's line map, a changed file whose hunks all lie in
+ * functions runs only the tests that executed a changed line; import-only hunks run nothing; a
+ * module-level hunk, a file without a line map, or a test recorded without lines falls back to
+ * the file (and its importers, expandChanged).
+ * @param {{ allE2e: string[], state: E2eState, changesByBase: Record<string, { changed: string[], global: string | null }>, testDeps?: Record<string, string[]>, linesByBase?: Record<string, { hunks: Record<string, { oldStart: number, oldCount: number, newStart: number, newCount: number }[]>, newImportLines: Record<string, Ranges> }> }} input
  * @returns {{ all: boolean, reason: string, files: string[], why: Record<string, string> }}
  */
-export function selectE2e({ allE2e, state, changesByBase, testDeps = {} }) {
+export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesByBase = {} }) {
   // Code that ran while the server started and in no test: no record can say which tests rely
   // on it, so a change there runs every file. Startup code that also runs inside tests is
   // selected by the tests that run it, like any other code.
-  const inTests = new Set(Object.values(state.files).flatMap((r) => r.deps))
+  const records = Object.values(state.files)
+  const inTests = new Set(records.flatMap((r) => r.deps))
   const startup = new Set(state.startup.filter((f) => !inTests.has(f)))
-  /** @type {Map<string, { global: string | null, changed: Set<string>, touched: Set<string> }>} */
+  /** @type {Map<string, { global: string | null, changed: Set<string>, touched: Set<string>, fnHunks: Map<string, Ranges> } | null>} */
   const perBase = new Map()
   const resolve = (at) => {
     if (perBase.has(at)) return perBase.get(at)
@@ -199,12 +212,40 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {} }) {
     if (c) {
       let global = c.global
       for (const f of c.changed) global ??= globalTrigger('e2e', f)
-      const touched = global ? new Set() : expandChanged(c.changed, state.importers, state.inner)
+      /** files judged by their changed lines (all hunks in functions), → those lines */
+      const fnHunks = new Map()
+      const fileLevel = []
+      const map = state.lineMaps?.[at]
+      const diff = linesByBase[at]
+      for (const f of c.changed) {
+        const hunks = diff?.hunks[f]
+        const fnLines = map?.fnLines[f]
+        if (!global && hunks && hunks.length > 0 && fnLines) {
+          const k = classifyHunks({ hunks, fnLines, importLines: map.importLines[f] ?? [], newImportLines: diff.newImportLines[f] })
+          if (k.moduleLevel.length === 0) {
+            if (k.fn.length > 0) fnHunks.set(f, k.fn)
+            continue
+          }
+        }
+        fileLevel.push(f)
+      }
+      const touched = global ? new Set() : expandChanged(fileLevel, state.importers, state.inner)
       if (!global) for (const t of touched) if (startup.has(t)) {
         global = `${t} runs only when the server starts`
         break
       }
-      entry = { global, changed: new Set(c.changed), touched }
+      // A changed function line that ran while the server started and in no test's record.
+      if (!global) for (const [f, fn] of fnHunks) {
+        const boot = map?.startupLines[f]
+        const hit = boot ? rangesIntersect(mergeRanges(boot), fn) : null
+        if (hit === null) continue
+        const inATest = records.some((r) => r.lines?.[f] && rangesIntersect(mergeRanges(r.lines[f]), fn) !== null)
+        if (!inATest) {
+          global = `${f}:${hit} runs only when the server starts`
+          break
+        }
+      }
+      entry = { global, changed: new Set(c.changed), touched, fnHunks }
     }
     perBase.set(at, entry)
     return entry
@@ -225,6 +266,17 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {} }) {
     else {
       const hit = rec.deps.find((f) => base.touched.has(f))
       if (hit) why[file] = `it ran ${hit}`
+      else
+        for (const [f, fn] of base.fnHunks) {
+          if (!rec.lines) {
+            // Recorded before lines: the file decides.
+            if (rec.deps.includes(f)) why[file] = `it ran ${f}`
+          } else if (rec.lines[f]) {
+            const line = rangesIntersect(mergeRanges(rec.lines[f]), fn)
+            if (line !== null) why[file] = `it ran ${f}:${line}`
+          }
+          if (why[file]) break
+        }
     }
   }
   const files = allE2e.filter((f) => why[f])
@@ -258,7 +310,9 @@ export function passedE2eFiles(report) {
 /**
  * The record after a run: files that passed get `at` and this run's deps, the rest keep theirs.
  * @param {E2eState} old
- * @param {{ at: string, passed: Record<string, string[]>, startup: string[], importers: Record<string, string[]>, inner: string[], seen: string[] }} run
+ * `lines` (per passed file) and `lineMap` (this commit's) come from the line recorder; line maps
+ * are kept for exactly the commits some file still stands on.
+ * @param {{ at: string, passed: Record<string, string[]>, lines?: Record<string, Record<string, Ranges>>, lineMap?: LineMap, startup: string[], importers: Record<string, string[]>, inner: string[], seen: string[] }} run
  * @returns {E2eState}
  */
 export function mergeE2eRun(old, run) {
@@ -270,8 +324,14 @@ export function mergeE2eRun(old, run) {
   const inner = new Set(old.inner.filter((f) => !seen.has(f)))
   for (const f of run.inner) inner.add(f)
   const files = { ...old.files }
-  for (const [f, deps] of Object.entries(run.passed)) files[f] = { at: run.at, deps: [...deps].sort() }
-  return { version: 2, files, startup: [...run.startup], importers, inner: [...inner].sort() }
+  for (const [f, deps] of Object.entries(run.passed)) {
+    const lines = run.lines?.[f]
+    files[f] = { at: run.at, deps: [...deps].sort(), ...(lines ? { lines } : {}) }
+  }
+  const maps = { ...(old.lineMaps ?? {}), ...(run.lineMap ? { [run.at]: run.lineMap } : {}) }
+  const standing = new Set(Object.values(files).map((r) => r.at))
+  const lineMaps = Object.fromEntries(Object.entries(maps).filter(([at]) => standing.has(at)))
+  return { version: 2, files, startup: [...run.startup], importers, inner: [...inner].sort(), lineMaps }
 }
 
 /**

@@ -1,7 +1,9 @@
 import type { Browser, BrowserContext, CDPSession, Page } from '@playwright/test'
 // Test cache for browser e2e (scripts/test-cache/README.md): which original repo lines the
 // browser executed inside functions, per test. Each page of every context the worker's browser
-// opens gets its own Chromium block coverage (CDP: Profiler.startPreciseCoverage, detailed);
+// opens gets its own Chromium function coverage (CDP: Profiler.startPreciseCoverage, binary and
+// function-granular: block coverage and the debugger domain made tests 1.8–3× slower; Svelte 5
+// compiles each template branch into its own function, so functions still tell branches apart);
 // `take()` collects what ran since the previous take on every live page (and a page or context
 // takes its own on close), so pages shared by serial tests are split per test like the server.
 // Vite serves every module with an inline source map; coverage-lines.mjs maps the coverage back.
@@ -49,10 +51,23 @@ const noMap = new Set<string>()
 let noMapWritten = 0
 
 /**
- * url → its source, fetched the moment the script is parsed: coverage still lists the scripts
- * of a document the page navigated away from, whose sources are gone by then.
+ * url → its source, fetched once over HTTP from the dev server (no debugger domain in the page):
+ * Vite serves the same transformed module for the same URL during a run (an edit changes the
+ * `?t=` query, and the gate records only runs with no edits). collect() checks the length
+ * against the script V8 ran and fails loud on a mismatch.
  */
 const sourceOf = new Map<string, Promise<string>>()
+function fetchSource(url: string): Promise<string> {
+  let s = sourceOf.get(url)
+  if (!s) {
+    s = fetch(url).then(async (res) => {
+      if (!res.ok) throw new Error(`e2e deps: the dev server answered ${res.status} to ${url}`)
+      return res.text()
+    })
+    sourceOf.set(url, s)
+  }
+  return s
+}
 
 const sessions = new Map<Page, Promise<CDPSession | null>>()
 /** what ran since the last `take()` */
@@ -68,10 +83,13 @@ async function collect(cdp: CDPSession): Promise<void> {
     if (!file) continue
     if (!sc.functions.some((f) => f.ranges[0].count > 0)) continue
     if (!prepared.has(sc.url)) {
-      const fetched = sourceOf.get(sc.url)
-      if (!fetched)
-        throw new Error(`e2e deps: coverage lists ${sc.url} but its source was never captured`)
-      const scriptSource = await fetched
+      const scriptSource = await fetchSource(sc.url)
+      // The module function V8 reports first spans the whole script it ran.
+      const whole = sc.functions[0]?.ranges[0]
+      if (whole && whole.startOffset === 0 && whole.endOffset !== scriptSource.length)
+        throw new Error(
+          `e2e deps: ${sc.url} served ${scriptSource.length} characters but the browser ran ${whole.endOffset}; not mapping a different source`,
+        )
       const map = inlineSourceMap(scriptSource)
       prepared.set(
         sc.url,
@@ -107,20 +125,8 @@ function watchPage(page: Page): Promise<CDPSession | null> {
   if (s) return s
   s = (async () => {
     const cdp = await page.context().newCDPSession(page)
-    cdp.on('Debugger.scriptParsed', (e: { scriptId: string; url: string }) => {
-      if (!e.url || sourceOf.has(e.url) || !repoFileOfUrl(e.url)) return
-      const fetched = cdp
-        .send('Debugger.getScriptSource', { scriptId: e.scriptId })
-        .then((r) => (r as { scriptSource: string }).scriptSource)
-      // Awaited (and its failure raised) by the take that needs it.
-      fetched.catch(() => {})
-      sourceOf.set(e.url, fetched)
-    })
-    await cdp.send('Debugger.enable')
-    // A `debugger;` statement must not stop the page while the debugger domain is on.
-    await cdp.send('Debugger.setSkipAllPauses', { skip: true })
     await cdp.send('Profiler.enable')
-    await cdp.send('Profiler.startPreciseCoverage', { callCount: true, detailed: true })
+    await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false })
     return cdp
   })().catch((err: unknown) => {
     // A popup can close before its session attaches; then it has no coverage to give.
