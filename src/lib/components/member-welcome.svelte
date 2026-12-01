@@ -4,8 +4,12 @@
   /** Ends the first-run server-side (POST /api/onboarding/member-welcome) and says where the handoff goes. */
   async function postMemberWelcome(): Promise<MemberHandoff> {
     const res = await fetch('/api/onboarding/member-welcome', { method: 'POST' })
-    const body = (await res.json().catch(() => null)) as { handoff?: MemberHandoff; error?: string } | null
-    if (!res.ok) throw new Error(body?.error ?? `Saving that the welcome is done failed (HTTP ${res.status}).`)
+    const body = (await res.json().catch(() => null)) as {
+      handoff?: MemberHandoff
+      error?: string
+    } | null
+    if (!res.ok)
+      throw new Error(body?.error ?? `Saving that the welcome is done failed (HTTP ${res.status}).`)
     if (body?.handoff !== 'brain' && body?.handoff !== 'messages')
       throw new Error('The server did not say where the welcome hands off to.')
     return body.handoff
@@ -13,15 +17,26 @@
 </script>
 
 <script lang="ts">
+  import Bell from '@lucide/svelte/icons/bell'
   import Check from '@lucide/svelte/icons/check'
+  import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import Download from '@lucide/svelte/icons/download'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import BootOpening from '$lib/components/boot-opening.svelte'
   import BootOrb from '$lib/components/boot-orb.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import FirstRunContinue from '$lib/components/first-run-continue.svelte'
+  import FirstRunSecondary from '$lib/components/first-run-secondary.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { BOOT_MS, HELLO_MS, bootTimers, openBootSequence, watchReducedMotion } from '$lib/onboarding/boot-sequence'
+  import {
+    BOOT_MS,
+    HELLO_MS,
+    bootTimers,
+    openBootSequence,
+    watchReducedMotion,
+  } from '$lib/onboarding/boot-sequence'
   import { m } from '$lib/paraglide/messages.js'
   import { postSubscribe, postTestPush, shownPushFailure, subscribeToPush } from '$lib/push/client'
   import { onInstallChange, readInstallEnvironment } from '$lib/pwa/install'
@@ -83,11 +98,15 @@
 
   // svelte-ignore state_referenced_locally
   const lines = [
-    companyName ? m.member_welcome_to_company({ company: companyName }) : m.member_welcome_to_unnamed(),
+    companyName
+      ? m.member_welcome_to_company({ company: companyName })
+      : m.member_welcome_to_unnamed(),
     m.member_welcome_what_lives_here(),
   ]
   // svelte-ignore state_referenced_locally
-  const greeting = firstName ? m.member_welcome_hello({ name: firstName }) : m.member_welcome_hello_unnamed()
+  const greeting = firstName
+    ? m.member_welcome_hello({ name: firstName })
+    : m.member_welcome_hello_unnamed()
 
   let act = $state<Act>('boot')
   let lineIndex = $state(0)
@@ -111,6 +130,14 @@
   const reachableDone = $derived(
     (install === 'hidden' || install === 'done') && push !== 'ask' && push !== 'install-first',
   )
+
+  /** Up to two initials for a person without a picture. */
+  function initials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean)
+    return (
+      (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')
+    ).toUpperCase()
+  }
 
   function pulse(): void {
     if (isSoundEnabled()) playActPulse()
@@ -152,7 +179,11 @@
   /** Any key advances the opening and the lines — not while a control has focus (it handles its own key). */
   function onKeydown(e: KeyboardEvent): void {
     if (IGNORED_KEYS.has(e.key) || e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.target instanceof HTMLElement && e.target.closest('button, a, input, textarea, select, [role="dialog"]')) return
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.closest('button, a, input, textarea, select, [role="dialog"]')
+    )
+      return
     if (act === 'boot' || act === 'hello' || act === 'lines') advance()
   }
 
@@ -189,7 +220,9 @@
       if (isSoundEnabled()) playConnectChime()
     } catch (err) {
       pushError = shownPushFailure(err)
-      await readPushState().catch((e) => console.error('[member-welcome] re-reading notifications failed', e))
+      await readPushState().catch((e) =>
+        console.error('[member-welcome] re-reading notifications failed', e),
+      )
     } finally {
       pushBusy = false
     }
@@ -221,7 +254,9 @@
       console.error('[member-welcome] reading the install state failed', err)
     }
     const stopInstall = watchInstall(readInstallState)
-    readPushState().catch((err) => console.error('[member-welcome] reading notifications failed', err))
+    readPushState().catch((err) =>
+      console.error('[member-welcome] reading notifications failed', err),
+    )
     timers.later(() => act === 'boot' && go('hello'), bootMs)
     return () => {
       timers.clear()
@@ -230,160 +265,236 @@
     }
   })
 
-  const rowClass = 'flex min-h-11 items-center justify-between gap-4 border-b border-border py-2 text-sm'
-  const actionClass =
-    'text-sm font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50'
+  // The owner tour's tokens (welcome-wizard.svelte), one scale for every act: the lines' type
+  // (sentences), its quiet line, its Continue buttons (text on the lines, filled on content
+  // acts as in its domain/mail acts) and its muted Skip.
+  const lineClass = 'text-2xl font-light tracking-tight text-balance sm:text-3xl'
+  const quietClass = 'text-base leading-relaxed text-balance text-muted-foreground sm:text-lg'
+  /** One row of the reachable list: icon · label · state — every row the same width and height. */
+  const rowClass =
+    'grid h-14 w-full grid-cols-[1.25rem_1fr_1.25rem] items-center gap-3 px-3 text-left text-sm'
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
+{#snippet skip()}
+  <FirstRunSecondary busy={finishing} onclick={() => void done()} data-testid="member-welcome-skip">
+    {m.member_welcome_skip()}
+  </FirstRunSecondary>
+{/snippet}
+
+<!--
+  One centered column, one vertical scale: orb → (eyebrow 8px) heading → 24px content → 32px
+  actions (Continue, then Skip 8px under it). The whole act is centered vertically as one unit.
+-->
 <div
   class="flex w-full flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6"
   data-testid="member-welcome"
 >
   <BootOrb dissolving={act === 'leaving'} />
 
-  <div class="relative w-full max-w-xl" aria-live="polite">
-    {#if act === 'boot' || act === 'hello'}
-      <BootOpening {act} {greeting} {motion} continueLabel={m.member_welcome_continue()} onadvance={advance} />
+  <div class="flex w-full max-w-xl flex-col items-center text-center" aria-live="polite">
+    {#if act === 'boot' || act === 'hello' || act === 'leaving'}
+      {#if act !== 'leaving'}
+        <BootOpening
+          {act}
+          {greeting}
+          {motion}
+          continueLabel={m.member_welcome_continue()}
+          onadvance={advance}
+        />
+      {/if}
+      <div class="mt-8 flex flex-col items-center" class:invisible={act === 'leaving'}>
+        {@render skip()}
+      </div>
     {:else if act === 'lines'}
-      <div class="text-center">
-        {#key lineIndex}
-          <p
-            class="text-2xl font-light tracking-tight text-balance sm:text-3xl"
+      {#key lineIndex}
+        <button type="button" class="cursor-pointer text-inherit" onclick={advance}>
+          <span
+            class="block {lineIndex === 0 ? lineClass : quietClass}"
             in:fly={{ y: 10 * motion, duration: 700 * motion }}
           >
-            <button type="button" class="cursor-pointer text-inherit" onclick={advance}>{lines[lineIndex]}</button>
-          </p>
-        {/key}
-        <button
-          type="button"
-          class="mt-10 h-10 px-8 text-sm font-medium text-foreground underline-offset-4 hover:underline"
-          onclick={advance}
-          data-testid="member-welcome-continue"
-        >
-          {m.member_welcome_continue()}
+            {lines[lineIndex]}
+          </span>
         </button>
+      {/key}
+      <div class="mt-8 flex flex-col items-center gap-3">
+        <FirstRunContinue onclick={advance} data-testid="member-welcome-continue">
+          {m.member_welcome_continue()}
+        </FirstRunContinue>
+        {@render skip()}
       </div>
     {:else if act === 'team'}
-      <div class="mx-auto max-w-md" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {inviterName ? m.member_welcome_invited_by({ inviter: inviterName }) : m.member_welcome_people_here()}
-        </h1>
-        <ul class="mt-8 flex flex-col gap-3" data-testid="member-welcome-team">
+      <section
+        class="flex w-full flex-col items-center"
+        in:fly={{ y: 10 * motion, duration: 700 * motion }}
+      >
+        {#if inviterName}
+          <p class="text-sm text-muted-foreground" data-testid="member-welcome-inviter">
+            {m.member_welcome_invited_by({ inviter: inviterName })}
+          </p>
+        {/if}
+        <h1 class="{lineClass} {inviterName ? 'mt-2' : ''}">{m.member_welcome_team()}</h1>
+        <ul
+          class="mt-6 flex w-fit max-w-full flex-col gap-1 text-left"
+          data-testid="member-welcome-team"
+        >
           {#each team as person (person.id)}
-            <li class="flex items-center gap-3">
+            <li class="flex h-12 min-w-0 items-center gap-3">
               {#if person.image}
-                <img src={person.image} alt={person.name} class="size-10 shrink-0 rounded-full object-cover" />
+                <img
+                  src={person.image}
+                  alt={person.name}
+                  class="size-9 shrink-0 rounded-full object-cover"
+                />
               {:else}
                 <span
-                  class="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-medium text-muted-foreground"
-                  aria-hidden="true">{person.name.trim().charAt(0).toUpperCase()}</span
+                  class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
+                  aria-hidden="true">{initials(person.name)}</span
                 >
               {/if}
               <span class="flex min-w-0 flex-col">
-                <span class="truncate text-sm font-medium">{person.name}</span>
+                <span class="truncate text-sm leading-5 font-medium">{person.name}</span>
                 {#if person.title}
-                  <span class="truncate text-xs text-muted-foreground">{person.title}</span>
+                  <span class="truncate text-xs leading-4 text-muted-foreground"
+                    >{person.title}</span
+                  >
                 {/if}
               </span>
             </li>
           {/each}
         </ul>
-        <div class="mt-10 text-center">
-          <button
-            type="button"
-            class="h-10 px-8 text-sm font-medium text-foreground underline-offset-4 hover:underline"
-            onclick={afterTeam}
-            data-testid="member-welcome-continue"
-          >
+        <div class="mt-8 flex flex-col items-center gap-3">
+          <FirstRunContinue onclick={afterTeam} data-testid="member-welcome-continue">
             {m.member_welcome_continue()}
-          </button>
+          </FirstRunContinue>
+          {@render skip()}
         </div>
-      </div>
+      </section>
     {:else if act === 'reachable'}
-      <div class="mx-auto max-w-md" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="member-welcome-reachable">
-        <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {m.member_welcome_reachable()}
-        </h1>
-        <div class="mt-8 flex flex-col">
+      <section
+        class="flex w-full flex-col items-center"
+        in:fly={{ y: 10 * motion, duration: 700 * motion }}
+        data-testid="member-welcome-reachable"
+      >
+        <h1 class={lineClass}>{m.member_welcome_reachable()}</h1>
+        <div
+          class="mt-6 flex w-full max-w-xs flex-col divide-y divide-border border-y border-border"
+        >
           {#if install !== 'hidden'}
-            <div class={rowClass} data-testid="member-welcome-install">
-              {#if install === 'done'}
-                <span class="inline-flex items-center gap-2"><Check class="size-4" strokeWidth={1.75} />{m.member_welcome_installed()}</span>
-              {:else}
-                <button type="button" class={actionClass} onclick={() => installDialog?.show()}>
-                  {m.member_welcome_install()}
-                </button>
-              {/if}
-            </div>
+            {#if install === 'done'}
+              <div class={rowClass} data-testid="member-welcome-install" data-done="true">
+                <Download
+                  class="size-5 text-muted-foreground"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <span>{m.member_welcome_installed()}</span>
+                <Check class="size-5" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="{rowClass} hover:bg-muted/50"
+                onclick={() => installDialog?.show()}
+                data-testid="member-welcome-install"
+              >
+                <Download
+                  class="size-5 text-muted-foreground"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <span class="font-medium">{m.member_welcome_install()}</span>
+                <ChevronRight
+                  class="size-5 text-muted-foreground"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              </button>
+            {/if}
           {/if}
           {#if push !== 'hidden'}
-            <div class={rowClass} data-testid="member-welcome-notifications">
-              {#if push === 'on' || push === 'tested'}
-                <span class="inline-flex items-center gap-2"
-                  ><Check class="size-4" strokeWidth={1.75} />{push === 'tested'
-                    ? m.member_welcome_notifications_tested()
-                    : m.member_welcome_notifications_on()}</span
-                >
-              {:else if push === 'ask'}
-                <button type="button" class={actionClass} disabled={pushBusy} onclick={() => void turnOnNotifications()}>
-                  {#if pushBusy}<LoaderCircle class="mr-1 inline size-4 animate-spin" strokeWidth={1.75} />{/if}
-                  {m.member_welcome_notifications()}
-                </button>
-              {:else if push === 'install-first'}
-                <span class="text-muted-foreground">{m.member_welcome_notifications_install_first()}</span>
-              {:else if push === 'denied'}
-                <span class="text-muted-foreground">{m.member_welcome_notifications_blocked()}</span>
-              {/if}
-            </div>
+            {#if push === 'ask'}
+              <button
+                type="button"
+                class="{rowClass} hover:bg-muted/50 disabled:opacity-50"
+                disabled={pushBusy}
+                onclick={() => void turnOnNotifications()}
+                data-testid="member-welcome-notifications"
+              >
+                <Bell class="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+                <span class="font-medium">{m.member_welcome_notifications()}</span>
+                {#if pushBusy}
+                  <LoaderCircle
+                    class="size-5 animate-spin text-muted-foreground"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                {:else}
+                  <ChevronRight
+                    class="size-5 text-muted-foreground"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                {/if}
+              </button>
+            {:else}
+              <div
+                class="{rowClass} {push === 'on' || push === 'tested'
+                  ? ''
+                  : 'h-auto min-h-14 py-3'}"
+                data-testid="member-welcome-notifications"
+                data-done={push === 'on' || push === 'tested'}
+              >
+                <Bell class="size-5 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
+                {#if push === 'on' || push === 'tested'}
+                  <span
+                    >{push === 'tested'
+                      ? m.member_welcome_notifications_tested()
+                      : m.member_welcome_notifications_on()}</span
+                  >
+                  <Check class="size-5" strokeWidth={1.75} aria-hidden="true" />
+                {:else}
+                  <span class="text-xs leading-5 text-muted-foreground">
+                    {push === 'install-first'
+                      ? m.member_welcome_notifications_install_first()
+                      : m.member_welcome_notifications_blocked()}
+                  </span>
+                  <span aria-hidden="true"></span>
+                {/if}
+              </div>
+            {/if}
           {/if}
         </div>
         {#if pushError}
           <ErrorNotice
-            class="mt-4"
+            class="mt-4 w-full max-w-xs text-left"
             error={pushError.error}
             agent={pushError.agent}
             attempted="Turning on notifications in the member welcome (subscribe, then POST /api/push/test)"
           />
         {/if}
-        <div class="mt-10 text-center">
-          <button
-            type="button"
-            class="h-10 px-8 text-sm font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50"
-            disabled={finishing}
+        <div class="mt-8 flex flex-col items-center gap-3">
+          <FirstRunContinue
+            busy={finishing}
             onclick={() => void done()}
             data-testid="member-welcome-continue"
           >
             {reachableDone ? m.member_welcome_continue() : m.member_welcome_later()}
-          </button>
+          </FirstRunContinue>
+          {@render skip()}
         </div>
-      </div>
+      </section>
+    {/if}
+
+    {#if finishError}
+      <ErrorNotice
+        class="mt-6 items-center text-center leading-relaxed"
+        error={finishError}
+        attempted="Finishing the member welcome (POST /api/onboarding/member-welcome)"
+      />
     {/if}
   </div>
-
-  {#if finishError}
-    <ErrorNotice
-      class="mt-6 items-center text-center leading-relaxed"
-      error={finishError}
-      attempted="Finishing the member welcome (POST /api/onboarding/member-welcome)"
-    />
-  {/if}
-
-  {#if act !== 'leaving'}
-    <div class="fixed right-5 bottom-5">
-      <button
-        type="button"
-        class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
-        disabled={finishing}
-        onclick={() => void done()}
-        data-testid="member-welcome-skip"
-      >
-        {#if finishing}<LoaderCircle class="size-3 animate-spin" strokeWidth={1.75} />{/if}
-        {m.member_welcome_skip()}
-      </button>
-    </div>
-  {/if}
 </div>
 
 <InstallAppDialog bind:this={installDialog} />

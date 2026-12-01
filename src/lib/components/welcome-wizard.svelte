@@ -1,15 +1,17 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { invalidateAll } from '$app/navigation'
+  import BootOpening from '$lib/components/boot-opening.svelte'
+  import BootOrb from '$lib/components/boot-orb.svelte'
   import DomainBuy from '$lib/components/domains/domain-buy.svelte'
   import DomainConnect from '$lib/components/domains/domain-connect.svelte'
   import DomainProgress from '$lib/components/domains/domain-progress.svelte'
-  import BootOpening from '$lib/components/boot-opening.svelte'
-  import BootOrb from '$lib/components/boot-orb.svelte'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
+  import FirstRunContinue from '$lib/components/first-run-continue.svelte'
+  import FirstRunSecondary from '$lib/components/first-run-secondary.svelte'
   import ProviderOnboarding from '$lib/components/provider-onboarding.svelte'
+  import { Button } from '$lib/components/ui/button'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import type { BoughtDomain } from '$lib/domains/contract'
   import { EMPTY_REGISTRANT, type RegistrantDefaults } from '$lib/domains/registrant-defaults'
@@ -503,17 +505,7 @@
             class="focus:border-black h-11 w-full border-0 border-b border-black/25 bg-transparent px-1 text-center text-lg outline-none disabled:opacity-50"
             disabled={savingName}
           />
-          <button
-            type="submit"
-            class="h-10 px-8 text-sm font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50"
-            disabled={savingName}
-          >
-            {#if savingName}
-              <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-            {:else}
-              Continue
-            {/if}
-          </button>
+          <FirstRunContinue type="submit" busy={savingName}>Continue</FirstRunContinue>
         </form>
         {#if nameError}
           <ErrorNotice
@@ -538,21 +530,15 @@
           </button>
         {/key}
         <div>
-          <button
+          <FirstRunContinue
             type="button"
-            class={isLastLine
-              ? 'mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50'
-              : 'mt-8 h-11 px-10 text-sm font-medium text-foreground underline-offset-4 hover:underline'}
-            disabled={completing}
             onclick={nextLine}
             data-testid="onboarding-continue"
+            class="mt-8"
+            busy={completing}
           >
-            {#if completing}
-              <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-            {:else}
-              {isLastLine && lastLineBegins ? 'Begin' : 'Continue'}
-            {/if}
-          </button>
+            {isLastLine && lastLineBegins ? 'Begin' : 'Continue'}
+          </FirstRunContinue>
         </div>
       </div>
     {:else if act === 'domain'}
@@ -575,14 +561,14 @@
             So you need two things: a domain you own, and access to its DNS settings — usually where
             you bought it (Namecheap, GoDaddy, Cloudflare, IONOS, …).
           </p>
-          <button
+          <FirstRunContinue
             type="button"
-            class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             onclick={haveOwnDomain}
             data-testid="onboarding-have-domain"
+            class="mt-8"
           >
             I have a domain and DNS access
-          </button>
+          </FirstRunContinue>
         {:else if bought}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
             {DOMAIN_HEADING}
@@ -598,27 +584,27 @@
             {/key}
           </div>
           {#if boughtFailed}
-            <button
+            <FirstRunContinue
               type="button"
-              class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               onclick={() => {
                 bought = null
                 boughtFailed = null
                 domainChoice = 'buy'
               }}
               data-testid="onboarding-domain-retry"
+              class="mt-8"
             >
               Choose another name
-            </button>
+            </FirstRunContinue>
           {:else}
-            <button
+            <FirstRunContinue
               type="button"
-              class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               onclick={() => bought && continueWithDomain(bought.name)}
               data-testid="onboarding-continue"
+              class="mt-8"
             >
               Continue
-            </button>
+            </FirstRunContinue>
           {/if}
         {:else if domainChoice === 'buy'}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
@@ -637,14 +623,14 @@
             <DomainConnect onconnected={(d) => (connected = d)} />
           </div>
           {#if connected}
-            <button
+            <FirstRunContinue
               type="button"
-              class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               onclick={() => connected && continueWithDomain(connected.name)}
               data-testid="onboarding-continue"
+              class="mt-8"
             >
               Continue
-            </button>
+            </FirstRunContinue>
           {/if}
         {:else}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
@@ -656,25 +642,24 @@
           </p>
           <div class="mt-8 flex flex-col items-center gap-3">
             {#if canBuy}
-              <button
+              <FirstRunContinue
                 type="button"
-                class="h-11 w-64 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                 onclick={() => (domainChoice = 'buy')}
                 data-testid="onboarding-domain-buy"
+                class="w-64"
               >
                 Buy one here
-              </button>
+              </FirstRunContinue>
             {/if}
-            <button
-              type="button"
-              class={canBuy
-                ? 'h-11 w-64 px-10 text-sm font-medium text-foreground underline-offset-4 hover:underline'
-                : 'h-11 w-64 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90'}
+            <Button
+              size="lg"
+              variant={canBuy ? 'outline' : 'default'}
+              class="w-64"
               onclick={() => (domainChoice = 'have')}
               data-testid="onboarding-have-domain"
             >
               I already have one
-            </button>
+            </Button>
           </div>
           {#if domainError}
             <ErrorNotice
@@ -686,14 +671,14 @@
         {/if}
         {#if !bought}
           <div>
-            <button
+            <FirstRunSecondary
               type="button"
-              class="text-muted-foreground hover:text-foreground mt-8 text-xs"
               onclick={skipDomain}
               data-testid="onboarding-domain-skip"
+              class="mt-8"
             >
               Skip this step
-            </button>
+            </FirstRunSecondary>
           </div>
         {/if}
       </div>
@@ -711,19 +696,15 @@
           {canBuy ? 'buy or connect' : 'add'} a domain — or continue without email for now and set it
           up later in Settings.
         </p>
-        <button
+        <FirstRunContinue
           type="button"
-          class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-          disabled={completing}
           onclick={afterMail}
           data-testid="onboarding-continue"
+          class="mt-8"
+          busy={completing}
         >
-          {#if completing}
-            <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-          {:else}
-            Continue
-          {/if}
-        </button>
+          Continue
+        </FirstRunContinue>
       </div>
     {:else if act === 'mail' && managedMail}
       <div
@@ -744,19 +725,15 @@
             </p>
           {/if}
           <div class="text-center">
-            <button
+            <FirstRunContinue
               type="button"
-              class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              disabled={completing}
               onclick={afterMail}
               data-testid="onboarding-continue"
+              class="mt-8"
+              busy={completing}
             >
-              {#if completing}
-                <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-              {:else}
-                Continue
-              {/if}
-            </button>
+              Continue
+            </FirstRunContinue>
           </div>
         {:else}
           <p class="text-muted-foreground mt-3 text-center text-sm text-balance">
@@ -787,17 +764,9 @@
                 >
               </span>
             </label>
-            <button
-              type="submit"
-              class="mt-2 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              disabled={senderSaving}
-            >
-              {#if senderSaving}
-                <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-              {:else}
-                Use this address
-              {/if}
-            </button>
+            <FirstRunContinue type="submit" class="mt-2" busy={senderSaving}>
+              Use this address
+            </FirstRunContinue>
           </form>
           {#if senderError}
             <ErrorNotice
@@ -822,19 +791,15 @@
             Test email sent to {mailSentTo}
           </p>
           <div class="text-center">
-            <button
+            <FirstRunContinue
               type="button"
-              class="mt-8 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              disabled={completing}
               onclick={afterMail}
               data-testid="onboarding-continue"
+              class="mt-8"
+              busy={completing}
             >
-              {#if completing}
-                <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-              {:else}
-                Continue
-              {/if}
-            </button>
+              Continue
+            </FirstRunContinue>
           </div>
         {:else}
           <p class="text-muted-foreground mt-3 text-center text-sm text-balance">
@@ -934,19 +899,13 @@
                 press Try again.
               </p>
             {/if}
-            <button
-              type="submit"
-              class="mt-2 h-11 bg-primary px-10 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              disabled={mailSaving}
-            >
-              {#if mailSaving}
-                <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
-              {:else if mailVerifyAddress}
+            <FirstRunContinue type="submit" class="mt-2" busy={mailSaving}>
+              {#if mailVerifyAddress}
                 Try again
               {:else}
                 Send me a test email
               {/if}
-            </button>
+            </FirstRunContinue>
           </form>
           {#if mailError}
             <ErrorNotice
@@ -979,26 +938,17 @@
 
   <div class="mt-12 flex items-center gap-6">
     {#if act !== 'boot' && act !== 'hello' && (history.length > 0 || (act === 'lines' && lineIndex > 0))}
-      <button
-        type="button"
-        class="text-muted-foreground hover:text-foreground text-xs"
-        onclick={goBack}
-        data-testid="onboarding-back"
-      >
+      <FirstRunSecondary type="button" onclick={goBack} data-testid="onboarding-back">
         ← Back
-      </button>
+      </FirstRunSecondary>
     {/if}
-    <button
+    <FirstRunSecondary
       type="button"
-      class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
-      disabled={completing}
       onclick={() => void complete()}
       data-testid="skip-onboarding"
+      busy={completing}
     >
-      {#if completing}
-        <LoaderCircle class="size-3 animate-spin" strokeWidth={1.75} />
-      {/if}
       Skip for now
-    </button>
+    </FirstRunSecondary>
   </div>
 </div>

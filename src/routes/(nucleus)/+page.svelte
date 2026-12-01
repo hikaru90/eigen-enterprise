@@ -3,7 +3,7 @@
   import { goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { markChatOpenPending, markHandoffPending } from '$lib/components/assistant/handoff'
-  import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
+  import FirstRunFrame from '$lib/components/first-run-frame.svelte'
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
   import { saveHiddenTiles } from '$lib/dashboard/save-tiles'
@@ -52,15 +52,8 @@
 <svelte:head><title>{docTitle(data.dashboard ? 'Dashboard' : 'Welcome')}</title></svelte:head>
 
 {#if data.memberFirstRun}
-  <!-- The member first-run: a person who joined, on their first arrival. Full-screen like the owner's tour,
-       with the same header (the settings cog holds sound on/off). -->
-  <div class="flex min-h-dvh w-full flex-col px-4 sm:px-6 lg:px-10">
-    <header class="relative flex shrink-0 justify-center pt-6 pb-2">
-      <p class="text-sm font-semibold tracking-tight text-muted-foreground">eigenEnterprise</p>
-      <div class="absolute top-5 right-0 flex items-center gap-3">
-        <HomeSettingsMenu />
-      </div>
-    </header>
+  <!-- The member first-run: a person who joined, on their first arrival. -->
+  <FirstRunFrame>
     <MemberWelcome
       firstName={data.memberFirstRun.firstName}
       companyName={data.memberFirstRun.companyName}
@@ -68,19 +61,11 @@
       team={data.memberFirstRun.team}
       onhandoff={handleMemberHandoff}
     />
-  </div>
+  </FirstRunFrame>
 {:else if data.showWelcome}
-  <!-- The welcome wizard (its provider step is the hard gate) runs without the
-       app shell: it keeps its own header with the settings cog. -->
-  <div class="flex min-h-dvh w-full flex-col px-4 sm:px-6 lg:px-10">
-    <header class="relative flex shrink-0 justify-center pt-6 pb-2">
-      <p class="text-sm font-semibold tracking-tight text-muted-foreground">eigenEnterprise</p>
-      <div class="absolute top-5 right-0 flex items-center gap-3">
-        <HomeSettingsMenu />
-      </div>
-    </header>
-
-    <!-- First open: the boot sequence leads; the provider step inside it stays a hard gate. -->
+  <!-- The welcome wizard (its provider step is the hard gate) runs without the app shell.
+       First open: the boot sequence leads; the provider step inside it stays a hard gate. -->
+  <FirstRunFrame>
     <WelcomeWizard
       providerReady={!data.needsOnboarding}
       needsMail={data.needsMail}
@@ -90,7 +75,7 @@
       returnedFromProvider={data.returnedFromProvider}
       oncomplete={handleOnboardingComplete}
     />
-  </div>
+  </FirstRunFrame>
 {:else if data.dashboard && data.shell}
   <Dashboard
     dashboard={data.dashboard}

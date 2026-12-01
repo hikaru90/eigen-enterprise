@@ -106,18 +106,22 @@ describe('member-welcome (the member first-run)', () => {
   it('the team act: who invited them, and the people here with picture, name and position', async () => {
     renderWelcome()
     await toTeam()
-    await expect.element(page.getByText('Olga Owner invited you. These are the people here:')).toBeInTheDocument()
+    await expect.element(page.getByTestId('member-welcome-inviter')).toHaveTextContent('Olga Owner invited you.')
+    await expect.element(page.getByRole('heading', { name: 'Your team' })).toBeInTheDocument()
     const team = page.getByTestId('member-welcome-team')
     await expect.element(team.getByText('Olga Owner')).toBeInTheDocument()
     await expect.element(team.getByText('CEO')).toBeInTheDocument()
     await expect.element(team.getByText('Paul Partner')).toBeInTheDocument()
     await expect.element(team.getByRole('img', { name: 'Paul Partner' })).toBeInTheDocument()
+    // No picture: initials on the neutral circle.
+    await expect.element(team.getByText('OO', { exact: true })).toBeInTheDocument()
   })
 
   it('no inviter: the inviter line is dropped, nothing invented', async () => {
     renderWelcome({ inviterName: null })
     await toTeam()
-    await expect.element(page.getByText('These are the people here:', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: 'Your team' })).toBeInTheDocument()
+    await expect.element(page.getByTestId('member-welcome-inviter')).not.toBeInTheDocument()
     await expect.element(page.getByText(/invited you/)).not.toBeInTheDocument()
   })
 

@@ -101,13 +101,17 @@ test('invite link → passkey (no email) → group → remove ends the session',
   await b.getByTestId('invite-create-passkey').click()
   await b.waitForURL((u) => !u.pathname.startsWith('/invite'), { timeout: 30_000 })
   // P-5: the profile step first — names pre-filled from the invite, a picture to add …
-  await expect(b).toHaveURL(/\/welcome\/profile\?next=%2Fmessages$/)
+  await expect(b).toHaveURL(/\/welcome\/profile\?next=%2F$/)
   await expect(b.getByTestId('profile-first-name')).toHaveValue(profileNames(bName).firstName)
   await expect(b.getByTestId('profile-last-name')).toHaveValue(profileNames(bName).lastName)
   await completeProfileStepInUi(b, profileNames(bName))
-  // … then an invited member lands in Messages — no company onboarding.
-  await expect(b).toHaveURL(/\/messages/)
+  // … then an invited member lands in the member first-run on `/` — no company onboarding
+  // (its acts: member-first-run.e2e.ts). Skip ends it, never to return.
+  await expect(b.getByTestId('member-welcome')).toBeVisible()
   await expect(b.getByTestId('skip-onboarding')).toHaveCount(0)
+  await waitForHydration(b)
+  await b.getByTestId('member-welcome-skip').click()
+  await expect(b.getByTestId('member-welcome')).toHaveCount(0, { timeout: 20_000 })
 
   const [bRow] = await sql()`select id, role, name from "user" where email = ${bEmail}`
   expect(bRow).toMatchObject({ role: 'member', name: bName })
