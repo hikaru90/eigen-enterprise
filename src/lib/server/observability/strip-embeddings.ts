@@ -43,6 +43,10 @@ export function stripEmbeddingsFromValue(value: unknown): unknown {
   if (value === null || value === undefined) return value
   if (isEmbeddingVectorArray(value)) return undefined
   if (typeof value !== 'object') return value
+  // Values that define their own JSON form (Date → ISO-8601 string) take it
+  // here, exactly as JSON.stringify would: walking a Date's own keys yields `{}`.
+  const toJSON = (value as { toJSON?: unknown }).toJSON
+  if (typeof toJSON === 'function') return stripEmbeddingsFromValue(toJSON.call(value))
   if (Array.isArray(value)) {
     const out: unknown[] = []
     for (const item of value) {
