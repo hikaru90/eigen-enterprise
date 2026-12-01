@@ -68,10 +68,17 @@ export type CallsClient = {
   schedule(input: ScheduleCall): Promise<ScheduleResult>
   inviteGuests(id: string, guests: string[], timeZone: string): Promise<ScheduleResult>
   revokeGuest(id: string, guestId: string): Promise<CallDto>
-  /** One chunk of my own microphone (call transcripts): its segment, or null when it held no speech. */
-  transcribe(id: string, chunk: Blob, durationMs: number): Promise<TranscriptSegmentDto | null>
+  /**
+   * One chunk of my own microphone (call transcripts): its segment, or null when it held no speech.
+   * `ageMs`: how long ago its recording ended (a chunk sent again after a failure keeps its place).
+   */
+  transcribe(id: string, chunk: Blob, durationMs: number, ageMs?: number): Promise<TranscriptSegmentDto | null>
   /** Turn the transcription of my own microphone on or off. */
   setTranscription(id: string, on: boolean): Promise<CallDto>
+  /** Turn the transcription of the whole call off or back on (everyone in it sees it). */
+  setCallTranscription(id: string, on: boolean): Promise<CallDto>
+  /** Delete the transcript of a call that is over, for everyone. */
+  deleteTranscript(id: string): Promise<{ deleted: number }>
 }
 
 /** The Company Brain in a call (members only — a guest has none of these). */
@@ -173,16 +180,17 @@ export function guestChatClient(linkToken: string): ChatClient {
 /** The calls the live call (ActiveCall + CallTranscription) needs; a member's or a guest's. */
 export type LiveCallClient = Pick<
   CallsClient,
-  'accept' | 'token' | 'hangup' | 'get' | 'transcribe' | 'setTranscription'
+  'accept' | 'token' | 'hangup' | 'get' | 'transcribe' | 'setTranscription' | 'setCallTranscription'
 >
 
 /** A chunk goes as its raw audio (exempt from the CSRF origin check, like dictation) with its length in a header. */
-const chunkInit = (chunk: Blob, durationMs: number): RequestInit => ({
+const chunkInit = (chunk: Blob, durationMs: number, ageMs?: number): RequestInit => ({
   method: 'POST',
   body: chunk,
   headers: {
     'content-type': chunk.type || 'application/octet-stream',
     'x-chunk-duration-ms': String(Math.round(durationMs)),
+    ...(ageMs !== undefined ? { 'x-chunk-age-ms': String(Math.max(0, Math.round(ageMs))) } : {}),
   },
 })
 
@@ -235,15 +243,19 @@ export function callsClient(): CallsClient {
       }),
     revokeGuest: (id, guestId) =>
       call(`${at(id)}/guests/${encodeURIComponent(guestId)}`, { method: 'DELETE' }),
-    transcribe: async (id, chunk, durationMs) =>
+    transcribe: async (id, chunk, durationMs, ageMs) =>
       (
         await request<{ segment: TranscriptSegmentDto | null }>(
           `${at(id)}/transcript`,
-          chunkInit(chunk, durationMs),
+          chunkInit(chunk, durationMs, ageMs),
         )
       ).segment,
     setTranscription: (id, on) =>
       call(`${at(id)}/transcription`, { method: 'POST', body: JSON.stringify({ on }) }),
+    setCallTranscription: (id, on) =>
+      call(`${at(id)}/call-transcription`, { method: 'POST', body: JSON.stringify({ on }) }),
+    deleteTranscript: (id) =>
+      request<{ deleted: number }>(`${at(id)}/transcript`, { method: 'DELETE' }),
   }
 }
 
@@ -271,15 +283,17 @@ export function guestCallsClient(linkToken: string, name: () => string): LiveCal
     hangup: (_id, opts) =>
       call(`${base}/leave`, { method: 'POST', keepalive: opts?.keepalive === true }),
     get: () => call(base),
-    transcribe: async (_id, chunk, durationMs) =>
+    transcribe: async (_id, chunk, durationMs, ageMs) =>
       (
         await request<{ segment: TranscriptSegmentDto | null }>(
           `${base}/transcript`,
-          chunkInit(chunk, durationMs),
+          chunkInit(chunk, durationMs, ageMs),
         )
       ).segment,
     setTranscription: (_id, on) =>
       call(`${base}/transcription`, { method: 'POST', body: JSON.stringify({ on }) }),
+    setCallTranscription: (_id, on) =>
+      call(`${base}/call-transcription`, { method: 'POST', body: JSON.stringify({ on }) }),
   }
 }
 

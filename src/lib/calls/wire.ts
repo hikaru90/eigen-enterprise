@@ -65,8 +65,11 @@ export type GuestPageView = {
   title: string
   hostName: string
   companyName: string | null
+  /** The booked slot; for a call that is on now (`onNow`), its start and the link's latest end. */
   scheduledStart: string
   scheduledEnd: string
+  /** A call that rings (1:1, channel, instant) and is on right now: no booked time to show. */
+  onNow: boolean
   opensAt: string
   closesAt: string
   /** The name the guest gave last time. */
@@ -112,6 +115,11 @@ export type CallDto = {
   closesAt: string | null
   /** Another provider's call link: join there. */
   externalUrl: string | null
+  /**
+   * The call-wide transcription switch (wish b9b5527f): null while on; when
+   * off, who turned it off. Off: no microphone in the call is transcribed.
+   */
+  transcriptionOff: { by: string; byName: string } | null
   /** People invited from outside (empty in a guest's own view). */
   guests: CallGuestDto[]
   /** The Company Brain (off unless someone in the call switched it on). */

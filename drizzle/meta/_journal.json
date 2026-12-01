@@ -1394,6 +1394,13 @@
       "when": 1795200000206,
       "tag": "0206_official_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1795200000207,
+      "tag": "0207_call_transcription_off",
+      "breakpoints": true
     }
   ]
 }
