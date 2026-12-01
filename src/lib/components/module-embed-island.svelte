@@ -83,7 +83,11 @@
   onMount(() => {
     // Back/Forward over a shallow entry (pushState) is no navigation: the island re-reads page.state.
     const stopHistory = syncIslandsOnHistory(window)
-    void mount.sync()
+    // `data-hydrated` once the module owns its html: until then the server render takes no
+    // clicks (the entry module may still be loading after the page itself hydrated).
+    void mount.sync().then(() => {
+      shell.dataset.hydrated = 'true'
+    })
     return () => {
       stopHistory()
       mount.destroy()

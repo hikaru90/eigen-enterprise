@@ -192,6 +192,8 @@ test('Contribute phone-home: on by default, scrubbed and signed to the central b
   await test.step('the owner opens "Show what was sent" and sees the same payload', async () => {
     await owner.goto('/contribute')
     await hydrated(owner)
+    // The board is the module's embed: its buttons work once the island took over its html.
+    await expect(owner.locator('[data-embed="contribute.board"]')).toHaveAttribute('data-hydrated', 'true')
     const row = owner.getByTestId('contribute-row').filter({ hasText: `e2e-${stamp}` })
     await expect(row.getByTestId('contribute-share-state')).toHaveText('Shared')
     await row.getByRole('button', { name: 'Show what was sent' }).click()
