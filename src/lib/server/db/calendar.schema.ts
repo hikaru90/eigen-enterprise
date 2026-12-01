@@ -145,7 +145,7 @@ export const calendarProposals = pgTable(
 )
 
 /**
- * Booking pages (migration 0210, Contribute 70ec4809): a member's bookable windows and slot length
+ * Booking pages (migration 0212, Contribute 70ec4809): a member's bookable windows and slot length
  * behind a public link (/book/<slug>), and the bookings guests made there. Company-level (no RLS):
  * modules/calendar/booking.ts decides who sees what.
  */
