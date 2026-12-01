@@ -15,7 +15,8 @@ import {
  * Every change is classified by the JSON Schema structure alone — properties,
  * required, types, enums, bounds — never by names or wording:
  * - compatible: a new tool / optional input field / output field / event /
- *   slot, a widened input, a narrowed output, a documentation change;
+ *   slot, a widened input, a narrowed output, an output enum gaining values
+ *   (consumers must tolerate values they do not know), a documentation change;
  * - breaking: a tool, field, event or slot removed; a required input added;
  *   an input narrowed; an output field removed, made optional or retyped;
  *   a role taken away.
@@ -213,7 +214,11 @@ export function compareSchemas(
 
   const out: ContractChange[] = []
   // Values: the new input must accept what the old accepted; the new output may only produce what the old promised.
-  const lost = direction === 'input' ? lostFacets(next, old) : lostFacets(old, next)
+  let lost = direction === 'input' ? lostFacets(next, old) : lostFacets(old, next)
+  // An output value set may grow: consumers must tolerate values they do not know (a new
+  // notification kind, a new status). Only a set → free value (or a retype) still breaks.
+  if (direction === 'output' && valuesOf(old) !== ANY && valuesOf(next) !== ANY)
+    lost = lost.filter((facet) => facet !== 'enum')
   if (lost.length > 0)
     out.push(change(at, 'breaking', `${direction} narrowed or changed: ${lost.join(', ')}`))
 

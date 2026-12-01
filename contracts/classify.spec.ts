@@ -131,6 +131,19 @@ describe('diffContracts — tools', () => {
     expect(breaking(diffContracts(contract([tight]), contract([loose])))).toEqual([])
   })
 
+  it('an output enum gaining a value is compatible (consumers tolerate unknown values); a retyped one stays breaking', () => {
+    const a = tool('x.t', { output: obj({ kind: { type: 'string', enum: ['a'] } }, ['kind']) })
+    const ab = tool('x.t', { output: obj({ kind: { type: 'string', enum: ['a', 'b'] } }, ['kind']) })
+    expect(breaking(diffContracts(contract([a]), contract([ab])))).toEqual([])
+    expect(compatible(diffContracts(contract([a]), contract([ab])))).toEqual(['tool:x.t.output.kind'])
+    expect(breaking(diffContracts(contract([ab]), contract([a])))).toEqual([])
+
+    const nums = tool('x.t', { output: obj({ kind: { type: 'number', enum: [1, 2] } }, ['kind']) })
+    expect(breaking(diffContracts(contract([a]), contract([nums])))).toEqual(['tool:x.t.output.kind'])
+    const free = tool('x.t', { output: obj({ kind: { type: 'string' } }, ['kind']) })
+    expect(breaking(diffContracts(contract([a]), contract([free])))).toEqual(['tool:x.t.output.kind'])
+  })
+
   it('closing an open input object is breaking', () => {
     const open = tool('x.t', { input: { type: 'object', properties: {}, required: [] } })
     const closed = tool('x.t', { input: obj({}) })
