@@ -3121,6 +3121,11 @@
     ],
     "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
     "$lib/server/observability/redact-for-log": ["redactForLog"],
+    "$lib/server/onboarding/assisted": [
+      "onboardingFactsFor",
+      "skipWebsiteFounding",
+      "websiteFoundingSkipped"
+    ],
     "$lib/server/onboarding/founding": [
       "AlreadyFoundedError",
       "FOUNDING_SLUGS",

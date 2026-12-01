@@ -230,39 +230,40 @@ import * as s225 from '$lib/server/memory/reminders/schedule'
 import * as s226 from '$lib/server/memory/user-timezone'
 import * as s227 from '$lib/server/module-hub/http'
 import * as s228 from '$lib/server/observability/redact-for-log'
-import * as s229 from '$lib/server/onboarding/founding'
-import * as s230 from '$lib/server/ontology/llm-json'
-import * as s231 from '$lib/server/org/form-input'
-import * as s232 from '$lib/server/org/org-people'
-import * as s233 from '$lib/server/org/page-actions'
-import * as s234 from '$lib/server/org/person-run'
-import * as s235 from '$lib/server/overview/sources'
-import * as s236 from '$lib/server/plugins/background'
-import * as s237 from '$lib/server/presence'
-import * as s238 from '$lib/server/presence/tracker'
-import * as s239 from '$lib/server/profile/avatar'
-import * as s240 from '$lib/server/push/person'
-import * as s241 from '$lib/server/qa/compose-answer'
-import * as s242 from '$lib/server/shutdown'
-import * as s243 from '$lib/server/text-files/service'
-import * as s244 from '$lib/server/traces/contribute-hub'
-import * as s245 from '$lib/server/traces/upgrades'
-import * as s246 from '$lib/server/website/owner-run'
-import * as s247 from '$lib/shell/area-nav'
-import * as s248 from '$lib/shell/href'
-import * as s249 from '$lib/shell/module-copy'
-import * as s250 from '$lib/shell/module-tone'
-import * as s251 from '$lib/shell/title'
-import * as s252 from '$lib/svelte/change-feed'
-import * as s253 from '$lib/table/sort'
-import * as s254 from '$lib/traces/enums'
-import * as s255 from '$lib/traces/payload'
-import * as s256 from '$lib/utils'
-import * as s257 from '$lib/utils.js'
-import * as s258 from '$lib/voice/clip-speech'
-import * as s259 from '$lib/voice/dictation-insert'
-import * as s260 from '$lib/voice/transcribe-voice-clip'
-import * as s261 from '$lib/voice/voice-message'
+import * as s229 from '$lib/server/onboarding/assisted'
+import * as s230 from '$lib/server/onboarding/founding'
+import * as s231 from '$lib/server/ontology/llm-json'
+import * as s232 from '$lib/server/org/form-input'
+import * as s233 from '$lib/server/org/org-people'
+import * as s234 from '$lib/server/org/page-actions'
+import * as s235 from '$lib/server/org/person-run'
+import * as s236 from '$lib/server/overview/sources'
+import * as s237 from '$lib/server/plugins/background'
+import * as s238 from '$lib/server/presence'
+import * as s239 from '$lib/server/presence/tracker'
+import * as s240 from '$lib/server/profile/avatar'
+import * as s241 from '$lib/server/push/person'
+import * as s242 from '$lib/server/qa/compose-answer'
+import * as s243 from '$lib/server/shutdown'
+import * as s244 from '$lib/server/text-files/service'
+import * as s245 from '$lib/server/traces/contribute-hub'
+import * as s246 from '$lib/server/traces/upgrades'
+import * as s247 from '$lib/server/website/owner-run'
+import * as s248 from '$lib/shell/area-nav'
+import * as s249 from '$lib/shell/href'
+import * as s250 from '$lib/shell/module-copy'
+import * as s251 from '$lib/shell/module-tone'
+import * as s252 from '$lib/shell/title'
+import * as s253 from '$lib/svelte/change-feed'
+import * as s254 from '$lib/table/sort'
+import * as s255 from '$lib/traces/enums'
+import * as s256 from '$lib/traces/payload'
+import * as s257 from '$lib/utils'
+import * as s258 from '$lib/utils.js'
+import * as s259 from '$lib/voice/clip-speech'
+import * as s260 from '$lib/voice/dictation-insert'
+import * as s261 from '$lib/voice/transcribe-voice-clip'
+import * as s262 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -494,40 +495,41 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/memory/user-timezone': s226,
   '$lib/server/module-hub/http': s227,
   '$lib/server/observability/redact-for-log': s228,
-  '$lib/server/onboarding/founding': s229,
-  '$lib/server/ontology/llm-json': s230,
-  '$lib/server/org/form-input': s231,
-  '$lib/server/org/org-people': s232,
-  '$lib/server/org/page-actions': s233,
-  '$lib/server/org/person-run': s234,
-  '$lib/server/overview/sources': s235,
-  '$lib/server/plugins/background': s236,
-  '$lib/server/presence': s237,
-  '$lib/server/presence/tracker': s238,
-  '$lib/server/profile/avatar': s239,
-  '$lib/server/push/person': s240,
-  '$lib/server/qa/compose-answer': s241,
-  '$lib/server/shutdown': s242,
-  '$lib/server/text-files/service': s243,
-  '$lib/server/traces/contribute-hub': s244,
-  '$lib/server/traces/upgrades': s245,
-  '$lib/server/website/owner-run': s246,
-  '$lib/shell/area-nav': s247,
-  '$lib/shell/href': s248,
-  '$lib/shell/module-copy': s249,
-  '$lib/shell/module-tone': s250,
-  '$lib/shell/title': s251,
-  '$lib/svelte/change-feed': s252,
-  '$lib/table/sort': s253,
-  '$lib/traces/enums': s254,
-  '$lib/traces/payload': s255,
-  '$lib/utils': s256,
-  '$lib/utils.js': s257,
-  '$lib/voice/clip-speech': s258,
-  '$lib/voice/dictation-insert': s259,
-  '$lib/voice/transcribe-voice-clip': s260,
-  '$lib/voice/voice-message': s261,
+  '$lib/server/onboarding/assisted': s229,
+  '$lib/server/onboarding/founding': s230,
+  '$lib/server/ontology/llm-json': s231,
+  '$lib/server/org/form-input': s232,
+  '$lib/server/org/org-people': s233,
+  '$lib/server/org/page-actions': s234,
+  '$lib/server/org/person-run': s235,
+  '$lib/server/overview/sources': s236,
+  '$lib/server/plugins/background': s237,
+  '$lib/server/presence': s238,
+  '$lib/server/presence/tracker': s239,
+  '$lib/server/profile/avatar': s240,
+  '$lib/server/push/person': s241,
+  '$lib/server/qa/compose-answer': s242,
+  '$lib/server/shutdown': s243,
+  '$lib/server/text-files/service': s244,
+  '$lib/server/traces/contribute-hub': s245,
+  '$lib/server/traces/upgrades': s246,
+  '$lib/server/website/owner-run': s247,
+  '$lib/shell/area-nav': s248,
+  '$lib/shell/href': s249,
+  '$lib/shell/module-copy': s250,
+  '$lib/shell/module-tone': s251,
+  '$lib/shell/title': s252,
+  '$lib/svelte/change-feed': s253,
+  '$lib/table/sort': s254,
+  '$lib/traces/enums': s255,
+  '$lib/traces/payload': s256,
+  '$lib/utils': s257,
+  '$lib/utils.js': s258,
+  '$lib/voice/clip-speech': s259,
+  '$lib/voice/dictation-insert': s260,
+  '$lib/voice/transcribe-voice-clip': s261,
+  '$lib/voice/voice-message': s262,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'f58d0cf4aea35eb7a62da2f1d8fccdb81a25518fe959f31c9de256491e5cb6e1'
+  '702fa1b58a827f99ee8ce1a2d88736f44650cca79fc90586ae0b2124824b22dd'
