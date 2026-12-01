@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
+import { driveFolderFit } from './drive/decision-kinds'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { memoryHandoverStatus } from './memory/decision-kinds'
@@ -30,6 +31,14 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('memory.handover_status')).toBe(memoryHandoverStatus)
     expect(memoryHandoverStatus.status).toBe('enforced')
     expect(memoryHandoverStatus.choices).toEqual(['decision_needed', 'in_progress', 'for_info'])
+  })
+
+  it('declares Drive’s folder_fit kind: fits | does_not_fit per folder, enforced, a batch kind on its own AI task', () => {
+    expect(DECISION_KINDS.get('drive.folder_fit')).toBe(driveFolderFit)
+    expect(driveFolderFit.status).toBe('enforced')
+    expect(driveFolderFit.choices).toEqual(['fits', 'does_not_fit'])
+    expect(driveFolderFit.batch).toBeDefined()
+    expect(driveFolderFit.task).toBe('drive.folder_suggest')
   })
 
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {

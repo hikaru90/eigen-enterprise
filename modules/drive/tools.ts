@@ -14,6 +14,17 @@ import type { SheetLive } from './sheet-live/service'
 import { appStatus, PREVIEW_ID, runApp, stopApp, type AppPreviewDeps } from './app-preview'
 import { liveSuggestChat, SUGGEST_DEFAULT_DAYS, SUGGEST_MAX_DAYS, SUGGEST_MIN_DAYS, suggestArchive, type SuggestChat } from './archive-suggest'
 import { createArtifactTools } from './artifact-tools'
+import {
+  acceptFolderSuggestions,
+  dbFolderSuggestionStore,
+  dismissFolderSuggestions,
+  FOLDER_SUGGEST_BATCH_MAX,
+  listFolderSuggestions,
+  liveFolderFitDecide,
+  liveFolderFitLabel,
+  refreshFolderSuggestions,
+  type FolderSuggestDeps,
+} from './folder-suggest'
 import { createDriveFileTools } from './file-tools'
 import { createDriveImageTools } from './image-tools'
 import { DRIVE_MODULE_ID } from './manifest'
@@ -64,6 +75,8 @@ export type DriveToolDeps = {
   pdfDeps?: ExportPdfDeps
   /** Chromium launcher / probe behind artifacts.export_pptx (renders each slide to an image; tests inject a fake). */
   pptxDeps?: PptxRenderDeps
+  /** Sort loose files into folders: the suggestion store, Jev and the label (tests inject fakes). */
+  folderSuggest?: Pick<FolderSuggestDeps, 'store' | 'decide' | 'label'>
   /** The sandboxed view address behind artifacts.read view_url (tests inject a fake). */
   viewUrl?: (scope: ViewScope) => Promise<string>
 }
@@ -100,6 +113,7 @@ const itemsInput = z
 const emptyInput = z.object({}).strict()
 const suggestInput = z.object({ older_than_days: z.number().int().min(SUGGEST_MIN_DAYS).max(SUGGEST_MAX_DAYS).optional() }).strict()
 const folderInput = z.object({ folder_id: z.string().min(1) }).strict()
+const suggestionIdsInput = z.object({ suggestion_ids: z.array(z.string().min(1)).min(1).max(FOLDER_SUGGEST_BATCH_MAX) }).strict()
 /** By folder, or by preview id (the one "Another app is running" names). */
 const stopInput = z.union([folderInput, z.object({ preview_id: z.string().regex(PREVIEW_ID, 'not an app preview id (pv + 12 hex)') }).strict()])
 
@@ -142,6 +156,8 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
   const sheetLive = opts.sheetLive ?? (opts.service ? undefined : liveSheetLive)
   const chat = opts.chat ?? liveSuggestChat
   const roleOf = opts.roleOf ?? liveRole
+  const folderSuggestParts = opts.folderSuggest ?? { store: dbFolderSuggestionStore(), decide: liveFolderFitDecide, label: liveFolderFitLabel }
+  const folderSuggest = async (): Promise<FolderSuggestDeps> => ({ drive: await service(), ...folderSuggestParts, ...(opts.now ? { now: opts.now } : {}) })
   let ee = opts.ee
   const appDeps = async (): Promise<AppPreviewDeps> => ({
     drive: await service(),
@@ -298,6 +314,63 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
           })),
         }
       },
+    },
+    {
+      name: 'drive.folder_suggestions_list',
+      module: DRIVE_MODULE_ID,
+      summary:
+        'List your open folder suggestions for loose files (files lying at the top of your My drive): each names the file, the folder it would move into (folderPath) and the decision model’s confidence. Moves nothing. Ask for fresh ones with drive.folder_suggestions_refresh; move with drive.folder_suggestion_accept only what the person approves.',
+      auditClass: 'read',
+      inputSchema: emptyInput,
+      permission: { roles: DRIVE_ROLES },
+      handler: async (ctx, input) => {
+        emptyInput.parse(input)
+        return { suggestions: await listFolderSuggestions(await folderSuggest(), actorOf(ctx)) }
+      },
+    },
+    {
+      name: 'drive.folder_suggestions_refresh',
+      module: DRIVE_MODULE_ID,
+      summary:
+        'Look afresh at your loose files (the newest 20 at the top of your My drive) and suggest, for each, which of your existing folders it belongs in — or none (the decision model, Jev, one call per file; it reads names, types and dates, never content). Replaces your open suggestions; moves nothing. Dismissed suggestions are not made again.',
+      auditClass: 'mutate',
+      activity: (_input: unknown, output: unknown) => {
+        const n = (output as { suggestions?: unknown[] } | undefined)?.suggestions?.length ?? 0
+        return `Looked for folders for loose Drive files: ${n} suggestion${n === 1 ? '' : 's'}`
+      },
+      inputSchema: emptyInput,
+      permission: { roles: DRIVE_ROLES },
+      handler: async (ctx, input) => {
+        emptyInput.parse(input)
+        return refreshFolderSuggestions(await folderSuggest(), actorOf(ctx))
+      },
+    },
+    {
+      name: 'drive.folder_suggestion_accept',
+      module: DRIVE_MODULE_ID,
+      summary: `Accept folder suggestions (suggestion_ids from drive.folder_suggestions_list, 1 to ${FOLDER_SUGGEST_BATCH_MAX}; every open one = accept all): each file moves into its suggested folder. Only what the person approved. The result says which could not be moved and why.`,
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output: unknown) => {
+        const n = (output as { moved?: unknown[] } | undefined)?.moved?.length ?? 0
+        return n === 1 ? 'Moved 1 loose file into its suggested folder' : `Moved ${n} loose files into their suggested folders`
+      },
+      inputSchema: suggestionIdsInput,
+      permission: { roles: DRIVE_ROLES },
+      handler: async (ctx, input) => acceptFolderSuggestions(await folderSuggest(), actorOf(ctx), suggestionIdsInput.parse(input).suggestion_ids),
+    },
+    {
+      name: 'drive.folder_suggestion_dismiss',
+      module: DRIVE_MODULE_ID,
+      summary: `Dismiss folder suggestions (suggestion_ids, 1 to ${FOLDER_SUGGEST_BATCH_MAX}): nothing moves, and the same file is not suggested for that folder again.`,
+      auditClass: 'mutate',
+      activity: (_input: unknown, output: unknown) => {
+        const n = (output as { dismissed?: unknown[] } | undefined)?.dismissed?.length ?? 0
+        return n === 1 ? 'Dismissed 1 folder suggestion' : `Dismissed ${n} folder suggestions`
+      },
+      inputSchema: suggestionIdsInput,
+      permission: { roles: DRIVE_ROLES },
+      handler: async (ctx, input) => dismissFolderSuggestions(await folderSuggest(), actorOf(ctx), suggestionIdsInput.parse(input).suggestion_ids),
     },
     {
       name: 'drive.app_status',

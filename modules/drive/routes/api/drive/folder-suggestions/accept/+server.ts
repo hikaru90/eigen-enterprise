@@ -1,0 +1,10 @@
+import type { RequestHandler } from '$lib/module-kit/types'
+import { acceptFolderSuggestions, driveJson, folderSuggestionIdsBody, liveFolderSuggestDeps, parseBody, requestActor } from '../../../../../seam'
+
+/** POST { ids }: the person approves — each file moves into its suggested folder (drive.folder_suggestion_accept). */
+export const POST: RequestHandler = (event) =>
+  driveJson(event, async () => {
+    const actor = requestActor(event)
+    const b = await parseBody(event.request, folderSuggestionIdsBody)
+    return acceptFolderSuggestions(await liveFolderSuggestDeps(), actor, b.ids)
+  })

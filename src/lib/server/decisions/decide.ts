@@ -94,7 +94,7 @@ async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, r
       userId: requestedBy,
       state: kind.state(input),
       questions: { [QUESTION_ID]: { instructions: kind.instructions, criteria: kind.criteria } },
-      task: 'decisions.judge',
+      task: kind.task ?? 'decisions.judge',
       kindId: kind.id,
     })
     const answer = result.answers[QUESTION_ID]!
@@ -124,7 +124,7 @@ async function askJevMany<I, C extends string>(
       questions: Object.fromEntries(
         inputs.map((input, n) => [questionId(n), { instructions: `${kind.instructions}\n\n${batch.question(input)}`, criteria: kind.criteria }]),
       ),
-      task: 'decisions.judge',
+      task: kind.task ?? 'decisions.judge',
       kindId: kind.id,
     })
     const share = result.costUsd / inputs.length
