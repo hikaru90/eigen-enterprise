@@ -10,7 +10,10 @@ import {
   type PageAudienceClassifier,
   type PageDraft,
 } from './page-audience'
+import { hostReadiness } from '$lib/domains/host-status'
+import type { DomainsList } from '$lib/domains/list'
 import { buildSiteInfo, siteOrigin } from './site-info'
+import { liveSiteHost } from './site-url'
 import { defaultWebsiteStore, type WebsitePage, type WebsiteStore } from './store'
 
 /**
@@ -28,7 +31,7 @@ export type WebsiteToolDeps = {
   /** Public website content or an internal document? Production: the LLM gateway (page-audience.ts). */
   classify?: PageAudienceClassifier
   /** The site's own host (ee's publicHost); null = none, the site lives on the console. Production: ee's status. */
-  siteHost?: () => Promise<string | null>
+  siteHost?: (ctx: ToolContext) => Promise<string | null>
 }
 
 /** Where internal documents go instead (named in descriptions and in the refusal). */
@@ -43,15 +46,44 @@ async function configuredOrigin(): Promise<string> {
   return siteOrigin(env.ORIGIN)
 }
 
-/** ee's public website host; without ee there is none (any other ee failure stays loud). */
-async function eeSiteHost(): Promise<string | null> {
+/**
+ * The live host serving the company website, by the same rule as Website ›
+ * Site (site-url.ts): ee's publicHost only counts once `domains.list` reports
+ * it live. Without ee there is none; any other failure stays loud.
+ */
+export async function eeSiteHost(
+  ctx: ToolContext,
+  deps: {
+    status?: () => Promise<{ settings: { publicHost: string | null; consoleHost: string } }>
+    domainsList?: (ctx: ToolContext) => Promise<DomainsList>
+  } = {},
+): Promise<string | null> {
   const { EeClient, SubstrateUnavailableError } = await import('$lib/server/ee/client')
+  const status = deps.status ?? (() => new EeClient().status())
+  let settings: { publicHost: string | null; consoleHost: string }
   try {
-    return (await new EeClient().status()).settings.publicHost
+    settings = (await status()).settings
   } catch (err) {
     if (err instanceof SubstrateUnavailableError) return null
     throw err
   }
+  const domainsList =
+    deps.domainsList ??
+    (async (c: ToolContext) => {
+      const { appKernel } = await import('$lib/server/boot')
+      return (await (await appKernel()).registry.execute('domains.list', {}, c)) as DomainsList
+    })
+  const list = await domainsList(ctx)
+  const server = list.errors.find((e) => e.source === 'server')
+  if (server) throw new Error(`reading the company website's addresses failed: ${server.error}`)
+  const addresses = list.domains
+    .flatMap((d) => d.hosts)
+    .filter((h) => h.shows.kind === 'site')
+    .map((h) => {
+      const r = hostReadiness(h)
+      return { host: h.host, label: r.label, on: r.tone === 'ok' }
+    })
+  return liveSiteHost({ publicHost: settings.publicHost, consoleHost: settings.consoleHost, addresses })
 }
 
 const createPageInput = z.object({
@@ -244,8 +276,8 @@ export function createWebsiteTools(deps: WebsiteToolDeps = {}): ToolDescriptor[]
       auditClass: 'read',
       inputSchema: z.object({}),
       permission: { roles: ['admin', 'agent'] },
-      handler: async () => {
-        const [console_, host, pages] = await Promise.all([origin(), siteHost(), store.listPages()])
+      handler: async (ctx) => {
+        const [console_, host, pages] = await Promise.all([origin(), siteHost(ctx), store.listPages()])
         return buildSiteInfo({ console: console_, site: host ? siteOrigin(host) : null }, pages)
       },
     },

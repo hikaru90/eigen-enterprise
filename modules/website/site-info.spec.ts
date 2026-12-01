@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { siteOrigin } from './site-info'
 import { InMemoryWebsiteStore } from './store'
-import { createWebsiteTools } from './tools'
+import { createWebsiteTools, eeSiteHost } from './tools'
 
 const ctx = {
   principal: { id: 'p1', kind: 'agent' as const, roles: ['agent'] },
@@ -47,6 +47,36 @@ describe('website.site_info', () => {
     )!
     const result = (await tool.handler(ctx, {})) as { pages: { url: string }[] }
     expect(result.pages[0]?.url).toBe('https://h.test/s/a%20b')
+  })
+
+  it('production site host: the live host serving the site, never an unserved www. publicHost (same rule as Website › Site)', async () => {
+    const host = (name: string, live: boolean) => ({
+      host: name,
+      shows: { kind: 'site' },
+      records: live ? [] : [{ status: 'missing' }],
+      claim: null,
+      certificate: null,
+    })
+    const list = (hosts: unknown[]) =>
+      (async () => ({ domains: [{ hosts }], errors: [] })) as never
+    const status = async () => ({
+      settings: { publicHost: 'www.one.eigenenterprise.app', consoleHost: 'os.one.eigenenterprise.app' },
+    })
+    await expect(
+      eeSiteHost(ctx, {
+        status,
+        domainsList: list([host('www.one.eigenenterprise.app', false), host('one.eigenenterprise.app', true)]),
+      }),
+    ).resolves.toBe('one.eigenenterprise.app')
+    await expect(
+      eeSiteHost(ctx, { status, domainsList: list([host('www.one.eigenenterprise.app', false)]) }),
+    ).resolves.toBeNull()
+    await expect(
+      eeSiteHost(ctx, {
+        status,
+        domainsList: (async () => ({ domains: [], errors: [{ source: 'server', error: 'ee down' }] })) as never,
+      }),
+    ).rejects.toThrow(/ee down/)
   })
 
   it("with its own domain: the site and published pages link there, drafts stay on the console", async () => {

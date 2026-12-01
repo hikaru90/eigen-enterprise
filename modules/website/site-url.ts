@@ -20,3 +20,19 @@ export function liveSiteUrl(args: {
   if (!args.publicHost) return `https://${args.consoleHost}`
   return null
 }
+
+/**
+ * The same rule for `website.site_info` (CLI/agent parity): the live host
+ * serving the site, or null when the links go to the console (no live host of
+ * its own).
+ */
+export function liveSiteHost(args: {
+  publicHost: string | null
+  consoleHost: string
+  addresses: readonly Address[]
+}): string | null {
+  const url = liveSiteUrl(args)
+  if (!url) return null
+  const host = new URL(url).host
+  return host === args.consoleHost ? null : host
+}
