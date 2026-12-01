@@ -32,6 +32,8 @@
   const target = () => shell.firstElementChild as HTMLElement
   const mount = createIslandMount({
     target,
+    // The page's `[data-island]` element: `data-hydrated` once the module's entry owns it.
+    hydratedOn: target,
     current: () => ({ ...island, props: { ...island.props, form: form ?? null } }),
   })
 

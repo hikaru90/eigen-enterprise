@@ -153,6 +153,17 @@ async function passProfileStep(page: Page, profile: RegisterUserOptions['profile
 export async function gotoHydrated(page: Page, url: string): Promise<void> {
   await page.goto(url)
   await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
+  await islandsHydrated(page)
+}
+
+/**
+ * Every module island on the page (a module page or an embed, `[data-island]`) is live: its
+ * entry owns its html (`data-hydrated`, src/lib/module-host/island-mount.ts). The app can be
+ * hydrated while an island's entry still loads — and after a navigation to another page of a
+ * module the fresh server html shows first — so its buttons and file inputs do nothing yet.
+ */
+export async function islandsHydrated(page: Page): Promise<void> {
+  await expect(page.locator('[data-island]:not([data-hydrated="true"])')).toHaveCount(0)
 }
 
 /**

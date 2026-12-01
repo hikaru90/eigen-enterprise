@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib'
 import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import postgres from 'postgres'
-import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from './test-helpers'
+import { completeProfileViaApi, gotoHydrated, islandsHydrated, profileNames, registerUser } from './test-helpers'
 
 /**
  * Drive core (plan/phase-workspace.md D1) with TWO members in two browser
@@ -144,6 +144,8 @@ test('Drive: two members — create, upload, share view → edit, preview, renam
   await expect(a).toHaveURL(/\/drive\/folder\//)
   const folderUrl = a.url()
   await expect(a.getByTestId('drive-path')).toContainText('Projects')
+  // The folder page is another island entry: its server html shows before it is live.
+  await islandsHydrated(a)
 
   // Upload a PDF and an image (multiple at once).
   await a.getByTestId('drive-upload-input').setInputFiles([

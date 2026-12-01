@@ -18,6 +18,13 @@ const SHOTS = process.env.TEAM_SHOTS ?? 'test-results/team'
 
 let _sql: postgres.Sql | null = null
 const sql = () => (_sql ??= postgres(DATABASE_URL!, { prepare: false }))
+// This journey is the no-company-mail one (W-4: the link is copied, never emailed). With company
+// mail set up an invite IS emailed by design, so start from mail not configured, whatever an
+// earlier spec in this shard left behind (the harness reset: settings, platform rows, captures).
+test.beforeAll(async ({ request }) => {
+  const res = await request.delete('/api/e2e/harness/mail')
+  expect(res.status(), await res.text()).toBe(200)
+})
 test.afterAll(async () => {
   await _sql?.end()
 })
