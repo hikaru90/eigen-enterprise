@@ -20,7 +20,10 @@ A member version of the boot sequence, on `/`, shown once to an invited (or open
 `prefers-reduced-motion`, any key/click advances, a muted **Skip** in the corner; completing or skipping = never again).
 Nothing is shown without a tangible purpose (`.pi/skills/tangible-purpose-ui`). UI language via paraglide (de + en).
 
-1. **Boot → "Hello, {first name}."** The name is already known (invite + profile step); never asked again.
+1. **Boot → "Hello, {first name}."** **The identical boot the owner gets** (owner, 2026-12-01: "the same circle
+   animation with the greeting"): the same point of light blooming into the breathing orb, the same swell, the same
+   "Hello, {name}." act — the very same component/code path, not a lookalike. The name is already known (invite +
+   profile step); never asked again.
 2. **Two lines, no jargon:** "Welcome to {company}." → "Your messages, calls, documents, customers and tasks live
    here — and a company brain that remembers all of it and answers your questions."
 3. **Your team:** "{inviter} invited you. These are the people here:" the members with picture, name and org-chart
