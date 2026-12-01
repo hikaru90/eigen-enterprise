@@ -87,6 +87,25 @@ describe('Settings → Updates page', () => {
     await expect.element(page.getByTestId('updates-done'), { timeout: 10_000 }).toHaveTextContent('0.5.17')
   })
 
+  it('the watch step says the server checks by itself: nothing to do, the page can close, the old version comes back on its own', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    render(UpdatesPage, props(base({ job: job({ step: 'watching' }), latest: null })))
+    const note = page.getByTestId('updates-watching')
+    await expect.element(note).toHaveTextContent('checks it by itself for 30 minutes')
+    await expect.element(note).toHaveTextContent('You don’t need to do anything')
+    await expect.element(note).toHaveTextContent('close this page or your browser')
+    await expect.element(note).toHaveTextContent('puts the previous version back automatically')
+    await expect.element(page.getByTestId('updates-steps')).toHaveTextContent('nothing for you to do')
+    await expect.element(page.getByTestId('updates-steps')).not.toHaveTextContent('Watch it for 30 minutes')
+  })
+
+  it('no watch note before the watch starts', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    render(UpdatesPage, props(base({ job: job(), latest: null })))
+    await expect.element(page.getByTestId('updates-progress')).toBeInTheDocument()
+    await expect.element(page.getByTestId('updates-watching')).not.toBeInTheDocument()
+  })
+
   it('a failed update names the error and the safety copy', async () => {
     render(
       UpdatesPage,
