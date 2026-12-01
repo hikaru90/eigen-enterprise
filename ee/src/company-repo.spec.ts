@@ -89,6 +89,20 @@ describe('CompanyRepo: settings an older ee can still read (wish cae4e774)', () 
     expect((await repo.read()).settings.moduleHub).toEqual(DEFAULT_MODULE_HUB)
   })
 
+  it('a company whose settings.json already holds the default hub (written by 0.5.40–0.5.51) loses it on the next commit', async () => {
+    // os.cerberusblue.com after its failed update to 0.5.49: the official origin with no keys = the default.
+    dir = mkdtempSync(join(tmpdir(), 'ee-company-'))
+    const repo = new CompanyRepo(new RealSystem(), dir)
+    await repo.init()
+    await repo.commit('first', 'owner:test', (s) => s)
+    const legacy = { ...JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')), contributeHub: 'https://os.cerberusblue.com', moduleHub: { origin: 'https://os.cerberusblue.com', publicKeys: [] } }
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify(legacy))
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-am', 'ee 0.5.49 installer', '--author', 'ee <ee@ee.local>'])
+    expect((await repo.read()).settings.moduleHub).toEqual(DEFAULT_MODULE_HUB)
+    await repo.commit('re-run', 'owner:test', (s) => s)
+    expect(Object.keys(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')))).not.toContain('moduleHub')
+  })
+
   it('a chosen module hub is written and reads back', async () => {
     dir = mkdtempSync(join(tmpdir(), 'ee-company-'))
     const repo = new CompanyRepo(new RealSystem(), dir)
