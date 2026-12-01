@@ -179,6 +179,8 @@ export function renderUnit(input: UnitInput): string {
     `ReadOnlyPaths=${releaseDir}`,
     `MemoryMax=${w.resources.memoryMb}M`,
     `CPUQuota=${w.resources.cpuPercent}%`,
+    // Per-app traffic in/out (usage.ts reads IPIngressBytes/IPEgressBytes).
+    'IPAccounting=yes',
     `SocketBindAllow=tcp:${port}`,
     // Host ports (system tier, allow-listed by the spec): the only binds beyond the loopback slot port.
     ...(w.ports ?? []).map((p) => `SocketBindAllow=${p.proto}:${p.port}`),

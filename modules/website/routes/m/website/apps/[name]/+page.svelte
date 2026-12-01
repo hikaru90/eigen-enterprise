@@ -17,6 +17,7 @@
   import { docTitle } from '$lib/shell/title'
   import AppBuildForm from '../../../../../components/app-build-form.svelte'
   import AppDeployProgress from '../../../../../components/app-deploy-progress.svelte'
+  import AppUsageCard from '../../../../../components/app-usage-card.svelte'
   import { deployModeText } from './deploy-mode'
 
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
@@ -206,6 +207,8 @@
       {/if}
     </Card.Content>
   </Card.Root>
+
+  <AppUsageCard usage={data.usage} usageError={data.usageError} />
 
   <details id="settings" bind:open={settingsOpen} class="mt-8 rounded-lg border border-border p-5">
     <summary class="cursor-pointer text-base font-semibold">App settings</summary>

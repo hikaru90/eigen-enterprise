@@ -31,6 +31,7 @@ import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, type 
 import { boxRollbackDeps, lastUpgradeOutcome } from './rollback-box.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
+import { usageRoute, usageTarget } from './usage.ts'
 
 /**
  * The control API (§3.1): typed verbs over a unix socket, readable only by root
@@ -384,6 +385,10 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
       if (url.pathname.startsWith('/v1/previews')) {
         const p = await previewRoute(ee.previews, route, () => body(req))
         if (p) return send(res, p.status, p.data)
+      }
+      if (url.pathname.startsWith('/v1/usage/')) {
+        const u = await usageRoute(ee.sys, route, async (n) => usageTarget(n, (await ee.repo.read()).workloads, ee.journal))
+        if (u) return send(res, u.status, u.data)
       }
       if (url.pathname.startsWith('/v1/modules')) {
         const m = await moduleRoute(ee.modules, route, url.searchParams, () => body(req))
