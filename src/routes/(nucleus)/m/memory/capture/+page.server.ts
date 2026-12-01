@@ -7,6 +7,7 @@ import { getDb } from '$lib/server/db'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { isGroundingQuestionDue } from '$lib/server/grounding/question-due'
+import { listThoughtCategories } from '$lib/server/memory/thought-category'
 import { ensureUserOntologySeeded } from '$lib/server/ontology-db'
 
 /**
@@ -23,7 +24,7 @@ export const load: PageServerLoad = async (event) => {
   const userId = event.locals.user.id
   await ensureUserOntologySeeded(getDb(), userId)
 
-  const [authUser, groundingQuestionEligible, recent] = await Promise.all([
+  const [authUser, groundingQuestionEligible, recent, thoughtCategories] = await Promise.all([
     authDb
       .select({ onboardingCompleted: user.onboardingCompleted, accountKind: user.accountKind })
       .from(user)
@@ -32,6 +33,8 @@ export const load: PageServerLoad = async (event) => {
       .then((rows) => rows[0]),
     isGroundingQuestionDue(userId), // shared check-in cadence (grounding | relevance)
     loadRecentCaptureThoughts(userId, BRAIN_KNOWS_LIMIT),
+    // The choices for re-filing a thought (memory.list_thought_categories reads the same).
+    listThoughtCategories(userId),
   ])
 
   return {
@@ -39,6 +42,7 @@ export const load: PageServerLoad = async (event) => {
     groundingQuestionEligible,
     recentThoughts: recent.recentThoughts,
     recentThoughtDetails: recent.recentThoughtDetails,
+    thoughtCategories: thoughtCategories.map((c) => ({ key: c.key, name: c.name })),
   }
 }
 

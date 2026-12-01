@@ -78,6 +78,17 @@ function fakeService(): ThoughtToolService {
     assignToAgent: vi.fn(async (input) => ({ assignmentId: 'as1', agentId: input.agentId, agentName: 'Coder', thoughtId: input.thoughtId, status: 'pending' })),
     bindAgentProject: vi.fn(async () => ({ id: 'b1' })),
     unbindAgentProject: vi.fn(async () => undefined),
+    listThoughtCategories: vi.fn(async () => [
+      { key: 'document', name: 'Document', definition: null },
+      { key: 'task', name: 'Task', definition: null },
+    ]),
+    setThoughtCategory: vi.fn(async (_u, id, category) =>
+      id !== 't1'
+        ? { ok: false as const, reason: 'not_found' as const }
+        : category === 'nope'
+          ? { ok: false as const, reason: 'unknown_category' as const }
+          : { ok: true as const, thoughtId: id, category, previous: 'task' },
+    ),
   } as unknown as ThoughtToolService
 }
 
@@ -239,5 +250,25 @@ describe('memory thought / graph / note tools', () => {
     await run('memory.list_thoughts', {})
     expect(svc.listRecentThoughts).toHaveBeenLastCalledWith('bea', 30, undefined)
     await expect(run('memory.list_thoughts', { limit: 51 })).rejects.toThrow()
+  })
+
+  // Contribute 28d871f5: a person re-files a thought the brain filed under the wrong category.
+  it('lists the person’s thought categories and re-files a thought under one of them', async () => {
+    const { run, svc, tools } = setup()
+    expect(await run('memory.list_thought_categories')).toEqual({
+      categories: [
+        { key: 'document', name: 'Document', definition: null },
+        { key: 'task', name: 'Task', definition: null },
+      ],
+    })
+    expect(await run('memory.set_thought_category', { thought_id: 't1', category: 'document' })).toEqual({
+      thoughtId: 't1',
+      category: 'document',
+      previous: 'task',
+    })
+    expect(svc.setThoughtCategory).toHaveBeenCalledWith('alex', 't1', 'document')
+    expect(tools.find((t) => t.name === 'memory.set_thought_category')!.auditClass).toBe('mutate')
+    await expect(run('memory.set_thought_category', { thought_id: 't9', category: 'document' })).rejects.toThrow(/not in your Memory/)
+    await expect(run('memory.set_thought_category', { thought_id: 't1', category: 'nope' })).rejects.toThrow(KernelError)
   })
 })

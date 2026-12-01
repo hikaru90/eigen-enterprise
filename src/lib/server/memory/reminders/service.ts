@@ -5,10 +5,11 @@ import { dueOccurrences, nextOccurrence, ReminderScheduleError, validateSchedule
  * Reminders (Contribute 2c414719, from Ony): a person's own recurring
  * reminders — fixed weekdays at a wall time in their time zone ("Monday and
  * Thursday, 09:00: prepare, check or send LinkedIn posts"). Private to the
- * person (row-level security, migration 0163). Nothing is sent: an occurrence
- * becomes due at its time and waits under the person's Needs you on the
- * dashboard the next time they are online, until they tick it off or snooze
- * it. Missed occurrences stay; they never stack — Needs you shows one item per
+ * person (row-level security, migration 0163). An occurrence becomes due at
+ * its time: the person is alarmed once (a push to their devices, alarm.ts —
+ * again when a snooze ends) and it waits in the bell's inbox and under Needs
+ * you on the dashboard until they tick it off or snooze it (Contribute
+ * a9c7441f: before, nothing was sent at all). Missed occurrences stay; they never stack — Needs you shows one item per
  * reminder with the oldest open occurrence and how many are open.
  *
  * The state is one mark per reminder, `handledThrough`: every occurrence at or
@@ -16,7 +17,8 @@ import { dueOccurrences, nextOccurrence, ReminderScheduleError, validateSchedule
  * the latest, with `all`). Pausing stops occurrences; resuming starts from
  * now, so what fell in the pause is skipped, not owed. A changed rhythm
  * (weekdays, time, zone) likewise starts from now; a changed title or note
- * leaves what is due alone. Computed on read: no job runs for it.
+ * leaves what is due alone. What is due is computed on read; only the alarm
+ * runs on the notification tick.
  */
 
 export type ReminderDeps = {
@@ -146,6 +148,7 @@ export async function createReminder(
     status: 'active',
     handledThrough: at,
     snoozedUntil: null,
+    notifiedAt: null,
     createdVia: actor.via,
     createdAt: at,
     updatedAt: at,
@@ -236,4 +239,18 @@ export async function snoozeReminder(d: ReminderDeps, userId: string, id: string
   }
   if (until.getTime() - at.getTime() > SNOOZE_MAX_MS) throw new ReminderError('invalid', 'A snooze lasts at most 30 days; pause the reminder for longer.')
   return patch(d, userId, id, { snoozedUntil: until })
+}
+
+/**
+ * The alarm a reminder owes now (reminders/alarm.ts): its open occurrence, when the person has
+ * not been alarmed since it fell due — or since a snooze ended. Null = nothing to send.
+ */
+export function owedAlarm(r: Reminder, now: Date): { at: Date; view: ReminderView } | null {
+  if (r.status !== 'active') return null
+  if (r.snoozedUntil && r.snoozedUntil.getTime() > now.getTime()) return null
+  const due = dueOccurrences(scheduleOf(r), r.handledThrough, now)
+  if (!due) return null
+  const at = r.snoozedUntil && r.snoozedUntil.getTime() > due.latest.getTime() ? r.snoozedUntil : due.latest
+  if (r.notifiedAt && r.notifiedAt.getTime() >= at.getTime()) return null
+  return { at, view: view(r, now) }
 }

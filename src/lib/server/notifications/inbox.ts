@@ -15,7 +15,7 @@
  * in `unread` and mark read the same way.
  */
 
-export type InboxKind = 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release'
 
 export type InboxItem = {
   key: string

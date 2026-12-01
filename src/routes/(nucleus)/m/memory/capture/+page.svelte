@@ -9,6 +9,7 @@
     deleteCaptureThought,
     fetchCaptureResult,
     retryCaptureEnrich,
+    setCaptureThoughtCategory,
   } from '$lib/capture/capture-result-api'
   import type {
     CaptureRecentThoughtSnippet,
@@ -302,6 +303,22 @@
     }
   }
 
+  let changingCategoryId = $state<string | null>(null)
+
+  async function changeThoughtCategory(thoughtId: string, category: string) {
+    err = null
+    changingCategoryId = thoughtId
+    try {
+      await setCaptureThoughtCategory(thoughtId, category)
+      recentThoughts = recentThoughts.map((row) => (row.id === thoughtId ? { ...row, category } : row))
+      await refreshThoughtDetail(thoughtId)
+    } catch (e) {
+      err = e instanceof Error ? e.message : String(e)
+    } finally {
+      if (changingCategoryId === thoughtId) changingCategoryId = null
+    }
+  }
+
   async function retryEnrichThought(thoughtId: string) {
     err = null
     retryingThoughtId = thoughtId
@@ -431,6 +448,9 @@
         onNoteUpdated={(thoughtId) => void refreshThoughtDetail(thoughtId)}
         onRetry={(id) => void retryEnrichThought(id)}
         onFilterChange={handleRecentFilterChange}
+        categoryOptions={data.thoughtCategories}
+        {changingCategoryId}
+        onCategoryChange={(id, category) => void changeThoughtCategory(id, category)}
       />
     </div>
   </div>

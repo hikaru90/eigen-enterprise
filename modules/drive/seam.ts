@@ -49,6 +49,8 @@ export {
   refreshFolderSuggestions,
 } from './folder-suggest'
 export { renderDriveMarkdown } from './markdown'
+export { diffAsText } from './revision-diff'
+export { summarizeRevisionDiff } from './revision-tools'
 export {
   officeKind,
   parseCsv,

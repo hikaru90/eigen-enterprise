@@ -154,6 +154,9 @@ export const DRIVE_FILE_TOOL_NAMES = [
   'drive.set_sharing',
 ] as const
 
+/** Revisions on or off, their diff, and an AI summary of it (./revision-tools.ts, Contribute d046cd3f). */
+export const DRIVE_REVISION_TOOL_NAMES = ['drive.set_keep_revisions', 'drive.diff_revisions', 'drive.summarize_revision_diff'] as const
+
 /** The selection bar's acts on several items at once (./file-tools.ts; per-item results). */
 export const DRIVE_BULK_TOOL_NAMES = [
   'drive.move_many',
@@ -175,6 +178,7 @@ export const DRIVE_WRITE_TOOLS = [
   'drive.restore',
   'drive.delete_forever',
   'drive.set_sharing',
+  'drive.set_keep_revisions',
   ...DRIVE_BULK_TOOL_NAMES,
 ] as const
 
@@ -201,6 +205,7 @@ export const DRIVE_TOOL_NAMES = [
   'drive.app_run',
   'drive.app_stop',
   ...DRIVE_FILE_TOOL_NAMES,
+  ...DRIVE_REVISION_TOOL_NAMES,
   ...DRIVE_BULK_TOOL_NAMES,
   ...DRIVE_PDF_TOOL_NAMES,
   ...DRIVE_IMAGE_TOOL_NAMES,

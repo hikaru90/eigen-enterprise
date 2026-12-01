@@ -30,6 +30,8 @@ export const THOUGHT_TOOL_NAMES = [
   'memory.assign_thought_project',
   'memory.get_thought',
   'memory.list_thoughts',
+  'memory.list_thought_categories',
+  'memory.set_thought_category',
   'memory.list_archived_thoughts',
   'memory.list_thought_notes',
   'memory.link_text_file',

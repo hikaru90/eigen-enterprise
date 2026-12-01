@@ -6,6 +6,7 @@ const person = (id: string, name: string) => ({ id, name })
 describe('inbox sources', () => {
   it('maps questions for me, tasks given to me, news on tasks I gave and co-worker results into items with stable keys', () => {
     const items = inboxItemsFrom({
+      reminders: [],
       questions: [{ id: 'q1', text: 'Van key?', author: person('ony', 'Ony'), createdAt: '2026-11-27T10:00:00.000Z' }],
       tasks: {
         assignedToMe: [
@@ -28,6 +29,7 @@ describe('inbox sources', () => {
 
   it('an open task without news keeps its creation as its moment; a comment reads as a comment', () => {
     const items = inboxItemsFrom({
+      reminders: [],
       questions: [],
       tasks: {
         assignedToMe: [{ id: 't1', title: 'A', assigner: person('kim', 'Kim'), assignee: person('me', 'Me'), createdAt: '2026-11-26T10:00:00.000Z', update: null }],
@@ -45,6 +47,7 @@ describe('inbox sources', () => {
 
   it('maps mentions in channel messages and thread replies to items that link to the message', () => {
     const items = inboxItemsFrom({
+      reminders: [],
       questions: [],
       tasks: { assignedToMe: [], updates: [] },
       notices: [],
@@ -56,6 +59,20 @@ describe('inbox sources', () => {
     expect(items).toEqual([
       { key: 'mention:m1', kind: 'mention', title: 'Kim mentioned you in #general', detail: 'hey @bea the van?', href: '/messages?c=c%201', at: '2026-11-27T13:00:00.000Z' },
       { key: 'mention:m2', kind: 'mention', title: 'Sam mentioned you in a thread in #ops', detail: '@bea agree', href: '/messages?c=c1&t=p1', at: '2026-11-27T14:00:00.000Z' },
+    ])
+  })
+
+  // Contribute a9c7441f: a due reminder is in the bell, unread again at each new occurrence.
+  it('lists a due reminder, keyed by its latest occurrence', () => {
+    const items = inboxItemsFrom({
+      reminders: [{ id: 'rem1', title: 'LinkedIn posts', note: 'Prepare', due: { oldestAt: '2026-11-23T08:00:00.000Z', latestAt: '2026-11-30T08:00:00.000Z', count: 2 } }],
+      questions: [],
+      tasks: { assignedToMe: [], updates: [] },
+      mentions: [],
+      notices: [],
+    })
+    expect(items).toEqual([
+      { key: 'reminder:rem1:2026-11-30T08:00:00.000Z', kind: 'reminder', title: 'Reminder: LinkedIn posts', detail: 'Prepare (2 open)', href: '/m/memory/reminders', at: '2026-11-30T08:00:00.000Z' },
     ])
   })
 })

@@ -95,6 +95,10 @@ export type DriveStore = {
   getRevision(id: string): Promise<DriveRevision | null>
   /** Folds a save into an existing revision (one revision per editing session). */
   updateRevision(id: string, patch: Pick<DriveRevision, 'sha256' | 'size' | 'createdAt'>): Promise<void>
+  /** Whether keeping revisions is switched off for this file (migration 0208; on by default). */
+  revisionsOff(fileId: string): Promise<boolean>
+  /** Switches keeping revisions off (who, when) or back on (null). */
+  setRevisionsOff(fileId: string, off: { by: string; at: Date } | null): Promise<void>
   /** Whether any file or revision still points at this blob. */
   blobInUse(sha256: string): Promise<boolean>
   /** The requested blob hashes still referenced by a file or revision. */
@@ -119,6 +123,7 @@ export function memoryDriveStore(): DriveStore {
   const folders = new Map<string, DriveFolder>()
   const files = new Map<string, DriveFile>()
   const revisions = new Map<string, DriveRevision>()
+  const revisionsOff = new Set<string>()
   const sourceItems = new Map<string, DriveSourceRow>()
   const keyOf = (source: string, externalKey: string) => JSON.stringify([source, externalKey])
   const must = <T>(v: T | undefined, what: string): T => {
@@ -243,6 +248,13 @@ export function memoryDriveStore(): DriveStore {
     async updateRevision(id, patch) {
       const r = revisions.get(id)
       if (r) revisions.set(id, { ...r, ...patch })
+    },
+    async revisionsOff(fileId) {
+      return revisionsOff.has(fileId)
+    },
+    async setRevisionsOff(fileId, off) {
+      if (off) revisionsOff.add(fileId)
+      else revisionsOff.delete(fileId)
     },
     async blobInUse(sha) {
       return [...files.values()].some((f) => f.sha256 === sha) || [...revisions.values()].some((r) => r.sha256 === sha)

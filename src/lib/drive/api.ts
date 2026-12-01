@@ -150,6 +150,14 @@ export class DriveApiError extends Error {
   }
 }
 
+/** A line diff between two versions (modules/drive/revision-diff.ts). */
+export type RevisionDiff = {
+  added: number
+  removed: number
+  parts: Array<{ op: 'equal' | 'add' | 'remove'; text: string } | { op: 'skip'; skipped: number }>
+  text: string
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   const body = (await res.json().catch(() => null)) as
@@ -292,7 +300,20 @@ export const driveApi = {
       send('POST', { restore: revisionId, ...(session ? { session } : {}) }),
     ),
   revisions: (fileId: string) =>
-    call<{ revisions: Revision[] }>(`/api/drive/files/${fileId}/revisions`),
+    call<{ revisions: Revision[]; keepRevisions: boolean }>(`/api/drive/files/${fileId}/revisions`),
+  setKeepRevisions: (fileId: string, keep: boolean) =>
+    call<{ keepRevisions: boolean }>(`/api/drive/files/${fileId}/revisions/keep`, send('POST', { keep })),
+  /** The line diff from one revision to another (to null: the current text). */
+  revisionDiff: (fileId: string, from: string, to: string | null) =>
+    call<RevisionDiff>(
+      `/api/drive/files/${fileId}/revisions/changes?from=${encodeURIComponent(from)}${to ? `&to=${encodeURIComponent(to)}` : ''}`,
+    ),
+  /** The AI's short summary of that diff. */
+  summarizeRevisionDiff: (fileId: string, from: string, to: string | null) =>
+    call<{ summary: string | null; unchanged: boolean }>(
+      `/api/drive/files/${fileId}/revisions/changes`,
+      send('POST', { from, to }),
+    ),
   revisionText: (fileId: string, revisionId: string) =>
     call<{ revision: Revision; content: string }>(
       `/api/drive/files/${fileId}/revisions/${revisionId}`,

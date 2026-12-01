@@ -20,7 +20,7 @@ export const AI_PRODUCTS = {
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand extraction, captions and material texts.' },
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
-  drive: { label: 'Drive', description: 'Archive and folder suggestions, and looking at images.' },
+  drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
   email: { label: 'Email', description: 'Email’s own model calls (its routing decisions count under Decisions).' },
   speech: { label: 'Speech', description: 'Speech to text and the assistant’s voice.' },
@@ -117,6 +117,7 @@ export const AI_TASKS = {
   'drive.archive_suggest': { product: 'drive', label: 'Archive suggestions', op: 'drive_archive_suggest' },
   'drive.image_read': { product: 'drive', label: 'Looking at images and PDFs' },
   'drive.folder_suggest': { product: 'drive', label: 'Folder suggestions for loose files' },
+  'drive.revision_summary': { product: 'drive', label: 'Summarising what changed between versions' },
 
 
   'contribute.judge': { product: 'contribute', label: 'Judging wishes', op: 'contribute_judge' },

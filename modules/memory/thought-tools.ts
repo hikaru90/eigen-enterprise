@@ -59,6 +59,12 @@ export type ThoughtToolService = {
   assignToAgent(input: { userId: string; agentId: string; thoughtId: string }): Promise<unknown>
   bindAgentProject(input: { userId: string; agentId: string; projectEntityId: string }): Promise<unknown>
   unbindAgentProject(input: { userId: string; agentId: string; projectEntityId: string }): Promise<void>
+  listThoughtCategories(userId: string): Promise<{ key: string; name: string; definition: string | null }[]>
+  setThoughtCategory(
+    userId: string,
+    thoughtId: string,
+    category: string,
+  ): Promise<{ ok: true; thoughtId: string; category: string; previous: string } | { ok: false; reason: 'not_found' | 'unknown_category' }>
 }
 
 export async function liveThoughtToolService(): Promise<ThoughtToolService> {
@@ -84,6 +90,7 @@ export async function liveThoughtToolService(): Promise<ThoughtToolService> {
       import('$lib/server/memory/thought-detail'),
       import('$lib/server/capture/load-recent-capture-thoughts'),
     ])
+  const category = await import('$lib/server/memory/thought-category')
   const traced = <T>(fn: () => Promise<T>) => trace.runWithTrace(crypto.randomUUID(), fn)
   return {
     editThought: (u, t, change, o) => traced(() => capture.editStoredThought(u, t, change, o)) as ReturnType<ThoughtToolService['editThought']>,
@@ -133,6 +140,8 @@ export async function liveThoughtToolService(): Promise<ThoughtToolService> {
     assignToAgent: (input) => agentAssign.assignThoughtToAgent(input),
     bindAgentProject: (input) => agents.bindAgentToProject(input),
     unbindAgentProject: (input) => agents.unbindAgentFromProject(input),
+    listThoughtCategories: (u) => category.listThoughtCategories(u),
+    setThoughtCategory: (u, t, c) => traced(() => category.setThoughtCategory(u, t, c)),
   }
 }
 
@@ -157,6 +166,12 @@ const listThoughtsInput = z
   .object({
     limit: z.number().int().min(1).max(50).optional().describe('At most this many, newest first (default 30, at most 50).'),
     category: z.string().trim().min(1).max(100).optional().describe('Only thoughts of this category (e.g. task, idea, decision).'),
+  })
+  .strict()
+const categoryInput = z
+  .object({
+    thought_id: thoughtId,
+    category: z.string().trim().min(1).max(100).describe('The category key to file it under (memory.list_thought_categories).'),
   })
   .strict()
 const archivedInput = z.object({ limit: z.number().int().min(1).max(200).optional().describe('At most this many (default 50).') }).strict()
@@ -300,6 +315,15 @@ export function createThoughtTools(opts: ThoughtToolDeps = {}): ToolDescriptor[]
           }),
         }
       }),
+    def('memory.list_thought_categories', 'List the thought categories of the person’s Memory (key, name, definition) — the choices for memory.set_thought_category.', empty,
+      async (s, w) => ({ categories: await s.listThoughtCategories(w.userId) })),
+    def('memory.set_thought_category', 'Re-file one of the person’s thoughts under another category when the brain filed it wrongly (Memory › What the brain knows › category). The person’s choice is kept: a later enrichment does not overwrite it.', categoryInput,
+      async (s, w, i) => {
+        const r = await s.setThoughtCategory(w.userId, i.thought_id, i.category)
+        if (r.ok) return { thoughtId: r.thoughtId, category: r.category, previous: r.previous }
+        if (r.reason === 'unknown_category') throw new KernelError('invalid_input', `"${i.category}" is not a thought category in this Memory. List them with memory.list_thought_categories.`)
+        throw new Error(NOT_YOURS)
+      }, { activity: 'Changed a thought’s category in Memory' }),
     def('memory.list_archived_thoughts', 'List the person’s archived thoughts (hidden from Memory’s lists, still stored), most recently changed first; limit default 50.', archivedInput,
       async (s, w, i) => {
         const ids = await s.listArchivedThoughtIds(w.userId, i.limit ?? 50)

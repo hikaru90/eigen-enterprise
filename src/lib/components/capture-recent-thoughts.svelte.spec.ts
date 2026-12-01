@@ -93,6 +93,22 @@ describe('capture-recent-thoughts.svelte (Memory › What the brain knows)', () 
     await expect.element(page.getByTestId('brain-knows-newest')).toHaveTextContent('Showing the newest 3.')
   })
 
+  // Contribute 28d871f5: re-file a thought the brain filed under the wrong category.
+  it('lets the person change an open thought’s category to one of their categories', async () => {
+    const props = renderList({
+      expandedId: 't1',
+      categoryOptions: [
+        { key: 'decision', name: 'Decision' },
+        { key: 'document', name: 'Document' },
+      ],
+      onCategoryChange: vi.fn(),
+    })
+    const select = page.getByTestId('brain-knows-category-select')
+    await expect.element(select).toHaveValue('decision')
+    await select.selectOptions('document')
+    expect(props.onCategoryChange).toHaveBeenCalledWith('t1', 'document')
+  })
+
   it('empty: says the brain has taken nothing in', async () => {
     renderList({ thoughts: [], thoughtDetails: {} })
     await expect.element(page.getByTestId('brain-knows-empty')).toHaveTextContent('The brain hasn’t taken anything in yet.')

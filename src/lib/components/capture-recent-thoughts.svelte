@@ -46,6 +46,9 @@
     onUnlinkFile,
     onNoteUpdated,
     onFilterChange,
+    categoryOptions = [],
+    changingCategoryId = null,
+    onCategoryChange,
   }: {
     thoughts: CaptureRecentThoughtSnippet[]
     thoughtDetails: Record<string, CaptureSubmitResult>
@@ -64,6 +67,10 @@
     onUnlinkFile?: (thoughtId: string, fileId: string) => void
     onNoteUpdated?: (thoughtId: string) => void | Promise<void>
     onFilterChange?: (filter: { category?: string }) => void
+    /** The person's thought categories (memory.list_thought_categories): re-file a thought the brain filed wrongly. */
+    categoryOptions?: { key: string; name: string }[]
+    changingCategoryId?: string | null
+    onCategoryChange?: (thoughtId: string, category: string) => void
   } = $props()
 
   const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -258,6 +265,28 @@
 
               {#if expanded}
                 <div class="space-y-3 border-t border-border px-3 pt-2 pb-3">
+                  {#if onCategoryChange && categoryOptions.length > 0}
+                    <label class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      {m.memory_knows_change_category()}
+                      <select
+                        class="rounded-sm border border-border bg-background px-2 py-1 text-sm text-foreground"
+                        data-testid="brain-knows-category-select"
+                        value={snippet.category}
+                        disabled={changingCategoryId === snippet.id}
+                        onchange={(e) => {
+                          const next = e.currentTarget.value
+                          if (next !== snippet.category) onCategoryChange(snippet.id, next)
+                        }}
+                      >
+                        {#if !categoryOptions.some((c) => c.key === snippet.category)}
+                          <option value={snippet.category}>{snippet.category}</option>
+                        {/if}
+                        {#each categoryOptions as option (option.key)}
+                          <option value={option.key}>{option.name}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  {/if}
                   {#if loadingDetailId === snippet.id || !detail}
                     <p class="text-sm text-muted-foreground">{m.memory_knows_loading_detail()}</p>
                   {:else}

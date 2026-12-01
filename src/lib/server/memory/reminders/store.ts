@@ -23,13 +23,15 @@ export type Reminder = {
   handledThrough: Date
   /** Hidden from Needs you until then; null = not snoozed. */
   snoozedUntil: Date | null
+  /** When the person was last alarmed (push) for this reminder; null = never (reminders/alarm.ts). */
+  notifiedAt: Date | null
   createdVia: 'person' | 'assistant'
   createdAt: Date
   updatedAt: Date
 }
 
 export type ReminderPatch = Partial<
-  Pick<Reminder, 'title' | 'note' | 'weekdays' | 'time' | 'timeZone' | 'status' | 'handledThrough' | 'snoozedUntil' | 'updatedAt'>
+  Pick<Reminder, 'title' | 'note' | 'weekdays' | 'time' | 'timeZone' | 'status' | 'handledThrough' | 'snoozedUntil' | 'notifiedAt' | 'updatedAt'>
 >
 
 export type ReminderStore = {
