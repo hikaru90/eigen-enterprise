@@ -1451,5 +1451,6 @@
   "member_welcome_brain_greeting": "Welcome, {name}.",
   "member_welcome_brain_greeting_unnamed": "Welcome.",
   "member_welcome_brain_intro": "I’m {company}’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
-  "member_welcome_brain_intro_unnamed": "I’m the company’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it."
+  "member_welcome_brain_intro_unnamed": "I’m the company’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
+  "shortcut_ctrl_key": "Ctrl"
 }

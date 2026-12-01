@@ -5,6 +5,8 @@
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import { onMount } from 'svelte'
+  import { m } from '$lib/paraglide/messages.js'
+  import { isApplePlatform, modKeyLabel } from '$lib/shell/shortcut-keys'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import OneDoorChip from './one-door-chip.svelte'
@@ -20,7 +22,12 @@
    * modal dialog that keeps focus inside. Esc or a click on the page closes
    * it and gives focus back to where it came from; asking closes it and the
    * answer streams into the panel as before. Always the one input, so ⌘K,
-   * focusBar() and the draft stay exactly as they were.
+   * focusBar() and the draft stay exactly as they were. Becoming active it
+   * eases in (a short fade and settle, the page dims with it; wish 16732ac7),
+   * and not at all for people who ask for reduced motion.
+   *
+   * The shortcut is ⌘K on Apple devices and Ctrl+K elsewhere (German: Strg+K);
+   * the hint names the key of the platform the browser reports.
    *
    * Dictation (plan/shared-memory-voice-agent-tools.md §2): the mic sits in the pill next to
    * the field, the same control as Contribute. A tap opens the spotlight; while recording the
@@ -47,7 +54,7 @@
   let returnTo: HTMLElement | null = null
 
   onMount(() => {
-    isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
+    isMac = isApplePlatform(navigator as Navigator & { userAgentData?: { platform?: string } })
     assistant.barInput = inputEl ?? null
     return () => {
       if (assistant.barInput === inputEl) assistant.barInput = null
@@ -115,9 +122,9 @@
     }
     if (event.key !== 'Tab' || !dialogEl) return
     // Focus trap: Tab and Shift+Tab cycle through the dialog's own controls.
-    const focusables = [...dialogEl.querySelectorAll<HTMLElement>('input, button:not([disabled])')].filter((el) =>
-      el.checkVisibility(),
-    )
+    const focusables = [
+      ...dialogEl.querySelectorAll<HTMLElement>('input, button:not([disabled])'),
+    ].filter((el) => el.checkVisibility())
     if (focusables.length === 0) return
     event.preventDefault()
     const at = focusables.indexOf(document.activeElement as HTMLElement)
@@ -135,7 +142,7 @@
     type="button"
     tabindex="-1"
     aria-label="Close"
-    class="fixed inset-0 z-[55] cursor-default bg-overlay/40 backdrop-blur-[2px]"
+    class="spotlight-dim fixed inset-0 z-[55] cursor-default bg-overlay/40 backdrop-blur-[2px]"
     onmousedown={(event) => event.preventDefault()}
     onclick={() => close(true)}
     data-testid="assistant-spotlight-backdrop"
@@ -155,7 +162,7 @@
       aria-modal={active ? 'true' : undefined}
       aria-label={active ? 'Ask the company brain' : undefined}
       class={active
-        ? 'fixed inset-x-4 top-[18vh] z-[56] mx-auto flex h-14 max-w-2xl'
+        ? 'spotlight-in fixed inset-x-4 top-[18vh] z-[56] mx-auto flex h-14 max-w-2xl'
         : 'flex h-full min-w-0 flex-1'}
       onfocusin={onFocusIn}
       onfocusout={onFocusOut}
@@ -199,7 +206,11 @@
              takes focus and opens the spotlight around it. -->
         <span
           role="presentation"
-          class={['flex items-center', voiceActive ? 'min-w-0 flex-1' : 'shrink-0', !active && 'pr-1']}
+          class={[
+            'flex items-center',
+            voiceActive ? 'min-w-0 flex-1' : 'shrink-0',
+            !active && 'pr-1',
+          ]}
           onmousedown={(event) => {
             if (!active) event.preventDefault()
           }}
@@ -232,7 +243,7 @@
           <kbd
             class="chip chip-line pointer-events-none hidden shrink-0 text-muted-foreground sm:inline-flex"
             data-testid="assistant-bar-shortcut"
-            aria-hidden="true">{isMac ? '⌘' : 'Ctrl'} K</kbd
+            aria-hidden="true">{modKeyLabel(isMac, m.shortcut_ctrl_key())} K</kbd
           >
         {/if}
       </form>
@@ -254,3 +265,37 @@
     {/if}
   </button>
 </div>
+
+<style>
+  /* Restrained: a short fade with a slight settle, no bounce (owner taste). */
+  .spotlight-in {
+    animation: assistant-spotlight-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  .spotlight-dim {
+    animation: assistant-spotlight-dim 180ms ease-out both;
+  }
+  @keyframes -global-assistant-spotlight-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes -global-assistant-spotlight-dim {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spotlight-in,
+    .spotlight-dim {
+      animation: none;
+    }
+  }
+</style>

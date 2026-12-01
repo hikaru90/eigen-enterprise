@@ -1449,5 +1449,6 @@
   "member_welcome_brain_greeting": "Willkommen, {name}.",
   "member_welcome_brain_greeting_unnamed": "Willkommen.",
   "member_welcome_brain_intro": "Ich bin das Gehirn von {company} — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
-  "member_welcome_brain_intro_unnamed": "Ich bin das Gehirn der Firma — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir."
+  "member_welcome_brain_intro_unnamed": "Ich bin das Gehirn der Firma — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
+  "shortcut_ctrl_key": "Strg"
 }
