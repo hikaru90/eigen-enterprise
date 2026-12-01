@@ -2034,6 +2034,7 @@
       "memory_knows_all_categories",
       "memory_knows_cancel",
       "memory_knows_category",
+      "memory_knows_change_category",
       "memory_knows_delete",
       "memory_knows_delete_body",
       "memory_knows_delete_title",
@@ -2555,6 +2556,7 @@
       "driveFolder",
       "driveFolderSuggestion",
       "driveRevision",
+      "driveRevisionOff",
       "driveSourceItems"
     ],
     "$lib/server/db/email.schema": [
