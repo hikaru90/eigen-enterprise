@@ -6,7 +6,7 @@ import { companyProfileStore } from '$lib/server/company/store'
 import { getDb } from '$lib/server/db'
 import { kernelJourneys } from '$lib/server/db/journey.schema'
 import { WEBSITE_FOUNDING_JOURNEY } from '../../../../modules/orchestrator/brain'
-import { websiteStatusFrom } from '../../../../modules/orchestrator/onboarding-context'
+import { journeyProgressFrom } from '../../../../modules/orchestrator/onboarding-context'
 import { owleryResultSource, websiteResultSource, type ResultSource } from './overview'
 
 /**
@@ -27,7 +27,7 @@ async function latestFoundingJourney() {
 export function overviewResultSources(): Record<string, ResultSource> {
   return {
     website: websiteResultSource(async () =>
-      websiteStatusFrom((await latestFoundingJourney())?.status ?? null),
+      journeyProgressFrom((await latestFoundingJourney())?.status ?? null),
     ),
     // Email = Owlery + transactional send (platform step 1); keyed by module id.
     email: owleryResultSource,

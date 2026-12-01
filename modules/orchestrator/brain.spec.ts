@@ -5,6 +5,7 @@ import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
+import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
 import * as brain from './brain'
 import {
   ORCHESTRATOR_AGENT_ID,
@@ -13,6 +14,7 @@ import {
   ORCHESTRATOR_PERSONA_PROMPT,
   orchestratorAgentConfig,
 } from './brain'
+import { onboardingContextBlock } from './onboarding-context'
 import { connectedReposBlock } from './repos-context'
 
 /** The repos context block's line naming its tools (modules/orchestrator/repos-context.ts). */
@@ -72,7 +74,20 @@ describe('orchestrator: progressive disclosure — the pinned core it is offered
     expect(ORCHESTRATOR_DIRECT_TOOLS).toEqual(expect.arrayContaining(named))
     for (const name of named) expect(ORCHESTRATOR_PERSONA_PROMPT + connectedReposPromptLine).toContain(name)
   })
+
+  it('pins the tool the onboarding context block tells it to call (skip the website step)', () => {
+    expect(onboardingContextBlock(onboardingFactsForSpec, 'q')).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
+    expect(ORCHESTRATOR_DIRECT_TOOLS).toContain(WEBSITE_SKIP_FOUNDING_TOOL)
+  })
 })
+
+const onboardingFactsForSpec = {
+  welcomeCompleted: true,
+  adminAccount: true,
+  email: true,
+  aiProvider: true,
+  website: 'not_started',
+} as const
 
 describe('orchestrator persona: reach beyond modules (Contribute d80e155d)', () => {
   it('answers "which model are you" from kernel.whoami, never "I do not know"', () => {

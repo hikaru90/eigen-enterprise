@@ -73,6 +73,46 @@ tick) is attributed to whichever test was running then; a test that depends on s
 no code path reaches (a file the server sends as is) is covered by the global triggers
 above, not by the record.
 
+## Line-level record (e2e)
+
+Every journey passes the shell, the home page and the module manifests, so "it ran `F`"
+selects most of the suite for a change there. The recording run therefore also notes **which
+lines** ran (`coverage-lines.mjs`): V8 block coverage (`detailed: true`) of the dev server, and
+Chromium block coverage of every page of every context the worker's browser opens
+(`browser-coverage.ts`, over CDP so pages shared by serial tests are split per test), each
+mapped back through the module's inline source map (Vite serves and evaluates every module with
+one; `@jridgewell/trace-mapping` reads them). Only code inside functions counts: not the module
+body, Vite's SSR wrapper, or its export getters. A Svelte component's template and instance
+script run inside its component function, so they are function lines; its imports and
+`<script module>` are module level.
+
+Record (all lines 1-based, ranges `[first, last]` inclusive, sorted and merged):
+
+- `raw-<worker>.jsonl`, one entry per take: `{ file, files, inner, lines: { "<repo file>": [[a, b], …] } }`
+  (`lines`: executed inside functions, server and browser merged).
+- `startup.json`: `{ files, inner, lines }`, the same for server start.
+- `graph.json`: as before plus `fnLines` (per file, the lines inside any function the coverage
+  saw, run or not), `importLines` (lines of import declarations, parsed from the committed file
+  by TypeScript or Svelte's parser, `source-lines.mjs`) and `noMap` (files whose code ran without
+  a source map, so they have no line data).
+- `fn-<worker>.jsonl`: the browser's `fnLines` / `noMap`, merged into `graph.json` at the end.
+
+A line with code of its own counts as executed when that code ran. A line without a mapping
+inside a function (Svelte static attributes, the middle of a multi-line template literal,
+comments, types) counts as executed when the nearest mapped line above or below it ran.
+
+`lines.mjs` (pure) turns a change into tests: `parseZeroContextDiff` reads
+`git diff -U0 --no-renames <base>`, `hunkLines` gives the old lines a hunk touches (a pure
+insertion after L touches L and L+1), `classifyHunks` splits them into function lines,
+module-level lines and import-only hunks (old and new lines all import declarations; the new
+side needs `importLinesOf` on the file as it is now), and `testsHitByLines` selects the tests
+that executed a changed function line and hands back module-level hunks, import-only hunks and
+files without line data (`unmapped`) for the file-level rule.
+
+Limits: a popup's code that ran before its CDP session attached is not recorded; a changed line
+in a function no recorded test ran selects nothing (that is the point); module-level and
+import-only changes are the caller's rule, not decided here.
+
 ## Reading it
 
 `npm run gate:times` shows, under the step timings, what each suite ran and why
