@@ -56,6 +56,9 @@ type StreamTurn = {
   replaced?: { at: number; entries: NucleusChatEntry[] }
 }
 
+/** One memory the chat saved (wish 390d1756): `id` counts the saves, so each plays its +1 and toast once. */
+export type MemorySave = { id: number; source: 'brain' | 'proactive'; gist: string | null }
+
 /**
  * The company agent's chat (moved from `/` into the assistant panel, polish
  * P-1; behavior unchanged): the current conversation restored from Postgres,
@@ -84,6 +87,9 @@ export class AssistantChat {
   usage = $state<AiUsageToday | null>(null)
   /** The last usage read failed (the meter says so instead of showing a stale amount). */
   usageFailed = $state(false)
+  /** The latest memory a turn saved (memory.saved stream lines): the brain's +1 and the toast. */
+  memorySaved = $state<MemorySave | null>(null)
+  #memorySaves = 0
 
   /** The artifact the assistant created or changed, open beside the chat (plan/phase-artifacts.md). */
   readonly artifact: ArtifactPanel
@@ -349,6 +355,13 @@ export class AssistantChat {
         (event) => {
           if (event.type === 'turn.accepted') {
             if (turn && generation === this.generation) this.#accepted(turn.userKey, event)
+            return
+          }
+          if (event.type === 'memory.saved') {
+            if (generation === this.generation) {
+              this.#memorySaves += 1
+              this.memorySaved = { id: this.#memorySaves, source: event.source, gist: event.gist }
+            }
             return
           }
           if (event.type === 'tool_result' && event.tool === 'answer_question') {

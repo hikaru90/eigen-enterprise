@@ -206,6 +206,7 @@ export default defineConfig({
       'src/lib/components/assistant/voice-output-toggle.svelte.spec.ts',
       'src/lib/speech/voice-playback-controls.svelte.spec.ts',
       'src/lib/components/assistant/brain-knows.svelte.spec.ts',
+      'src/lib/components/assistant/memory-brain.svelte.spec.ts',
       'src/lib/brand-theme/water-flow.svelte.spec.ts',
       'modules/contacts/ui/*.svelte.spec.ts',
       'modules/calendar/ui/*.svelte.spec.ts',
