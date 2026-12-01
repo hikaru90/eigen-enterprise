@@ -11,8 +11,10 @@
 
   /**
    * The History tab: every conversation the assistant had (the durable runs,
-   * GET /api/agent/runs), newest activity first. A conversation opens its
-   * linkable run view at /assistant/[id].
+   * GET /api/agent/runs), newest activity first. One of the viewer's own
+   * chats opens back in the panel as the chat itself, ready to continue (wish
+   * b1790492); anyone else's conversation or a background task opens its run
+   * view at /assistant/[id].
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -93,24 +95,46 @@
               inputClass="my-1 ml-1"
             >
               {#snippet display(start)}
-                <a
-                  href={resolve('/(nucleus)/assistant/[id]', { id: String(run.id) })}
-                  class="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
-                  data-testid="assistant-history-item"
-                >
-                  <span class="flex min-w-0 flex-1 flex-col">
-                    <span class="truncate font-medium" data-testid="assistant-history-title"
-                      >{run.title}</span
-                    >
-                    <span class="truncate text-xs text-muted-foreground">
-                      <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                {#if run.renamable && run.chat}
+                  <button
+                    type="button"
+                    class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
+                    data-testid="assistant-history-item"
+                    onclick={() => assistant.openConversation(run.id)}
+                  >
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate font-medium" data-testid="assistant-history-title"
+                        >{run.title}</span
+                      >
+                      <span class="truncate text-xs text-muted-foreground">
+                        <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                      </span>
                     </span>
-                  </span>
-                  <ChevronRight
-                    class="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
-                    aria-hidden="true"
-                  />
-                </a>
+                    <ChevronRight
+                      class="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                      aria-hidden="true"
+                    />
+                  </button>
+                {:else}
+                  <a
+                    href={resolve('/(nucleus)/assistant/[id]', { id: String(run.id) })}
+                    class="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
+                    data-testid="assistant-history-item"
+                  >
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate font-medium" data-testid="assistant-history-title"
+                        >{run.title}</span
+                      >
+                      <span class="truncate text-xs text-muted-foreground">
+                        <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                      </span>
+                    </span>
+                    <ChevronRight
+                      class="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                      aria-hidden="true"
+                    />
+                  </a>
+                {/if}
                 {#if run.renamable}
                   <Button
                     size="icon"

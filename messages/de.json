@@ -1448,5 +1448,6 @@
   "member_welcome_brain_intro": "Ich bin das Gehirn von {company} — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
   "member_welcome_brain_intro_unnamed": "Ich bin das Gehirn der Firma — ich weiß, was in den Nachrichten, Dokumenten und Projekten steht, die du sehen kannst. Frag mich etwa „Woran arbeiten wir gerade?“, oder erzähl mir, was du hier machst, und ich merke es mir.",
   "settings_updates_step_watch": "Der Server prüft die neue Version 30 Minuten lang selbst — du musst nichts tun",
-  "settings_updates_watching_note": "Die neue Version läuft schon und die App funktioniert wie gewohnt. Der Server prüft sie jetzt 30 Minuten lang selbst (Abstürze, Fehler, hängende Hintergrundjobs). Du musst nichts tun: Du kannst diese Seite oder den Browser schließen, und alle können normal weiterarbeiten. Geht in dieser Zeit etwas schief, stellt der Server automatisch die vorherige Version wieder her."
+  "settings_updates_watching_note": "Die neue Version läuft schon und die App funktioniert wie gewohnt. Der Server prüft sie jetzt 30 Minuten lang selbst (Abstürze, Fehler, hängende Hintergrundjobs). Du musst nichts tun: Du kannst diese Seite oder den Browser schließen, und alle können normal weiterarbeiten. Geht in dieser Zeit etwas schief, stellt der Server automatisch die vorherige Version wieder her.",
+  "shortcut_ctrl_key": "Strg"
 }

@@ -13,11 +13,13 @@
     type RunSnapshot,
   } from '$lib/agent-runs/feed'
   import AgentRunFeed from '$lib/components/agent-run-feed.svelte'
+  import { useAssistant } from '$lib/components/assistant/context'
   import RunTitleEditor from '$lib/components/assistant/run-title-editor.svelte'
   import { Button } from '$lib/components/ui/button'
   import { docTitle } from '$lib/shell/title'
 
   let { data }: { data: PageData } = $props()
+  const assistant = useAssistant()
 
   let feed = $state<FeedState>(feedFromSnapshot({ running: false, items: [] }))
   let connection = $state<RunConnection>('connecting')
@@ -98,6 +100,16 @@
     <span class="text-xs">Started {when(data.run.createdAt)}</span>
     <span class="text-xs">Last activity {when(data.run.updatedAt)}</span>
   </p>
+  {#if data.run.renamable && data.run.chat}
+    <div>
+      <Button
+        size="sm"
+        variant="outline"
+        data-testid="run-continue-chat"
+        onclick={() => assistant.openConversation(data.run.id)}>Continue in chat</Button
+      >
+    </div>
+  {/if}
   <details class="text-xs text-muted-foreground">
     <summary class="cursor-pointer">Details</summary>
     <p class="mt-1">Conversation {data.run.id} · agent {data.run.agentId}</p>

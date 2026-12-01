@@ -13,15 +13,29 @@ import { ASSISTANT_MODULE_ID } from './manifest'
 export type ConversationsPort = {
   /** The route's access check: a company member (or why not). */
   access(userId: string): Promise<{ ok: true } | { ok: false; error: string }>
-  rename(userId: string, runId: number, title: string): Promise<{ ok: true; run: unknown } | { ok: false; status: number; error: string }>
+  rename(
+    userId: string,
+    runId: number,
+    title: string,
+  ): Promise<{ ok: true; run: unknown } | { ok: false; status: number; error: string }>
+  /** Every conversation, newest activity first (the History tab, GET /api/agent/runs). */
+  list(userId: string): Promise<unknown[]>
+  /** One of the person's own chats as the chat shows it (GET /api/assistant/conversation?run=). */
+  get(
+    userId: string,
+    runId: number,
+  ): Promise<{ ok: true; conversation: unknown } | { ok: false; status: number; error: string }>
 }
 
+const listInput = z.object({}).strict()
+const getInput = z.object({ run_id: z.number().int().positive() }).strict()
 const renameInput = renameRunBody.extend({ run_id: z.number().int().positive() }).strict()
 
 async function livePort(): Promise<ConversationsPort> {
-  const [{ runViewAccess }, { agentRunsSource }] = await Promise.all([
+  const [{ runViewAccess }, { agentRunsSource }, { loadAssistantTranscript }] = await Promise.all([
     import('$lib/server/agent-runs/access'),
     import('$lib/server/agent-runs/source'),
+    import('$lib/server/assistant/conversation'),
   ])
   return {
     access: async (userId) => {
@@ -29,19 +43,72 @@ async function livePort(): Promise<ConversationsPort> {
       return a.ok ? { ok: true } : { ok: false, error: a.error }
     },
     rename: (userId, runId, title) => agentRunsSource().rename(userId, runId, title),
+    list: (userId) => agentRunsSource().list(userId),
+    get: async (userId, runId) => {
+      const session = await agentRunsSource().chatSessionOf(userId, runId)
+      if (!session.ok) return session
+      const { sessionId, turns } = await loadAssistantTranscript(userId, session.sessionId)
+      return { ok: true, conversation: { run_id: runId, sessionId, turns } }
+    },
   }
 }
 
 function personOf(ctx: ToolContext): string {
   if (ctx.principal.kind !== 'human') {
-    throw new KernelError('no_person', 'A conversation belongs to a person; this call runs as no person.')
+    throw new KernelError(
+      'no_person',
+      'A conversation belongs to a person; this call runs as no person.',
+    )
   }
   return ctx.principal.id
 }
 
-export function createAssistantTools(opts: { port?: () => Promise<ConversationsPort> } = {}): ToolDescriptor[] {
+export function createAssistantTools(
+  opts: { port?: () => Promise<ConversationsPort> } = {},
+): ToolDescriptor[] {
   const port = opts.port ?? livePort
+  const member = async (ctx: ToolContext): Promise<{ userId: string; p: ConversationsPort }> => {
+    const userId = personOf(ctx)
+    const p = await port()
+    const access = await p.access(userId)
+    if (!access.ok) throw new KernelError('permission_denied', access.error)
+    return { userId, p }
+  }
   return [
+    {
+      name: 'assistant.conversation_list',
+      module: ASSISTANT_MODULE_ID,
+      summary:
+        'List the conversations with the company agent, newest activity first (the History tab): id (run_id), title, whether it is your own chat (`chat` and `renamable`), times.',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        listInput.parse(input)
+        const { userId, p } = await member(ctx)
+        return { runs: await p.list(userId) }
+      },
+    },
+    {
+      name: 'assistant.conversation_get',
+      module: ASSISTANT_MODULE_ID,
+      summary:
+        'Read one of your own past chats with the company agent as the chat transcript (run_id from assistant.conversation_list). The returned sessionId continues it. Only the person the chat ran for may read it.',
+      auditClass: 'read',
+      inputSchema: getInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = getInput.parse(input)
+        const { userId, p } = await member(ctx)
+        const out = await p.get(userId, i.run_id)
+        if (!out.ok)
+          throw new KernelError(
+            out.status === 404 ? 'invalid_input' : 'permission_denied',
+            out.error,
+          )
+        return out.conversation
+      },
+    },
     {
       name: 'assistant.conversation_rename',
       module: ASSISTANT_MODULE_ID,
@@ -49,7 +116,8 @@ export function createAssistantTools(opts: { port?: () => Promise<ConversationsP
         'Give one of your own conversations with the company agent a name (run_id: the agent run’s id; title: at most 120 characters). Only the person the conversation ran for may name it.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof renameInput>) => `Renamed a conversation to “${input.title.trim()}”`,
+      activity: (input: z.infer<typeof renameInput>) =>
+        `Renamed a conversation to “${input.title.trim()}”`,
       inputSchema: renameInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -59,7 +127,11 @@ export function createAssistantTools(opts: { port?: () => Promise<ConversationsP
         const access = await p.access(userId)
         if (!access.ok) throw new KernelError('permission_denied', access.error)
         const out = await p.rename(userId, i.run_id, i.title)
-        if (!out.ok) throw new KernelError(out.status === 404 ? 'invalid_input' : 'permission_denied', out.error)
+        if (!out.ok)
+          throw new KernelError(
+            out.status === 404 ? 'invalid_input' : 'permission_denied',
+            out.error,
+          )
         return { run: out.run }
       },
     },

@@ -1450,5 +1450,6 @@
   "member_welcome_brain_intro": "I’m {company}’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
   "member_welcome_brain_intro_unnamed": "I’m the company’s brain — I know what’s in the messages, documents and projects you can see. Ask me something like “What are we working on right now?”, or tell me what you do here and I’ll remember it.",
   "settings_updates_step_watch": "The server checks the new version by itself for 30 minutes — nothing for you to do",
-  "settings_updates_watching_note": "The new version is live and the app works as usual. The server now checks it by itself for 30 minutes (crashes, errors, stuck background jobs). You don’t need to do anything: you can close this page or your browser, and everyone can keep working. If something goes wrong in that time, the server puts the previous version back automatically."
+  "settings_updates_watching_note": "The new version is live and the app works as usual. The server now checks it by itself for 30 minutes (crashes, errors, stuck background jobs). You don’t need to do anything: you can close this page or your browser, and everyone can keep working. If something goes wrong in that time, the server puts the previous version back automatically.",
+  "shortcut_ctrl_key": "Ctrl"
 }

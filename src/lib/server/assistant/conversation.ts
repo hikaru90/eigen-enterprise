@@ -7,6 +7,7 @@ import type { ApprovalModeState, AssistantConversation } from '$lib/components/a
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
 import {
   loadApprovalStatuses,
+  loadConversationOfSession,
   loadCurrentConversation,
   loadPendingApprovalsByTool,
 } from '$lib/server/chat/current-conversation'
@@ -22,13 +23,11 @@ import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
 export async function loadAssistantConversation(
   userId: string,
   fetch: typeof globalThis.fetch,
+  /** A past chat session of this person (History, wish b1790492); omitted: the current one. */
+  sessionId?: string,
 ): Promise<AssistantConversation> {
   const isAdmin = isAdminRole(await getUserRole(userId))
-  const conversation = await loadCurrentConversation(getDb(), userId)
-  const approvalStatuses = await loadApprovalStatuses(
-    getDb(),
-    persistedApprovalIds(conversation.messages),
-  )
+  const transcript = await loadAssistantTranscript(userId, sessionId)
 
   let approvalMode: ApprovalModeState | null = null
   if (isAdmin) {
@@ -39,14 +38,35 @@ export async function loadAssistantConversation(
   }
 
   return {
+    ...transcript,
+    providerReady: await isCompanyProviderReady(),
+    isAdmin,
+    approvalMode,
+  }
+}
+
+/**
+ * The transcript alone (session id + turns): the chat's current session, or
+ * one of the person's own past sessions (assistant.conversation_get reads this).
+ */
+export async function loadAssistantTranscript(
+  userId: string,
+  sessionId?: string,
+): Promise<Pick<AssistantConversation, 'sessionId' | 'turns'>> {
+  const conversation =
+    sessionId === undefined
+      ? await loadCurrentConversation(getDb(), userId)
+      : await loadConversationOfSession(getDb(), userId, sessionId)
+  const approvalStatuses = await loadApprovalStatuses(
+    getDb(),
+    persistedApprovalIds(conversation.messages),
+  )
+  return {
     sessionId: conversation.sessionId,
     turns: nucleusTurnsFromPersisted(
       conversation.messages,
       approvalStatuses,
       await loadPendingApprovalsByTool(getDb()),
     ),
-    providerReady: await isCompanyProviderReady(),
-    isAdmin,
-    approvalMode,
   }
 }

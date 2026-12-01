@@ -16,6 +16,8 @@ export type RunSummary = {
   title: string
   /** The viewer owns this conversation and may rename it (Contribute 495e40bb). */
   renamable: boolean
+  /** A member's chat (not a background task): the owner can open it again as the chat itself. */
+  chat: boolean
   createdAt: string
   updatedAt: string
 }
