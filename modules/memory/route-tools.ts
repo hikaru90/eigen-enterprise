@@ -28,7 +28,7 @@ export type RouteToolDeps = {
 
 const sourceOf = (via: MemoryWriter['kind']) => (via === 'self' ? ('ui' as const) : ('agent' as const))
 
-async function liveRouteDeps(): Promise<RouteDeps> {
+export async function liveRouteDeps(): Promise<RouteDeps> {
   return {
     async decide(input) {
       const { decide } = await import('$lib/server/decisions/decide')
@@ -60,6 +60,13 @@ async function liveRouteDeps(): Promise<RouteDeps> {
       if (route === 'document') {
         const { deleteTextFile } = await import('$lib/server/text-files/service')
         if (!(await deleteTextFile(userId, id))) throw new Error('The document filed before is gone already.')
+        return
+      }
+      if (route === 'task') {
+        // A filed task's id is its Tasks row id (`task:<thoughtId>`), not a thought uuid.
+        const { liveOwnTaskService } = await import('$lib/server/memory/own-tasks')
+        const r = await (await liveOwnTaskService()).remove(userId, id)
+        if (!r.ok) throw new Error('What was filed before could not be removed.')
         return
       }
       const { deleteThoughtForUser } = await import('$lib/server/memory/delete-thought')
