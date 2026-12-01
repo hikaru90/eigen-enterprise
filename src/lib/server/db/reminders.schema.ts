@@ -25,6 +25,8 @@ export const reminders = pgTable(
     /** Every occurrence at or before this instant is handled. */
     handledThrough: timestamp('handled_through', { withTimezone: true }).notNull(),
     snoozedUntil: timestamp('snoozed_until', { withTimezone: true }),
+    /** When the person was last alarmed for it (migration 0207); null = never. */
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
     /** 'assistant' = the person's assistant created it on their word in chat. */
     createdVia: text('created_via', { enum: ['person', 'assistant'] }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -4,6 +4,7 @@ import type { MessagesChat } from '$lib/ports/messages'
 /**
  * The inbox's sources (see inbox.ts), mapped structurally: which source an item
  * comes from decides its kind; the words are fixed per kind and status.
+ * Due reminders are a source (Contribute a9c7441f: the in-app side of a reminder's alarm).
  * Handover entries are not a source (the feature is being removed).
  */
 
@@ -11,6 +12,8 @@ type Person = { id: string; name: string }
 type TaskLike = { id: string; title: string; assigner: Person; assignee: Person; createdAt: string; update: { kind: string; at: string } | null }
 
 export type InboxSourceData = {
+  /** The person's due reminders, not snoozed (Memory › Reminders, needsYouReminders). */
+  reminders: Array<{ id: string; title: string; note: string; due: { oldestAt: string; latestAt: string; count: number } | null }>
   /** Team questions for the person (questions.list for_me). */
   questions: Array<{ id: string; text: string; author: Person; createdAt: string }>
   /** Needs you tasks (tasks given to the person; news on the ones they gave out). */
@@ -21,6 +24,7 @@ export type InboxSourceData = {
   mentions: Array<{ messageId: string; conversationId: string; parentId: string | null; where: string; author: Person; body: string; at: string }>
 }
 
+const REMINDERS_HREF = '/m/memory/reminders'
 const QUESTIONS_HREF = '/m/memory/questions'
 const TASKS_HREF = '/m/memory/tasks#assigned'
 const ASSIGNER_NEWS: Record<string, string> = { completed: 'completed your task', commented: 'commented on your task' }
@@ -60,7 +64,12 @@ export function inboxItemsFrom(data: InboxSourceData): InboxSourceItem[] {
     href: `/messages?c=${encodeURIComponent(m.conversationId)}${m.parentId ? `&t=${encodeURIComponent(m.parentId)}` : ''}`,
     at: m.at,
   }))
-  return [...questions, ...given, ...news, ...notices, ...mentions]
+  const reminders = data.reminders.flatMap((r) => {
+    if (!r.due) return []
+    const open = r.due.count > 1 ? ` (${r.due.count} open)` : ''
+    return [{ key: `reminder:${r.id}:${r.due.latestAt}`, kind: 'reminder' as const, title: `Reminder: ${r.title}`, detail: `${r.note || r.title}${open}`, href: REMINDERS_HREF, at: r.due.latestAt }]
+  })
+  return [...reminders, ...questions, ...given, ...news, ...notices, ...mentions]
 }
 
 /** The live sources: the same services the dashboard's Needs you and Memory › Questions read. */
@@ -73,16 +82,21 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     // AI co-workers are an official module: their rows come through their `coworkers.notices` port.
     import('$lib/server/overview/coworker-notices'),
   ])
+  const [{ needsYouReminders }, { reminderDeps }] = await Promise.all([
+    import('$lib/server/memory/reminders/service'),
+    import('$lib/server/memory/reminders/live'),
+  ])
   // Messages is an official module: its mentions come through its `messages.chat` port, looked up now.
   const { getPort } = await import('$lib/module-host/ports')
   const chat = await getPort<MessagesChat>('messages.chat')
-  const [questions, tasks, notices, mentions] = await Promise.all([
+  const [reminders, questions, tasks, notices, mentions] = await Promise.all([
+    needsYouReminders(await reminderDeps(), userId),
     listQuestions(await teamQuestionDeps(), userId, { forMe: true }),
     needsYouTasks(await assignedTaskDeps(), userId),
     coworkerNoticesFor(userId),
     chat.mentionsOf(userId),
   ])
-  return inboxItemsFrom({ questions: questions.questions, tasks, notices, mentions })
+  return inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions })
 }
 
 export async function liveInboxDeps(): Promise<InboxDeps> {
