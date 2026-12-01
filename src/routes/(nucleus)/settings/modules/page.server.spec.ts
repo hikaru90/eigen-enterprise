@@ -198,6 +198,14 @@ describe('Settings → Plugins (owner and admins)', () => {
     ])
   })
 
+  it('a plugin that needs a module this server does not run is unavailable (wish ab07738a: Recap needs chat-gateway)', async () => {
+    const data = await loaded()
+    expect(plugin(data, 'email').unavailable).toBe(false)
+    // Recap needs chat-gateway, which registers only where it is already on: here it is not.
+    expect(data.plugins.some((p) => p.id === 'chat-gateway')).toBe(false)
+    expect(plugin(data, 'recap')).toMatchObject({ active: false, unavailable: true })
+  })
+
   it('lists the Assistant as an official plugin with its owner-facing line and its one tool; it switches off and on', async () => {
     expect(plugin(await loaded(), 'assistant')).toMatchObject({
       name: 'Your company brain',

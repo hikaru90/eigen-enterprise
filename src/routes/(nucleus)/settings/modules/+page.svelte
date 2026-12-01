@@ -82,7 +82,11 @@
         {#if plugin.description}
           <p class="text-xs text-foreground/60">{plugin.description}</p>
         {/if}
-        {#if plugin.requires.length > 0}
+        {#if plugin.unavailable && !plugin.active}
+          <p class="text-xs text-foreground/70" data-testid={`plugin-unavailable-${plugin.id}`}>
+            Not available on this server: it needs a part this server does not run.
+          </p>
+        {:else if plugin.requires.length > 0}
           <p class="text-xs text-foreground/60">Needs {names(plugin.requires)}</p>
         {/if}
         {#if plugin.requiredBy.length > 0}
@@ -100,7 +104,7 @@
       </form>
       <Switch
         bind:checked={() => plugin.active, (next) => requestSwitch(plugin, next)}
-        disabled={pending !== null}
+        disabled={pending !== null || (plugin.unavailable && !plugin.active)}
         aria-label={`${plugin.name} ${plugin.active ? 'on' : 'off'}`}
         data-testid={`plugin-switch-${plugin.id}`}
         class="mt-0.5"
