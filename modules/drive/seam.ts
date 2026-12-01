@@ -40,6 +40,14 @@ export {
   SUGGEST_DEFAULT_DAYS,
   suggestArchive,
 } from './archive-suggest'
+export {
+  acceptFolderSuggestions,
+  dismissFolderSuggestions,
+  folderSuggestionIdsBody,
+  listFolderSuggestions,
+  liveFolderSuggestDeps,
+  refreshFolderSuggestions,
+} from './folder-suggest'
 export { renderDriveMarkdown } from './markdown'
 export {
   officeKind,

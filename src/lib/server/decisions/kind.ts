@@ -1,3 +1,4 @@
+import type { AiTaskId } from '$lib/ai-usage/tasks'
 import { DECISION_STATUSES, type DecisionStatus } from '$lib/server/db/decisions.schema'
 
 /**
@@ -28,6 +29,11 @@ export type DecisionKindDef<I, C extends string> = {
   /** The criterion for each choice: exactly the choices, none empty. */
   criteria: Record<C, string>
   status: DecisionStatus
+  /**
+   * The AI-usage task its Jev calls are counted under (src/lib/ai-usage/tasks.ts). Absent: the
+   * shared `decisions.judge` (Decisions); a kind that is a product's own feature names its task.
+   */
+  task?: AiTaskId
   /**
    * Below this confidence an enforced decision asks a person instead of guessing (0 = never
    * asks). Above 0 the kind must say whom to ask.

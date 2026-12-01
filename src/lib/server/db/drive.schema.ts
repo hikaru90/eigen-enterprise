@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, check, doublePrecision, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * Drive metadata (migration 0109, plan/phase-workspace.md D1 + W-5). Bytes
@@ -107,3 +107,33 @@ export const driveEditLock = pgTable('drive_edit_lock', {
   acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull(),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }).notNull(),
 })
+
+/**
+ * "Sort loose files into folders" (migration 0207, wish b6549cf1): a suggestion to move one of a
+ * person's loose files (at their My drive's top level) into one of their folders. Jev picked the
+ * folder (decision kind drive.folder_fit, `decision_id`); nothing moves until the person accepts.
+ * `pending` until accepted or dismissed; a dismissed pair is not suggested again.
+ */
+export const driveFolderSuggestion = pgTable(
+  'drive_folder_suggestion',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => driveFile.id, { onDelete: 'cascade' }),
+    folderId: text('folder_id')
+      .notNull()
+      .references(() => driveFolder.id, { onDelete: 'cascade' }),
+    decisionId: text('decision_id').notNull(),
+    confidence: doublePrecision('confidence').notNull(),
+    status: text('status', { enum: ['pending', 'accepted', 'dismissed'] }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('drive_folder_suggestion_owner_idx').on(t.ownerId, t.status),
+    uniqueIndex('drive_folder_suggestion_pending_uq').on(t.ownerId, t.fileId).where(sql`${t.status} = 'pending'`),
+    check('drive_folder_suggestion_status_check', sql`${t.status} in ('pending', 'accepted', 'dismissed')`),
+  ],
+)

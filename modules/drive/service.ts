@@ -206,6 +206,9 @@ export type ArchiveCandidate = {
   folder: { files: number; newestChange: Date }
 }
 
+/** A folder "sort loose files into folders" may suggest: its path and a few names of what is in it. */
+export type FolderSortTarget = { folder: ItemView; path: string; files: number; sample: string[] }
+
 /** A batch archive/unarchive names items by type and id; each one it couldn't do gets a plain sentence. */
 export type ItemRef = { type: ItemType; id: string }
 export type BatchError = ItemRef & { error: string }
@@ -1758,6 +1761,47 @@ export function createDriveService(deps: DriveDeps) {
       return [...groups.values()]
         .sort((a, b) => a.label.localeCompare(b.label))
         .map(({ group }) => ({ ...group, items: group.items.sort(newestFirst) }))
+    },
+
+    /**
+     * What "sort loose files into folders" puts to Jev, by plain facts only:
+     * the actor's loose files (live, not archived, made by people, at the top
+     * of their own My drive; newest first, at most `fileLimit`) and their own
+     * live folders in My drive (top level first, breadth-first, at most
+     * `folderLimit`), each with its path and a few names of what is in it.
+     */
+    async folderSortCandidates(
+      actor: Actor,
+      opts: { fileLimit: number; folderLimit: number; sampleNames: number },
+    ): Promise<{ files: ItemView[]; moreFiles: boolean; folders: FolderSortTarget[] }> {
+      const mine = ownerIdOf(actor)
+      const usable = (i: { ownerId: string; trashedAt: Date | null; archivedAt: Date | null; source: string | null }) =>
+        i.ownerId === mine && !i.trashedAt && !i.archivedAt && i.source === null
+      const top = await store.children(null)
+      const loose = top.files.filter(usable).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+      const folders: FolderSortTarget[] = []
+      let level: Array<{ folder: DriveFolder; path: string[] }> = top.folders
+        .filter(usable)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((folder) => ({ folder, path: [folder.name] }))
+      while (level.length > 0 && folders.length < opts.folderLimit) {
+        const next: typeof level = []
+        for (const { folder, path } of level) {
+          if (folders.length >= opts.folderLimit) break
+          const kids = await store.children(folder.id)
+          const liveFiles = kids.files.filter((f) => !f.trashedAt && !f.archivedAt)
+          const liveFolders = kids.folders.filter(usable).sort((a, b) => a.name.localeCompare(b.name))
+          folders.push({
+            folder: folderView(folder),
+            path: [MY_DRIVE.label, ...path].join(' / '),
+            files: liveFiles.length,
+            sample: [...liveFolders.map((f) => `${f.name}/`), ...liveFiles.map((f) => f.name)].slice(0, opts.sampleNames),
+          })
+          next.push(...liveFolders.map((f) => ({ folder: f, path: [...path, f.name] })))
+        }
+        level = next
+      }
+      return { files: loose.slice(0, opts.fileLimit).map(fileView), moreFiles: loose.length > opts.fileLimit, folders }
     },
 
     /**

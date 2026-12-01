@@ -87,6 +87,13 @@ describe('decide — shadow', () => {
     })
   })
 
+  it('counts the Jev call under the kind’s own AI-usage task when it names one', async () => {
+    const kind = defineDecisionKind(def({ task: 'drive.folder_suggest' }))
+    const ask = jevSays('yes', 1)
+    await decide(kind, mail, { requestedBy: 'u1', judge: { current: async () => 'yes' } }, setup(ask).deps)
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ task: 'drive.folder_suggest' }))
+  })
+
   it('keeps only the kind’s log view of the input, secrets redacted — never the state', async () => {
     const kind = defineDecisionKind(def())
     const { store, deps } = setup(jevSays('yes', 1))

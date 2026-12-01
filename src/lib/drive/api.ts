@@ -50,6 +50,15 @@ export type ArchiveSuggestions = {
   more: boolean
   suggestions: ArchiveSuggestion[]
 }
+/** A pending "move this loose file into this folder" suggestion (drive.folder_suggestions_list). */
+export type FolderSuggestion = {
+  id: string
+  file: DriveItem
+  folder: DriveItem
+  folderPath: string
+  confidence: number
+}
+export type FolderSuggestRefresh = { considered: number; more: boolean; folders: number; suggestions: FolderSuggestion[] }
 export type ItemRef = Pick<DriveItem, 'type' | 'id'>
 export type Unarchived = { item: DriveItem; stillIn: Crumb | null }
 /** One item a bulk act could not do, and why (a plain sentence). */
@@ -256,6 +265,19 @@ export const driveApi = {
   /** The AI's suggestions among files unchanged for `olderThanDays` (archives nothing). */
   suggestArchive: (olderThanDays: number) =>
     call<ArchiveSuggestions>('/api/drive/archive/suggestions', send('POST', { olderThanDays })),
+  /** The open folder suggestions for the person's loose files. */
+  folderSuggestions: () => call<{ suggestions: FolderSuggestion[] }>('/api/drive/folder-suggestions'),
+  /** Looks afresh at the loose files (moves nothing). */
+  refreshFolderSuggestions: () => call<FolderSuggestRefresh>('/api/drive/folder-suggestions', send('POST', {})),
+  /** Moves each suggested file into its folder. */
+  acceptFolderSuggestions: (ids: string[]) =>
+    call<{ moved: Array<{ id: string; file: DriveItem; folderId: string }>; errors: Array<{ id: string; error: string }> }>(
+      '/api/drive/folder-suggestions/accept',
+      send('POST', { ids }),
+    ),
+  /** Drops the suggestions; nothing moves. */
+  dismissFolderSuggestions: (ids: string[]) =>
+    call<{ dismissed: string[]; errors: Array<{ id: string; error: string }> }>('/api/drive/folder-suggestions/dismiss', send('POST', { ids })),
   grants: (item: Pick<DriveItem, 'type' | 'id'>) =>
     call<{ grants: GrantEntry[] }>(`/api/drive/items/${item.type}/${item.id}/grants`),
   setGrants: (item: Pick<DriveItem, 'type' | 'id'>, grants: GrantEntry[]) =>
