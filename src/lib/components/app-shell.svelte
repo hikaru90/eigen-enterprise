@@ -18,7 +18,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
-  import { motionDuration, panelSlide, prefersReducedMotion } from '$lib/gestures/panel-slide'
+  import { motionDuration, prefersReducedMotion } from '$lib/gestures/panel-slide'
   import { drawerFollow, peekOffset, sideMove, type SidePanels } from '$lib/gestures/side-swipe'
   import { sideSwipe } from '$lib/gestures/side-swipe-action'
   import type { SwipeDirection } from '$lib/gestures/swipe'
@@ -33,7 +33,11 @@
   import { appHref } from '$lib/shell/href'
   import { iconFor } from '$lib/shell/module-icon'
   import { currentNavId, type ShellData, type ShellNavItem } from '$lib/shell/nav'
-  import { isSidebarToggleKey, readSidebarCollapsed, writeSidebarCollapsed } from '$lib/shell/sidebar-pref'
+  import {
+    isSidebarToggleKey,
+    readSidebarCollapsed,
+    writeSidebarCollapsed,
+  } from '$lib/shell/sidebar-pref'
   import { cancelSpeak, speak } from '$lib/speech/tts'
 
   /**
@@ -198,14 +202,17 @@
   const userImage = $derived(user?.image?.trim() || null)
   const myStatus = $derived(presence?.view ?? null)
   const menuLabel = $derived(
-    (drawerOpen ? 'Close menu' : 'Open menu') + (myStatus ? ` — your status: ${presenceLabel(myStatus, new Date())}` : ''),
+    (drawerOpen ? 'Close menu' : 'Open menu') +
+      (myStatus ? ` — your status: ${presenceLabel(myStatus, new Date())}` : ''),
   )
 
   const hereWithYou = $derived(company?.hereWithMe(where) ?? [])
   const atWork = $derived(company?.others.length ?? 0)
   const toggleLabel = $derived(
     (sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar') +
-      (sidebarCollapsed && atWork > 0 ? ` — ${atWork} ${atWork === 1 ? 'person' : 'people'} at work in the app` : ''),
+      (sidebarCollapsed && atWork > 0
+        ? ` — ${atWork} ${atWork === 1 ? 'person' : 'people'} at work in the app`
+        : ''),
   )
   const peopleIn = (area: string): PresencePerson[] => company?.peopleIn(area) ?? []
   /** Room for the avatar stack at the right end of a pill (20px avatars overlapping by 6px, +n chip). */
@@ -268,7 +275,11 @@
     swipeSettling = false
     if (!window.matchMedia(DESKTOP).matches) {
       const move = sideMove(dx > 0 ? 'right' : 'left', currentSidePanels())
-      if (move === 'open-left' || move === 'close-left' || (drawerDrag !== null && !drawerSettling)) {
+      if (
+        move === 'open-left' ||
+        move === 'close-left' ||
+        (drawerDrag !== null && !drawerSettling)
+      ) {
         // The phone drawer follows the finger, in or out.
         swipeOffset = 0
         drawerSettling = false
@@ -301,7 +312,11 @@
     }, 220)
   }
   function onSwipeTransitionEnd(event: TransitionEvent): void {
-    if (event.target === event.currentTarget && event.propertyName === 'transform' && swipeOffset === 0) {
+    if (
+      event.target === event.currentTarget &&
+      event.propertyName === 'transform' &&
+      swipeOffset === 0
+    ) {
       clearSettleTimer()
       swipeSettling = false
     }
@@ -349,35 +364,61 @@
 
 <!-- Nav links switch colors without a transition: the old item fading out while the new one
      fades in read as two current items at once. -->
-{#snippet navLink(item: ShellNavItem)}
+{#snippet navLink(item: ShellNavItem, rail: boolean)}
   {@const Icon = iconFor(item.id)}
   {@const current = currentId === item.id}
   {@const dimmed = !item.active}
-  {@const here = peopleIn(item.id)}
-  <!-- Controls are pills (the board): the current page is the white pill with the coral dot. -->
+  {@const here = rail ? [] : peopleIn(item.id)}
+  {@const count = navCounts[item.id] ?? 0}
+  <!-- Controls are pills (the board): the current page is the white pill with the coral dot.
+       In the collapsed rail (wish 89aa9432) the pill is the icon alone; its name is the link's
+       accessible name and its tooltip. -->
   <a
     href={appHref(item.href)}
     onclick={closeDrawer}
     aria-current={current ? 'page' : undefined}
+    aria-label={rail
+      ? item.name + (count > 0 ? ` — ${count} unread` : '') + (dimmed ? ' (off)' : '')
+      : undefined}
+    title={rail ? item.name : undefined}
     data-testid="shell-nav-{item.id}"
     style={here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
-    class="group flex h-8 min-w-0 items-center gap-2.5 rounded-full px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
+    class="group relative flex h-8 min-w-0 items-center rounded-full text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
+      {rail ? 'mx-auto w-8 justify-center' : 'gap-2.5 px-3'}
       {current
       ? 'bg-primary font-medium text-primary-foreground'
       : dimmed
         ? 'text-muted-foreground hover:bg-accent'
         : 'text-foreground hover:bg-accent'}"
   >
-    <Icon class="size-4 shrink-0 {current ? '' : 'text-muted-foreground group-hover:text-foreground'}" aria-hidden="true" strokeWidth={1.75} />
-    <span class="min-w-0 truncate">{item.name}</span>
-    {#if (navCounts[item.id] ?? 0) > 0}
-      <span
-        class="ml-auto min-w-5 shrink-0 rounded-full bg-coral px-1.5 text-center text-[13px] leading-5 font-semibold tabular-nums text-white"
-        aria-label="{navCounts[item.id]} unread"
-        data-testid="shell-nav-count-{item.id}">{navCounts[item.id] > 99 ? '99+' : navCounts[item.id]}</span
-      >
-    {:else if current}<span class="ml-auto size-1.5 shrink-0 rounded-full bg-coral" aria-hidden="true"></span>{/if}
-    {#if dimmed}<span class="chip chip-line ml-auto shrink-0">Off</span>{/if}
+    <Icon
+      class="size-4 shrink-0 {current ? '' : 'text-muted-foreground group-hover:text-foreground'}"
+      aria-hidden="true"
+      strokeWidth={1.75}
+    />
+    {#if rail}
+      {#if count > 0}
+        <span
+          class="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-coral ring-2 ring-sidebar"
+          aria-hidden="true"
+          data-testid="shell-nav-count-{item.id}"
+        ></span>
+      {/if}
+    {:else}
+      <span class="min-w-0 truncate">{item.name}</span>
+      {#if count > 0}
+        <span
+          class="ml-auto min-w-5 shrink-0 rounded-full bg-coral px-1.5 text-center text-[13px] leading-5 font-semibold tabular-nums text-white"
+          aria-label="{navCounts[item.id]} unread"
+          data-testid="shell-nav-count-{item.id}"
+          >{navCounts[item.id] > 99 ? '99+' : navCounts[item.id]}</span
+        >
+      {:else if current}<span
+          class="ml-auto size-1.5 shrink-0 rounded-full bg-coral"
+          aria-hidden="true"
+        ></span>{/if}
+      {#if dimmed}<span class="chip chip-line ml-auto shrink-0">Off</span>{/if}
+    {/if}
   </a>
   {#if here.length > 0}
     <!-- Beside the link, not inside it (no button in a link): who is working in this entry now. -->
@@ -390,19 +431,21 @@
   {/if}
 {/snippet}
 
-{#snippet sidebar()}
-  {@const onDash = peopleIn(DASHBOARD_AREA)}
+{#snippet sidebar(rail: boolean)}
+  {@const onDash = rail ? [] : peopleIn(DASHBOARD_AREA)}
   <div class="flex h-full min-h-0 flex-col">
-    <div class="relative flex shrink-0 items-center px-3 pt-3 pb-1">
+    <div class="relative flex shrink-0 items-center pt-3 pb-1 {rail ? 'px-2' : 'px-3'}">
       <!-- The company is the way home: its dashboard at / (polish P-2). -->
       <a
         href={resolve('/')}
         onclick={closeDrawer}
         aria-current={onDashboard ? 'page' : undefined}
+        aria-label={rail ? `${companyName} — Dashboard` : undefined}
         data-testid="shell-company-link"
         title="Dashboard"
         style={onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
-        class="group flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full pr-3 pl-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring
+        class="group flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
+          {rail ? 'mx-auto w-11 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1.5'}
           {onDashboard ? 'bg-accent' : 'hover:bg-accent'}"
       >
         {#if companyLogo}
@@ -421,7 +464,7 @@
             aria-hidden="true">{initial}</span
           >
         {/if}
-        <span class="flex min-w-0 flex-col leading-tight">
+        <span class="min-w-0 flex-col leading-tight {rail ? 'sr-only' : 'flex'}">
           <span class="truncate text-sm font-medium tracking-tight" data-testid="shell-company"
             >{companyName}</span
           >
@@ -437,26 +480,56 @@
         />
       {/if}
     </div>
-    <nav class="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4" aria-label="Main" data-testid="shell-nav-scroll">
+    <nav
+      class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-4 {rail ? 'px-2' : 'px-3'}"
+      aria-label="Main"
+      data-testid="shell-nav-scroll"
+    >
       <ul class="flex flex-col gap-0.5" data-testid="shell-nav">
-        {#each mainItems as item (item.id)}<li class="relative">{@render navLink(item)}</li>{/each}
+        {#each mainItems as item (item.id)}<li class="relative">
+            {@render navLink(item, rail)}
+          </li>{/each}
       </ul>
       <ul class="mt-5 flex flex-col gap-0.5">
-        {#each footerItems as item (item.id)}<li class="relative">{@render navLink(item)}</li>{/each}
+        {#each footerItems as item (item.id)}<li class="relative">
+            {@render navLink(item, rail)}
+          </li>{/each}
       </ul>
+      {#if rail}
+        <!-- Expand again from the rail itself, not only from the top bar. -->
+        <button
+          type="button"
+          class="mx-auto mt-5 flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Expand sidebar"
+          title="Expand sidebar"
+          onclick={toggleSidebar}
+          data-testid="shell-rail-expand"
+        >
+          <PanelLeftOpen class="size-4" aria-hidden="true" strokeWidth={1.75} />
+        </button>
+      {/if}
     </nav>
-    <div class="mx-3 mb-3 flex shrink-0 items-center gap-2.5 rounded-full bg-card py-1.5 pr-1.5 pl-1.5" data-testid="shell-user-footer">
+    <!-- Me and my preferences (wish 8ac386b0): kept inside the sidebar's width (the name
+         truncates), the menus float above the page. In the rail: the avatar over the menu. -->
+    <div
+      class="mb-3 flex min-w-0 shrink-0 items-center gap-2.5 overflow-hidden rounded-full bg-card p-1.5 {rail
+        ? 'mx-auto flex-col gap-1.5'
+        : 'mx-3'}"
+      data-testid="shell-user-footer"
+    >
       {#if presence}
         <PresenceNav
           self={presence}
           name={userLabel}
           email={user?.name && user.email ? user.email : null}
           image={userImage}
+          compact={rail}
         />
       {:else if userImage}
         <img
           src={userImage}
-          alt=""
+          alt={rail ? userLabel : ''}
+          title={rail ? userLabel : undefined}
           class="size-8 shrink-0 rounded-full object-cover"
           data-testid="shell-user-avatar"
         />
@@ -464,18 +537,19 @@
         <span
           class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-xs text-primary-foreground"
           data-testid="shell-user-initial"
+          title={rail ? userLabel : undefined}
           aria-hidden="true">{userLabel.slice(0, 1).toUpperCase()}</span
         >
       {/if}
       {#if !presence}
-        <div class="min-w-0 flex-1">
+        <div class={rail ? 'sr-only' : 'min-w-0 flex-1'}>
           <p class="truncate text-[13px] font-medium" data-testid="shell-user">{userLabel}</p>
           {#if user?.name && user.email}<p class="truncate text-xs text-muted-foreground">
               {user.email}
             </p>{/if}
         </div>
       {/if}
-      <HomeSettingsMenu />
+      <HomeSettingsMenu side={rail ? 'right' : 'top'} />
     </div>
   </div>
 {/snippet}
@@ -483,23 +557,28 @@
 <!-- The board's black gutters, in the website's night (a coral glow top right, slate
      bottom left): sidebar and top bar sit on it, the page is a light panel inside. -->
 <div
-  class="relative flex h-dvh w-full flex-row overflow-hidden text-foreground {inkFrame ? 'frame-night' : 'bg-sidebar'}"
+  class="relative flex h-dvh w-full flex-row overflow-hidden text-foreground {inkFrame
+    ? 'frame-night'
+    : 'bg-sidebar'}"
   data-testid="app-shell"
   use:sideSwipe={{ onswipe: onSideSwipe, onprogress: onSwipeProgress, oncancel: onSwipeCancel }}
 >
   <!-- Desktop sidebar (collapsible; phones use the drawer below) -->
-  {#if !sidebarCollapsed}
-    <aside
-      id="shell-sidebar"
-      class="hidden min-h-0 w-56 shrink-0 text-foreground md:block {inkFrame ? 'ink-scope' : 'bg-sidebar'}"
-      data-testid="shell-sidebar"
-      transition:panelSlide={{ side: 'left', width: 224, duration: 200, disabled: !mounted }}
-    >
-      <div class="h-full min-h-0 w-56">
-        {@render sidebar()}
-      </div>
-    </aside>
-  {/if}
+  <!-- Collapsed, it stays as a rail of icons (wish 89aa9432): every entry still one click away. -->
+  <aside
+    id="shell-sidebar"
+    class="hidden min-h-0 shrink-0 overflow-hidden text-foreground md:block {sidebarCollapsed
+      ? 'w-14'
+      : 'w-56'} {mounted
+      ? 'transition-[width] duration-200 ease-out motion-reduce:transition-none'
+      : ''} {inkFrame ? 'ink-scope' : 'bg-sidebar'}"
+    data-testid="shell-sidebar"
+    data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+  >
+    <div class="h-full min-h-0 w-full">
+      {@render sidebar(sidebarCollapsed)}
+    </div>
+  </aside>
 
   {#if drawerOpen || drawerDrag !== null}
     <div class="fixed inset-0 z-40 md:hidden">
@@ -513,14 +592,16 @@
       ></button>
       <aside
         id="shell-drawer"
-        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl {inkFrame ? 'ink-scope bg-ink' : 'bg-sidebar'}"
+        class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl {inkFrame
+          ? 'ink-scope bg-ink'
+          : 'bg-sidebar'}"
         data-testid="shell-drawer"
         style={drawerSwipeStyle}
         ontransitionend={onSwipeTransitionEnd}
         in:fly={{ x: -288, duration: drawerDrag !== null ? 0 : motionDuration(200) }}
         out:fly={{ x: -288, duration: skipDrawerOutro ? 0 : motionDuration(200) }}
       >
-        {@render sidebar()}
+        {@render sidebar(false)}
       </aside>
     </div>
   {/if}
@@ -533,7 +614,9 @@
   >
     <!-- The assistant's top bar, on every signed-in page (on phones with the menu). -->
     <header
-      class="box-content flex h-14 shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] text-foreground sm:px-3 {inkFrame ? 'ink-scope' : ''}"
+      class="box-content flex h-14 shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] text-foreground sm:px-3 {inkFrame
+        ? 'ink-scope'
+        : ''}"
       data-testid="shell-topbar"
     >
       <button
@@ -604,12 +687,21 @@
             <CircleAlert class="size-4" aria-hidden="true" strokeWidth={1.75} />
           </Popover.Trigger>
           <Popover.Content align="end" sideOffset={8} class="w-72 p-3">
-            <ErrorNotice class="text-xs" error={company.error} attempted="Showing where everyone is working (presence feed)" />
+            <ErrorNotice
+              class="text-xs"
+              error={company.error}
+              attempted="Showing where everyone is working (presence feed)"
+            />
           </Popover.Content>
         </Popover.Root>
       {/if}
       {#if hereWithYou.length > 0}
-        <PresenceStack people={hereWithYou} title="Here with you" side="bottom" testid="shell-here-with-you" />
+        <PresenceStack
+          people={hereWithYou}
+          title="Here with you"
+          side="bottom"
+          testid="shell-here-with-you"
+        />
       {/if}
       <!-- What needs me: questions asked of me, tasks, co-worker results (the bell). -->
       <NotificationBell />
@@ -619,9 +711,7 @@
     </header>
 
     <div
-      class="relative mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden rounded-xl bg-background {sidebarCollapsed
-        ? ''
-        : 'md:ml-0'}"
+      class="relative mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden rounded-xl bg-background md:ml-0"
       data-testid="shell-panel"
     >
       <div

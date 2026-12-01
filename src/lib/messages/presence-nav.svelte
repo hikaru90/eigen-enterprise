@@ -19,11 +19,14 @@
     name,
     email,
     image,
+    compact = false,
   }: {
     self: SelfPresence
     name: string
     email: string | null
     image: string | null
+    /** The collapsed sidebar rail (wish 89aa9432): the avatar and its dot only; the words stay for screen readers. */
+    compact?: boolean
   } = $props()
 
   const view = $derived(self.view)
@@ -34,7 +37,9 @@
 
 <Popover.Root>
   <Popover.Trigger
-    class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+    class="flex min-w-0 cursor-pointer items-center gap-2.5 text-left {compact
+      ? 'shrink-0 rounded-full'
+      : 'flex-1 rounded-md'} outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
     aria-label="Your status: {label}. Change status"
     data-testid="shell-presence-trigger"
   >
@@ -50,7 +55,7 @@
         />
       {/if}
     </span>
-    <span class="min-w-0 flex-1">
+    <span class={compact ? 'sr-only' : 'min-w-0 flex-1'}>
       <span class="block truncate text-[13px] font-medium" data-testid="shell-user">{name}</span>
       <span
         class="block truncate text-xs {self.error && !view
@@ -60,7 +65,12 @@
       >
     </span>
   </Popover.Trigger>
-  <Popover.Content align="start" side="top" sideOffset={8} class="w-64 gap-0 overflow-hidden p-0">
+  <Popover.Content
+    align="start"
+    side={compact ? 'right' : 'top'}
+    sideOffset={8}
+    class="w-64 gap-0 overflow-hidden p-0"
+  >
     {#if email}
       <p
         class="truncate px-3 pt-2.5 text-xs text-muted-foreground"

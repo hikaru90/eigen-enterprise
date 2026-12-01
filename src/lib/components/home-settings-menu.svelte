@@ -32,6 +32,13 @@
    * sign out.
    */
 
+  /**
+   * Where the menu floats (wish 8ac386b0): it sits at the foot of the sidebar,
+   * so it opens upward over everything (portaled, above the page panel);
+   * from the collapsed rail it opens to the right, beside the rail.
+   */
+  let { side = 'top' }: { side?: 'top' | 'right' } = $props()
+
   let menuOpen = $state(false)
   let signingOut = $state(false)
   /** Why signing out was held back (it would end the only way back in); null when it wasn't. */
@@ -98,9 +105,11 @@
   </Popover.Trigger>
   <Popover.Content
     align="end"
-    side="bottom"
-    sideOffset={6}
-    class="w-56 gap-1 overflow-hidden pt-2 pb-2"
+    {side}
+    sideOffset={8}
+    collisionPadding={8}
+    class="z-50 max-h-[calc(100dvh-1rem)] w-56 gap-1 overflow-x-hidden overflow-y-auto pt-2 pb-2"
+    data-testid="home-settings-menu"
   >
     {#if !runningAsApp}
       <button

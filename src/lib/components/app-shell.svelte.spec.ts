@@ -45,7 +45,14 @@ const wish: EmbedPayload = {
   css: [],
   html: '<button type="button" data-testid="contribute-trigger" aria-label="Make a wish: propose an improvement">Make a wish</button>',
   head: '',
-  props: { data: {}, layoutData: [], form: null, url: 'http://x/m/website', params: {}, status: 200 },
+  props: {
+    data: {},
+    layoutData: [],
+    form: null,
+    url: 'http://x/m/website',
+    params: {},
+    status: 200,
+  },
 }
 const WISH = '[data-embed="contribute.wish-button"]'
 
@@ -76,13 +83,25 @@ describe('app-shell.svelte', () => {
 
   it('shows the company, the nav from the registry, the user and the page', async () => {
     renderShell()
-    await expect.element(page.getByTestId('shell-company').first()).toHaveTextContent('Kindred Digital Labs')
-    await expect.element(page.getByTestId('shell-company-link').first()).toHaveAttribute('href', '/')
-    await expect.element(page.getByTestId('shell-nav-website').first()).toHaveAttribute('href', '/m/website')
-    await expect.element(page.getByTestId('shell-nav-email').first()).toHaveAttribute('href', '/m/email')
-    await expect.element(page.getByTestId('shell-nav-brand').first()).toHaveAttribute('href', '/brand')
+    await expect
+      .element(page.getByTestId('shell-company').first())
+      .toHaveTextContent('Kindred Digital Labs')
+    await expect
+      .element(page.getByTestId('shell-company-link').first())
+      .toHaveAttribute('href', '/')
+    await expect
+      .element(page.getByTestId('shell-nav-website').first())
+      .toHaveAttribute('href', '/m/website')
+    await expect
+      .element(page.getByTestId('shell-nav-email').first())
+      .toHaveAttribute('href', '/m/email')
+    await expect
+      .element(page.getByTestId('shell-nav-brand').first())
+      .toHaveAttribute('href', '/brand')
     await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveTextContent('Off')
-    await expect.element(page.getByTestId('shell-nav-settings').first()).toHaveAttribute('href', '/settings')
+    await expect
+      .element(page.getByTestId('shell-nav-settings').first())
+      .toHaveAttribute('href', '/settings')
     await expect.element(page.getByTestId('shell-user').first()).toHaveTextContent('Alex')
     await expect.element(page.getByText('Page body')).toBeInTheDocument()
   })
@@ -150,7 +169,14 @@ describe('app-shell.svelte', () => {
 
   it('has no Make a wish button while the Make a wish module is not loaded', async () => {
     render(AppShell, {
-      shell: { companyName: 'K', companyLogo: null, capabilities, nav, assistant: true, wish: null },
+      shell: {
+        companyName: 'K',
+        companyLogo: null,
+        capabilities,
+        nav,
+        assistant: true,
+        wish: null,
+      },
       pathname: '/m/website',
       user: { name: 'Alex', email: 'alex@k.test' },
       presence: null,
@@ -162,21 +188,33 @@ describe('app-shell.svelte', () => {
 
   it('marks the current page', async () => {
     renderShell('/m/website')
-    await expect.element(page.getByTestId('shell-nav-website').first()).toHaveAttribute('aria-current', 'page')
-    await expect.element(page.getByTestId('shell-company-link').first()).not.toHaveAttribute('aria-current')
+    await expect
+      .element(page.getByTestId('shell-nav-website').first())
+      .toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(page.getByTestId('shell-company-link').first())
+      .not.toHaveAttribute('aria-current')
   })
 
   it('the company badge is the dashboard link, current on /', async () => {
     renderShell('/')
-    await expect.element(page.getByTestId('shell-company-link').first()).toHaveAttribute('aria-current', 'page')
-    await expect.element(page.getByTestId('shell-nav-website').first()).not.toHaveAttribute('aria-current')
+    await expect
+      .element(page.getByTestId('shell-company-link').first())
+      .toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(page.getByTestId('shell-nav-website').first())
+      .not.toHaveAttribute('aria-current')
   })
 
   it('shows the company logo at the top left once one is set, else the initial', async () => {
     renderShell('/', undefined, '/api/company/logo/abc')
-    await expect.element(page.getByTestId('shell-company-logo').first()).toHaveAttribute('src', '/api/company/logo/abc')
+    await expect
+      .element(page.getByTestId('shell-company-logo').first())
+      .toHaveAttribute('src', '/api/company/logo/abc')
     await expect.element(page.getByTestId('shell-company-badge')).not.toBeInTheDocument()
-    await expect.element(page.getByTestId('shell-company').first()).toHaveTextContent('Kindred Digital Labs')
+    await expect
+      .element(page.getByTestId('shell-company').first())
+      .toHaveTextContent('Kindred Digital Labs')
   })
 
   it('shows the initial badge without a logo', async () => {
@@ -186,8 +224,14 @@ describe('app-shell.svelte', () => {
   })
 
   it("shows the member's picture when there is one, else the initial", async () => {
-    renderShell('/m/website', { name: 'Alex', email: 'alex@k.test', image: '/api/profile/picture/abc' })
-    await expect.element(page.getByTestId('shell-user-avatar').first()).toHaveAttribute('src', '/api/profile/picture/abc')
+    renderShell('/m/website', {
+      name: 'Alex',
+      email: 'alex@k.test',
+      image: '/api/profile/picture/abc',
+    })
+    await expect
+      .element(page.getByTestId('shell-user-avatar').first())
+      .toHaveAttribute('src', '/api/profile/picture/abc')
     await expect.element(page.getByTestId('shell-user-initial')).not.toBeInTheDocument()
   })
 
@@ -211,18 +255,29 @@ describe('app-shell.svelte', () => {
     const flick = async (testid: string, from: number, to: number) => {
       const el = (await page.getByTestId(testid).elements())[0]
       const at = (x: number) => new Touch({ identifier: 7, target: el, clientX: x, clientY: 400 })
-      const steps = [['touchstart', from], ['touchmove', (from + to) / 2], ['touchend', to]] as const
+      const steps = [
+        ['touchstart', from],
+        ['touchmove', (from + to) / 2],
+        ['touchend', to],
+      ] as const
       for (const [type, x] of steps) {
         const t = at(x)
         el.dispatchEvent(
-          new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+          new TouchEvent(type, {
+            touches: type === 'touchend' ? [] : [t],
+            changedTouches: [t],
+            bubbles: true,
+            cancelable: true,
+          }),
         )
       }
     }
     /** A trackpad gesture over the element: a burst of wheel events. */
     const scroll = async (testid: string, deltaX: number, deltaY = 0) => {
       const el = (await page.getByTestId(testid).elements())[0]
-      const events = [0, 1, 2, 3].map(() => new WheelEvent('wheel', { deltaX, deltaY, bubbles: true, cancelable: true }))
+      const events = [0, 1, 2, 3].map(
+        () => new WheelEvent('wheel', { deltaX, deltaY, bubbles: true, cancelable: true }),
+      )
       for (const e of events) el.dispatchEvent(e)
       // A pause ends the gesture.
       await new Promise((r) => setTimeout(r, 300))
@@ -248,7 +303,12 @@ describe('app-shell.svelte', () => {
       const touch = (type: string, x: number) => {
         const t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 400 })
         el.dispatchEvent(
-          new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+          new TouchEvent(type, {
+            touches: type === 'touchend' ? [] : [t],
+            changedTouches: [t],
+            bubbles: true,
+            cancelable: true,
+          }),
         )
       }
       touch('touchstart', 20)
@@ -257,10 +317,14 @@ describe('app-shell.svelte', () => {
       const drawer = page.getByTestId('shell-drawer')
       await expect.element(drawer).toBeInTheDocument()
       const width = Math.min(288, window.innerWidth * 0.85)
-      await expect.element(drawer).toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${100 - width}, 0)` })
+      await expect
+        .element(drawer)
+        .toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${100 - width}, 0)` })
       // Back and let go short of a swipe: it eases back out and goes.
       touch('touchmove', 50)
-      await expect.element(drawer).toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${30 - width}, 0)` })
+      await expect
+        .element(drawer)
+        .toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${30 - width}, 0)` })
       touch('touchend', 50)
       await expect.element(drawer).not.toBeInTheDocument()
     })
@@ -271,7 +335,12 @@ describe('app-shell.svelte', () => {
       const touch = (type: string, x: number) => {
         const t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 400 })
         el.dispatchEvent(
-          new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+          new TouchEvent(type, {
+            touches: type === 'touchend' ? [] : [t],
+            changedTouches: [t],
+            bubbles: true,
+            cancelable: true,
+          }),
         )
       }
       touch('touchstart', 20)
@@ -301,7 +370,10 @@ describe('app-shell.svelte', () => {
     it('leaves touches on an element with its own swipe alone (the calendar pages by swiping)', async () => {
       renderShell()
       const content = (await page.getByTestId('shell-content').elements())[0]
-      content.insertAdjacentHTML('beforeend', '<div data-testid="own" data-own-swipe style="height:40px"></div>')
+      content.insertAdjacentHTML(
+        'beforeend',
+        '<div data-testid="own" data-own-swipe style="height:40px"></div>',
+      )
       await flick('own', 60, 300)
       await flick('own', 300, 60)
       await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
@@ -325,13 +397,19 @@ describe('app-shell.svelte', () => {
         await scroll('shell-content', -40)
         await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
         await scroll('shell-content', -40)
-        await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+        await expect
+          .element(page.getByTestId('shell-sidebar'))
+          .toHaveAttribute('data-collapsed', 'false')
 
-        // Collapsed, a scroll right brings the sidebar back.
+        // Collapsed (the icon rail), a scroll right brings the full sidebar back.
         await page.getByTestId('shell-sidebar-toggle').click()
-        await expect.element(page.getByTestId('shell-sidebar')).not.toBeInTheDocument()
+        await expect
+          .element(page.getByTestId('shell-sidebar'))
+          .toHaveAttribute('data-collapsed', 'true')
         await scroll('shell-content', -40)
-        await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+        await expect
+          .element(page.getByTestId('shell-sidebar'))
+          .toHaveAttribute('data-collapsed', 'false')
       } finally {
         await page.viewport(414, 896)
       }
@@ -345,7 +423,9 @@ describe('app-shell.svelte', () => {
         const column = (await page.getByTestId('shell-column').elements())[0] as HTMLElement
 
         // With desktop sidebar already open, scrolling right produces no phantom peek.
-        content.dispatchEvent(new WheelEvent('wheel', { deltaX: -40, deltaY: 0, bubbles: true, cancelable: true }))
+        content.dispatchEvent(
+          new WheelEvent('wheel', { deltaX: -40, deltaY: 0, bubbles: true, cancelable: true }),
+        )
         await Promise.resolve()
         expect(column.style.transform).toBe('')
 
@@ -353,7 +433,9 @@ describe('app-shell.svelte', () => {
         await new Promise((r) => setTimeout(r, 260))
 
         // Partial scroll left (< 80px) peeks the column left without opening the panel yet.
-        content.dispatchEvent(new WheelEvent('wheel', { deltaX: 40, deltaY: 0, bubbles: true, cancelable: true }))
+        content.dispatchEvent(
+          new WheelEvent('wheel', { deltaX: 40, deltaY: 0, bubbles: true, cancelable: true }),
+        )
         await expect.poll(() => column.style.transform).toContain('translateX(-')
         await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
 
@@ -370,15 +452,26 @@ describe('app-shell.svelte', () => {
       renderShell()
       const content = (await page.getByTestId('shell-content').elements())[0]
       const column = (await page.getByTestId('shell-column').elements())[0] as HTMLElement
-      const touchAt = (x: number) => new Touch({ identifier: 9, target: content, clientX: x, clientY: 400 })
+      const touchAt = (x: number) =>
+        new Touch({ identifier: 9, target: content, clientX: x, clientY: 400 })
 
       const startTouch = touchAt(60)
       content.dispatchEvent(
-        new TouchEvent('touchstart', { touches: [startTouch], changedTouches: [startTouch], bubbles: true, cancelable: true }),
+        new TouchEvent('touchstart', {
+          touches: [startTouch],
+          changedTouches: [startTouch],
+          bubbles: true,
+          cancelable: true,
+        }),
       )
       const moveTouch = touchAt(105)
       content.dispatchEvent(
-        new TouchEvent('touchmove', { touches: [moveTouch], changedTouches: [moveTouch], bubbles: true, cancelable: true }),
+        new TouchEvent('touchmove', {
+          touches: [moveTouch],
+          changedTouches: [moveTouch],
+          bubbles: true,
+          cancelable: true,
+        }),
       )
 
       await expect.element(page.getByTestId('shell-drawer')).toBeInTheDocument()
@@ -386,7 +479,12 @@ describe('app-shell.svelte', () => {
 
       const endTouch = touchAt(105)
       content.dispatchEvent(
-        new TouchEvent('touchend', { touches: [], changedTouches: [endTouch], bubbles: true, cancelable: true }),
+        new TouchEvent('touchend', {
+          touches: [],
+          changedTouches: [endTouch],
+          bubbles: true,
+          cancelable: true,
+        }),
       )
       await expect.poll(() => column.style.transform, { timeout: 1_500 }).toBe('')
       await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
@@ -395,7 +493,10 @@ describe('app-shell.svelte', () => {
 
   describe('my status at the foot of the nav (Contribute e4ef6be1)', () => {
     const dnd = () => {
-      const self = new SelfPresence({ fetch: async () => new Response(null, { status: 500 }), hidden: () => false })
+      const self = new SelfPresence({
+        fetch: async () => new Response(null, { status: 500 }),
+        hidden: () => false,
+      })
       self.receive({ userId: 'alex', status: 'dnd', doNotDisturb: true, lastSeenAt: null })
       return self
     }
@@ -403,8 +504,12 @@ describe('app-shell.svelte', () => {
     it('shows it bottom-left on every page while Messages is on', async () => {
       renderShell('/m/website', { name: 'Alex', email: 'alex@k.test' }, null, dnd())
       const sidebar = page.getByTestId('shell-sidebar')
-      await expect.element(sidebar.getByTestId('shell-presence-label')).toHaveTextContent('Do not disturb')
-      await expect.element(sidebar.getByTestId('shell-presence-dot')).toHaveAttribute('data-status', 'dnd')
+      await expect
+        .element(sidebar.getByTestId('shell-presence-label'))
+        .toHaveTextContent('Do not disturb')
+      await expect
+        .element(sidebar.getByTestId('shell-presence-dot'))
+        .toHaveAttribute('data-status', 'dnd')
       await expect.element(sidebar.getByTestId('shell-user')).toHaveTextContent('Alex')
       // The status sits in the footer, below the nav — not inside it.
       const footer = sidebar.getByTestId('shell-user-footer').element()
@@ -414,10 +519,16 @@ describe('app-shell.svelte', () => {
 
     it('on phones the menu button carries my status dot, and the drawer shows the status', async () => {
       renderShell('/m/website', { name: 'Alex', email: 'alex@k.test' }, null, dnd())
-      await expect.element(page.getByTestId('shell-menu-presence')).toHaveAttribute('data-status', 'dnd')
-      await expect.element(page.getByTestId('shell-menu-toggle')).toHaveAccessibleName('Open menu — your status: Do not disturb')
+      await expect
+        .element(page.getByTestId('shell-menu-presence'))
+        .toHaveAttribute('data-status', 'dnd')
+      await expect
+        .element(page.getByTestId('shell-menu-toggle'))
+        .toHaveAccessibleName('Open menu — your status: Do not disturb')
       await page.getByTestId('shell-menu-toggle').click({ force: true })
-      await expect.element(page.getByTestId('shell-drawer').getByTestId('shell-presence-label')).toHaveTextContent('Do not disturb')
+      await expect
+        .element(page.getByTestId('shell-drawer').getByTestId('shell-presence-label'))
+        .toHaveTextContent('Do not disturb')
     })
 
     it('with Messages off there is no status at all (off means off)', async () => {
@@ -426,6 +537,35 @@ describe('app-shell.svelte', () => {
       await expect.element(page.getByTestId('shell-menu-presence')).not.toBeInTheDocument()
       await expect.element(page.getByTestId('shell-menu-toggle')).toHaveAccessibleName('Open menu')
       await expect.element(page.getByTestId('shell-user').first()).toHaveTextContent('Alex')
+    })
+  })
+
+  describe('my preferences at the foot of the sidebar (wish 8ac386b0)', () => {
+    it('fit inside the sidebar (a long name truncates) and the menu floats up, outside the frame, above the page', async () => {
+      await page.viewport(1280, 800)
+      try {
+        renderShell('/m/website', {
+          name: 'Alexandra Maximiliane Buckner-Wolkenstein von Hohenberg',
+          email: 'a@k.test',
+        })
+        const sidebar = page.getByTestId('shell-sidebar')
+        const footer = sidebar.getByTestId('shell-user-footer')
+        const trigger = footer.getByTestId('home-settings-trigger')
+        await expect.element(trigger).toBeVisible()
+        expect(footer.getByTestId('shell-user').element().classList).toContain('truncate')
+        for (const c of ['min-w-0', 'overflow-hidden'])
+          expect(footer.element().classList).toContain(c)
+
+        await trigger.click()
+        const menu = page.getByTestId('home-settings-menu')
+        await expect.element(menu).toBeVisible()
+        // Portaled out of the shell, so no panel or clipping frame can cover it, and opened upward.
+        expect(page.getByTestId('app-shell').element().contains(menu.element())).toBe(false)
+        await expect.element(menu).toHaveAttribute('data-side', 'top')
+        expect(menu.element().classList).toContain('z-50')
+      } finally {
+        await page.viewport(414, 896)
+      }
     })
   })
 
@@ -452,31 +592,34 @@ describe('app-shell.svelte', () => {
       }
       // Nothing else in the frame scrolls but the nav list itself.
       const scrollers = [shell, ...shell.querySelectorAll('*')].filter(scrolls)
-      expect(scrollers.map((el) => el.getAttribute('data-testid') ?? el.tagName.toLowerCase())).toEqual([
-        'shell-nav-scroll',
-        'shell-content',
-      ])
+      expect(
+        scrollers.map((el) => el.getAttribute('data-testid') ?? el.tagName.toLowerCase()),
+      ).toEqual(['shell-nav-scroll', 'shell-content'])
     })
   })
 
   describe('the sidebar toggle (Contribute ff714496)', () => {
     const toggle = () => page.getByTestId('shell-sidebar-toggle')
     const backslash = (mod: { metaKey?: boolean; ctrlKey?: boolean }) =>
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', code: 'Backslash', bubbles: true, ...mod }))
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '\\', code: 'Backslash', bubbles: true, ...mod }),
+      )
 
-    it('collapses and expands the desktop sidebar and remembers the choice', async () => {
+    const sidebar = () => page.getByTestId('shell-sidebar')
+
+    it('collapses the desktop sidebar to an icon rail, expands it again and remembers the choice', async () => {
       renderShell()
-      await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'false')
       await expect.element(toggle()).toHaveAccessibleName('Collapse sidebar')
       await expect.element(toggle()).toHaveAttribute('aria-expanded', 'true')
       await toggle().click()
-      await expect.element(page.getByTestId('shell-sidebar')).not.toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'true')
       await expect.element(toggle()).toHaveAccessibleName('Expand sidebar')
       await expect.element(toggle()).toHaveAttribute('aria-expanded', 'false')
       expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('1')
       await expect.element(page.getByText('Page body')).toBeInTheDocument()
       await toggle().click()
-      await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'false')
       expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('0')
     })
 
@@ -484,23 +627,82 @@ describe('app-shell.svelte', () => {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
       renderShell()
       await expect.element(toggle()).toHaveAccessibleName('Expand sidebar')
-      await expect.element(page.getByTestId('shell-sidebar')).not.toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'true')
     })
 
     it('⌘\\ and Ctrl+\\ toggle it from anywhere', async () => {
       renderShell()
-      await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'false')
       backslash({ metaKey: true })
-      await expect.element(page.getByTestId('shell-sidebar')).not.toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'true')
       backslash({ ctrlKey: true })
-      await expect.element(page.getByTestId('shell-sidebar')).toBeInTheDocument()
+      await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'false')
+    })
+
+    describe('the icon rail (wish 89aa9432)', () => {
+      const desktop = async (fn: () => Promise<void>) => {
+        await page.viewport(1280, 800)
+        try {
+          await fn()
+        } finally {
+          await page.viewport(414, 896)
+        }
+      }
+
+      it('keeps every entry reachable by its name, marks the current one, and the links go where they did', async () =>
+        desktop(async () => {
+          localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
+          renderShell('/m/website')
+          const rail = sidebar()
+          await expect.element(rail).toHaveAttribute('data-collapsed', 'true')
+          expect(rail.element().classList).toContain('w-14')
+          const website = rail.getByRole('link', { name: 'Website', exact: true })
+          await expect.element(website).toBeVisible()
+          await expect.element(website).toHaveAttribute('title', 'Website')
+          await expect.element(website).toHaveAttribute('aria-current', 'page')
+          await expect.element(website).toHaveAttribute('href', '/m/website')
+          const email = rail.getByRole('link', { name: 'Email', exact: true })
+          await expect.element(email).toBeVisible()
+          await expect.element(email).not.toHaveAttribute('aria-current')
+          await expect
+            .element(rail.getByRole('link', { name: 'Kindred Digital Labs — Dashboard' }))
+            .toHaveAttribute('href', '/')
+          // The names are labels, not visible text: nothing spills out of the rail.
+          await expect.element(rail.getByText('Website', { exact: true })).not.toBeInTheDocument()
+        }))
+
+      it('expands again from the rail itself', async () =>
+        desktop(async () => {
+          localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
+          renderShell()
+          await sidebar().getByTestId('shell-rail-expand').click()
+          await expect.element(sidebar()).toHaveAttribute('data-collapsed', 'false')
+          await expect.element(sidebar().getByTestId('shell-rail-expand')).not.toBeInTheDocument()
+          expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('0')
+        }))
+
+      it('shows me as the avatar only, and my preferences still open from it', async () =>
+        desktop(async () => {
+          localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
+          renderShell()
+          const footer = sidebar().getByTestId('shell-user-footer')
+          await expect.element(footer.getByTestId('shell-user-initial')).toBeVisible()
+          expect(
+            footer.getByText('Alex', { exact: true }).element().closest('.sr-only'),
+          ).not.toBeNull()
+          await footer.getByRole('button', { name: 'Your preferences' }).click()
+          await expect.element(page.getByTestId('home-settings-menu')).toBeVisible()
+          await expect.element(page.getByTestId('sign-out')).toBeVisible()
+        }))
     })
 
     it('the phone menu is untouched: collapsed or not, the drawer opens with the nav', async () => {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
       renderShell()
       await page.getByTestId('shell-menu-toggle').click({ force: true })
-      await expect.element(page.getByTestId('shell-drawer').getByTestId('shell-nav-website')).toBeInTheDocument()
+      await expect
+        .element(page.getByTestId('shell-drawer').getByTestId('shell-nav-website'))
+        .toBeInTheDocument()
     })
   })
 })
@@ -539,7 +741,9 @@ describe('navigating keeps the assistant (board de821eda)', () => {
     await expect.element(panel().getByText('Welcome back — your website next?')).toBeInTheDocument()
     const before = (await panel().elements())[0]
     await shell.rerender({ pathname: '/m/email' })
-    await expect.element(page.getByTestId('shell-nav-email').first()).toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(page.getByTestId('shell-nav-email').first())
+      .toHaveAttribute('aria-current', 'page')
     expect((await panel().elements())[0]).toBe(before)
     await expect.element(panel().getByText('Welcome back — your website next?')).toBeInTheDocument()
   })
@@ -548,13 +752,17 @@ describe('navigating keeps the assistant (board de821eda)', () => {
     const first = renderShell('/m/website')
     await page.getByTestId('assistant-toggle').click()
     await page.getByTestId('assistant-tab-history').click()
-    await expect.element(page.getByTestId('assistant-tab-history')).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(page.getByTestId('assistant-tab-history'))
+      .toHaveAttribute('aria-selected', 'true')
     first.unmount()
     await expect.element(panel()).not.toBeInTheDocument()
 
     renderShell('/m/email')
     await expect.element(panel()).toBeInTheDocument()
-    await expect.element(page.getByTestId('assistant-tab-history')).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .element(page.getByTestId('assistant-tab-history'))
+      .toHaveAttribute('aria-selected', 'true')
     await page.getByTestId('assistant-tab-chat').click()
     await expect.element(panel().getByText('Welcome back — your website next?')).toBeInTheDocument()
   })
@@ -574,7 +782,11 @@ describe('navigating keeps the assistant (board de821eda)', () => {
 
   it('a link in a reply to a page of the app opens in the same tab; another site in a new one', async () => {
     conversation.turns = [
-      { role: 'assistant', content: 'Open [the website module](/m/website) or [the docs](https://elsewhere.test/docs).' },
+      {
+        role: 'assistant',
+        content:
+          'Open [the website module](/m/website) or [the docs](https://elsewhere.test/docs).',
+      },
     ]
     renderShell('/m/email')
     await page.getByTestId('assistant-toggle').click()
@@ -588,7 +800,15 @@ describe('navigating keeps the assistant (board de821eda)', () => {
 })
 
 describe('where everyone is working (plan/phase-multiplayer-presence.md)', () => {
-  const at = (area: string | null, path: string | null, item: { kind: 'drive_file' | 'conversation' | 'drive_folder'; id: string; title: string } | null = null) => ({ area, path, item })
+  const at = (
+    area: string | null,
+    path: string | null,
+    item: {
+      kind: 'drive_file' | 'conversation' | 'drive_folder'
+      id: string
+      title: string
+    } | null = null,
+  ) => ({ area, path, item })
   const directory = {
     people: [
       { id: 'alex', name: 'Alex', email: 'alex@k.test', image: null, kind: 'human' },
@@ -603,26 +823,49 @@ describe('where everyone is working (plan/phase-multiplayer-presence.md)', () =>
     close() {}
   }
 
-  async function feed(people: Array<{ userId: string; status?: 'online' | 'away'; where: ReturnType<typeof at> | null }>) {
+  async function feed(
+    people: Array<{
+      userId: string
+      status?: 'online' | 'away'
+      where: ReturnType<typeof at> | null
+    }>,
+  ) {
     const company = new CompanyPresence({
       me: 'alex',
       open: () => new Source(),
       win: () => new EventTarget(),
       fetch: async () => Response.json(directory),
-      areaName: (id) => nav.items.find((i) => i.id === id)?.name ?? (id === 'dashboard' ? 'Dashboard' : null),
+      areaName: (id) =>
+        nav.items.find((i) => i.id === id)?.name ?? (id === 'dashboard' ? 'Dashboard' : null),
     })
     company.connect()
     await new Promise((r) => setTimeout(r, 0))
     company.apply({
       replace: true,
-      people: people.map((p) => ({ status: 'online', doNotDisturb: false, lastSeenAt: null, shareWhere: true, ...p })),
+      people: people.map((p) => ({
+        status: 'online',
+        doNotDisturb: false,
+        lastSeenAt: null,
+        shareWhere: true,
+        ...p,
+      })),
     })
     return company
   }
 
-  function renderWith(company: CompanyPresence | null, pathname = '/m/website', where: WhereReport | null = { area: 'website', path: '/m/website', item: null }) {
+  function renderWith(
+    company: CompanyPresence | null,
+    pathname = '/m/website',
+    where: WhereReport | null = { area: 'website', path: '/m/website', item: null },
+  ) {
     return render(AppShell, {
-      shell: { companyName: 'Kindred Digital Labs', companyLogo: null, capabilities, nav, assistant: false },
+      shell: {
+        companyName: 'Kindred Digital Labs',
+        companyLogo: null,
+        capabilities,
+        nav,
+        assistant: false,
+      },
       pathname,
       user: { name: 'Alex', email: 'alex@k.test' },
       presence: null,
@@ -644,14 +887,20 @@ describe('where everyone is working (plan/phase-multiplayer-presence.md)', () =>
     renderWith(company)
     const sidebar = page.getByTestId('shell-sidebar')
     const stack = sidebar.getByTestId('shell-nav-presence-email')
-    await expect.element(stack).toHaveAccessibleName('In Email: Anna Müller · Email, Ben Ode · Email (Away)')
+    await expect
+      .element(stack)
+      .toHaveAccessibleName('In Email: Anna Müller · Email, Ben Ode · Email (Away)')
     expect(stack.getByTestId('shell-nav-presence-email-avatar').all()).toHaveLength(2)
-    await expect.element(stack.getByTestId('shell-nav-presence-email-dot')).toHaveAttribute('data-status', 'away')
+    await expect
+      .element(stack.getByTestId('shell-nav-presence-email-dot'))
+      .toHaveAttribute('data-status', 'away')
     await expect.element(sidebar.getByTestId('shell-nav-presence-website')).not.toBeInTheDocument()
     // The stack sits beside the link, never inside it (no button in a link).
     expect(sidebar.getByTestId('shell-nav-email').element().contains(stack.element())).toBe(false)
     await userEvent.hover(stack)
-    await expect.element(page.getByTestId('shell-nav-presence-email-list')).toHaveTextContent('Anna Müller')
+    await expect
+      .element(page.getByTestId('shell-nav-presence-email-list'))
+      .toHaveTextContent('Anna Müller')
   })
 
   it('the company badge carries the people on the dashboard', async () => {
@@ -670,14 +919,41 @@ describe('where everyone is working (plan/phase-multiplayer-presence.md)', () =>
     renderWith(company)
     const here = page.getByTestId('shell-topbar').getByTestId('shell-here-with-you')
     await expect.element(here).toHaveAccessibleName('Here with you: Anna Müller · Website')
-    company.apply({ replace: false, people: [{ userId: 'anna', status: 'online', doNotDisturb: false, lastSeenAt: null, shareWhere: true, where: at('email', '/m/email') }] })
+    company.apply({
+      replace: false,
+      people: [
+        {
+          userId: 'anna',
+          status: 'online',
+          doNotDisturb: false,
+          lastSeenAt: null,
+          shareWhere: true,
+          where: at('email', '/m/email'),
+        },
+      ],
+    })
     await expect.element(page.getByTestId('shell-here-with-you')).not.toBeInTheDocument()
   })
 
   it('on the same file, the person is here with me', async () => {
-    const company = await feed([{ userId: 'anna', where: at('drive', '/drive/file/f1', { kind: 'drive_file', id: 'f1', title: 'Q4 plan.xlsx' }) }])
-    renderWith(company, '/drive/file/f1', { area: 'drive', path: '/drive/file/f1', item: { kind: 'drive_file', id: 'f1' } })
-    await expect.element(page.getByTestId('shell-here-with-you')).toHaveAccessibleName('Here with you: Anna Müller · Q4 plan.xlsx')
+    const company = await feed([
+      {
+        userId: 'anna',
+        where: at('drive', '/drive/file/f1', {
+          kind: 'drive_file',
+          id: 'f1',
+          title: 'Q4 plan.xlsx',
+        }),
+      },
+    ])
+    renderWith(company, '/drive/file/f1', {
+      area: 'drive',
+      path: '/drive/file/f1',
+      item: { kind: 'drive_file', id: 'f1' },
+    })
+    await expect
+      .element(page.getByTestId('shell-here-with-you'))
+      .toHaveAccessibleName('Here with you: Anna Müller · Q4 plan.xlsx')
   })
 
   it('collapsed, the sidebar toggle says how many are at work', async () => {
@@ -688,7 +964,9 @@ describe('where everyone is working (plan/phase-multiplayer-presence.md)', () =>
     ])
     renderWith(company)
     const toggle = page.getByTestId('shell-sidebar-toggle')
-    await expect.element(toggle).toHaveAccessibleName('Expand sidebar — 2 people at work in the app')
+    await expect
+      .element(toggle)
+      .toHaveAccessibleName('Expand sidebar — 2 people at work in the app')
     await expect.element(toggle.getByTestId('shell-sidebar-presence')).toHaveTextContent('2')
   })
 
@@ -716,7 +994,9 @@ describe('where everyone is working (plan/phase-multiplayer-presence.md)', () =>
     await new Promise((r) => setTimeout(r, 0))
     renderWith(broken)
     await page.getByTestId('shell-presence-error').click()
-    await expect.element(page.getByRole('alert')).toHaveTextContent('The people list could not be loaded: messages store down')
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The people list could not be loaded: messages store down')
     err.mockRestore()
   })
 
