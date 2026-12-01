@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BROWSER_UNAVAILABLE_MESSAGE,
   BrowserUnavailableError,
+  CaptureNavigationError,
 } from '../../../../extract/capture-errors'
 import { GuideUploadError } from '../../../../extract/guide'
 
@@ -46,6 +47,24 @@ describe('executeBrandExtractTool', () => {
       error: BROWSER_UNAVAILABLE_MESSAGE,
       agent: { tool: 'brand.extract_start', input: { url: 'https://example.com' } },
     })
+  })
+
+  it('answers a site that did not load with 502 and an agent report carrying the browser cause', async () => {
+    executeMock.mockRejectedValueOnce(
+      new CaptureNavigationError('https://eigenenterprise.app/', new Error('page.goto: Timeout 30000ms exceeded.')),
+    )
+    const response = await executeBrandExtractTool(
+      'brand.extract_start',
+      { url: 'https://eigenenterprise.app/' },
+      { id: 'owner-1' },
+    )
+    expect(response.status).toBe(502)
+    const body = await response.json()
+    expect(body).toMatchObject({
+      code: 'capture_navigation_failed',
+      agent: { tool: 'brand.extract_start', code: 'CaptureNavigationError' },
+    })
+    expect(body.agent.cause).toContain('page.goto: Timeout 30000ms exceeded.')
   })
 
   it('answers a refused brand guide with its own status and sentence', async () => {

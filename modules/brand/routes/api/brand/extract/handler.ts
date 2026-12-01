@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { appKernel } from '$lib/server/boot'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
-import { BrowserUnavailableError } from '../../../../extract/capture-errors'
+import { BrowserUnavailableError, CaptureNavigationError } from '../../../../extract/capture-errors'
 import { GuideUploadError } from '../../../../extract/guide'
 
 /**
@@ -93,6 +93,23 @@ export function brandExtractErrorResponse(err: unknown, ctx: ExtractCtx): Respon
         }),
       },
       { status: 503 },
+    )
+  }
+  if (err instanceof CaptureNavigationError) {
+    return json(
+      {
+        message: err.message,
+        code: err.code,
+        ...errorReport(err, {
+          ...ctx,
+          plain: () => err.message,
+          nextSteps: [
+            `The headless browser could not load ${err.url} within the capture's navigation timeout (modules/brand/extract/navigation.ts); \`cause\` holds the browser's own error.`,
+            'Check that the site answers from this server (DNS, TLS, firewall, bot protection). If it loads but slowly, change the navigation policy; never fall back to a partial capture.',
+          ],
+        }),
+      },
+      { status: 502 },
     )
   }
   if (err instanceof GuideUploadError) return guideUploadErrorResponse(err, ctx)
