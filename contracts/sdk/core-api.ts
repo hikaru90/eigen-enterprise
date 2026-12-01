@@ -94,6 +94,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "assistant.conversation_get": {
+    input: {
+      "run_id": number
+    }
+    output: unknown
+  }
+  "assistant.conversation_list": {
+    input: Record<string, never>
+    output: unknown
+  }
   "assistant.conversation_rename": {
     input: {
       "run_id": number
@@ -5789,6 +5799,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "artifacts.export_pptx",
   "artifacts.read",
   "artifacts.update",
+  "assistant.conversation_get",
+  "assistant.conversation_list",
   "assistant.conversation_rename",
   "brand.corpus_get",
   "brand.corpus_list",
