@@ -417,7 +417,8 @@ export const fetchReleaseText = async (url: string): Promise<string> => (await g
 
 /** The os release tarball the company repo runs now (basename), null on a server without one. */
 export async function installedOsRelease(sys: System, repo = new CompanyRepo(sys, PATHS.company)): Promise<string | null> {
-  const os = (await repo.read()).workloads.find((w) => w.name === 'os')
+  // One workload only: during an upgrade the new release's ee has just rewritten the repo (wish cae4e774).
+  const os = await repo.readWorkload('os')
   return os?.source.kind === 'release' ? basename(os.source.tarball) : null
 }
 

@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CompanyRepo } from './company-repo.ts'
+import { DEFAULT_MODULE_HUB } from './hub-key.ts'
 import { RealSystem } from './system.ts'
 
 let dir: string
@@ -69,5 +70,46 @@ describe('CompanyRepo: host ports', () => {
     const s = (await repo.read()).settings
     expect(s.rtcPorts).toEqual({ tcp: 7881, udp: 7882 })
     expect(s.trustedProxy).toBeNull()
+  })
+})
+
+describe('CompanyRepo: settings an older ee can still read (wish cae4e774)', () => {
+  // An upgrade runs the OLD ee's upgrader around the new installer: after install.sh it reads the
+  // company repo again. Its settings schema is strict and predates moduleHub, so the moduleHub key
+  // the new ee wrote failed the update with `unrecognized_keys: ["moduleHub"]`.
+  const PRE_HUB_KEYS = ['consoleHost', 'publicHost', 'acmeEmail', 'callsHost', 'rtcNodeIp', 'rtcPorts', 'trustedProxy', 'contributeHub', 'managed', 'suspended', 'releaseSource']
+
+  it('the default module hub is not written (absent means the default), so a pre-hub ee reads the file', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'ee-company-'))
+    const repo = new CompanyRepo(new RealSystem(), dir)
+    await repo.init()
+    await repo.commit('first', 'owner:test', (s) => ({ ...s, settings: { ...s.settings, consoleHost: 'os.test' } }))
+    const written = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>
+    expect(Object.keys(written).filter((k) => !PRE_HUB_KEYS.includes(k))).toEqual([])
+    expect((await repo.read()).settings.moduleHub).toEqual(DEFAULT_MODULE_HUB)
+  })
+
+  it('a chosen module hub is written and reads back', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'ee-company-'))
+    const repo = new CompanyRepo(new RealSystem(), dir)
+    await repo.init()
+    const hub = { origin: 'https://hub.example.com', publicKeys: ['MCowBQYDK2VwAyEA' + 'A'.repeat(43) + '='] }
+    await repo.commit('hub', 'owner:test', (s) => ({ ...s, settings: { ...s.settings, moduleHub: hub } }))
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).moduleHub).toEqual(hub)
+    expect((await repo.read()).settings.moduleHub).toEqual(hub)
+  })
+
+  it('one workload reads without parsing settings: a newer ee may own settings keys this ee does not know', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'ee-company-'))
+    const repo = new CompanyRepo(new RealSystem(), dir)
+    await repo.init()
+    const source = { kind: 'release' as const, tarball: '/r/eigenenterprise-0.5.49-abc-linux-arm64.tar.gz', sha256: 'a'.repeat(64) }
+    await repo.commit('os', 'owner:test', (s) => ({ ...s, workloads: [{ name: 'os', tier: 'system', source }] as never }))
+    const settings = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'))
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...settings, aKeyFromANewerEe: true }))
+    execFileSync('git', ['-C', dir, 'commit', '-q', '-am', 'newer ee', '--author', 'ee <ee@ee.local>'])
+    await expect(repo.read()).rejects.toThrow(/unrecognized/i)
+    expect((await repo.readWorkload('os'))?.source).toEqual(source)
+    expect(await repo.readWorkload('nope')).toBeNull()
   })
 })
