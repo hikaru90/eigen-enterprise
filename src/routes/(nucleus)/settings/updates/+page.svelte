@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import type { UpgradeJob, UpgradeStep } from '$lib/server/ee/client'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
 
@@ -48,7 +49,7 @@
       steps: ['installing'],
     },
     {
-      label: 'Watch it for 30 minutes (if it fails, the release before is put back)',
+      label: m.settings_updates_step_watch(),
       steps: ['watching', 'rolling-back'],
     },
   ]
@@ -190,6 +191,15 @@
             </p>
           {/if}
         </ErrorNotice>
+      {/if}
+
+      {#if job.status === 'running' && job.step === 'watching'}
+        <p
+          class="rounded-lg border border-border px-4 py-3 text-xs text-foreground/70"
+          data-testid="updates-watching"
+        >
+          {m.settings_updates_watching_note()}
+        </p>
       {/if}
 
       {#if conn === 'offline' && job.status === 'running'}
