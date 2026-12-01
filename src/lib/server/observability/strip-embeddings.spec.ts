@@ -70,6 +70,25 @@ describe('sanitizeMcpToolResult', () => {
     }) as { thoughts: Array<Record<string, unknown>> }
     expect(out.thoughts[0]).toEqual({ id: 't1', normalizedText: 'hi' })
   })
+
+  it('serializes Date fields to ISO-8601 strings instead of empty objects', () => {
+    const at = new Date('2026-11-30T12:34:56.789Z')
+    const out = sanitizeMcpToolResult({
+      file: { id: 'f1', updatedAt: at },
+      revisions: [{ createdAt: at }],
+      when: at,
+    })
+    expect(out).toEqual({
+      file: { id: 'f1', updatedAt: '2026-11-30T12:34:56.789Z' },
+      revisions: [{ createdAt: '2026-11-30T12:34:56.789Z' }],
+      when: '2026-11-30T12:34:56.789Z',
+    })
+  })
+
+  it('follows toJSON like JSON.stringify does (a top-level Date, an invalid Date)', () => {
+    expect(sanitizeMcpToolResult(new Date('2026-01-02T00:00:00.000Z'))).toBe('2026-01-02T00:00:00.000Z')
+    expect(sanitizeMcpToolResult({ at: new Date('nope') })).toEqual({ at: null })
+  })
 })
 
 describe('sanitizeChatMessageContent', () => {
