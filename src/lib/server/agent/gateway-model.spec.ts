@@ -20,6 +20,21 @@ function makeTool(name: string, description = `Tool ${name}`): PiTool {
 }
 
 describe('the gateway provider stream', () => {
+  it('streams a reasoning block as thinking events, then the text', async () => {
+    const api = createGatewayProviderApi({
+      resolveCall: async () => ({ userId: 'alice', task: 'assistant.turn' }),
+      complete: async () => ({
+        choices: [{ message: { content: 'hi', reasoning_content: 'Think.' }, finish_reason: 'stop' }],
+      }),
+    })
+    const events = api.stream(model, { messages: [] } as never, { sessionId: 's' } as never)
+    const seen: string[] = []
+    for await (const event of events) seen.push(event.type)
+    expect(seen).toEqual(['start', 'thinking_start', 'thinking_delta', 'thinking_end', 'text_start', 'text_delta', 'text_end', 'done'])
+    const message = await events.result()
+    expect(message.content[0]).toEqual({ type: 'thinking', thinking: 'Think.' })
+  })
+
   it('an aborted request (the conversation was stopped) ends at once as aborted, without waiting for the gateway', async () => {
     const api = createGatewayProviderApi({
       complete: () => new Promise(() => {}), // the gateway never answers
@@ -277,6 +292,50 @@ describe('buildToolNameCodec and multi-turn wire encoding', () => {
 })
 
 describe('assistantMessageFromGatewayResponse', () => {
+  it("keeps the provider's reasoning (reasoning_content, or OpenRouter-style reasoning) as a thinking block before the text", () => {
+    const deepseek = assistantMessageFromGatewayResponse(
+      { choices: [{ message: { content: 'hi', reasoning_content: 'The user greets me.' }, finish_reason: 'stop' }] },
+      model,
+      'sess',
+    )
+    expect(deepseek.content).toEqual([
+      { type: 'thinking', thinking: 'The user greets me.' },
+      { type: 'text', text: 'hi' },
+    ])
+    const openrouter = assistantMessageFromGatewayResponse(
+      { choices: [{ message: { content: 'hi', reasoning: 'Greeting.' }, finish_reason: 'stop' }] },
+      model,
+      'sess',
+    )
+    expect(openrouter.content[0]).toEqual({ type: 'thinking', thinking: 'Greeting.' })
+    const none = assistantMessageFromGatewayResponse(
+      { choices: [{ message: { content: 'hi', reasoning_content: '' }, finish_reason: 'stop' }] },
+      model,
+      'sess',
+    )
+    expect(none.content).toEqual([{ type: 'text', text: 'hi' }])
+  })
+
+  it('never sends reasoning back to the provider (outbound history carries text and tool calls only)', () => {
+    const wire = toOpenAiMessages({
+      messages: [
+        { role: 'user', content: 'go', timestamp: 1 },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'thinking', thinking: 'secret chain' },
+            { type: 'text', text: 'done' },
+          ],
+          timestamp: 2,
+        },
+      ],
+    } as never)
+    expect(wire).toEqual([
+      { role: 'user', content: 'go' },
+      { role: 'assistant', content: 'done' },
+    ])
+  })
+
   it('maps text + usage', () => {
     const m = assistantMessageFromGatewayResponse(
       { choices: [{ message: { content: 'hi' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 2 } },

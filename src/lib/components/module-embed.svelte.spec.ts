@@ -132,6 +132,20 @@ describe('ModuleEmbed (plan/phase-module-releases.md §11)', () => {
     ).not.toBeNull()
   })
 
+  it('marks the embed hydrated only once the module took over its html (before that, clicks do nothing)', async () => {
+    const markedDuringHydrate: (string | undefined)[] = []
+    entries.set('/card.js', {
+      hydrate: (target) => {
+        markedDuringHydrate.push((target.parentElement as HTMLElement).dataset.hydrated)
+        return { update: vi.fn(), destroy: vi.fn() }
+      },
+    })
+    const { container } = render(ModuleEmbed, { embed: card(1) })
+    const element = container.querySelector('[data-embed="hello.card"]') as HTMLElement
+    await vi.waitFor(() => expect(element.dataset.hydrated).toBe('true'))
+    expect(markedDuringHydrate).toEqual([undefined])
+  })
+
   it("invalidateAll refreshes the HOST page first, then updates the embed from the host's new payload", async () => {
     const a = fakeEntry('/card.js')
     const view = render(ModuleEmbed, { embed: card(1) })

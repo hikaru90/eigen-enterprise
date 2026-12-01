@@ -5736,6 +5736,10 @@ export type CoreApiTools = {
     input: Record<string, unknown>
     output: unknown
   }
+  "website.skip_founding": {
+    input: Record<string, never>
+    output: unknown
+  }
   "website.update_page": {
     input: {
       "body"?: string
@@ -6299,6 +6303,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "website.list_pages",
   "website.publish_page",
   "website.site_info",
+  "website.skip_founding",
   "website.update_page",
 ]
 

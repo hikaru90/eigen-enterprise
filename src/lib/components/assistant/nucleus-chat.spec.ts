@@ -57,7 +57,7 @@ describe('nucleus-chat entries', () => {
 })
 
 describe('nucleus-chat status line', () => {
-  it('hides thinking from the surface', () => {
+  it('keeps reasoning off the status line (it is a step of its own)', () => {
     expect(statusLabelForProgressEvent({ type: 'thinking', content: 'internal' })).toBeNull()
   })
 
@@ -226,8 +226,15 @@ describe('nucleus-chat harness turns', () => {
     })
   })
 
+  it("the model's reasoning becomes a reasoning step (never an empty one)", () => {
+    expect(nucleusTurnForProgressEvent({ type: 'thinking', content: ' The user greets me. ' })).toEqual({
+      role: 'reasoning',
+      content: 'The user greets me.',
+    })
+    expect(nucleusTurnForProgressEvent({ type: 'thinking', content: '  ' })).toBeNull()
+  })
+
   it('leaves every other progress event to the status line / final response', () => {
-    expect(nucleusTurnForProgressEvent({ type: 'thinking', content: 'internal' })).toBeNull()
     expect(nucleusTurnForProgressEvent({ type: 'message_delta', content: 'Hel' })).toBeNull()
     expect(nucleusTurnForProgressEvent({ type: 'agent_progress', label: 'Working…' })).toBeNull()
     expect(nucleusTurnForProgressEvent({ type: 'tool_result', tool: 'x', preview: 'y' })).toBeNull()
@@ -344,6 +351,7 @@ describe('nucleusTurnsFromPersisted', () => {
       },
       // Stored while running: the reply ended before the tool did.
       { role: 'tool_preview', tool: 'drive.list', inputSummary: null, stepId: 's2', status: 'stopped', resultSummary: null },
+      { role: 'reasoning', content: 'internal' },
       {
         role: 'approval',
         tool: 'site.publish',

@@ -55,6 +55,7 @@ export type {
   ProviderStreams,
   StopReason,
   TextContent,
+  ThinkingContent,
   Tool as PiTool,
   ToolCall,
   TranscriptContext,

@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import postgres from 'postgres'
+import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
 import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser, waitForHydration } from './test-helpers'
 
 /**
@@ -28,7 +29,9 @@ const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 51
 
 let _sql: postgres.Sql | null = null
 const sql = () => (_sql ??= postgres(DATABASE_URL!, { prepare: false }))
+let owner: CompanyOwnerSwap | null = null
 test.afterAll(async () => {
+  await owner?.restore()
   await _sql?.end()
 })
 
@@ -87,7 +90,10 @@ test('workspace fixes: name, invite landing, sidebar, read-first editing, paths,
   const ctxO = await browser.newContext(vp)
   const o = await ctxO.newPage()
   const { email: oEmail } = await registerUser(ctxO, o, { emailDomain: 'test.eigen' })
-  await sql()`update "user" set role = 'admin', account_kind = 'production' where email = ${oEmail}`
+  // The founder is the company's owner (Ben's welcome introduces the team around them);
+  // the shard's existing owner, if any, steps aside and is put back after.
+  await sql()`update "user" set account_kind = 'production' where email = ${oEmail}`
+  owner = await becomeCompanyOwner(oEmail)
   await o.goto('/')
   await expect(o).toHaveURL(/\/welcome\/profile\?next=%2F$/)
   await o.getByTestId('profile-first-name').fill('Olivia')

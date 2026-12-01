@@ -11,6 +11,8 @@ import { registerUser } from './test-helpers'
  * provider is the shard's mock gateway (the company provider is the owner's,
  * src/lib/server/llm/company-provider.ts), as the shared DB's long-lived owner had.
  */
+const COLD_LOAD_MS = 180_000
+
 export default async function globalSetup(): Promise<void> {
   const shards = JSON.parse(process.env.E2E_SHARDS ?? 'null') as
     { baseURL: string; gatewayUrl: string }[] | null
@@ -22,6 +24,12 @@ export default async function globalSetup(): Promise<void> {
       shards.map(async ({ baseURL, gatewayUrl }) => {
         const context = await browser.newContext({ baseURL })
         const page = await context.newPage()
+        // The run's first page on a cold Vite dev server: it compiles the app on this request
+        // (minutes under a loaded machine). Global setup runs outside the test runner, so the
+        // config's expect timeout does not apply here (Playwright's 5 s default would) — wait
+        // for this one load explicitly; every later load is warm.
+        await page.goto('/signup', { timeout: COLD_LOAD_MS })
+        await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true', { timeout: COLD_LOAD_MS })
         await registerUser(context, page)
         const saved = await page.request.post('/api/onboarding/provider', {
           data: {

@@ -395,7 +395,8 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     return tools.map((t) => byName.get(t.name)!)
   }
 
-  function replyOf(conversation: Conversation, answerEntryId: number): Promise<string> {
+  /** The answer entry's reply text, and the model's reasoning for it when the provider returned any. */
+  function answerOf(conversation: Conversation, answerEntryId: number): Promise<{ reply: string; reasoning?: string }> {
     return (async () => {
       const page = await conversation.entries(
         {
@@ -421,6 +422,10 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
         .filter((block) => block.type === 'text')
         .map((block) => (block.type === 'text' ? block.text : ''))
         .join('')
+      const reasoning = message.content
+        .map((block) => (block.type === 'thinking' ? block.thinking : ''))
+        .filter((thinking) => thinking.trim() !== '')
+        .join('\n\n')
       // Wish c37fcfe6: no text is an error with its cause (the message's own stop reason), never a stock sentence.
       if (!text.trim()) {
         throw new EmptyReplyError(
@@ -428,7 +433,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
           (message as FinalMessageStop).errorMessage,
         )
       }
-      return text
+      return reasoning === '' ? { reply: text } : { reply: text, reasoning }
     })()
   }
 
@@ -614,7 +619,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     }
     const conversation = await harness.conversation(conversationId, BACKGROUND_CONTEXT)
     if (!conversation) throw new Error(`durable conversation ${String(conversationId)} vanished from storage`)
-    return { status: 'done', reply: await replyOf(conversation, settled.answer) }
+    return { status: 'done', ...(await answerOf(conversation, settled.answer)) }
   }
 
   async function waitForSubmission(submissionId: string): Promise<SettledDurableTurn> {
@@ -685,7 +690,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       if (settled.status !== 'done' || settled.type !== 'input') {
         throw new DurableRunError(`submission settled in an unexpected state: ${settled.status}/${settled.type}`)
       }
-      return { status: 'done', reply: await replyOf(conversation, settled.answer) }
+      return { status: 'done', ...(await answerOf(conversation, settled.answer)) }
     }
 
     /**

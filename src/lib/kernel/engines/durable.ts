@@ -42,7 +42,8 @@ export type DurableBridgeToolSpec = {
 
 /** One settled durable turn, in kernel terms. */
 export type SettledDurableTurn =
-  | { status: 'done'; reply: string }
+  /** `reasoning`: the model's reasoning for the reply, when the provider returned any. */
+  | { status: 'done'; reply: string; reasoning?: string }
   | { status: 'unanswered'; reason: string; detail?: unknown }
 
 export type DurableEngineConversation = {
@@ -432,6 +433,15 @@ export class DurableLoopEngine implements LoopEngine {
     })
     if (settled.status === 'unanswered') {
       throw new DurableRunError(settled.reason, settled.detail)
+    }
+
+    // The model's reasoning goes out before the reply, as a step the chat can show.
+    if (ctx.surfaceEvent && settled.reasoning) {
+      try {
+        ctx.surfaceEvent({ type: 'thinking', content: settled.reasoning })
+      } catch {
+        // best-effort channel — the reply still returns through the harness
+      }
     }
 
     // Surface completeness: no gateway streaming yet (follow-up) — the final
