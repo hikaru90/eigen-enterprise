@@ -58,6 +58,8 @@ export function e2eDeps() {
   const fnLines = new Map()
   /** files whose code ran without a source map */
   const noMap = new Set()
+  /** scripts whose function lines were read */
+  const fnSeen = new Set()
 
   /** @param {string} scriptId */
   async function sourceOf(scriptId) {
@@ -115,10 +117,15 @@ export function e2eDeps() {
       if (ran.length === 0) continue
       files.add(file)
       seen.add(file)
-      if (ranOwnCode(await sourceOf(sc.scriptId), ran)) {
+      const own = ranOwnCode(await sourceOf(sc.scriptId), ran)
+      if (own) {
         inner.add(file)
         ranInner.add(file)
       }
+      // Lines to read only when its own code ran, or on first sight (the first take after a
+      // module loads lists all its functions: that is where fnLines come from).
+      if (!own && fnSeen.has(sc.scriptId)) continue
+      fnSeen.add(sc.scriptId)
       const p = await preparedOf(sc.scriptId, file)
       if (!p) {
         noMap.add(file)
