@@ -7,6 +7,7 @@
 import { createActivityTools } from './activity-tools'
 import { createDomainTools } from './apps/domain-tools'
 import { createAppTools } from './apps/tools'
+import { createUsageTools } from './apps/usage-tools'
 import { createWebsiteFoundingTools } from './founding-tools'
 import { createGitHubConnectTools } from './github/connect-tools'
 import { createGitHubTools } from './github/tools'
@@ -24,6 +25,7 @@ export default {
     ...createGitHubConnectTools(),
     ...createAppTools(),
     ...createDomainTools(),
+    ...createUsageTools(),
     ...createActivityTools(),
   ],
 }

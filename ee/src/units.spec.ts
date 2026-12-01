@@ -20,6 +20,10 @@ const contract = appContractSchema.parse({
 describe('renderUnit', () => {
   const unit = renderUnit({ workload, contract, slot: 'a', port: 4100, releaseDir: '/var/lib/ee/workloads/os/releases/r1' })
 
+  it('counts the unit\'s network bytes (per-app usage, usage.ts)', () => {
+    expect(unit.split('\n')).toContain('IPAccounting=yes')
+  })
+
   it('points a workload at each capability it declares, and only those', () => {
     expect(unit).not.toContain('EE_CAP_')
     const withChromium = renderUnit({ workload, contract: { ...contract, capabilities: ['chromium'] }, slot: 'a', port: 4100, releaseDir: '/r' })

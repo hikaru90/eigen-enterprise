@@ -41,6 +41,8 @@ export const websiteManifest: ModuleManifest = {
     'website.skip_founding',
     ...GITHUB_CONNECT_TOOL_NAMES,
     ...APP_TOOL_NAMES,
+    // Bandwidth + memory per app (apps/usage-tools.ts).
+    'website.app_usage',
     ...SUBSTRATE_TOOL_NAMES,
     ...GITHUB_TOOL_NAMES,
   ],

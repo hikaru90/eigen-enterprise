@@ -5636,6 +5636,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "website.app_usage": {
+    input: {
+      "name": string
+    }
+    output: unknown
+  }
   "website.create_page": {
     input: {
       "body": string
@@ -6288,6 +6294,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "website.app_mail_enable",
   "website.app_remove",
   "website.app_suggest_contract",
+  "website.app_usage",
   "website.create_page",
   "website.delete_page",
   "website.found_company",

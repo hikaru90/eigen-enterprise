@@ -157,6 +157,7 @@ export default defineConfig({
       'modules/calls/ui/guest-join.svelte.spec.ts',
       'modules/website/components/repo-connect-steps.svelte.spec.ts',
       'modules/website/components/website-activity-panel.svelte.spec.ts',
+      'modules/website/components/app-usage-card.svelte.spec.ts',
       'modules/website/components/website-settings.svelte.spec.ts',
       'modules/website/components/app-detail-settings.svelte.spec.ts',
       'src/lib/components/agent-run-feed.svelte.spec.ts',

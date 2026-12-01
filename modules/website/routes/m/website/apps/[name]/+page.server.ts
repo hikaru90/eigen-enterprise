@@ -16,6 +16,7 @@ import {
 } from '../../../../../apps/contract'
 import { lastAttempt, startOwnerDeploy } from '../../../../../apps/deploy-runner'
 import { contractFields, formContract } from '../form'
+import { loadUsage } from './usage'
 
 /**
  * /m/website/apps/[name]: one app — Redeploy (in the background, followed
@@ -96,6 +97,7 @@ export const load = (async (event) => {
     addressesError,
     logs,
     logsError,
+    ...(await loadUsage(user, name)),
     lastDeploy,
     nodeVersions: app.catalog.runtimes.node,
     contractFields: contractFields(app.contract),
