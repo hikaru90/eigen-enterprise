@@ -5,9 +5,14 @@ import { writeFileSync } from 'node:fs'
  * This file is COPIED into the previous release's checkout and runs there,
  * with that release's own code (its kernel, modules, DB layer and vite config):
  * it is how "the previous app version, still running during blue/green" reads
- * the database. It only uses kernel entry points that every release since the
- * demo company (DC1) has: bootstrapKernel, registerAdminTools,
- * ensureSystemModulesActive, registry.execute, the Better Auth adapter.
+ * the database. It only uses kernel entry points that every release it can run
+ * against has: bootstrapKernel, registerAdminTools, ensureSystemModulesActive,
+ * registry.execute, the Better Auth adapter, and (since v0.5.51, when the
+ * official modules left the core build) registerOfficialModulesFromSource.
+ *
+ * Official modules (demo, drive, contacts, …) are bundles the app loads under ee
+ * ($EE_STATE_DIR). The rehearsal runs outside ee, so it registers them from the
+ * release's own source, as scripts/demo-company.ts and the ee CLI do.
  *
  *   seed <owner-email>   claim the empty company (first account = owner, as on a
  *                        dev/test instance) and seed the demo company through
@@ -17,6 +22,7 @@ import { writeFileSync } from 'node:fs'
  *                        one result per tool goes to <out.json>
  */
 import { registerAdminTools } from '$lib/kernel/admin-bootstrap'
+import { registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
 import { auth } from '$lib/server/auth'
@@ -34,6 +40,8 @@ async function bootedKernel() {
   const kernel = bootstrapKernel()
   // What the app does at boot (src/lib/server/boot.ts): the admin tools, the system modules on.
   await registerAdminTools(kernel)
+  // The official modules (demo among them) from source: the app loads their bundles under ee.
+  await registerOfficialModulesFromSource(kernel)
   await ensureSystemModulesActive(kernel)
   return kernel
 }
@@ -98,6 +106,9 @@ function errorText(err: unknown): string {
 async function smoke(outPath: string): Promise<void> {
   // The app's own composition root (what the running server boots): its kernel, wired stores and all.
   const { kernel } = await bootApp()
+  // Outside ee the app's module host loads no bundles: the official modules from source
+  // (already-registered ones are skipped), so their reads are smoked like the served app's.
+  await registerOfficialModulesFromSource(kernel)
   const owner = await ownerContext()
   const outputs: SmokeOutputs = {}
   const results: { tool: string; ok: boolean; summary?: string; error?: string }[] = []
