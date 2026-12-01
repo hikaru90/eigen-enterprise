@@ -161,6 +161,25 @@ describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', (
     expect(await store.mentionsOf(user, 10)).toEqual([])
   })
 
+  it('search (0207): full-text and nearest embeddings in one conversation; an edit drops the embedding', async () => {
+    const store = dbMessagesStore(db)
+    const base = { conversationId, authorId: 'bea', parentId: null, replyToId: null, editedAt: null, deletedAt: null, call: null }
+    const tag = randomUUID().slice(0, 8)
+    const hit = { ...base, id: randomUUID(), body: `the invoice${tag} for Acme`, createdAt: new Date() }
+    const gone = { ...base, id: randomUUID(), body: `invoice${tag} draft`, createdAt: new Date(), deletedAt: new Date() }
+    await store.insertMessage(hit)
+    await store.insertMessage(gone)
+    expect((await store.keywordSearch(conversationId, `invoice${tag}`, 10)).map((m) => m.id)).toEqual([hit.id])
+    expect((await store.unembedded(conversationId, 500)).map((m) => m.id)).toContain(hit.id)
+    const v = (x: number) => [x, ...Array(1535).fill(0)].map((n, i) => (i === 1 ? 1 - x : n))
+    await store.setEmbeddings([{ messageId: hit.id, embedding: v(1) }])
+    expect((await store.unembedded(conversationId, 500)).map((m) => m.id)).not.toContain(hit.id)
+    expect((await store.semanticSearch(conversationId, v(1), 0.1, 10)).map((m) => m.id)).toEqual([hit.id])
+    expect(await store.semanticSearch(conversationId, v(0), 0.1, 10)).toEqual([])
+    await store.updateMessage(hit.id, { body: 'changed', editedAt: new Date() })
+    expect((await store.unembedded(conversationId, 500)).map((m) => m.id)).toContain(hit.id)
+  })
+
   it('voice recordings (0156): an attachment keeps its recording length; ordinary files have none', async () => {
     const store = dbMessagesStore(db)
     const m = { id: randomUUID(), conversationId, authorId: 'bea', body: 'Treffen um drei', parentId: null, replyToId: null, createdAt: new Date(), editedAt: null, deletedAt: null, call: null }

@@ -12,6 +12,7 @@ export class MemoryMessagesStore implements MessagesStore {
   attachments: Attachment[] = []
   folders = new Map<string, string>()
   mentions = new Map<string, string[]>()
+  embeddings = new Map<string, number[]>()
   onEvent: ((id: number) => void) | null = null
 
   private rows(id: string) {
@@ -108,6 +109,42 @@ export class MemoryMessagesStore implements MessagesStore {
   async updateMessage(id: string, patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>) {
     const m = this.messages.get(id)
     if (m) Object.assign(m, patch)
+    if (patch.body !== undefined) this.embeddings.delete(id)
+  }
+  private searchable(id: string) {
+    return this.ordered(id).filter((m) => !m.deletedAt && m.body !== '').reverse()
+  }
+  /** Test double for Postgres full-text: every query word appears as a word of the body. */
+  async keywordSearch(id: string, query: string, limit: number) {
+    const words = (t: string) => t.toLowerCase().split(/\W+/).filter(Boolean)
+    const q = words(query)
+    return this.searchable(id)
+      .filter((m) => q.length > 0 && q.every((w) => words(m.body).includes(w)))
+      .slice(0, limit)
+  }
+  async semanticSearch(id: string, embedding: number[], maxDistance: number, limit: number) {
+    const cosine = (a: number[], b: number[]) => {
+      const dot = a.reduce((s, x, i) => s + x * b[i]!, 0)
+      const n = (v: number[]) => Math.sqrt(v.reduce((s, x) => s + x * x, 0))
+      return 1 - dot / (n(a) * n(b))
+    }
+    return this.searchable(id)
+      .flatMap((m) => {
+        const e = this.embeddings.get(m.id)
+        return e ? [{ m, d: cosine(e, embedding) }] : []
+      })
+      .filter((x) => x.d <= maxDistance)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, limit)
+      .map((x) => x.m)
+  }
+  async unembedded(id: string, limit: number) {
+    return this.searchable(id)
+      .filter((m) => !this.embeddings.has(m.id))
+      .slice(0, limit)
+  }
+  async setEmbeddings(rows: { messageId: string; embedding: number[] }[]) {
+    for (const r of rows) this.embeddings.set(r.messageId, r.embedding)
   }
   private ordered(id: string) {
     return [...this.messages.values()]

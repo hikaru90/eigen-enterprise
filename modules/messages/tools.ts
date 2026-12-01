@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { MESSAGES_MODULE_ID } from './manifest'
+import { MAX_QUERY, searchMessages } from './search'
 import {
   presenceFor,
   setDoNotDisturb,
@@ -60,6 +61,13 @@ const readInput = z
   })
 
 const uuid = z.string().uuid()
+const searchInput = z
+  .object({
+    conversation_id: uuid,
+    query: z.string().min(1).max(MAX_QUERY),
+    limit: z.number().int().min(1).max(100).optional(),
+  })
+  .strict()
 const messageInput = z.object({ message_id: uuid }).strict()
 const conversationInput = z.object({ conversation_id: uuid }).strict()
 const createChannelInput = z
@@ -156,6 +164,7 @@ export const MEMBER_TOOLS = [
   'messages.list_channels',
   'messages.read',
   'messages.thread',
+  'messages.search',
   'messages.members',
   'messages.open_dm',
   'messages.post',
@@ -272,6 +281,19 @@ export function createMessagesTools(
       inputSchema: messageInput,
       permission: PERSON,
       handler: async (ctx, input) => listThread(await deps(), memberId(ctx), messageInput.parse(input).message_id),
+    },
+    {
+      name: 'messages.search',
+      module: MESSAGES_MODULE_ID,
+      summary:
+        'Search one conversation you may see (a DM or a channel, thread replies included): keyword matches plus messages similar in meaning. Each hit says how it matched; partial = older messages are still being indexed.',
+      auditClass: 'read',
+      inputSchema: searchInput,
+      permission: PERSON,
+      handler: async (ctx, input) => {
+        const i = searchInput.parse(input)
+        return searchMessages(await deps(), memberId(ctx), i.conversation_id, i.query, { limit: i.limit })
+      },
     },
     {
       name: 'messages.members',

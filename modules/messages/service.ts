@@ -60,6 +60,11 @@ export type AttachmentPort = {
   read(actorId: string, fileId: string): Promise<{ mime: string; bytes: Uint8Array } | null>
 }
 
+/** Embeddings for semantic search, through the LLM gateway (cost counted for `userId`). */
+export type SearchPort = {
+  embed(userId: string, texts: string[]): Promise<number[][]>
+}
+
 export type MessagesDeps = {
   store: MessagesStore
   access: AccessPort
@@ -68,6 +73,8 @@ export type MessagesDeps = {
   audit?: MessagesAudit
   /** Required for attachments (fails loud without it). */
   drive?: AttachmentPort
+  /** Required for search (fails loud without it). */
+  search?: SearchPort
   now?: () => Date
   newId?: () => string
 }

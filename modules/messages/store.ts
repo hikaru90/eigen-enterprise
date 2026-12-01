@@ -85,7 +85,15 @@ export type MessagesStore = {
   setMentions(messageId: string, userIds: string[]): Promise<void>
   /** Messages (not deleted) that mention the person, newest first, at most `limit`. */
   mentionsOf(userId: string, limit: number): Promise<Message[]>
+  /** A patch that changes the body also drops the message's search embedding (it is re-embedded on the next search). */
   updateMessage(id: string, patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>): Promise<void>
+  /** Live messages (any depth, non-empty body) whose body matches the full-text query, newest first. */
+  keywordSearch(conversationId: string, query: string, limit: number): Promise<Message[]>
+  /** Live embedded messages within `maxDistance` (cosine) of the vector, nearest first. */
+  semanticSearch(conversationId: string, embedding: number[], maxDistance: number, limit: number): Promise<Message[]>
+  /** Live messages with a non-empty body and no embedding yet, newest first. */
+  unembedded(conversationId: string, limit: number): Promise<Message[]>
+  setEmbeddings(rows: { messageId: string; embedding: number[] }[]): Promise<void>
   /** Newest-first page of TOP-LEVEL messages strictly older than `before` (by createdAt, then id). */
   listMessagesBefore(conversationId: string, before: Message | null, limit: number): Promise<Message[]>
   /** A thread's replies, oldest first. */

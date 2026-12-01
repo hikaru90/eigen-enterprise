@@ -1,5 +1,5 @@
 import type { WhereDrivePort } from './presence'
-import type { AttachmentPort, DriveFileInfo, MessageDto, MessagesAudit, MessagesDeps } from './service'
+import type { AttachmentPort, DriveFileInfo, MessageDto, MessagesAudit, MessagesDeps, SearchPort } from './service'
 import type { Conversation, Directory } from './store'
 import { liveAccessPort } from './access-port'
 import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL } from './db-store'
@@ -98,6 +98,14 @@ async function liveAttachmentPort(): Promise<AttachmentPort> {
   }
 }
 
+/** Message search embeddings through the LLM gateway, counted against the person searching. */
+const liveSearchPort: SearchPort = {
+  async embed(userId, texts) {
+    const { createThoughtEmbeddings } = await import('$lib/server/llm/embedding')
+    return createThoughtEmbeddings(userId, texts, 'brain.message_search_embedding')
+  },
+}
+
 /**
  * Drive items for presence (plan/phase-multiplayer-presence.md): may this
  * viewer open the file/folder someone has open, and its name — Drive's own
@@ -149,6 +157,7 @@ export function messagesDeps(): Promise<MessagesDeps> {
       directory: await liveDirectory(),
       audit: kernelAudit,
       drive: await liveAttachmentPort(),
+      search: liveSearchPort,
     }
   })().catch((err) => {
     depsPromise = null

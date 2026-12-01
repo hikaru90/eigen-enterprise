@@ -546,6 +546,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'messages.read',
   'messages.set_do_not_disturb',
   'messages.set_share_where',
+  'messages.search',
   'messages.thread',
   'messages.upload_attachments',
   // U2: the company's own modules — what they are, where they stand, their code (read).
