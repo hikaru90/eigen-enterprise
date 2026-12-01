@@ -1424,17 +1424,62 @@ describe('llmCreateTranscription', () => {
     ).rejects.toThrow(/eigenInference is not connected on this server/)
   })
 
-  it('STT aborts when LLM_REQUEST_TIMEOUT_MS elapses', async () => {
-    mockEnv.LLM_REQUEST_TIMEOUT_MS = '1'
+  it('STT aborts when its own budget LLM_STT_TIMEOUT_MS elapses, and a timed-out attempt is not sent again (wish 671fb8e9)', async () => {
+    mockEnv.LLM_STT_TIMEOUT_MS = '1'
     vi.stubGlobal('fetch', fetchThatWaitsForAbort())
-    await expect(
-      llmCreateTranscription({
-      task: 'speech.stt',
+    try {
+      await expect(
+        llmCreateTranscription({
+          task: 'speech.stt',
+          userId: 'u1',
+          audio: { bytes: new Uint8Array([1]), format: 'webm' },
+        }),
+      ).rejects.toThrow(/LLM STT request timed out after 1ms/)
+      // the provider is queued: two more identical waits only triple the time before the caller can retry the chunk
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      delete mockEnv.LLM_STT_TIMEOUT_MS
+    }
+  })
+
+  it('STT is not held to the chat budget LLM_REQUEST_TIMEOUT_MS: a slow speech provider still answers (wish 671fb8e9)', async () => {
+    mockEnv.LLM_REQUEST_TIMEOUT_MS = '1'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(response(true, 200, { text: 'slow but fine', usage: { cost: 0 } })), 20),
+          ),
+      ),
+    )
+    try {
+      const out = await llmCreateTranscription({
+        task: 'speech.stt',
         userId: 'u1',
         audio: { bytes: new Uint8Array([1]), format: 'webm' },
-      }),
-    ).rejects.toThrow(/LLM STT request timed out after 1ms/)
-    expect(fetch).toHaveBeenCalledTimes(3)
+      })
+      expect((out as { text: string }).text).toBe('slow but fine')
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      delete mockEnv.LLM_REQUEST_TIMEOUT_MS
+    }
+  })
+
+  it('LLM_STT_TIMEOUT_MS that is not a positive number fails loud', async () => {
+    mockEnv.LLM_STT_TIMEOUT_MS = 'soon'
+    vi.stubGlobal('fetch', vi.fn())
+    try {
+      await expect(
+        llmCreateTranscription({
+          task: 'speech.stt',
+          userId: 'u1',
+          audio: { bytes: new Uint8Array([1]), format: 'webm' },
+        }),
+      ).rejects.toThrow(/LLM_STT_TIMEOUT_MS must be a positive number/)
+    } finally {
+      delete mockEnv.LLM_STT_TIMEOUT_MS
+    }
   })
 })
 

@@ -252,6 +252,26 @@ function requestTimeoutMs(): number {
   return parsed
 }
 
+/**
+ * Speech to text has its own budget (wish 671fb8e9): a call's 30 s microphone
+ * chunk on `qwen/qwen3-asr-1.7b` via OpenRouter took up to ~45 s in the
+ * activity log, and one attempt ran past the 60 s chat budget
+ * (LLM_REQUEST_TIMEOUT_MS) only to succeed in 41 s on the next — the
+ * provider queues, it does not hang. 150 s covers a 60 s chunk (MAX_CHUNK_MS)
+ * with that queueing; LLM_STT_TIMEOUT_MS overrides it.
+ */
+const STT_TIMEOUT_MS = 150_000
+
+function sttTimeoutMs(): number {
+  const raw = env.LLM_STT_TIMEOUT_MS?.trim()
+  if (!raw) return STT_TIMEOUT_MS
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error('LLM_STT_TIMEOUT_MS must be a positive number')
+  }
+  return parsed
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -1116,20 +1136,21 @@ async function llmCreateTranscriptionDedicated(
   )
 
   const maxAttempts = 3
+  const timeoutMs = sttTimeoutMs()
   let lastError: unknown
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const attemptStart = Date.now()
     const db = getDb()
+    let timedOut = false
     try {
       logLlmSttRequest(attempt, input.model, input.audio)
       await waitForSttRateLimit(input.userId)
-      const timeoutMs = requestTimeoutMs()
       const ac = new AbortController()
-      const timeoutHandle = setTimeout(
-        () => ac.abort(new Error(`LLM STT request timed out after ${timeoutMs}ms`)),
-        timeoutMs,
-      )
+      const timeoutHandle = setTimeout(() => {
+        timedOut = true
+        ac.abort(new Error(`LLM STT request timed out after ${timeoutMs}ms`))
+      }, timeoutMs)
       let res: Response
       try {
         res = await fetch(url, {
@@ -1195,7 +1216,9 @@ async function llmCreateTranscriptionDedicated(
         errorMessage: message,
         durationMs: Date.now() - attemptStart,
       })
-      if (attempt === maxAttempts) break
+      // A timeout means the provider is queued: the same request again only multiplies the wait.
+      // The caller keeps the audio and sends it again (a call's chunk stays retryable in the browser).
+      if (timedOut || attempt === maxAttempts) break
     }
   }
 
