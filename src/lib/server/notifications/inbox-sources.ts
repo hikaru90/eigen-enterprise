@@ -82,7 +82,9 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
     coworkerNoticesFor(userId),
     chat.mentionsOf(userId),
   ])
-  return inboxItemsFrom({ questions: questions.questions, tasks, notices, mentions })
+  // A new platform release for the people who may install it (wish 9641ea7f).
+  const { releaseInboxSource } = await import('$lib/server/updates/live')
+  return [...inboxItemsFrom({ questions: questions.questions, tasks, notices, mentions }), ...(await releaseInboxSource(userId))]
 }
 
 export async function liveInboxDeps(): Promise<InboxDeps> {

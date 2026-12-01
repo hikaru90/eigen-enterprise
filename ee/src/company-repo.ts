@@ -96,6 +96,19 @@ export const settingsSchema = z
 
 export type Settings = z.infer<typeof settingsSchema>
 
+/**
+ * settings.json as written: a moduleHub equal to the default stays out of the file (the schema reads
+ * absent as exactly that default). An ee from before module hubs parses settings strictly and runs
+ * the upgrade around the new installer, so writing the default broke every update from it with
+ * `unrecognized_keys: ["moduleHub"]` (wish cae4e774). A chosen hub is written: an older ee could
+ * not honour it anyway.
+ */
+export function settingsOnDisk(settings: Settings): Partial<Settings> {
+  const { moduleHub, ...rest } = settings
+  const isDefault = moduleHub.origin === DEFAULT_MODULE_HUB.origin && moduleHub.publicKeys.length === 0
+  return isDefault ? rest : settings
+}
+
 export type DesiredState = {
   rev: string
   workloads: Workload[]
@@ -130,6 +143,21 @@ export class CompanyRepo {
   async head(): Promise<string | null> {
     const r = await this.sys.run('git', ['-C', this.dir, 'rev-parse', 'HEAD'])
     return r.code === 0 ? r.stdout.trim() : null
+  }
+
+  /**
+   * One workload, without parsing settings or routes: the upgrader reads the os workload after the
+   * new release's installer ran, and that newer ee may own settings keys this ee's strict schema
+   * does not know (wish cae4e774). null when the company repo has no such workload.
+   */
+  async readWorkload(name: string): Promise<Workload | null> {
+    if (!(await this.head())) throw new Error('company repo has no commits yet — run `ee bootstrap`')
+    const raw = await this.showAtHead(`workloads/${name}.json`)
+    if (raw === null) return null
+    const parsed = workloadSchema.safeParse(JSON.parse(raw))
+    if (!parsed.success) throw new Error(`company repo: workloads/${name}.json is invalid: ${parsed.error.message}`)
+    if (parsed.data.name !== name) throw new Error(`company repo: workloads/${name}.json declares name "${parsed.data.name}"`)
+    return parsed.data
   }
 
   async read(): Promise<DesiredState> {
@@ -183,7 +211,7 @@ export class CompanyRepo {
       await this.sys.writeFile(`${this.dir}/workloads/${w.name}.json`, JSON.stringify(w, null, 2) + '\n', 0o600)
     }
     await this.sys.writeFile(`${this.dir}/routes.json`, JSON.stringify(routes, null, 2) + '\n', 0o600)
-    await this.sys.writeFile(`${this.dir}/settings.json`, JSON.stringify(settings, null, 2) + '\n', 0o600)
+    await this.sys.writeFile(`${this.dir}/settings.json`, JSON.stringify(settingsOnDisk(settings), null, 2) + '\n', 0o600)
     // Git mirrors (sources/) live beside the desired state, never in it: a
     // committed mirror bloats history and its refs get rewritten under ee.
     await this.sys.writeFile(`${this.dir}/.gitignore`, 'sources/\n', 0o600)

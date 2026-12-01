@@ -483,6 +483,7 @@ describe('control API: updates (Settings → Updates)', () => {
   it('GET /v1/upgrade: what runs, where releases come from, no update yet', async () => {
     const { ee, call } = await start()
     vi.spyOn(ee.repo, 'read').mockResolvedValue(desired(false))
+    vi.spyOn(ee.repo, 'readWorkload').mockResolvedValue((desired(false) as { workloads: never[] }).workloads[0]!)
     const r = await call('GET', '/v1/upgrade')
     expect(r).toEqual({
       status: 200,
@@ -499,6 +500,7 @@ describe('control API: updates (Settings → Updates)', () => {
   it('POST /v1/upgrade on a managed box: 409, nothing started', async () => {
     const { sys, ee, call } = await start()
     vi.spyOn(ee.repo, 'read').mockResolvedValue(desired(true))
+    vi.spyOn(ee.repo, 'readWorkload').mockResolvedValue((desired(true) as { workloads: never[] }).workloads[0]!)
     const runs = vi.spyOn(sys, 'run')
     const r = await call('POST', '/v1/upgrade', { release: 'eigenenterprise-0.5.17-aaaaaaaaaaaa', author: 'human:u1' })
     expect(r.status).toBe(409)
