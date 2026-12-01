@@ -37,6 +37,8 @@ export const websiteManifest: ModuleManifest = {
     WEBSITE_ACTIVITY_TOOL,
     // The welcome's founding interview as one act (founding-tools.ts).
     'website.found_company',
+    // …and the owner's way out of it (assisted onboarding's website step).
+    'website.skip_founding',
     ...GITHUB_CONNECT_TOOL_NAMES,
     ...APP_TOOL_NAMES,
     ...SUBSTRATE_TOOL_NAMES,

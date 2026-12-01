@@ -45,3 +45,16 @@ export const companyAi = pgTable('company_ai', {
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+/**
+ * Assisted onboarding, company level (migration 0214): when the owner skipped
+ * the website step (declined the founding interview, or the company already
+ * has a website). One row ('company'); written by website.skip_founding.
+ * Company-level table (no RLS).
+ */
+export const companyOnboarding = pgTable('company_onboarding', {
+  id: text('id').primaryKey().default('company'),
+  websiteSkippedAt: timestamp('website_skipped_at', { withTimezone: true }),
+  websiteSkippedBy: text('website_skipped_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})

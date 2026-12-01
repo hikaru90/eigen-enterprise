@@ -8,6 +8,8 @@
  * emitting an exact protocol marker; the runtime only parses that token.
  */
 
+import { WEBSITE_SKIP_FOUNDING_TOOL } from '../website/founding-tools'
+
 export type OnboardingFacts = {
   /** The scripted first run (welcome boot sequence) is finished or skipped. */
   welcomeCompleted: boolean
@@ -16,8 +18,11 @@ export type OnboardingFacts = {
   email: boolean
   /** The conversing user has an AI provider connected. */
   aiProvider: boolean
-  /** The website founding journey: never opened / running / completed. */
-  website: 'not_started' | 'in_progress' | 'done'
+  /**
+   * The website step: never opened / journey running / done (journey completed,
+   * or the company already has a website) / skipped by the owner.
+   */
+  website: 'not_started' | 'in_progress' | 'done' | 'skipped'
 }
 
 /** Resolves the onboarding facts for the person the turn acts as (their member id). */
@@ -52,6 +57,7 @@ export function onboardingContextBlock(facts: OnboardingFacts, firstWebsiteQuest
     'Protocol:',
     '- Keep replies short and warm; one question per reply.',
     `- When the owner agrees to start the website, append exactly ${ONBOARDING_START_WEBSITE_MARKER} as the final line of your reply, and in that same reply do this: ${firstWebsiteQuestion}`,
+    `- When the owner declines the website, or says the company already has one, call ${WEBSITE_SKIP_FOUNDING_TOOL} (the website step then ends for good), confirm in one short line, and help with what they want instead. Never offer the website again after that.`,
     '- If the owner wants something else first, help with that; the website offer stays open. Never show or mention markers.',
     '[/company onboarding context]',
   ].join('\n')
@@ -76,12 +82,30 @@ export function stripOnboardingMarkers(reply: string): string {
   return reply.split(ONBOARDING_START_WEBSITE_MARKER).join('').trimEnd()
 }
 
-/** Website progress from the latest website-founding journey row's status (null = never opened). */
-export function websiteStatusFrom(
+/**
+ * Website progress: the latest website-founding journey row's status (null =
+ * never opened), whether the owner skipped the step, and whether the company
+ * already has a website (a public page, or an app deployed from a connected
+ * repository). Structure only — no model.
+ */
+export function websiteStatusFrom(input: {
+  journey: 'active' | 'completed' | 'abandoned' | null
+  skipped: boolean
+  existingSite: boolean
+}): OnboardingFacts['website'] {
+  const journey = journeyProgressFrom(input.journey)
+  if (journey !== 'not_started') return journey
+  if (input.existingSite) return 'done'
+  if (input.skipped) return 'skipped'
+  return 'not_started'
+}
+
+/** The founding journey's own progress from its latest row's status (null = never opened). */
+export function journeyProgressFrom(
   latest: 'active' | 'completed' | 'abandoned' | null,
-): OnboardingFacts['website'] {
+): 'not_started' | 'in_progress' | 'done' {
   if (latest === 'active') return 'in_progress'
   if (latest === 'completed') return 'done'
-  // Never opened, or abandoned (stale spec): the website is still to do.
+  // Never opened, or abandoned (stale spec): the journey is still to do.
   return 'not_started'
 }

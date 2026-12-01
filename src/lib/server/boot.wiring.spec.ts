@@ -891,5 +891,6 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'website.list_pages',
   'website.publish_page',
   'website.site_info',
+  'website.skip_founding',
   'website.update_page',
 ] as const
