@@ -10,8 +10,7 @@ import type { AgentEventStream } from '$lib/server/agent/pi-durable'
 
 /** A rename's outcome: the renamed run, or why not (403: not the owner). */
 export type RenameRunResult =
-  | { ok: true; run: RunSummary }
-  | { ok: false; status: 403 | 404; error: string }
+  { ok: true; run: RunSummary } | { ok: false; status: 403 | 404; error: string }
 
 /**
  * The D8 run view's read port over the durable agent: the run list comes from
@@ -28,9 +27,18 @@ export type AgentRunsSource = {
    * `llm_user_id`) may; the title must already be validated (renameRunBody).
    */
   rename(viewerUserId: string, runId: number, title: string): Promise<RenameRunResult>
+  /**
+   * The chat session behind one of the viewer's own chat runs (opening it
+   * again as the chat). Someone else's run or a background task is refused.
+   */
+  chatSessionOf(viewerUserId: string, runId: number): Promise<ChatSessionResult>
   /** The run's live event stream, or null when the index has no such run. */
   watch(runId: number): Promise<AgentEventStream | null>
 }
+
+/** The chat session id of a run, or why not (403: not the viewer's own chat). */
+export type ChatSessionResult =
+  { ok: true; sessionId: string } | { ok: false; status: 403 | 404; error: string }
 
 export function createAgentRunsSource(deps: {
   index: DurableConversationIndex
@@ -69,6 +77,7 @@ export function createAgentRunsSource(deps: {
             topic: row.runPrincipalId === null ? (topics.get(sessionOf(row)) ?? null) : null,
           }),
         renamable: row.llmUserId === viewerUserId,
+        chat: row.runPrincipalId === null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))
@@ -91,6 +100,21 @@ export function createAgentRunsSource(deps: {
       const run = (await list(viewerUserId)).find((r) => r.id === runId)
       if (!run) throw new Error(`run ${runId} vanished right after its rename`)
       return { ok: true, run }
+    },
+    async chatSessionOf(viewerUserId, runId) {
+      const row = (await deps.index.listConversations()).find((r) => r.id === runId)
+      if (!row) return { ok: false, status: 404, error: `unknown run ${runId}` }
+      if (row.runPrincipalId !== null) {
+        return { ok: false, status: 403, error: 'A background task is no chat to continue.' }
+      }
+      if (row.llmUserId !== viewerUserId) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Only the member who had this conversation can open it as a chat.',
+        }
+      }
+      return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey) }
     },
     async watch(runId) {
       const row = (await deps.index.listConversations()).find((r) => r.id === runId)

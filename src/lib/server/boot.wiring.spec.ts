@@ -350,6 +350,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'dashboard.patterns_refresh',
   'org.chart',
   'org.set_position',
+  'assistant.conversation_get',
+  'assistant.conversation_list',
   'assistant.conversation_rename',
   // Wish 7478dbe4: artifacts (pages + decks in Drive) for every member.
   'artifacts.create',

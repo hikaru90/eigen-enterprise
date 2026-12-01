@@ -95,12 +95,18 @@ export class AssistantController {
    */
   restoreSession(): void {
     const session = readPanelSession(this.#deps.sessionStorage)
+    // The past chat that was open comes back, not the newest conversation.
+    if (session?.run !== undefined) void this.chat.openRun(session.run)
     if (session?.open) this.openPanel(session.tab)
     else if (session) this.tab = session.tab
   }
 
   #remember(): void {
-    writePanelSession(this.#deps.sessionStorage, { open: this.open, tab: this.tab })
+    writePanelSession(this.#deps.sessionStorage, {
+      open: this.open,
+      tab: this.tab,
+      ...(this.chat.run !== null ? { run: this.chat.run } : {}),
+    })
   }
 
   toggle(): void {
@@ -168,6 +174,15 @@ export class AssistantController {
     this.editing = null
     this.draft = edit.stash.draft
     this.attachments.restore(edit.stash.attachments)
+  }
+
+  /** History: one of the person's own past chats opens as the chat, ready to continue (wish b1790492). */
+  openConversation(runId: number): void {
+    this.editing = null
+    this.draft = ''
+    this.attachments.clear()
+    void this.chat.openRun(runId)
+    this.openPanel('chat')
   }
 
   /** A fresh chat session; the composer is ready for its first message. */

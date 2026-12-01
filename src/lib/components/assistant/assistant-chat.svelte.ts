@@ -77,6 +77,8 @@ export class AssistantChat {
   approvalErrors = $state<Record<string, string>>({})
   /** Bumped on "New conversation": the view remounts its composer state. */
   generation = $state(0)
+  /** The past chat opened from History (its run id); null: the current conversation. */
+  run = $state<number | null>(null)
   /**
    * The person's AI use today against the daily cap (GET /api/assistant/usage →
    * settings.my_ai_usage): null until read; read again after every reply.
@@ -101,6 +103,8 @@ export class AssistantChat {
   #sentFiles = new SvelteMap<string, AssistantAttachment[]>()
   #abort: AbortController | null = null
   #loading: Promise<void> | null = null
+  /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
+  #loadSeq = 0
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
@@ -143,7 +147,9 @@ export class AssistantChat {
   /** Read the person's AI use today (the meter); a failure is shown, never a stale amount. */
   async refreshUsage(): Promise<void> {
     try {
-      const res = await this.#deps.fetch('/api/assistant/usage', { headers: { accept: 'application/json' } })
+      const res = await this.#deps.fetch('/api/assistant/usage', {
+        headers: { accept: 'application/json' },
+      })
       if (!res.ok) throw new Error(`usage read failed: HTTP ${res.status}`)
       this.usage = (await res.json()) as AiUsageToday
       this.usageFailed = false
@@ -158,10 +164,32 @@ export class AssistantChat {
   ensureLoaded(): Promise<void> {
     if (this.load === 'ready') return Promise.resolve()
     if (this.#loading) return this.#loading
-    this.#loading = this.#fetchConversation().finally(() => {
-      this.#loading = null
+    return this.#startLoad(
+      this.run === null
+        ? '/api/assistant/conversation'
+        : `/api/assistant/conversation?run=${this.run}`,
+    )
+  }
+
+  /**
+   * Open a past chat of this person from History (wish b1790492) as the chat
+   * itself: its transcript replaces the one shown, and the next message
+   * continues that conversation (its session).
+   */
+  openRun(runId: number): Promise<void> {
+    this.reset()
+    this.run = runId
+    this.load = 'idle'
+    return this.#startLoad(`/api/assistant/conversation?run=${runId}`)
+  }
+
+  #startLoad(url: string): Promise<void> {
+    const seq = ++this.#loadSeq
+    const loading = this.#fetchConversation(url, seq).finally(() => {
+      if (this.#loading === loading) this.#loading = null
     })
-    return this.#loading
+    this.#loading = loading
+    return loading
   }
 
   /** Retry after a failed load. */
@@ -170,14 +198,15 @@ export class AssistantChat {
     return this.ensureLoaded()
   }
 
-  async #fetchConversation(): Promise<void> {
+  async #fetchConversation(url: string, seq: number): Promise<void> {
     this.load = 'loading'
     try {
-      const res = await this.#deps.fetch('/api/assistant/conversation', {
+      const res = await this.#deps.fetch(url, {
         headers: { accept: 'application/json' },
       })
       if (!res.ok) throw new Error(`conversation load failed: HTTP ${res.status}`)
       const body = (await res.json()) as AssistantConversation
+      if (seq !== this.#loadSeq) return
       // Live turns that arrived before the load finished stay after the saved ones.
       const live = this.entries
       this.entries = []
@@ -192,6 +221,7 @@ export class AssistantChat {
       this.#changed()
       void this.refreshUsage()
     } catch (err) {
+      if (seq !== this.#loadSeq) return
       console.error('[assistant] conversation load failed', err)
       this.load = 'failed'
     }
@@ -216,7 +246,11 @@ export class AssistantChat {
    * and, on the server, in what the model sees — then the request runs again.
    * A refusal (the message is no longer editable) puts the conversation back.
    */
-  async resend(key: string, text: string, attachments: AssistantAttachment[] = []): Promise<ResendOutcome> {
+  async resend(
+    key: string,
+    text: string,
+    attachments: AssistantAttachment[] = [],
+  ): Promise<ResendOutcome> {
     const message = text.trim()
     if ((!message && attachments.length === 0) || this.busy) return 'refused'
     const at = this.entries.findIndex((e) => e.key === key)
@@ -272,6 +306,7 @@ export class AssistantChat {
   /** A fresh chat session: the next message starts a new conversation. */
   reset(): void {
     this.stop()
+    this.run = null
     this.entries = []
     this.#sentFiles.clear()
     this.sessionId = null

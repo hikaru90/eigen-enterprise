@@ -203,7 +203,7 @@ describe('Settings → Plugins (owner and admins)', () => {
       name: 'Your company brain',
       origin: 'official',
       active: true,
-      tools: ['assistant.conversation_rename'],
+      tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_rename'],
       requires: [],
       requiredBy: [],
     })

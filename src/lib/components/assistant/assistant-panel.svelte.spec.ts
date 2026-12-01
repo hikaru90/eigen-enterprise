@@ -52,6 +52,16 @@ function stubFetch(): void {
         body: formBody ?? (init?.body instanceof Blob ? init.body : init?.body ? JSON.parse(String(init.body)) : null),
       })
       if (url === '/api/assistant/conversation') return Response.json(conversation)
+      if (url === '/api/assistant/conversation?run=9') {
+        return Response.json({
+          ...conversation,
+          sessionId: 's-old',
+          turns: [
+            { role: 'user', content: 'Plan the autumn menu' },
+            { role: 'assistant', content: 'Pumpkin bread first.' },
+          ],
+        })
+      }
       if (url === '/api/assistant/usage') {
         return usageToday ? Response.json(usageToday) : new Response('{}', { status: 500 })
       }
@@ -99,6 +109,16 @@ function stubFetch(): void {
               title: 'Build me a bakery site',
               createdAt: '2026-11-03T10:00:00.000Z',
               updatedAt: '2026-11-04T09:30:00.000Z',
+            },
+            {
+              id: 9,
+              conversationKey: 'orchestrator:s-old',
+              agentId: 'orchestrator',
+              title: 'Plan the autumn menu',
+              renamable: true,
+              chat: true,
+              createdAt: '2026-10-03T10:00:00.000Z',
+              updatedAt: '2026-10-04T09:30:00.000Z',
             },
           ],
         })
@@ -291,6 +311,15 @@ describe('the spotlight (Contribute ccb12fab)', () => {
     await expect.element(page.getByTestId('assistant-spotlight-hint')).toHaveTextContent('Esc')
   })
 
+  it('eases into the active state: the field and the dim fade in, briefly (wish 16732ac7)', async () => {
+    renderShell()
+    await openFromOpener()
+    const field = getComputedStyle(spotlight().element())
+    expect(field.animationName).toBe('assistant-spotlight-in')
+    expect(parseFloat(field.animationDuration)).toBeLessThanOrEqual(0.2)
+    expect(getComputedStyle(spotlightBackdrop().element()).animationName).toBe('assistant-spotlight-dim')
+  })
+
   it('clicking the pill opens it too', async () => {
     renderShell()
     await barInput().click()
@@ -359,7 +388,7 @@ describe('assistant panel', () => {
     await expect
       .element(page.getByTestId('assistant-tab-history'))
       .toHaveAttribute('aria-selected', 'true')
-    const item = page.getByTestId('assistant-history-item')
+    const item = page.getByTestId('assistant-history-item').first()
     await expect.element(item).toHaveTextContent('Build me a bakery site')
     // A conversation opens its linkable run view.
     await expect.element(item).toHaveAttribute('href', '/(nucleus)/assistant/[id]')
@@ -372,6 +401,23 @@ describe('assistant panel', () => {
       .toHaveAttribute('href', '/assistant/activity')
     await page.getByTestId('assistant-tab-chat').click()
     await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
+  })
+
+  it('History opens a past chat of mine back as the real chat, and continuing it continues that conversation (wish b1790492)', async () => {
+    await openPanel()
+    await page.getByTestId('assistant-tab-history').click()
+    await page.getByRole('button', { name: /Plan the autumn menu/ }).click()
+    await expect
+      .element(page.getByTestId('assistant-tab-chat'))
+      .toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+    expect(page.getByText('Welcome back — your website next?').elements()).toHaveLength(0)
+    await page.getByTestId('assistant-composer-input').fill('And a cake?')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('You said: And a cake?')).toBeInTheDocument()
+    expect(calls.find((c) => c.url === '/api/chat')?.body).toEqual({ message: 'And a cake?', sessionId: 's-old' })
+    // A full page load in this tab comes back to the chat that was open.
+    expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!)).toMatchObject({ tab: 'chat', run: 9 })
   })
 
   it('resizes by dragging its left edge, within 320px and 60% of the window, and remembers it', async () => {

@@ -30,7 +30,19 @@ export async function loadCurrentConversation(
     .orderBy(desc(chatSession.createdAt))
     .limit(1)
   if (!session) return { sessionId: null, messages: [] }
+  return loadConversationOfSession(db, userId, session.id)
+}
 
+/**
+ * One of the person's own chat sessions, as the chat shows it (opening a past
+ * conversation from History, wish b1790492). Only rows the person owns are read.
+ */
+export async function loadConversationOfSession(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  sessionId: string,
+): Promise<CurrentConversation & { sessionId: string }> {
+  const session = { id: sessionId }
   const rows = await db
     .select({
       id: chatMessage.id,
@@ -49,7 +61,12 @@ export async function loadCurrentConversation(
   )
   return {
     sessionId: session.id,
-    messages: live.map((r) => ({ id: r.id, role: r.role, content: r.content, metadata: r.metadata })),
+    messages: live.map((r) => ({
+      id: r.id,
+      role: r.role,
+      content: r.content,
+      metadata: r.metadata,
+    })),
   }
 }
 
