@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import type { HTMLButtonAttributes } from 'svelte/elements'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
-  import { Button } from '$lib/components/ui/button'
+  import { Button, type ButtonProps } from '$lib/components/ui/button'
   import { cn } from '$lib/utils.js'
 
   /**
@@ -15,7 +14,7 @@
     class: className,
     children,
     ...rest
-  }: HTMLButtonAttributes & { busy?: boolean; children: Snippet } = $props()
+  }: Omit<ButtonProps, 'children'> & { busy?: boolean; children: Snippet } = $props()
 </script>
 
 <Button
