@@ -41,6 +41,8 @@ export {
   suggestArchive,
 } from './archive-suggest'
 export { renderDriveMarkdown } from './markdown'
+export { diffAsText } from './revision-diff'
+export { summarizeRevisionDiff } from './revision-tools'
 export {
   officeKind,
   parseCsv,

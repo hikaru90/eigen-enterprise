@@ -77,6 +77,16 @@ export const driveRevision = pgTable(
 )
 
 /**
+ * Files whose revisions are switched off (migration 0208, Contribute d046cd3f): a row = off,
+ * saves then fold into the newest revision instead of adding one. No row = on (the default).
+ */
+export const driveRevisionOff = pgTable('drive_revision_off', {
+  fileId: text('file_id').primaryKey(),
+  setBy: text('set_by').notNull(),
+  setAt: timestamp('set_at', { withTimezone: true }).notNull(),
+})
+
+/**
  * A source's stable key → its Drive item (migration 0133): the system writer
  * upserts by key. content_sha is the sha256 of a file's bytes (null for folders).
  */

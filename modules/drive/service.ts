@@ -14,6 +14,7 @@ import type { ConversionLoss } from '$lib/office/xlsx/convert'
 import { LEVEL_RANK } from './access-port'
 import { contentDateOf } from './content-date'
 import { holderOf, isLive, LOCK_TTL_MS, type EditLockStore, type LockHolder } from './locks'
+import { diffText, DiffTooLargeError, type TextDiff } from './revision-diff'
 import { isHtmlFile, isRevisioned, isTextDocument, isTextFile, mimeFor, officeKind } from './preview'
 import {
   SNAPSHOT_MAX_BYTES,
@@ -344,8 +345,10 @@ export function createDriveService(deps: DriveDeps) {
         'too_large',
         `That is ${formatBytes(bytes.byteLength)}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
       )
+    // Keeping revisions switched off (setKeepRevisions): the save replaces the newest revision.
+    const off = await store.revisionsOff(file.id)
     // A file from before its format kept history: its current content becomes the first revision, so the save can be undone.
-    if (file.size > 0 && (await store.listRevisions(file.id)).length === 0) {
+    if (!off && file.size > 0 && (await store.listRevisions(file.id)).length === 0) {
       await store.insertRevision({
         id: randomUUID(),
         fileId: file.id,
@@ -358,7 +361,11 @@ export function createDriveService(deps: DriveDeps) {
     const blob = await blobs.put(bytes)
     const at = now()
     await store.updateFile(file.id, { sha256: blob.sha256, size: blob.size, updatedAt: at })
-    const ongoing = sessionId ? await sessionRevision(actor, file.id, sessionId) : null
+    const ongoing = off
+      ? ((await store.listRevisions(file.id))[0] ?? null)
+      : sessionId
+        ? await sessionRevision(actor, file.id, sessionId)
+        : null
     let revision: DriveRevision
     if (ongoing) {
       await store.updateRevision(ongoing.id, {
@@ -1517,6 +1524,52 @@ export function createDriveService(deps: DriveDeps) {
       const rev = await store.getRevision(revisionId)
       if (!rev || rev.fileId !== file.id) throw new DriveError('not_found', 'No such revision.')
       return { revision: rev, content: new TextDecoder().decode(await blobs.get(rev.sha256)) }
+    },
+
+    /** Whether the file keeps a revision per editing session (on unless switched off). */
+    async keepsRevisions(actor: Actor, id: string): Promise<boolean> {
+      await requireFile(actor, id, 'view')
+      return !(await store.revisionsOff(id))
+    },
+
+    /**
+     * Switches keeping revisions on or off for one file (Contribute d046cd3f). Off: saves
+     * replace the newest revision instead of adding one; the history from before stays.
+     */
+    async setKeepRevisions(actor: Actor, id: string, keep: boolean): Promise<{ file: ItemView; keepRevisions: boolean }> {
+      const file = await requireEditable(actor, id)
+      await store.setRevisionsOff(file.id, keep ? null : { by: ownerIdOf(actor), at: now() })
+      return { file: await view('file', file.id), keepRevisions: keep }
+    },
+
+    /**
+     * What changed in a text file from one revision to another, or (to = null) to its current
+     * text: a line diff (revision-diff.ts), structure only.
+     */
+    async diffRevisions(
+      actor: Actor,
+      id: string,
+      fromRevisionId: string,
+      toRevisionId: string | null,
+    ): Promise<{ file: ItemView; from: DriveRevision; to: DriveRevision | null } & TextDiff> {
+      const file = await requireFile(actor, id, 'view')
+      if (!isTextFile(file.name, file.mime))
+        throw new DriveError('invalid', `“${file.name}” is not a text file, so its versions can’t be compared line by line.`)
+      const revisionOf = async (revisionId: string) => {
+        const rev = await store.getRevision(revisionId)
+        if (!rev || rev.fileId !== file.id) throw new DriveError('not_found', 'No such revision.')
+        return rev
+      }
+      const decode = async (sha: string) => new TextDecoder().decode(await blobs.get(sha))
+      const from = await revisionOf(fromRevisionId)
+      const to = toRevisionId === null ? null : await revisionOf(toRevisionId)
+      try {
+        const diff = diffText(await decode(from.sha256), await decode(to ? to.sha256 : file.sha256))
+        return { file: await view('file', file.id), from, to, ...diff }
+      } catch (err) {
+        if (err instanceof DiffTooLargeError) throw new DriveError('too_large', err.message)
+        throw err
+      }
     },
 
     /** The bytes of one revision (an earlier version of an office file, to download). */

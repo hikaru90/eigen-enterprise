@@ -2,7 +2,7 @@ import type { EditLock, EditLockStore } from './locks'
 import type { DriveFile, DriveFolder, DriveRevision, DriveSourceRow, DriveStore } from './store'
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, like, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
-import { driveEditLock, driveFile, driveFolder, driveRevision, driveSourceItems } from '$lib/server/db/drive.schema'
+import { driveEditLock, driveFile, driveFolder, driveRevision, driveRevisionOff, driveSourceItems } from '$lib/server/db/drive.schema'
 import { driveDb } from './db'
 
 /** Drive metadata in Postgres (migrations 0109, 0110; archive state 0126; source folders 0133). */
@@ -128,6 +128,18 @@ export function makeDbDriveStore(resolveDb: () => Promise<DriveDatabase> | Drive
       // drive_revision rows go with them (ON DELETE CASCADE).
       const db = await resolveDb()
       for (const chunk of chunks(ids)) await db.delete(driveFile).where(inArray(driveFile.id, chunk))
+    },
+    async revisionsOff(fileId) {
+      const [row] = await (await resolveDb()).select({ fileId: driveRevisionOff.fileId }).from(driveRevisionOff).where(eq(driveRevisionOff.fileId, fileId)).limit(1)
+      return row !== undefined
+    },
+    async setRevisionsOff(fileId, off) {
+      const db = await resolveDb()
+      if (!off) {
+        await db.delete(driveRevisionOff).where(eq(driveRevisionOff.fileId, fileId))
+        return
+      }
+      await db.insert(driveRevisionOff).values({ fileId, setBy: off.by, setAt: off.at }).onConflictDoNothing()
     },
     async insertRevision(rev) {
       await (await resolveDb()).insert(driveRevision).values(rev)

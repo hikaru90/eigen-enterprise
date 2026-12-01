@@ -6,11 +6,16 @@ const body = z
   .object({ restore: z.string().min(1), session: z.string().min(8).max(100).optional() })
   .strict()
 
-/** GET the revisions (newest first); POST { restore: <revisionId> } saves that revision again as the newest. */
+/** GET the revisions (newest first) and whether the file keeps them; POST { restore: <revisionId> } saves that revision again as the newest. */
 export const GET: RequestHandler = (event) =>
-  driveJson(event, async () => ({
-    revisions: await (await driveService()).listRevisions(requestActor(event), event.params.id),
-  }))
+  driveJson(event, async () => {
+    const drive = await driveService()
+    const actor = requestActor(event)
+    return {
+      revisions: await drive.listRevisions(actor, event.params.id),
+      keepRevisions: await drive.keepsRevisions(actor, event.params.id),
+    }
+  })
 
 export const POST: RequestHandler = (event) =>
   driveJson(event, async () => {

@@ -338,6 +338,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/drive/files/[id]/lock PUT': transport(EDIT_LOCK),
   '/api/drive/files/[id]/pdf POST': tool('drive.sheet_export_pdf'),
   '/api/drive/files/[id]/revisions POST': tool('drive.restore_revision'),
+  '/api/drive/files/[id]/revisions/changes POST': tool('drive.summarize_revision_diff'),
+  '/api/drive/files/[id]/revisions/keep POST': tool('drive.set_keep_revisions'),
   '/api/drive/files/[id]/sheet-live/join POST': tool('drive.sheet_live_join'),
   '/api/drive/files/[id]/sheet-live/presence POST': transport(SHEET_PRESENCE),
   '/api/drive/files/[id]/sheet-live/submit POST': tool('drive.sheet_live_submit'),

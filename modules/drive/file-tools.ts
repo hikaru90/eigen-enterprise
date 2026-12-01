@@ -114,11 +114,15 @@ export function createDriveFileTools(deps: { service: () => Promise<DriveService
     {
       name: 'drive.list_revisions',
       module: DRIVE_MODULE_ID,
-      summary: 'List a Drive file’s revisions (file_id), newest first: ids, times, authors, sizes. Restore one with drive.restore_revision.',
+      summary: 'List a Drive file’s revisions (file_id), newest first: ids, times, authors, sizes, and whether the file keeps revisions (keepRevisions; drive.set_keep_revisions). Compare two with drive.diff_revisions; restore one with drive.restore_revision.',
       auditClass: 'read',
       permission: { roles: DRIVE_ROLES },
       inputSchema: fileInput,
-      handler: async (ctx, input) => ({ revisions: await (await service()).listRevisions(actorOf(ctx), fileInput.parse(input).file_id) }),
+      handler: async (ctx, input) => {
+        const id = fileInput.parse(input).file_id
+        const drive = await service()
+        return { revisions: await drive.listRevisions(actorOf(ctx), id), keepRevisions: await drive.keepsRevisions(actorOf(ctx), id) }
+      },
     },
     {
       name: 'drive.restore_revision',
