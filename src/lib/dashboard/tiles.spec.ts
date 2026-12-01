@@ -17,6 +17,12 @@ describe('dashboard tiles', () => {
     expect(parseHiddenTiles([3])).toEqual({ ok: false, error: 'unknown dashboard tile 3' })
   })
 
+  // Wish 52296ec4: the Needs you counter tile is gone; a saved list that still names it reads without it.
+  it('drops the retired needs-you tile from a saved list, and no longer offers it', () => {
+    expect(DASHBOARD_TILES).not.toContain('needs-you')
+    expect(parseHiddenTiles(['needs-you', 'apps'])).toEqual({ ok: true, hidden: ['apps'] })
+  })
+
   it('hides and shows one tile at a time', () => {
     expect(hideTile(['apps'], 'ask')).toEqual(['ask', 'apps'])
     expect(hideTile(['apps'], 'apps')).toEqual(['apps'])

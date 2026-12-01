@@ -18,6 +18,9 @@
    * Settings → Plugins) makes it the same switch as there — on is direct, off
    * asks first — sent to that page's actions (kernel.module_activate /
    * module_deactivate); without it the switch only shows the state.
+   * On is green, off is coral (wish 08491748). A module that cannot run on this
+   * server (`unavailable`: a module it requires is not here) offers no switch-on
+   * and says why (wish ab07738a) — never a switch that only fails.
    */
   let {
     module,
@@ -25,12 +28,15 @@
     canSwitch = false,
   }: { module: ModuleOverview; href: Pathname | null; canSwitch?: boolean } = $props()
 
+  // Switching off an unavailable module that is somehow on stays possible; switching it on is not.
+  const switchable = $derived(canSwitch && !(module.unavailable && !module.active))
+
   let confirming = $state(false)
   let pending = $state(false)
   let switchForm = $state<HTMLFormElement | null>(null)
 
   function requestSwitch(next: boolean) {
-    if (!canSwitch || pending) return
+    if (!switchable || pending) return
     if (next) {
       confirming = false
       switchForm?.requestSubmit()
@@ -69,10 +75,10 @@
     </span>
     <Switch
       bind:checked={() => module.active, requestSwitch}
-      disabled={!canSwitch || pending}
+      disabled={!switchable || pending}
       aria-label={`${module.name} ${module.active ? 'on' : 'off'}`}
       data-testid="module-card-switch"
-      class="relative z-10 data-disabled:cursor-default data-disabled:opacity-100"
+      class="relative z-10 data-checked:border-(--tone-green-deep) data-checked:bg-(--tone-green) data-unchecked:bg-(--tone-coral) dark:data-unchecked:bg-(--tone-coral) data-disabled:cursor-default data-disabled:opacity-100"
     />
   </div>
   <h3 class="mt-auto flex min-w-0 items-center gap-1.5 pt-6 text-[15px] font-medium">
@@ -94,7 +100,11 @@
     {/if}
   </h3>
   <p class="on-soft mt-1 line-clamp-2 text-sm leading-relaxed">{module.description}</p>
-  {#if module.counts.length > 0}
+  {#if module.unavailable && !module.active}
+    <p class="on-soft mt-3 text-sm" data-testid="module-card-unavailable">
+      Not available on this server: it needs a part this server does not run.
+    </p>
+  {:else if module.counts.length > 0}
     <dl class="mt-3 flex flex-wrap gap-1.5">
       {#each module.counts as count (count.label)}
         <div class="chip chip-wash min-w-0">
@@ -112,7 +122,7 @@
         >{/if}
     </p>
   {/if}
-  {#if canSwitch}
+  {#if switchable}
     <form
       method="post"
       action={`${resolve('/settings/modules')}?/${confirming || module.active ? 'deactivate' : 'activate'}`}

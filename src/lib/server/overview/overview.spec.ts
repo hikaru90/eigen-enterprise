@@ -49,6 +49,21 @@ function deps(over: Partial<OverviewDeps>): OverviewDeps {
 }
 
 describe('buildOverview', () => {
+  // Wish ab07738a: Recap needs the chat gateway, which only exists on a server with a Telegram
+  // bot — elsewhere nobody can switch it on, so the card must not offer a switch that only fails.
+  it('marks a module unavailable while a module it requires is not on this server', async () => {
+    const recap = { ...manifest('recap', 'Recap', 'Daily recap.'), requires: ['chat-gateway'] }
+    const calls = { ...manifest('calls', 'Calls', 'Calls.'), requires: ['messages'] }
+    const out = await buildOverview(
+      deps({ manifests: [recap, calls, manifest('messages', 'Messages', 'Chat.')] }),
+    )
+    expect(out.modules.map((m) => [m.id, m.unavailable])).toEqual([
+      ['recap', true],
+      ['calls', false],
+      ['messages', false],
+    ])
+  })
+
   it('lists active and inactive modules with the owner-facing blurb (manifest description as fallback)', async () => {
     const out = await buildOverview(
       deps({
@@ -66,6 +81,7 @@ describe('buildOverview', () => {
         counts: [],
         resultsTitle: 'Results',
         note: null,
+        unavailable: false,
       },
       {
         id: 'repo',
@@ -76,6 +92,7 @@ describe('buildOverview', () => {
         counts: [],
         resultsTitle: 'Results',
         note: null,
+        unavailable: false,
       },
     ])
   })

@@ -43,6 +43,7 @@ export const load: PageServerLoad = async (event) => {
     ctx: humanContext(userId, isAdmin),
     canReadResults: isAdmin,
     resultSources: overviewResultSources(),
+    isRegistered: (id) => kernel.modules.get(id) !== undefined,
   })
 
   return { island: null, module }
