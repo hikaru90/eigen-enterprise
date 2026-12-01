@@ -170,7 +170,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Company', 'Settings')}</title>
+  <title>{docTitle('Company')}</title>
 </svelte:head>
 
 <svelte:document onpaste={onPaste} />

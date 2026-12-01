@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Members & invites', 'Settings')}</title>
+  <title>{docTitle('Members & invites', 'Company')}</title>
 </svelte:head>
 
 <div>

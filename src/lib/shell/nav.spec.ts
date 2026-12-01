@@ -19,7 +19,7 @@ describe('buildShellNav', () => {
       ]),
       owner,
     )
-    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'website', 'settings'])
+    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'website', 'company', 'settings'])
   })
 
   it('keeps the one fixed order: Messages, AI Co-workers, Calls, Calendar, Website, Email, Brand, Memory, Drive, Settings', () => {
@@ -57,6 +57,7 @@ describe('buildShellNav', () => {
       ['Memory', '/m/memory', false],
       ['Drive', '/drive', true],
       ['Recap', '/m/recap', false],
+      ['Company', '/settings/company', true],
       ['Settings', '/settings', true],
     ])
   })
@@ -72,13 +73,13 @@ describe('buildShellNav', () => {
         ]),
         owner,
       )
-      expect(nav.items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'settings'])
+      expect(nav.items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'company', 'settings'])
     }
   })
 
   it('always carries AI Co-workers and Settings, even with no modules', () => {
     const nav = buildShellNav([], new Map(), member)
-    expect(nav.items.map((i) => i.href)).toEqual(['/coworkers', '/settings'])
+    expect(nav.items.map((i) => i.href)).toEqual(['/coworkers', '/settings/org', '/settings'])
   })
 
   it('never lists a page the person cannot open: no Website for a member, modules it does not know stay', () => {
@@ -88,8 +89,8 @@ describe('buildShellNav', () => {
       ['website', true],
       ['recap', true],
     ])
-    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'recap', 'settings'])
-    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'website', 'recap', 'settings'])
+    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'recap', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'website', 'recap', 'company', 'settings'])
   })
 
   it('lists GitHub repos and Contacts inside Drive and Email, not as entries of their own (owner, 2026-11-13)', () => {
@@ -103,7 +104,7 @@ describe('buildShellNav', () => {
       ]),
       owner,
     )
-    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'email', 'drive', 'settings'])
+    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'email', 'drive', 'company', 'settings'])
     expect(nav.items.find((i) => i.id === 'drive')?.match).toEqual(['/drive/github', '/m/repos'])
     expect(nav.items.find((i) => i.id === 'email')?.match).toEqual(['/m/email/people', '/m/contacts'])
     for (const [path, id] of [
@@ -116,15 +117,19 @@ describe('buildShellNav', () => {
     }
   })
 
-  it('highlights AI Co-workers on /coworkers as well as /settings/org and /settings/coworkers', () => {
-    const nav = buildShellNav([], new Map(), member)
-    const coworkers = nav.items.find((i) => i.id === 'coworkers')
-    expect(coworkers?.match).toEqual(['/settings/org', '/settings/coworkers'])
+  it('highlights Company on its sections (Contribute 0e10c045), AI Co-workers on /coworkers', () => {
+    const nav = buildShellNav([], new Map(), owner)
+    expect(nav.items.find((i) => i.id === 'coworkers')?.match).toBeUndefined()
+    const company = nav.items.find((i) => i.id === 'company')
+    expect(company?.href).toBe('/settings/company')
+    expect(company?.match).toEqual(['/settings/members', '/settings/org', '/settings/coworkers'])
     for (const [path, id] of [
       ['/coworkers', 'coworkers'],
-      ['/settings/org', 'coworkers'],
-      ['/settings/org/cw1', 'coworkers'],
-      ['/settings/coworkers', 'coworkers'],
+      ['/settings/company', 'company'],
+      ['/settings/members', 'company'],
+      ['/settings/org', 'company'],
+      ['/settings/org/cw1', 'company'],
+      ['/settings/coworkers', 'company'],
       ['/settings', 'settings'],
       ['/settings/extensions', 'settings'],
     ] as const) {

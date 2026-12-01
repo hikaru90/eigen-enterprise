@@ -9,7 +9,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle(m.org_page_title(), 'Settings')}</title>
+  <title>{docTitle(m.org_page_title(), 'Company')}</title>
 </svelte:head>
 
 <div>

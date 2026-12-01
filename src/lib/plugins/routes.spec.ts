@@ -90,9 +90,9 @@ describe('plugin route map', () => {
     expect(Object.keys(PLUGIN_ROUTES).sort()).toEqual(plugins.map((m) => m.id).sort())
   })
 
-  it('every sidebar entry leads to a page of its own plugin, except core entries (coworkers, settings)', () => {
+  it('every sidebar entry leads to a page of its own plugin, except core entries (coworkers, company, settings)', () => {
     const nav = buildShellNav(plugins, new Map(plugins.map((m) => [m.id, true])), owner)
-    const coreIds = new Set(['coworkers', 'settings'])
+    const coreIds = new Set(['coworkers', 'company', 'settings'])
     const entries = nav.items.filter((i) => !coreIds.has(i.id))
     const inShell: readonly string[] = IN_SHELL
     expect(entries.map((i) => i.id).sort()).toEqual(

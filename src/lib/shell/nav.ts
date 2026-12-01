@@ -2,10 +2,11 @@ import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import type { EmbedPayload } from '$lib/module-host/embed'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
+import { companyHome, companySections } from './company-nav'
 /**
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
  * polish P-1/P-2): one fixed order — Messages, AI Co-workers, Calls, Calendar,
- * Website, Email, Brand, Memory, Drive, Settings. The assistant is not a nav
+ * Website, Email, Brand, Memory, Drive, Company, Settings. The assistant is not a nav
  * entry: it is the shell's top bar and panel on every page. The dashboard at
  * `/` is the company badge at the top of the sidebar, not an entry either.
  * Module entries come from the module registry (name + activation state); a
@@ -48,7 +49,6 @@ const COWORKERS_NAV: ShellNavItem = {
   name: 'AI Co-workers',
   href: '/coworkers',
   active: true,
-  match: ['/settings/org', '/settings/coworkers'],
 }
 
 /**
@@ -72,6 +72,19 @@ function nestedMatch(parent: string): string[] {
   return Object.entries(NESTED_IN)
     .filter(([, p]) => p === parent)
     .flatMap(([child]) => [PLUGIN_ROUTES[child]?.page ?? moduleHref(child), moduleHref(child)])
+}
+
+/**
+ * The Company entry (Contribute 0e10c045): leads to the first Company section
+ * this person may open; the other sections they may open are its match prefixes.
+ */
+function companyItem(capabilities: Capabilities): ShellNavItem[] {
+  const href = companyHome(capabilities)
+  if (!href) return []
+  const match = companySections(capabilities)
+    .map((s) => s.href)
+    .filter((h) => h !== href)
+  return [{ id: 'company', name: 'Company', href, active: true, ...(match.length > 0 ? { match } : {}) }]
 }
 
 export function buildShellNav(
@@ -102,6 +115,7 @@ export function buildShellNav(
     COWORKERS_NAV,
     ...FIXED_ORDER.filter((id) => id !== 'messages').flatMap(known),
     ...others,
+    ...companyItem(capabilities),
     { id: 'settings', name: 'Settings', href: '/settings', active: true },
   ]
   return { items: items.filter((item) => canOpen(capabilities, item.href)) }

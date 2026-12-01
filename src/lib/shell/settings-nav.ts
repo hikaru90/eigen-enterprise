@@ -16,16 +16,10 @@ export type SettingsSection = {
 
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'account', name: 'Account', href: '/settings' },
-  // The company's name and logo (top left of the app) — owner and admins.
-  { id: 'company', name: 'Company', href: '/settings/company' },
+  // Company, Members & invites, Org chart and Co-workers are the Company entry's
+  // tabs now (Contribute 0e10c045) — same pages, same addresses: $lib/shell/company-nav.
   // The company's domains: bought through eigenEnterprise or connected (plan/managed-domains.md) — owner and admins.
   { id: 'domains', name: 'Domains', href: '/settings/domains' },
-  { id: 'members', name: 'Members & invites', href: '/settings/members' },
-  // Who reports to whom, people and AI co-workers (plan/phase-ai-coworkers.md C5) — every member;
-  // a seat's profile is below it (/settings/org/[id]).
-  { id: 'org', name: 'Org chart', href: '/settings/org' },
-  // AI co-workers: create from a template, model, lens, caps, on/off — owner and admins.
-  { id: 'coworkers', name: 'Co-workers', href: '/settings/coworkers' },
   { id: 'llm', name: 'AI provider', href: '/settings/llm' },
   // Where the company's AI money goes: by product, person and co-worker, model — owner and admins.
   { id: 'ai-usage', name: 'AI usage', href: '/settings/ai-usage' },
