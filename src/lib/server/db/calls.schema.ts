@@ -18,7 +18,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 })
 
 /**
- * Calls (migrations 0122, 0152, 0157, 0159, 0169). Company-level tables (no RLS): access is
+ * Calls (migrations 0122, 0152, 0157, 0159, 0169, 0207). Company-level tables (no RLS): access is
  * decided in the calls service (modules/calls/service.ts). The partial unique
  * index call_live_context_idx (one live call per DM/channel) and the schedule
  * checks live in the SQL. call_guest: people outside the company invited by
@@ -42,6 +42,8 @@ export const calls = pgTable('call', {
   scheduledStart: timestamp('scheduled_start', { withTimezone: true }),
   scheduledEnd: timestamp('scheduled_end', { withTimezone: true }),
   externalUrl: text('external_url'),
+  /** The call-wide transcription switch (0207): null = on; else who turned it off. */
+  transcriptionOffBy: text('transcription_off_by'),
 })
 
 export const callGuests = pgTable('call_guest', {
