@@ -38,7 +38,8 @@ export const load: PageServerLoad = async (event) => {
         role: null,
       }
     }
-    throw redirect(302, '/messages')
+    // Home: `/` decides — the member first-run on the first arrival, else the dashboard.
+    throw redirect(302, '/')
   }
   const token = event.url.searchParams.get('token') ?? ''
   const st = await inviteStatus(token, { store: dbMemberStore })

@@ -58,7 +58,7 @@ describe('/invite page', () => {
     })
     await expect(load(ev('http://x/invite?token=good', undefined, me))).rejects.toMatchObject({
       status: 302,
-      location: '/messages',
+      location: '/',
     })
   })
 

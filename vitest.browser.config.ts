@@ -98,6 +98,7 @@ export default defineConfig({
       'src/lib/components/capture-onboarding-overlay.svelte.spec.ts',
       'src/lib/components/provider-onboarding.svelte.spec.ts',
       'src/lib/components/welcome-wizard.svelte.spec.ts',
+      'src/lib/components/member-welcome.svelte.spec.ts',
       'src/lib/components/home-settings-menu.svelte.spec.ts',
       'src/lib/components/notification-bell.svelte.spec.ts',
       'src/lib/components/dashboard-questions-card.svelte.spec.ts',

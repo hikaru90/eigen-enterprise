@@ -17,9 +17,18 @@ import { companyMail } from '$lib/server/mail'
 import { managedMailFromEnv } from '$lib/server/mail/managed-env'
 import { companyOnboardingFor, joinedTheCompany } from '$lib/server/members/joined'
 import { onboardingFactsFor } from '$lib/server/onboarding/assisted'
+import {
+  firstRunTeam,
+  inviterIdFor,
+  inviterNameIn,
+  memberFirstRunFor,
+  type MemberFirstRun,
+  type OrgChartPerson,
+} from '$lib/server/onboarding/member-first-run'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
-import { completeWelcomeOnboarding, setAccountName } from '$lib/server/onboarding/welcome'
+import { setAccountName } from '$lib/server/onboarding/welcome'
 import { loadDashboard } from '$lib/server/overview/dashboard'
+import { foundingCompanyName } from '$lib/server/overview/sources'
 import { loadEmbed } from '$lib/module-host/embed'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
@@ -49,7 +58,10 @@ export const load: PageServerLoad = async (event) => {
 
   // Welcome tour gate: shown until the user finishes (or skips) it once. Harness
   // accounts exist for automated verification — they never see product surfaces.
-  let showWelcome = false
+  // The owner's tour is the company onboarding (welcome-wizard); a person who
+  // joined gets the member first-run instead (plan/member-first-run.md).
+  let ownerWelcome = false
+  let memberWelcome = false
   let displayName: string | null = null
   if (!isHarness) {
     const [pref] = await getDb()
@@ -60,16 +72,18 @@ export const load: PageServerLoad = async (event) => {
       .from(userPreference)
       .where(eq(userPreference.userId, userId))
       .limit(1)
-    showWelcome = companyOnboarding && pref?.welcomeCompletedAt == null
+    ownerWelcome = companyOnboarding && pref?.welcomeCompletedAt == null
+    memberWelcome = memberFirstRunFor({
+      harness: isHarness,
+      companyOnboarding,
+      welcomeCompleted: pref?.welcomeCompletedAt != null,
+    })
     displayName = pref?.displayName ?? null
-    if (!companyOnboarding && pref?.welcomeCompletedAt == null) {
-      // First arrival of an invited member: no company setup — into Messages.
-      await completeWelcomeOnboarding(userId)
-      throw redirect(303, '/messages')
-    }
     // A name given before it was saved to the account (older installs): heal it.
     if (displayName && !event.locals.user.name?.trim()) await setAccountName(userId, displayName)
   }
+  // Either first run is full-screen: the shell stays hidden until it is done (shellVisible).
+  const showWelcome = ownerWelcome || memberWelcome
 
   // First-run gate: without a working provider there is no product — the page IS the
   // setup wizard. Harness accounts bypass (they exist for automated verification).
@@ -77,7 +91,7 @@ export const load: PageServerLoad = async (event) => {
   // step). Once the tour is done, `/` is always the company dashboard; a missing
   // provider becomes a notice there that links to the connect step.
   const providerMissing = !isHarness && companyOnboarding && !providerReady
-  const needsOnboarding = providerMissing && showWelcome
+  const needsOnboarding = providerMissing && ownerWelcome
 
   // The owner sets up company email in the onboarding (sign-in codes depend on it): a domain, then the
   // sender address. With eigenEnterprise Mail that is still to do until a default sender exists, but there
@@ -101,7 +115,11 @@ export const load: PageServerLoad = async (event) => {
     // Back from the provider's sign-in redirect (OpenRouter callback): don't replay the tour.
     returnedFromProvider: event.url.searchParams.get('provider') === 'connected',
     // The agent's onboarding hand-off only applies while the website is still to do.
-    handoffAvailable: showWelcome && (await onboardingFactsFor(userId))?.website === 'not_started',
+    handoffAvailable: ownerWelcome && (await onboardingFactsFor(userId))?.website === 'not_started',
+    // The member first-run's acts (member-welcome.svelte): the name, the company, who invited them, the team.
+    memberFirstRun: memberWelcome
+      ? await memberFirstRunData(event.locals.user, greetingName(event.locals.user, displayName))
+      : null,
     byokUiEnabled: isByokUiEnabled(),
     displayName,
     needsMail,
@@ -110,7 +128,7 @@ export const load: PageServerLoad = async (event) => {
       ? {
           managedMail,
           canBuy: canBuyDomain,
-          registrant: canBuyDomain && showWelcome ? await registrantDefaults(event.locals.user) : null,
+          registrant: canBuyDomain && ownerWelcome ? await registrantDefaults(event.locals.user) : null,
         }
       : null,
   }
@@ -170,6 +188,28 @@ export const actions: Actions = {
       })
     }
   },
+}
+
+/**
+ * The member first-run's facts: the team from org.chart (the registry read,
+ * as the member — every member may read it), the inviter from their accepted
+ * invite (null for open join or when the inviter left), the company's name.
+ */
+async function memberFirstRunData(
+  account: { id: string; email?: string | null },
+  firstName: string | null,
+): Promise<MemberFirstRun> {
+  const [{ people }, inviterId, companyName] = await Promise.all([
+    _dashboardDeps.run<{ people: OrgChartPerson[] }>(account, 'org.chart', {}),
+    inviterIdFor(account.email ?? ''),
+    foundingCompanyName(),
+  ])
+  return {
+    firstName,
+    companyName,
+    inviterName: inviterNameIn(people, inviterId),
+    team: firstRunTeam(people, account.id),
+  }
 }
 
 /** The dashboard greets by first name: the account's, else split from its name or the onboarding name. */

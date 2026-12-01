@@ -52,6 +52,16 @@ vi.mock('$lib/server/overview/dashboard', () => ({ loadDashboard: loadDashboardM
 // The product signals notice is the traces module's embed (its own spec: modules/traces/embeds/signals-notice).
 const loadEmbedMock = vi.hoisted(() => vi.fn(async (_event: unknown, name: string) => ({ embed: name })))
 vi.mock('$lib/module-host/embed', () => ({ loadEmbed: loadEmbedMock }))
+const { inviterIdMock, companyNameMock, orgChartRunMock } = vi.hoisted(() => ({
+  inviterIdMock: vi.fn(async (): Promise<string | null> => 'owner'),
+  companyNameMock: vi.fn(async () => 'Cerberus Blue'),
+  orgChartRunMock: vi.fn(),
+}))
+vi.mock('$lib/server/onboarding/member-first-run', async (orig) => ({
+  ...(await orig<typeof import('$lib/server/onboarding/member-first-run')>()),
+  inviterIdFor: inviterIdMock,
+}))
+vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: companyNameMock }))
 const hiddenTilesMock = vi.hoisted(() => vi.fn(async () => ['apps']))
 vi.mock('$lib/server/dashboard/hidden-tiles', () => ({ getHiddenTiles: hiddenTilesMock }))
 
@@ -108,6 +118,17 @@ describe('nucleus page server load', () => {
     onboardingFactsMock.mockResolvedValue({ website: 'not_started' })
     roleMock.mockResolvedValue('owner')
     mailConfiguredMock.mockResolvedValue(true)
+    inviterIdMock.mockResolvedValue('owner')
+    companyNameMock.mockResolvedValue('Cerberus Blue')
+    orgChartRunMock.mockResolvedValue({
+      people: [
+        { id: 'owner', name: 'Olga Owner', image: null, kind: 'human', title: 'CEO' },
+        { id: 'cw1', name: 'Mara', image: null, kind: 'coworker', title: null },
+        { id: 'm1', name: 'Bea New', image: null, kind: 'human', title: null },
+        { id: 'a1', name: 'Al', image: null, kind: 'human', title: null },
+      ],
+    })
+    _dashboardDeps.run = orgChartRunMock as never
   })
 
   it('a managed box asks for the domain and the sender too (no keys) until a sender exists; buying where EE_DOMAINS_* is set', async () => {
@@ -131,20 +152,53 @@ describe('nucleus page server load', () => {
     managedMailMock.mockReturnValue(null)
   })
 
-  it('a member who just joined goes straight to Messages — no company onboarding, no provider setup', async () => {
+  it('a member who just joined gets the member first-run on `/` — no company onboarding, no provider setup, no redirect', async () => {
     roleMock.mockResolvedValue('member')
     isCompanyProviderReadyMock.mockResolvedValue(false)
-    await expect(load(withFetch({ locals: { user: { id: 'm1', name: 'Anna' } }, url: new URL('https://os.test/') } as never))).rejects.toMatchObject({
-      status: 303,
-      location: '/messages',
+    const result = await load(withFetch({ locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New', firstName: 'Bea' } }, url: new URL('https://os.test/') } as never))
+    expect(result).toMatchObject({
+      needsOnboarding: false,
+      providerMissing: false,
+      // The shell stays hidden while it runs (shellVisible reads showWelcome).
+      showWelcome: true,
+      dashboard: null,
+      handoffAvailable: false,
+      memberFirstRun: {
+        firstName: 'Bea',
+        companyName: 'Cerberus Blue',
+        inviterName: 'Olga Owner',
+        team: [
+          { id: 'owner', name: 'Olga Owner', image: null, title: 'CEO' },
+          { id: 'a1', name: 'Al', image: null, title: null },
+        ],
+      },
     })
-    expect(completeWelcomeMock).toHaveBeenCalledWith('m1')
-    // Later visits: the dashboard, never the setup wizard.
+    // The welcome is marked done by the member first-run itself (Continue or Skip), never on arrival.
+    expect(completeWelcomeMock).not.toHaveBeenCalled()
+    expect(orgChartRunMock).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }), 'org.chart', {})
+    expect(inviterIdMock).toHaveBeenCalledWith('bea@x.test')
+    expect(onboardingFactsMock).not.toHaveBeenCalled()
+    // Later visits: the dashboard, never the setup wizard or the first-run again.
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
     expect(await load(withFetch({ locals: { user: { id: 'm1', name: 'Anna' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
       needsOnboarding: false,
       showWelcome: false,
+      memberFirstRun: null,
     })
+  })
+
+  it('the member first-run drops the inviter line when the invite has no inviter (open join, or they left)', async () => {
+    roleMock.mockResolvedValue('member')
+    inviterIdMock.mockResolvedValue(null)
+    const result = await load(withFetch({ locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New' } }, url: new URL('https://os.test/') } as never))
+    expect(result).toMatchObject({ memberFirstRun: { inviterName: null } })
+  })
+
+  it('the owner’s first run stays the company onboarding — no member first-run', async () => {
+    isCompanyProviderReadyMock.mockResolvedValue(true)
+    const result = await load(withFetch({ locals: { user: { id: 'u1', name: 'Olga' } }, url: new URL('https://os.test/') } as never))
+    expect(result).toMatchObject({ showWelcome: true, memberFirstRun: null })
+    expect(orgChartRunMock).not.toHaveBeenCalled()
   })
 
   it('an account that signed up without an invite founds the company: it keeps the onboarding', async () => {
@@ -165,8 +219,13 @@ describe('nucleus page server load', () => {
       needsOnboarding: true,
       showWelcome: true,
     })
+    // Once a provider works, an invited admin is welcomed like any member who joined.
     isCompanyProviderReadyMock.mockResolvedValue(true)
-    await expect(load(withFetch({ locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).rejects.toMatchObject({ location: '/messages' })
+    expect(await load(withFetch({ locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
+      needsOnboarding: false,
+      showWelcome: true,
+      memberFirstRun: { inviterName: 'Olga Owner' },
+    })
   })
 
   it('heals an account name that was only saved as the onboarding name', async () => {
