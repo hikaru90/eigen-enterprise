@@ -44,6 +44,7 @@ const MARKS: Record<string, Mark> = {
   drive: 'grey',
   brand: 'yellow',
   members: 'peach',
+  company: 'peach',
   contacts: 'peach',
   assistant: 'yellow',
 }

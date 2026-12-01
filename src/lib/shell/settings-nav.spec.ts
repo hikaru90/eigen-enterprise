@@ -13,11 +13,7 @@ describe('settings sub-navigation', () => {
   it('holds only company-wide sections (rule 3), in one order', () => {
     expect(settingsSections(admin).map((s) => s.name)).toEqual([
       'Account',
-      'Company',
       'Domains',
-      'Members & invites',
-      'Org chart',
-      'Co-workers',
       'AI provider',
       'AI usage',
       'Passkeys & sessions',
@@ -52,25 +48,24 @@ describe('settings sub-navigation', () => {
     expect(settingsSections(member).some((s) => s.id === 'updates')).toBe(false)
   })
   it('a member sees only the sections they can open', () => {
-    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'org', 'llm', 'passkeys', 'api-keys'])
+    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys'])
   })
   it('every section shown is one the capability set opens (no tab leads to a 403)', () => {
     for (const set of [owner, admin, member]) {
       for (const s of settingsSections(set)) expect(canOpen(set, s.href)).toBe(true)
     }
-    expect(SETTINGS_SECTIONS.find((s) => s.id === 'company')?.href).toBe('/settings/company')
   })
   it.each([
     ['/settings', 'account'],
-    ['/settings/company', 'company'],
+    ['/settings/company', null],
     ['/settings/llm/byok/openrouter', 'llm'],
     ['/settings/api-keys', 'api-keys'],
     ['/settings/backups', 'backups'],
     ['/settings/modules', 'modules'],
     ['/settings/updates', 'updates'],
-    ['/settings/org', 'org'],
-    ['/settings/org/u1', 'org'],
-    ['/settings/coworkers', 'coworkers'],
+    ['/settings/org', null],
+    ['/settings/members', null],
+    ['/settings/coworkers', null],
     ['/settings/extensions', null],
   ])('%s -> %s', (path, id) => {
     expect(currentSettingsSection(path)).toBe(id)

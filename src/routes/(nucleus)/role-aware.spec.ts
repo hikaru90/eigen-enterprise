@@ -4,6 +4,7 @@ import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { MEMBER_ROLES, type MemberRole } from '$lib/server/auth/roles'
 import { SubstrateUnavailableError } from '$lib/server/ee/client'
+import { companySections } from '$lib/shell/company-nav'
 import { buildShellNav } from '$lib/shell/nav'
 import { settingsSections } from '$lib/shell/settings-nav'
 
@@ -170,17 +171,18 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
 
   it('the settings tabs hold only sections they can open', () => {
     const tabs = settingsSections(member)
-    expect(tabs.map((t) => t.id)).toEqual(['account', 'org', 'llm', 'passkeys', 'api-keys'])
-    for (const tab of tabs) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
+    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys'])
+    expect(companySections(member).map((t) => t.id)).toEqual(['org'])
+    for (const tab of [...tabs, ...companySections(member)]) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
   })
 
   it('what the owner sees and a member does not is exactly what refuses the member', async () => {
     const owner = capabilitiesFor('owner')
-    const ownerHrefs = [...buildShellNav(manifests, activations, owner).items, ...settingsSections(owner)].map((i) => i.href)
+    const ownerHrefs = [...buildShellNav(manifests, activations, owner).items, ...settingsSections(owner), ...companySections(owner)].map((i) => i.href)
     const memberHrefs = new Set(
-      [...buildShellNav(manifests, activations, member).items, ...settingsSections(member)].map((i) => i.href as string),
+      [...buildShellNav(manifests, activations, member).items, ...settingsSections(member), ...companySections(member)].map((i) => i.href as string),
     )
-    const hidden = ownerHrefs.filter((h) => !memberHrefs.has(h))
+    const hidden = [...new Set(ownerHrefs.filter((h) => !memberHrefs.has(h)))]
     expect(hidden.sort()).toEqual([
       '/m/website',
       '/settings/ai-usage',

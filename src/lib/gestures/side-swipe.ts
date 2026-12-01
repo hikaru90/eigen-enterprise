@@ -141,3 +141,13 @@ export function peekOffset(dx: number, panels: SidePanels, maxPx = PEEK_MAX_PX):
   const rounded = Math.round(signed * 10) / 10
   return rounded === 0 ? 0 : rounded
 }
+
+/**
+ * Where the phone drawer sits (translateX px, 0 = fully open, -width = fully
+ * out) while a finger drags it (Contribute 1bb6c0e5): it follows the finger 1:1,
+ * clamped to its own width, so nothing jumps when the swipe lands.
+ */
+export function drawerFollow(dx: number, width: number, open: boolean): number {
+  const x = open ? dx : dx - width
+  return Math.min(0, Math.max(-width, x))
+}

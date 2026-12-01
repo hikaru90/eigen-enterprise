@@ -799,7 +799,7 @@
     {:else}
       <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {#each activeModules as module (module.id)}
-          <ModuleCard {module} href={pageOf(module.id)} />
+          <ModuleCard {module} href={pageOf(module.id)} canSwitch={canManagePlugins} />
         {/each}
       </div>
     {/if}

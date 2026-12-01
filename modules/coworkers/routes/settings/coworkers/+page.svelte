@@ -16,7 +16,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle(m.coworkers_page_title(), 'Settings')}</title>
+  <title>{docTitle(m.coworkers_page_title(), 'Company')}</title>
 </svelte:head>
 
 <div class="space-y-10">

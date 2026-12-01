@@ -86,6 +86,7 @@ describe('(nucleus) layout load', () => {
       ['website', true],
       ['owlery', true],
       ['repo', false],
+      ['company', true],
       ['settings', true],
     ])
   })
@@ -142,7 +143,7 @@ describe('(nucleus) layout load', () => {
     const member = (await load(event({ id: 'member-1' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(roleMock).toHaveBeenCalledWith('member-1')
     expect(Object.values(member.shell.capabilities).some(Boolean)).toBe(false)
-    expect(member.shell.nav.items.map((m) => m.id)).toEqual(['coworkers', 'owlery', 'repo', 'settings'])
+    expect(member.shell.nav.items.map((m) => m.id)).toEqual(['coworkers', 'owlery', 'repo', 'company', 'settings'])
     const owner = (await load(event({ id: 'owner' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(owner.shell.capabilities['company.manage']).toBe(true)
     expect(owner.shell.nav.items.map((m) => m.id)).toContain('website')

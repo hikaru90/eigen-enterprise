@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import ModuleCard from './module-card.svelte'
 
 const module = {
@@ -48,5 +48,35 @@ describe('module-card.svelte', () => {
     await expect.element(page.getByTestId('module-card')).toBeInTheDocument()
     await expect.element(page.getByRole('link')).not.toBeInTheDocument()
     await expect.element(page.getByText('Website')).toBeInTheDocument()
+  })
+
+  it('shows on/off as a real switch, not a pill (Contribute aa81ca5c): read-only for who cannot switch plugins', async () => {
+    render(ModuleCard, { module, href: '/m/website' })
+    const sw = page.getByRole('switch', { name: 'Website on' })
+    await expect.element(sw).toHaveAttribute('aria-checked', 'true')
+    await expect.element(sw).toBeDisabled()
+    await expect.element(page.getByTestId('module-card-switch-form')).not.toBeInTheDocument()
+  })
+
+  it('switching off asks first, then sends the Settings → Plugins switch-off; cancel keeps it on', async () => {
+    render(ModuleCard, { module, href: '/m/website', canSwitch: true })
+    const sw = page.getByRole('switch', { name: 'Website on' })
+    await expect.element(sw).toBeEnabled()
+    await sw.click()
+    const confirm = page.getByTestId('module-card-confirm')
+    await expect.element(confirm).toHaveTextContent('Switch off Website?')
+    await expect.element(page.getByTestId('module-card-switch-form')).toHaveAttribute('action', '/settings/modules?/deactivate')
+    await expect.element(confirm.getByRole('button', { name: 'Switch off' })).toHaveAttribute('type', 'submit')
+    await expect.element(sw).toHaveAttribute('aria-checked', 'true')
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(confirm).not.toBeInTheDocument()
+  })
+
+  it('the switch works from the keyboard', async () => {
+    render(ModuleCard, { module, href: '/m/website', canSwitch: true })
+    const sw = page.getByRole('switch', { name: 'Website on' })
+    ;(sw.element() as HTMLElement).focus()
+    await userEvent.keyboard(' ')
+    await expect.element(page.getByTestId('module-card-confirm')).toBeInTheDocument()
   })
 })

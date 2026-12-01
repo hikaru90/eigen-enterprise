@@ -1,6 +1,7 @@
 import type { Component } from 'svelte'
 import Box from '@lucide/svelte/icons/box'
 import Brain from '@lucide/svelte/icons/brain'
+import Building2 from '@lucide/svelte/icons/building-2'
 import CalendarDays from '@lucide/svelte/icons/calendar-days'
 import Contact from '@lucide/svelte/icons/contact'
 import Globe from '@lucide/svelte/icons/globe'
@@ -18,6 +19,7 @@ import WandSparkles from '@lucide/svelte/icons/wand-sparkles'
 const ICONS: Record<string, Component> = {
   messages: MessagesSquare,
   coworkers: UsersRound,
+  company: Building2,
   settings: Settings,
   website: Globe,
   email: Mail,
