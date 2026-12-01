@@ -24,7 +24,6 @@
   import { shouldRejectDestructiveRecentSync } from '$lib/capture/reject-destructive-recent-sync'
   import { upsertRecentThoughtList } from '$lib/capture/upsert-recent-thought-list'
   import { logErrorToServer } from '$lib/client-log'
-  import CaptureOnboardingOverlay from '$lib/components/capture-onboarding-overlay.svelte'
   import CaptureRecentThoughts from '$lib/components/capture-recent-thoughts.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import GroundingQuestionCard from '$lib/components/grounding-question-card.svelte'
@@ -56,7 +55,6 @@
    */
   let { data }: { data: PageData } = $props()
 
-  const showOnboarding = $derived(!data.onboardingCompleted)
 
   type CheckInQuestionPayload =
     | { kind: 'grounding'; facetKey: string; question: string }
@@ -382,7 +380,7 @@
 <svelte:head><title>{docTitle(m.memory_tab_knows(), 'Memory')}</title></svelte:head>
 
 <div
-  class="flex min-h-[70dvh] w-full max-w-4xl flex-1 flex-col overflow-hidden overscroll-none pt-6 sm:px-3"
+  class="flex min-h-[70dvh] w-full max-w-4xl flex-1 flex-col overflow-hidden pt-6 sm:px-3"
   data-testid="brain-knows"
 >
   <div class="relative z-10 shrink-0 space-y-4 bg-background px-5">
@@ -455,10 +453,6 @@
     </div>
   </div>
 </div>
-
-{#if showOnboarding}
-  <CaptureOnboardingOverlay open={true} />
-{/if}
 
 <AlertDialog.Root
   bind:open={deleteDialogOpen}
