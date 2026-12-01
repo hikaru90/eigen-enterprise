@@ -189,6 +189,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/onboarding/sender POST': tool('email.sender_set_default'),
   '/mail/confirm/[token] ?/default': transport(PUBLIC),
   '/mail/subscribe/[listId] ?/default': transport(PUBLIC),
+  '/(nucleus)/book/[slug] ?/book': transport(PUBLIC),
   '/mail/unsubscribe/[token] ?/default': transport(PUBLIC),
 
   // ─── Contacts (Email › People) ────────────────────────────────────────────

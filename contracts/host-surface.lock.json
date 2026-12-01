@@ -2493,6 +2493,8 @@
     ],
     "$lib/server/db/calendar.schema": [
       "calendarAttendees",
+      "calendarBookingPages",
+      "calendarBookings",
       "calendarEvents",
       "calendarPreferences",
       "calendarProposals",
@@ -3014,6 +3016,13 @@
       "MailSetupError",
       "SenderNotVerifiedError",
       "companyMail"
+    ],
+    "$lib/server/mail/api-send": [
+      "TemplateInvalid",
+      "TemplateNotFound",
+      "createMemoryRateLimiter",
+      "handleMailSend",
+      "mailSendBody"
     ],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members": [
