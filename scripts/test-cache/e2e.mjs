@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // Test cache for browser e2e (scripts/test-cache/README.md), used by the release gate:
-//   node scripts/test-cache/e2e.mjs
-// Runs only the e2e files whose recorded code changed since the e2e suite last passed on a
-// clean tree, records what each file ran this time (EE_E2E_DEPS=1), and on green stores the
-// new map. Harness, toolchain, schema and message changes, code that runs at server start, a
-// missing map and EE_GATE_FULL=1 run every file.
+//   node scripts/test-cache/e2e.mjs            run what the changes reach, record it
+//   node scripts/test-cache/e2e.mjs --dry-run  only print what it would run and why
+// Every e2e file remembers the commit it last passed on (a clean tree). A file runs when the
+// changes since ITS commit reach code its recorded run touched, so after a failed run only the
+// failed files, and what the fix touched, run again. Each run records (EE_E2E_DEPS=1) what each
+// file touched; files that passed are recorded even when others failed. Harness, toolchain and
+// non-additive schema changes, code that runs at server start, a file never recorded and
+// EE_GATE_FULL=1 run the file(s) they concern.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { emptyE2eMap, mergeE2eMap, selectE2e } from './core.mjs'
-import { changedSince, versionBumpsSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
+import { mergeE2eRun, passedE2eFiles, selectE2e, toE2eState } from './core.mjs'
+import { changedSince, e2eTestDeps, forcedFull, head, isCommit, noteSelection, playwrightReport, readJsonl, readState, resolveSince, root, treeClean, writeState } from './lib.mjs'
 
 const log = (m) => console.log(`test-cache › e2e: ${m}`)
 const e2eDir = path.join(root, 'src', 'routes', 'e2e')
@@ -21,73 +24,97 @@ const allE2e = fs
   .sort()
 
 const startHead = head()
-const state = readState('e2e')
-const usable = state?.base && isCommit(state.base) ? state : null
-const full = forcedFull() || !usable
-const changed = usable ? changedSince(usable.base) : []
+const state = toE2eState(readState('e2e'))
+
+/** @type {Record<string, { changed: string[], global: string | null }>} */
+const changesByBase = {}
+for (const at of new Set(Object.values(state.files).map((r) => r.at))) {
+  if (!isCommit(at)) continue
+  const r = resolveSince(at, changedSince(at))
+  changesByBase[at] = { changed: r.changed, global: r.global }
+  for (const n of r.notes) log(`since ${at.slice(0, 12)}: ${n}`)
+}
 const sel = forcedFull()
   ? { all: true, reason: 'full run asked for (EE_GATE_FULL=1)', files: allE2e, why: {} }
-  : selectE2e({ changed, allE2e, map: usable?.map ?? null, versionBumps: usable ? versionBumpsSince(usable.base, changed) : new Set() })
+  : selectE2e({ allE2e, state, changesByBase, testDeps: e2eTestDeps(allE2e) })
+const bases = [...new Set(Object.values(state.files).map((r) => r.at))].map((b) => b.slice(0, 12)).join(', ') || 'none'
 
-if (!sel.all && sel.files.length === 0) {
-  log(`nothing to run: no e2e file ran any of the ${changed.length} changed file(s) since ${usable.base.slice(0, 12)}`)
-  noteSelection({ suite: 'e2e', base: usable.base, selected: 0, total: allE2e.length, reason: `${changed.length} changed file(s)` })
-  stamp(null)
+const dry = process.argv.includes('--dry-run')
+if (sel.files.length === 0) {
+  log(`nothing to run: no e2e file ran any code changed since it last passed (on ${bases})`)
+  if (!dry) noteSelection({ suite: 'e2e', base: null, selected: 0, total: allE2e.length, reason: `bases ${bases}` })
   process.exit(0)
 }
-if (sel.all) log(`all ${allE2e.length} files: ${sel.reason}`)
+if (sel.all && sel.reason) log(`all ${allE2e.length} files: ${sel.reason}`)
 else {
-  log(`${sel.files.length} of ${allE2e.length} files (${changed.length} changed file(s) since ${usable.base.slice(0, 12)}):`)
+  log(`${sel.files.length} of ${allE2e.length} files (each against the commit it last passed on: ${bases}):`)
   for (const f of sel.files) console.log(`  ${path.basename(f)} — ${sel.why[f]}`)
 }
-noteSelection({
+const counts = Object.entries(
+  Object.values(sel.why).reduce((acc, w) => ({ ...acc, [w]: (acc[w] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({})),
+).sort((a, b) => b[1] - a[1])
+if (!dry) noteSelection({
   suite: 'e2e',
-  base: usable?.base ?? null,
+  base: null,
   selected: sel.all ? 'all' : sel.files.length,
   total: allE2e.length,
-  reason: sel.all ? sel.reason : `${changed.length} changed file(s)`,
+  reason: sel.reason || counts.slice(0, 3).map(([w, n]) => `${n}× ${w}`).join('; '),
 })
 
+if (process.argv.includes('--dry-run')) process.exit(0)
+
+// One harness stack per worker: never start more stacks than there are files to run.
+const workers = process.env.E2E_WORKERS ?? String(Math.min(2, sel.files.length))
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ee-e2e-deps-'))
+const startedAt = Date.now()
 const run = spawnSync(path.join(root, 'scripts', 'e2e.sh'), ['--pass-with-no-tests', ...(sel.all ? [] : sel.files)], {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, EE_E2E_DEPS: '1', EE_E2E_DEPS_OUT: out },
+  env: { ...process.env, E2E_WORKERS: workers, EE_E2E_DEPS: '1', EE_E2E_DEPS_OUT: out },
 })
-if (run.status === 0) stamp(collect())
+record()
 fs.rmSync(out, { recursive: true, force: true })
 process.exit(run.status ?? 1)
 
-function collect() {
-  /** @type {Record<string, Set<string>>} */
-  const tests = {}
-  // A file that ran but recorded nothing (all its tests skipped here) touched nothing.
-  for (const f of sel.files) tests[f] = new Set()
-  for (const { file, files } of readJsonl(out, 'raw')) {
-    const set = (tests[file] ??= new Set())
-    for (const f of files) set.add(f)
+/** Files that passed vouch for HEAD only when HEAD did not move and nothing was uncommitted. */
+function record() {
+  if (head() !== startHead) return log('HEAD moved during the run; not recording it')
+  if (!treeClean()) return log('uncommitted changes; this run is not recorded')
+  if (!fs.existsSync(playwrightReport) || fs.statSync(playwrightReport).mtimeMs < startedAt) {
+    return log(`no Playwright report from this run (${playwrightReport}); not recording it`)
   }
+  const selected = new Set(sel.files)
+  const passed = passedE2eFiles(JSON.parse(fs.readFileSync(playwrightReport, 'utf8'))).filter((f) => selected.has(f))
+  if (run.status === 0 && passed.length !== sel.files.length) {
+    // A green run in which a selected file has no passing tests here (all of them filtered out
+    // by grepInvert, e.g. the @release smoke): it touched nothing, so record it as passed empty.
+    for (const f of sel.files) if (!passed.includes(f)) passed.push(f)
+  }
+  if (passed.length === 0) return log('no file passed; nothing to record')
   const read = (name) => {
     const p = path.join(out, name)
-    if (!fs.existsSync(p)) throw new Error(`test-cache › e2e: the run left no ${name}; not recording it`)
-    return JSON.parse(fs.readFileSync(p, 'utf8'))
+    return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null
   }
   const startup = read('startup.json')
   const graph = read('graph.json')
-  return {
-    tests: Object.fromEntries(Object.entries(tests).map(([k, v]) => [k, [...v].sort()])),
-    startup: startup.inner,
-    importers: graph.importers,
-    inner: [...new Set([...graph.inner, ...startup.inner])].sort(),
-    seen: graph.seen,
+  if (!startup || !graph) return log('the run left no startup/graph record; not recording it')
+  /** @type {Record<string, Set<string>>} */
+  const deps = Object.fromEntries(passed.map((f) => [f, new Set()]))
+  for (const { file, files } of readJsonl(out, 'raw')) {
+    if (!deps[file]) continue
+    for (const f of files) deps[file].add(f)
   }
-}
-
-/** A green run vouches for HEAD only when HEAD did not move and nothing was uncommitted. */
-function stamp(ranRecord) {
-  if (head() !== startHead) return log('HEAD moved during the run; not recording it')
-  if (!treeClean()) return log('uncommitted changes; this run is not recorded')
-  const base = full ? emptyE2eMap() : usable.map
-  const map = ranRecord ? mergeE2eMap(base, ranRecord) : base
-  writeState('e2e', { base: startHead, map, at: new Date().toISOString() })
+  writeState(
+    'e2e',
+    mergeE2eRun(state, {
+      at: startHead,
+      passed: Object.fromEntries(Object.entries(deps).map(([k, v]) => [k, [...v]])),
+      startup: startup.inner,
+      importers: graph.importers,
+      inner: [...new Set([...graph.inner, ...startup.inner])],
+      seen: graph.seen,
+    }),
+  )
+  const failed = sel.files.length - passed.length
+  log(`recorded ${passed.length} file(s) as green on ${startHead.slice(0, 12)}${failed ? `; ${failed} did not pass and keep their last green commit` : ''}`)
 }

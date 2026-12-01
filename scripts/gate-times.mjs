@@ -166,8 +166,10 @@ function slowestPlaywright() {
   for (const suite of report.suites ?? []) walk(suite)
   const files = [...perFile.entries()].map(([name, seconds]) => ({ name, seconds }))
   const wall = (report.stats?.duration ?? 0) / 1000
+  const workers = report.config?.metadata?.actualWorkers ?? report.config?.workers
+  const spread = workers === 1 ? '1 worker: these add up' : `${workers} workers: files overlap`
   printSlowest(
-    `e2e (Playwright, 1 worker: these add up) — ${files.length} files, ${fmt(wall)} (${reportAge(file)})`,
+    `e2e (Playwright, ${spread}) — ${files.length} files, ${fmt(wall)} (${reportAge(file)})`,
     files,
     wall,
   )

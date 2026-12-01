@@ -2,15 +2,16 @@
 // Test cache for Vitest (scripts/test-cache/README.md). Runs only the spec files a change can
 // affect since this suite last passed on a clean tree:
 //   node scripts/test-cache/vitest.mjs <unit|components> [-- <vitest run args …>]
-// Affected = Vitest's own import graph (`vitest list --changed <base>`) plus, for unit, the specs
-// that read, list or run the changed files (recorded by vitest-record.ts). Toolchain, schema and
-// message changes, a missing record and EE_GATE_FULL=1 run the whole suite.
+// Affected = Vitest's own import graph (`vitest list --changed <base>`) over the resolved change
+// list (derive.mjs: reworded messages → the files naming them, additive migrations dropped) plus,
+// for unit, the specs that read, list or run the changed files (recorded by vitest-record.ts).
+// Toolchain and other schema changes, a missing record and EE_GATE_FULL=1 run the whole suite.
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { globalTrigger, mergeUnitDeps, selectUnitExtras } from './core.mjs'
-import { changedSince, versionBumpsSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
+import { changedSince, resolveSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
 
 const suite = process.argv[2]
 const configs = { unit: 'vitest.config.ts', components: 'vitest.browser.config.ts' }
@@ -35,13 +36,17 @@ function choose() {
   if (forcedFull()) return { files: null, reason: 'full run asked for (EE_GATE_FULL=1)', base: null }
   if (!state?.base || !isCommit(state.base)) return { files: null, reason: 'no green run recorded yet', base: null }
   const changed = changedSince(state.base)
-  const bumps = versionBumpsSince(state.base, changed)
-  for (const c of changed) {
-    const g = globalTrigger(suite, c, bumps)
+  // Release bumps, reworded messages and additive migrations narrowed to the code they reach (derive.mjs).
+  const resolved = resolveSince(state.base, changed)
+  if (resolved.global) return { files: null, reason: resolved.global, base: state.base }
+  for (const n of resolved.notes) log(n)
+  for (const c of resolved.changed) {
+    const g = globalTrigger(suite, c)
     if (g) return { files: null, reason: g, base: state.base }
   }
-  // The import graph sees the change list without a release bump (see vcs-provider.mjs).
-  const forGraph = changed.filter((c) => !bumps.has(c))
+  // The import graph sees the resolved list (see vcs-provider.mjs); specs that read files from
+  // disk are matched against the raw one.
+  const forGraph = resolved.changed
   const fromGraph = forGraph.length === 0 ? [] : listAffected(forGraph)
   const extras = suite === 'unit' ? [...selectUnitExtras({ changed, deps: state.deps ?? {} })] : []
   const files = [...new Set([...fromGraph, ...extras])].filter((f) => fs.existsSync(path.join(root, f))).sort()

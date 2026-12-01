@@ -1,24 +1,64 @@
 # Test cache: only what a change can affect
 
 Owner, 2026-11-26: "only things that are changed get retested… we need a cache."
+Owner, 2026-12-01: "we need to test yes, but we need to speed up and also, test smarter not more."
 
-The push and release gates no longer run every test every time. Each suite remembers the
-commit it last passed on (a clean tree, nothing uncommitted) and runs only the tests that
-the changes since then can reach. The record lives beside the gate stamps, in
-`<git common dir>/ee-gate/test-cache/`, shared by every worktree.
+The push and release gates do not run every test every time. Each suite remembers what it last
+passed on (a clean tree, nothing uncommitted) and runs only the tests that the changes since
+then can reach. The record lives beside the gate stamps, in `<git common dir>/ee-gate/test-cache/`,
+shared by every worktree.
 
 | Suite | Runs | How it knows what a test depends on |
 |---|---|---|
 | unit (`ci › test:unit`) | `vitest.mjs unit` | Vitest's import graph (`vitest list --changed <base>`), plus the files each spec **reads, lists or runs** (recorded by `vitest-record.ts` on every gate run: `fs` reads, directory listings, `child_process` calls) |
 | components (`ci › test:components`) | `vitest.mjs components` | Vitest's import graph |
-| browser e2e (release gate) | `e2e.mjs` | Recorded per e2e file on every gate run: the server code that **executed** (V8 coverage of the dev server, `vite-e2e-deps.mjs`) and the modules the browser **requested**, plus the dev server's import graph |
+| browser e2e (release gate) | `e2e.mjs` | Recorded per e2e file on every gate run: the server code that **executed** (V8 coverage of the dev server, `vite-e2e-deps.mjs`) and the modules the browser **requested**, plus the dev server's import graph, plus what the test process itself imports (helpers, `$lib` fixtures) |
+
+## e2e: every file against the commit it last passed on
+
+Each e2e file keeps its own last green commit. A run records every file that passed, even
+when others failed. So a release gate that fails one file after ten minutes re-runs that file
+(and whatever the fix touches), not the suite. `node scripts/test-cache/e2e.mjs --dry-run`
+prints what it would run and why, without running anything. It never starts more harness
+stacks (Playwright workers, `E2E_WORKERS`) than there are files to run.
+
+## Changes narrowed to the code they reach (`derive.mjs`)
+
+These used to re-run everything; now they count as the code they actually reach:
+
+- **Messages** (`messages/<locale>.json`): Paraglide compiles all messages into one module every
+  page loads, so the file says nothing. The keys whose text changed do: selection sees the files
+  that name those keys (`m.key(…)`) as changed. A file it cannot read, a changed `$schema` or a
+  key that is not an identifier stays global.
+- **New additive migrations** (`drizzle/NNNN_*.sql` new since the base): new tables with their
+  indexes and constraints, nullable or defaulted columns, enum values, new types and comments
+  change nothing existing code or rows see. The code that uses them changed too and is selected
+  on its own. `drizzle/meta/_journal.json` counts as nothing when it only appends such files.
+  Anything else (data changes, functions, triggers, policies, unique indexes or constraints on
+  existing tables, an edited migration, DO blocks) stays global.
+- **A release bump**: `package.json` / `package-lock.json` that differ only in the root version
+  (the `[release] vX.Y.Z` commit). Vitest's own `--changed` would still run every spec for a
+  `package.json` change (its default `forceRerunTriggers`), so `vitest.mjs` hands Vitest the
+  resolved list through `vcs-provider.mjs`.
+- **e2e helpers** (`src/routes/e2e/*.ts` other than the harness): a file runs when its test
+  process imports a changed one (`e2eTestDeps` in `lib.mjs`).
+- **Startup code that also runs inside tests**: selected by the tests whose record shows it.
+
+Specs that read these files from disk (the migration lint, the message parity checks) are
+matched against the raw change list and still run.
 
 ## When everything runs anyway
 
-- `EE_GATE_FULL=1 npm run push -- …` (or no record yet, or the recorded commit is gone).
-- Toolchain and shared inputs change: `package.json`, the lockfile, `vite`/`vitest`/`playwright`/`svelte`/`tsconfig` configs, `drizzle/`, `messages/` (Paraglide compiles all messages into one module every page loads), `vendor/`, this folder.
-  - **Except a release bump:** when `package.json` / `package-lock.json` differ from the base only in the root version (the `[release] vX.Y.Z` commit), selection ignores them (`isVersionBump` in `core.mjs`). No test depends on the version's value. Vitest's own `--changed` would still run every spec for a `package.json` change (its default `forceRerunTriggers`), so `vitest.mjs` hands Vitest the filtered change list through `vcs-provider.mjs`. Specs that read `package.json` from disk still re-run.
-- e2e only: the harness (`src/routes/e2e/` files other than `*.e2e.ts`, `scripts/mock-*`, `e2e.sh`, the migrate/ensure scripts), `static/`, `src/app.html`, and any file whose code ran while the dev server started (a change there can break every test).
+- `EE_GATE_FULL=1 npm run push -- …`, no record yet, or a recorded commit that is gone.
+- All suites: `package.json` / the lockfile (beyond a release bump), `vite.config`,
+  `svelte.config`, `tsconfig`, `.npmrc`, `vendor/`, `project.inlang/settings.json`, non-additive
+  `drizzle/` changes, unreadable messages, `scripts/check-migrations.mjs` (its tokenizer decides
+  what is additive) and this folder.
+- Vitest suites only: `vitest*.config`, `vitest.global-*`, the browser iframe patch.
+- e2e only: `playwright.config`, the harness (`global-setup.ts`, `e2e-test.ts`, data fixtures
+  under `src/routes/e2e/`), `scripts/mock-*`, `e2e.sh`/`tag-gate.sh`/`release.sh`, the
+  migrate/ensure scripts, `static/`, `src/app.html`, the service worker, and code that ran
+  **only** while the dev server started (no test's record can say who relies on it).
 
 ## How the e2e record decides
 

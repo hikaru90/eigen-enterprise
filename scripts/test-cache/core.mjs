@@ -5,8 +5,7 @@ import path from 'node:path'
 /** Changes that can affect any test: the toolchain, the schema, the messages, the cache itself. */
 const EVERYWHERE = [
   /^package(-lock)?\.json$/,
-  /^(vite|vitest|vitest\.browser|playwright)\.config\.[cm]?[jt]s$/,
-  /^vitest\.global-(setup|teardown)\.ts$/,
+  /^vite\.config\.[cm]?[jt]s$/,
   /^svelte\.config\.[cm]?js$/,
   /^tsconfig(\..+)?\.json$/,
   /^\.npmrc$/,
@@ -15,12 +14,24 @@ const EVERYWHERE = [
   /^project\.inlang\/settings\.json$/,
   /^vendor\//,
   /^scripts\/test-cache\//,
+  // derive.mjs reads migrations with its tokenizer: a change there changes what counts as additive.
+  /^scripts\/check-migrations\.mjs$/,
+]
+
+/** Vitest suites only: their runner's config and setup (Playwright never loads them). */
+const VITEST_EVERYWHERE = [
+  /^vitest(\.browser)?\.config\.[cm]?[jt]s$/,
+  /^vitest\.global-(setup|teardown)\.ts$/,
   /^scripts\/patch-vitest-browser-iframeid\.mjs$/,
 ]
 
 /** Browser e2e only: the harness, mock services and files the server sends as they are. */
 const E2E_EVERYWHERE = [
-  /^src\/routes\/e2e\/(?!.*\.e2e\.ts$)/, // helpers, fixtures, the fixture-wrapped `test`
+  /^playwright\.config\.[cm]?[jt]s$/,
+  // The harness every file runs (global setup, the fixture-wrapped `test`) and data fixtures the
+  // tests read from disk. Helper modules are not here: a file runs when it imports one (testDeps).
+  /^src\/routes\/e2e\/(global-setup|e2e-test)\.ts$/,
+  /^src\/routes\/e2e\/(?!.*\.([cm]?[jt]s)$)/,
   /^scripts\/mock-/,
   /^scripts\/(e2e|tag-gate|release)\.sh$/,
   /^scripts\/(migrate|ensure-[^/]+|apply-rls|db-urls|load-env|env-file|e2e-databases)\.mjs$/,
@@ -72,6 +83,7 @@ export function globalTrigger(suite, file, versionBumps) {
   if (VERSIONED.has(file) && versionBumps?.has(file)) return null
   if (EVERYWHERE.some((re) => re.test(file))) return `${file} can affect every test`
   if (suite === 'e2e' && E2E_EVERYWHERE.some((re) => re.test(file))) return `${file} is part of the e2e harness`
+  if (suite !== 'e2e' && VITEST_EVERYWHERE.some((re) => re.test(file))) return `${file} configures Vitest`
   return null
 }
 
@@ -130,47 +142,126 @@ export function expandChanged(changed, importers, inner) {
   return out
 }
 
-/** @returns {{ tests: Record<string, string[]>, startup: string[], importers: Record<string, string[]>, inner: string[] }} */
-export function emptyE2eMap() {
-  return { tests: {}, startup: [], importers: {}, inner: [] }
+/**
+ * The e2e record: every e2e file with the commit it last passed on (`at`) and the repo files
+ * its run there touched (`deps`); plus, for the whole suite, the code that ran while the dev
+ * server started, the dev server's import graph and the files whose own code ran.
+ * @typedef {{ version: 2, files: Record<string, { at: string, deps: string[] }>, startup: string[], importers: Record<string, string[]>, inner: string[] }} E2eState
+ */
+
+/** @returns {E2eState} */
+export function emptyE2eState() {
+  return { version: 2, files: {}, startup: [], importers: {}, inner: [] }
 }
 
 /**
- * Which e2e files to run for `changed`, given the map recorded at the last green run.
- * @param {{ changed: string[], allE2e: string[], map: ReturnType<typeof emptyE2eMap> | null, versionBumps?: Set<string> }} input
+ * Reads a stored record; the single-base one from before per-file bases gives every recorded
+ * file that base.
+ * @param {any} stored
+ * @returns {E2eState}
+ */
+export function toE2eState(stored) {
+  if (!stored) return emptyE2eState()
+  if (stored.version === 2) return { ...emptyE2eState(), ...stored }
+  if (!stored.base || !stored.map) return emptyE2eState()
+  const m = stored.map
+  return {
+    version: 2,
+    files: Object.fromEntries(Object.entries(m.tests ?? {}).map(([f, deps]) => [f, { at: stored.base, deps }])),
+    startup: m.startup ?? [],
+    importers: m.importers ?? {},
+    inner: m.inner ?? [],
+  }
+}
+
+/**
+ * Which e2e files to run. Each file is compared with the commit it last passed on, so a failed
+ * run only re-runs what failed plus what changed since the others passed.
+ * `changesByBase[at]`: the changes since `at` as lib.mjs resolveChanges gives them (`global`
+ * when one of them can affect every test); a base missing there (the commit is gone) runs.
+ * `testDeps[file]`: the repo files the test process itself imports for that e2e file (helpers,
+ * $lib fixtures; lib.mjs e2eTestDeps), which the dev server's record cannot see.
+ * @param {{ allE2e: string[], state: E2eState, changesByBase: Record<string, { changed: string[], global: string | null }>, testDeps?: Record<string, string[]> }} input
  * @returns {{ all: boolean, reason: string, files: string[], why: Record<string, string> }}
  */
-export function selectE2e({ changed, allE2e, map, versionBumps }) {
-  const all = (reason) => ({ all: true, reason, files: [...allE2e], why: {} })
-  if (!map) return all('no recorded run to compare with')
-  for (const c of changed) {
-    const g = globalTrigger('e2e', c, versionBumps)
-    if (g) return all(g)
+export function selectE2e({ allE2e, state, changesByBase, testDeps = {} }) {
+  // Code that ran while the server started and in no test: no record can say which tests rely
+  // on it, so a change there runs every file. Startup code that also runs inside tests is
+  // selected by the tests that run it, like any other code.
+  const inTests = new Set(Object.values(state.files).flatMap((r) => r.deps))
+  const startup = new Set(state.startup.filter((f) => !inTests.has(f)))
+  /** @type {Map<string, { global: string | null, changed: Set<string>, touched: Set<string> }>} */
+  const perBase = new Map()
+  const resolve = (at) => {
+    if (perBase.has(at)) return perBase.get(at)
+    const c = changesByBase[at]
+    let entry = null
+    if (c) {
+      let global = c.global
+      for (const f of c.changed) global ??= globalTrigger('e2e', f)
+      const touched = global ? new Set() : expandChanged(c.changed, state.importers, state.inner)
+      if (!global) for (const t of touched) if (startup.has(t)) {
+        global = `${t} runs only when the server starts`
+        break
+      }
+      entry = { global, changed: new Set(c.changed), touched }
+    }
+    perBase.set(at, entry)
+    return entry
   }
-  const touched = expandChanged(changed.filter((c) => !versionBumps?.has(c)), map.importers, map.inner)
-  const startup = new Set(map.startup)
-  for (const t of touched) if (startup.has(t)) return all(`${t} runs when the server starts`)
   /** @type {Record<string, string>} */
   const why = {}
-  const changedSet = new Set(changed)
   for (const file of allE2e) {
-    const rec = map.tests[file]
-    if (changedSet.has(file)) why[file] = 'the test file changed'
-    else if (!rec) why[file] = 'no recorded run of this file'
+    const rec = state.files[file]
+    if (!rec) {
+      why[file] = 'no recorded run of this file'
+      continue
+    }
+    const base = resolve(rec.at)
+    if (!base) why[file] = `its last green commit ${rec.at.slice(0, 12)} is gone`
+    else if (base.global) why[file] = base.global
+    else if (base.changed.has(file)) why[file] = 'the test file changed'
+    else if ((testDeps[file] ?? []).some((f) => base.changed.has(f))) why[file] = `it imports ${(testDeps[file] ?? []).find((f) => base.changed.has(f))}`
     else {
-      const hit = rec.find((f) => touched.has(f))
+      const hit = rec.deps.find((f) => base.touched.has(f))
       if (hit) why[file] = `it ran ${hit}`
     }
   }
-  return { all: false, reason: '', files: allE2e.filter((f) => why[f]), why }
+  const files = allE2e.filter((f) => why[f])
+  const all = files.length === allE2e.length && allE2e.length > 0
+  const reasons = [...new Set(Object.values(why))]
+  return { all, reason: all && reasons.length === 1 ? reasons[0] : '', files, why }
 }
 
 /**
- * The map after a green run: files that ran get this run's record, the rest keep theirs.
- * @param {ReturnType<typeof emptyE2eMap>} old
- * @param {{ tests: Record<string, string[]>, startup: string[], importers: Record<string, string[]>, inner: string[], seen: string[] }} run
+ * The e2e files of a Playwright JSON report in which every test passed or was skipped. A
+ * run-level error (global setup, a crashed worker) vouches for none.
+ * @param {{ errors?: unknown[], suites?: any[] }} report
+ * @returns {string[]}
  */
-export function mergeE2eMap(old, run) {
+export function passedE2eFiles(report) {
+  if ((report.errors ?? []).length > 0) return []
+  /** @param {any} suite @returns {string[]} */
+  const statuses = (suite) => [
+    ...(suite.specs ?? []).flatMap((s) => (s.tests ?? []).map((t) => t.status)),
+    ...(suite.suites ?? []).flatMap(statuses),
+  ]
+  return (report.suites ?? [])
+    .filter((s) => {
+      const st = statuses(s)
+      return st.length > 0 && st.every((x) => x === 'expected' || x === 'skipped')
+    })
+    .map((s) => s.file)
+    .sort()
+}
+
+/**
+ * The record after a run: files that passed get `at` and this run's deps, the rest keep theirs.
+ * @param {E2eState} old
+ * @param {{ at: string, passed: Record<string, string[]>, startup: string[], importers: Record<string, string[]>, inner: string[], seen: string[] }} run
+ * @returns {E2eState}
+ */
+export function mergeE2eRun(old, run) {
   const importers = { ...old.importers }
   for (const [file, imps] of Object.entries(run.importers)) {
     importers[file] = [...new Set([...(importers[file] ?? []), ...imps])].sort()
@@ -178,12 +269,9 @@ export function mergeE2eMap(old, run) {
   const seen = new Set(run.seen)
   const inner = new Set(old.inner.filter((f) => !seen.has(f)))
   for (const f of run.inner) inner.add(f)
-  return {
-    tests: { ...old.tests, ...run.tests },
-    startup: [...run.startup],
-    importers,
-    inner: [...inner].sort(),
-  }
+  const files = { ...old.files }
+  for (const [f, deps] of Object.entries(run.passed)) files[f] = { at: run.at, deps: [...deps].sort() }
+  return { version: 2, files, startup: [...run.startup], importers, inner: [...inner].sort() }
 }
 
 /**
