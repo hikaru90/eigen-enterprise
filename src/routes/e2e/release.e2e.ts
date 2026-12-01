@@ -11,11 +11,11 @@ import {
   assertTimelineTasksSearch,
   assertCheckInDeepLinkShowsPendingQuestion,
   captureThoughtAndSeeItKnown,
-  completeOnboardingOverlay,
   exerciseAuthenticatedUi,
   exerciseProjectsLifecycle,
   loginUser,
   registerUser,
+  topUpCreditsViaPayPalSandbox,
 } from './release-helpers'
 import { signOut } from './test-helpers'
 
@@ -55,13 +55,10 @@ test.describe('Release smoke @release', () => {
       ;({ email } = await registerUser(context, page, { emailDomain: 'example.com' }))
       // nucleus: post-auth lands on /
       await expect(page).toHaveURL(/\/(\?|#|$)/)
-      await expect(page.getByRole('dialog', { name: /Your memory, not theirs\./ })).toBeVisible({
-        timeout: 30_000,
-      })
     })
 
-    await test.step('complete onboarding and buy sandbox credits', async () => {
-      await completeOnboardingOverlay(page, { creditAmount: 1000 })
+    await test.step('buy sandbox credits', async () => {
+      await topUpCreditsViaPayPalSandbox(page, { amountCredits: 1000 })
     })
 
     await test.step('check-in deep link shows pending grounding question', async () => {

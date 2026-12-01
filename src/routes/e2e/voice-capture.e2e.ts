@@ -1,5 +1,4 @@
 import { test } from './e2e-test'
-import { completeOnboardingOverlay } from './release-helpers'
 import { registerUser } from './test-helpers'
 import { assertVoiceTranscribeApi } from './voice-capture-helpers'
 
@@ -26,7 +25,6 @@ test.describe('Voice capture @release', () => {
     })
 
     await registerUser(context, page)
-    await completeOnboardingOverlay(page)
     await test.step('transcribe API returns speech text', async () => {
       await assertVoiceTranscribeApi(page)
     })

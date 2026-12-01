@@ -94,4 +94,42 @@ describe('Memory › Tasks: assigned between members', () => {
     render(AssignedTasks, { assigned: { assignedToMe: [], assignedByMe: [] } })
     await expect.element(page.getByTestId('assigned-tasks')).not.toBeInTheDocument()
   })
+
+  it('Got it on a finished task closes it: a done task whose update was seen leaves the list (the seen mark is saved server-side)', async () => {
+    const coworker = { id: 'cw', name: 'Scout' }
+    render(AssignedTasks, {
+      assigned: {
+        assignedToMe: [],
+        assignedByMe: [
+          task({
+            id: 'seen-done',
+            title: 'Research Acme',
+            role: 'assigner',
+            assignee: coworker,
+            status: 'done',
+            update: null,
+          }),
+          task({
+            id: 'still-open',
+            title: 'Draft the memo',
+            role: 'assigner',
+            assignee: coworker,
+            update: null,
+          }),
+        ],
+      },
+    })
+    await expect.element(page.getByText('Draft the memo', { exact: true })).toBeInTheDocument()
+    await expect.element(page.getByText('Research Acme', { exact: true })).not.toBeInTheDocument()
+  })
+
+  it('nothing renders when every task is done and acknowledged', async () => {
+    render(AssignedTasks, {
+      assigned: {
+        assignedToMe: [],
+        assignedByMe: [task({ role: 'assigner', status: 'done', update: null })],
+      },
+    })
+    await expect.element(page.getByTestId('assigned-tasks')).not.toBeInTheDocument()
+  })
 })

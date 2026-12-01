@@ -1,5 +1,5 @@
 import { expect, test } from './e2e-test'
-import { completeOnboardingOverlay, registerUser } from './release-helpers'
+import { registerUser } from './release-helpers'
 import { gotoHydrated } from './test-helpers'
 
 const TEST_PROJECT = 'QA Test Project'
@@ -11,7 +11,7 @@ const UNASSIGNED_TASK = 'Remember to buy milk and eggs from the grocery store'
  *
  * The task comes in through Memory › Tasks' own "Add a task" field (the person
  * says it is a task, so no model has to classify it — the mock gateway cannot),
- * and onboarding is the first-run tour on What the brain knows. Platform
+ * Platform
  * credits and the PayPal top-up are gone from the product (no /api/billing),
  * so the spec no longer buys any.
  */
@@ -22,12 +22,11 @@ test.describe('Projects: unassigned task assignment @qa', () => {
     page,
     context,
   }) => {
-    await test.step('register and onboard', async () => {
+    await test.step('register', async () => {
       await registerUser(context, page, { emailDomain: 'example.com' })
       // nucleus: post-auth lands on /
       await expect(page).toHaveURL(/:\d+\/$/)
       await gotoHydrated(page, '/m/memory/capture')
-      await completeOnboardingOverlay(page)
     })
 
     await test.step('create a project via API', async () => {

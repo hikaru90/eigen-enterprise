@@ -26,10 +26,16 @@
   } = $props()
 
   const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  /**
+   * A done task with nothing new left to acknowledge is closed: once Got it
+   * saved the seen mark (memory.tasks seen, server-side, per person) it leaves
+   * this list so the space is free. Open tasks stay — they are still work.
+   */
+  const stillOpen = (t: AssignedTaskView) => t.status !== 'done' || t.update !== null
   const groups = $derived(
     [
-      { id: 'to-me', label: 'Assigned to you', tasks: assigned.assignedToMe },
-      { id: 'by-me', label: 'Assigned by you', tasks: assigned.assignedByMe },
+      { id: 'to-me', label: 'Assigned to you', tasks: assigned.assignedToMe.filter(stillOpen) },
+      { id: 'by-me', label: 'Assigned by you', tasks: assigned.assignedByMe.filter(stillOpen) },
     ].filter((g) => g.tasks.length > 0),
   )
 
