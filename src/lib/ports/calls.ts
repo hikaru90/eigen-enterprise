@@ -39,6 +39,12 @@ export type CallsScheduler = {
   >
   /** Whether the person is in this call (can see and join it). */
   canJoin(userId: string, callId: string): Promise<boolean>
+  /** Invite more people outside the company to a meeting this person set up (calls.invite_guests): each gets the link by email. */
+  inviteGuests(
+    userId: string,
+    callId: string,
+    input: { guests: string[]; timeZone: string },
+  ): Promise<{ ok: true; invited: number } | { ok: false; code: CallsRefusalCode; message: string }>
 }
 
 /**
