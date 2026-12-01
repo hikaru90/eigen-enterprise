@@ -2553,6 +2553,7 @@
       "driveEditLock",
       "driveFile",
       "driveFolder",
+      "driveFolderSuggestion",
       "driveRevision",
       "driveSourceItems"
     ],
@@ -2601,6 +2602,7 @@
       "messageConversationMembers",
       "messageConversations",
       "messageDriveFolders",
+      "messageEmbeddings",
       "messageEvents",
       "messageMentions",
       "messageReactions",
@@ -2762,6 +2764,7 @@
     "$lib/server/db/website.schema": ["websiteContact", "websiteContent"],
     "$lib/server/decisions/decide": ["decide", "decideMany", "inputDigest", "liveDecideDeps"],
     "$lib/server/decisions/kind": ["decisionKindCatalog", "defineDecisionKind", "isDecisionKind"],
+    "$lib/server/decisions/live": ["liveDecisionsPort", "needsYouDecisionQuestions"],
     "$lib/server/demo/guest-access": [
       "DEFAULT_DEMO_AI_CALLS_PER_IP",
       "DEFAULT_DEMO_GUEST_EMAIL",
@@ -2909,6 +2912,12 @@
       "facingChatModel",
       "facingErrorMessage",
       "poolModelIdentifiers"
+    ],
+    "$lib/server/llm/embedding": [
+      "createThoughtEmbedding",
+      "createThoughtEmbeddings",
+      "extractEmbeddings",
+      "extractFirstEmbedding"
     ],
     "$lib/server/llm/empty-reply": [
       "EMPTY_REPLY_CAUSES",
