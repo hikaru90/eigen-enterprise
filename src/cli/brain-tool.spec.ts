@@ -62,6 +62,9 @@ async function fixture(options: { approvalGated?: string[] } = {}) {
     description: 'test',
     loopEngine: 'scripted',
     toolScope: 'all',
+    // The pinned core the model is offered directly; drive.write_text, website.create_page and
+    // kernel.module_list are reachable only through ee.
+    directTools: ['reminders.list', 'drive.list'],
     memoryScope: 'company',
     verificationPolicy: 'none',
     instructions: 'engine-default',
@@ -102,13 +105,13 @@ async function inDispatch<T>(
 }
 
 describe('the brain’s ee tool — offered', () => {
-  it('is one tool on every person’s surface, next to the direct tools (none removed)', async () => {
+  it('is one tool on every person’s surface, next to the pinned direct tools only (progressive disclosure)', async () => {
     const f = await fixture()
     for (const person of [member, admin]) {
       const names = await inDispatch(f, person, async (ctx) => ctx.listTools().map((t) => t.name))
-      expect(names).toContain(EE_AGENT_TOOL_NAME)
-      expect(names).toContain('reminders.list')
-      expect(names).toContain('drive.list')
+      // Tools in reach but not pinned (drive.write_text; for the admin website.create_page,
+      // kernel.module_list) are not handed to the model: it finds them through ee.
+      expect(names).toEqual(['reminders.list', 'drive.list', EE_AGENT_TOOL_NAME])
     }
     const listing = f.ee.listing
     expect(listing.name).toBe('ee')
@@ -128,6 +131,47 @@ describe('the brain’s ee tool — offered', () => {
     })
     runtime.registerAgent({ ...f.agent })
     await expect(runtime.listAgentTools(f.agent.id, member)).rejects.toThrow(/shadows the kernel tool drive\.list/)
+  })
+})
+
+describe('the ee tool — AI co-workers (agents acting as themselves) get it too', () => {
+  it('a co-worker is offered its pinned core + ee, and reaches a non-pinned tool through ee as itself', async () => {
+    const f = await fixture()
+    const coworker = { id: 'cw-1', kind: 'coworker' as const, roles: ['member'], agentId: 'coworker-cw-1' }
+    let names: string[] = []
+    let out: unknown
+    const runtime = new AgentRuntime({
+      registry: f.registry,
+      isToolActive: f.isToolActive,
+      eventSink: new InMemoryEventSink(),
+      engines: new Map([
+        [
+          'scripted',
+          {
+            run: async (_s, _i, ctx) => {
+              names = ctx.listTools().map((t) => t.name)
+              await expect(ctx.executeTool('drive.write_text', {})).rejects.toMatchObject({ code: 'tool_not_offered' })
+              out = await ctx.executeTool('ee', { args: ['tool', 'run', 'drive.write_text'], input: { q: 'notes' } })
+              return 'ok'
+            },
+          } satisfies LoopEngine,
+        ],
+      ]),
+      metaTools: [f.ee],
+      spentUsdToday: async () => 0,
+    })
+    runtime.registerAgent({
+      ...f.agent,
+      id: 'coworker-cw-1',
+      directTools: ['reminders.list'],
+      instructions: () => 'You are a co-worker.',
+      task: 'coworkers.turn',
+      actsAs: { kind: 'self', principalFor: () => coworker, dailySpendCapUsd: 5 },
+    })
+    await runtime.dispatchAsAgent('coworker-cw-1', 's-1', 'hi', undefined, { requestedBy: 'm-1' })
+    expect(names).toEqual(['reminders.list', EE_AGENT_TOOL_NAME])
+    expect(out).toEqual({ ran: 'drive.write_text', as: 'cw-1' })
+    expect(f.seen[0].ctx.principal).toEqual(coworker)
   })
 })
 
@@ -196,6 +240,20 @@ describe('the brain’s ee tool — discovery within the person’s reach', () =
 })
 
 describe('the brain’s ee tool — runs as the person, never more', () => {
+  it('a tool not offered directly is refused by name (tool_not_offered) and runs through ee as the person', async () => {
+    const f = await fixture()
+    const out = await inDispatch(f, member, async (ctx) => {
+      await expect(ctx.executeTool('drive.write_text', { q: 'x' })).rejects.toMatchObject({
+        code: 'tool_not_offered',
+        message: expect.stringMatching(/\["tool","run","drive\.write_text"\]/),
+      })
+      return ctx.executeTool('ee', { args: ['tool', 'run', 'drive.write_text'], input: { q: 'y' } })
+    })
+    expect(out).toEqual({ ran: 'drive.write_text', as: 'm-1' })
+    expect(f.seen.map((s) => [s.name, s.input])).toEqual([['drive.write_text', { q: 'y' }]])
+    expect(f.seen[0].ctx.principal).toEqual({ id: 'm-1', kind: 'human', roles: ['member'], via: 'brain', agentId: 'orchestrator' })
+  })
+
   it('tool run executes through the registry as the delegated person (id, roles, via brain)', async () => {
     const f = await fixture()
     const out = await inDispatch(f, member, (ctx) =>
@@ -309,6 +367,46 @@ describe('the brain’s ee tool — runs as the person, never more', () => {
     const pending = await f.registry.getApprovalStore().latestFor('drive.write_text', 'm-1')
     expect(pending?.status).toBe('pending')
     expect(f.seen).toEqual([])
+  })
+
+  it('an approval-gated tool gets the same structured outcome pinned (direct call) and unpinned (through ee)', async () => {
+    const outcomes: Record<string, unknown> = {}
+    for (const pinned of [true, false]) {
+      const f = await fixture({ approvalGated: ['drive.write_text'] })
+      const durable = new DurableLoopEngine({
+        instructions: 'test',
+        harness: {
+          startBackgroundRun: async () => {
+            throw new Error('not used')
+          },
+          conversation: async (input) => ({
+            id: 'c-1',
+            submitAndSettle: async () => {
+              const names = input.tools.map((t) => t.name)
+              expect(names.includes('drive.write_text')).toBe(pinned)
+              outcomes[pinned ? 'direct' : 'ee'] = pinned
+                ? await input.tools.find((t) => t.name === 'drive.write_text')!.execute({ q: 'hello' })
+                : await input.tools.find((t) => t.name === 'ee')!.execute({ args: ['tool', 'run', 'drive.write_text'], input: { q: 'hello' } })
+              return { status: 'answered', reply: 'done' }
+            },
+          }) as never,
+        },
+      })
+      const runtime = new AgentRuntime({
+        registry: f.registry,
+        isToolActive: f.isToolActive,
+        eventSink: new InMemoryEventSink(),
+        engines: new Map([['durable', durable]]),
+        metaTools: [f.ee],
+      })
+      const directTools = pinned ? [...f.agent.directTools, 'drive.write_text'] : f.agent.directTools
+      runtime.registerAgent({ ...f.agent, loopEngine: 'durable', directTools })
+      await runtime.dispatch(f.agent.id, 's-1', 'write it', undefined, { person: member })
+      expect((await f.registry.getApprovalStore().latestFor('drive.write_text', 'm-1'))?.status).toBe('pending')
+      expect(f.seen).toEqual([])
+    }
+    expect(outcomes.ee).toEqual(outcomes.direct)
+    expect(outcomes.direct).toMatchObject({ status: 'approval_pending', tool: 'drive.write_text' })
   })
 
   it('an artifact written through ee names its file on the finished step (the chat opens it)', async () => {

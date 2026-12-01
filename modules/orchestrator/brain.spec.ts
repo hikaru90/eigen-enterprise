@@ -8,10 +8,17 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import * as brain from './brain'
 import {
   ORCHESTRATOR_AGENT_ID,
+  ORCHESTRATOR_DIRECT_TOOLS,
   ORCHESTRATOR_JOURNEY_PROMPT,
   ORCHESTRATOR_PERSONA_PROMPT,
   orchestratorAgentConfig,
 } from './brain'
+import { connectedReposBlock } from './repos-context'
+
+/** The repos context block's line naming its tools (modules/orchestrator/repos-context.ts). */
+const connectedReposPromptLine = connectedReposBlock([
+  { fullName: 'acme/site', lastPushAt: null, openPulls: 0, summary: null, summaryStale: false, driveFolderId: 'f-1' },
+])
 
 /** The retired chat-opened journey seed — kept as a literal for regression pins. */
 const OLD_OPENING_QUESTION =
@@ -30,6 +37,40 @@ describe('orchestrator persona: every tool through ee (plan/shared-memory-voice-
     for (const step of ['"namespaces"', '"list","--namespace"', '"help"', '"run"']) expect(ORCHESTRATOR_PERSONA_PROMPT).toContain(step)
     expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/find one before saying you cannot/i)
     expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/ee tool is the company CLI, run as this person/)
+  })
+
+  it('says plainly that most tools are not offered directly and are run only through ee', () => {
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/offered only a small core of tools directly/)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).toMatch(/not offered directly cannot be called by name/)
+  })
+})
+
+describe('orchestrator: progressive disclosure — the pinned core it is offered directly', () => {
+  it('the agent config pins exactly ORCHESTRATOR_DIRECT_TOOLS, a small, distinct list', () => {
+    expect(orchestratorAgentConfig().directTools).toEqual(ORCHESTRATOR_DIRECT_TOOLS)
+    expect(new Set(ORCHESTRATOR_DIRECT_TOOLS).size).toBe(ORCHESTRATOR_DIRECT_TOOLS.length)
+    // Size guard: the full surface was ~500 tool schemas a turn; the core stays small.
+    expect(ORCHESTRATOR_DIRECT_TOOLS.length).toBeLessThanOrEqual(40)
+  })
+
+  it('pins every registry tool its own prompts tell it to call directly', () => {
+    const named = [
+      'settings.get',
+      'settings.update',
+      'kernel.whoami',
+      'kernel.module_list',
+      'kernel.module_activate',
+      'kernel.approvals_list',
+      'website.site_info',
+      'drive.create_document',
+      'drive.write_text',
+      'drive.list',
+      'drive.read',
+      'memory.create_text_file',
+      'repos.list',
+    ]
+    expect(ORCHESTRATOR_DIRECT_TOOLS).toEqual(expect.arrayContaining(named))
+    for (const name of named) expect(ORCHESTRATOR_PERSONA_PROMPT + connectedReposPromptLine).toContain(name)
   })
 })
 

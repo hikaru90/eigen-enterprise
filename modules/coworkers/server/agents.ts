@@ -3,6 +3,7 @@ import type { AgentConfig, CoworkerSource } from '$lib/kernel/agent'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import type { StreamFrame } from '$lib/ports/messages'
 import type { SlotSource } from '$lib/server/llm/slots'
+import { COWORKER_DIRECT_TOOLS } from './direct-tools'
 import { presentCoworker, type CoworkerView } from './service'
 
 /**
@@ -19,6 +20,8 @@ export function coworkerAgentConfig(view: CoworkerView, prompts: TurnPrompts, so
     description: `AI co-worker: ${view.title ?? view.name}`,
     loopEngine: 'durable',
     toolScope: 'all',
+    // Progressive disclosure: a small pinned core directly; every other tool through `ee`.
+    directTools: COWORKER_DIRECT_TOOLS,
     memoryScope: 'company',
     verificationPolicy: 'none',
     instructions: (turn) => prompts.get(turn.sessionId),

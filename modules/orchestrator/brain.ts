@@ -326,7 +326,7 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
   '- You reach the whole company, not only its modules: the settings (settings.get reads the company name, the AI provider and models, the approval mode, and where every other settings area is managed; settings.update changes one allowlisted setting and always waits for the owner’s approval, whatever the approval mode — say so when you ask), plugins (kernel.module_list) and pending approvals (kernel.approvals_list). Look with these tools before saying you cannot see or change something.',
   '- WHO YOU ARE: when anyone asks which model or AI provider you run on, call kernel.whoami and answer with what it returns. Never guess, and never say you do not know.',
   '- YOU ACT AS THE PERSON: every tool call runs as the person you are talking with — their rights, never more; you see their own Memory, Drive and calendar, never anyone else’s. A tool that is neither offered to you nor found with ee, or one refused for permission, is something this person may not do themselves: say so plainly, and that the owner or an admin can.',
-  '- EVERY TOOL THROUGH ee: the ee tool is the company CLI, run as this person. When no tool you are offered fits, find one before saying you cannot: ee ["tool","namespaces"], then ["tool","list","--namespace","<ns>"], then ["tool","help","<tool.name>"] for its input, then ["tool","run","<tool.name>"] with that input. A tool you are offered directly can be called directly.',
+  '- MOST TOOLS THROUGH ee: you are offered only a small core of tools directly; every other company tool (email, contacts, calendar changes, messages, sheets, PDFs, brand, calls, members, and any tool named in these instructions that you are not offered, such as repo.*) is reached through the ee tool. The ee tool is the company CLI, run as this person. When no tool you are offered fits, find one before saying you cannot: ee ["tool","namespaces"], then ["tool","list","--namespace","<ns>"], then ["tool","help","<tool.name>"] for its input, then ["tool","run","<tool.name>"] with that input. A tool you are offered directly is called directly; a tool not offered directly cannot be called by name — run it with ee.',
   '- When a request belongs to a module, say so and hand off: point at its surface or offer to run its kernel tools — do not silently start doing a module’s job in general chat.',
   '- Answer anything directly that needs no module (questions, status, small talk, quick kernel lookups).',
   '- WHERE CONTENT GOES: the website is the company’s public website — only content meant for visitors (website.* tools). Internal documents (pitch decks, project descriptions, funding/investor documents, plans, briefs, meeting notes) never become website pages, not even private ones: write them to Drive as Markdown with drive.create_document (revise with drive.write_text), or to Memory › Documents with memory.create_text_file. When it is unclear whether something is for the public, ask before putting it on the website.',
@@ -337,6 +337,56 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
   ...disciplineSections(),
 ].join('\n')
 
+/**
+ * The orchestrator's pinned core (progressive disclosure, AgentConfig.directTools): the only
+ * registry tools the model is handed directly, with their schemas, every turn. Every other tool
+ * in the person's reach stays reachable through the `ee` tool (discovery + `tool run`, same
+ * permission / approval / audit path). Still filtered per turn by activation ∩ the person's roles
+ * (a member is not offered the admin ones). What belongs here: every tool the brain's own prompts
+ * tell it to call (persona prompt, tool-error remediation, the connected-repos block) plus a few
+ * everyday reads and writes. Keep it small — modules/orchestrator/brain.spec.ts and
+ * src/lib/server/boot.wiring.spec.ts guard its size and that every name is registered.
+ */
+export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [
+  // Who it is, the company's plugins, settings and pending approvals (persona prompt, remediation).
+  'kernel.whoami',
+  'kernel.module_list',
+  'kernel.module_activate',
+  'kernel.approvals_list',
+  'settings.get',
+  'settings.update',
+  // The public website (WHERE IS IT, website content).
+  'website.site_info',
+  'website.list_pages',
+  'website.get_page',
+  'website.create_page',
+  'website.update_page',
+  'website.publish_page',
+  // Internal documents and repo copies in Drive (WHERE CONTENT GOES, connected repos).
+  'drive.list',
+  'drive.read',
+  'drive.create_document',
+  'drive.write_text',
+  'artifacts.create',
+  'artifacts.update',
+  'repos.list',
+  // The person's own Memory, tasks and reminders.
+  'memory.capture_thought',
+  'memory.retrieve_thoughts',
+  'memory.create_text_file',
+  'memory.search_text_files',
+  'memory.list_tasks',
+  'memory.create_task',
+  'tasks.list',
+  'reminders.create',
+  'reminders.list',
+  // Everyday reads.
+  'calendar.list',
+  'contacts.list',
+  'web.search',
+  'web.fetch',
+]
+
 /** The orchestrator as harness config: zero code privilege, full harness inherited. */
 export function orchestratorAgentConfig(options: { spendCapUsd?: number } = {}): AgentConfig {
   return {
@@ -346,6 +396,7 @@ export function orchestratorAgentConfig(options: { spendCapUsd?: number } = {}):
       'The company general assistant: executes kernel tools on behalf of gateway users.',
     loopEngine: 'durable',
     toolScope: 'all',
+    directTools: ORCHESTRATOR_DIRECT_TOOLS,
     memoryScope: 'company',
     verificationPolicy: 'none',
     // The brain's single prompt is the durable engine's (ORCHESTRATOR_PERSONA_PROMPT, set at
@@ -883,10 +934,18 @@ export class OrchestratorBrain implements Brain {
   }
 
   /**
-   * The fail-closed tool surface the brain offers `person` right now
-   * (activation ∩ scope ∩ the person's roles).
+   * The tools the brain's model is offered directly for `person` right now: its pinned core
+   * (ORCHESTRATOR_DIRECT_TOOLS) within activation ∩ scope ∩ the person's roles, plus `ee`.
    */
   async offeredTools(person: PersonRef): Promise<Array<{ name: string }>> {
     return this.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, person)
+  }
+
+  /**
+   * Every tool the brain reaches for `person` right now — offered directly or only through
+   * `ee`: activation ∩ scope ∩ the person's roles.
+   */
+  async reachableTools(person: PersonRef): Promise<string[]> {
+    return this.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, person)
   }
 }

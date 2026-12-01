@@ -79,9 +79,23 @@ describe('assembleCoworkerPrompt', () => {
     expect(p).toContain('This thread has 6 co-worker turns left before Ann Owner (@ann) has to step in')
   })
 
+  it('every turn teaches the tools: a few offered directly, every other one through ee', () => {
+    for (const trigger of [
+      input(),
+      input({ trigger: { kind: 'rhythm', from: ann, body: 'standup' }, turnsLeft: null }),
+      input({ trigger: { kind: 'event', from: ann, body: 'pricing?' }, turnsLeft: null }),
+    ]) {
+      const p = assembleCoworkerPrompt(trigger)
+      expect(p).toContain('# Your tools')
+      expect(p).toMatch(/offered only a few tools directly/)
+      for (const step of ['"namespaces"', '"list","--namespace"', '"help"', '"run"']) expect(p).toContain(step)
+      expect(p).toMatch(/cannot be called by name/)
+    }
+  })
+
   it('sections come in a fixed order', () => {
     const p = assembleCoworkerPrompt(input())
-    const order = ['# Your role', '# Who is who', '# The company', '# The conversation', '# Why you are answering now', '# How you work here'].map((h) => p.indexOf(h))
+    const order = ['# Your role', '# Who is who', '# The company', '# The conversation', '# Why you are answering now', '# How you work here', '# Your tools'].map((h) => p.indexOf(h))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })

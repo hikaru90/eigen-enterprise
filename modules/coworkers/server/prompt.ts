@@ -225,6 +225,14 @@ function rules(input: CoworkerPromptInput): string {
 - This thread has ${input.turnsLeft} co-worker turn${input.turnsLeft === 1 ? '' : 's'} left before ${whoStepsIn} to step in; do not spend them on back-and-forth.`
 }
 
+/**
+ * Progressive disclosure (AgentConfig.directTools): a co-worker is handed a few tools directly;
+ * every other company tool within its roles is reached through the `ee` tool.
+ */
+const TOOLS = `# Your tools
+- You are offered only a few tools directly. Every other company tool you may use is reached through the ee tool (the company CLI, run as you): when no tool you are offered fits, find one before saying you cannot — ee ["tool","namespaces"], then ["tool","list","--namespace","<ns>"], then ["tool","help","<tool.name>"] for its input, then ["tool","run","<tool.name>"] with that input.
+- A tool you are offered directly is called directly; a tool not offered directly cannot be called by name — run it with ee.`
+
 /** The whole system prompt of one co-worker turn. Fails loud on an input that does not fit its trigger. */
 export function assembleCoworkerPrompt(input: CoworkerPromptInput): string {
   const kind = input.trigger.kind
@@ -232,7 +240,7 @@ export function assembleCoworkerPrompt(input: CoworkerPromptInput): string {
   if (kind !== 'assignment' && !input.conversation) throw new Error(`a ${kind} turn needs its conversation`)
   if ((kind === 'mention' || kind === 'dm') && input.turnsLeft === null) throw new Error(`a ${kind} turn needs the thread's turns left`)
   const where = input.task ? task(input.task) : thread(input, input.conversation!)
-  return [roleCard(input.self), orgChart(input.org, input.self.id), company(input.company), where, trigger(input.trigger), rules(input)].join('\n\n')
+  return [roleCard(input.self), orgChart(input.org, input.self.id), company(input.company), where, trigger(input.trigger), rules(input), TOOLS].join('\n\n')
 }
 
 /** The turn's input (the durable conversation's user message): the trigger, in one line of context and its words. */

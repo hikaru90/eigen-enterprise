@@ -79,6 +79,17 @@ export type AgentConfig = {
   loopEngine: LoopEngineId
   /** Which modules' tools the agent may see: everything, or a module allowlist. */
   toolScope: { modules: string[] } | 'all'
+  /**
+   * The registry tools the model is offered DIRECTLY, by name (progressive disclosure): each
+   * turn's model-facing surface is (activation ∩ person's roles ∩ toolScope) ∩ directTools, plus
+   * the runtime's meta tools (the `ee` CLI tool). Every other tool in reach stays reachable only
+   * through `ee` (discovery + `tool run`), with the same permission, approval and audit path.
+   * Required and explicit — there is no "all": the full surface is ~500 schemas a turn.
+   * A name that is inactive or outside the person's roles is just not offered; a name the registry
+   * does not know is not offered and reported loudly (AgentRuntime: modules load, fail and release
+   * on their own, so it never fails the turn — the shipped lists are checked in boot.wiring.spec).
+   */
+  directTools: readonly string[]
   memoryScope: MemoryScope
   verificationPolicy: VerificationPolicyId
   /** Whose system prompt a turn runs on (see AgentInstructions). */

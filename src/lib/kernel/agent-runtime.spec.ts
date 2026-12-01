@@ -4,7 +4,7 @@ import type { PersonRef } from './principals'
 import type { ToolDescriptor, ToolContext } from './types'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AgentRuntime } from './agent-runtime'
+import { AgentRuntime, type AgentMetaTool } from './agent-runtime'
 import { InMemoryApprovalStore, StaticApprovalPolicy } from './approvals'
 import { KernelError } from './errors'
 import { InMemoryEventSink } from './events'
@@ -22,6 +22,7 @@ function agentConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
     description: 'test agent',
     loopEngine: 'durable',
     toolScope: 'all',
+    directTools: ['memory.echo', 'email.send_mail', 'website.publish_page'],
     memoryScope: 'company',
     verificationPolicy: 'none',
     instructions: 'engine-default',
@@ -433,7 +434,9 @@ describe('AgentRuntime — tool surface + execution path (the person\'s rights, 
       return 'done'
     })
     await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, asAnn)
-    expect(refusal).toMatchObject({ code: 'permission_denied' })
+    // Not on this person's surface, so not callable by name; through ee the registry refuses it
+    // for permission (src/cli/brain-tool.spec.ts).
+    expect(refusal).toMatchObject({ code: 'tool_not_offered' })
     expect(ran).toBe(false)
   })
 
@@ -483,6 +486,141 @@ describe('AgentRuntime — tool surface + execution path (the person\'s rights, 
     expect(event).toBeDefined()
     expect(event!.principalId).toBe('ann')
     expect(event!.source).toBe('urn:eigenenterprise:kernel')
+  })
+})
+
+describe('AgentRuntime — progressive disclosure: only the pinned core is offered directly', () => {
+  const echo = (name: string, module: string, roles: string[], ran: string[]) =>
+    tool(name, module, roles, async (_ctx, input) => {
+      ran.push(name)
+      return { echoed: input }
+    })
+  /** A meta tool standing in for `ee`: it reaches any registry tool through the registry, as the run's principal. */
+  const reach = (registry: KernelRegistry): AgentMetaTool => ({
+    listing: { name: 'reach', summary: 'reach any tool', inputJsonSchema: { type: 'object' } },
+    execute: (input, ctx) => {
+      const { name, args } = input as { name: string; args: unknown }
+      return registry.execute(name, args, { principal: ctx.principal, requestId: ctx.requestId })
+    },
+  })
+
+  async function disclosureFixture(directTools: readonly string[]) {
+    const ran: string[] = []
+    const activations = new InMemoryActivationStore()
+    const modules = new ModuleRegistry(activations)
+    for (const id of ['memory', 'drive', 'website', 'dormant']) modules.register(modOn(id))
+    for (const id of ['memory', 'drive', 'website']) await activations.set(id, true)
+    const registry = new KernelRegistry({
+      eventSink: new InMemoryEventSink(),
+      approvalPolicy: new StaticApprovalPolicy(new Set()),
+      approvalStore: new InMemoryApprovalStore(),
+    })
+    registry.register(echo('memory.capture', 'memory', ['member'], ran))
+    registry.register(echo('memory.list', 'memory', ['member'], ran))
+    registry.register(echo('drive.read', 'drive', ['member'], ran))
+    registry.register(echo('drive.sheet_pivot', 'drive', ['member'], ran))
+    registry.register(echo('website.publish', 'website', ['admin'], ran))
+    registry.register(echo('dormant.ping', 'dormant', ['member'], ran))
+    const run = vi.fn<LoopEngine['run']>(async () => 'ok')
+    const runtime = new AgentRuntime({
+      registry,
+      isToolActive: (name) => modules.isToolActive(name),
+      eventSink: new InMemoryEventSink(),
+      engines: new Map([['durable', { run }]]),
+      metaTools: [reach(registry)],
+    })
+    runtime.registerAgent(agentConfig({ directTools }))
+    return { ran, runtime, run }
+  }
+
+  it('lists (surface ∩ directTools) + the meta tools — a tool in reach but not pinned is not listed', async () => {
+    const fx = await disclosureFixture(['memory.capture', 'drive.read'])
+    let listed: string[] = []
+    fx.run.mockImplementation(async (_s, _i, ctx) => {
+      listed = ctx.listTools().map((t) => t.name)
+      return 'ok'
+    })
+    await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, asAnn)
+    expect(listed).toEqual(['memory.capture', 'drive.read', 'reach'])
+    expect(await fx.runtime.listAgentTools('agent-1', ann)).toEqual([
+      expect.objectContaining({ name: 'memory.capture' }),
+      expect.objectContaining({ name: 'drive.read' }),
+      expect.objectContaining({ name: 'reach' }),
+    ])
+    // The reach (what ee may run) is still the whole fail-closed surface.
+    expect(await fx.runtime.listAgentReach('agent-1', ann)).toEqual(['memory.capture', 'memory.list', 'drive.read', 'drive.sheet_pivot'])
+  })
+
+  it('a tool not offered directly fails closed when named directly (nothing runs) and runs through the meta tool as the person', async () => {
+    const fx = await disclosureFixture(['memory.capture'])
+    let refusal: unknown
+    let viaMeta: unknown
+    fx.run.mockImplementation(async (_s, _i, ctx) => {
+      refusal = await ctx.executeTool('drive.sheet_pivot', { x: 1 }).catch((err: unknown) => err)
+      viaMeta = await ctx.executeTool('reach', { name: 'drive.sheet_pivot', args: { x: 2 } })
+      return 'ok'
+    })
+    await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, asAnn)
+    expect(refusal).toBeInstanceOf(KernelError)
+    expect(refusal).toMatchObject({
+      code: 'tool_not_offered',
+      message: expect.stringMatching(/drive\.sheet_pivot is not offered to you directly.*ee/),
+    })
+    expect(viaMeta).toEqual({ echoed: { x: 2 } })
+    expect(fx.ran).toEqual(['drive.sheet_pivot'])
+  })
+
+  it('a pinned tool that is inactive or outside the person’s roles is simply absent (and not callable by name)', async () => {
+    const fx = await disclosureFixture(['memory.capture', 'website.publish', 'dormant.ping'])
+    let listed: string[] = []
+    const refusals: unknown[] = []
+    fx.run.mockImplementation(async (_s, _i, ctx) => {
+      listed = ctx.listTools().map((t) => t.name)
+      for (const name of ['website.publish', 'dormant.ping']) {
+        refusals.push(await ctx.executeTool(name, {}).catch((err: unknown) => err))
+      }
+      return 'ok'
+    })
+    await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, asAnn)
+    expect(listed).toEqual(['memory.capture', 'reach'])
+    expect(refusals).toEqual([
+      expect.objectContaining({ code: 'tool_not_offered' }),
+      expect.objectContaining({ code: 'tool_not_offered' }),
+    ])
+    expect(fx.ran).toEqual([])
+    // An admin is offered the pinned admin tool and runs it by name; the inactive one stays absent.
+    refusals.length = 0
+    await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, { person: { id: 'boss', roles: ['admin', 'member'] } })
+    expect(listed).toEqual(['memory.capture', 'website.publish', 'reach'])
+    expect(refusals).toEqual([{ echoed: {} }, expect.objectContaining({ code: 'tool_not_offered' })])
+    expect(fx.ran).toEqual(['website.publish'])
+  })
+
+  it('a pinned name the registry does not know is not offered and is reported loudly once — never fails the turn', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      const fx = await disclosureFixture(['memory.capture', 'drive.raed', 'contacts.list'])
+      await fx.runtime.dispatch('agent-1', 's', 'hi', undefined, asAnn)
+      expect(fx.run).toHaveBeenCalledOnce()
+      expect((await fx.runtime.listAgentTools('agent-1', ann)).map((t) => t.name)).toEqual(['memory.capture', 'reach'])
+      const reports = errors.mock.calls.map((c) => String(c[0]))
+      expect(reports).toEqual([
+        expect.stringMatching(/agent agent-1 pins drive\.raed in directTools, but no such tool is registered/),
+        expect.stringMatching(/agent agent-1 pins contacts\.list in directTools, but no such tool is registered/),
+      ])
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('directTools is required and well-formed at registration (no implicit "all")', () => {
+    const fx = makeFixture()
+    for (const directTools of [undefined, 'all', [''], ['memory.echo', 'memory.echo'], [42]]) {
+      expect(() =>
+        fx.runtime.registerAgent(agentConfig({ id: `bad-${String(directTools)}`, directTools: directTools as never })),
+      ).toThrowError(expect.objectContaining({ code: 'invalid_agent', message: expect.stringMatching(/directTools/) }))
+    }
+    expect(() => fx.runtime.registerAgent(agentConfig({ id: 'none', directTools: [] }))).not.toThrow()
   })
 })
 

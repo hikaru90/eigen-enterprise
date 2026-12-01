@@ -50,7 +50,7 @@ export const KERNEL_ERROR_CODES = [
   'onboarding_inactive', 'duplicate_engine', 'budget_exceeded', 'unknown_principal', 'core_module', 'unknown_module',
   'module_required', 'module_switched_off', 'human_decision_required', 'not_configured', 'no_person',
   'invalid_principal', 'turn_not_editable', 'invalid_agent', 'invalid_instructions', 'no_spend_ledger',
-  'agent_acts_as_itself', 'agent_acts_as_person', 'module_use_undeclared', 'module_not_running', 'module_timeout',
+  'agent_acts_as_itself', 'agent_acts_as_person', 'tool_not_offered', 'module_use_undeclared', 'module_not_running', 'module_timeout',
   'module_protocol', 'module_no_person', 'module_unreceipted', 'module_sharing_not_accepted',
   'module_needs_admin_click', 'hub_unavailable', 'data_not_found', 'data_conflict', 'data_quota', 'port_unavailable',
 ] as const satisfies readonly KernelErrorCode[]
