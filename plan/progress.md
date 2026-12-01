@@ -2,6 +2,60 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-01 — Progressive tool disclosure for agents (`9955e381`, merge `53170108`)
+
+- **Problem:** every brain/co-worker turn handed the model the full kernel surface with schemas — owner 524 tools / ~386k chars (~95k tokens), member 301 / ~258k. The `ee` meta tool existed for on-demand discovery but nothing was withheld.
+- **Shipped:** `AgentConfig.directTools` (required, no "all"). The model is offered only surface ∩ directTools + `ee`; every other tool in reach runs via `ee` (`tool namespaces → list → help → run`), same permissions/approvals/audit. Owner now 33 tools / ~23k chars, member 21 / ~16k, co-worker 19 / ~11k. Pinned lists: `ORCHESTRATOR_DIRECT_TOOLS` (modules/orchestrator/brain.ts), `COWORKER_DIRECT_TOOLS` (modules/coworkers/server/direct-tools.ts). Guard in `boot.wiring.spec.ts` (every pinned name exists; ≤40 tools, ≤40k chars, ≥8× smaller).
+- **Behaviour changes (announced):** naming a non-offered tool directly now returns `tool_not_offered` (points to `ee`) instead of running; tools outside the core (email, brand, calls, members, sheets, PDFs, module tools…) take a discovery step through `ee` — nothing becomes unreachable. Co-worker prompts now explain `ee`. `listAgentTools`/`offeredTools` = model-facing set; new `listAgentReach`/`reachableTools` = full reach. `agent.list` shows `directTools`.
+- **Decisions:** (1) a pinned name the registry doesn't know is skipped + logged once (modules load/release independently; the spec catches typos) rather than failing the turn. (2) Tools discovered via `ee` are not promoted to direct tools mid-conversation — keeps durable conversation state simple; revisit if `ee` round-trips show up as a cost.
+
+## 2026-12-01 — Wishes round: ee-one + os.cerberusblue.com boards, 8 streams (plan `plan/wishes-2026-12-01.md`; owner: "integrate them, use subagents on low, take decisions on your own")
+
+- **Read** both boards over MCP: ee-one 24 open, cerberusblue 8 local open + the hub (which mirrors ee-one, plus light mode, shipped earlier as `f9bb6573`). Already in main from v0.5.50: the brain rename, the mobile chat sheet, the PWA on black, the Needs-you tile. All 22 picked-up wishes were set to in_progress on their boards.
+- **A, updates (`41beae05`, `1d4118ce`, `bc7ef9fc`):**
+  - **cae4e774:** the pre-hub ee (0.5.35 on cerberusblue) re-read `settings.json` strictly after the new installer had written `moduleHub`. The fix: the default hub is no longer written (a missing key means the default), and the upgrader reads only the os workload, not the settings.
+  - **Hand step done on os.cerberusblue.com:** the leftover default `moduleHub` was removed from `/var/lib/ee/company/settings.json` (committed in the company repo). Its next update must be a release after v0.5.51; 0.5.49 would write the key back.
+  - **9641ea7f / 31eba3a5:** an hourly tick pushes owners and admins once per new release, linking to Settings → Updates (table `release_notices`, migration 0207). It also appears as bell kind `release` in `notifications.inbox`.
+- **B, calls (`13b8b79d`, `dd54250e`, migration 0213):**
+  - b9b5527f: transcription can be turned off for the whole call (`calls.transcription_set`).
+  - 872c5e3e: `calls.transcript_delete`, for people who joined the call, once it has ended.
+  - 698d3cd3: guests can be invited in any live call.
+  - 671fb8e9 / 58d3d647: STT has its own 150 s budget and timeouts are not resent; failed chunks are kept in the browser and retried, and keep their place in the transcript.
+  - **Removed (announced):** the rule "no guests in an unbooked call, host-only invites" (booked meetings keep host-only invites).
+- **C, calendar (`a0920c90`, `fbbca0c3`, `8c4cc54a`, `5f4f6acd`, migration 0212):**
+  - 70ec4809: booking pages, with the public `/book/<slug>` page, the `calendar.*booking*` tools and a `/m/calendar/booking` screen. The guest's confirmation is the Calls invitation.
+  - e252d43d: `calendar.invite_to_call`; outside guests added to an event that has a call get the join link (new `calls.scheduler.inviteGuests`).
+  - aa3ce5a4: the mail scan now proposes events the reader registered for or was invited to.
+- **D, memory (`faeca40f`, `ebdb5e81`, `b60495d9`, `73f07647`, migrations 0210, 0211):**
+  - 9af1e732: re-filing a task as a document failed (`task:<uuid>` was passed to the thought delete).
+  - 28d871f5: `memory.set_thought_category` plus a "Filed as" picker.
+  - a9c7441f: reminders now push once per occurrence and show in the bell. Before, they were by design never pushed.
+  - d046cd3f: Drive revisions can be switched on or off per file, with a line diff and an AI summary on request (`drive.set_keep_revisions` / `diff_revisions` / `summarize_revision_diff`).
+- **E, messages (`c95e2653`, migration 0208):**
+  - 8bbc0bb1: scrolling up loads older messages.
+  - a689d1b9: `messages.search`, full-text plus semantic. Embeddings are made lazily on search, so results are flagged `partial` until the history is covered.
+- **F, shell (`ea6fea62`, `2fbd48bf`, `279fb939`):**
+  - 0e10c045: a "Company" sidebar item with the Company, Members, Org chart and Co-workers tabs. **The pages keep their `/settings/...` URLs**; the four tabs left Settings.
+  - aa81ca5c: the dashboard module cards have real switches.
+  - 1bb6c0e5: the phone drawer follows the finger.
+- **G, brand + website (`e14d1e1e`, `52b0358e`, `1d43752e`, `26768fb9`):**
+  - f0bc9e1b: the capture waits for `load` plus a 1.5 s settle, not `networkidle`, and raises a readable 502 with an agent report.
+  - 4c15dd29: PDF social posts show page 1 as their thumbnail.
+  - 2e15fe33: Website → Site and `website.site_info` show a host that is actually live, not ee's unconfirmed `www.` publicHost.
+- **H, drive (`71f7ddd6`, migration 0209):** b6549cf1: folder suggestions for loose files. Decision kind `drive.folder_fit` asks Jev yes/no per folder in one batch call per file, and nothing moves until the person accepts. Small kernel change: a decision kind may name its own AI-usage `task`.
+- **Integration:** the migrations were renumbered at merge (0207–0213). I made `skipDrawerOutro` a `$state`. I regenerated parity-debt and the host surface lock. `npm run check`: 0 errors.
+- **Decisions (owner may veto):**
+  - Booking confirmation is the Calls invite mail, not an .ics from the member's mailbox.
+  - Company nav reuses the Settings URLs.
+  - Reminder alarms are push only.
+  - Message embeddings are lazy, on search.
+- **Open:**
+  - Booking-page text isn't translated (paraglide).
+  - Kept STT chunks are lost if the page closes.
+  - There is no read tool for call transcripts.
+  - Several new Postgres stores have only had their pg specs run by the gate.
+  - The wishes get marked shipped on the boards once a release with them is installed.
+
 ## 2026-11-30 (night) — Module releases: release build checked, swap queue, island Back/Forward (`28e3004f`, CI gate green, pushed)
 
 - **Disk incident:** the Mac ran out of space (Docker VM went read-only). Freed: 35 merged session worktrees, Docker build cache (16 GB). The retired local box container `ee-box` (56 GB) is **stopped, not deleted** — owner's call.
