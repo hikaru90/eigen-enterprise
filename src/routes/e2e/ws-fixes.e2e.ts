@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import postgres from 'postgres'
-import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser } from './test-helpers'
+import { completeProfileStepInUi, completeProfileViaApi, profileNames, registerUser, waitForHydration } from './test-helpers'
 
 /**
  * The workspace fixes from the multi-member proof run (plan/phase-workspace.md),
@@ -123,15 +123,19 @@ test('workspace fixes: name, invite landing, sidebar, read-first editing, paths,
     await expect(b.getByTestId('invite-skip-warning')).toBeVisible({ timeout: 2000 })
   }).toPass()
   await b.getByTestId('invite-skip-confirm').click()
-  // The profile step first (names pre-filled from the invite), then Messages.
-  await expect(b).toHaveURL(/\/welcome\/profile\?next=%2Fmessages$/)
+  // The profile step first (names pre-filled from the invite), then the member
+  // first-run on `/` — never the company onboarding (its acts: member-first-run.e2e.ts).
+  await expect(b).toHaveURL(/\/welcome\/profile\?next=%2F$/)
   await expect(b.getByTestId('profile-first-name')).toHaveValue('Ben')
   await expect(b.getByTestId('profile-last-name')).toHaveValue('Baker')
   await completeProfileStepInUi(b, { firstName: 'Ben', lastName: 'Baker' })
-  await expect(b).toHaveURL(/\/messages/)
+  await expect(b.getByTestId('member-welcome')).toBeVisible()
   await expect(b.getByTestId('skip-onboarding')).toHaveCount(0)
   await expect(b.getByText('Connect your AI provider.')).toHaveCount(0)
-  await b.screenshot({ path: `${SHOTS}/03-ben-lands-in-messages.png` })
+  await b.screenshot({ path: `${SHOTS}/03-ben-lands-in-member-welcome.png` })
+  await waitForHydration(b)
+  await b.getByTestId('member-welcome-skip').click()
+  await expect(b.getByTestId('member-welcome')).toHaveCount(0, { timeout: 20_000 })
   expect((await sql()`select account_kind from "user" where email = ${benEmail}`)[0]?.account_kind).toBe('production')
   // Coming back to / later: the chat, never the setup wizard.
   await b.goto('/')
