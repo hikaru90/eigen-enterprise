@@ -3,6 +3,7 @@
   import type { load, actions } from './+page.server'
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -24,6 +25,11 @@
       ? { id: form.id, message: form.error, agent: shownErrorOf(form)?.agent ?? null }
       : null,
   )
+
+  const deleteError = $derived(
+    form && 'action' in form && form.action === 'delete' ? shownErrorOf(form) : null,
+  )
+  const deleted = $derived(form && !('error' in form) && form.action === 'delete')
 
   /** The list filtered by this tag (null = every tag), keeping the search. */
   function tagHref(tag: string | null): string {
@@ -98,10 +104,15 @@
       >
     {/each}
   </nav>
+  {#if deleteError}<ErrorNotice {...deleteError} />{/if}
+  {#if deleted}<p class="text-sm text-muted-foreground" role="status" data-testid="contact-deleted">
+      Deleted.
+    </p>{/if}
   <ContactList
     contacts={data.contacts}
     today={data.today}
     sharing={{ choices: data.choices, change: changeSharing, onchanged: () => invalidateAll() }}
+    deletable
     empty={filtered
       ? 'Nobody matches. Try another tag or search.'
       : 'No contacts yet. Add the people you know — where you met, why they matter, when to follow up.'}

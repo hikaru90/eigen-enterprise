@@ -198,6 +198,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/mail/unsubscribe/[token] ?/default': transport(PUBLIC),
 
   // ─── Contacts (Email › People) ────────────────────────────────────────────
+  '/(nucleus)/m/email/people ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people ?/log': tool('contacts.log_contact'),
   '/(nucleus)/m/email/people/[id] ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people/[id] ?/log': tool('contacts.log_contact'),

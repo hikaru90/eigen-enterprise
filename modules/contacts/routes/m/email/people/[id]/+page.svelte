@@ -40,7 +40,17 @@
   <SectionHeader
     title={c.name}
     description={[c.title, c.organisation].filter(Boolean).join(' · ') || null}
-  />
+  >
+    {#snippet actions()}
+      <!-- Contribute 830cd748: edit and delete are reachable from the top, not only at the bottom. -->
+      <Button variant="outline" size="sm" href="#details" data-testid="contact-edit-jump">Edit</Button>
+      {#if c.canManage}
+        <Button variant="outline" size="sm" href="#delete" data-testid="contact-delete-jump"
+          >Delete</Button
+        >
+      {/if}
+    {/snippet}
+  </SectionHeader>
 </div>
 
 <div class="mt-5 grid max-w-2xl gap-4">
@@ -144,6 +154,7 @@
   />
 </div>
 
+<div id="details" class="scroll-mt-4"></div>
 <SectionHeader title="Details" testid="contact-edit-section" />
 <div class="mt-3">
   <!-- Re-rendered from what is stored after every change (a failed save keeps what you typed). -->
@@ -161,6 +172,7 @@
 </div>
 
 {#if c.canManage}
+  <div id="delete" class="scroll-mt-4"></div>
   <SectionHeader
     title="Delete"
     description="Removes this contact for everyone who can see it. This can’t be undone."

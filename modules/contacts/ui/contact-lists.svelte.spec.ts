@@ -36,6 +36,28 @@ const dto = (over: Partial<ContactDto> = {}): ContactDto => ({
 })
 
 describe('contact-list.svelte', () => {
+  it('offers Edit on every row and Delete only on the ones the person may delete (Contribute 830cd748)', async () => {
+    render(ContactList, {
+      today: '2026-11-12',
+      empty: 'No contacts yet.',
+      deletable: true,
+      contacts: [
+        dto({ id: 'a', name: 'Mine' }),
+        dto({ id: 'b', name: 'Bens', own: false, shared: true, canManage: false }),
+      ],
+    })
+    const edits = page.getByTestId('contact-edit')
+    await expect.element(edits.nth(0)).toHaveAttribute('href', '/m/email/people/a#details')
+    await expect.element(edits.nth(1)).toHaveAttribute('href', '/m/email/people/b#details')
+    await expect.element(page.getByRole('button', { name: 'Delete Mine' })).toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Delete Bens' })).not.toBeInTheDocument()
+  })
+
+  it('shows no Delete without deletable', async () => {
+    render(ContactList, { today: '2026-11-12', empty: 'x', contacts: [dto({ id: 'a', name: 'Mine' })] })
+    await expect.element(page.getByTestId('contact-delete-row')).not.toBeInTheDocument()
+  })
+
   it('says who can see each contact and when you were last in touch', async () => {
     render(ContactList, {
       today: '2026-11-12',

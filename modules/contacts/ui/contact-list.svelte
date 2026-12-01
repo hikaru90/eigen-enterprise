@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ChangeSharing } from '../client'
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
+  import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import { relativeDays, visibilityLabel } from '../types'
   import ChannelLinks from './channel-links.svelte'
@@ -14,12 +15,17 @@
    * With `sharing` (Contribute 9d28020a): a checkbox on every row, "Select
    * all" for the contacts shown (the current tag and search), and an action
    * bar for the selected ones — Share with… / Make private in one call.
+   *
+   * Every row has Edit (the contact's details); with `deletable` (Contribute
+   * 830cd748) the rows the person may delete — their own, or any for the
+   * owner and admins — also have Delete (asks first; posts `?/delete`).
    */
   let {
     contacts,
     today,
     empty,
     sharing = null,
+    deletable = false,
   }: {
     contacts: readonly ContactDto[]
     today: string
@@ -29,6 +35,7 @@
       change: ChangeSharing
       onchanged: () => void | Promise<void>
     } | null
+    deletable?: boolean
   } = $props()
 
   let picked = $state<string[]>([])
@@ -109,7 +116,33 @@
                 <span class="text-xs text-muted-foreground">{[c.title, c.organisation].filter(Boolean).join(' · ')}</span>
               {/if}
             </div>
-            <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>
+            <span class="flex items-baseline gap-3">
+              <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>
+              <a
+                class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                href={resolve(`/m/email/people/${c.id}`) + '#details'}
+                aria-label={`Edit ${c.name}`}
+                data-testid="contact-edit">Edit</a
+              >
+              {#if deletable && c.canManage}
+                <form
+                  method="POST"
+                  action="?/delete"
+                  class="inline"
+                  use:enhance={({ cancel }) => {
+                    if (!confirm(`Delete ${c.name} from Contacts? This can’t be undone.`)) cancel()
+                  }}
+                >
+                  <input type="hidden" name="id" value={c.id} />
+                  <button
+                    type="submit"
+                    class="text-xs text-destructive hover:underline"
+                    aria-label={`Delete ${c.name}`}
+                    data-testid="contact-delete-row">Delete</button
+                  >
+                </form>
+              {/if}
+            </span>
           </div>
           {#if c.tags.length > 0}
             <ul class="flex flex-wrap gap-1.5" aria-label="Tags">
