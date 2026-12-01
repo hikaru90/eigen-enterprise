@@ -2703,6 +2703,7 @@
       "projectStatusValues",
       "projectTaskSequence",
       "pushSubscription",
+      "releaseNotices",
       "retrievalQualityEvent",
       "session",
       "sessionRelations",

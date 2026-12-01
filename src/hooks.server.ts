@@ -30,6 +30,7 @@ import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { reportSpeechModelsAtStartup } from '$lib/server/llm/speech-models'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
+import { startReleaseNoticeTicker } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
 import { livePluginGateDeps } from '$lib/server/plugins/live'
@@ -57,6 +58,8 @@ if (!building) {
   startNotificationDispatchTicker()
   // Backups (plan/phase-backups.md): mirror ee's runs into kernel_events, alert the owner on a failed/missing night.
   startBackupHealthTicker()
+  // A new platform release: one push to the owner and admins, linking Settings → Updates (wish 9641ea7f).
+  startReleaseNoticeTicker()
   // Composition root: kernel → orchestrator → chat gateway. bootApp memoizes,
   // so repeated hook loads boot once per process; a failed boot logs and fails
   // loud (unhandled rejection) — the memo is cleared so the next call retries.

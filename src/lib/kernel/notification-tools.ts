@@ -57,7 +57,7 @@ const settingsSetInput = z
 /** One item of a person's inbox (src/lib/server/notifications/inbox.ts). */
 const inboxItemSchema = z.object({
   key: z.string(),
-  kind: z.enum(['question', 'task', 'task_update', 'coworker']),
+  kind: z.enum(['question', 'task', 'task_update', 'coworker', 'release']),
   title: z.string(),
   detail: z.string(),
   href: z.string(),
@@ -150,7 +150,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.inbox',
       module: 'kernel',
       summary:
-        'Your inbox (the bell in the top bar): what needs you, newest first — team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), and your AI co-workers\' finished results (coworker); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
+        'Your inbox (the bell in the top bar): what needs you, newest first — team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker), and — for the owner and admins — a newer eigenEnterprise release ready to install (release, href /settings/updates; it leaves once the server runs it); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: inboxSchema,
