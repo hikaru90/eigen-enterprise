@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { peekOffset, sideMove, type SidePanels, WheelSwipeTracker } from './side-swipe'
+import { drawerFollow, peekOffset, sideMove, type SidePanels, WheelSwipeTracker } from './side-swipe'
 
 /** Wheel events 16 ms apart, starting at t0. */
 function burst(tracker: WheelSwipeTracker, deltas: [number, number][], t0 = 0) {
@@ -137,5 +137,20 @@ describe('sideMove', () => {
   it('with the Assistant off there is no right side to pull in', () => {
     expect(sideMove('left', { ...phone, hasRight: false })).toBeNull()
     expect(sideMove('left', { ...desktop, hasRight: false })).toBeNull()
+  })
+})
+
+describe('drawerFollow (Contribute 1bb6c0e5: the phone drawer follows the finger)', () => {
+  it('a closed drawer comes in with the finger, never past fully open', () => {
+    expect(drawerFollow(0, 288, false)).toBe(-288)
+    expect(drawerFollow(100, 288, false)).toBe(-188)
+    expect(drawerFollow(288, 288, false)).toBe(0)
+    expect(drawerFollow(500, 288, false)).toBe(0)
+    expect(drawerFollow(-40, 288, false)).toBe(-288)
+  })
+  it('an open drawer goes out with the finger, never further right than open', () => {
+    expect(drawerFollow(-100, 288, true)).toBe(-100)
+    expect(drawerFollow(-400, 288, true)).toBe(-288)
+    expect(drawerFollow(60, 288, true)).toBe(0)
   })
 })

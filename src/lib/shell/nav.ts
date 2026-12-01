@@ -2,7 +2,6 @@ import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import type { EmbedPayload } from '$lib/module-host/embed'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
-import { companyHome, companySections } from './company-nav'
 /**
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
  * polish P-1/P-2): one fixed order — Messages, AI Co-workers, Calls, Calendar,
@@ -17,6 +16,7 @@ import { companyHome, companySections } from './company-nav'
  * Pure — shared by the server load and the shell component.
  */
 import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
+import { companyHome, companySections } from './company-nav'
 
 export type ShellNavItem = {
   id: string

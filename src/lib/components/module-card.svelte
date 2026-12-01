@@ -1,11 +1,11 @@
 <script lang="ts">
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
   import { enhance } from '$app/forms'
+  import { resolve } from '$app/paths'
+  import type { Pathname } from '$app/types'
   import { Button } from '$lib/components/ui/button'
   import { Switch } from '$lib/components/ui/switch'
-  import type { Pathname } from '$app/types'
   import type { ModuleOverview } from '$lib/server/overview/overview'
-  import { appHref } from '$lib/shell/href'
   import { iconFor } from '$lib/shell/module-icon'
   import { isDark, markOf, toneOf } from '$lib/shell/module-tone'
 
@@ -52,6 +52,7 @@
   const tone = $derived(toneOf(module.id))
   const mark = $derived(markOf(module.id, isDark(tone)))
   const Icon = $derived(iconFor(module.id))
+  const linkHref = $derived(href ? (href as string) : null)
 </script>
 
 <!-- A stage (near-square) with the part's mark, the name, and its counts as pills. -->
@@ -75,14 +76,17 @@
     />
   </div>
   <h3 class="mt-auto flex min-w-0 items-center gap-1.5 pt-6 text-[15px] font-medium">
-    {#if href}
-      <a href={appHref(href)} class="min-w-0 truncate outline-none after:absolute after:inset-0 after:content-['']"
-        >{module.name}</a
+    {#if linkHref}
+      <a
+        href={resolve(...([linkHref] as unknown as Parameters<typeof resolve>))}
+        class="min-w-0 truncate outline-none after:absolute after:inset-0 after:content-['']"
       >
+        {module.name}
+      </a>
     {:else}
       <span class="min-w-0 truncate">{module.name}</span>
     {/if}
-    {#if href}
+    {#if linkHref}
       <ArrowUpRight
         class="size-4 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
         aria-hidden="true"
@@ -111,7 +115,7 @@
   {#if canSwitch}
     <form
       method="post"
-      action={confirming || module.active ? '/settings/modules?/deactivate' : '/settings/modules?/activate'}
+      action={`${resolve('/settings/modules')}?/${confirming || module.active ? 'deactivate' : 'activate'}`}
       use:enhance={sending}
       bind:this={switchForm}
       class="relative z-10"

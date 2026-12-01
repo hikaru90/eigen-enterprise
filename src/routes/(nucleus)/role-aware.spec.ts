@@ -4,8 +4,8 @@ import { clearLoadedModules } from '$lib/module-host/mount-table'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { MEMBER_ROLES, type MemberRole } from '$lib/server/auth/roles'
 import { SubstrateUnavailableError } from '$lib/server/ee/client'
-import { buildShellNav } from '$lib/shell/nav'
 import { companySections } from '$lib/shell/company-nav'
+import { buildShellNav } from '$lib/shell/nav'
 import { settingsSections } from '$lib/shell/settings-nav'
 
 /**

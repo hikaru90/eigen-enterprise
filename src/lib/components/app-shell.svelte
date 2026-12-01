@@ -19,7 +19,7 @@
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
   import { motionDuration, panelSlide, prefersReducedMotion } from '$lib/gestures/panel-slide'
-  import { peekOffset, sideMove, type SidePanels } from '$lib/gestures/side-swipe'
+  import { drawerFollow, peekOffset, sideMove, type SidePanels } from '$lib/gestures/side-swipe'
   import { sideSwipe } from '$lib/gestures/side-swipe-action'
   import type { SwipeDirection } from '$lib/gestures/swipe'
   import { presenceLabel } from '$lib/messages/presence'
@@ -121,6 +121,16 @@
   let mounted = $state(false)
   let swipeOffset = $state(0)
   let swipeSettling = $state(false)
+  /**
+   * The phone drawer under a finger (Contribute 1bb6c0e5): its translateX while
+   * a horizontal touch drags it in or out, null when no finger drives it. The
+   * drawer is mounted while dragged in, so it follows the finger and eases the
+   * rest of the way when the swipe lands (or back when it is let go short).
+   */
+  let drawerDrag = $state<number | null>(null)
+  let drawerSettling = $state(false)
+  let drawerTimer: ReturnType<typeof setTimeout> | undefined
+  const DRAWER_EASE = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
   let settleTimer: ReturnType<typeof setTimeout> | undefined
   const SPRING_BACK = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
 
@@ -205,6 +215,7 @@
     drawerOpen = false
   }
   function toggleDrawer(): void {
+    skipDrawerOutro = false
     drawerOpen = !drawerOpen
   }
   function toggleSidebar(): void {
@@ -214,10 +225,29 @@
   /** Tailwind's `md`: the docked sidebar instead of the drawer. */
   const DESKTOP = '(min-width: 48rem)'
   const drawerSwipeStyle = $derived.by(() => {
-    if (!drawerOpen) return undefined
-    if (swipeOffset !== 0) return `transform: translateX(${swipeOffset}px);`
-    return swipeSettling ? `transform: translateX(0px); transition: ${SPRING_BACK};` : undefined
+    const ease = drawerSettling ? ` transition: ${DRAWER_EASE};` : ''
+    if (drawerDrag !== null) return `transform: translateX(${drawerDrag}px);${ease}`
+    return drawerSettling ? `transform: translateX(0px);${ease}` : undefined
   })
+  /** The drawer's width on this screen (w-72, at most 85vw). */
+  function drawerWidth(): number {
+    return Math.min(288, window.innerWidth * 0.85)
+  }
+  /** A drawer already eased out of sight is unmounted without a second slide. */
+  let skipDrawerOutro = false
+  function hideDraggedDrawer(): void {
+    skipDrawerOutro = true
+    drawerDrag = null
+  }
+  function settleDrawer(after?: () => void): void {
+    drawerSettling = true
+    if (drawerTimer !== undefined) clearTimeout(drawerTimer)
+    drawerTimer = setTimeout(() => {
+      drawerTimer = undefined
+      drawerSettling = false
+      after?.()
+    }, 220)
+  }
   const columnSwipeStyle = $derived.by(() => {
     if (drawerOpen) return undefined
     if (swipeOffset !== 0) return `transform: translateX(${swipeOffset}px);`
@@ -236,9 +266,31 @@
     if (prefersReducedMotion()) return
     clearSettleTimer()
     swipeSettling = false
+    if (!window.matchMedia(DESKTOP).matches) {
+      const move = sideMove(dx > 0 ? 'right' : 'left', currentSidePanels())
+      if (move === 'open-left' || move === 'close-left' || (drawerDrag !== null && !drawerSettling)) {
+        // The phone drawer follows the finger, in or out.
+        swipeOffset = 0
+        drawerSettling = false
+        skipDrawerOutro = false
+        drawerDrag = drawerFollow(dx, drawerWidth(), drawerOpen)
+        return
+      }
+    }
     swipeOffset = peekOffset(dx, currentSidePanels())
   }
   function onSwipeCancel(): void {
+    if (drawerDrag !== null) {
+      // Let go short: the drawer eases back where it was.
+      if (drawerOpen) {
+        drawerDrag = null
+        settleDrawer()
+      } else {
+        drawerDrag = -drawerWidth()
+        settleDrawer(hideDraggedDrawer)
+      }
+      return
+    }
     if (swipeOffset === 0) return
     swipeSettling = true
     swipeOffset = 0
@@ -260,6 +312,19 @@
     swipeOffset = 0
     const desktop = window.matchMedia(DESKTOP).matches
     const move = sideMove(direction, currentSidePanels())
+    if (drawerDrag !== null && (move === 'open-left' || move === 'close-left')) {
+      // The swipe landed: the drawer eases on from where the finger left it.
+      drawerOpen = move === 'open-left'
+      if (drawerOpen) {
+        drawerDrag = null
+        settleDrawer()
+      } else {
+        drawerDrag = -drawerWidth()
+        settleDrawer(hideDraggedDrawer)
+      }
+      return
+    }
+    drawerDrag = null
     if (move === 'open-left') {
       if (desktop) toggleSidebar()
       else drawerOpen = true
@@ -436,7 +501,7 @@
     </aside>
   {/if}
 
-  {#if drawerOpen}
+  {#if drawerOpen || drawerDrag !== null}
     <div class="fixed inset-0 z-40 md:hidden">
       <button
         type="button"
@@ -452,7 +517,8 @@
         data-testid="shell-drawer"
         style={drawerSwipeStyle}
         ontransitionend={onSwipeTransitionEnd}
-        transition:fly={{ x: -288, duration: motionDuration(200) }}
+        in:fly={{ x: -288, duration: drawerDrag !== null ? 0 : motionDuration(200) }}
+        out:fly={{ x: -288, duration: skipDrawerOutro ? 0 : motionDuration(200) }}
       >
         {@render sidebar()}
       </aside>

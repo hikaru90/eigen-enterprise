@@ -242,6 +242,48 @@ describe('app-shell.svelte', () => {
       await expect.element(page.getByTestId('assistant-panel')).not.toBeInTheDocument()
     })
 
+    it('on phones the drawer follows the finger in, and eases back out when let go short (Contribute 1bb6c0e5)', async () => {
+      renderShell()
+      const el = (await page.getByTestId('shell-content').elements())[0]
+      const touch = (type: string, x: number) => {
+        const t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 400 })
+        el.dispatchEvent(
+          new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+        )
+      }
+      touch('touchstart', 20)
+      touch('touchmove', 40)
+      touch('touchmove', 120)
+      const drawer = page.getByTestId('shell-drawer')
+      await expect.element(drawer).toBeInTheDocument()
+      const width = Math.min(288, window.innerWidth * 0.85)
+      await expect.element(drawer).toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${100 - width}, 0)` })
+      // Back and let go short of a swipe: it eases back out and goes.
+      touch('touchmove', 50)
+      await expect.element(drawer).toHaveStyle({ transform: `matrix(1, 0, 0, 1, ${30 - width}, 0)` })
+      touch('touchend', 50)
+      await expect.element(drawer).not.toBeInTheDocument()
+    })
+
+    it('on phones a swipe that lands eases the dragged drawer the rest of the way open', async () => {
+      renderShell()
+      const el = (await page.getByTestId('shell-content').elements())[0]
+      const touch = (type: string, x: number) => {
+        const t = new Touch({ identifier: 9, target: el, clientX: x, clientY: 400 })
+        el.dispatchEvent(
+          new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+        )
+      }
+      touch('touchstart', 20)
+      touch('touchmove', 40)
+      touch('touchmove', 140)
+      touch('touchend', 140)
+      const drawer = page.getByTestId('shell-drawer')
+      await expect.element(drawer).toHaveStyle({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })
+      await new Promise((r) => setTimeout(r, 300))
+      await expect.element(drawer).toBeInTheDocument()
+    })
+
     it('leaves vertical flicks and a container that scrolls sideways alone', async () => {
       renderShell()
       const content = (await page.getByTestId('shell-content').elements())[0]
@@ -323,7 +365,7 @@ describe('app-shell.svelte', () => {
       }
     })
 
-    it('shows a live horizontal peek on partial touch drag and springs back on cancel', async () => {
+    it('on phones a partial touch drag pulls the drawer itself, not a peek of the page, and lets it go on cancel', async () => {
       await page.viewport(414, 896)
       renderShell()
       const content = (await page.getByTestId('shell-content').elements())[0]
@@ -339,9 +381,8 @@ describe('app-shell.svelte', () => {
         new TouchEvent('touchmove', { touches: [moveTouch], changedTouches: [moveTouch], bubbles: true, cancelable: true }),
       )
 
-      await expect.poll(() => column.style.transform).toContain('translateX(')
-      expect(column.style.transform).not.toContain('translateX(-')
-      await expect.element(page.getByTestId('shell-drawer')).not.toBeInTheDocument()
+      await expect.element(page.getByTestId('shell-drawer')).toBeInTheDocument()
+      expect(column.style.transform).toBe('')
 
       const endTouch = touchAt(105)
       content.dispatchEvent(
