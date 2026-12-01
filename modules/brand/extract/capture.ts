@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { requireBrowserExecutable, type BrowserProbe } from '$lib/server/browser/executable'
 import { normalizeColor, type ElementFacts, type SiteFacts } from './facts-digest'
+import { navigateForCapture } from './navigation'
 import { assertPublicUrl } from './ssrf-guard'
 
 /**
@@ -17,7 +18,6 @@ export type CaptureDeps = { browser?: BrowserProbe }
 const MAX_SAMPLES_PER_SELECTOR = 40
 const VIEWPORT_WIDTH = 1280
 const MAX_SCREENSHOT_HEIGHT = 4000
-const NAVIGATION_TIMEOUT_MS = 20_000
 const JPEG_QUALITY = 80
 
 export const CAPTURED_SELECTORS = [
@@ -66,15 +66,7 @@ export async function captureSite(rawUrl: string, deps: CaptureDeps = {}): Promi
     const page = await browser.newPage({
       viewport: { width: VIEWPORT_WIDTH, height: 800 },
     })
-    try {
-      await page.goto(url.toString(), {
-        waitUntil: 'networkidle',
-        timeout: NAVIGATION_TIMEOUT_MS,
-      })
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      throw new Error(`capture navigation failed for ${url}: ${message}`, { cause: err })
-    }
+    await navigateForCapture(page, url.toString())
 
     const title = await page.title()
     const themeColor = await page

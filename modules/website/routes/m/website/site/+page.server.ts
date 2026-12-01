@@ -5,6 +5,7 @@ import { requireAdmin } from '$lib/server/auth/require-admin'
 import { addressesShowing } from '$lib/server/domains/addresses'
 import type { EeStatus } from '$lib/server/ee/client'
 import { ownerRun } from '$lib/server/website/owner-run'
+import { liveSiteUrl } from '../../../../site-url'
 
 /**
  * /m/website/site: the company site's public address (D-W1 — exactly one
@@ -49,7 +50,7 @@ export const load = (async (event): Promise<SiteData> => {
     managed: true,
     reason: null,
     publicHost,
-    siteUrl: publicHost ? `https://${publicHost}` : `https://${status.settings.consoleHost}`,
+    siteUrl: liveSiteUrl({ publicHost, consoleHost: status.settings.consoleHost, addresses }),
     addresses,
     addressesError,
   }
