@@ -78,6 +78,7 @@ export const AI_TASKS = {
   'brain.temporal_hints': { product: 'brain', label: 'Dates in questions', op: 'temporal_hint_bindings' },
   'brain.retrieval_rerank': { product: 'brain', label: 'Ranking search results', op: 'retrieval_rerank' },
   'brain.retrieval_embedding': { product: 'brain', label: 'Search embeddings' },
+  'brain.message_search_embedding': { product: 'brain', label: 'Message search embeddings' },
   'brain.delete_search_query': { product: 'brain', label: 'Finding what to delete', op: 'delete_search_query' },
   'brain.delete_target': { product: 'brain', label: 'Choosing what to delete', op: 'delete_target_resolver' },
   'brain.community_summary': { product: 'brain', label: 'Topic summaries', op: 'community_summary_batch' },

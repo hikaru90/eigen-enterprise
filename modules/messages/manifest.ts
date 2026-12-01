@@ -25,6 +25,7 @@ export const MESSAGES_TOOL_NAMES = [
   'messages.list_channels',
   'messages.read',
   'messages.thread',
+  'messages.search',
   'messages.members',
   'messages.presence',
   ...MESSAGES_WRITE_TOOLS,

@@ -52,6 +52,8 @@
   import { docTitle } from '$lib/shell/title'
   import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
   import ConversationRow from '../../ui/conversation-row.svelte'
+  import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
+  import { nearTop } from '../../ui/near-top'
   import { createDrafts } from '../../ui/drafts'
   import MessageComposer from '../../ui/message-composer.svelte'
   import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
@@ -389,8 +391,9 @@
     )
   }
 
-  async function loadEarlier() {
-    if (!selectedId || messages.length === 0) return
+  /** One older page above the current ones, keeping what is on screen where it is; true = a page came in. */
+  async function loadEarlier(): Promise<boolean> {
+    if (!selectedId || messages.length === 0 || !hasMore || loadingEarlier) return false
     loadingEarlier = true
     const id = selectedId
     const before = listEl ? listEl.scrollHeight - listEl.scrollTop : 0
@@ -398,13 +401,15 @@
       const older = await api<{ messages: MessageView[]; hasMore: boolean }>(
         `/api/messages/conversations/${id}/messages?before=${encodeURIComponent(messages[0].id)}`,
       )
-      if (selectedId !== id) return
+      if (selectedId !== id) return false
       messages = mergeMessages(messages, older.messages)
       hasMore = older.hasMore
       await tick()
       if (listEl) listEl.scrollTop = listEl.scrollHeight - before
+      return older.messages.length > 0
     } catch (err) {
       errorText = failure(err, 'Loading earlier messages in Messages')
+      return false
     } finally {
       loadingEarlier = false
     }
@@ -707,6 +712,24 @@
   async function jumpToQuote(q: Quote) {
     notice = null
     if (q.deleted) return
+    await jumpToMessage(q)
+  }
+
+  /** messages.search for the open conversation (the search box's client). */
+  function searchOpen(query: string): Promise<SearchResultView> {
+    if (!selectedId) throw new Error('no conversation is open')
+    return api<SearchResultView>(
+      `/api/messages/conversations/${selectedId}/search?q=${encodeURIComponent(query)}`,
+    )
+  }
+
+  function jumpToHit(hit: SearchHitView) {
+    void jumpToMessage(hit.message)
+  }
+
+  /** Scrolls to a message of the open conversation (a thread reply opens its thread), paging back as far as QUOTE_JUMP_PAGES. */
+  async function jumpToMessage(q: { id: string; parentId: string | null }) {
+    notice = null
     if (q.parentId !== null) {
       if (thread?.parent.id !== q.parentId) await openThread(q.parentId)
       await tick()
@@ -730,9 +753,7 @@
     await tick()
     const el = listEl?.querySelector<HTMLElement>(rowSelector('messages-item', q.id))
     if (el) highlight(el, q.id)
-    else
-      notice =
-        'The original message is too far back to show here. Use "Load earlier" to go further.'
+    else notice = 'That message is too far back to show here. Use "Load earlier" to go further.'
   }
 
   // ── reactions, edit, delete ─────────────────────────────────────────────
@@ -1333,6 +1354,13 @@
           client={calls}
         />
 
+        {#key selected.id}
+          <ConversationSearch
+            search={searchOpen}
+            onjump={jumpToHit}
+            label={selected.kind === 'channel' ? `#${selected.title}` : selected.title}
+          />
+        {/key}
         <div class="relative shrink-0">
           {#if members}
             <button
@@ -1429,7 +1457,11 @@
           : selected.title}"
       >
         {#if hasMore}
-          <div class="flex justify-center pt-4">
+          <div
+            class="flex justify-center pt-4"
+            use:nearTop={{ root: listEl, load: loadEarlier }}
+            data-testid="messages-earlier-sentinel"
+          >
             <Button
               variant="outline"
               size="sm"

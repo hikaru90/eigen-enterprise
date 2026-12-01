@@ -7,6 +7,7 @@ import {
   messageConversations as conversations,
   messageDriveFolders as driveFolders,
   messageEvents as events,
+  messageEmbeddings as embeddings,
   messageMentions as mentions,
   messageReactions as reactions,
   messages,
@@ -164,7 +165,53 @@ export function dbMessagesStore(db: AppDatabase): MessagesStore {
       return rows.map((r) => r.m as Message)
     },
     async updateMessage(id, patch) {
-      await db.update(messages).set(patch).where(eq(messages.id, id))
+      await db.transaction(async (tx) => {
+        await tx.update(messages).set(patch).where(eq(messages.id, id))
+        if (patch.body !== undefined) await tx.delete(embeddings).where(eq(embeddings.messageId, id))
+      })
+    },
+    async keywordSearch(conversationId, query, limit) {
+      return (await db
+        .select()
+        .from(messages)
+        .where(
+          and(
+            eq(messages.conversationId, conversationId),
+            isNull(messages.deletedAt),
+            ne(messages.body, ''),
+            sql`to_tsvector('simple', ${messages.body}) @@ websearch_to_tsquery('simple', ${query})`,
+          ),
+        )
+        .orderBy(desc(messages.createdAt), desc(messages.id))
+        .limit(limit)) as Message[]
+    },
+    async semanticSearch(conversationId, embedding, maxDistance, limit) {
+      const distance = sql`${embeddings.embedding} <=> ${JSON.stringify(embedding)}::vector`
+      const rows = await db
+        .select({ m: messages })
+        .from(messages)
+        .innerJoin(embeddings, eq(embeddings.messageId, messages.id))
+        .where(and(eq(messages.conversationId, conversationId), isNull(messages.deletedAt), sql`${distance} <= ${maxDistance}`))
+        .orderBy(distance)
+        .limit(limit)
+      return rows.map((r) => r.m as Message)
+    },
+    async unembedded(conversationId, limit) {
+      const rows = await db
+        .select({ m: messages })
+        .from(messages)
+        .leftJoin(embeddings, eq(embeddings.messageId, messages.id))
+        .where(and(eq(messages.conversationId, conversationId), isNull(messages.deletedAt), ne(messages.body, ''), isNull(embeddings.messageId)))
+        .orderBy(desc(messages.createdAt), desc(messages.id))
+        .limit(limit)
+      return rows.map((r) => r.m as Message)
+    },
+    async setEmbeddings(rows) {
+      if (rows.length === 0) return
+      await db
+        .insert(embeddings)
+        .values(rows)
+        .onConflictDoUpdate({ target: embeddings.messageId, set: { embedding: sql`excluded.embedding`, embeddedAt: sql`now()` } })
     },
     async listReplies(parentId) {
       return (await db

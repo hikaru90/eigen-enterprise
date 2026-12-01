@@ -216,6 +216,7 @@ describe('messages.* for an AI co-worker (plan/phase-ai-coworkers.md C3: a membe
         'messages.list_channels',
         'messages.read',
         'messages.thread',
+        'messages.search',
         'messages.members',
         'messages.open_dm',
         'messages.post',
@@ -277,5 +278,21 @@ describe('messages.* for an AI co-worker (plan/phase-ai-coworkers.md C3: a membe
     await as('messages.mark_read', { conversation_id: general.id })
     const listed = (await as('messages.list_channels', {})) as { conversations: Array<{ id: string; unread: number }> }
     expect(listed.conversations.find((c) => c.id === general.id)?.unread).toBe(0)
+  })
+})
+
+describe('messages.search', () => {
+  it('a person searches a conversation they may see; others get not found', async () => {
+    const f = await seeded()
+    f.deps.search = { embed: async (_u, texts) => texts.map(() => [1, 0]) }
+    const human = (id: string): ToolContext => ({ principal: { id, kind: 'human', roles: ['member'] }, requestId: 'r1' })
+    const r = (await f.tools['messages.search'].handler(human('bea'), { conversation_id: f.dm.id, query: 'dm' })) as {
+      hits: Array<{ message: { body: string }; match: string }>
+      partial: boolean
+    }
+    expect(r.hits.map((h) => [h.message.body, h.match])).toEqual([['private dm', 'both']])
+    await expect(f.tools['messages.search'].handler(human('owner'), { conversation_id: f.dm.id, query: 'dm' })).rejects.toMatchObject({
+      code: 'not_found',
+    })
   })
 })

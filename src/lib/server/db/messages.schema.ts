@@ -1,4 +1,5 @@
-import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid, vector, type AnyPgColumn } from 'drizzle-orm/pg-core'
 
 /**
  * Messages core (plan/phase-workspace.md C1, migration 0109). Company-level
@@ -51,6 +52,21 @@ export const messages = pgTable('messages', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   /** A call line (0123): how a DM/channel call ended; null for ordinary messages. One per call. */
   call: jsonb('call').$type<{ callId: string; outcome: 'ended' | 'missed' | 'declined'; durationSeconds: number | null }>(),
+}, (t) => [
+  /** Keyword search inside a conversation (0207). */
+  index('messages_body_fts_idx').using('gin', sql`to_tsvector('simple', ${t.body})`),
+])
+
+/**
+ * A message's embedding for semantic search (0207): filled lazily when someone searches the
+ * conversation; an edit drops the row so the new text is embedded again.
+ */
+export const messageEmbeddings = pgTable('message_embeddings', {
+  messageId: uuid('message_id')
+    .primaryKey()
+    .references(() => messages.id, { onDelete: 'cascade' }),
+  embedding: vector('embedding', { dimensions: 1536 }).notNull(),
+  embeddedAt: timestamp('embedded_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
 export const messageEvents = pgTable('message_events', {
