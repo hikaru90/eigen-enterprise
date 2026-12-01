@@ -198,6 +198,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/mail/unsubscribe/[token] ?/default': transport(PUBLIC),
 
   // ─── Contacts (Email › People) ────────────────────────────────────────────
+  '/(nucleus)/m/email/people ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people ?/log': tool('contacts.log_contact'),
   '/(nucleus)/m/email/people/[id] ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people/[id] ?/log': tool('contacts.log_contact'),
@@ -476,6 +477,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/profile/avatar POST': tool('members.set_my_picture'),
 
   // ─── Settings and the kernel ──────────────────────────────────────────────
+  '/(nucleus)/settings ?/backupRemove': tool('members.remove_my_backup_email'),
+  '/(nucleus)/settings ?/backupSet': tool('members.set_my_backup_email'),
+  '/(nucleus)/settings ?/backupVerify': tool('members.verify_my_backup_email'),
   '/(nucleus)/settings ?/changeEmail': human(SIGN_IN),
   '/(nucleus)/settings/backups ?/check': noEffect('Verifies one backup end to end (download, decrypt, hash); writes nothing.'),
   '/(nucleus)/settings/backups ?/run': tool('kernel.backup_run'),

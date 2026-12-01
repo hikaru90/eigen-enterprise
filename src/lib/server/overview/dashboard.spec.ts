@@ -121,7 +121,7 @@ function taskDeps(): AssignedTaskDeps {
   ]
   const deps: AssignedTaskDeps = {
     store: memoryAssignedTaskStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     notify: async () => {},
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')

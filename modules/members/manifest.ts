@@ -16,6 +16,10 @@ export const MEMBERS_TOOL_NAMES = [
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
+  'members.get_my_backup_email',
+  'members.set_my_backup_email',
+  'members.verify_my_backup_email',
+  'members.remove_my_backup_email',
 ] as const
 
 /**

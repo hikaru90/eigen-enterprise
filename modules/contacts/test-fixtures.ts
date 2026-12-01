@@ -22,6 +22,14 @@ export function fixture() {
     roles[userId] = 'member'
     people.set(userId, name)
   }
+  /** Removed members' kept names (Contribute 81f2b4a7). */
+  const former = new Map<string, string>()
+  /** A member is removed: no longer in the company, their name kept as a former member. */
+  const leave = (userId: string) => {
+    former.set(userId, `${people.get(userId)} (former member)`)
+    people.delete(userId)
+    delete roles[userId]
+  }
   let clock = Date.parse('2026-11-12T09:00:00Z')
   let ids = 0
   /** What the mail port answers, and who asked it with which addresses. */
@@ -34,6 +42,7 @@ export function fixture() {
     store,
     directory: {
       names: async () => new Map(people),
+      formerNames: async () => former,
       // Members › Groups as the store keeps them (tests add groups and members, also later).
       groups: async () => [...store.groups].map(([id, g]) => ({ id, name: g.name, memberIds: [...g.members] })),
     },
@@ -44,7 +53,7 @@ export function fixture() {
     now: () => new Date((clock += 1000)),
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
   }
-  return { deps, store, events, mail, mailWith, join }
+  return { deps, store, events, mail, mailWith, join, leave }
 }
 
 export const user = (userId: string) => ({ kind: 'user' as const, userId })

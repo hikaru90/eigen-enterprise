@@ -23176,6 +23176,28 @@
         "type": "object"
       },
       "module": "members",
+      "name": "members.get_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
       "name": "members.get_open_join",
       "output": null,
       "permission": {
@@ -23426,6 +23448,59 @@
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.remove_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 80,
@@ -23581,6 +23656,36 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.verify_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },

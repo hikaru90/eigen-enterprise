@@ -152,7 +152,7 @@ async function ownedHandover(d: HandoverDeps, actor: HandoverActor, id: string):
   await requireMember(d, actor.userId, NOT_A_MEMBER)
   const h = await requireHandover(d, id)
   if (h.ownerId !== actor.userId) {
-    const owner = (await d.directory.get(h.ownerId))?.name ?? FORMER_MEMBER
+    const owner = (await d.directory.get(h.ownerId))?.name ?? (await d.directory.formerName(h.ownerId)) ?? FORMER_MEMBER
     throw new HandoverError('forbidden', `Only ${owner} changes "${h.title}": it is their handover. Everyone in the company reads it.`)
   }
   return h
@@ -172,7 +172,7 @@ function namesOf(d: HandoverDeps): Names {
   return (id) => {
     let p = cache.get(id)
     if (!p) {
-      p = d.directory.get(id).then((m) => ({ id, name: m?.name ?? FORMER_MEMBER }))
+      p = d.directory.get(id).then(async (m) => ({ id, name: m?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
       cache.set(id, p)
     }
     return p

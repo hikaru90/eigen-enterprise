@@ -87,6 +87,19 @@ describe('creating a contact', () => {
   })
 })
 
+describe('a removed member (Contribute 81f2b4a7)', () => {
+  it('keeps their name on the contacts they added and held, as a former member; they are no one to share with', async () => {
+    const { deps, leave } = fixture()
+    const c = await createContact(deps, ana, { name: 'Mara Voss' })
+    await updateContact(deps, ana, c.id, { ownerId: 'ana' } as never)
+    leave('ana')
+    expect(await getContact(deps, olga, c.id)).toMatchObject({
+      createdByName: 'Ana Lind (former member)',
+      ownerName: 'Ana Lind (former member)',
+    })
+  })
+})
+
 describe('who can see a contact', () => {
   it('a private contact: its creator, the owner and admins (and the agent) — nobody else', async () => {
     const { deps } = fixture()

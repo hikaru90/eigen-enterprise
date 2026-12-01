@@ -1,6 +1,6 @@
-import type { MessagesDeps } from './service'
-import type { Conversation, Message, Person } from './store'
-import { canUse, conversationTitle } from './service'
+import type { MessagesDeps, People } from './service'
+import type { Conversation, Message } from './store'
+import { canUse, conversationTitle, displayName, peopleById } from './service'
 
 /**
  * A person's mentions for the notification bell (notifications.inbox): the
@@ -20,7 +20,7 @@ import type { Mention } from '$lib/ports/messages'
 export async function mentionsOf(d: MessagesDeps, userId: string): Promise<Mention[]> {
   const rows = (await d.store.mentionsOf(userId, MENTIONS_LIMIT)).filter((m) => m.authorId !== userId)
   if (rows.length === 0) return []
-  const people = new Map<string, Person>((await d.directory.listPeople()).map((p) => [p.id, p]))
+  const people = await peopleById(d)
   const seen = new Map<string, Conversation | null>()
   const out: Mention[] = []
   for (const m of rows) {
@@ -30,18 +30,18 @@ export async function mentionsOf(d: MessagesDeps, userId: string): Promise<Menti
     }
     const c = seen.get(m.conversationId)
     if (!c) continue
-    out.push(toMention(m, `#${await conversationTitle(d, userId, c, people)}`, people.get(m.authorId)))
+    out.push(toMention(m, `#${await conversationTitle(d, userId, c, people)}`, people))
   }
   return out
 }
 
-function toMention(m: Message, where: string, author: Person | undefined): Mention {
+function toMention(m: Message, where: string, people: People): Mention {
   return {
     messageId: m.id,
     conversationId: m.conversationId,
     parentId: m.parentId,
     where,
-    author: { id: m.authorId, name: author ? author.name.trim() || author.email : 'Former member' },
+    author: { id: m.authorId, name: displayName(people, m.authorId) },
     body: m.body,
     at: m.createdAt.toISOString(),
   }

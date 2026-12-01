@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { docTitle } from '$lib/shell/title'
-  import PublicFrame from '$lib/components/page/public-frame.svelte'
   import type { ActionData } from './$types'
   import type { PageData } from './$types'
   import { enhance } from '$app/forms'
@@ -9,9 +7,12 @@
   import AuthCodeStep from '$lib/components/auth-code-step.svelte'
   import AuthSocialButtons from '$lib/components/auth-social-buttons.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PublicFrame from '$lib/components/page/public-frame.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
+  import { docTitle } from '$lib/shell/title'
   import { emailCodeRequestSchema } from '$lib/validation/auth'
 
   /** Passwordless sign-in: email → 6-digit code (Better Auth emailOTP). */
@@ -72,6 +73,7 @@
           message={'notice' in form ? form.notice : undefined}
           error={'message' in form ? form.message : undefined}
           agent={'agent' in form ? form.agent : null}
+          backup={'backup' in form && form.backup === true}
         />
       {:else}
         {#if demo}
@@ -149,6 +151,14 @@
               {/if}
             </div>
             <Button type="submit" class="w-full rounded-[4px]">Send code</Button>
+            <!-- Contribute 979cad5c: the main mailbox is out of reach — the same code, to the confirmed backup address. -->
+            <button
+              type="submit"
+              name="to"
+              value="backup"
+              class="text-muted-foreground block w-full text-center text-xs underline-offset-2 hover:underline"
+              data-testid="send-code-backup">{m.login_send_code_backup()}</button
+            >
             {#if form && 'message' in form && form.message}
               <ErrorNotice
                 class="text-xs"

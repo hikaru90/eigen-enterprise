@@ -49,6 +49,10 @@ export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
       async list() {
         return (await dbMemberStore.listMembers()).map((m) => ({ id: m.id, name: m.name, email: m.email, kind: m.kind }))
       },
+      async formerName(id) {
+        const { formerMemberName } = await import('$lib/server/members/former')
+        return formerMemberName(id)
+      },
     },
     notify: liveNotify,
     // A task given to an AI co-worker queues its turn (plan/phase-ai-coworkers.md C6), through the co-workers'

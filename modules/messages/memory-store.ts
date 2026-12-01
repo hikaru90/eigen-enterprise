@@ -242,9 +242,14 @@ export class MemoryDirectory implements Directory {
   constructor(
     public people: Person[] = [],
     public roles = new Map<string, 'owner' | 'admin' | 'member'>(),
+    /** Removed members' kept names, labelled (Contribute 81f2b4a7). */
+    public former = new Map<string, string>(),
   ) {}
   async listPeople() {
     return this.people
+  }
+  async formerNames() {
+    return this.former
   }
   async role(userId: string) {
     return this.roles.get(userId) ?? null

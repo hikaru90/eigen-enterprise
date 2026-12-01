@@ -208,6 +208,10 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
+  // A person's own backup email (Contribute 979cad5c): mails a code to an address they give (internal).
+  'members.set_my_backup_email',
+  'members.verify_my_backup_email',
+  'members.remove_my_backup_email',
   // Assistant: naming one's own conversation (internal).
   'assistant.conversation_rename',
   // Drive (writes, documents, archive, files, sheets, artifacts) is an official module now, gated by

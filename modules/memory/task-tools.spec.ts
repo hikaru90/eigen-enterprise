@@ -14,7 +14,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
   const notify = vi.fn(async () => {})
   const deps: AssignedTaskDeps = {
     store: memoryAssignedTaskStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     notify,
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')

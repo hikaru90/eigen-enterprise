@@ -216,3 +216,22 @@ export const passkey = pgTable(
   },
   (t) => [index('passkey_user_idx').on(t.userId)],
 )
+
+/**
+ * A person's backup (recovery) email (0217, Contribute 979cad5c): sign-in codes
+ * can go there when the main mailbox is out of reach — only once verified
+ * (verifiedAt) by a code sent to it. The pending code is a sha-256 hash.
+ */
+export const userBackupEmail = pgTable('user_backup_email', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+  codeHash: text('code_hash'),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+  codeAttempts: integer('code_attempts').default(0).notNull(),
+  codeSentAt: timestamp('code_sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})

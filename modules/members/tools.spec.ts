@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { memoryStore } from '$lib/server/members/memory-store'
+import { memoryBackupEmailStore } from '$lib/server/auth/backup-email'
 import { memoryGroupStore } from '$lib/server/members/groups'
+import { memoryStore } from '$lib/server/members/memory-store'
 import { memoryOpenJoinStore } from '$lib/server/members/open-join'
 import { createMembersTools } from './tools'
 
@@ -195,5 +196,48 @@ describe('members.remove and a person’s own profile', () => {
     await expect(tool('members.set_my_name').handler(me, { first_name: '', last_name: 'L' })).rejects.toThrow(/First name is required/)
     await expect(tool('members.set_my_picture').handler(me, { image_base64: 'AQ==', mime: 'image/webp' })).rejects.toThrow(/not a WebP/)
     await expect(tool('members.set_my_called').handler(agent, { name: 'X' })).rejects.toThrow(/no person/)
+  })
+})
+
+describe('my backup email (Contribute 979cad5c)', () => {
+  function withBackup() {
+    const sent: Array<{ to: string; text: string }> = []
+    const store = memoryBackupEmailStore()
+    const tools = createMembersTools({
+      backupEmail: async () => ({
+        store,
+        primaryEmailOf: async (userId) => (userId === 'm' ? 'm@k.co' : null),
+        userIdByEmail: async (email) => (email === 'm@k.co' ? 'm' : null),
+        send: async (mail) => void sent.push(mail),
+        newCode: () => '424242',
+      }),
+    })
+    const tool = (name: string) => tools.find((t) => t.name === name)!
+    const me = { principal: { id: 'm', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
+    const agent = { principal: { id: 'orchestrator', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
+    return { tool, me, agent, sent }
+  }
+
+  it('adds, confirms with the mailed code, reads and removes my own backup address', async () => {
+    const { tool, me, sent } = withBackup()
+    expect(await tool('members.get_my_backup_email').handler(me, {})).toEqual({ backup: null })
+    expect(await tool('members.set_my_backup_email').handler(me, { email: 'm@private.test' })).toEqual({
+      backup: { email: 'm@private.test', verified: false },
+    })
+    expect(sent.map((s) => s.to)).toEqual(['m@private.test'])
+    await expect(tool('members.verify_my_backup_email').handler(me, { code: '000000' })).rejects.toThrow(/not right/)
+    expect(await tool('members.verify_my_backup_email').handler(me, { code: '424242' })).toEqual({
+      backup: { email: 'm@private.test', verified: true },
+    })
+    expect(await tool('members.get_my_backup_email').handler(me, {})).toEqual({ backup: { email: 'm@private.test', verified: true } })
+    expect(await tool('members.remove_my_backup_email').handler(me, {})).toEqual({ backup: null })
+    expect(await tool('members.get_my_backup_email').handler(me, {})).toEqual({ backup: null })
+  })
+
+  it('belongs to a person: refused for a call that runs as no person', async () => {
+    const { tool, agent } = withBackup()
+    await expect(tool('members.set_my_backup_email').handler(agent, { email: 'x@y.test' })).rejects.toThrow(/no person/)
+    expect(tool('members.set_my_backup_email')).toMatchObject({ auditClass: 'external' })
+    expect(tool('members.get_my_backup_email')).toMatchObject({ auditClass: 'read' })
   })
 })

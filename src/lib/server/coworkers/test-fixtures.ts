@@ -4,17 +4,17 @@ import type { AgentRuntime } from '$lib/kernel/agent-runtime'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { memoryAssignedTaskStore } from '$lib/server/memory/assigned-tasks/memory-store'
 import { AssignedTaskError, getTask, type AssignedTaskDeps, type TaskNotification } from '$lib/server/memory/assigned-tasks/service'
+import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from '../../../../modules/coworkers/server/live-turns'
+import { MemoryRhythmStore } from '../../../../modules/coworkers/server/rhythms'
+import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
+import { coworkerAgentId, coworkerEmail } from '../../../../modules/coworkers/server/service'
+import { checkCoworkerDelegation, queueTaskWork } from '../../../../modules/coworkers/server/task-work'
 import { createTaskTools } from '../../../../modules/memory/task-tools'
 import { MessagesHub } from '../../../../modules/messages/hub'
 import { messagesChat } from '../../../../modules/messages/ports'
 import { addCoworker, fixture } from '../../../../modules/messages/test-fixtures'
 import { createMessagesTools } from '../../../../modules/messages/tools'
 import { TypingBoard } from '../../../../modules/messages/typing'
-import { composeCoworkerTurns, type ComposeCoworkerTurnsInput } from '../../../../modules/coworkers/server/live-turns'
-import { MemoryRhythmStore } from '../../../../modules/coworkers/server/rhythms'
-import { MemoryCoworkerRunStore } from '../../../../modules/coworkers/server/run-store'
-import { coworkerAgentId, coworkerEmail } from '../../../../modules/coworkers/server/service'
-import { checkCoworkerDelegation, queueTaskWork } from '../../../../modules/coworkers/server/task-work'
 
 /**
  * The co-worker turns over in-memory Messages (owner Olga, members Bea and
@@ -115,6 +115,7 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
     directory: {
       get: async (id) => f.directory.people.find((p) => p.id === id) ?? null,
       list: async () => f.directory.people,
+      formerName: async () => null,
     },
     notify: async (userId, n) => {
       notified.push({ userId, n })

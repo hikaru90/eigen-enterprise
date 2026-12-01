@@ -73,6 +73,10 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   session: excluded('sign-in sessions; they only work on this server'),
   verification: excluded('one-time sign-in codes; they expire in minutes'),
   member_invite: fullWith('token_hash'),
+  // A person's backup sign-in address (0217): the pending code's hash is a secret.
+  user_backup_email: fullWith('code_hash'),
+  // Removed members' kept names (0216): who did what after they left.
+  former_member: full,
   member_open_join: full,
   company_join: full,
   demo_guest_access: full,

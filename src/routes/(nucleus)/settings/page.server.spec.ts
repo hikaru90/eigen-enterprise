@@ -28,6 +28,52 @@ vi.mock('$lib/server/profile/service', () => ({
   })),
 }))
 
+const backup = vi.hoisted(() => ({ deps: null as unknown, sent: [] as Array<{ to: string }> }))
+vi.mock('$lib/server/auth/backup-email-live', async () => {
+  const { memoryBackupEmailStore } = await import('$lib/server/auth/backup-email')
+  const store = memoryBackupEmailStore()
+  return {
+    backupEmailDeps: async () => ({
+      store,
+      primaryEmailOf: async () => 'a@b.c',
+      userIdByEmail: async () => 'u1',
+      send: async (mail: { to: string }) => void backup.sent.push(mail),
+      newCode: () => '424242',
+    }),
+  }
+})
+
+describe('/settings — backup email (Contribute 979cad5c)', () => {
+  const post = (fields: Record<string, string>) =>
+    ({ locals: { user: { id: 'u1', email: 'a@b.c' } }, request: new Request('http://localhost/settings', { method: 'POST', body: new URLSearchParams(fields) }) }) as never
+
+  it('adds an address (a code is mailed to it), confirms it, shows it and removes it', async () => {
+    expect(await actions.backupSet(post({ email: 'ada@private.test' }))).toEqual({
+      backupAction: 'set',
+      backup: { email: 'ada@private.test', verified: false },
+    })
+    expect(backup.sent.map((s) => s.to)).toEqual(['ada@private.test'])
+    expect(await actions.backupVerify(post({ code: '111111' }))).toMatchObject({
+      status: 400,
+      data: { backupAction: 'verify', backupError: expect.stringMatching(/not right/) },
+    })
+    expect(await actions.backupVerify(post({ code: '424242' }))).toEqual({
+      backupAction: 'verify',
+      backup: { email: 'ada@private.test', verified: true },
+    })
+    expect((await load({ locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)).backup).toEqual({
+      email: 'ada@private.test',
+      verified: true,
+    })
+    expect(await actions.backupRemove(post({}))).toEqual({ backupAction: 'remove', backup: null })
+  })
+
+  it('refuses signed-out posts', async () => {
+    const out = await actions.backupSet({ locals: { user: null }, request: new Request('http://x', { method: 'POST', body: new URLSearchParams({ email: 'x@y.z' }) }) } as never)
+    expect(out).toMatchObject({ status: 401 })
+  })
+})
+
 describe('/settings — the Account section', () => {
   it('redirects unauthenticated load', async () => {
     await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
@@ -55,11 +101,12 @@ describe('/settings — the Account section', () => {
           lastSeen: '2026-11-20T08:00:00.000Z',
         },
       ],
+      backup: null,
     })
   })
 
-  it('exposes only the email action — sign-in is passwordless, the password form is gone', () => {
-    expect(Object.keys(actions)).toEqual(['changeEmail'])
+  it('exposes the email action and the backup-email steps — sign-in is passwordless, the password form is gone', () => {
+    expect(Object.keys(actions)).toEqual(['changeEmail', 'backupSet', 'backupVerify', 'backupRemove'])
   })
 
   it('returns 401 for unauthenticated account actions', async () => {

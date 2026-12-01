@@ -14,7 +14,7 @@ vi.mock('../../../../live', () => ({
   timeZoneFor: async () => 'Europe/Berlin',
 }))
 
-import { createContact, getContact } from '../../../../service'
+import { createContact, getContact, setShared } from '../../../../service'
 import { fixture, user } from '../../../../test-fixtures'
 import { actions, load } from './+page.server'
 import { actions as detailActions, load as detailLoad } from './[id]/+page.server'
@@ -274,6 +274,23 @@ describe('/m/email/people/[id]', () => {
       status: 303,
       location: '/m/email/people',
     })
+    expect(f.store.rows.size).toBe(0)
+  })
+})
+
+describe('/m/email/people ?/delete (Contribute 830cd748: delete right from the list)', () => {
+  it('deletes the contact named by id for the person who added it; anyone else is refused', async () => {
+    const mara = await createContact(f.deps, user('ana'), { name: 'Mara Voss' })
+    await setShared(f.deps, user('ana'), mara.id, true)
+    const refused = await actions.delete({
+      locals: signedIn('ben'),
+      request: post([['id', mara.id]]),
+    } as never)
+    expect(refused).toMatchObject({ status: 403 })
+    expect(f.store.rows.size).toBe(1)
+    expect(
+      await actions.delete({ locals: signedIn('ana'), request: post([['id', mara.id]]) } as never),
+    ).toEqual({ action: 'delete', id: mara.id })
     expect(f.store.rows.size).toBe(0)
   })
 })

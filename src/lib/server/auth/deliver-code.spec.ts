@@ -8,6 +8,14 @@ describe('deliverSignInCode', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@b.co', subject: 'Your Eigen Enterprise code: 123456' }))
   })
 
+  it('sends the code to the backup address when asked to (Contribute 979cad5c); the harness still finds it by the account', async () => {
+    const send = vi.fn(async () => undefined)
+    const record = vi.fn()
+    await deliverSignInCode({ email: 'a@b.co', otp: '123456', to: 'a@private.test' }, { mailConfigured: true, dev: true, send, log: vi.fn(), record })
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@private.test' }))
+    expect(record).toHaveBeenCalledWith('a@b.co', '123456')
+  })
+
   it('fails loudly in production when no mail delivery is configured (never logs the code)', async () => {
     const log = vi.fn()
     await expect(

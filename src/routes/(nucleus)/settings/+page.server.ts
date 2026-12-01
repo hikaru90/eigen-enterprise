@@ -2,6 +2,16 @@ import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
 import { APIError } from 'better-auth/api'
 import { auth } from '$lib/server/auth'
+import {
+  BackupEmailError,
+  getBackupEmail,
+  removeBackupEmail,
+  setBackupEmail,
+  verifyBackupEmail,
+  type BackupEmailDeps,
+  type BackupEmailView,
+} from '$lib/server/auth/backup-email'
+import { backupEmailDeps } from '$lib/server/auth/backup-email-live'
 import { getProfile } from '$lib/server/profile/service'
 import { listPushDevicesForUser } from '$lib/server/push/subscription'
 
@@ -29,14 +39,38 @@ export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }
-  const [p, pushDevices] = await Promise.all([
+  const [p, pushDevices, backup] = await Promise.all([
     getProfile(event.locals.user.id),
     listPushDevicesForUser(event.locals.user.id),
+    backupEmailDeps().then((d) => getBackupEmail(d, event.locals.user!.id)),
   ])
   return {
     user: event.locals.user,
     profile: { firstName: p.firstName, lastName: p.lastName, name: p.name, email: p.email, image: p.image, complete: p.complete },
     pushDevices,
+    backup,
+  }
+}
+
+type BackupAction = 'set' | 'verify' | 'remove'
+
+/**
+ * One backup-email step (Contribute 979cad5c) — the same service as
+ * members.set_my_backup_email / verify_my_backup_email / remove_my_backup_email.
+ * A refused step (wrong code, too soon …) is the person's sentence.
+ */
+async function backupStep(
+  event: Parameters<Actions[string]>[0],
+  action: BackupAction,
+  run: (d: BackupEmailDeps, userId: string, form: FormData) => Promise<BackupEmailView | null>,
+) {
+  if (!event.locals.user) return fail(401, { backupAction: action, backupError: 'You must be signed in.' })
+  const form = await event.request.formData()
+  try {
+    return { backupAction: action, backup: await run(await backupEmailDeps(), event.locals.user.id, form) }
+  } catch (err) {
+    if (err instanceof BackupEmailError) return fail(400, { backupAction: action, backupError: err.message })
+    throw err
   }
 }
 
@@ -67,4 +101,13 @@ export const actions: Actions = {
       return fail(400, { emailMessage: getSafeErrorMessage(error, 'Unable to change email.') })
     }
   },
+  backupSet: (event) =>
+    backupStep(event, 'set', (d, userId, form) => setBackupEmail(d, userId, form.get('email')?.toString() ?? '')),
+  backupVerify: (event) =>
+    backupStep(event, 'verify', (d, userId, form) => verifyBackupEmail(d, userId, form.get('code')?.toString() ?? '')),
+  backupRemove: (event) =>
+    backupStep(event, 'remove', async (d, userId) => {
+      await removeBackupEmail(d, userId)
+      return null
+    }),
 }

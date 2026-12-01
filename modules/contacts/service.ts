@@ -1,6 +1,7 @@
 import type { ContactPatch, ContactRow, ContactScope, ContactsStore, Directory, LogEntryRow, ShareRow, SharingChange } from './store'
 import { randomUUID } from 'node:crypto'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
+import { formerMemberLabel } from '$lib/members/former-member'
 import type { MemberRole } from '$lib/server/auth/user-role'
 import { ContactsError } from './errors'
 import {
@@ -310,14 +311,17 @@ const canManage = (v: Viewer, row: ContactRow) => v.userId !== null && (v.all ||
 /** What a DTO needs besides the row: names, groups, the viewer's groups and the rows' shares. */
 type DtoContext = {
   names: Map<string, string>
+  /** Removed members' kept names, labelled (Contribute 81f2b4a7): for showing who did what only. */
+  former: ReadonlyMap<string, string>
   groupNames: Map<string, string>
   viewerGroups: Set<string>
   shares: Map<string, ShareRow[]>
 }
 
 async function dtoContext(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[]): Promise<DtoContext> {
-  const [names, groups, shares] = await Promise.all([
+  const [names, former, groups, shares] = await Promise.all([
     d.directory.names(),
+    d.directory.formerNames(),
     d.directory.groups(),
     rows.length === 0 ? Promise.resolve([]) : d.store.shares(rows.map((r) => r.id)),
   ])
@@ -325,22 +329,27 @@ async function dtoContext(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[
   for (const sh of shares) byContact.set(sh.contactId, [...(byContact.get(sh.contactId) ?? []), sh])
   return {
     names,
+    former,
     groupNames: new Map(groups.map((g) => [g.id, g.name])),
     viewerGroups: new Set(v.userId === null ? [] : groups.filter((g) => g.memberIds.includes(v.userId!)).map((g) => g.id)),
     shares: byContact,
   }
 }
 
+/** A member's name, a removed member's as "Ana Silva (former member)" (Contribute 81f2b4a7). */
+function nameOf(ctx: Pick<DtoContext, 'names' | 'former'>, id: string): string {
+  return ctx.names.get(id) ?? ctx.former.get(id) ?? formerMemberLabel(null)
+}
+
 function sharedWithOf(row: ContactRow, ctx: DtoContext): SharedWith[] {
   return (ctx.shares.get(row.id) ?? []).map((sh) => ({
     kind: sh.kind,
     id: sh.subjectId,
-    name: sh.kind === 'user' ? (ctx.names.get(sh.subjectId) ?? 'a former member') : (ctx.groupNames.get(sh.subjectId) ?? 'a deleted group'),
+    name: sh.kind === 'user' ? nameOf(ctx, sh.subjectId) : (ctx.groupNames.get(sh.subjectId) ?? 'a deleted group'),
   }))
 }
 
 function toDto(row: ContactRow, ctx: DtoContext, v: Viewer): ContactDto {
-  const names = ctx.names
   const shares = ctx.shares.get(row.id) ?? []
   return {
     id: row.id,
@@ -356,7 +365,7 @@ function toDto(row: ContactRow, ctx: DtoContext, v: Viewer): ContactDto {
     nextStep: row.nextStep,
     stage: row.stage,
     ownerId: row.ownerId,
-    ownerName: row.ownerId === null ? null : (names.get(row.ownerId) ?? 'a former member'),
+    ownerName: row.ownerId === null ? null : nameOf(ctx, row.ownerId),
     via: row.via,
     latestStatus: row.latestStatus,
     waitingSince: row.waitingSince,
@@ -365,7 +374,7 @@ function toDto(row: ContactRow, ctx: DtoContext, v: Viewer): ContactDto {
     sharedWithViewer:
       v.userId !== null && shares.some((sh) => (sh.kind === 'user' ? sh.subjectId === v.userId : ctx.viewerGroups.has(sh.subjectId))),
     own: isOwn(v, row),
-    createdByName: row.createdByKind === 'agent' ? 'the agent' : (names.get(row.createdBy) ?? 'a former member'),
+    createdByName: row.createdByKind === 'agent' ? 'the agent' : nameOf(ctx, row.createdBy),
     canManage: canManage(v, row),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -681,12 +690,13 @@ export async function contactHistory(
   const v = await viewerOf(d, actor)
   const row = await visibleRow(d, v, rawId)
   const addresses = emailAddresses(row)
-  const [entries, names, mail] = await Promise.all([
+  const [entries, names, former, mail] = await Promise.all([
     d.store.logEntries(row.id),
     d.directory.names(),
+    d.directory.formerNames(),
     addresses.length > 0 ? opts.mailWith(actor.userId, addresses) : Promise.resolve([]),
   ])
-  const who = (kind: 'user' | 'agent', id: string) => (kind === 'agent' ? 'the agent' : (names.get(id) ?? 'a former member'))
+  const who = (kind: 'user' | 'agent', id: string) => (kind === 'agent' ? 'the agent' : nameOf({ names, former }, id))
   const items: HistoryItem[] = [
     { kind: 'added', id: row.id, day: dayOf(row.createdAt), at: row.createdAt.toISOString(), by: who(row.createdByKind, row.createdBy) },
     ...entries.map(

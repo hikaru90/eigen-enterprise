@@ -3883,6 +3883,10 @@ export type CoreApiTools = {
       }
     }
   }
+  "members.get_my_backup_email": {
+    input: Record<string, never>
+    output: unknown
+  }
   "members.get_open_join": {
     input: Record<string, never>
     output: unknown
@@ -3931,6 +3935,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "members.remove_my_backup_email": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "members.set_my_backup_email": {
+    input: {
+      "email": string
+    }
+    output: unknown
+  }
   "members.set_my_called": {
     input: {
       "name": string
@@ -3961,6 +3975,12 @@ export type CoreApiTools = {
     input: {
       "role": "admin" | "member"
       "user_id": string
+    }
+    output: unknown
+  }
+  "members.verify_my_backup_email": {
+    input: {
+      "code": string
     }
     output: unknown
   }
@@ -6097,6 +6117,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.release_rollback",
   "kernel.release_status",
   "kernel.whoami",
+  "members.get_my_backup_email",
   "members.get_open_join",
   "members.group_create",
   "members.group_delete",
@@ -6105,11 +6126,14 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "members.invite",
   "members.list",
   "members.remove",
+  "members.remove_my_backup_email",
+  "members.set_my_backup_email",
   "members.set_my_called",
   "members.set_my_name",
   "members.set_my_picture",
   "members.set_open_join",
   "members.set_role",
+  "members.verify_my_backup_email",
   "memory.answer_check_in",
   "memory.apply_project_review",
   "memory.assign_thought_project",

@@ -32,6 +32,7 @@ function setup() {
     directory: {
       get: async (id) => people.find((p) => p.id === id) ?? null,
       list: async () => people,
+      formerName: async () => null,
     },
     notify,
     coworkerWork,
@@ -44,6 +45,24 @@ function setup() {
 
 const alex = { userId: 'alex', via: 'assistant' as const }
 const ony = { userId: 'ony', via: 'person' as const }
+
+describe('a removed member (Contribute 81f2b4a7)', () => {
+  it('keeps their name on the tasks they gave and got, as a former member', async () => {
+    const { deps } = setup()
+    const task = await assignTask(deps, alex, { assigneeId: 'ony', title: 'Send the Q4 deck' })
+    const afterOnyLeft: AssignedTaskDeps = {
+      ...deps,
+      directory: {
+        ...deps.directory,
+        get: async (id) => (id === 'ony' ? null : people.find((p) => p.id === id) ?? null),
+        formerName: async (id) => (id === 'ony' ? 'Ony (former member)' : null),
+      },
+    }
+    expect(await getTask(afterOnyLeft, 'alex', task.id)).toMatchObject({
+      assignee: { id: 'ony', name: 'Ony (former member)' },
+    })
+  })
+})
 
 describe('assigned tasks', () => {
   it('assigning lands with the member: in their Needs you with title, context and due date, and who assigned it', async () => {
@@ -191,7 +210,7 @@ describe('a task given to an AI co-worker (plan/phase-ai-coworkers.md C6)', () =
     const s = setup()
     const deps: AssignedTaskDeps = {
       ...s.deps,
-      directory: { get: async (id) => withCoworker.find((p) => p.id === id) ?? null, list: async () => withCoworker },
+      directory: { get: async (id) => withCoworker.find((p) => p.id === id) ?? null, list: async () => withCoworker, formerName: async () => null },
     }
     return { ...s, deps }
   }

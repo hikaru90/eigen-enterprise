@@ -2,6 +2,7 @@ import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
 import { mentionHandleOf } from '$lib/coworkers/handle'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
+import { formerMemberLabel } from '$lib/members/former-member'
 import { isSingleEmoji } from '$lib/messages/emoji'
 import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
 import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage} from '$lib/ports/messages'
@@ -142,11 +143,22 @@ async function visible(d: MessagesDeps, userId: string, id: string, level: Acces
   return c
 }
 
-async function peopleById(d: MessagesDeps): Promise<Map<string, Person>> {
-  return new Map((await d.directory.listPeople()).map((p) => [p.id, p]))
+/**
+ * The members by id (who may act: `has` is a membership check) plus, for names
+ * only, removed members' kept names (Contribute 81f2b4a7).
+ */
+export type People = Map<string, Person> & { former: ReadonlyMap<string, string> }
+
+export async function peopleById(d: MessagesDeps): Promise<People> {
+  const [list, former] = await Promise.all([d.directory.listPeople(), d.directory.formerNames()])
+  return Object.assign(new Map(list.map((p) => [p.id, p])), { former })
 }
 
-const displayName = (p: Person | undefined) => (p ? p.name.trim() || p.email : 'Former member')
+/** A member's name, or a removed member's as "Ana Silva (former member)". */
+export const displayName = (people: People, id: string): string => {
+  const p = people.get(id)
+  return p ? p.name.trim() || p.email : (people.former.get(id) ?? formerMemberLabel(null))
+}
 
 /** Raster images the browser shows inline (SVG is never inlined: active content). */
 export const isInlineImage = (mime: string) => /^image\/(png|jpe?g|gif|webp|avif)$/i.test(mime)
@@ -154,7 +166,7 @@ export const isInlineImage = (mime: string) => /^image\/(png|jpe?g|gif|webp|avif
 const isAudio = (mime: string) => /^audio\//i.test(mime)
 
 /** DTOs for a batch of messages: thread stats, reactions and attachments loaded once. */
-export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Map<string, Person>): Promise<MessageDto[]> {
+export async function messageDtos(d: MessagesDeps, ms: Message[], people?: People): Promise<MessageDto[]> {
   if (ms.length === 0) return []
   const map = people ?? (await peopleById(d))
   const ids = ms.map((m) => m.id)
@@ -175,7 +187,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Map<s
       parentId: o.parentId,
       deleted: false,
       authorId: o.authorId,
-      authorName: displayName(map.get(o.authorId)),
+      authorName: displayName(map, o.authorId),
       snippet: quoteSnippet(o.body),
       attachment: attachmentMarker(files.filter((a) => a.messageId === o.id)),
       call: o.call !== null,
@@ -195,7 +207,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Map<s
       id: m.id,
       conversationId: m.conversationId,
       authorId: m.authorId,
-      authorName: displayName(map.get(m.authorId)),
+      authorName: displayName(map, m.authorId),
       authorImage: map.get(m.authorId)?.image ?? null,
       authorKind: map.get(m.authorId)?.kind ?? 'human',
       body: deleted ? '' : m.body,
@@ -209,7 +221,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Map<s
       reactions: [...byEmoji].map(([emoji, userIds]) => ({
         emoji,
         userIds,
-        names: userIds.map((u) => displayName(map.get(u))),
+        names: userIds.map((u) => displayName(map, u)),
       })),
       attachments: deleted
         ? []
@@ -229,7 +241,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Map<s
   })
 }
 
-export async function messageDto(d: MessagesDeps, m: Message, people?: Map<string, Person>): Promise<MessageDto> {
+export async function messageDto(d: MessagesDeps, m: Message, people?: People): Promise<MessageDto> {
   return (await messageDtos(d, [m], people))[0]
 }
 
@@ -242,21 +254,21 @@ export async function conversationTitle(
   d: MessagesDeps,
   userId: string,
   c: Conversation,
-  people?: Map<string, Person>,
+  people?: People,
   memberIds?: string[],
 ): Promise<string> {
   if (c.kind !== 'dm') return c.name ?? ''
   if (c.name) return c.name
   const map = people ?? (await peopleById(d))
   const others = (memberIds ?? (await d.store.memberIds(c.id))).filter((u) => u !== userId)
-  return others.length === 0 ? 'Just you' : others.map((u) => displayName(map.get(u))).join(', ')
+  return others.length === 0 ? 'Just you' : others.map((u) => displayName(map, u)).join(', ')
 }
 
 export async function summarize(
   d: MessagesDeps,
   userId: string,
   c: Conversation,
-  people?: Map<string, Person>,
+  people?: People,
 ): Promise<ConversationSummary> {
   const memberIds = c.kind === 'dm' ? await d.store.memberIds(c.id) : []
   return {
@@ -533,7 +545,7 @@ export async function conversationFolder(d: MessagesDeps, actorId: string, c: Co
   if (c.kind === 'dm') {
     const memberIds = await d.store.memberIds(c.id)
     const people = await peopleById(d)
-    name = `DM · ${memberIds.map((u) => displayName(people.get(u))).sort().join(', ')}`.slice(0, 200)
+    name = `DM · ${memberIds.map((u) => displayName(people, u)).sort().join(', ')}`.slice(0, 200)
     grants = memberIds.map((userId) => ({ subject: { kind: 'user', userId }, level: 'edit' }))
   } else {
     // The channel's access, mirrored: the same subjects at the same levels.

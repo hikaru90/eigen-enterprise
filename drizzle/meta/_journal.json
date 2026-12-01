@@ -1450,6 +1450,20 @@
       "when": 1795200000214,
       "tag": "0214_company_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1795200000216,
+      "tag": "0216_former_member",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1795200000217,
+      "tag": "0217_user_backup_email",
+      "breakpoints": true
     }
   ]
 }

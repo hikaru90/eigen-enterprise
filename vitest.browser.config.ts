@@ -80,6 +80,7 @@ export default defineConfig({
     // (in-spec vi.mock) before joining this job.
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
+      'src/lib/components/backup-email-settings.svelte.spec.ts',
       'src/routes/(nucleus)/m/email/mailboxes/mailboxes-page.svelte.spec.ts',
       'src/routes/(nucleus)/m/email/reputation/reputation-page.svelte.spec.ts',
       'src/lib/components/settings/speech-status.svelte.spec.ts',
