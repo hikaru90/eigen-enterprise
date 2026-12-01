@@ -84,7 +84,9 @@ export default async function setup(): Promise<(() => Promise<void>) | undefined
       seen: union(graphs.map((g) => g.seen)),
       fnLines,
       importLines,
-      noMap: union([...graphs.map((g) => g.noMap), ...browser.map((b) => b.noMap)]),
+      // A Svelte component's style sub-module carries no map while its code does: only files
+      // with no line data from any of their modules are map-less.
+      noMap: union([...graphs.map((g) => g.noMap), ...browser.map((b) => b.noMap)]).filter((f) => !fnLines[f]),
     }
     writeFileSync(path.join(out, 'graph.json'), JSON.stringify(merged))
   }

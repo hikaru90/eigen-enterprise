@@ -48,6 +48,12 @@ const fnWritten = new Map<string, string>()
 const noMap = new Set<string>()
 let noMapWritten = 0
 
+/**
+ * url → its source, fetched the moment the script is parsed: coverage still lists the scripts
+ * of a document the page navigated away from, whose sources are gone by then.
+ */
+const sourceOf = new Map<string, Promise<string>>()
+
 const sessions = new Map<Page, Promise<CDPSession | null>>()
 /** what ran since the last `take()` */
 let pending = new Map<string, Ranges>()
@@ -62,9 +68,10 @@ async function collect(cdp: CDPSession): Promise<void> {
     if (!file) continue
     if (!sc.functions.some((f) => f.ranges[0].count > 0)) continue
     if (!prepared.has(sc.url)) {
-      const { scriptSource } = (await cdp.send('Debugger.getScriptSource', { scriptId: sc.scriptId })) as {
-        scriptSource: string
-      }
+      const fetched = sourceOf.get(sc.url)
+      if (!fetched)
+        throw new Error(`e2e deps: coverage lists ${sc.url} but its source was never captured`)
+      const scriptSource = await fetched
       const map = inlineSourceMap(scriptSource)
       prepared.set(
         sc.url,
@@ -100,6 +107,15 @@ function watchPage(page: Page): Promise<CDPSession | null> {
   if (s) return s
   s = (async () => {
     const cdp = await page.context().newCDPSession(page)
+    cdp.on('Debugger.scriptParsed', (e: { scriptId: string; url: string }) => {
+      if (!e.url || sourceOf.has(e.url) || !repoFileOfUrl(e.url)) return
+      const fetched = cdp
+        .send('Debugger.getScriptSource', { scriptId: e.scriptId })
+        .then((r) => (r as { scriptSource: string }).scriptSource)
+      // Awaited (and its failure raised) by the take that needs it.
+      fetched.catch(() => {})
+      sourceOf.set(e.url, fetched)
+    })
     await cdp.send('Debugger.enable')
     // A `debugger;` statement must not stop the page while the debugger domain is on.
     await cdp.send('Debugger.setSkipAllPauses', { skip: true })

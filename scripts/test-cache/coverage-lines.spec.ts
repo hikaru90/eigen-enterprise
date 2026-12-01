@@ -98,6 +98,18 @@ describe('coverage-lines', () => {
     expect(scriptLines(prepared!, only).ran).toEqual({ 'src/a.ts': [[10, 14]] })
   })
 
+  it('a mapped file without functions (a manifest, constants) has function lines [], not none', () => {
+    const consts = 'const A = 1\nconst B = 2\n'
+    const p = prepareScript({
+      source: consts,
+      map: { version: 3, sources: ['m.ts'], names: [], mappings: [[[0, 0, 0, 0]], [[0, 0, 1, 0]]] },
+      mapUrl: 'file:///repo/src/m.ts',
+      toRepoFile,
+    })
+    const out = scriptLines(p!, [{ ranges: [{ startOffset: 0, endOffset: consts.length, count: 1 }] }])
+    expect(out).toEqual({ ran: {}, fn: { 'src/m.ts': [] } })
+  })
+
   it('has nothing to prepare without mappings into the repo', () => {
     expect(prepareScript({ source: gen, map: { ...map, sources: ['../node_modules/x.js', '../node_modules/y.js'] }, mapUrl: 'file:///repo/src/a.ts', toRepoFile })).toBeNull()
   })

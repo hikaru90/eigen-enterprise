@@ -75,7 +75,8 @@ export function prepareScript({ source, map, mapUrl, toRepoFile }) {
 
 /**
  * The original lines that executed inside functions (`ran`), and the lines inside any
- * function the coverage lists, executed or not (`fn`), per repo file.
+ * function the coverage lists, executed or not (`fn`; [] for a mapped file without any), per
+ * repo file.
  * A line counts as executed when code mapped to it ran, or when it lies in a function, has no
  * mapping of its own and the nearest mapped line above or below it executed. Compilers leave
  * lines unmapped whose text still shapes what runs: Svelte's static attributes
@@ -159,7 +160,8 @@ export function scriptLines(p, functions) {
       if ((above & 2) || (below & 2)) lines.push(l)
     }
     if (lines.length > 0) ran[p.files[f]] = toRanges(lines)
-    if (fnLines[f].length > 0) fn[p.files[f]] = toRanges(fnLines[f])
+    // Every file with mapped code gets an entry: [] says "all module level", not "no line data".
+    fn[p.files[f]] = toRanges(fnLines[f])
   }
   return { ran, fn }
 }
