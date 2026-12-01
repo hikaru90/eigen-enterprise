@@ -33235,6 +33235,28 @@
       },
       "auditClass": "mutate",
       "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "website",
+      "name": "website.skip_founding",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
         "properties": {
           "body": {
             "minLength": 1,
