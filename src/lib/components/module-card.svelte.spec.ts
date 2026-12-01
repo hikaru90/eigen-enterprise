@@ -15,6 +15,7 @@ const module = {
     { label: 'Drafts', value: 1 },
   ],
   note: null,
+  unavailable: false,
 }
 
 describe('module-card.svelte', () => {
@@ -78,5 +79,29 @@ describe('module-card.svelte', () => {
     ;(sw.element() as HTMLElement).focus()
     await userEvent.keyboard(' ')
     await expect.element(page.getByTestId('module-card-confirm')).toBeInTheDocument()
+  })
+
+  // Wish 08491748: the tile switch reads at a glance — on is green, off is coral.
+  it('the switch is green when on and coral when off', async () => {
+    render(ModuleCard, { module, href: '/m/website', canSwitch: true })
+    const on = page.getByRole('switch', { name: 'Website on' })
+    await expect.element(on).toHaveClass(/data-checked:bg-\(--tone-green\)/)
+    await expect.element(on).toHaveClass(/data-unchecked:bg-\(--tone-coral\)/)
+    await expect.element(on).not.toHaveClass(/data-checked:bg-primary/)
+  })
+
+  // Wish ab07738a: a module whose required part this server does not run cannot be switched on —
+  // the card says so instead of a switch that answers with an unknown module id.
+  it('a module that cannot run on this server shows why and offers no switch-on', async () => {
+    render(ModuleCard, {
+      module: { ...module, id: 'recap', name: 'Recap', active: false, unavailable: true },
+      href: null,
+      canSwitch: true,
+    })
+    await expect.element(page.getByRole('switch', { name: 'Recap off' })).toBeDisabled()
+    await expect.element(page.getByTestId('module-card-switch-form')).not.toBeInTheDocument()
+    await expect
+      .element(page.getByTestId('module-card-unavailable'))
+      .toHaveTextContent('Not available on this server: it needs a part this server does not run.')
   })
 })

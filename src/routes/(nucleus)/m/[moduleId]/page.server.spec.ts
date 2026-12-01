@@ -137,6 +137,7 @@ describe('/m/[moduleId] load', () => {
       ],
       counts: [],
       note: null,
+      unavailable: false,
     })
   })
 

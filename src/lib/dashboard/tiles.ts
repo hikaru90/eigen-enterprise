@@ -5,24 +5,29 @@
  * on every device. Shared by the server (validation) and the dashboard.
  */
 
-export const DASHBOARD_TILES = ['ask', 'needs-you', 'apps', 'activity', 'patterns', 'approvals'] as const
+export const DASHBOARD_TILES = ['ask', 'apps', 'activity', 'patterns', 'approvals'] as const
 export type TileId = (typeof DASHBOARD_TILES)[number]
 
 export const TILE_LABELS: Record<TileId, string> = {
   ask: 'Your company brain',
-  'needs-you': 'Waiting on you',
   apps: 'Apps',
   activity: 'Recent activity',
   patterns: "What's happening",
   approvals: 'Approvals and warnings',
 }
 
+/**
+ * Tiles the board no longer has (wish 52296ec4: the Needs you counter tile, a second
+ * "Needs you" beside the real section). A saved list may still name one; it reads without it.
+ */
+const RETIRED_TILES: readonly unknown[] = ['needs-you']
+
 const isTile = (value: unknown): value is TileId => (DASHBOARD_TILES as readonly unknown[]).includes(value)
 
 /** A list of hidden tiles, in board order; anything else is refused. */
 export function parseHiddenTiles(value: unknown): { ok: true; hidden: TileId[] } | { ok: false; error: string } {
   if (!Array.isArray(value)) return { ok: false, error: 'hidden must be a list of tiles' }
-  const unknown = value.find((v) => !isTile(v))
+  const unknown = value.find((v) => !isTile(v) && !RETIRED_TILES.includes(v))
   if (unknown !== undefined) return { ok: false, error: `unknown dashboard tile ${JSON.stringify(unknown)}` }
   return { ok: true, hidden: DASHBOARD_TILES.filter((id) => value.includes(id)) }
 }

@@ -51,6 +51,7 @@ const dashboard: Dashboard = {
         resultsTitle: 'Apps',
         counts: [],
         note: null,
+        unavailable: false,
       },
       {
         id: 'drive',
@@ -61,6 +62,7 @@ const dashboard: Dashboard = {
         resultsTitle: 'Files',
         counts: [],
         note: null,
+        unavailable: false,
       },
     ],
     actions: [],
@@ -187,30 +189,21 @@ describe('dashboard.svelte', () => {
     await page.getByRole('button', { name: 'Show Recent activity' }).click()
     await expect.element(page.getByTestId('dashboard-activity')).toBeInTheDocument()
     expect(save).toHaveBeenLastCalledWith(['apps'])
-    for (const name of ['Your company brain', 'Waiting on you', 'Recent activity', 'Approvals and warnings']) {
+    for (const name of ['Your company brain', 'Recent activity', 'Approvals and warnings']) {
       await expect.element(page.getByRole('button', { name: `Hide ${name}` })).toBeInTheDocument()
     }
   })
 
-  // Contribute f955f4ae: the "Needs you" tile anchors to #needs-you, which only
-  // exists inside the approvals section — with that tile hidden the link led nowhere.
-  it('the Needs you tile leads to the approvals section — restoring it when the person had hidden it', async () => {
-    const save = vi.fn(async (_hidden: TileId[]) => {})
-    renderDashboard(controller(), { hiddenTiles: ['approvals'], saveHiddenTiles: save })
-    // The tile itself is still on the board, but its anchor target is not rendered.
-    await expect.element(page.getByTestId('dashboard-needs-you-tile')).toBeInTheDocument()
-    await expect.element(page.getByTestId('overview-approvals')).not.toBeInTheDocument()
-    // Tapping it brings the approvals section back (and saves the shorter hidden list).
-    await page.getByTestId('dashboard-needs-you-tile').click()
-    await expect.element(page.getByTestId('overview-approvals')).toBeInTheDocument()
-    expect(save).toHaveBeenLastCalledWith([])
-  })
-
-  it('with approvals shown, the Needs you tile keeps its anchor into the section', async () => {
+  // Wish 52296ec4: "Needs you" was on the board twice — the dot-matrix counter tile and the
+  // real section. Only the section stays; it carries the count itself.
+  it('Needs you is on the board once: the section, with the count in its heading', async () => {
     renderDashboard(controller())
-    await expect
-      .element(page.getByTestId('dashboard-needs-you-tile'))
-      .toHaveAttribute('href', '#needs-you')
+    await expect.element(page.getByTestId('dashboard-needs-you-tile')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: /^Needs you/ })).toBeInTheDocument()
+    expect(page.getByRole('heading', { name: /^Needs you/ }).elements()).toHaveLength(1)
+    expect([...document.querySelectorAll('.stage-tag')].map((t) => t.textContent)).not.toContain('Needs you')
+    await expect.element(page.getByTestId('overview-needs-you-count')).toHaveTextContent('1')
+    await expect.element(page.getByText('1 waiting on you')).toBeInTheDocument()
   })
 
   it('a change that could not be saved is undone and says so', async () => {

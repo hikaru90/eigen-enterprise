@@ -10,7 +10,6 @@
   import { assistantIfOn } from '$lib/components/assistant/context'
   import DashboardQuestionsCard from '$lib/components/dashboard-questions-card.svelte'
   import PatternsCard from '$lib/components/dashboard/patterns-card.svelte'
-  import DotMatrix from '$lib/components/dot-matrix.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleCard from '$lib/components/module-card.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
@@ -334,53 +333,6 @@
       </div>
     {/if}
 
-    <!-- Needs you: the black squircle on slate dusk, the count on the dot-matrix,
-         coral while something waits; a hairline legend, ticks on the edges.
-         Contribute f955f4ae: with the approvals section hidden, the tile's #needs-you
-         anchor would lead nowhere — tapping it brings the section back instead. -->
-    {#if shown('needs-you')}
-      <div class="group/tile relative min-w-0 {assistant ? '' : 'xl:col-span-2'}">
-        <a
-          href={shown('approvals') ? '#needs-you' : undefined}
-          role={shown('approvals') ? undefined : 'button'}
-          tabindex={shown('approvals') ? undefined : 0}
-          onclick={shown('approvals') ? undefined : (event) => { event.preventDefault(); void changeTiles(showTile(hidden, 'approvals')) }}
-          onkeydown={shown('approvals') ? undefined : (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void changeTiles(showTile(hidden, 'approvals')) } }}
-          class="stage stage-dusk grain h-full min-h-80 {stageLink}"
-          data-testid="dashboard-needs-you-tile"
-        >
-          <span class="stage-tag">Needs you</span>
-          <span
-            class="squircle widget-ink relative grid w-full max-w-[18.5rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-5 py-6 pr-6 pl-5"
-          >
-            <span class="absolute top-0 left-1/2 h-2.5 w-px bg-white" aria-hidden="true"></span>
-            <span class="absolute bottom-0 left-1/2 h-2.5 w-px bg-white" aria-hidden="true"></span>
-            <span class="absolute top-1/2 left-0 h-px w-2.5 bg-white" aria-hidden="true"></span>
-            <span class="absolute top-1/2 right-0 h-px w-2.5 bg-white" aria-hidden="true"></span>
-            <span class="block h-24 min-w-0">
-              <DotMatrix
-                text={needsYouDisplay}
-                lit={needsYou > 0 ? 'var(--tone-coral)' : '#ffffff'}
-              />
-            </span>
-            <span class="flex flex-col gap-3">
-              <span class="hairline flex flex-col text-sm leading-tight">
-                Approvals<span class="on-soft font-mono">{overview.approvals.length}</span>
-              </span>
-              <span class="hairline flex flex-col text-sm leading-tight">
-                Tasks<span class="on-soft font-mono">{taskCount}</span>
-              </span>
-              <span class="hairline flex flex-col text-sm leading-tight">
-                Warnings<span class="on-soft font-mono">{warnings}</span>
-              </span>
-            </span>
-            <span class="sr-only">{needsYou} waiting on you</span>
-          </span>
-        </a>
-        {@render close('needs-you')}
-      </div>
-    {/if}
-
     <!-- Apps: coral heat in a cream capsule (the board's "Stress level") over the
          website's warm pillar — light rising from below on near-black. -->
     {#if shown('apps')}
@@ -490,7 +442,13 @@
           data-testid="overview-approvals"
         >
           <div class="hairline pr-8">
-            <h2 class="text-[15px] leading-snug font-medium">Needs you</h2>
+            <h2 class="flex items-center gap-2 text-[15px] leading-snug font-medium">
+              Needs you<span
+                class="chip h-6 px-2.5 font-mono text-[13px] {needsYou > 0 ? 'bg-(--tone-coral) text-white' : 'bg-muted'}"
+                data-testid="overview-needs-you-count"
+                aria-hidden="true">{needsYouDisplay}</span
+              ><span class="sr-only">{needsYou} waiting on you</span>
+            </h2>
             <p class="on-soft text-sm">
               Approvals, tasks, reminders and warnings, waiting on a person
             </p>

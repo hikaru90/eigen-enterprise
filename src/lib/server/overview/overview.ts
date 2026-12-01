@@ -25,6 +25,8 @@ export type ModuleOverview = {
   counts: OverviewCount[]
   /** A plain sentence when results can't be shown (never server error text). */
   note: string | null
+  /** A module it requires is not on this server (e.g. Recap without the chat gateway's Telegram bot): it cannot be switched on here. */
+  unavailable: boolean
 }
 
 export type OverviewAction = { at: string; text: string; ok: boolean }
@@ -170,7 +172,10 @@ function legacyToolText(deps: OverviewDeps, tool: string): string {
 export type ModuleOverviewDeps = Pick<
   OverviewDeps,
   'registry' | 'ctx' | 'canReadResults' | 'resultSources'
->
+> & {
+  /** Whether a module is registered on this server's kernel (a required one may not be). */
+  isRegistered: (moduleId: string) => boolean
+}
 
 /** One module's entry: identity, activation, and its results when readable. */
 export async function moduleOverview(
@@ -183,6 +188,7 @@ export async function moduleOverview(
     name: manifest.name,
     description: ownerModuleBlurb(manifest.id, manifest.description ?? ''),
     active,
+    unavailable: (manifest.requires ?? []).some((id) => !deps.isRegistered(id)),
   }
   const source = deps.resultSources[manifest.id]
   if (!active || !source)
@@ -206,10 +212,14 @@ export async function moduleOverview(
 
 export async function buildOverview(deps: OverviewDeps): Promise<Overview> {
   const modules: ModuleOverview[] = []
+  const registered = new Set(deps.manifests.map((m) => m.id))
+  const isRegistered = (id: string) => registered.has(id)
   for (const manifest of deps.manifests) {
     // Internal modules are the agent's own machinery: no owner-facing card.
     if (manifest.internal === true) continue
-    modules.push(await moduleOverview(manifest, deps.activations.get(manifest.id) === true, deps))
+    modules.push(
+      await moduleOverview(manifest, deps.activations.get(manifest.id) === true, { ...deps, isRegistered }),
+    )
   }
 
   const actions: OverviewAction[] = []
