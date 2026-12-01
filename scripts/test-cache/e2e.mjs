@@ -88,12 +88,7 @@ function record() {
     return log(`no Playwright report from this run (${playwrightReport}); not recording it`)
   }
   const selected = new Set(sel.files)
-  const passed = passedE2eFiles(JSON.parse(fs.readFileSync(playwrightReport, 'utf8'))).filter((f) => selected.has(f))
-  if (run.status === 0 && passed.length !== sel.files.length) {
-    // A green run in which a selected file has no passing tests here (all of them filtered out
-    // by grepInvert, e.g. the @release smoke): it touched nothing, so record it as passed empty.
-    for (const f of sel.files) if (!passed.includes(f)) passed.push(f)
-  }
+  const passed = passedE2eFiles(JSON.parse(fs.readFileSync(playwrightReport, 'utf8')), sel.files).filter((f) => selected.has(f))
   if (passed.length === 0) return log('no file passed; nothing to record')
   const read = (name) => {
     const p = path.join(out, name)

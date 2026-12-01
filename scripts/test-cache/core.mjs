@@ -286,25 +286,29 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
 }
 
 /**
- * The e2e files of a Playwright JSON report in which every test passed or was skipped. A
- * run-level error (global setup, a crashed worker) vouches for none.
+ * The e2e files of a Playwright JSON report in which every test passed or was skipped, plus the
+ * `selected` files the report does not list at all (every test in them filtered out, like the
+ * @release smoke: nothing ran, nothing can fail). A run-level error (global setup, a crashed
+ * worker, an aborted run) vouches for none.
  * @param {{ errors?: unknown[], suites?: any[] }} report
+ * @param {string[]} [selected]
  * @returns {string[]}
  */
-export function passedE2eFiles(report) {
+export function passedE2eFiles(report, selected = []) {
   if ((report.errors ?? []).length > 0) return []
   /** @param {any} suite @returns {string[]} */
   const statuses = (suite) => [
     ...(suite.specs ?? []).flatMap((s) => (s.tests ?? []).map((t) => t.status)),
     ...(suite.suites ?? []).flatMap(statuses),
   ]
-  return (report.suites ?? [])
+  const listed = new Set((report.suites ?? []).map((s) => s.file))
+  const passed = (report.suites ?? [])
     .filter((s) => {
       const st = statuses(s)
       return st.length > 0 && st.every((x) => x === 'expected' || x === 'skipped')
     })
     .map((s) => s.file)
-    .sort()
+  return [...passed, ...selected.filter((f) => !listed.has(f))].sort()
 }
 
 /**

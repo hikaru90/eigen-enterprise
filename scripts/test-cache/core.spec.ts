@@ -226,8 +226,11 @@ describe('passedE2eFiles (Playwright JSON report)', () => {
   it('a file passed when every test in it (nested describes too) passed or was skipped', () => {
     expect(passedE2eFiles(report)).toEqual(['src/routes/e2e/a.e2e.ts'])
   })
+  it('a selected file the report does not list (every test filtered out, e.g. @release) passed with nothing run', () => {
+    expect(passedE2eFiles(report, ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/b.e2e.ts', 'src/routes/e2e/release.e2e.ts'])).toEqual(['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts'])
+  })
   it('a run-level error (global setup, a crashed worker) vouches for nothing', () => {
-    expect(passedE2eFiles({ ...report, errors: [{ message: 'boom' }] })).toEqual([])
+    expect(passedE2eFiles({ ...report, errors: [{ message: 'boom' }] }, ['src/routes/e2e/release.e2e.ts'])).toEqual([])
   })
 })
 
