@@ -117,6 +117,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Calendar ─────────────────────────────────────────────────────────────
   '/(nucleus)/m/calendar ?/acceptProposal': tool('calendar.accept_proposal'),
   '/(nucleus)/m/calendar ?/addCall': tool('calendar.add_call'),
+  '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
+  '/(nucleus)/m/calendar/booking ?/updateBookingPage': tool('calendar.update_booking_page'),
+  '/(nucleus)/m/calendar/booking ?/setBookingActive': tool('calendar.update_booking_page'),
   '/(nucleus)/m/calendar ?/delete': tool('calendar.delete_event'),
   '/(nucleus)/m/calendar ?/dismissProposal': tool('calendar.dismiss_proposal'),
   '/(nucleus)/m/calendar ?/preferences': tool('calendar.set_default_visibility'),
@@ -189,6 +192,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/onboarding/sender POST': tool('email.sender_set_default'),
   '/mail/confirm/[token] ?/default': transport(PUBLIC),
   '/mail/subscribe/[listId] ?/default': transport(PUBLIC),
+  '/(nucleus)/book/[slug] ?/book': transport(PUBLIC),
   '/mail/unsubscribe/[token] ?/default': transport(PUBLIC),
 
   // ─── Contacts (Email › People) ────────────────────────────────────────────

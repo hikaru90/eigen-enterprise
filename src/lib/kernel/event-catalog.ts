@@ -53,6 +53,10 @@ export const CORE_EVENTS = {
   'members.open_join_changed': { module: 'members', payload: null },
   // Calendar.
   'calendar.call_added': { module: 'calendar', payload: null },
+  'calendar.call_guests_invited': { module: 'calendar', payload: null },
+  'calendar.booking_page_created': { module: 'calendar', payload: null },
+  'calendar.booking_page_updated': { module: 'calendar', payload: null },
+  'calendar.booking_made': { module: 'calendar', payload: null },
   'calendar.call_removed': { module: 'calendar', payload: null },
   'calendar.default_visibility_set': { module: 'calendar', payload: null },
   'calendar.event_created': { module: 'calendar', payload: null },

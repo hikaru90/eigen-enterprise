@@ -143,3 +143,44 @@ export const calendarProposals = pgTable(
     index('calendar_proposals_member_state_idx').on(t.memberId, t.state, t.startsAt),
   ],
 )
+
+/**
+ * Booking pages (migration 0212, Contribute 70ec4809): a member's bookable windows and slot length
+ * behind a public link (/book/<slug>), and the bookings guests made there. Company-level (no RLS):
+ * modules/calendar/booking.ts decides who sees what.
+ */
+export const calendarBookingPages = pgTable(
+  'calendar_booking_pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: text('owner_id').notNull(),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+    windows: jsonb('windows').$type<Array<{ weekday: number; start: string; end: string }>>().notNull(),
+    timeZone: text('time_zone').notNull(),
+    horizonDays: integer('horizon_days').notNull(),
+    noticeMinutes: integer('notice_minutes').notNull(),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('calendar_booking_pages_slug_uniq').on(t.slug), index('calendar_booking_pages_owner_idx').on(t.ownerId)],
+)
+
+export const calendarBookings = pgTable(
+  'calendar_bookings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => calendarBookingPages.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id').references((): AnyPgColumn => calendarEvents.id, { onDelete: 'set null' }),
+    guestName: text('guest_name').notNull(),
+    guestEmail: text('guest_email').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('calendar_bookings_slot_uniq').on(t.pageId, t.startsAt)],
+)

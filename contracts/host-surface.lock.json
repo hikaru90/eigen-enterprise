@@ -2034,6 +2034,7 @@
       "memory_knows_all_categories",
       "memory_knows_cancel",
       "memory_knows_category",
+      "memory_knows_change_category",
       "memory_knows_delete",
       "memory_knows_delete_body",
       "memory_knows_delete_title",
@@ -2493,6 +2494,8 @@
     ],
     "$lib/server/db/calendar.schema": [
       "calendarAttendees",
+      "calendarBookingPages",
+      "calendarBookings",
       "calendarEvents",
       "calendarPreferences",
       "calendarProposals",
@@ -2551,7 +2554,9 @@
       "driveEditLock",
       "driveFile",
       "driveFolder",
+      "driveFolderSuggestion",
       "driveRevision",
+      "driveRevisionOff",
       "driveSourceItems"
     ],
     "$lib/server/db/email.schema": [
@@ -2599,6 +2604,7 @@
       "messageConversationMembers",
       "messageConversations",
       "messageDriveFolders",
+      "messageEmbeddings",
       "messageEvents",
       "messageMentions",
       "messageReactions",
@@ -2760,6 +2766,7 @@
     "$lib/server/db/website.schema": ["websiteContact", "websiteContent"],
     "$lib/server/decisions/decide": ["decide", "decideMany", "inputDigest", "liveDecideDeps"],
     "$lib/server/decisions/kind": ["decisionKindCatalog", "defineDecisionKind", "isDecisionKind"],
+    "$lib/server/decisions/live": ["liveDecisionsPort", "needsYouDecisionQuestions"],
     "$lib/server/demo/guest-access": [
       "DEFAULT_DEMO_AI_CALLS_PER_IP",
       "DEFAULT_DEMO_GUEST_EMAIL",
@@ -2908,6 +2915,12 @@
       "facingErrorMessage",
       "poolModelIdentifiers"
     ],
+    "$lib/server/llm/embedding": [
+      "createThoughtEmbedding",
+      "createThoughtEmbeddings",
+      "extractEmbeddings",
+      "extractFirstEmbedding"
+    ],
     "$lib/server/llm/empty-reply": [
       "EMPTY_REPLY_CAUSES",
       "EmptyReplyError",
@@ -3014,6 +3027,13 @@
       "MailSetupError",
       "SenderNotVerifiedError",
       "companyMail"
+    ],
+    "$lib/server/mail/api-send": [
+      "TemplateInvalid",
+      "TemplateNotFound",
+      "createMemoryRateLimiter",
+      "handleMailSend",
+      "mailSendBody"
     ],
     "$lib/server/mail/mailbox-access": ["inboxMailHref", "readableMailboxesOf"],
     "$lib/server/members": [
