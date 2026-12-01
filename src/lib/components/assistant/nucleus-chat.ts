@@ -303,6 +303,8 @@ export function statusLabelForProgressEvent(event: ChatProgressEvent): string | 
       return null
     case 'turn.accepted':
       return null
+    case 'memory.saved':
+      return null
     case 'agent_progress':
       return event.label
     case 'tool_call':

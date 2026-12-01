@@ -557,6 +557,24 @@ describe('assistant panel', () => {
     await expect.element(page.getByTestId('assistant-reply-cost')).toHaveTextContent('$0.0042 · 1.2k tokens')
   })
 
+  it('a memory the turn saved floats a +1 off the brain in the Ask pill and toasts its gist (wish 390d1756)', async () => {
+    chatReplies = [
+      () =>
+        ndjson([
+          { type: 'memory.saved', source: 'proactive', gist: 'Acme renews in March', thoughtId: 't-1' },
+          { type: 'done', response: 'Noted.', sessionId: 's-1', messageId: 'm-2' },
+        ]),
+    ]
+    await openPanel()
+    await expect.element(page.getByTestId('assistant-bar-brain')).toBeInTheDocument()
+    await page.getByTestId('assistant-composer-input').fill('Acme renews in March, draft the mail')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('Noted.')).toBeInTheDocument()
+    await expect.element(page.getByTestId('memory-plus-one')).toHaveTextContent('+1')
+    await expect.element(page.getByTestId('memory-toast')).toHaveTextContent('Saved to memory')
+    await expect.element(page.getByTestId('memory-toast-gist')).toHaveTextContent('Acme renews in March')
+  })
+
   it('the header shows today’s AI use against the cap, red from 80 %, linking to the settings', async () => {
     usageToday = { ...usageToday, spentUsd: 0.42, remainingUsd: 0.08 }
     await openPanel()

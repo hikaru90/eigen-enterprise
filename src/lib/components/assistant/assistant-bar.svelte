@@ -3,10 +3,11 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
-  import Sparkles from '@lucide/svelte/icons/sparkles'
   import { onMount } from 'svelte'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import MemoryBrain from './memory-brain.svelte'
+  import MemoryToast from './memory-toast.svelte'
   import OneDoorChip from './one-door-chip.svelte'
 
   /**
@@ -142,12 +143,13 @@
   ></button>
 {/if}
 
-<!-- The ask pill on the frame: the website's yellow assistant spark, the field, a ⌘K chip. -->
+<!-- The ask pill on the frame: the brain on the website's yellow mark (a +1 per memory saved), the field, a ⌘K chip. -->
 <div class="flex min-w-0 flex-1 items-center gap-2" data-testid="assistant-bar">
   <!-- The slot keeps the pill's room in the top bar while the field floats. -->
   <div class="relative flex h-10 min-w-0 flex-1">
     <div class="absolute top-full left-0 z-[54] mt-1 max-w-full">
       <OneDoorChip door={assistant.door} />
+      <MemoryToast saved={assistant.chat.memorySaved} />
     </div>
     <div
       bind:this={dialogEl}
@@ -170,13 +172,7 @@
         onsubmit={submit}
         role="search"
       >
-        <span
-          class={['mark mark-yellow rounded-full', active ? 'size-10' : 'size-8']}
-          aria-hidden="true"
-          data-testid="assistant-bar-spark"
-        >
-          <Sparkles class={active ? 'size-5' : 'size-4'} strokeWidth={2} />
-        </span>
+        <MemoryBrain saved={assistant.chat.memorySaved} {active} />
         <input
           bind:this={inputEl}
           bind:value
