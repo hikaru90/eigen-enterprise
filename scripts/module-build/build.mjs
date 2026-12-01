@@ -401,7 +401,7 @@ async function buildCss(files, moduleDir) {
 const CORE_LAYER_ORDER = '@layer properties,theme,base,components,utilities;'
 
 /** Build one module into <distRoot>/<id>/<version>/. Returns { id, version, out }. */
-export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dist') } = {}) {
+export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dist'), pin = false } = {}) {
   if (!existsSync(path.join(REPO, '.svelte-kit/tsconfig.json'))) {
     throw new Error(
       '.svelte-kit/tsconfig.json is missing (tsconfig.json extends it): run npx svelte-kit sync',
@@ -512,7 +512,7 @@ export async function buildModule(dir, { distRoot = path.join(REPO, 'modules-dis
   } finally {
     rmSync(gen, { recursive: true, force: true })
   }
-  updateDistribution(distRoot, release.id, release.version)
+  updateDistribution(distRoot, release.id, release.version, { pin })
   return { id: release.id, version: release.version, out }
 }
 
@@ -523,12 +523,16 @@ const newer = (a, b) => {
   return false
 }
 
-/** DISTRIBUTION.json names the version per id the core ships: the newest one built. */
-function updateDistribution(distRoot, id, version) {
+/**
+ * DISTRIBUTION.json names the version per id the core ships. A single build names the newest one
+ * built; a pinned build (--all: the distribution is the source tree) names exactly the source
+ * version, so a leftover newer build in the dist root never decides what the core ships.
+ */
+export function updateDistribution(distRoot, id, version, { pin = false } = {}) {
   const file = path.join(distRoot, 'DISTRIBUTION.json')
   const dist = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { modules: {} }
   const current = dist.modules[id]
-  if (!current || newer(version, current)) dist.modules[id] = version
+  if (pin || !current || newer(version, current)) dist.modules[id] = version
   dist.modules = Object.fromEntries(
     Object.entries(dist.modules).sort(([a], [b]) => a.localeCompare(b)),
   )
@@ -549,7 +553,7 @@ async function main() {
   }
   if (!dirs.length) console.log('no official modules under modules/ (none has a release.json)')
   for (const dir of dirs) {
-    const { id, version, out } = await buildModule(dir, { distRoot })
+    const { id, version, out } = await buildModule(dir, { distRoot, pin: rest.includes('--all') })
     console.log(`built ${id}@${version} → ${path.relative(process.cwd(), out)}`)
   }
 }

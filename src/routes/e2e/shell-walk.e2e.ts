@@ -126,9 +126,22 @@ test('every navigation entry and settings section renders inside the one shell',
   await page.getByTestId('assistant-close').click()
   await expect(panel).toHaveCount(0)
 
+  // Members & invites is a Company tab now, reached from the sidebar's Company entry
+  // (Contribute 0e10c045): same address, its own header and tabs inside the one shell.
+  await page.goto('/settings')
+  await expect(page.getByTestId('settings-nav-members')).toHaveCount(0)
+  await sidebar(page).getByTestId('shell-nav-company').click()
+  await expect(page.getByTestId('company-frame')).toBeVisible()
+  await page.getByTestId('company-nav-members').click()
+  await expect(page).toHaveURL(/\/settings\/members$/)
+  await expectInShell(page, 'company', /^Members & invites · Company · eigenEnterprise$/)
+  await expect(page.getByTestId('company-nav-members')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Members & invites' })).toBeVisible()
+  await page.screenshot({ path: `${SHOTS}/company-members.png`, fullPage: true })
+
   const sections: Array<[string, RegExp, string]> = [
-    ['members', /\/settings\/members$/, 'Members & invites'],
-    ['llm', /\/settings\/llm$/, 'AI provider'],
+    ['llm',/\/settings\/llm$/, 'AI provider'],
     ['ai-usage', /\/settings\/ai-usage$/, 'AI usage'],
     ['passkeys', /\/settings\/passkeys$/, 'Passkeys & sessions'],
     ['api-keys', /\/settings\/api-keys$/, 'API keys'],
