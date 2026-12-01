@@ -47,8 +47,8 @@ const official = officialSourceIds()
   .map((id) => join(MODULES, id, 'routes'))
   .filter((dir) => existsSync(dir))
   .flatMap((dir) => routeDirs(dir))
-  // Shell pages and APIs; the public website (/s) and a guest's call link (/join), outside the shell, are not plugin routes.
-  .filter((d) => d[0] !== 's' && d[0] !== 'join')
+  // Shell pages and APIs; the public website (/s) and a guest's call link (/join) and a public booking page (/book), outside the shell, are not plugin routes.
+  .filter((d) => d[0] !== 's' && d[0] !== 'join' && d[0] !== 'book')
 const routes = [...nucleus, ...api, ...official].filter((d) => !isCatchAll(d))
 /** A concrete path for a route dir (params filled with a sample value). */
 const samplePath = (dir: string[]) =>

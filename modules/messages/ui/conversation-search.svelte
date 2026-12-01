@@ -137,7 +137,7 @@
                   </span>
                   <span class="line-clamp-2 text-sm">{hit.message.body}</span>
                   {#if hit.match === 'semantic'}
-                    <span class="text-[11px] text-muted-foreground">Similar in meaning</span>
+                    <span class="text-xs text-muted-foreground">Similar in meaning</span>
                   {/if}
                 </button>
               </li>
@@ -145,7 +145,7 @@
           </ul>
         {/if}
         {#if result.partial}
-          <p class="px-1 pt-2 text-[11px] text-muted-foreground" data-testid="messages-search-partial">
+          <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-partial">
             Older messages are still being indexed; search again to include more of them.
           </p>
         {/if}

@@ -79,7 +79,7 @@
     {#if linkHref}
       <a
         href={resolve(...([linkHref] as unknown as Parameters<typeof resolve>))}
-        class="min-w-0 truncate outline-none after:absolute after:inset-0 after:content-['']"
+        class="min-w-0 truncate rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:inset-0 after:content-['']"
       >
         {module.name}
       </a>
