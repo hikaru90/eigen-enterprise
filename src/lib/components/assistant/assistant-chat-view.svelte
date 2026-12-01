@@ -15,6 +15,7 @@
   import ApprovalCard from '$lib/components/approval-card.svelte'
   import ApprovalModeSelect from '$lib/components/approval-mode-select.svelte'
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
+  import ChatReasoningStep from '$lib/components/chat-reasoning-step.svelte'
   import ChatToolStep from '$lib/components/chat-tool-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -26,7 +27,7 @@
 
   /**
    * The Chat tab: the current conversation with the company's agent —
-   * transcript (markdown, a rounded step per tool it ran, approval cards, and a quiet cost
+   * transcript (markdown, the model's reasoning collapsed above a reply, a rounded step per tool it ran, approval cards, and a quiet cost
    * line under each reply) and the composer:
    * attach · message · microphone · send/stop, the microphone directly left of send
    * (Contribute: improve voice input), and "Read replies aloud" labelled under it.
@@ -231,6 +232,8 @@
               {/if}
             </div>
           {/if}
+        {:else if entry.role === 'reasoning'}
+          <ChatReasoningStep content={entry.content} />
         {:else if entry.role === 'tool_preview'}
           <ChatToolStep
             tool={entry.tool}

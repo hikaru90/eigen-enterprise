@@ -35,7 +35,7 @@ import { FileIndex } from './test-fixtures/file-index'
  * scripted (never a real LLM). Proves the engine ↔ harness ↔ kernel bridge.
  */
 
-type Turn = { text?: string; call?: { name: string; args: Record<string, unknown> }; finish?: string }
+type Turn = { text?: string; reasoning?: string; call?: { name: string; args: Record<string, unknown> }; finish?: string }
 
 /** Scripted gateway: per billing user, a queue of assistant turns (OpenAI response shape). */
 function scriptedGateway(scripts: Record<string, Turn[]>) {
@@ -50,7 +50,7 @@ function scriptedGateway(scripts: Record<string, Turn[]>) {
           content: '',
           tool_calls: [{ id: `call_${seen.length}`, type: 'function', function: { name: turn.call.name, arguments: JSON.stringify(turn.call.args) } }],
         }
-      : { role: 'assistant', content: turn.text ?? '' }
+      : { role: 'assistant', content: turn.text ?? '', ...(turn.reasoning ? { reasoning_content: turn.reasoning } : {}) }
     return {
       choices: [{ message, finish_reason: turn.finish ?? (turn.call ? 'tool_calls' : 'stop') }],
       usage: { prompt_tokens: 1, completion_tokens: 1 },
@@ -187,6 +187,17 @@ describe('durable engine over real pi-durable', () => {
     expect(reply).toBe('hello alice')
     expect(seen[0]?.userId).toBe('alice')
     expect(await index.resolveByConversationKey('orchestrator:s1')).toMatchObject({ llmUserId: 'alice' })
+  })
+
+  it("a reasoning model's reasoning reaches the surface as a thinking step before the reply; the model never gets it back", async () => {
+    const { complete, seen } = scriptedGateway({ alice: [{ text: 'hello alice', reasoning: 'Alice greets me.' }, { text: 'again' }] })
+    const { engine } = engineFor(complete)
+    const surfaced: unknown[] = []
+    const ctx = { ...engineCtx('alice', 'alice', []), surfaceEvent: (event: unknown) => surfaced.push(event) }
+    await expect(engine.run('s1', 'hi', ctx as EngineContext)).resolves.toBe('hello alice')
+    expect(surfaced).toEqual([{ type: 'thinking', content: 'Alice greets me.' }])
+    await engine.run('s1', 'and now?', ctx as EngineContext)
+    expect(JSON.stringify(seen[1]?.messages)).not.toContain('Alice greets me.')
   })
 
   it('a tool call runs through the kernel bridge, and the model sees the result', async () => {

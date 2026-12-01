@@ -40,6 +40,18 @@ export type NucleusToolPreviewTurn = {
   resultSummary: string | null
 }
 
+/** The model's reasoning before a reply (reasoning models only), shown collapsed above it. */
+export type NucleusReasoningTurn = {
+  role: 'reasoning'
+  content: string
+}
+
+/** A reasoning step; null when there is no text (never an empty step). */
+export function reasoningTurn(text: string): NucleusReasoningTurn | null {
+  const content = text.trim()
+  return content ? { role: 'reasoning', content } : null
+}
+
 /**
  * Card status: the kernel request's own status, or 'unavailable' when the
  * page cannot decide it (no id saved with the card, or the request is gone).
@@ -56,7 +68,11 @@ export type NucleusApprovalTurn = {
   action: string
 }
 
-export type NucleusTurn = NucleusConversationTurn | NucleusToolPreviewTurn | NucleusApprovalTurn
+export type NucleusTurn =
+  | NucleusConversationTurn
+  | NucleusReasoningTurn
+  | NucleusToolPreviewTurn
+  | NucleusApprovalTurn
 
 export type NucleusChatEntry = NucleusTurn & { key: string }
 
@@ -177,11 +193,12 @@ export function persistedApprovalIds(messages: PersistedChatMessage[]): string[]
 }
 
 /**
- * Transcript turns that come straight from stream progress events (tool
- * previews, approval gates). Everything else returns null — the status line
+ * Transcript turns that come straight from stream progress events (reasoning,
+ * tool previews, approval gates). Everything else returns null — the status line
  * and final-response handling own those.
  */
 export function nucleusTurnForProgressEvent(event: ChatProgressEvent): NucleusTurn | null {
+  if (event.type === 'thinking') return reasoningTurn(event.content)
   if (event.type === 'tool.preview') {
     return toolPreviewTurn(event.tool, event.inputSummary, {
       stepId: event.stepId ?? null,
@@ -220,8 +237,8 @@ function storedToolStep(m: PersistedChatMessage): Parameters<typeof toolPreviewT
 
 /**
  * Rebuild the transcript from persisted chat_message rows (page load). Mirrors
- * the live view: user/assistant turns, tool previews and approval cards;
- * thinking and tool-call/result machinery stay hidden, as they do live.
+ * the live view: user/assistant turns, reasoning, tool previews and approval
+ * cards; tool-call/result machinery stays hidden, as it does live.
  */
 export function nucleusTurnsFromPersisted(
   messages: PersistedChatMessage[],
@@ -241,6 +258,9 @@ export function nucleusTurnsFromPersisted(
     const tool = typeof m.metadata?.tool === 'string' ? m.metadata.tool : null
     if (variant === undefined || variant === null) {
       const turn = assistantTurnFromResponse(m.content, storedReplyCost(m))
+      if (turn) out.push(turn)
+    } else if (variant === 'thinking') {
+      const turn = reasoningTurn(m.content)
       if (turn) out.push(turn)
     } else if (variant === 'tool_preview' && tool) {
       out.push(toolPreviewTurn(tool, m.content || null, storedToolStep(m)))
@@ -266,7 +286,7 @@ export function nucleusTurnsFromPersisted(
 
 /**
  * Quiet status line for stream progress. Agent machinery collapses to one
- * label; thinking, text deltas, tool previews (rendered inline), and approval
+ * label; reasoning and tool previews (rendered inline), text deltas, and approval
  * cards (rendered as cards) surface nothing here.
  */
 export function statusLabelForProgressEvent(event: ChatProgressEvent): string | null {

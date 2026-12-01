@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-01 — Reasoning shows in the assistant chat (owner: "can i make it display reasoning also?", "deepseek v4.1 definitely is a reasoning model"; branch `reasoning`)
+
+- **Problem:** reasoning models (the chat slot runs DeepSeek V4.1) return their reasoning on every call and it is billed, but the gateway provider (`src/lib/server/agent/gateway-model.ts`) read only `content` + `tool_calls`, so it was dropped before the durable harness stored the reply. The chat had no way to show it.
+- **Shipped:** (1) the gateway keeps `reasoning_content` (DeepSeek) / `reasoning` (OpenRouter-style) as a pi-ai thinking block and streams thinking events; outbound history still carries text + tool calls only (reasoning is never sent back). (2) The durable harness returns the answer's reasoning with the reply; `DurableLoopEngine` emits it as a `thinking` surface event before the reply (new `EngineSurfaceEvent` member). The chat endpoint already persisted `thinking` steps. (3) The assistant chat renders it as a collapsed, muted "Reasoning" line above the reply (`chat-reasoning-step.svelte`), live and after reload. Owner approved the look.
+- **Decisions:** (1) only the final answer's reasoning is shown; reasoning before mid-turn tool calls is not (needs the turn's entries read back) — follow-up if wanted. (2) **Behaviour change, announced:** `thinking` steps were deliberately hidden in the transcript; they now show — including thinking rows the older memory agent loop stored in past conversations. (3) No extra cost: the model reasons anyway; we only stop discarding it.
+- **Open:** the 139.2k-token / $0.06 onboarding greeting is not explained yet — the orchestrator's pinned core is ~40 tools and the persona prompt ~2k tokens (~15–20k per call), so the turn made several calls or carried a large context. Needs that reply's usage row (the eigen MCP principal may not run `settings.my_ai_usage`).
+
 ## 2026-12-01 — Assisted onboarding lets go of the website step (owner: "chat still keeps coming back to the onboarding … i already have a website"; branch `onboarding-skip`)
 
 - **Problem:** assisted onboarding stayed active until a website-founding journey row existed — the only exit was starting the interview. Every orchestrator turn carried the onboarding block ("Next: 1. The company website … the offer stays open"), so the brain kept proposing the website. On ee-one the company website is a live app (eigen-enterprise-website on eigenenterprise.app, deployed from a connected repo) with no kernel pages, so onboarding never saw it.

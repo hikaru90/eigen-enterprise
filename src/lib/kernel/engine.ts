@@ -30,6 +30,8 @@ export type EngineSurfaceEvent =
    */
   | { type: 'tool.finished'; stepId: string; tool: string; failed: boolean; resultSummary: string | null; artifact?: { fileId: string } }
   | { type: 'approval.required'; tool: string; approvalId: string }
+  /** The model's reasoning for the reply (provider-returned, shown collapsed in the chat). */
+  | { type: 'thinking'; content: string }
 
 /**
  * Per-request surface sinks. dispatch() passes them through to the engine

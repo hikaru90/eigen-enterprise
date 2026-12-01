@@ -16,6 +16,7 @@ import {
   type ProviderStreams,
   type StopReason,
   type TextContent,
+  type ThinkingContent,
   type ToolCall,
   type TranscriptContext,
   type PiUsage,
@@ -291,11 +292,20 @@ export function assistantMessageFromGatewayResponse(
   if (!choice) throw new Error('gateway response has no choices[0]')
   const message = (choice.message ?? {}) as {
     content?: unknown
+    /** The model's reasoning: DeepSeek's field, and OpenRouter-style providers' `reasoning`. */
+    reasoning_content?: unknown
+    reasoning?: unknown
     tool_calls?: RawToolCall[]
   }
   const finishReason = choice.finish_reason
 
   const content: AssistantMessage['content'] = []
+  const reasoning =
+    typeof message.reasoning_content === 'string' ? message.reasoning_content : message.reasoning
+  // Kept for the person to read (the chat's Reasoning line); never sent back to the provider (toOpenAiMessages).
+  if (typeof reasoning === 'string' && reasoning.trim().length > 0) {
+    content.push({ type: 'thinking', thinking: reasoning })
+  }
   if (typeof message.content === 'string' && message.content.length > 0) {
     content.push({ type: 'text', text: message.content })
   }
@@ -399,6 +409,14 @@ function emitMessage(
   const partial: AssistantMessage = { ...message, content: [], stopReason: 'pending' }
   events.push({ type: 'start', partial: { ...partial } })
   message.content.forEach((block, contentIndex) => {
+    if (block.type === 'thinking') {
+      partial.content = [...partial.content, { type: 'thinking', thinking: '' }]
+      events.push({ type: 'thinking_start', contentIndex, partial: { ...partial } })
+      ;(partial.content[contentIndex] as ThinkingContent).thinking += block.thinking
+      events.push({ type: 'thinking_delta', contentIndex, delta: block.thinking, partial: { ...partial } })
+      events.push({ type: 'thinking_end', contentIndex, content: block.thinking, partial: { ...partial } })
+      return
+    }
     if (block.type === 'text') {
       partial.content = [...partial.content, { type: 'text', text: '' }]
       events.push({ type: 'text_start', contentIndex, partial: { ...partial } })
