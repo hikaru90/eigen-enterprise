@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderPdfPages } from './social-pdf'
+import { renderPdfFirstPage, renderPdfPages } from './social-pdf'
 
 /** A minimal two-page PDF (540 × 675 pt) with a correct cross-reference table. */
 function twoPagePdf(): string {
@@ -32,5 +32,15 @@ describe('brand social: PDF pages as slides', () => {
     img.src = pages[0]
     await img.decode()
     expect([img.naturalWidth, img.naturalHeight]).toEqual([1080, 1350])
+  })
+
+  it('draws only page 1, smaller, as the thumbnail of the small view', async () => {
+    const url = URL.createObjectURL(new Blob([twoPagePdf()], { type: 'application/pdf' }))
+    const thumb = await renderPdfFirstPage(url)
+    expect(thumb).toMatch(/^data:image\/png;base64,/)
+    const img = new Image()
+    img.src = thumb
+    await img.decode()
+    expect([img.naturalWidth, img.naturalHeight]).toEqual([480, 600])
   })
 })

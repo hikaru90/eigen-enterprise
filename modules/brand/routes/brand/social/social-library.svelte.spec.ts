@@ -193,6 +193,19 @@ describe('brand social: library', () => {
     await expect.element(page.getByRole('link', { name: 'Download deck.pdf' })).toHaveAttribute('href', '/api/brand/social/media/d1?download=1')
   })
 
+  it("a PDF post's tile in the small view shows the PDF's first page", async () => {
+    const p = post({
+      source: 'upload',
+      format: null,
+      graphic: null,
+      media: [{ id: 'd1', postId: 'x', position: 0, name: 'deck.pdf', mime: 'application/pdf', size: 3, sha256: 'c'.repeat(64) }],
+    })
+    const pdfThumb = vi.fn(async () => 'data:image/png;base64,PAGE1')
+    setup({ posts: [p], pdfThumb })
+    await expect.element(page.getByTestId('social-pdf-thumb')).toHaveAttribute('src', 'data:image/png;base64,PAGE1')
+    expect(pdfThumb).toHaveBeenCalledWith('/api/brand/social/media/d1')
+  })
+
   it('new graphic creates a draft and opens it', async () => {
     const api = fakeApi()
     setup({ api })

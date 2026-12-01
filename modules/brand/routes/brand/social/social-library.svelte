@@ -14,7 +14,8 @@
   import { brandShownError } from '../brand-errors'
   import { ASSISTANT_PREFILL, mediaUrl, socialApi, type SocialApi } from './social-api'
   import SocialGraphicView from './social-graphic.svelte'
-  import { renderPdfPages, type PdfPages } from './social-pdf'
+  import { renderPdfFirstPage, renderPdfPages, type PdfPages, type PdfThumbnail } from './social-pdf'
+  import SocialPdfThumb from './social-pdf-thumb.svelte'
   import SocialPostEditor from './social-post-editor.svelte'
   import SocialUploadDialog from './social-upload-dialog.svelte'
 
@@ -38,6 +39,7 @@
     selected: initialSelected = null,
     api = socialApi(),
     pdfPages = renderPdfPages,
+    pdfThumb = renderPdfFirstPage,
   }: {
     posts: SocialPost[]
     style: Style | null
@@ -46,6 +48,8 @@
     selected?: string | null
     api?: SocialApi
     pdfPages?: PdfPages
+    /** Page 1 of a PDF post as its small-view thumbnail (tests pass a fake). */
+    pdfThumb?: PdfThumbnail
   } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -205,7 +209,7 @@
                 {:else if post.media[0]?.mime.startsWith('video/')}
                   <span class="text-xs text-muted-foreground">Video</span>
                 {:else if post.media[0]?.mime === 'application/pdf'}
-                  <span class="text-xs text-muted-foreground">PDF</span>
+                  <SocialPdfThumb url={mediaUrl(post.media[0].id)} render={pdfThumb} />
                 {:else if post.media[0]}
                   <img class="size-full object-cover" src={mediaUrl(post.media[0].id)} alt="" />
                 {:else}
