@@ -24,6 +24,8 @@ export type QuestionPerson = { id: string; name: string }
 export type QuestionDirectory = {
   get(id: string): Promise<QuestionPerson | null>
   list(): Promise<QuestionPerson[]>
+  /** A removed member's kept name, labelled ("Ana Silva (former member)", Contribute 81f2b4a7); null = not one. Display only. */
+  formerName(id: string): Promise<string | null>
 }
 
 export type QuestionGroup = { id: string; name: string; memberIds: string[] }
@@ -147,7 +149,7 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
   const personOf = (id: string) => {
     let p = names.get(id)
     if (!p) {
-      p = d.directory.get(id).then((m) => (m ? { id: m.id, name: m.name } : { id, name: FORMER_MEMBER }))
+      p = d.directory.get(id).then(async (m) => (m ? { id: m.id, name: m.name } : { id, name: (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
       names.set(id, p)
     }
     return p

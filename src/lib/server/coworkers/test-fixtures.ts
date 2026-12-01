@@ -115,6 +115,7 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
     directory: {
       get: async (id) => f.directory.people.find((p) => p.id === id) ?? null,
       list: async () => f.directory.people,
+      formerName: async () => null,
     },
     notify: async (userId, n) => {
       notified.push({ userId, n })

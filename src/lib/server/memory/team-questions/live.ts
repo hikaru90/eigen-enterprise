@@ -69,6 +69,10 @@ export async function teamQuestionDeps(): Promise<TeamQuestionDeps> {
       async list() {
         return (await dbMemberStore.listMembers()).map((m) => ({ id: m.id, name: m.name }))
       },
+      async formerName(id) {
+        const { formerMemberName } = await import('$lib/server/members/former')
+        return formerMemberName(id)
+      },
     },
     notify: liveNotify,
     groups: {

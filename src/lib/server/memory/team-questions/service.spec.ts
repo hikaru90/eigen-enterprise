@@ -45,6 +45,9 @@ function setup() {
       async list() {
         return MEMBERS
       },
+      async formerName() {
+        return null
+      },
     },
     groups: { list: async () => groups },
     now: () => new Date((t += 60_000)),

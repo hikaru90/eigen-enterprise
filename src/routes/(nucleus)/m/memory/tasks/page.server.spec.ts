@@ -29,6 +29,7 @@ function setup() {
     directory: {
       get: async (id) => people.find((p) => p.id === id) ?? null,
       list: async () => people,
+      formerName: async () => null,
     },
     notify: vi.fn(async () => {}),
     coworkerWork: async () => {

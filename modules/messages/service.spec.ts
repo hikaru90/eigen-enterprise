@@ -202,6 +202,19 @@ describe('author profile (P-5)', () => {
     ])
   })
 
+  it('a removed member keeps their name on what they wrote, as a former member (Contribute 81f2b4a7)', async () => {
+    const { deps, directory } = fixture()
+    const general = await createChannel(deps, 'owner', { name: 'general', private: false })
+    await postMessage(deps, 'bea', general.id, 'before I leave')
+    await postMessage(deps, 'carl', general.id, 'removed before names were kept')
+    directory.people = directory.people.filter((p) => p.id !== 'bea' && p.id !== 'carl')
+    directory.former.set('bea', 'Bea Member (former member)')
+    const page = await listMessages(deps, 'owner', general.id)
+    expect(page.messages.map((m) => m.authorName)).toEqual(['Bea Member (former member)', 'Former member'])
+    // Still no member: a former member can't be put in a DM.
+    await expect(openDm(deps, 'owner', ['bea'])).rejects.toThrow()
+  })
+
   it('every message says whether its author is a person or an AI co-worker (the AI mark)', async () => {
     const { deps, directory } = fixture()
     directory.people.find((p) => p.id === 'bea')!.kind = 'coworker'

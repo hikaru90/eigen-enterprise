@@ -29,6 +29,10 @@ async function liveDirectory(): Promise<Directory> {
         kind: m.kind,
       }))
     },
+    async formerNames() {
+      const { formerMemberNames } = await import('$lib/server/members/former')
+      return formerMemberNames()
+    },
     role: (userId) => getUserRole(userId),
   }
 }

@@ -16,6 +16,10 @@ const directory: Directory = {
     const { dbMemberStore } = await import('$lib/server/members/db-store')
     return new Map((await dbMemberStore.listMembers()).map((m) => [m.id, m.name || m.email]))
   },
+  async formerNames() {
+    const { formerMemberNames } = await import('$lib/server/members/former')
+    return formerMemberNames()
+  },
   async groups() {
     const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
     return (await dbGroupStore.listGroups()).map((g) => ({

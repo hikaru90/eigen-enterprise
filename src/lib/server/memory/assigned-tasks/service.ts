@@ -22,6 +22,8 @@ export type TaskPerson = { id: string; name: string; email: string; kind?: 'huma
 export type TaskDirectory = {
   get(id: string): Promise<TaskPerson | null>
   list(): Promise<TaskPerson[]>
+  /** A removed member's kept name, labelled ("Ana Silva (former member)", Contribute 81f2b4a7); null = not one. Display only. */
+  formerName(id: string): Promise<string | null>
 }
 
 export type TaskNotification = {
@@ -149,7 +151,7 @@ async function views(d: AssignedTaskDeps, viewerId: string, tasks: AssignedTask[
   for (const t of tasks) ids.add(t.assignerId).add(t.assigneeId)
   for (const c of comments) ids.add(c.authorId)
   const names = new Map<string, string>()
-  for (const id of ids) names.set(id, (await d.directory.get(id))?.name ?? FORMER_MEMBER)
+  for (const id of ids) names.set(id, (await d.directory.get(id))?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER)
   const person = (id: string) => ({ id, name: names.get(id) ?? FORMER_MEMBER })
   const byTask = new Map<string, AssignedTaskComment[]>()
   for (const c of comments) byTask.set(c.taskId, [...(byTask.get(c.taskId) ?? []), c])

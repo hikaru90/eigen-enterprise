@@ -31,7 +31,7 @@ function setup() {
   })
   const deps: HandoverDeps = {
     store: memoryHandoverStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     tasks: { assign, status: async (id) => tasks.get(id)?.status ?? null },
     now: () => clock,
     newId: () => `id-${++n}`,

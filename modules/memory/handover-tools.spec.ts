@@ -15,7 +15,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
   const assign = vi.fn(async () => ({ id: 'task-1' }))
   const deps: HandoverDeps = {
     store: memoryHandoverStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     tasks: { assign, status: async () => 'open' as const },
     now: () => new Date('2026-11-25T09:00:00Z'),
   }

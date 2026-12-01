@@ -131,5 +131,7 @@ export type MessagesStore = {
 
 export type Directory = {
   listPeople(): Promise<Person[]>
+  /** Removed members' kept names, labelled ("Ana Silva (former member)"): for showing who wrote what only. */
+  formerNames(): Promise<ReadonlyMap<string, string>>
   role(userId: string): Promise<'owner' | 'admin' | 'member' | null>
 }

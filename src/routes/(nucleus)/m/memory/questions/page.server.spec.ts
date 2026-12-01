@@ -59,6 +59,7 @@ function setup() {
     directory: {
       get: async (id) => MEMBERS.find((m) => m.id === id) ?? null,
       list: async () => MEMBERS,
+      formerName: async () => null,
     },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },
     brain: { rememberAnswer: async () => ({ thoughtId: 't-1' }) },

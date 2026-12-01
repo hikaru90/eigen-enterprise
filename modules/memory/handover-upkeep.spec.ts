@@ -27,7 +27,7 @@ function setup(status: DecisionResult<HandoverStatus> = decided('decision_needed
   let n = 0
   const handover: HandoverDeps = {
     store: memoryHandoverStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     tasks: { assign: async () => ({ id: 't' }), status: async () => null },
     now: () => new Date('2026-11-25T09:00:00Z'),
     newId: () => `id-${++n}`,
