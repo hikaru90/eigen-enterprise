@@ -85,6 +85,9 @@ const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
   agent_acts_as_person: [
     'This agent acts as the person it works for (the company brain): dispatch it with dispatch and that person.',
   ],
+  tool_not_offered: [
+    'The agent called a tool by name that is not in its direct surface (AgentConfig.directTools ∩ what the person may use). Run it through the ee tool (`["tool","run","<tool>"]`), or pin it in the agent’s directTools if it is an everyday tool.',
+  ],
   // Company modules (plan/phase-upgrades-u2.md §4.6).
   module_use_undeclared: [
     "The module called a core tool (or emitted an event) its module.yaml does not declare. Add it to `uses.tools` (or `provides.events`), commit, publish and deploy; a widened `uses` needs an admin's own click.",

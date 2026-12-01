@@ -248,9 +248,11 @@ describe('bootstrapOrchestrator — chat-gateway stage active', () => {
 
     const boot = await bootstrapOrchestrator(kernel, activeStage, bootOptions())
 
-    expect((await boot.brain.offeredTools(P1)).map((t) => t.name)).toContain('testmod.echo')
-    // A member without admin rights is offered nothing admin-only.
-    expect((await boot.brain.offeredTools({ id: 'm', roles: ['member'] })).map((t) => t.name)).not.toContain('testmod.echo')
+    // In the admin's reach (through ee), but not pinned: not handed to the model directly.
+    expect(await boot.brain.reachableTools(P1)).toContain('testmod.echo')
+    expect((await boot.brain.offeredTools(P1)).map((t) => t.name)).not.toContain('testmod.echo')
+    // A member without admin rights reaches nothing admin-only.
+    expect(await boot.brain.reachableTools({ id: 'm', roles: ['member'] })).not.toContain('testmod.echo')
 
     await boot.loop!.stop()
   })
@@ -276,6 +278,7 @@ describe('bootstrapOrchestrator — extra engine injection (composition-root sea
       description: 'engine injection probe',
       loopEngine: 'pi',
       toolScope: 'all',
+      directTools: [],
       memoryScope: 'company',
       verificationPolicy: 'none',
       instructions: 'engine-default',

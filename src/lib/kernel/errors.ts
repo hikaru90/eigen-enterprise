@@ -29,6 +29,8 @@ export type KernelErrorCode =
   | 'no_spend_ledger'
   | 'agent_acts_as_itself'
   | 'agent_acts_as_person'
+  // Progressive disclosure: an agent named a tool it is not offered directly (run it through ee).
+  | 'tool_not_offered'
   // Company modules (plan/phase-upgrades-u2.md §4.6): the eem/1 error codes.
   | 'module_use_undeclared'
   | 'module_not_running'
@@ -76,6 +78,7 @@ const KNOWN_CODES: readonly KernelErrorCode[] = [
   'no_spend_ledger',
   'agent_acts_as_itself',
   'agent_acts_as_person',
+  'tool_not_offered',
   'module_use_undeclared',
   'module_not_running',
   'module_timeout',
@@ -123,6 +126,7 @@ const PROBLEM_TITLES: Record<KernelErrorCode, string> = {
   no_spend_ledger: 'No spend ledger',
   agent_acts_as_itself: 'Agent acts as itself',
   agent_acts_as_person: 'Agent acts as a person',
+  tool_not_offered: 'Tool not offered directly',
   module_use_undeclared: 'Not declared in module.yaml',
   module_not_running: 'Module not running',
   module_timeout: 'Module did not answer in time',
@@ -177,6 +181,7 @@ const PROBLEM_STATUS: Partial<Record<KernelErrorCode, number>> = {
   // The dispatch entry does not match who the agent acts as (dispatch vs dispatchAsAgent).
   agent_acts_as_itself: 409,
   agent_acts_as_person: 409,
+  tool_not_offered: 404,
   // Company modules (plan/phase-upgrades-u2.md §4.6).
   module_use_undeclared: 403,
   module_not_running: 409,

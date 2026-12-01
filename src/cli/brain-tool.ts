@@ -12,8 +12,9 @@ import { executeCommand, validateParsedCommand, type CliCommandContext, type Cli
  * §3): ONE model-facing tool, `ee`, that takes the CLI's own words and runs
  * them through the CLI's own command handlers (src/cli/commands.ts) and the
  * kernel registry — in process, no shell, no MCP hop. It reaches every
- * registry tool the asking person may run, including ones the model is not
- * handed directly, and keeps the model's context small: discovery is on
+ * registry tool the asking person may run. The model is handed only the
+ * agent's pinned core directly (AgentConfig.directTools); everything else is
+ * reached here, which keeps the model's context small: discovery is on
  * demand (`tool namespaces` → `tool list --namespace` → `tool help <name>` for
  * the schema), never every schema up front.
  *
@@ -38,7 +39,7 @@ const eeInput = z
   .strict()
 
 const SUMMARY = [
-  'The eigenEnterprise CLI (ee), run as the person you are talking with: every company tool they may use, also ones you are not offered directly. Same permissions, approvals and audit as calling the tool directly.',
+  'The eigenEnterprise CLI (ee), run as the person you are talking with: every company tool they may use. You are offered only a few tools directly — every other one (email, contacts, calendar changes, messages, sheets, PDFs, brand, calls, members …) is reached here, and a tool you are not offered cannot be called by name. Same permissions, approvals and audit as calling the tool directly.',
   'Find a tool: args ["tool","namespaces"] → ["tool","list","--namespace","<ns>"] (names + one line each) → ["tool","help","<tool.name>"] (its input schema).',
   'Run it: args ["tool","run","<tool.name>"] with `input` = the tool’s JSON input object.',
   'Also: ["module","list"], ["approvals","list"] (what the person may see).',

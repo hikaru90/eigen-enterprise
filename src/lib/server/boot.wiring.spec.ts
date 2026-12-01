@@ -3,11 +3,13 @@ import { InMemoryApprovalStore } from '$lib/kernel/approvals'
 import type { EngineContext } from '$lib/kernel/engine'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
+import { toolInputJsonSchema } from '$lib/kernel/openapi'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { PersonRef, PrincipalStore } from '$lib/kernel/principals'
 import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
+import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
-import { ORCHESTRATOR_AGENT_ID } from '../../../modules/orchestrator/brain'
+import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../../../modules/orchestrator/brain'
 import { bootApp } from './boot'
 
 /**
@@ -88,10 +90,9 @@ describe('bootApp — production wiring', () => {
     await loadOfficialModules(boot.kernel)
     // bootApp is memoized per process: switch on every module of THE boot's kernel.
     for (const t of boot.kernel.registry.list()) await boot.kernel.activations.set(t.module, true)
+    // The brain's reach: every tool it may run for the person, offered directly or only through ee.
     const surface = async (roles: string[]) =>
-      (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'p', roles }))
-        .map((t) => t.name)
-        .sort()
+      (await boot.orchestrator.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, { id: 'p', roles })).sort()
     const member = await surface(['member'])
     const admin = await surface(['admin', 'member'])
     // What the old orchestrator identity (roles admin + agent) was offered, for everyone.
@@ -107,6 +108,12 @@ describe('bootApp — production wiring', () => {
       .sort()
 
     expect(member).toEqual([...MEMBER_KEEPS_VIA_BRAIN].sort())
+    // …through the pinned core and the ee tool, which every person's brain is offered.
+    for (const roles of [['member'], ['admin', 'member']]) {
+      expect(
+        (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, { id: 'p', roles })).map((t) => t.name),
+      ).toContain('ee')
+    }
     expect(before.filter((n) => !member.includes(n))).toEqual([...MEMBER_LOSES_VIA_BRAIN].sort())
     // Admins lose nothing.
     expect(before.filter((n) => !admin.includes(n))).toEqual([])
@@ -164,6 +171,7 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
         description: 'boot.wiring ee probe',
         loopEngine: 'ee-probe',
         toolScope: 'all',
+        directTools: ORCHESTRATOR_DIRECT_TOOLS,
         memoryScope: 'company',
         verificationPolicy: 'none',
         instructions: 'engine-default',
@@ -205,9 +213,11 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
         helps: Array<{ name: string; inputSchema: { type?: unknown } }>
       }
       expect(listed).toEqual(expected)
-      // The direct surface is unchanged (every tool still offered as itself) plus ee.
-      expect(direct.filter((n) => n !== 'ee').sort()).toEqual(expected)
+      // Progressive disclosure: the model is handed only the pinned core within the person's
+      // reach, plus ee; every other tool in `expected` is reached through ee alone.
+      expect(direct.filter((n) => n !== 'ee').sort()).toEqual(expected.filter((n) => ORCHESTRATOR_DIRECT_TOOLS.includes(n)))
       expect(direct).toContain('ee')
+      expect(direct.length).toBeLessThan(expected.length / 5)
       expect(helps.map((h) => h.name)).toEqual(expected)
       for (const h of helps) expect(h.inputSchema).toMatchObject({ type: 'object' })
     }
@@ -255,6 +265,54 @@ describe('bootApp — the brain reaches every tool of the person through ee', ()
       return codes
     })) as string[]
     expect(new Set(ownerOnly)).toEqual(new Set(['permission_denied']))
+  })
+})
+
+/**
+ * Progressive disclosure: the brain and the co-workers are handed a small pinned core directly
+ * (AgentConfig.directTools), never the whole surface. The runtime does not fail a turn on an
+ * unregistered pinned name (modules load and release on their own), so the shipped lists are
+ * checked here against the full composition — and the bloat guard keeps the direct surface small.
+ */
+describe('bootApp — the pinned direct tools (progressive disclosure)', () => {
+  it('every pinned name of the brain and the co-workers is a registered tool; the brain’s direct surface stays small', async () => {
+    const boot = await bootApp({
+      env: {},
+      buildKernel: () =>
+        buildKernel({
+          activations: new InMemoryActivationStore(),
+          eventSink: new InMemoryEventSink(),
+          approvalStore: new InMemoryApprovalStore(),
+          principals: {} as PrincipalStore,
+          vcsCommitter: null,
+        }),
+      journeys: new InMemoryJourneyStore(),
+      officialModules: { start: false },
+    })
+    await loadOfficialModules(boot.kernel)
+    for (const t of boot.kernel.registry.list()) await boot.kernel.activations.set(t.module, true)
+
+    const registered = new Set(boot.kernel.registry.list().map((t) => t.name))
+    expect(ORCHESTRATOR_DIRECT_TOOLS.filter((n) => !registered.has(n))).toEqual([])
+    expect(COWORKER_DIRECT_TOOLS.filter((n) => !registered.has(n))).toEqual([])
+
+    const owner: PersonRef = { id: 'owner-1', roles: ['admin', 'member'] }
+    const direct = await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, owner)
+    const reach = await boot.orchestrator.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, owner)
+    // An admin is offered every pinned tool (all modules on) plus ee — and nothing else.
+    expect(direct.map((t) => t.name).sort()).toEqual([...ORCHESTRATOR_DIRECT_TOOLS, 'ee'].sort())
+    // Bloat guard: the model-facing tool definitions per turn.
+    const directChars = JSON.stringify(direct).length
+    const fullChars = JSON.stringify(
+      boot.kernel.registry
+        .list()
+        .filter((t) => reach.includes(t.name))
+        .map((t) => ({ name: t.name, summary: t.summary, inputJsonSchema: toolInputJsonSchema(t.inputSchema) })),
+    ).length
+    expect(direct.length).toBeLessThanOrEqual(40)
+    expect(directChars).toBeLessThan(40_000)
+    expect(reach.length).toBeGreaterThan(400)
+    expect(directChars * 8).toBeLessThan(fullChars)
   })
 })
 
@@ -448,7 +506,6 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'drive.upload',
   'drive.view_image',
   'drive.write_text',
-  'ee',
   'email.label_create',
   'email.label_delete',
   'email.mail_label',

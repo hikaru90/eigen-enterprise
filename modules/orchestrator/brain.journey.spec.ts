@@ -617,6 +617,7 @@ describe('journey lifecycle (website founding, fake-engine end to end)', () => {
       description: 'probe',
       loopEngine: 'durable',
       toolScope: 'all',
+      directTools: [],
       memoryScope: 'company',
       verificationPolicy: 'none',
       instructions: 'engine-default',

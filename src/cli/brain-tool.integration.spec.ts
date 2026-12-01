@@ -60,6 +60,7 @@ describe.skipIf(!DATABASE_URL)('the brain runs registry tools through ee as the 
     description: 'integration',
     loopEngine: 'scripted',
     toolScope: 'all',
+    directTools: [],
     memoryScope: 'company',
     verificationPolicy: 'none',
     instructions: 'engine-default',

@@ -151,6 +151,8 @@ export class AgentRuntime {
   private readonly spendUsdByAgent = new Map<string, number>()
   /** The agent ids each source last loaded (loadAgents keeps exactly that set). */
   private readonly sourced = new Map<CoworkerSource, Set<string>>()
+  /** Pinned directTools names already reported as unregistered (agent id + NUL + tool name). */
+  private readonly reportedUnknownDirect = new Set<string>()
 
   constructor(options: AgentRuntimeOptions) {
     this.registry = options.registry
@@ -434,13 +436,27 @@ export class AgentRuntime {
     this.spendUsdByAgent.set(agentId, (this.spendUsdByAgent.get(agentId) ?? 0) + usd)
   }
 
-  /** The fail-closed tool surface an agent would offer `person` right now (their roles, never more). */
+  /**
+   * What the model is offered directly for `person` right now: the agent's pinned directTools
+   * within the fail-closed surface (their roles, never more), plus the meta tools (`ee`).
+   */
   async listAgentTools(agentId: string, person: PersonRef): Promise<EngineToolListing[]> {
     requirePerson(person)
     const agent = this.requireAgent(agentId)
     this.requireActsAsPerson(agent)
     const ctx = await this.buildContext(agent, this.personIdentity(agent, person), { kind: 'engine-default' })
     return ctx.listTools()
+  }
+
+  /**
+   * Every registry tool the agent reaches for `person` right now — offered directly or only
+   * through `ee`: activation ∩ their roles ∩ toolScope (the person's rights, never more).
+   */
+  async listAgentReach(agentId: string, person: PersonRef): Promise<string[]> {
+    requirePerson(person)
+    const agent = this.requireAgent(agentId)
+    this.requireActsAsPerson(agent)
+    return (await this.surfaceFor(agent, this.personIdentity(agent, person).principal)).map((tool) => tool.name)
   }
 
   /**
@@ -532,16 +548,16 @@ export class AgentRuntime {
     const principal = identity.principal
     // One requestId per dispatch: every tool call of this turn shares it.
     const requestId = randomUUID()
-    const descriptors = await selectToolSurface(this.registry.list(), {
-      isToolActive: this.isToolActive,
-      roles: principal.roles,
-      toolScope: agent.toolScope,
-    })
+    // Progressive disclosure: the model is offered the agent's pinned core of the surface (plus
+    // the meta tools); everything else in reach stays reachable through `ee` only.
+    const direct = this.directToolNames(agent)
+    const descriptors = (await this.surfaceFor(agent, principal)).filter((tool) => direct.has(tool.name))
     const listings: EngineToolListing[] = descriptors.map((tool) => ({
       name: tool.name,
       summary: tool.summary,
       inputJsonSchema: toolInputJsonSchema(tool.inputSchema),
     }))
+    const offered = new Set(listings.map((listing) => listing.name))
     const metaByName = new Map<string, AgentMetaTool>()
     for (const meta of this.metaTools) {
       const name = meta.listing.name
@@ -558,9 +574,18 @@ export class AgentRuntime {
       agent,
       principal,
       instructions,
-      executeTool: (name, input) => {
+      executeTool: async (name, input) => {
         const meta = metaByName.get(name)
-        return meta ? meta.execute(input, metaCtx) : this.registry.execute(name, input, { principal, requestId })
+        if (meta) return meta.execute(input, metaCtx)
+        if (!offered.has(name)) {
+          // Fail closed: only the offered listings run by name; the rest of the reach goes through ee.
+          throw new KernelError(
+            'tool_not_offered',
+            `${name} is not offered to you directly. Find and run tools you are not offered with the ee tool: ["tool","help","${name}"] for its input, then ["tool","run","${name}"] with that input.`,
+            { tool: name },
+          )
+        }
+        return this.registry.execute(name, input, { principal, requestId })
       },
       listTools: () => listings,
       emit: async (event) => {
@@ -579,6 +604,38 @@ export class AgentRuntime {
       ...(sinks?.stream ? { stream: sinks.stream } : {}),
       ...(sinks?.surfaceEvent ? { surfaceEvent: sinks.surfaceEvent } : {}),
     }
+  }
+
+  /** The agent's whole fail-closed surface for a principal: activation ∩ roles ∩ toolScope. */
+  private surfaceFor(agent: AgentConfig, principal: ToolPrincipal) {
+    return selectToolSurface(this.registry.list(), {
+      isToolActive: this.isToolActive,
+      roles: principal.roles,
+      toolScope: agent.toolScope,
+    })
+  }
+
+  /**
+   * The agent's pinned names, checked against the registry now (modules load after agents
+   * register, so this is the first point the check can run). A pinned name the registry does not
+   * know is not offered — and reported loudly, once per agent and name. It never fails the turn:
+   * official modules load after boot, one that fails to load leaves the others running, and they
+   * ship releases of their own (a release that renames a tool must not take the whole brain
+   * down; ee still finds the new name). Typos are caught before shipping: boot.wiring.spec checks
+   * every pinned name against the full composition.
+   */
+  private directToolNames(agent: AgentConfig): Set<string> {
+    const names = new Set(agent.directTools)
+    for (const name of names) {
+      if (this.registry.get(name) !== undefined) continue
+      const key = `${agent.id}\u0000${name}`
+      if (this.reportedUnknownDirect.has(key)) continue
+      this.reportedUnknownDirect.add(key)
+      console.error(
+        `[agent-runtime] agent ${agent.id} pins ${name} in directTools, but no such tool is registered — it is not offered (its module is not loaded, or the name is wrong)`,
+      )
+    }
+    return names
   }
 
   private spendFor(agentId: string): number {
@@ -623,12 +680,23 @@ export class AgentRuntime {
     return agent.actsAs
   }
 
-  /** A config the runtime can run: declared instructions and identity, one cap, a ledger for self-acting agents. */
+  /** A config the runtime can run: declared instructions, direct tools and identity, one cap, a ledger for self-acting agents. */
   private assertRegistrable(config: AgentConfig): void {
     if (typeof config.id !== 'string' || config.id.trim() === '' || config.id.includes(':')) {
       throw new KernelError(
         'invalid_agent',
         `agent id ${JSON.stringify(config.id)} must be non-empty and hold no ":" (conversation keys are <agentId>:<sessionId>)`,
+      )
+    }
+    const direct: unknown = config.directTools
+    if (
+      !Array.isArray(direct) ||
+      direct.some((name) => typeof name !== 'string' || name.indexOf('.') <= 0) ||
+      new Set(direct).size !== direct.length
+    ) {
+      throw new KernelError(
+        'invalid_agent',
+        `agent ${config.id} declares no valid directTools: a list of distinct registry tool names ("<namespace>.<tool>") the model is offered directly — [] for none; there is no "all"`,
       )
     }
     if (config.instructions !== 'engine-default' && typeof config.instructions !== 'function') {
