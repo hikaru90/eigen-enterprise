@@ -2,7 +2,7 @@ import type { AssistantAttachment } from './attachments'
 import type { AssistantTab } from './types'
 import { AssistantChat, type AssistantChatDeps } from './assistant-chat.svelte'
 import { ComposerAttachments } from './composer-attachments.svelte'
-import { takePendingHandoff } from './handoff'
+import { takePendingChatOpen, takePendingHandoff } from './handoff'
 import { OneDoor } from './one-door.svelte'
 import { readPanelSession, writePanelSession } from './panel-session'
 import {
@@ -197,8 +197,12 @@ export class AssistantController {
     writePanelWidth(this.#deps.storage, this.width)
   }
 
-  /** The onboarding hand-off (handoff.ts): the greeting streams into the opened panel. */
+  /**
+   * The onboarding hand-off (handoff.ts): the owner's greeting streams into the
+   * opened panel; a member's first-run opens it on the brain's seeded welcome.
+   */
   startPendingHandoff(): void {
+    if (takePendingChatOpen()) this.openPanel('chat')
     if (!takePendingHandoff()) return
     this.openPanel('chat')
     void this.chat.startHandoff()

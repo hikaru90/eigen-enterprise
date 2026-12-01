@@ -2,22 +2,25 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
-  import { fade, fly } from 'svelte/transition'
+  import { fly } from 'svelte/transition'
   import { invalidateAll } from '$app/navigation'
   import DomainBuy from '$lib/components/domains/domain-buy.svelte'
   import DomainConnect from '$lib/components/domains/domain-connect.svelte'
   import DomainProgress from '$lib/components/domains/domain-progress.svelte'
+  import BootOpening from '$lib/components/boot-opening.svelte'
+  import BootOrb from '$lib/components/boot-orb.svelte'
   import ProviderOnboarding from '$lib/components/provider-onboarding.svelte'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import type { BoughtDomain } from '$lib/domains/contract'
   import { EMPTY_REGISTRANT, type RegistrantDefaults } from '$lib/domains/registrant-defaults'
   import {
-    isSoundEnabled,
-    playActPulse,
-    playBootSwell,
-    playConnectChime,
-    primeBootSound,
-  } from '$lib/sound/boot-sound'
+    BOOT_MS,
+    HELLO_MS,
+    bootTimers,
+    openBootSequence,
+    watchReducedMotion,
+  } from '$lib/onboarding/boot-sequence'
+  import { isSoundEnabled, playActPulse, playConnectChime } from '$lib/sound/boot-sound'
   import { cancelSpeak, speak } from '$lib/speech/tts'
 
   let {
@@ -25,8 +28,8 @@
     needsMail = false,
     domainSetup = null,
     domainPollMs = 5000,
-    bootMs = 1600,
-    helloMs = 2200,
+    bootMs = BOOT_MS,
+    helloMs = HELLO_MS,
     byokUiEnabled = true,
     displayName = null,
     returnedFromProvider = false,
@@ -171,10 +174,8 @@
   /** The last line ends the tour itself when nothing is left to set up. */
   const lastLineBegins = $derived(!askMail && providerReady)
 
-  let timers: Array<ReturnType<typeof setTimeout>> = []
-  function later(fn: () => void, ms: number): void {
-    timers.push(setTimeout(fn, ms))
-  }
+  const timers = bootTimers()
+  const later = timers.later
 
   /** Acts visited, for Back. Boot and hello are the opening, not stops to return to. */
   let history = $state<Act[]>([])
@@ -448,12 +449,8 @@
       void complete()
       return
     }
-    primeBootSound()
-    playBootSwell()
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
-    reducedMotion = media.matches
-    const onMediaChange = (e: MediaQueryListEvent) => (reducedMotion = e.matches)
-    media.addEventListener('change', onMediaChange)
+    openBootSequence()
+    const stopWatchingMotion = watchReducedMotion((reduced) => (reducedMotion = reduced))
 
     // The opening breathes on its own — every callback is guarded to its own act.
     later(() => {
@@ -461,9 +458,8 @@
     }, bootMs)
 
     return () => {
-      for (const t of timers) clearTimeout(t)
-      timers = []
-      media.removeEventListener('change', onMediaChange)
+      timers.clear()
+      stopWatchingMotion()
       cancelSpeak()
     }
   })
@@ -481,37 +477,11 @@
 >
   <!-- The orb: a point of light that breathes. Present through every act; it
        dissolves when the tour hands off to the chat. -->
-  <div class="pointer-events-none relative mb-10 size-24" data-testid="boot-orb" aria-hidden="true">
-    <div class="boot-orb-halo absolute inset-0 rounded-full"></div>
-    <div class="boot-orb-core absolute inset-6 rounded-full"></div>
-  </div>
+  <BootOrb />
 
   <div class="relative w-full max-w-xl" aria-live="polite">
-    {#if act === 'boot'}
-      <div class="text-center" in:fade={{ duration: 400 * motion }}>
-        <button
-          type="button"
-          class="text-muted-foreground hover:text-foreground cursor-pointer text-sm tracking-wide"
-          onclick={advanceFromClick}
-          aria-label="Continue"
-        >
-          ·
-        </button>
-      </div>
-    {:else if act === 'hello'}
-      <h1
-        class="text-center text-3xl font-light tracking-tight text-balance sm:text-4xl"
-        in:fly={{ y: 10 * motion, duration: 700 * motion }}
-      >
-        <button
-          type="button"
-          class="cursor-pointer text-inherit"
-          onclick={advanceFromClick}
-          aria-label="Continue"
-        >
-          {greeting}
-        </button>
-      </h1>
+    {#if act === 'boot' || act === 'hello'}
+      <BootOpening {act} {greeting} {motion} onadvance={advanceFromClick} />
     {:else if act === 'name'}
       <div class="mx-auto max-w-md" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
         <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
@@ -1032,46 +1002,3 @@
     </button>
   </div>
 </div>
-
-<style>
-  .boot-orb-core {
-    background: radial-gradient(circle at 42% 38%, #ffffff 0%, #e8e8e8 55%, #b9b9b9 100%);
-    box-shadow:
-      0 0 18px 4px rgba(0, 0, 0, 0.14),
-      0 0 60px 12px rgba(0, 0, 0, 0.06);
-    animation:
-      boot-orb-bloom 1.6s cubic-bezier(0.22, 1, 0.36, 1) both,
-      boot-orb-breathe 3.6s ease-in-out 1.6s infinite;
-  }
-  .boot-orb-halo {
-    background: radial-gradient(circle, rgba(0, 0, 0, 0.05) 30%, transparent 70%);
-    animation: boot-orb-bloom 2.1s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  @keyframes boot-orb-bloom {
-    from {
-      opacity: 0;
-      transform: scale(0.2);
-      filter: blur(6px);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-      filter: blur(0);
-    }
-  }
-  @keyframes boot-orb-breathe {
-    0%,
-    100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.07);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .boot-orb-core,
-    .boot-orb-halo {
-      animation: none;
-    }
-  }
-</style>

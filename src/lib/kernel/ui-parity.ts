@@ -99,6 +99,8 @@ const CLIENT_LOG = 'Client error logging into the server log.'
 
 // ─── noEffect ───────────────────────────────────────────────────────────────
 const VIEW_STATE = 'The person’s own view state (what their screen shows); no company effect.'
+const MEMBER_FIRST_RUN =
+  'The person’s own first run: their welcome stamp, and the brain’s fixed greeting as the first turn of their own chat; no company effect.'
 const PREVIEW = 'A preview: renders or checks a draft; nothing is saved or sent.'
 const AI_DRAFT = 'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
 
@@ -555,6 +557,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/onboarding/provider POST': human(PROVIDER_SECRET),
   '/api/onboarding/test-provider POST': human(PROVIDER_SECRET),
   '/api/onboarding/welcome POST': noEffect(VIEW_STATE),
+  '/api/onboarding/member-welcome POST': noEffect(MEMBER_FIRST_RUN),
 
   // ─── Sign-in, sign-up, session ────────────────────────────────────────────
   '/api/session/sign-out POST': human(SIGN_IN),

@@ -134,6 +134,8 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await expect.element(page.getByTestId('welcome-wizard')).toBeInTheDocument()
     await expect.element(page.getByTestId('boot-orb')).toBeInTheDocument()
     await expect.element(page.getByText('Hello.')).toBeInTheDocument()
+    // The opening is the shared piece the member first-run renders too (boot-opening.svelte).
+    await expect.element(page.getByTestId('boot-opening').getByText('Hello.')).toBeInTheDocument()
     await expect.element(page.getByText(/Step \d of \d/)).not.toBeInTheDocument()
   })
 

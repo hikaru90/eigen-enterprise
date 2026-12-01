@@ -40,3 +40,37 @@ export function takePendingHandoff(storage: () => StorageLike = session): boolea
   }
   return pending
 }
+
+/**
+ * The member first-run's hand-off (plan/member-first-run.md): the brain's
+ * welcome is already in the member's conversation (seeded server-side, no LLM
+ * call), so the panel only opens on it — nothing streams. Same carrier as the
+ * owner's mark, its own key.
+ */
+export const CHAT_OPEN_PENDING_KEY = 'ee.member-welcome-chat-pending'
+
+let chatOpenInMemory = false
+
+export function markChatOpenPending(storage: () => StorageLike = session): void {
+  try {
+    storage().setItem(CHAT_OPEN_PENDING_KEY, '1')
+  } catch {
+    chatOpenInMemory = true
+  }
+}
+
+/** Exactly once: whoever takes the mark opens the chat. */
+export function takePendingChatOpen(storage: () => StorageLike = session): boolean {
+  let pending = chatOpenInMemory
+  chatOpenInMemory = false
+  try {
+    const store = storage()
+    if (store.getItem(CHAT_OPEN_PENDING_KEY) === '1') {
+      store.removeItem(CHAT_OPEN_PENDING_KEY)
+      pending = true
+    }
+  } catch {
+    // storage unavailable: the in-memory flag decides
+  }
+  return pending
+}
