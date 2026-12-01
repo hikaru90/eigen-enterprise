@@ -65,12 +65,20 @@ describe('coverage-lines', () => {
   it('maps executed blocks inside functions to original lines, skipping a branch that did not run', () => {
     expect(prepared).not.toBeNull()
     const out = scriptLines(prepared!, functions(0))
-    expect(out.ran).toEqual({ 'src/a.ts': [[10, 11], [14, 14]] })
+    // 12 is the branch that did not run; 13 has no mapping and executed code (14) borders it.
+    expect(out.ran).toEqual({ 'src/a.ts': [[10, 11], [13, 14]] })
   })
 
-  it('counts unmapped lines (comments, continuations) between executed code as executed', () => {
+  it('counts an unmapped line in a function as executed when a neighbouring mapped line ran', () => {
     const out = scriptLines(prepared!, functions(1))
     expect(out.ran).toEqual({ 'src/a.ts': [[10, 14]] })
+  })
+
+  it('an unmapped line between code that did not run is not executed', () => {
+    // `used` did not run: 13 borders 12 and 14, neither executed.
+    const out = scriptLines(prepared!, functions(0, 0))
+    expect(out.ran).toEqual({})
+    expect(out.fn['src/a.ts']).toEqual([[10, 14], [20, 20]])
   })
 
   it('reports the lines inside every function, executed or not, but not module level or export getters', () => {

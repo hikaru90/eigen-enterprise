@@ -76,9 +76,10 @@ export function prepareScript({ source, map, mapUrl, toRepoFile }) {
 /**
  * The original lines that executed inside functions (`ran`), and the lines inside any
  * function the coverage lists, executed or not (`fn`), per repo file.
- * A line counts as executed when code mapped to it ran, or when it has no mapping of its own
- * (a comment, a continuation line, a type) and lies between two executed points of the same
- * function with nothing unexecuted in between.
+ * A line counts as executed when code mapped to it ran, or when it lies in a function, has no
+ * mapping of its own and the nearest mapped line above or below it executed. Compilers leave
+ * lines unmapped whose text still shapes what runs: Svelte's static attributes
+ * (`data-slot="badge"`), the middle of a multi-line template literal; also comments and types.
  * @param {Prepared} p
  * @param {V8Function[]} functions this script's coverage
  * @returns {{ ran: Record<string, Range[]>, fn: Record<string, Range[]> }}
@@ -97,16 +98,12 @@ export function scriptLines(p, functions) {
   const nFiles = p.files.length
   /** per file: line → bit flags (1 has a point, 2 executed point, 4 point in a function) */
   const flags = Array.from({ length: nFiles }, () => new Map())
-  /** per file: lines without points of their own between two executed points */
-  const gaps = Array.from({ length: nFiles }, () => /** @type {number[]} */ ([]))
   /** per function index, per file: [min line, max line] of its points */
   const spans = new Map()
 
   /** @type {typeof ranges} */
   const stack = []
   let ri = 0
-  /** the previous point, when it executed: its file, line and function */
-  let prev = null
   for (let k = 0; k < p.offs.length; k++) {
     const o = p.offs[k]
     while (ri < ranges.length && ranges[ri].s <= o) {
@@ -132,11 +129,6 @@ export function scriptLines(p, functions) {
         if (l > span[2]) span[2] = l
       }
     }
-    if (ran) {
-      if (prev && prev.f === f && prev.fi === top.fi && l > prev.l + 1)
-        for (let g = prev.l + 1; g < l; g++) gaps[f].push(g)
-      prev = { f, l, fi: top.fi }
-    } else prev = null
   }
 
   /** @type {Record<string, Range[]>} */
@@ -154,9 +146,18 @@ export function scriptLines(p, functions) {
     }
   }
   for (let f = 0; f < nFiles; f++) {
+    const m = flags[f]
     const lines = []
-    for (const [l, fl] of flags[f]) if (fl & 2) lines.push(l)
-    for (const g of gaps[f]) if (!flags[f].has(g)) lines.push(g)
+    for (const [l, fl] of m) if (fl & 2) lines.push(l)
+    const mapped = [...m.keys()].sort((a, b) => a - b)
+    let i = 0
+    for (const l of fnLines[f]) {
+      if (m.has(l)) continue
+      while (i < mapped.length && mapped[i] < l) i++
+      const above = i > 0 ? m.get(mapped[i - 1]) : 0
+      const below = i < mapped.length ? m.get(mapped[i]) : 0
+      if ((above & 2) || (below & 2)) lines.push(l)
+    }
     if (lines.length > 0) ran[p.files[f]] = toRanges(lines)
     if (fnLines[f].length > 0) fn[p.files[f]] = toRanges(fnLines[f])
   }
