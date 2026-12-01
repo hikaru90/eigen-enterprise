@@ -25,7 +25,7 @@
     at: string
     unread: boolean
   }
-  type Inbox = { items: Item[]; mentions: Item[]; unread: number }
+  type Inbox = { items: Item[]; mentions: Item[]; reminders: Item[]; releases: Item[]; unread: number }
 
   let open = $state(false)
   let inbox = $state<Inbox | null>(null)
@@ -72,9 +72,9 @@
   })
   afterNavigate(() => void load())
 
-  /** The items and the mentions, one list newest first (as the inbox sorts each). */
+  /** The items, mentions, reminders and releases, one list newest first (as the inbox sorts each). */
   const entries = $derived(
-    inbox ? [...inbox.items, ...inbox.mentions].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
+    inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
   )
   const unreadKeys = $derived(entries.filter((i) => i.unread).map((i) => i.key))
   const count = $derived(inbox?.unread ?? 0)

@@ -57,7 +57,7 @@ const settingsSetInput = z
 /** One item of a person's inbox (src/lib/server/notifications/inbox.ts). */
 const inboxItemSchema = z.object({
   key: z.string(),
-  kind: z.enum(['reminder', 'question', 'task', 'task_update', 'coworker', 'release']),
+  kind: z.enum(['question', 'task', 'task_update', 'coworker']),
   title: z.string(),
   detail: z.string(),
   href: z.string(),
@@ -66,7 +66,17 @@ const inboxItemSchema = z.object({
 })
 /** A mention of the person in Messages: a channel message or thread reply that @named them (additive, 0205). */
 const mentionItemSchema = inboxItemSchema.extend({ kind: z.literal('mention') })
-const inboxSchema = z.object({ items: z.array(inboxItemSchema), mentions: z.array(mentionItemSchema), unread: z.number() })
+/** A due reminder of the person's (additive: its own list, unread again at each new occurrence). */
+const reminderItemSchema = inboxItemSchema.extend({ kind: z.literal('reminder') })
+/** A newer platform release ready to install, for the owner and admins (additive: its own list). */
+const releaseItemSchema = inboxItemSchema.extend({ kind: z.literal('release') })
+const inboxSchema = z.object({
+  items: z.array(inboxItemSchema),
+  mentions: z.array(mentionItemSchema),
+  reminders: z.array(reminderItemSchema),
+  releases: z.array(releaseItemSchema),
+  unread: z.number(),
+})
 export type InboxView = z.infer<typeof inboxSchema>
 const markReadInput = z
   .object({ keys: z.array(z.string().min(1)).min(1).max(200).describe('Item keys from notifications.inbox.') })
@@ -150,7 +160,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.inbox',
       module: 'kernel',
       summary:
-        'Your inbox (the bell in the top bar): what needs you, newest first — your due reminders (kind reminder; unread again at each new occurrence), team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update), your AI co-workers\' finished results (coworker), and — for the owner and admins — a newer eigenEnterprise release ready to install (release, href /settings/updates; it leaves once the server runs it); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
+        'Your inbox (the bell in the top bar): what needs you, newest first — in `items`, team questions asked of you that you have not answered (kind question), tasks given to you (task), news on tasks you gave out (task_update) and your AI co-workers\' finished results (coworker); in a separate list `mentions`, the channel messages and thread replies that @mentioned you (kind mention, href opens the conversation or thread); in `reminders`, your due reminders (kind reminder; unread again at each new occurrence); in `releases`, for the owner and admins, a newer eigenEnterprise release ready to install (kind release, href /settings/updates; it leaves once the server runs it); each with where to open it (href) and whether you have read it, plus the unread count. An item leaves when its source is done (question answered, task done, result acknowledged); mark it read with notifications.mark_read.',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: inboxSchema,

@@ -12,7 +12,9 @@
  * Mentions of the person in Messages (channel messages, thread replies —
  * message_mentions, 0205) come as their own list `mentions` (kind mention):
  * the tool's `items` keep their kinds, so the contract only grows. Both count
- * in `unread` and mark read the same way.
+ * in `unread` and mark read the same way. Due reminders (`reminders`, kind
+ * reminder) and a new platform release for the owner/admins (`releases`, kind
+ * release) are their own lists for the same reason.
  */
 
 export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release'
@@ -28,11 +30,15 @@ export type InboxItem = {
 }
 
 export type MentionItem = InboxItem & { kind: 'mention' }
-export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention'> }
-export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; unread: number }
+export type ReminderItem = InboxItem & { kind: 'reminder' }
+export type ReleaseItem = InboxItem & { kind: 'release' }
+export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release'> }
+export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; unread: number }
 
 const isMention = (i: InboxItem): i is MentionItem => i.kind === 'mention'
-const isOther = (i: InboxItem): i is OtherItem => i.kind !== 'mention'
+const isReminder = (i: InboxItem): i is ReminderItem => i.kind === 'reminder'
+const isRelease = (i: InboxItem): i is ReleaseItem => i.kind === 'release'
+const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i)
 
 export type InboxSourceItem = Omit<InboxItem, 'unread'>
 
@@ -56,6 +62,8 @@ export async function loadInbox(d: InboxDeps, userId: string): Promise<Inbox> {
   return {
     items: items.filter(isOther),
     mentions: items.filter(isMention),
+    reminders: items.filter(isReminder),
+    releases: items.filter(isRelease),
     unread: items.filter((i) => i.unread).length,
   }
 }

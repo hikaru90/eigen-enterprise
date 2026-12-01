@@ -436,6 +436,31 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.booking_pages": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "calendar.bookings": {
+    input: {
+      "page_id"?: string
+    }
+    output: unknown
+  }
+  "calendar.create_booking_page": {
+    input: {
+      "duration_minutes": number
+      "horizon_days"?: number
+      "notice_minutes"?: number
+      "time_zone": string
+      "title": string
+      "windows": Array<{
+        "end": string
+        "start": string
+        "weekday": number
+      }>
+    }
+    output: unknown
+  }
   "calendar.create_event": {
     input: {
       "all_day": boolean
@@ -479,6 +504,17 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.invite_to_call": {
+    input: {
+      "external_url"?: string
+      "guests": Array<{
+        "email": string
+        "name"?: string
+      }>
+      "id": string
+    }
+    output: unknown
+  }
   "calendar.list": {
     input: {
       "from"?: string
@@ -510,6 +546,23 @@ export type CoreApiTools = {
   }
   "calendar.settings_get": {
     input: Record<string, never>
+    output: unknown
+  }
+  "calendar.update_booking_page": {
+    input: {
+      "active"?: boolean
+      "duration_minutes"?: number
+      "horizon_days"?: number
+      "id": string
+      "notice_minutes"?: number
+      "time_zone"?: string
+      "title"?: string
+      "windows"?: Array<{
+        "end": string
+        "start": string
+        "weekday": number
+      }>
+    }
     output: unknown
   }
   "calendar.update_event": {
@@ -632,6 +685,19 @@ export type CoreApiTools = {
       "context_kind": "dm" | "channel" | "meeting"
       "title"?: string
       "user_ids"?: Array<string>
+    }
+    output: unknown
+  }
+  "calls.transcript_delete": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.transcription_set": {
+    input: {
+      "call_id": string
+      "on": boolean
     }
     output: unknown
   }
@@ -1661,6 +1727,34 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "drive.diff_revisions": {
+    input: {
+      "file_id": string
+      "from_revision_id": string
+      "to_revision_id"?: string
+    }
+    output: unknown
+  }
+  "drive.folder_suggestion_accept": {
+    input: {
+      "suggestion_ids": Array<string>
+    }
+    output: unknown
+  }
+  "drive.folder_suggestion_dismiss": {
+    input: {
+      "suggestion_ids": Array<string>
+    }
+    output: unknown
+  }
+  "drive.folder_suggestions_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.folder_suggestions_refresh": {
+    input: Record<string, never>
+    output: unknown
+  }
   "drive.get_sharing": {
     input: {
       "id": string
@@ -1953,6 +2047,13 @@ export type CoreApiTools = {
     input: {
       "content_base64": string
       "file_id": string
+    }
+    output: unknown
+  }
+  "drive.set_keep_revisions": {
+    input: {
+      "file_id": string
+      "keep": boolean
     }
     output: unknown
   }
@@ -2902,6 +3003,14 @@ export type CoreApiTools = {
   "drive.suggest_archive": {
     input: {
       "older_than_days"?: number
+    }
+    output: unknown
+  }
+  "drive.summarize_revision_diff": {
+    input: {
+      "file_id": string
+      "from_revision_id": string
+      "to_revision_id"?: string
     }
     output: unknown
   }
@@ -4076,6 +4185,10 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "memory.list_thought_categories": {
+    input: Record<string, never>
+    output: unknown
+  }
   "memory.list_thought_notes": {
     input: {
       "thought_id": string
@@ -4220,6 +4333,13 @@ export type CoreApiTools = {
     input: {
       "private": boolean
       "text_file_id": string
+    }
+    output: unknown
+  }
+  "memory.set_thought_category": {
+    input: {
+      "category": string
+      "thought_id": string
     }
     output: unknown
   }
@@ -4381,6 +4501,14 @@ export type CoreApiTools = {
     input: {
       "conversation_id": string
       "name": string
+    }
+    output: unknown
+  }
+  "messages.search": {
+    input: {
+      "conversation_id": string
+      "limit"?: number
+      "query": string
     }
     output: unknown
   }
@@ -4578,6 +4706,24 @@ export type CoreApiTools = {
         "title": string
         "unread": boolean
       }>
+      "releases": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "release"
+        "title": string
+        "unread": boolean
+      }>
+      "reminders": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
       "unread": number
     }
   }
@@ -4601,6 +4747,24 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "mention"
+        "title": string
+        "unread": boolean
+      }>
+      "releases": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "release"
+        "title": string
+        "unread": boolean
+      }>
+      "reminders": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "reminder"
         "title": string
         "unread": boolean
       }>
@@ -5633,16 +5797,21 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.visual_set_update",
   "calendar.accept_proposal",
   "calendar.add_call",
+  "calendar.booking_pages",
+  "calendar.bookings",
+  "calendar.create_booking_page",
   "calendar.create_event",
   "calendar.delete_event",
   "calendar.dismiss_proposal",
   "calendar.free_busy",
+  "calendar.invite_to_call",
   "calendar.list",
   "calendar.proposals",
   "calendar.remove_call",
   "calendar.set_default_visibility",
   "calendar.set_reminder",
   "calendar.settings_get",
+  "calendar.update_booking_page",
   "calendar.update_event",
   "calls.brain_recap",
   "calls.brain_set",
@@ -5657,6 +5826,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.remove_guest",
   "calls.schedule",
   "calls.start",
+  "calls.transcript_delete",
+  "calls.transcription_set",
   "chat-gateway.allowlist_add",
   "chat-gateway.allowlist_list",
   "chat-gateway.allowlist_remove",
@@ -5725,6 +5896,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.create_folder",
   "drive.delete_forever",
   "drive.delete_forever_many",
+  "drive.diff_revisions",
+  "drive.folder_suggestion_accept",
+  "drive.folder_suggestion_dismiss",
+  "drive.folder_suggestions_list",
+  "drive.folder_suggestions_refresh",
   "drive.get_sharing",
   "drive.list",
   "drive.list_archived",
@@ -5752,6 +5928,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.restore_many",
   "drive.restore_revision",
   "drive.save_file_bytes",
+  "drive.set_keep_revisions",
   "drive.set_sharing",
   "drive.share_many",
   "drive.shared_with_me",
@@ -5807,6 +5984,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.sheet_validation_set",
   "drive.sheet_write",
   "drive.suggest_archive",
+  "drive.summarize_revision_diff",
   "drive.trash",
   "drive.trash_many",
   "drive.unarchive",
@@ -5953,6 +6131,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.list_scheduled_tasks",
   "memory.list_tasks",
   "memory.list_text_files",
+  "memory.list_thought_categories",
   "memory.list_thought_notes",
   "memory.list_thoughts",
   "memory.order_project_task",
@@ -5971,6 +6150,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.set_project_milestone",
   "memory.set_project_visibility",
   "memory.set_text_file_visibility",
+  "memory.set_thought_category",
   "memory.set_thought_status",
   "memory.set_timeline_item_status",
   "memory.snooze_timeline_item",
@@ -5993,6 +6173,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.react",
   "messages.read",
   "messages.rename_conversation",
+  "messages.search",
   "messages.set_do_not_disturb",
   "messages.set_share_where",
   "messages.thread",

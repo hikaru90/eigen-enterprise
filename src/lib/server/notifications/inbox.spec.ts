@@ -49,6 +49,21 @@ describe('notification inbox', () => {
     expect(after.unread).toBe(1)
   })
 
+  it('reminders and the release notice come in their own lists, count as unread and mark read like the rest', async () => {
+    const reminder: InboxSourceItem = { key: 'reminder:r1:2026-11-04T00:00:00Z', kind: 'reminder', title: 'Reminder: pay rent', detail: 'pay rent', href: '/m/memory/reminders', at: '2026-11-04T00:00:00Z' }
+    const release: InboxSourceItem = { key: 'release:1.2.0', kind: 'release', title: 'eigenEnterprise 1.2.0 is ready', detail: '', href: '/settings/updates', at: '2026-11-05T00:00:00Z' }
+    const d = setup([item('a', '2026-11-01T00:00:00Z'), reminder, release])
+    const inbox = await loadInbox(d, 'u')
+    expect(inbox.items.map((i) => i.key)).toEqual(['a'])
+    expect(inbox.reminders.map((i) => [i.key, i.unread])).toEqual([[reminder.key, true]])
+    expect(inbox.releases.map((i) => [i.key, i.unread])).toEqual([['release:1.2.0', true]])
+    expect(inbox.unread).toBe(3)
+    const after = await markInboxRead(d, 'u', [reminder.key, 'release:1.2.0'])
+    expect(after.reminders[0].unread).toBe(false)
+    expect(after.releases[0].unread).toBe(false)
+    expect(after.unread).toBe(1)
+  })
+
   it('refuses keys that are not in the person’s inbox, and an empty list', async () => {
     const d = setup([item('a', '2026-11-01T00:00:00Z')])
     await expect(markInboxRead(d, 'u', ['nope'])).rejects.toThrow(InboxError)

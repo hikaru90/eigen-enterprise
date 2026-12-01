@@ -59,7 +59,27 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.booking_made"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.booking_page_created"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.booking_page_updated"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.call_added"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.call_guests_invited"
     },
     {
       "module": "calendar",
@@ -2718,6 +2738,146 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.booking_pages",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "page_id": {
+            "description": "only this booking page",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.bookings",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_minutes": {
+            "description": "slot length in minutes",
+            "maximum": 240,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "horizon_days": {
+            "description": "how many days ahead guests can book (default 14)",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notice_minutes": {
+            "description": "how long before a slot booking closes (default 120)",
+            "maximum": 10080,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "time_zone": {
+            "description": "IANA time zone of the windows, e.g. Europe/Berlin",
+            "type": "string"
+          },
+          "title": {
+            "description": "what guests book, e.g. \"Intro call\"",
+            "minLength": 1,
+            "type": "string"
+          },
+          "windows": {
+            "description": "the bookable windows per weekday",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "description": "HH:mm, after start",
+                  "type": "string"
+                },
+                "start": {
+                  "description": "HH:mm, in the page’s time zone",
+                  "type": "string"
+                },
+                "weekday": {
+                  "description": "Monday = 0 … Sunday = 6",
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "end",
+                "start",
+                "weekday"
+              ],
+              "type": "object"
+            },
+            "maxItems": 28,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "duration_minutes",
+          "time_zone",
+          "title",
+          "windows"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.create_booking_page",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "internal"
       },
@@ -2962,6 +3122,65 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "external_url": {
+            "description": "when the event has no call yet: book it on another provider’s link instead of our own call server",
+            "format": "uri",
+            "type": "string"
+          },
+          "guests": {
+            "description": "people outside the company to send the meeting link to",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "email": {
+                  "minLength": 3,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "email"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "description": "the event (a timed event that does not repeat)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "guests",
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.invite_to_call",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -3136,6 +3355,100 @@
       },
       "module": "calendar",
       "name": "calendar.settings_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "description": "false switches the public link off",
+            "type": "boolean"
+          },
+          "duration_minutes": {
+            "description": "slot length in minutes",
+            "maximum": 240,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "horizon_days": {
+            "description": "how many days ahead guests can book (default 14)",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "description": "the booking page",
+            "minLength": 1,
+            "type": "string"
+          },
+          "notice_minutes": {
+            "description": "how long before a slot booking closes (default 120)",
+            "maximum": 10080,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "time_zone": {
+            "description": "IANA time zone of the windows, e.g. Europe/Berlin",
+            "type": "string"
+          },
+          "title": {
+            "description": "what guests book, e.g. \"Intro call\"",
+            "minLength": 1,
+            "type": "string"
+          },
+          "windows": {
+            "description": "the bookable windows per weekday",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "description": "HH:mm, after start",
+                  "type": "string"
+                },
+                "start": {
+                  "description": "HH:mm, in the page’s time zone",
+                  "type": "string"
+                },
+                "weekday": {
+                  "description": "Monday = 0 … Sunday = 6",
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "end",
+                "start",
+                "weekday"
+              ],
+              "type": "object"
+            },
+            "maxItems": 28,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.update_booking_page",
       "output": null,
       "permission": {
         "roles": [
@@ -3804,6 +4117,72 @@
       },
       "module": "calls",
       "name": "calls.start",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.transcript_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "call_id",
+          "on"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.transcription_set",
       "output": null,
       "permission": {
         "roles": [
@@ -9968,6 +10347,166 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "file_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "from_revision_id": {
+            "description": "The older revision (drive.list_revisions).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to_revision_id": {
+            "description": "The newer revision; omit to compare with the current text.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "from_revision_id"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.diff_revisions",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "suggestion_ids": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestion_ids"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.folder_suggestion_accept",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "suggestion_ids": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestion_ids"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.folder_suggestion_dismiss",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.folder_suggestions_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.folder_suggestions_refresh",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "id": {
             "minLength": 1,
             "type": "string"
@@ -11669,6 +12208,42 @@
       },
       "module": "drive",
       "name": "drive.save_file_bytes",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "keep": {
+            "description": "true: a revision per editing session (the default); false: saves replace the newest revision.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file_id",
+          "keep"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.set_keep_revisions",
       "output": null,
       "permission": {
         "roles": [
@@ -17758,6 +18333,48 @@
       },
       "module": "drive",
       "name": "drive.suggest_archive",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "from_revision_id": {
+            "description": "The older revision (drive.list_revisions).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to_revision_id": {
+            "description": "The newer revision; omit to compare with the current text.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "from_revision_id"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.summarize_revision_diff",
       "output": null,
       "permission": {
         "roles": [
@@ -24162,6 +24779,29 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.list_thought_categories",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "thought_id": {
             "description": "The thought id (memory.retrieve_thoughts).",
@@ -24942,6 +25582,45 @@
       },
       "module": "memory",
       "name": "memory.set_text_file_visibility",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "The category key to file it under (memory.list_thought_categories).",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "thought_id": {
+            "description": "The thought id (memory.retrieve_thoughts).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "thought_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.set_thought_category",
       "output": null,
       "permission": {
         "roles": [
@@ -25779,6 +26458,48 @@
       },
       "module": "messages",
       "name": "messages.rename_conversation",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversation_id",
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.search",
       "output": null,
       "permission": {
         "roles": [
@@ -26789,6 +27510,86 @@
             },
             "type": "array"
           },
+          "releases": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "release",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reminders": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "reminder",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -26796,6 +27597,8 @@
         "required": [
           "items",
           "mentions",
+          "releases",
+          "reminders",
           "unread"
         ],
         "type": "object"
@@ -26923,6 +27726,86 @@
             },
             "type": "array"
           },
+          "releases": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "release",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reminders": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "reminder",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -26930,6 +27813,8 @@
         "required": [
           "items",
           "mentions",
+          "releases",
+          "reminders",
           "unread"
         ],
         "type": "object"
