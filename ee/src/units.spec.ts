@@ -20,8 +20,10 @@ const contract = appContractSchema.parse({
 describe('renderUnit', () => {
   const unit = renderUnit({ workload, contract, slot: 'a', port: 4100, releaseDir: '/var/lib/ee/workloads/os/releases/r1' })
 
-  it('counts the unit\'s network bytes (per-app usage, usage.ts)', () => {
-    expect(unit.split('\n')).toContain('IPAccounting=yes')
+  it('counts network bytes for app workloads only (per-app usage, usage.ts)', () => {
+    expect(unit.split('\n')).not.toContain('IPAccounting=yes')
+    const app = renderUnit({ workload: { ...workload, name: 'site', tier: 'app' }, contract, slot: 'a', port: 4100, releaseDir: '/r' })
+    expect(app.split('\n')).toContain('IPAccounting=yes')
   })
 
   it('points a workload at each capability it declares, and only those', () => {

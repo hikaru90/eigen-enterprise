@@ -179,8 +179,9 @@ export function renderUnit(input: UnitInput): string {
     `ReadOnlyPaths=${releaseDir}`,
     `MemoryMax=${w.resources.memoryMb}M`,
     `CPUQuota=${w.resources.cpuPercent}%`,
-    // Per-app traffic in/out (usage.ts reads IPIngressBytes/IPEgressBytes).
-    'IPAccounting=yes',
+    // Per-app traffic in/out (usage.ts reads IPIngressBytes/IPEgressBytes). App tier only: the unit text is part of the
+    // deploy fingerprint, so adding it to os/module/system units would redeploy them for a figure nobody reads.
+    ...(w.tier === 'app' ? ['IPAccounting=yes'] : []),
     `SocketBindAllow=tcp:${port}`,
     // Host ports (system tier, allow-listed by the spec): the only binds beyond the loopback slot port.
     ...(w.ports ?? []).map((p) => `SocketBindAllow=${p.proto}:${p.port}`),
