@@ -50,7 +50,7 @@ const DIRECTORY = {
 const settle = () => new Promise((r) => setTimeout(r, 0))
 const AREAS: Record<string, string> = { drive: 'Drive', messages: 'Messages', dashboard: 'Dashboard' }
 
-function setup(fetchImpl?: (url: string) => Promise<Response>) {
+function setup(fetchImpl?: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>) {
   const sources: FakeSource[] = []
   const fetch = vi.fn(fetchImpl ?? (async () => Response.json(DIRECTORY)))
   const win = new EventTarget()
@@ -84,7 +84,7 @@ describe('CompanyPresence (where everyone is working — the live presence feed)
     await settle()
     expect(sources).toHaveLength(1)
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(fetch).toHaveBeenCalledWith('/api/messages/people')
+    expect(fetch).toHaveBeenCalledWith('/api/messages/people', { signal: expect.any(AbortSignal) })
     company.close()
     expect(sources[0].closed).toBe(true)
   })
@@ -311,6 +311,42 @@ describe('CompanyPresence (where everyone is working — the live presence feed)
     expect(sources).toHaveLength(2)
     sources[1].open()
     expect(company.status).toBe('live')
+  })
+
+  it('leaving the page while the people list loads cancels it quietly: the aborted request is no error', async () => {
+    let signal: AbortSignal | undefined
+    const { company, fetch, win } = setup(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          signal = init?.signal
+          init?.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch')))
+        }),
+    )
+    company.connect()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    win.dispatchEvent(new Event('pagehide'))
+    expect(signal?.aborted).toBe(true)
+    await settle()
+    expect(err).not.toHaveBeenCalled()
+    expect(company.error).toBeNull()
+  })
+
+  it('back from the back/forward cache before the people list arrived loads it again', async () => {
+    let calls = 0
+    const { company, fetch, win } = setup((_url, init) => {
+      calls += 1
+      if (calls > 1) return Promise.resolve(Response.json(DIRECTORY))
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new TypeError('Failed to fetch')))
+      })
+    })
+    company.connect()
+    win.dispatchEvent(new Event('pagehide'))
+    await settle()
+    win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    await settle()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(err).not.toHaveBeenCalled()
   })
 
   it('after close() leaving and coming back opens nothing', async () => {
