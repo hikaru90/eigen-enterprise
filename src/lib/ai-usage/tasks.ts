@@ -95,6 +95,7 @@ export const AI_TASKS = {
 
   'calls.brain_answer': { product: 'calls', label: 'Answers in calls', op: 'call_brain_answer' },
   'calls.brain_recap': { product: 'calls', label: 'Call recaps', op: 'call_brain_recap' },
+  'calls.transcript_summary': { product: 'calls', label: 'Call summaries' },
 
   'contacts.extract': { product: 'contacts', label: 'Reading contacts', op: 'contacts_extract' },
   'contacts.next_up': { product: 'contacts', label: 'Next steps', op: 'contacts_next_up' },

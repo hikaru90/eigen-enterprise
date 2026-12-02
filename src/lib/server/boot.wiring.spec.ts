@@ -407,6 +407,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calls.schedule',
   'calls.start',
   'calls.transcript_delete',
+  'calls.transcript_summary',
   'calls.transcription_set',
   'contacts.create',
   'contacts.delete',
