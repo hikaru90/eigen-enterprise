@@ -743,6 +743,8 @@ describe('navigating keeps the assistant (board de821eda)', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input)
         if (url === '/api/assistant/conversation') return Response.json(conversation)
+        // After a full load the panel reopens its own chat by session id (wish d7d763fb).
+        if (url === `/api/assistant/conversation?session=${conversation.sessionId}`) return Response.json(conversation)
         if (url === '/api/agent/runs') return Response.json({ runs: [] })
         throw new Error(`unexpected fetch ${url}`)
       }),
