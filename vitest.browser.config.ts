@@ -80,6 +80,8 @@ export default defineConfig({
     // (in-spec vi.mock) before joining this job.
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
+      'src/lib/office/pdf/pdf-viewer.svelte.spec.ts',
+      'src/lib/office/pptx/pptx-comments.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
       'src/lib/components/memory/brain-patterns.svelte.spec.ts',

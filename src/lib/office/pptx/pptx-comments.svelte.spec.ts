@@ -154,3 +154,33 @@ describe('pptx comments in the viewer', () => {
     expect(page.getByTestId('pptx-comment-new').query()).toBeNull()
   })
 })
+
+// Wish c55abde6: on a phone the comments panel (18rem) squeezed the slide to a sliver and cut the
+// notes off. In a narrow viewer, reading stacks slide, notes and comments and scrolls them.
+describe('pptx viewer on a phone', () => {
+  beforeEach(() => {
+    for (const fn of Object.values(api)) fn.mockReset()
+    api.readBytes.mockResolvedValue(DECK)
+  })
+
+  it('stacks the comments under a full-width slide and scrolls the stack', async () => {
+    const host = document.createElement('div')
+    host.style.cssText = 'width:390px;height:600px;display:flex;flex-direction:column'
+    document.body.append(host)
+    try {
+      render(PptxViewer, { target: host, props: { ...props, canEdit: false } })
+      await expect.element(page.getByTestId('pptx-counter')).toHaveTextContent('Slide 1 of 3')
+      await page.getByTestId('pptx-notes-toggle').click()
+      await page.getByTestId('pptx-comments-toggle').click()
+      const comments = page.getByTestId('pptx-comments').element().getBoundingClientRect()
+      const slide = page.getByTestId('pptx-slide').element().getBoundingClientRect()
+      expect(comments.width).toBeGreaterThan(350)
+      expect(slide.width).toBeGreaterThan(300)
+      expect(comments.top).toBeGreaterThanOrEqual(slide.bottom)
+      const body = page.getByTestId('pptx-body').element() as HTMLElement
+      expect(getComputedStyle(body).overflowY).toBe('auto')
+    } finally {
+      host.remove()
+    }
+  })
+})
