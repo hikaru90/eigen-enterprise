@@ -23,8 +23,6 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
-  import { Input } from '$lib/components/ui/input'
-  import { Label } from '$lib/components/ui/label'
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
@@ -57,6 +55,8 @@
   import { createDrafts } from '../../ui/drafts'
   import MessageComposer from '../../ui/message-composer.svelte'
   import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
+  import NewChannelDialog from '../../ui/new-channel-dialog.svelte'
+  import NewDmDialog from '../../ui/new-dm-dialog.svelte'
   import { clipboardFiles, matchUploadedAttachments } from '../../ui/paste'
   import ReplyQuote from '../../ui/reply-quote.svelte'
   import {
@@ -1075,10 +1075,6 @@
     }
   }
 
-  function toggle(list: string[], id: string): string[] {
-    return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
-  }
-
   const personLabel = (p: { name: string; email: string }) => p.name.trim() || p.email
   const placeholder = $derived(
     selected
@@ -1835,179 +1831,33 @@
   </Dialog.Content>
 </Dialog.Root>
 
-<Dialog.Root bind:open={channelOpen}>
-  <Dialog.Content class="max-w-md">
-    <form onsubmit={createChannel} class="flex flex-col gap-4" data-testid="messages-channel-form">
-      <Dialog.Header>
-        <Dialog.Title>New channel</Dialog.Title>
-        <Dialog.Description>A place for a topic or a team.</Dialog.Description>
-      </Dialog.Header>
-      <div class="flex flex-col gap-1.5">
-        <Label for="channel-name">Name</Label>
-        <Input
-          id="channel-name"
-          bind:value={channelName}
-          placeholder="general"
-          required
-          maxlength={80}
-        />
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <Label for="channel-topic">Topic (optional)</Label>
-        <Input id="channel-topic" bind:value={channelTopic} placeholder="What it's about" />
-      </div>
-      <fieldset class="flex flex-col gap-2">
-        <legend class="mb-1 text-sm font-medium">Who can see it</legend>
-        <label class="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="visibility"
-            checked={!channelPrivate}
-            onchange={() => (channelPrivate = false)}
-            data-testid="channel-public"
-          />
-          <span
-            ><span class="font-medium">Everyone</span> — anyone in the company can read and post.</span
-          >
-        </label>
-        <label class="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="visibility"
-            checked={channelPrivate}
-            onchange={() => (channelPrivate = true)}
-            data-testid="channel-private"
-          />
-          <span
-            ><span class="font-medium">Private</span> — only the people and groups you invite.</span
-          >
-        </label>
-      </fieldset>
-      {#if channelPrivate}
-        <div
-          class="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-md border border-border p-2"
-          data-testid="channel-invite"
-        >
-          {#if data.groups.length > 0}
-            <p class="text-xs font-medium text-muted-foreground">Groups</p>
-            {#each data.groups as g (g.id)}
-              <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={channelGroups.includes(g.id)}
-                  onchange={() => (channelGroups = toggle(channelGroups, g.id))}
-                />
-                {g.name}
-              </label>
-            {/each}
-          {/if}
-          <p class="text-xs font-medium text-muted-foreground">People</p>
-          {#if others.length === 0}<p class="text-xs text-muted-foreground">
-              No one else in the company yet.
-            </p>{/if}
-          {#each others as p (p.id)}
-            <label class="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={channelPeople.includes(p.id)}
-                onchange={() => (channelPeople = toggle(channelPeople, p.id))}
-              />
-              <span class="relative shrink-0">
-                <UserAvatar name={personLabel(p)} image={p.image ?? null} size="xs" />
-                <PresenceDot
-                  presence={presenceFor(p.id)}
-                  {now}
-                  class="absolute -right-1 -bottom-1"
-                />
-              </span>
-              <span class="truncate">{personLabel(p)}</span>
-              <span class="truncate text-xs text-muted-foreground">{p.email}</span>
-            </label>
-          {/each}
-        </div>
-      {/if}
-      {#if channelError}
-        <ErrorNotice
-          error={channelError.error}
-          agent={channelError.agent}
-          attempted={channelError.attempted}
-        />
-      {/if}
-      <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (channelOpen = false)}>Cancel</Button
-        >
-        <Button type="submit" data-testid="channel-create">Create channel</Button>
-      </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+<NewChannelDialog
+  bind:open={channelOpen}
+  bind:channelName
+  bind:channelTopic
+  bind:channelPrivate
+  bind:channelPeople
+  bind:channelGroups
+  people={others}
+  groups={data.groups}
+  {presenceFor}
+  {now}
+  onsubmit={createChannel}
+>
+  {#snippet error()}
+    {#if channelError}
+      <ErrorNotice error={channelError.error} agent={channelError.agent} attempted={channelError.attempted} />
+    {/if}
+  {/snippet}
+</NewChannelDialog>
 
-<Dialog.Root bind:open={dmOpen}>
-  <Dialog.Content class="max-w-md">
-    <form onsubmit={startDm} class="flex flex-col gap-4" data-testid="messages-dm-form">
-      <Dialog.Header>
-        <Dialog.Title>New message</Dialog.Title>
-        <Dialog.Description>Pick one person, or a few for a small group.</Dialog.Description>
-      </Dialog.Header>
-      <Input
-        dictation={false}
-        bind:value={dmFilter}
-        placeholder="Search people"
-        aria-label="Search people"
-      />
-      <div
-        class="flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md border border-border p-1.5"
-        data-testid="dm-people"
-      >
-        {#if dmCandidates.length === 0}<p class="p-1 text-xs text-muted-foreground">
-            No one found.
-          </p>{/if}
-        {#each dmCandidates as p (p.id)}
-          <label
-            class="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-sm hover:bg-foreground/[0.04]"
-          >
-            <input
-              type="checkbox"
-              checked={dmPeople.includes(p.id)}
-              onchange={() => (dmPeople = toggle(dmPeople, p.id))}
-              data-testid="dm-person"
-              data-email={p.email}
-            />
-            <span class="relative shrink-0">
-              <UserAvatar name={personLabel(p)} image={p.image ?? null} size="sm" />
-              <PresenceDot
-                presence={presenceFor(p.id)}
-                {now}
-                class="absolute -right-1 -bottom-1"
-                testid="dm-person-presence"
-              />
-            </span>
-            <span class="min-w-0 flex-1">
-              <span class="flex items-center gap-1.5 truncate font-medium"
-                ><span class="truncate">{personLabel(p)}</span>{#if p.kind === 'coworker'}<AiMark
-                    testid="dm-person-ai"
-                  />{/if}</span
-              >
-              <span class="block truncate text-xs text-muted-foreground"
-                >{p.kind === 'coworker' ? msg.coworkers_ai_mark_title() : p.email} · {presenceLabel(
-                  presenceFor(p.id),
-                  now,
-                )}</span
-              >
-            </span>
-          </label>
-        {/each}
-      </div>
-      {#if dmError}
-        <ErrorNotice error={dmError.error} agent={dmError.agent} attempted={dmError.attempted} />
-      {/if}
-      <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (dmOpen = false)}>Cancel</Button>
-        <Button type="submit" disabled={dmPeople.length === 0} data-testid="dm-start">Start</Button>
-      </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+<NewDmDialog bind:open={dmOpen} bind:dmPeople bind:dmFilter candidates={dmCandidates} {presenceFor} {now} onsubmit={startDm}>
+  {#snippet error()}
+    {#if dmError}
+      <ErrorNotice error={dmError.error} agent={dmError.agent} attempted={dmError.attempted} />
+    {/if}
+  {/snippet}
+</NewDmDialog>
 
 {#if profileFor}
   <CoworkerProfilePanel coworkerId={profileFor} onclose={() => (profileFor = null)} />
