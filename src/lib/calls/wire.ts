@@ -57,7 +57,15 @@ export type ScheduleResult = {
   invitations: GuestInvitation[]
   /** Company email is set up; false → nothing was emailed, the links are there to copy. */
   mailConfigured: boolean
+  /**
+   * Wish 1f63200c: the call in its host's calendar — placed, Calendar not running here (`off`),
+   * or the calendar refused (the call stands; the sentence says why it is not in the calendar).
+   * Absent for invitations to an existing call (calls.invite_guests).
+   */
+  calendar?: CallCalendarPlacement
 }
+
+export type CallCalendarPlacement = { state: 'placed' } | { state: 'off' } | { state: 'failed'; error: string }
 
 /** What the public guest page shows for a link. */
 export type GuestPageView = {
