@@ -1,40 +1,20 @@
-<script lang="ts" module>
-  /**
-   * INTEGRATION POINT (wish 57d4249f × stream M): the dashboard's Company brain section takes
-   * patterns and lightning questions ported from eigenMesh. Stream M exposes the reads
-   * `memory.patterns` and `memory.lightning_next` plus their own components; the orchestrator
-   * loads them in `src/routes/(nucleus)/+page.server.ts` (as the person, through the registry),
-   * passes them to Dashboard's `brain` prop and renders M's components in the snippets below.
-   * The shapes here are deliberately loose: they are M's to define.
-   */
-  export type BrainSlotData = {
-    /** memory.patterns (stream M). */
-    patterns?: unknown
-    /** memory.lightning_next (stream M). */
-    lightning?: unknown
-  }
-</script>
-
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  /**
+   * The dashboard's Company brain section (wish 57d4249f × the eigenMesh port): the next
+   * lightning question and what the brain noticed (patterns). Both components fetch once on
+   * mount (GET /api/memory/lightning, /api/memory/patterns → memory.lightning_next /
+   * memory.patterns), so their AI calls never hold up the dashboard's load.
+   * `live` is off in harnesses and specs that render the dashboard without those routes.
+   */
+  import BrainPatterns from '$lib/components/memory/brain-patterns.svelte'
+  import LightningCard from '$lib/components/memory/lightning-card.svelte'
 
-  /** Renders nothing when no data is passed (the brain section then shows only what else it holds). */
-  let {
-    data = null,
-    patterns,
-    lightning,
-  }: {
-    data?: BrainSlotData | null
-    /** M's patterns component, given the patterns read. */
-    patterns?: Snippet<[unknown]>
-    /** M's lightning-question component, given the next question. */
-    lightning?: Snippet<[unknown]>
-  } = $props()
+  let { live = false }: { live?: boolean } = $props()
 </script>
 
-{#if data && (data.patterns != null || data.lightning != null)}
+{#if live}
   <div class="flex flex-col gap-3" data-testid="dashboard-brain-slot">
-    {#if data.lightning != null && lightning}{@render lightning(data.lightning)}{/if}
-    {#if data.patterns != null && patterns}{@render patterns(data.patterns)}{/if}
+    <LightningCard />
+    <BrainPatterns limit={2} />
   </div>
 {/if}

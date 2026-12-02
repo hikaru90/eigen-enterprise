@@ -10,7 +10,7 @@
   import { canOpen, type Capabilities } from '$lib/access/capabilities'
   import { assistantIfOn } from '$lib/components/assistant/context'
   import DashboardQuestionsCard from '$lib/components/dashboard-questions-card.svelte'
-  import BrainSlot, { type BrainSlotData } from '$lib/components/dashboard/brain-slot.svelte'
+  import BrainSlot from '$lib/components/dashboard/brain-slot.svelte'
   import PatternsCard from '$lib/components/dashboard/patterns-card.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ModuleEmbed from '$lib/components/module-embed.svelte'
@@ -41,7 +41,7 @@
     providerMissing,
     mailMissing,
     saveSections,
-    brain = null,
+    brainLive = false,
   }: {
     dashboard: Dashboard
     greetingName: string | null
@@ -54,8 +54,8 @@
     mailMissing: boolean
     /** Saves the whole section choice (dashboard.set_sections); a rejection undoes the change. */
     saveSections: (prefs: SectionPrefs) => Promise<void>
-    /** Stream M's patterns + lightning questions for the Company brain section; nothing shown without. */
-    brain?: BrainSlotData | null
+    /** Loads the brain's lightning question + patterns in the Company brain section (off in harnesses). */
+    brainLive?: boolean
   } = $props()
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
@@ -422,8 +422,8 @@
         {@render frame('drive', null, driveBody)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
-          <!-- Stream M's patterns + lightning questions (BrainSlot: nothing without data). -->
-          <BrainSlot data={brain} />
+          <!-- Lightning question + patterns, ported from eigenMesh (fetched on mount). -->
+          <BrainSlot live={brainLive} />
           <!-- What's happening (wish 75a4e570): the brain's digest of observable activity. -->
           <PatternsCard patterns={dashboard.patterns} />
         {/snippet}

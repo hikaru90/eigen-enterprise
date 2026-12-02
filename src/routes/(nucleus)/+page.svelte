@@ -85,5 +85,6 @@
     providerMissing={data.providerMissing}
     mailMissing={data.needsMail}
     saveSections={(prefs) => saveSections(fetch, prefs)}
+    brainLive
   />
 {/if}
