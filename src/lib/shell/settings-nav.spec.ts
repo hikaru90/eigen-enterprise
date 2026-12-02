@@ -48,7 +48,7 @@ describe('settings sub-navigation', () => {
     expect(settingsSections(member).some((s) => s.id === 'updates')).toBe(false)
   })
   it('a member sees only the sections they can open', () => {
-    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys'])
+    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys'])
   })
   it('every section shown is one the capability set opens (no tab leads to a 403)', () => {
     for (const set of [owner, admin, member]) {

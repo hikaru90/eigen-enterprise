@@ -21,7 +21,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   // The company's domains: bought through eigenEnterprise or connected (plan/managed-domains.md) — owner and admins.
   { id: 'domains', name: 'Domains', href: '/settings/domains' },
   { id: 'llm', name: 'AI provider', href: '/settings/llm' },
-  // Where the company's AI money goes: by product, person and co-worker, model — owner and admins.
+  // Where the AI money goes: the company's for owner and admins, a member's own for a member (f869112e).
   { id: 'ai-usage', name: 'AI usage', href: '/settings/ai-usage' },
   { id: 'passkeys', name: 'Passkeys & sessions', href: '/settings/passkeys' },
   { id: 'api-keys', name: 'API keys', href: '/settings/api-keys' },

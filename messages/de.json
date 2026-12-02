@@ -1464,5 +1464,7 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "ai_usage_mine_title": "Deine KI-Nutzung",
+  "ai_usage_mine_intro": "Was deine eigenen KI-Aufrufe gekostet haben, nach Produkt, Modell und Tag. Tage in UTC. Inhaber und Admins sehen die der ganzen Firma."
 }

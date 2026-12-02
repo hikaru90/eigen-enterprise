@@ -1466,5 +1466,7 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "ai_usage_mine_title": "Your AI usage",
+  "ai_usage_mine_intro": "What your own AI calls cost, by product, model and day. Days are UTC. The owner and admins see the whole company’s."
 }

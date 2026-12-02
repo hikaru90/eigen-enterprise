@@ -5,6 +5,7 @@
   import { formatAiUsd, formatTokens } from '$lib/ai-usage/usage'
   import { AI_USAGE_PERIODS, dailyBars, formatShown, periodLabel, providerUsdOf, shownAmount, usedProducts, type AiUsagePeriod } from '$lib/ai-usage/view'
   import SectionHeader from '$lib/components/page/section-header.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Settings → AI usage (plan/phase-ai-usage-overview.md §5), a view of
@@ -12,8 +13,11 @@
    * and counts, people listed by name. Neutral bars; the one accent marks the product picked
    * in the legend. On the hosted plan with eigenInference (overview.billing) every amount is the
    * € the company is invoiced, the provider's USD beside it, and the rate is stated.
+   *
+   * scope 'mine' (f869112e): a member's own usage (settings.my_ai_usage breakdown) — the same
+   * folds, titled as theirs, without the per-person table (it would hold only them).
    */
-  let { overview, period }: { overview: AiUsageOverview; period: AiUsagePeriod } = $props()
+  let { overview, period, scope }: { overview: AiUsageOverview; period: AiUsagePeriod; scope: 'company' | 'mine' } = $props()
 
   const billing = $derived(overview.billing)
   const bars = $derived(dailyBars(overview))
@@ -73,8 +77,10 @@
 
 <div class="space-y-8" data-testid="ai-usage">
   <SectionHeader
-    title="AI usage"
-    description={billing
+    title={scope === 'mine' ? m.ai_usage_mine_title() : 'AI usage'}
+    description={scope === 'mine'
+      ? m.ai_usage_mine_intro()
+      : billing
       ? 'What the company is invoiced for eigenInference, from the cost the provider reported. Days are UTC.'
       : "What the company's AI calls cost, as the gateway reported it. Days are UTC."}
   >
@@ -206,7 +212,7 @@
     </div>
   </section>
 
-  {#if overview.people.length > 0}
+  {#if scope === 'company' && overview.people.length > 0}
     <section class="space-y-3" data-testid="ai-usage-people">
       <h3 class="text-sm font-semibold">People & co-workers</h3>
       <div class="{card} overflow-x-auto">
