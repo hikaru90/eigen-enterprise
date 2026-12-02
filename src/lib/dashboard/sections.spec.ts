@@ -35,4 +35,10 @@ describe('dashboard sections (wish 57d4249f)', () => {
     expect(moveSection(prefs, 'needs_you', -1)[0]).toBe('needs_you')
     expect(moveSection(prefs, 'brain', 1).at(-1)).toBe('brain')
   })
+
+  it('a step skips sections the person does not see (module off)', () => {
+    const order = moveSection({ hidden: [], order: [] }, 'email', -1, ['needs_you', 'messages', 'email'])
+    expect(order.indexOf('email')).toBe(1)
+    expect(order.indexOf('messages')).toBe(5)
+  })
 })

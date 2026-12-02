@@ -466,6 +466,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus) ?/decisionAnswer': tool('decisions.answer'),
   // Wish 75a4e570: What's happening's Refresh on the dashboard.
   '/(nucleus) ?/patternsRefresh': tool('dashboard.patterns_refresh'),
+  // Wish 57d4249f: hiding/showing and reordering the dashboard's sections.
+  '/(nucleus) ?/setSections': tool('dashboard.set_sections'),
   '/(nucleus)/settings/members ?/createGroup': tool('members.group_create'),
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),
@@ -526,7 +528,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/updates ?/update': tool('kernel.release_install'),
   '/api/approvals/[id] POST': tool('kernel.approvals_decide'),
   '/api/approvals/mode PUT': human(APPROVAL_MODE),
-  '/api/settings/dashboard-tiles PUT': noEffect(VIEW_STATE),
   '/api/settings/notifications PUT': tool('notifications.settings_set'),
   '/api/notifications POST': tool('notifications.mark_read'),
   '/api/activity POST': noEffect('A read: the person’s own model-call log and spend.'),

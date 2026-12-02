@@ -50,11 +50,15 @@ export function sectionLayout(prefs: SectionPrefs): { id: SectionId; hidden: boo
   return ordered.map((id) => ({ id, hidden: prefs.hidden.includes(id) }))
 }
 
-/** The full order after moving one section a step up (-1) or down (+1). */
-export function moveSection(prefs: SectionPrefs, id: SectionId, step: -1 | 1): SectionId[] {
+/**
+ * The full order after moving one section a step up (-1) or down (+1), past the next section in
+ * `among` (the ones the person sees; default all), so a step is always a visible one.
+ */
+export function moveSection(prefs: SectionPrefs, id: SectionId, step: -1 | 1, among: readonly SectionId[] = DASHBOARD_SECTIONS): SectionId[] {
   const order = sectionLayout(prefs).map((s) => s.id)
   const from = order.indexOf(id)
-  const to = from + step
+  let to = from + step
+  while (to >= 0 && to < order.length && !among.includes(order[to])) to += step
   if (to < 0 || to >= order.length) return order
   ;[order[from], order[to]] = [order[to], order[from]]
   return order

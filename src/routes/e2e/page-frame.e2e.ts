@@ -125,7 +125,8 @@ test('every area page wears the one page header', async ({ page, context }) => {
   // Plain words for the owner.
   await page.goto('/')
   await expect(page.locator('body')).not.toContainText(/kernel|GTD|hybrid retrieval/)
-  await expect(page.getByTestId('overview-modules-hint')).not.toContainText('available')
+  // Wish 57d4249f: the dashboard is the inbox; no module tiles or switches on it.
+  await expect(page.getByTestId('dashboard-section-needs_you')).toBeVisible()
   // Email: personal mail (the inbox) first (/m/email lands there); the company's automatic pending + sent mail under
   // Transactional mail (owner and admins); the developer recipe is the API section under Setup.
   await page.goto('/m/email')

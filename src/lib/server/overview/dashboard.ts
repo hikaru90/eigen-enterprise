@@ -1,4 +1,6 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
+import type { Inbox } from '$lib/dashboard/inbox'
+import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { DecisionQuestionView } from '$lib/kernel/decision-tools'
 import type { ModuleNotice } from '$lib/kernel/module-host/notices'
 import type { PatternToolView } from '$lib/kernel/pattern-tools'
@@ -53,6 +55,10 @@ export type Dashboard = {
   patterns: PatternToolView
   /** Team questions asked of this person that they have not answered yet (questions.list for_me; wish f3fc516e). */
   questionsForMe: TeamQuestionView[]
+  /** The person's inbox sections (dashboard.inbox, wish 57d4249f), placed by the page's load as the person. */
+  inbox: Inbox
+  /** The person's section choice (dashboard.sections), placed by the page's load. */
+  sections: SectionPrefs
 }
 
 /**
@@ -61,7 +67,7 @@ export type Dashboard = {
  * module results come from kernel read tools as the signed-in member;
  * actions and approvals are store reads.
  */
-export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'signalsNotice'>> {
+export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'signalsNotice' | 'inbox' | 'sections'>> {
   const kernel = await appKernel()
   const role = await getUserRole(userId)
   const isAdmin = isAdminRole(role)
