@@ -22,7 +22,7 @@ describe('buildShellNav', () => {
     expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'website', 'company', 'settings'])
   })
 
-  it('keeps the one fixed order: Messages, AI Co-workers, Calls, Calendar, Website, Email, Brand, Memory, Drive, Settings', () => {
+  it('keeps the one fixed order: Messages, AI Co-workers, Calls, Calendar, Website, Email, Projects, Drive, Settings — no Brand (wish 95027aca)', () => {
     const nav = buildShellNav(
       [
         manifest('drive', 'Drive'),
@@ -53,8 +53,7 @@ describe('buildShellNav', () => {
       ['Calendar', '/m/calendar', true],
       ['Website', '/m/website', true],
       ['Email', '/m/email', true],
-      ['Brand', '/brand', false],
-      ['Memory', '/m/memory', false],
+      ['Projects', '/m/memory', false],
       ['Drive', '/drive', true],
       ['Recap', '/m/recap', false],
       ['Company', '/settings/company', true],
@@ -137,6 +136,41 @@ describe('buildShellNav', () => {
     }
   })
 
+  it('names Memory "Projects" and keeps Calls as its own entry (wishes b3333130, 8961da08)', () => {
+    const nav = buildShellNav(
+      [manifest('memory', 'Memory'), manifest('calls', 'Calls')],
+      new Map([
+        ['memory', true],
+        ['calls', true],
+      ]),
+      owner,
+    )
+    expect(nav.items.filter((i) => i.id === 'memory' || i.id === 'calls').map((i) => [i.id, i.name, i.href])).toEqual([
+      ['calls', 'Calls', '/calls'],
+      ['memory', 'Projects', '/m/memory'],
+    ])
+  })
+
+  it('has no Brand entry: Brand is reached from Settings, which is current on its pages (wish 95027aca)', () => {
+    const nav = buildShellNav([manifest('brand', 'Brand')], new Map([['brand', true]]), owner)
+    expect(nav.items.map((i) => i.id)).not.toContain('brand')
+    expect(currentNavId(nav.items, '/brand')).toBe('settings')
+    expect(currentNavId(nav.items, '/brand/material')).toBe('settings')
+  })
+
+  it('makes Messages current on the questions page: questions left Projects (wish b3333130)', () => {
+    const nav = buildShellNav(
+      [manifest('messages', 'Messages'), manifest('memory', 'Memory')],
+      new Map([
+        ['messages', true],
+        ['memory', true],
+      ]),
+      owner,
+    )
+    expect(currentNavId(nav.items, '/m/memory/questions')).toBe('messages')
+    expect(currentNavId(nav.items, '/m/memory/tasks')).toBe('memory')
+  })
+
   it('has no Assistant, Overview or Agent entry: the assistant is the top bar, the dashboard is the company badge (P-1, P-2)', () => {
     const nav = buildShellNav([manifest('website', 'Website')], new Map([['website', true]]), owner)
     expect(nav.items.map((i) => i.id)).not.toContain('chat')
@@ -156,7 +190,7 @@ describe('currentNavId', () => {
     ['/', null],
     ['/overview', null],
     ['/m/website/settings', 'website'],
-    ['/brand/editor/x', 'brand'],
+    ['/brand/editor/x', 'settings'],
     ['/assistant', null],
     ['/assistant/12', null],
     ['/agent/runs/12', null],

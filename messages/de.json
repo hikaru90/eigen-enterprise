@@ -1464,5 +1464,7 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "nav_projects": "Projekte",
+  "nav_calls": "Anrufe"
 }
