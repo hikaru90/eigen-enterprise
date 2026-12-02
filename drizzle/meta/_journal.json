@@ -1464,6 +1464,13 @@
       "when": 1795200000216,
       "tag": "0216_user_backup_email",
       "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1795200000218,
+      "tag": "0218_dashboard_sections",
+      "breakpoints": true
     }
   ]
 }

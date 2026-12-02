@@ -28,6 +28,7 @@ import {
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
+import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import { registerModuleTools } from './wiring'
 
@@ -66,6 +67,8 @@ export type RegisterAdminToolsOptions = {
   decisions?: DecisionsPort
   /** Overrides the live What's happening port (tests inject fakes). */
   patterns?: PatternsPort
+  /** Overrides the live dashboard port (tests inject fakes). */
+  dashboard?: DashboardPort
 }
 
 /**
@@ -97,6 +100,7 @@ export async function registerAdminTools(
       ...KERNEL_EXPORT_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
+      ...KERNEL_DASHBOARD_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
     )
@@ -124,6 +128,7 @@ export async function registerAdminTools(
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
+    ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
 }
@@ -247,6 +252,16 @@ function livePatternsPort(): PatternsPort {
   return {
     view: async (roles) => (await live()).view(roles),
     refresh: async () => (await live()).refresh(),
+  }
+}
+
+/** The live dashboard port, loaded on first use (like the patterns port). */
+function liveDashboardPort(): DashboardPort {
+  const live = async () => (await import('$lib/server/dashboard/port')).liveDashboardPort
+  return {
+    inbox: async (ctx) => (await live()).inbox(ctx),
+    sections: async (userId) => (await live()).sections(userId),
+    setSections: async (userId, prefs) => (await live()).setSections(userId, prefs),
   }
 }
 
