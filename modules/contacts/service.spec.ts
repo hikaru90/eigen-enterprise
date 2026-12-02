@@ -94,8 +94,8 @@ describe('a removed member (Contribute 81f2b4a7)', () => {
     await updateContact(deps, ana, c.id, { ownerId: 'ana' } as never)
     leave('ana')
     expect(await getContact(deps, olga, c.id)).toMatchObject({
-      createdByName: 'Ana Lind (former member)',
-      ownerName: 'Ana Lind (former member)',
+      createdByName: 'Former member',
+      ownerName: 'Former member',
     })
   })
 })

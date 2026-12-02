@@ -19,9 +19,14 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
   // navigations alike; route/url are read only for people it may stop.
   const gate = await profileGateRedirect({
     user: locals.user,
-    request: () => ({ routeId: route?.id ?? null, path: `${url?.pathname ?? '/'}${url?.search ?? ''}` }),
-    isHarness: async (userId) => (await import('$lib/server/auth/harness-account')).isHarnessUser(userId),
-    isDemoGuest: async (userId) => (await import('$lib/server/demo/guest-access-db')).isActiveDemoGuestUser(userId),
+    request: () => ({
+      routeId: route?.id ?? null,
+      path: `${url?.pathname ?? '/'}${url?.search ?? ''}`,
+    }),
+    isHarness: async (userId) =>
+      (await import('$lib/server/auth/harness-account')).isHarnessUser(userId),
+    isDemoGuest: async (userId) =>
+      (await import('$lib/server/demo/guest-access-db')).isActiveDemoGuestUser(userId),
   })
   if (gate) throw redirect(303, gate)
 
@@ -38,7 +43,6 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     authorLayers = await listAuthorLayersForUser(locals.user.id)
     const [pref] = await getDb()
       .select({
-        preferredUiLocale: userPreference.preferredUiLocale,
         preferredLanguage: userPreference.preferredLanguage,
       })
       .from(userPreference)
@@ -50,10 +54,13 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     // The shared demo seat (one teammate for every visitor) speaks each
     // visitor's language — their cookie, set by ?lang= from the website —
     // so one visitor's choice never flips the others' (wish fd96580a).
-    const demoGuest = await (await import('$lib/server/demo/guest-access-db')).isActiveDemoGuestUser(locals.user.id)
-    preferredUiLocale = normalizeUiLocale(
-      demoGuest ? (currentCookie ?? 'en') : (pref?.preferredUiLocale ?? 'en'),
-    )
+    const demoGuest = await (
+      await import('$lib/server/demo/guest-access-db')
+    ).isActiveDemoGuestUser(locals.user.id)
+    // Wish 1fa4af6f: the member's own choice, else the company's default language.
+    preferredUiLocale = demoGuest
+      ? normalizeUiLocale(currentCookie ?? 'en')
+      : await (await import('$lib/server/members/language-db')).memberUiLocale(locals.user.id)
     if (currentCookie !== preferredUiLocale) {
       cookies.set(cookieName, preferredUiLocale, {
         path: '/',
@@ -78,7 +85,11 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
   // The installed app's identity (src/lib/pwa/identity.ts): the head links the
   // company's icons — its logo, else its monogram (null = the product's) — and
   // names the home-screen app.
-  const identity = identityTokens(company.name, activeVisualSet?.cssVars ?? null, company.logo?.sha256 ?? null)
+  const identity = identityTokens(
+    company.name,
+    activeVisualSet?.cssVars ?? null,
+    company.logo?.sha256 ?? null,
+  )
 
   return {
     user: locals.user ?? null,

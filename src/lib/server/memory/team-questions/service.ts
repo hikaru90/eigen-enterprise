@@ -24,7 +24,7 @@ export type QuestionPerson = { id: string; name: string }
 export type QuestionDirectory = {
   get(id: string): Promise<QuestionPerson | null>
   list(): Promise<QuestionPerson[]>
-  /** A removed member's kept name, labelled ("Ana Silva (former member)", Contribute 81f2b4a7); null = not one. Display only. */
+  /** A removed member's label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7); null = not one. Display only. */
   formerName(id: string): Promise<string | null>
 }
 

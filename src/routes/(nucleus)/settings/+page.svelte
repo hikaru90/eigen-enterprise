@@ -12,6 +12,9 @@
   import ProfileEditor from '$lib/components/profile-editor.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
+  import { m } from '$lib/paraglide/messages.js'
+  import { getLocale, setLocale } from '$lib/paraglide/runtime'
   import PushDevices from '$lib/pwa/push-devices.svelte'
   import { docTitle } from '$lib/shell/title'
   import ThemeSwitch from '$lib/theme/theme-switch.svelte'
@@ -87,6 +90,56 @@
       </p>
     </div>
     <ThemeSwitch testid="settings-theme-switch" />
+  </section>
+
+  <section
+    class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
+    data-testid="settings-language"
+  >
+    <div>
+      <h3 class="text-sm font-medium">{m.my_language_title()}</h3>
+      <p class="text-xs text-muted-foreground">{m.my_language_help()}</p>
+    </div>
+    <form
+      method="post"
+      action="?/setLanguage"
+      use:enhance={() =>
+        async ({ result, update }) => {
+          await update({ reset: false })
+          if (result.type !== 'success') return
+          const next = (result.data as { language?: { effective: 'en' | 'de' } } | undefined)
+            ?.language?.effective
+          if (next && next !== getLocale()) setLocale(next)
+        }}
+    >
+      <select
+        name="locale"
+        aria-label={m.my_language_title()}
+        class="border border-border bg-background px-2 py-1 text-sm"
+        data-testid="settings-language-select"
+        value={data.language.locale ?? 'company'}
+        onchange={(e) => e.currentTarget.form?.requestSubmit()}
+      >
+        <option value="company"
+          >{m.my_language_company({
+            language:
+              UI_LOCALE_OPTIONS.find((o) => o.value === (data.language.companyDefault ?? 'en'))
+                ?.label ?? '',
+          })}</option
+        >
+        {#each UI_LOCALE_OPTIONS as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
+    </form>
+    {#if form && 'languageError' in form && form.languageError}
+      <ErrorNotice
+        class="text-xs"
+        error={form.languageError}
+        agent={null}
+        attempted="Choosing your language"
+      />
+    {/if}
   </section>
 
   <BackupEmailSettings

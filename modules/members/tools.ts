@@ -5,6 +5,7 @@ import { normalizeProfileNames } from '$lib/profile/profile'
 import type { BackupEmailDeps } from '$lib/server/auth/backup-email'
 import type { AppearanceDeps } from '$lib/server/members/appearance'
 import type { GroupDeps } from '$lib/server/members/groups'
+import type { LanguageDeps } from '$lib/server/members/language'
 import type { OpenJoinDeps } from '$lib/server/members/open-join'
 import type { Actor, MemberDeps } from '$lib/server/members/service'
 import { MEMBERS_MODULE_ID } from './manifest'
@@ -21,9 +22,16 @@ export type ProfileDeps = {
   /** "What should I call you?" (setWelcomeDisplayName). */
   setCalled(userId: string, name: string): Promise<void>
   /** Already validated by normalizeProfileNames (saveProfileNames). */
-  saveNames(userId: string, names: { firstName: string; lastName: string; name: string }): Promise<void>
+  saveNames(
+    userId: string,
+    names: { firstName: string; lastName: string; name: string },
+  ): Promise<void>
   /** Checks the picture as the route does (checkAvatar), then stores it; a refusal carries the route's sentence. */
-  savePicture(userId: string, bytes: Uint8Array, mime: string): Promise<{ ok: true } | { ok: false; error: string }>
+  savePicture(
+    userId: string,
+    bytes: Uint8Array,
+    mime: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }>
   profile(userId: string): Promise<unknown>
 }
 
@@ -35,10 +43,18 @@ export type MembersToolDeps = {
   openJoinDeps?: () => Promise<OpenJoinDeps>
   backupEmail?: () => Promise<BackupEmailDeps>
   appearance?: () => Promise<AppearanceDeps>
+  languageDeps?: () => Promise<LanguageDeps>
 }
 
 const backupSetInput = z.object({ email: z.string().min(1).max(320) }).strict()
-const backupVerifyInput = z.object({ code: z.string().trim().regex(/^[0-9]{6}$/, 'The code is 6 digits.') }).strict()
+const backupVerifyInput = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .regex(/^[0-9]{6}$/, 'The code is 6 digits.'),
+  })
+  .strict()
 
 async function liveBackupEmail(): Promise<BackupEmailDeps> {
   const { backupEmailDeps } = await import('$lib/server/auth/backup-email-live')
@@ -51,7 +67,8 @@ async function backupStep<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
-    if (err instanceof BackupEmailError) throw new KernelError('invalid_input', err.message, { reason: err.code })
+    if (err instanceof BackupEmailError)
+      throw new KernelError('invalid_input', err.message, { reason: err.code })
     throw err
   }
 }
@@ -64,9 +81,15 @@ async function liveAppearance(): Promise<AppearanceDeps> {
   return dbAppearance
 }
 const inviteInput = z.object({ email: z.email(), role: z.enum(['admin', 'member']) }).strict()
-const setRoleInput = z.object({ user_id: z.string().min(1), role: z.enum(['admin', 'member']) }).strict()
+const setRoleInput = z
+  .object({ user_id: z.string().min(1), role: z.enum(['admin', 'member']) })
+  .strict()
 const groupCreateInput = z
-  .object({ name: z.string().min(1).max(80), description: z.string().max(500).optional(), member_ids: z.array(z.string().min(1)).optional() })
+  .object({
+    name: z.string().min(1).max(80),
+    description: z.string().max(500).optional(),
+    member_ids: z.array(z.string().min(1)).optional(),
+  })
   .strict()
 const groupUpdateInput = z
   .object({
@@ -78,12 +101,29 @@ const groupUpdateInput = z
   .strict()
 const groupDeleteInput = z.object({ group_id: z.string().min(1) }).strict()
 const openJoinInput = z.object({ on: z.boolean() }).strict()
+const localeSchema = z.enum(['en', 'de'])
+const companyLanguageInput = z.object({ locale: localeSchema }).strict()
+const myLanguageInput = z.object({ locale: localeSchema.nullable() }).strict()
 const removeInput = z.object({ user_id: z.string().min(1) }).strict()
-const calledInput = z.object({ name: z.string().trim().min(1, 'Name must not be empty.').max(80, 'Name must be 80 characters or fewer.') }).strict()
+const calledInput = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name must not be empty.')
+      .max(80, 'Name must be 80 characters or fewer.'),
+  })
+  .strict()
 const namesInput = z.object({ first_name: z.string(), last_name: z.string() }).strict()
 /** The route's limit: at most 256 KB of picture bytes (MAX_AVATAR_BYTES), as base64. */
 const pictureInput = z
-  .object({ image_base64: z.string().min(1).max(Math.ceil((256 * 1024) / 3) * 4 + 4), mime: z.literal('image/webp') })
+  .object({
+    image_base64: z
+      .string()
+      .min(1)
+      .max(Math.ceil((256 * 1024) / 3) * 4 + 4),
+    mime: z.literal('image/webp'),
+  })
   .strict()
 
 async function liveProfile(): Promise<ProfileDeps> {
@@ -108,7 +148,10 @@ async function liveProfile(): Promise<ProfileDeps> {
 /** A person's own profile: the call must run as a person (themselves, or the brain acting as them). */
 function selfOf(ctx: ToolContext): string {
   if (ctx.principal.kind !== 'human') {
-    throw new KernelError('no_person', 'A profile belongs to a person; this call runs as no person.')
+    throw new KernelError(
+      'no_person',
+      'A profile belongs to a person; this call runs as no person.',
+    )
   }
   return ctx.principal.id
 }
@@ -121,6 +164,11 @@ async function liveGroupDeps(): Promise<GroupDeps> {
 async function liveOpenJoinDeps(): Promise<OpenJoinDeps> {
   const { openJoinDeps } = await import('$lib/server/members')
   return openJoinDeps()
+}
+
+async function liveLanguageDeps(): Promise<LanguageDeps> {
+  const { dbLanguageStore } = await import('$lib/server/members/language-db')
+  return { store: dbLanguageStore }
 }
 
 async function liveDeps(): Promise<MemberDeps> {
@@ -144,6 +192,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
   const openJoinDeps = opts.openJoinDeps ?? liveOpenJoinDeps
   const backupEmail = opts.backupEmail ?? liveBackupEmail
   const appearance = opts.appearance ?? liveAppearance
+  const languageDeps = opts.languageDeps ?? liveLanguageDeps
+  const language = () => import('$lib/server/members/language')
   const backup = () => import('$lib/server/auth/backup-email')
   const openJoin = () => import('$lib/server/members/open-join')
   const service = () => import('$lib/server/members/service')
@@ -165,18 +215,24 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         'Invite a person by email as admin or member. Sends a one-time link through the company mail; accepting it creates their account with that role.',
       auditClass: 'external',
       approvalRisk: 'external',
-      activity: (input: z.infer<typeof inviteInput>) => `Invited ${input.email} as ${input.role === 'admin' ? 'an admin' : 'a member'}`,
+      activity: (input: z.infer<typeof inviteInput>) =>
+        `Invited ${input.email} as ${input.role === 'admin' ? 'an admin' : 'a member'}`,
       inputSchema: inviteInput,
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         const i = inviteInput.parse(input)
         // The link is a credential: it goes to the invited address (company mail) or to
         // the person copying it in Settings → Members — never into the agent's transcript.
-        const { url: _url, ...out } = await (await service()).inviteMember(await actor(ctx), i, await deps())
+        const { url: _url, ...out } = await (
+          await service()
+        ).inviteMember(await actor(ctx), i, await deps())
         void _url
         return out.emailed
           ? out
-          : { ...out, note: 'Company mail is not set up, so nothing was sent. The owner can copy a fresh invite link in Settings → Members.' }
+          : {
+              ...out,
+              note: 'Company mail is not set up, so nothing was sent. The owner can copy a fresh invite link in Settings → Members.',
+            }
       },
     },
     {
@@ -193,13 +249,18 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         const i = setRoleInput.parse(input)
-        return (await service()).setMemberRole(await actor(ctx), { userId: i.user_id, role: i.role }, await deps())
+        return (await service()).setMemberRole(
+          await actor(ctx),
+          { userId: i.user_id, role: i.role },
+          await deps(),
+        )
       },
     },
     {
       name: 'members.group_list',
       module: MEMBERS_MODULE_ID,
-      summary: "List the company's groups (departments such as Sales or Dev) with their member ids.",
+      summary:
+        "List the company's groups (departments such as Sales or Dev) with their member ids.",
       auditClass: 'read',
       inputSchema: listInput,
       // Every member sees the company's groups (the service asks only membership).
@@ -209,7 +270,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
     {
       name: 'members.group_create',
       module: MEMBERS_MODULE_ID,
-      summary: 'Create a group (e.g. Sales) with an optional description and member ids (from members.list).',
+      summary:
+        'Create a group (e.g. Sales) with an optional description and member ids (from members.list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof groupCreateInput>) => `Created the group ${input.name}`,
@@ -227,7 +289,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
     {
       name: 'members.group_update',
       module: MEMBERS_MODULE_ID,
-      summary: "Rename a group, change its description, or replace its members (member_ids is the full new list).",
+      summary:
+        'Rename a group, change its description, or replace its members (member_ids is the full new list).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (_input: z.infer<typeof groupUpdateInput>, output: unknown) =>
@@ -238,7 +301,12 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const i = groupUpdateInput.parse(input)
         return (await groups()).updateGroup(
           await actor(ctx),
-          { groupId: i.group_id, name: i.name, description: i.description, memberIds: i.member_ids },
+          {
+            groupId: i.group_id,
+            name: i.name,
+            description: i.description,
+            memberIds: i.member_ids,
+          },
           await groupDeps(),
         )
       },
@@ -246,7 +314,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
     {
       name: 'members.group_delete',
       module: MEMBERS_MODULE_ID,
-      summary: 'Delete a group. Everything shared with the group stops being shared with its members.',
+      summary:
+        'Delete a group. Everything shared with the group stops being shared with its members.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       activity: (_input: z.infer<typeof groupDeleteInput>, output: unknown) =>
@@ -255,13 +324,18 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         const i = groupDeleteInput.parse(input)
-        return (await groups()).deleteGroup(await actor(ctx), { groupId: i.group_id }, await groupDeps())
+        return (await groups()).deleteGroup(
+          await actor(ctx),
+          { groupId: i.group_id },
+          await groupDeps(),
+        )
       },
     },
     {
       name: 'members.remove',
       module: MEMBERS_MODULE_ID,
-      summary: 'Remove a member from the company (Settings → Members): they lose their account’s access. The owner can’t be removed.',
+      summary:
+        'Remove a member from the company (Settings → Members): they lose their account’s access. The owner can’t be removed.',
       auditClass: 'mutate',
       approvalRisk: 'destructive',
       activity: (_input: z.infer<typeof removeInput>, output: unknown) =>
@@ -281,7 +355,8 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'agent'] },
-      handler: async (ctx) => (await openJoin()).readOpenJoin(await actor(ctx), await openJoinDeps()),
+      handler: async (ctx) =>
+        (await openJoin()).readOpenJoin(await actor(ctx), await openJoinDeps()),
     },
     {
       name: 'members.set_open_join',
@@ -303,9 +378,80 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       },
     },
     {
+      name: 'members.get_company_language',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'The company’s default language (Settings → Members): what members who never chose their own language see. locale null = never set (English).',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx) =>
+        (await language()).readCompanyLanguage(await actor(ctx), await languageDeps()),
+    },
+    {
+      name: 'members.set_company_language',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Set the company’s default language, en or de (Settings → Members). Members who chose their own language keep it; everyone else sees the company language.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof companyLanguageInput>) =>
+        `Set the company language to ${input.locale === 'de' ? 'German' : 'English'}`,
+      inputSchema: companyLanguageInput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = companyLanguageInput.parse(input)
+        return (await language()).setCompanyLanguage(
+          await actor(ctx),
+          { locale: i.locale },
+          await languageDeps(),
+        )
+      },
+    },
+    {
+      name: 'members.get_my_language',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Your own language (Settings → Account): locale is your explicit choice (null = you follow the company language), companyDefault the company’s, effective what you see.',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => {
+        const self = selfOf(ctx)
+        return (await language()).readMyLanguage(
+          { ...(await actor(ctx)), id: self },
+          await languageDeps(),
+        )
+      },
+    },
+    {
+      name: 'members.set_my_language',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Choose your own language, en or de (Settings → Account); it wins over the company language. null = follow the company language again.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof myLanguageInput>) =>
+        input.locale
+          ? `Set their language to ${input.locale === 'de' ? 'German' : 'English'}`
+          : 'Follows the company language again',
+      inputSchema: myLanguageInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = myLanguageInput.parse(input)
+        const self = selfOf(ctx)
+        return (await language()).setMyLanguage(
+          { ...(await actor(ctx)), id: self },
+          { locale: i.locale },
+          await languageDeps(),
+        )
+      },
+    },
+    {
       name: 'members.set_my_called',
       module: MEMBERS_MODULE_ID,
-      summary: 'Set what the company calls you (the welcome’s “What should I call you?”): your display name, also your account name.',
+      summary:
+        'Set what the company calls you (the welcome’s “What should I call you?”): your display name, also your account name.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof calledInput>) => `Asked to be called ${input.name.trim()}`,
@@ -321,10 +467,12 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
     {
       name: 'members.set_my_name',
       module: MEMBERS_MODULE_ID,
-      summary: 'Set your own first and last name (both required); your account name becomes “First Last”.',
+      summary:
+        'Set your own first and last name (both required); your account name becomes “First Last”.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
-      activity: (input: z.infer<typeof namesInput>) => `Set my name to ${input.first_name} ${input.last_name}`.trim(),
+      activity: (input: z.infer<typeof namesInput>) =>
+        `Set my name to ${input.first_name} ${input.last_name}`.trim(),
       inputSchema: namesInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
@@ -372,7 +520,9 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'member'] },
-      handler: async (ctx) => ({ backup: await (await backup()).getBackupEmail(await backupEmail(), selfOf(ctx)) }),
+      handler: async (ctx) => ({
+        backup: await (await backup()).getBackupEmail(await backupEmail(), selfOf(ctx)),
+      }),
     },
     {
       name: 'members.set_my_backup_email',
@@ -388,13 +538,16 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const i = backupSetInput.parse(input)
         const userId = selfOf(ctx)
         const d = await backupEmail()
-        return { backup: await backupStep(async () => (await backup()).setBackupEmail(d, userId, i.email)) }
+        return {
+          backup: await backupStep(async () => (await backup()).setBackupEmail(d, userId, i.email)),
+        }
       },
     },
     {
       name: 'members.verify_my_backup_email',
       module: MEMBERS_MODULE_ID,
-      summary: 'Confirm your own backup email address with the 6-digit code mailed to it (10 minutes, 5 tries).',
+      summary:
+        'Confirm your own backup email address with the 6-digit code mailed to it (10 minutes, 5 tries).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Confirmed my backup email address',
@@ -404,13 +557,18 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const i = backupVerifyInput.parse(input)
         const userId = selfOf(ctx)
         const d = await backupEmail()
-        return { backup: await backupStep(async () => (await backup()).verifyBackupEmail(d, userId, i.code)) }
+        return {
+          backup: await backupStep(async () =>
+            (await backup()).verifyBackupEmail(d, userId, i.code),
+          ),
+        }
       },
     },
     {
       name: 'members.remove_my_backup_email',
       module: MEMBERS_MODULE_ID,
-      summary: 'Remove your own backup email address: sign-in codes then only go to the address you sign in with.',
+      summary:
+        'Remove your own backup email address: sign-in codes then only go to the address you sign in with.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Removed my backup email address',
@@ -435,9 +593,14 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
       handler: async (ctx, input) => {
         const i = pictureInput.parse(input)
         const userId = selfOf(ctx)
-        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(i.image_base64)) throw new KernelError('invalid_input', 'image_base64 is not base64.')
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(i.image_base64))
+          throw new KernelError('invalid_input', 'image_base64 is not base64.')
         const p = await profile()
-        const saved = await p.savePicture(userId, new Uint8Array(Buffer.from(i.image_base64, 'base64')), i.mime)
+        const saved = await p.savePicture(
+          userId,
+          new Uint8Array(Buffer.from(i.image_base64, 'base64')),
+          i.mime,
+        )
         if (!saved.ok) throw new KernelError('invalid_input', saved.error)
         return { profile: await p.profile(userId) }
       },

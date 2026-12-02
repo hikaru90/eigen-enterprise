@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "hello_world": "Hallo, {name} aus de!",
-  "former_member_name": "{name} (ehemaliges Mitglied)",
   "former_member_unknown": "Ehemaliges Mitglied",
   "settings_theme_title": "Design",
   "settings_theme_description": "Standard folgt dem Browser- oder Systemdesign.",
@@ -1486,5 +1485,16 @@
   "assistant_tools_using": "Nutzt {tool}…",
   "assistant_tools_failed": "{count} fehlgeschlagen",
   "assistant_chat_still_working": "Arbeitet noch daran — du kannst gehen und später zurückkommen.",
-  "assistant_history_running": "Arbeitet…"
+  "assistant_history_running": "Arbeitet…",
+  "profile_take_photo": "Foto aufnehmen",
+  "profile_camera_capture": "Auslösen",
+  "profile_camera_cancel": "Abbrechen",
+  "profile_camera_preview_label": "Kameravorschau",
+  "profile_camera_refused": "Die Kamera konnte nicht geöffnet werden ({reason}). Erlaube den Kamerazugriff für diese Seite oder wähle stattdessen ein Bild.",
+  "company_language_title": "Sprache des Unternehmens",
+  "company_language_help": "Die Sprache, die alle sehen, außer sie haben in Einstellungen → Konto ihre eigene gewählt.",
+  "company_language_save": "Speichern",
+  "my_language_title": "Sprache",
+  "my_language_company": "Sprache des Unternehmens ({language})",
+  "my_language_help": "Deine Wahl gilt vor der Sprache des Unternehmens."
 }

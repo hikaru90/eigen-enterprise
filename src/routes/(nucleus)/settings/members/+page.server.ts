@@ -1,6 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail, redirect } from '@sveltejs/kit'
 import { roleCan } from '$lib/server/auth/capabilities'
+import { errorReport } from '$lib/server/errors/report'
 import {
   createGroup,
   deleteGroup,
@@ -19,7 +20,8 @@ import {
   readOpenJoin,
   setOpenJoin,
 } from '$lib/server/members'
-import { errorReport } from '$lib/server/errors/report'
+import { readCompanyLanguage, setCompanyLanguage } from '$lib/server/members/language'
+import { dbLanguageStore } from '$lib/server/members/language-db'
 
 /**
  * Settings → Members: the owner and admins see who belongs to the company,
@@ -39,15 +41,31 @@ export const load: PageServerLoad = async (event) => {
   if (!roleCan(actor.role, 'members.manage'))
     error(403, 'Only the owner or an admin can manage members.')
   const deps = await memberDeps()
-  const [list, groups, openJoin] = await Promise.all([
+  const [list, groups, openJoin, companyLanguage] = await Promise.all([
     listMembers(actor, deps),
     listGroups(actor, await groupDeps()),
     readOpenJoin(actor, await openJoinDeps()),
+    readCompanyLanguage(actor, { store: dbLanguageStore }),
   ])
-  return { ...list, groups, ...openJoin, me: { id: user.id, role: actor.role }, companyName: deps.companyName }
+  return {
+    ...list,
+    groups,
+    ...openJoin,
+    companyLanguage: companyLanguage.locale,
+    me: { id: user.id, role: actor.role },
+    companyName: deps.companyName,
+  }
 }
 
-type MembersAction = 'invite' | 'setRole' | 'remove' | 'createGroup' | 'updateGroup' | 'deleteGroup' | 'setOpenJoin'
+type MembersAction =
+  | 'invite'
+  | 'setRole'
+  | 'remove'
+  | 'createGroup'
+  | 'updateGroup'
+  | 'deleteGroup'
+  | 'setOpenJoin'
+  | 'setCompanyLanguage'
 
 const ATTEMPTED: Record<MembersAction, string> = {
   invite: 'Inviting someone (Settings → Members)',
@@ -57,6 +75,7 @@ const ATTEMPTED: Record<MembersAction, string> = {
   updateGroup: 'Changing a group (Settings → Members)',
   deleteGroup: 'Deleting a group (Settings → Members)',
   setOpenJoin: 'Switching open join (Settings → Members)',
+  setCompanyLanguage: 'Setting the company language (Settings → Members)',
 }
 
 /** What the agent may see of the form: ids, role and group fields — never the invitee's address. */
@@ -73,6 +92,8 @@ function agentInput(action: MembersAction, form: FormData): Record<string, unkno
       return { groupId: str('groupId') }
     case 'setOpenJoin':
       return { on: str('on') }
+    case 'setCompanyLanguage':
+      return { locale: str('locale') }
     case 'createGroup':
     case 'updateGroup':
       return {
@@ -179,7 +200,23 @@ export const actions: Actions = {
   setOpenJoin: (event) =>
     act(event, 'setOpenJoin', async (form) => {
       const raw = form.get('on')?.toString()
-      if (raw !== 'true' && raw !== 'false') throw new MemberError('invalid_input', 'Open join is either on or off.')
-      return setOpenJoin(await humanActor(event.locals.user!.id), { on: raw === 'true' }, await openJoinDeps())
+      if (raw !== 'true' && raw !== 'false')
+        throw new MemberError('invalid_input', 'Open join is either on or off.')
+      return setOpenJoin(
+        await humanActor(event.locals.user!.id),
+        { on: raw === 'true' },
+        await openJoinDeps(),
+      )
+    }),
+  setCompanyLanguage: (event) =>
+    act(event, 'setCompanyLanguage', async (form) => {
+      const raw = form.get('locale')?.toString()
+      if (raw !== 'en' && raw !== 'de')
+        throw new MemberError('invalid_input', 'Pick English or Deutsch.')
+      await setCompanyLanguage(
+        await humanActor(event.locals.user!.id),
+        { locale: raw },
+        { store: dbLanguageStore },
+      )
     }),
 }

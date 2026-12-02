@@ -4,6 +4,7 @@ import { authDb } from '$lib/server/db/auth-db'
 import { memberInvite, user } from '$lib/server/db/auth.schema'
 import { coworkerProfile } from '$lib/server/db/coworkers.schema'
 import { formerMember } from '$lib/server/db/team.schema'
+import { scrubRemovedMember } from './scrub'
 
 /** Members live in the Better Auth user table (role column); invites in member_invite. */
 
@@ -44,19 +45,22 @@ export const dbMemberStore: MemberStore = {
     if (rows.length !== 1) throw new Error(`role change for ${id} matched ${rows.length} rows`)
   },
   async removeMember(id) {
-    // The name stays (former_member, Contribute 81f2b4a7); the account goes, so access ends as before.
-    await authDb.transaction(async (tx) => {
+    // The account goes (access ends); former_member keeps only that someone was removed, no name or
+    // email (wish f3bd0f54, GDPR), then every stored trace of who they were is anonymized.
+    const gone = await authDb.transaction(async (tx) => {
       const rows = await tx
         .delete(user)
         .where(and(eq(user.id, id), ne(user.role, 'owner'), eq(user.kind, 'human')))
-        .returning({ id: user.id, name: user.name, email: user.email })
+        .returning({ id: user.id, name: user.name, email: user.email, avatarSha256: user.avatarSha256 })
       if (rows.length !== 1) throw new Error(`removing ${id} matched ${rows.length} rows`)
-      const [gone] = rows
+      const [row] = rows
       await tx
         .insert(formerMember)
-        .values({ userId: gone.id, name: gone.name, email: gone.email })
-        .onConflictDoUpdate({ target: formerMember.userId, set: { name: gone.name, email: gone.email, removedAt: new Date() } })
+        .values({ userId: row.id, name: '', email: '' })
+        .onConflictDoUpdate({ target: formerMember.userId, set: { name: '', email: '', removedAt: new Date() } })
+      return row
     })
+    await scrubRemovedMember(gone)
   },
   async listOpenInvites(now) {
     return authDb

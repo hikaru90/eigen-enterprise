@@ -170,7 +170,7 @@ export const captureSession = pgTable(
  * @deprecated Use `thought.category` instead.
  */
 export const memoryTypeEnum = [] as const
- 
+
 export type MemoryType = Record<string, never>
 
 export const enrichQueueStatusEnum = [
@@ -661,6 +661,8 @@ export const userPreference = pgTable(
     preferredLanguage: text('preferred_language').notNull().default('en'),
     /** Paraglide UI locale (`en`, `de`, …). */
     preferredUiLocale: text('preferred_ui_locale').notNull().default('en'),
+    /** The member's own UI language choice (0220, wish 1fa4af6f); NULL = follows the company default. */
+    uiLocaleChoice: text('ui_locale_choice'),
     preferredTranscriptionQuality: text('preferred_transcription_quality').notNull().default('low'),
     /** `platform_credits` (default) bills Eigen wallet; `byok` uses user gateway keys. */
     billingMode: text('billing_mode').$type<BillingMode>().notNull().default('platform_credits'),

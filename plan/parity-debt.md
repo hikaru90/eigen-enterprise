@@ -9,7 +9,7 @@ action first, so the `ee` CLI, MCP and the agent get it too. Every mutating entr
 fails on an unmapped one, and the debt below can only shrink (`DEBT_CEILING`). Each stage-3
 milestone (CB8–CB13) clears its module’s section.
 
-Mutating entry points: **435** — tool 315, human-only 50, transport 56, no effect 14, **debt 0**.
+Mutating entry points: **437** — tool 317, human-only 50, transport 56, no effect 14, **debt 0**.
 
 | Module | Debt |
 |---|---|

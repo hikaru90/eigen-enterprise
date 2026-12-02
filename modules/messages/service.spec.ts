@@ -208,9 +208,9 @@ describe('author profile (P-5)', () => {
     await postMessage(deps, 'bea', general.id, 'before I leave')
     await postMessage(deps, 'carl', general.id, 'removed before names were kept')
     directory.people = directory.people.filter((p) => p.id !== 'bea' && p.id !== 'carl')
-    directory.former.set('bea', 'Bea Member (former member)')
+    directory.former.set('bea', 'Former member')
     const page = await listMessages(deps, 'owner', general.id)
-    expect(page.messages.map((m) => m.authorName)).toEqual(['Bea Member (former member)', 'Former member'])
+    expect(page.messages.map((m) => m.authorName)).toEqual(['Former member', 'Former member'])
     // Still no member: a former member can't be put in a DM.
     await expect(openDm(deps, 'owner', ['bea'])).rejects.toThrow()
   })

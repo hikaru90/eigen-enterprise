@@ -10,15 +10,17 @@
 </script>
 
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import Aperture from '@lucide/svelte/icons/aperture'
   import Camera from '@lucide/svelte/icons/camera'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { tick } from 'svelte'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { initialCrop, MAX_ZOOM, panBy, sourceRect, zoomTo, type Crop } from '$lib/profile/crop'
   import { AVATAR_SIZE, MAX_NAME_LENGTH } from '$lib/profile/profile'
 
@@ -97,6 +99,70 @@
     if (!file) return
     error = null
     notice = null
+    loadPicture(file)
+  }
+
+  // ── camera (wish 7b53e519) ─────────────────────────────────────────────
+  let captureInput = $state<HTMLInputElement | null>(null)
+  let videoEl = $state<HTMLVideoElement | null>(null)
+  let cameraStream = $state<MediaStream | null>(null)
+
+  /** A live preview where the browser can stream the camera; otherwise the device's own camera app (capture="user"). */
+  async function openCamera() {
+    error = null
+    notice = null
+    if (!navigator.mediaDevices?.getUserMedia) {
+      captureInput?.click()
+      return
+    }
+    try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false,
+      })
+    } catch (err) {
+      error = {
+        error: m.profile_camera_refused({
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+        agent: null,
+      }
+      return
+    }
+    await tick()
+    if (videoEl) {
+      videoEl.srcObject = cameraStream
+      await videoEl.play()
+    }
+  }
+
+  function closeCamera() {
+    for (const track of cameraStream?.getTracks() ?? []) track.stop()
+    cameraStream = null
+  }
+
+  function capturePhoto() {
+    if (!videoEl || !videoEl.videoWidth) return
+    const shot = document.createElement('canvas')
+    shot.width = videoEl.videoWidth
+    shot.height = videoEl.videoHeight
+    const ctx = shot.getContext('2d')
+    if (!ctx) {
+      error = { error: 'This browser can’t draw the picture.', agent: null }
+      return
+    }
+    ctx.drawImage(videoEl, 0, 0)
+    closeCamera()
+    shot.toBlob((blob) => {
+      if (!blob) {
+        error = { error: 'The photo could not be made.', agent: null }
+        return
+      }
+      loadPicture(new File([blob], 'photo.png', { type: blob.type }))
+    }, 'image/png')
+  }
+
+  function loadPicture(file: File) {
     if (!file.type.startsWith('image/')) {
       error = {
         error: `“${file.name}” isn’t a picture. Choose a JPEG, PNG, WebP or GIF.`,
@@ -264,7 +330,20 @@
 
 <form class="space-y-6" onsubmit={submit} data-testid="profile-editor" novalidate>
   <div class="flex items-center gap-4">
-    {#if source}
+    {#if cameraStream}
+      <div class="flex flex-col items-start gap-2">
+        <video
+          bind:this={videoEl}
+          class="rounded-xl border border-border bg-foreground/[0.04] object-cover"
+          style="width: {VIEW}px; height: {VIEW}px; transform: scaleX(-1);"
+          autoplay
+          muted
+          playsinline
+          aria-label={m.profile_camera_preview_label()}
+          data-testid="profile-camera-preview"
+        ></video>
+      </div>
+    {:else if source}
       <div class="flex flex-col items-start gap-2" data-testid="profile-crop">
         <canvas
           bind:this={canvasEl}
@@ -312,8 +391,30 @@
         data-testid="profile-picture-input"
         onchange={onPick}
       />
+      <input
+        bind:this={captureInput}
+        type="file"
+        accept="image/*"
+        capture="user"
+        class="hidden"
+        data-testid="profile-picture-capture-input"
+        onchange={onPick}
+      />
       <div class="flex flex-wrap gap-2">
-        {#if source}
+        {#if cameraStream}
+          <Button
+            type="button"
+            size="sm"
+            onclick={capturePhoto}
+            data-testid="profile-camera-capture"
+          >
+            <Aperture class="size-4" />
+            {m.profile_camera_capture()}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onclick={closeCamera}
+            >{m.profile_camera_cancel()}</Button
+          >
+        {:else if source}
           <Button
             type="button"
             size="sm"
@@ -341,6 +442,16 @@
           >
             <Camera class="size-4" />
             {image ? 'Change picture' : 'Choose a picture'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onclick={openCamera}
+            data-testid="profile-picture-camera"
+          >
+            <Aperture class="size-4" />
+            {m.profile_take_photo()}
           </Button>
         {/if}
       </div>

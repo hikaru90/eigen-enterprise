@@ -28,6 +28,8 @@ type Identity = { name: string | null; logo: { sha256: string } | null }
 const { companyIdentityMock } = vi.hoisted(() => ({
   companyIdentityMock: vi.fn(async (): Promise<Identity> => ({ name: null, logo: null })),
 }))
+const memberUiLocaleMock = vi.hoisted(() => vi.fn(async () => 'en'))
+vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: memberUiLocaleMock }))
 vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: companyIdentityMock }))
 
 function makeCookies() {
@@ -74,6 +76,12 @@ describe('layout server load', () => {
       activeVisualSet: null,
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
+
+    // Wish 1fa4af6f: the language is the member's own choice, else the company's default.
+    memberUiLocaleMock.mockResolvedValueOnce('de')
+    const company = (await load({ locals: { user: { id: 'u1' } }, cookies } as never)) as { preferredUiLocale: string }
+    expect(company.preferredUiLocale).toBe('de')
+    expect(memberUiLocaleMock).toHaveBeenCalledWith('u1')
 
     await expect(load({ locals: { user: undefined }, cookies } as never)).resolves.toEqual({
       user: null,

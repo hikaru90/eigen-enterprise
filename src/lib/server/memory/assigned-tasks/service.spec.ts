@@ -55,11 +55,11 @@ describe('a removed member (Contribute 81f2b4a7)', () => {
       directory: {
         ...deps.directory,
         get: async (id) => (id === 'ony' ? null : people.find((p) => p.id === id) ?? null),
-        formerName: async (id) => (id === 'ony' ? 'Ony (former member)' : null),
+        formerName: async (id) => (id === 'ony' ? 'Former member' : null),
       },
     }
     expect(await getTask(afterOnyLeft, 'alex', task.id)).toMatchObject({
-      assignee: { id: 'ony', name: 'Ony (former member)' },
+      assignee: { id: 'ony', name: 'Former member' },
     })
   })
 })

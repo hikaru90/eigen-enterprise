@@ -1466,6 +1466,20 @@
       "breakpoints": true
     },
     {
+      "idx": 219,
+      "version": "7",
+      "when": 1795200000219,
+      "tag": "0219_former_member_gdpr",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1795200000220,
+      "tag": "0220_company_language",
+      "breakpoints": true
+    },
+    {
       "idx": 221,
       "version": "7",
       "when": 1795200000221,
