@@ -83,7 +83,7 @@
     <div>
       <h3 class="text-sm font-medium">Appearance</h3>
       <p class="text-xs text-muted-foreground">
-        Light, dark, or the same as this device's system setting. Saved on this device.
+        Light, dark, or the same as this device's system setting. Kept with your account, so your co-worker can change it too.
       </p>
     </div>
     <ThemeSwitch testid="settings-theme-switch" />

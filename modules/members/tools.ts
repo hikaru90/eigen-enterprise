@@ -3,6 +3,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { normalizeProfileNames } from '$lib/profile/profile'
 import type { BackupEmailDeps } from '$lib/server/auth/backup-email'
+import type { AppearanceDeps } from '$lib/server/members/appearance'
 import type { GroupDeps } from '$lib/server/members/groups'
 import type { OpenJoinDeps } from '$lib/server/members/open-join'
 import type { Actor, MemberDeps } from '$lib/server/members/service'
@@ -33,6 +34,7 @@ export type MembersToolDeps = {
   profile?: () => Promise<ProfileDeps>
   openJoinDeps?: () => Promise<OpenJoinDeps>
   backupEmail?: () => Promise<BackupEmailDeps>
+  appearance?: () => Promise<AppearanceDeps>
 }
 
 const backupSetInput = z.object({ email: z.string().min(1).max(320) }).strict()
@@ -55,6 +57,12 @@ async function backupStep<T>(run: () => Promise<T>): Promise<T> {
 }
 
 const listInput = z.object({}).strict()
+const appearanceInput = z.object({ theme: z.enum(['light', 'dark', 'system']) }).strict()
+
+async function liveAppearance(): Promise<AppearanceDeps> {
+  const { dbAppearance } = await import('$lib/server/members/appearance')
+  return dbAppearance
+}
 const inviteInput = z.object({ email: z.email(), role: z.enum(['admin', 'member']) }).strict()
 const setRoleInput = z.object({ user_id: z.string().min(1), role: z.enum(['admin', 'member']) }).strict()
 const groupCreateInput = z
@@ -135,6 +143,7 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
   const profile = opts.profile ?? liveProfile
   const openJoinDeps = opts.openJoinDeps ?? liveOpenJoinDeps
   const backupEmail = opts.backupEmail ?? liveBackupEmail
+  const appearance = opts.appearance ?? liveAppearance
   const backup = () => import('$lib/server/auth/backup-email')
   const openJoin = () => import('$lib/server/members/open-join')
   const service = () => import('$lib/server/members/service')
@@ -326,6 +335,33 @@ export function createMembersTools(opts: MembersToolDeps = {}): ToolDescriptor[]
         const p = await profile()
         await p.saveNames(userId, names)
         return { profile: await p.profile(userId) }
+      },
+    },
+    {
+      name: 'members.get_my_appearance',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Your own appearance (Settings → Account → Appearance): theme light, dark or system (follows the device). null = never chosen, each device keeps its own.',
+      auditClass: 'read',
+      inputSchema: listInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => ({ appearance: { theme: await (await appearance()).get(selfOf(ctx)) } }),
+    },
+    {
+      name: 'members.set_my_appearance',
+      module: MEMBERS_MODULE_ID,
+      summary:
+        'Set your own appearance: theme light, dark or system (follows the device). Kept with your account, so it applies on every device the next time a page loads. The company style itself is the brand (admins).',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof appearanceInput>) => `Set my appearance to ${input.theme}`,
+      inputSchema: appearanceInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = appearanceInput.parse(input)
+        const userId = selfOf(ctx)
+        await (await appearance()).set(userId, i.theme)
+        return { appearance: { theme: i.theme } }
       },
     },
     {

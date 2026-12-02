@@ -31,7 +31,7 @@
   import { registerServiceWorker } from '$lib/pwa/register'
   import { initCurrentUserViewStore } from '$lib/stores/current-user-view.svelte'
   import { startThoughtSync } from '$lib/stores/thought-sync'
-  import { startThemeSync } from '$lib/theme/theme'
+  import { adoptAccountTheme, startThemeSync } from '$lib/theme/theme'
 
   let { children } = $props()
 
@@ -120,6 +120,9 @@
       setLocale(preferredUiLocale as 'en' | 'de')
     }
 
+    adoptAccountTheme(
+      (page.data as { appearance?: 'light' | 'dark' | 'system' | null }).appearance ?? null,
+    )
     const stopThemeSync = startThemeSync()
     return () => {
       stopPushNavigation()

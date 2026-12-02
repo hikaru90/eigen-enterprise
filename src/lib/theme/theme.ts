@@ -1,9 +1,10 @@
 /**
- * Light · Dark · System: a display preference of this device (like sound and
- * voice in the settings menu), not company state. It lives in localStorage
- * under `theme-preference`, which the pre-paint script in src/app.html reads
- * so the first frame is already in the right theme; there is no server route,
- * so nothing maps in src/lib/kernel/ui-parity.ts.
+ * Light · Dark · System: the person's display preference. It lives in
+ * localStorage under `theme-preference`, which the pre-paint script in
+ * src/app.html reads so the first frame is already in the right theme, and is
+ * kept with the account too (members.set_my_appearance, PUT
+ * /api/profile/appearance, wish 95027aca): the account's choice is adopted on
+ * page load (adoptAccountTheme), so the co-worker can set it.
  *
  * The root layout runs `startThemeSync` once: it applies the stored choice,
  * follows the OS live while on System, and re-applies when a switch calls
@@ -40,6 +41,16 @@ export function readThemePreference(): ThemePreference {
 export function setThemePreference(preference: ThemePreference): void {
   localStorage.setItem(THEME_STORAGE_KEY, preference)
   window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { preference } }))
+}
+
+/**
+ * The account's choice (members.set_my_appearance, wish 95027aca) wins over
+ * this device's on page load, so what the co-worker or another device set
+ * applies here too. null = the account never chose; the device keeps its own.
+ */
+export function adoptAccountTheme(theme: ThemePreference | null): void {
+  if (theme === null || theme === readThemePreference()) return
+  localStorage.setItem(THEME_STORAGE_KEY, theme)
 }
 
 function applyDark(isDark: boolean): void {

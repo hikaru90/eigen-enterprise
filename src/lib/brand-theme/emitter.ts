@@ -50,9 +50,14 @@ export function activeVisualSetCss(
   darkCssVars: Record<string, string> | null,
 ): string {
   const { light, dark } = accessibleTokens(cssVars, darkCssVars)
-  const root = toCssText(light, ':root')
-  if (!dark) return root
-  return root + toCssText(dark, '.dark')
+  // Wish 95027aca: specificity, not document order, decides the cascade —
+  // `html:root` (0,1,1) beats the app's `:root`/`.dark` (0,1,0) and
+  // `html:root.dark` (0,2,1) beats both, whichever stylesheet lands last (route
+  // CSS can follow the head tag after client navigation). A set without dark
+  // tokens applies in light mode only, so dark mode keeps the app's dark theme
+  // instead of the set's light colours.
+  if (!dark) return toCssText(light, 'html:root:not(.dark)')
+  return toCssText(light, 'html:root') + toCssText(dark, 'html:root.dark')
 }
 
 /**
