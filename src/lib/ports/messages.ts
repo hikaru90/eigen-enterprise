@@ -49,7 +49,16 @@ export type Message = {
   deletedAt: Date | null
   /** A call line (empty body); null for every ordinary message. */
   call: CallSummary | null
+  /**
+   * Who actually wrote it when that was AI (wish 49a4c24a): the brain acting for the author
+   * (assistant) or an AI co-worker posting as itself. Recorded from the principal at post
+   * time, never from the content; null/absent = typed by the author themselves.
+   */
+  sentBy?: SentBy | null
 }
+
+/** The AI that wrote a message (the principal at post time): its kind and agent id. */
+export type SentBy = { kind: 'assistant' | 'coworker'; agentId: string | null }
 
 export type Person = {
   id: string
@@ -97,6 +106,8 @@ export type MessageDto = {
   call: CallSummary | null
   /** The quoted original ("Reply"); null when this message quotes nothing. */
   replyTo: ReplyQuote | null
+  /** Written by AI (wish 49a4c24a: the chat shows "Sent by AI"); null when the author typed it. */
+  sentBy: SentBy | null
 }
 
 export type ConversationSummary = {

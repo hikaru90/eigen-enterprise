@@ -1,7 +1,8 @@
 import type { Conversation } from './store'
 import { z } from 'zod'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { actsAsMember, isViaBrain } from '$lib/kernel/principals'
+import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
+import type { SentBy } from '$lib/ports/messages'
 import { MESSAGES_MODULE_ID } from './manifest'
 import { MAX_QUERY, searchMessages } from './search'
 import {
@@ -172,6 +173,17 @@ export const MEMBER_TOOLS = [
   'messages.mark_read',
 ] as const
 
+/**
+ * Who actually wrote a post (wish 49a4c24a), from the principal — structured provenance,
+ * never the text: the brain acting for the person is the assistant; an AI co-worker posts
+ * as itself. A person at their own keyboard (session, CLI, a module acting for them) is null.
+ */
+export function sentByOf(p: ToolPrincipal): SentBy | null {
+  if (isViaBrain(p)) return { kind: 'assistant', agentId: p.agentId }
+  if (p.kind === 'coworker') return { kind: 'coworker', agentId: p.agentId ?? null }
+  return null
+}
+
 function personId(ctx: ToolContext): string {
   if (!isPerson(ctx)) throw new MessagesError('forbidden', 'only a person can do this in Messages')
   return ctx.principal.id
@@ -215,7 +227,7 @@ export function createMessagesTools(
     summary: string,
     activity: string,
     inputSchema: S,
-    run: (userId: string, d: MessagesDeps, input: z.infer<S>) => Promise<unknown>,
+    run: (userId: string, d: MessagesDeps, input: z.infer<S>, ctx: ToolContext) => Promise<unknown>,
   ): ToolDescriptor {
     return {
       name,
@@ -227,7 +239,7 @@ export function createMessagesTools(
       permission: PERSON,
       handler: async (ctx, input) => {
         const userId = (MEMBER_TOOLS as readonly string[]).includes(name) ? memberId(ctx) : personId(ctx)
-        const out = await run(userId, await deps(), inputSchema.parse(input))
+        const out = await run(userId, await deps(), inputSchema.parse(input), ctx)
         return out ?? { ok: true }
       },
     }
@@ -367,8 +379,9 @@ export function createMessagesTools(
       'Post a message (Markdown) to a conversation you may write in; parent_id makes it a thread reply, reply_to_id quotes a message. DMs, @mentions and thread participants get a push.',
       'Posted a message',
       postInput,
-      async (userId, d, i) => {
+      async (userId, d, i, ctx) => {
         const { message, conversation, parent } = await postMessage(d, userId, i.conversation_id, i.body, {
+          sentBy: sentByOf(ctx.principal),
           parentId: i.parent_id ?? null,
           replyToId: i.reply_to_id ?? null,
           attachmentIds: i.attachment_ids ?? [],

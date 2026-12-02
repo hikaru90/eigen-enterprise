@@ -62,6 +62,8 @@ export type MessageView = {
   call: CallLineView | null
   /** The quoted original ("Reply"); null when this message quotes nothing. */
   replyTo: ReplyQuote | null
+  /** Written by AI (wish 49a4c24a): shown as "Sent by AI"; null/absent when the author typed it. */
+  sentBy?: { kind: 'assistant' | 'coworker'; agentId: string | null } | null
 }
 
 /** A call line's structured data (rendered as "Call, 4 min" / "Missed call"). */

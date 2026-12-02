@@ -5,7 +5,7 @@ import type { CoreEventType } from '$lib/kernel/event-catalog'
 import { formerMemberLabel } from '$lib/members/former-member'
 import { isSingleEmoji } from '$lib/messages/emoji'
 import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
-import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage} from '$lib/ports/messages'
+import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from '$lib/ports/messages'
 import { mentionedIds } from './handles'
 import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessagesStore, type Person } from './store'
 
@@ -237,6 +237,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Peopl
           ),
       call: deleted ? null : m.call,
       replyTo: m.replyToId ? quoteOf(m.replyToId) : null,
+      sentBy: m.sentBy ?? null,
     }
   })
 }
@@ -427,6 +428,8 @@ export type PostOptions = {
    * (a recorder's WebM carries no length).
    */
   voiceClips?: VoiceClipInput[]
+  /** The AI that wrote it (from the posting principal, wish 49a4c24a); absent = the author typed it. */
+  sentBy?: SentBy | null
 }
 
 export type VoiceClipInput = { fileId: string; durationMs: number }
@@ -483,6 +486,7 @@ export async function postMessage(
     editedAt: null,
     deletedAt: null,
     call: null,
+    sentBy: opts.sentBy ?? null,
   }
   await d.store.insertMessage(m)
   await recordMentions(d, c, m.id, body)

@@ -449,6 +449,8 @@
   "wish_board_attempted": "Voting on, updating, or withdrawing a wish on the Make a wish board",
   "wish_board_you": "you",
   "coworkers_ai_mark": "AI",
+  "messages_sent_by_ai": "Sent by AI",
+  "messages_sent_by_ai_assistant": "Assistant",
   "coworkers_ai_mark_title": "AI co-worker",
   "coworkers_ai_mark_with_family": "AI co-worker, {family} model",
   "coworkers_page_title": "Co-workers",

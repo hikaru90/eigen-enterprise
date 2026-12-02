@@ -153,6 +153,7 @@ export default defineConfig({
       'src/lib/messages/presence-nav.svelte.spec.ts',
       'modules/messages/ui/conversation-row.svelte.spec.ts',
       'modules/messages/ui/conversation-search.svelte.spec.ts',
+      'modules/messages/ui/new-conversation-dialogs.svelte.spec.ts',
       'src/lib/presence/*.svelte.spec.ts',
       'modules/calls/ui/call-view.svelte.spec.ts',
       'modules/calls/ui/call-brain.svelte.spec.ts',
