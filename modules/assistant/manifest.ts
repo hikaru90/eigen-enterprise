@@ -6,6 +6,7 @@ export const ASSISTANT_TOOL_NAMES = [
   'assistant.conversation_list',
   'assistant.conversation_get',
   'assistant.conversation_rename',
+  'assistant.conversation_compact',
 ] as const
 
 /**

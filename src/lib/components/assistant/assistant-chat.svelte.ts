@@ -23,6 +23,7 @@ import {
   withApprovalStatus,
   withRunningStepsStopped,
   withToolStepFinished,
+  compactionTurn,
   type NucleusChatEntry,
   type NucleusTurn,
 } from './nucleus-chat'
@@ -101,6 +102,10 @@ export class AssistantChat {
   usage = $state<AiUsageToday | null>(null)
   /** The last usage read failed (the meter says so instead of showing a stale amount). */
   usageFailed = $state(false)
+  /** A Compact request is running (wish e4b3ffab). */
+  compacting = $state(false)
+  /** How the last Compact went, when it did not add a marker: nothing to compact yet, or it failed. */
+  compactResult = $state<'nothing_to_compact' | 'failed' | null>(null)
   /** The latest memory a turn saved (memory.saved stream lines): the brain's +1 and the toast. */
   memorySaved = $state<MemorySave | null>(null)
   #memorySaves = 0
@@ -383,6 +388,39 @@ export class AssistantChat {
   stop(): void {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
+  }
+
+  /**
+   * Compact this conversation now (wish e4b3ffab; POST /api/assistant/conversation/compact =
+   * assistant.conversation_compact): older turns become a summary in the agent's context, and
+   * the transcript gets the quiet marker. Every message stays visible.
+   */
+  async compact(): Promise<void> {
+    const sessionId = this.sessionId
+    if (!sessionId || this.busy || this.compacting) return
+    this.compacting = true
+    this.compactResult = null
+    try {
+      const res = await this.#deps.fetch('/api/assistant/conversation/compact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      })
+      if (!res.ok) {
+        console.error('[assistant] compact failed', { status: res.status, body: await res.text() })
+        this.compactResult = 'failed'
+        return
+      }
+      const body = (await res.json()) as { outcome?: unknown }
+      if (body.outcome === 'compacted') this.#append(compactionTurn())
+      else if (body.outcome === 'nothing_to_compact') this.compactResult = 'nothing_to_compact'
+      else throw new Error(`compact answered an unknown outcome: ${JSON.stringify(body.outcome)}`)
+    } catch (err) {
+      console.error('[assistant] compact failed', err)
+      this.compactResult = 'failed'
+    } finally {
+      this.compacting = false
+    }
   }
 
   /**

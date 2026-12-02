@@ -112,6 +112,8 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
       mirrorResumedChatTurn: async () => {
         throw new Error('no chat mirror here')
       },
+      onChatExchange: async () => {},
+      onChatCompacted: async () => {},
     }
     const engine = new DurableLoopEngine({
       harness: {

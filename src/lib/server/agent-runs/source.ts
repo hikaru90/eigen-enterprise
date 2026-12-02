@@ -6,7 +6,11 @@ import {
   DbDurableConversationIndex,
   type DurableConversationIndex,
 } from '$lib/server/agent/conversation-index'
-import { openedDurableHarness, type DurableHarnessBox } from '$lib/server/agent/durable-harness'
+import {
+  openedDurableHarness,
+  type CompactOutcome,
+  type DurableHarnessBox,
+} from '$lib/server/agent/durable-harness'
 import type { AgentEventStream } from '$lib/server/agent/pi-durable'
 
 /** A rename's outcome: the renamed run, or why not (403: not the owner). */
@@ -35,7 +39,16 @@ export type AgentRunsSource = {
   chatSessionOf(viewerUserId: string, runId: number): Promise<ChatSessionResult>
   /** The run's live event stream, or null when the index has no such run. */
   watch(runId: number): Promise<AgentEventStream | null>
+  /**
+   * Compact one of the viewer's own chats now (wish e4b3ffab), by its chat session id: older
+   * turns become a summary in the agent's context; the transcript keeps every message.
+   */
+  compact(viewerUserId: string, sessionId: string): Promise<CompactChatResult>
 }
+
+/** A manual compaction's outcome, or why not (404: no such chat of the viewer's yet). */
+export type CompactChatResult =
+  { ok: true; outcome: CompactOutcome } | { ok: false; status: 403 | 404; error: string }
 
 /** The chat session id of a run, or why not (403: not the viewer's own chat). */
 export type ChatSessionResult =
@@ -43,7 +56,7 @@ export type ChatSessionResult =
 
 export function createAgentRunsSource(deps: {
   index: DurableConversationIndex
-  harness: () => Promise<Pick<DurableHarnessBox, 'events'>>
+  harness: () => Promise<Pick<DurableHarnessBox, 'events' | 'compact'>>
   /** Display names for the chatting members' user ids (missing ids are unknown). */
   memberNames?: (userIds: string[]) => Promise<ReadonlyMap<string, string>>
   /** A chat's first message per chat session id (missing ids have none yet). */
@@ -68,9 +81,11 @@ export function createAgentRunsSource(deps: {
         id: row.id,
         conversationKey: row.conversationKey,
         agentId: row.agentId,
-        // A member's own name always wins; derived titles are read-time only.
+        // A member's own name always wins, then the model-written name (wish 7cab338c);
+        // the derived title is read-time only.
         title:
           row.userTitle ??
+          row.aiTitle ??
           runTitle({
             conversationKey: row.conversationKey,
             background: row.runPrincipalId !== null,
@@ -117,6 +132,19 @@ export function createAgentRunsSource(deps: {
         }
       }
       return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey) }
+    },
+    async compact(viewerUserId, sessionId) {
+      const row = (await deps.index.listConversations()).find(
+        (r) => r.runPrincipalId === null && sessionIdOfConversationKey(r.agentId, r.conversationKey) === sessionId,
+      )
+      if (!row) {
+        return { ok: false, status: 404, error: `no conversation with the agent for chat ${sessionId} yet` }
+      }
+      if (row.llmUserId !== viewerUserId) {
+        return { ok: false, status: 403, error: 'Only the member who had this conversation can compact it.' }
+      }
+      const box = await deps.harness()
+      return { ok: true, outcome: await box.compact(row.piConversationId) }
     },
     async watch(runId) {
       const row = (await deps.index.listConversations()).find((r) => r.id === runId)

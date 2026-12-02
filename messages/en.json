@@ -1466,5 +1466,11 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "assistant_compact": "Compact",
+  "assistant_compacting": "Compacting…",
+  "assistant_compact_hint": "Summarize older messages for the assistant. You keep seeing every message.",
+  "assistant_compaction_marker": "Older messages summarized for the assistant",
+  "assistant_compact_nothing": "Nothing to compact yet: the conversation is still short.",
+  "assistant_compact_failed": "Compacting did not work. Please try again."
 }
