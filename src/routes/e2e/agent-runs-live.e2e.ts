@@ -66,18 +66,19 @@ test.describe('agent runs live view', () => {
     expect(Object.keys(run!)).not.toContain('providerSessionId')
     expect(Object.keys(run!)).not.toContain('llmUserId')
 
-    // Browser A: the assistant panel's History tab lists the conversation and
-    // opens its run view.
+    // Browser A: the assistant panel's History tab lists the conversation and,
+    // since it is my own chat, opens it back as the real chat (wish b1790492).
     await page.goto('/m/website')
     // A click before hydration opens nothing.
     await page.waitForFunction(() => document.body.dataset.eigenHydrated === 'true')
     await page.getByTestId('assistant-toggle').click()
     await page.getByTestId('assistant-tab-history').click()
-    const historyRow = page
-      .getByTestId('assistant-history-item')
-      .and(page.locator(`a[href="/assistant/${run!.id}"]`))
     // A human title: what the conversation is about (its first message).
-    await expect(historyRow).toContainText(marker)
+    const historyRow = page.getByTestId('assistant-history-item').filter({ hasText: marker })
+    await expect(historyRow).toBeVisible()
+    await historyRow.click()
+    await expect(page.getByTestId('assistant-tab-chat')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('assistant-panel').getByText(marker).first()).toBeVisible()
     await page.getByTestId('assistant-close').click()
 
     // The same list as a linkable page.
