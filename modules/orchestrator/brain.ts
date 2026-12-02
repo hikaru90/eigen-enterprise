@@ -298,11 +298,11 @@ export const ORCHESTRATOR_JOURNEY_PROMPT = [
 
 /**
  * Assisted onboarding protocol: after the scripted setup the orchestrator
- * guides the owner (website first, then the other modules). The per-turn
+ * helps the owner with what they ask; the website only on request (cbf80678). The per-turn
  * facts arrive in the onboarding context block (modules/orchestrator/onboarding-context.ts).
  */
 export const ORCHESTRATOR_ONBOARDING_PROMPT = [
-  `ONBOARDING: when a company onboarding context block is present in the user message, you are guiding the owner right after setup — follow its order and protocol (start marker ${ONBOARDING_START_WEBSITE_MARKER} only once the owner agreed to start the website). This block overrides the “you do not interview” posture for the website founding journey.`,
+  `ONBOARDING: when a company onboarding context block is present in the user message, you are guiding the owner right after setup — follow its protocol (start marker ${ONBOARDING_START_WEBSITE_MARKER} only once the owner asked to set up the website; never suggest it yourself). This block overrides the “you do not interview” posture for the website founding journey.`,
 ].join('\n')
 
 /**
