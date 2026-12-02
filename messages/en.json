@@ -1465,5 +1465,10 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "profile_take_photo": "Take a photo",
+  "profile_camera_capture": "Capture",
+  "profile_camera_cancel": "Cancel",
+  "profile_camera_preview_label": "Camera preview",
+  "profile_camera_refused": "The camera couldn’t be opened ({reason}). Allow camera access for this site, or choose a picture instead."
 }

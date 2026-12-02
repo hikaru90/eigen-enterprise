@@ -1463,5 +1463,10 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "profile_take_photo": "Foto aufnehmen",
+  "profile_camera_capture": "Auslösen",
+  "profile_camera_cancel": "Abbrechen",
+  "profile_camera_preview_label": "Kameravorschau",
+  "profile_camera_refused": "Die Kamera konnte nicht geöffnet werden ({reason}). Erlaube den Kamerazugriff für diese Seite oder wähle stattdessen ein Bild."
 }
