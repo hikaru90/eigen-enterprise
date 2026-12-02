@@ -2820,6 +2820,12 @@
       "memberGroup",
       "memberGroupMember"
     ],
+    "$lib/server/db/tenant-context": [
+      "billingUserAsyncLocal",
+      "resolveBillingUserId",
+      "resolveTenantUserId",
+      "tenantUserAsyncLocal"
+    ],
     "$lib/server/db/traces.schema": [
       "hubTraceBatches",
       "hubTraceDaily",

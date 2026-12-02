@@ -100,6 +100,7 @@
                     type="button"
                     class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
                     data-testid="assistant-history-item"
+                    data-run-id={run.id}
                     onclick={() => assistant.openConversation(run.id)}
                   >
                     <span class="flex min-w-0 flex-1 flex-col">
@@ -125,6 +126,7 @@
                     href={resolve('/(nucleus)/assistant/[id]', { id: String(run.id) })}
                     class="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
                     data-testid="assistant-history-item"
+                    data-run-id={run.id}
                   >
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate font-medium" data-testid="assistant-history-title"

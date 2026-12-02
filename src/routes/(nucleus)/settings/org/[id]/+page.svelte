@@ -139,7 +139,7 @@
 
   {#if p.kind === 'coworker' && data.me.canManage}
     <p class="text-sm">
-      <a class="underline underline-offset-4" href={resolve('/coworkers')} data-testid="profile-manage"
+      <a class="underline underline-offset-4" href="{resolve('/coworkers')}#coworker-{p.id}" data-testid="profile-manage"
         >{m.coworkers_manage_link()}</a
       >
     </p>

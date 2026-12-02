@@ -4,6 +4,8 @@ import type { AssignedTaskView, CoworkerTaskEvent } from '$lib/server/memory/ass
 import { AssignedTaskError } from '$lib/server/memory/assigned-tasks/service'
 import { CoworkerDelegationError, nextDelegationChain } from './delegation'
 import { taskAssignedKey, taskCommentKey } from './triggers'
+import { appDbAsyncLocal, appReservedSqlAsyncLocal } from '$lib/server/db/context'
+import { billingUserAsyncLocal, tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 
 /**
  * Assignments (plan/phase-ai-coworkers.md C6): a task given to an AI co-worker
@@ -49,11 +51,24 @@ export function runningCoworkerTurns(): CoworkerTurnsHandle {
   return handle
 }
 
+/**
+ * Runs `fn` outside any request's DB scope. A work run is often started from a request ("Run
+ * now", a task assigned in the browser) and outlives it: on the request's reserved connection
+ * (and its person's tenant scope) its later queries would wait forever once that request ended,
+ * e.g. the kernel's agent.replied event after the model answered, so the run never finished.
+ */
+export function outsideRequestDb<T>(fn: () => T): T {
+  return appDbAsyncLocal.exit(() =>
+    appReservedSqlAsyncLocal.exit(() => tenantUserAsyncLocal.exit(() => billingUserAsyncLocal.exit(fn))),
+  )
+}
+
 /** Starts a queued work run in this process's turns; the turn runs in the background, a failure is logged loud. */
 export function startCoworkerWork(runId: string): void {
-  runningCoworkerTurns()
-    .turns.work(runId)
-    .catch((err: unknown) => console.error('[coworkers] a co-worker work run failed', { runId, err }))
+  const turns = runningCoworkerTurns().turns
+  outsideRequestDb(() => turns.work(runId)).catch((err: unknown) =>
+    console.error('[coworkers] a co-worker work run failed', { runId, err }),
+  )
 }
 
 /** Live AssignedTaskDeps.coworkerWork: the database queue and this process's turns. */

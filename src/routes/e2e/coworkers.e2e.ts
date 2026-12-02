@@ -230,9 +230,11 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await expect(page.getByTestId('pickup-notice')).not.toBeChecked()
     await shot(page, '05-profile')
 
-    // Edit: its daily cap, from the manage link (Settings → Co-workers).
+    // Edit: its daily cap, from the manage link: the main menu’s AI Co-workers page opens on
+    // the co-workers list at its card (Settings → Co-workers is gone).
     await page.getByTestId('profile-manage').click()
-    await expect(page).toHaveURL(/\/settings\/coworkers$/)
+    await expect(page).toHaveURL(new RegExp(`/coworkers#coworker-${cwId}$`))
+    await expect(page.getByTestId('coworkers-tab-manage')).toHaveAttribute('aria-selected', 'true')
     const card = page.locator(`[data-testid="coworker-card"][data-id="${cwId}"]`)
     await card.getByTestId('coworker-edit').click()
     const edit = card.getByTestId('coworker-edit-form')
