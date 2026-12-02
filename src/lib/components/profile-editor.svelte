@@ -10,17 +10,17 @@
 </script>
 
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import Aperture from '@lucide/svelte/icons/aperture'
   import Camera from '@lucide/svelte/icons/camera'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
-  import Aperture from '@lucide/svelte/icons/aperture'
   import { tick } from 'svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { initialCrop, MAX_ZOOM, panBy, sourceRect, zoomTo, type Crop } from '$lib/profile/crop'
   import { AVATAR_SIZE, MAX_NAME_LENGTH } from '$lib/profile/profile'
 
@@ -116,9 +116,17 @@
       return
     }
     try {
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false,
+      })
     } catch (err) {
-      error = { error: m.profile_camera_refused({ reason: err instanceof Error ? err.message : String(err) }), agent: null }
+      error = {
+        error: m.profile_camera_refused({
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+        agent: null,
+      }
       return
     }
     await tick()
@@ -324,7 +332,6 @@
   <div class="flex items-center gap-4">
     {#if cameraStream}
       <div class="flex flex-col items-start gap-2">
-        <!-- svelte-ignore a11y_media_has_caption -->
         <video
           bind:this={videoEl}
           class="rounded-xl border border-border bg-foreground/[0.04] object-cover"
@@ -395,11 +402,18 @@
       />
       <div class="flex flex-wrap gap-2">
         {#if cameraStream}
-          <Button type="button" size="sm" onclick={capturePhoto} data-testid="profile-camera-capture">
+          <Button
+            type="button"
+            size="sm"
+            onclick={capturePhoto}
+            data-testid="profile-camera-capture"
+          >
             <Aperture class="size-4" />
             {m.profile_camera_capture()}
           </Button>
-          <Button type="button" size="sm" variant="outline" onclick={closeCamera}>{m.profile_camera_cancel()}</Button>
+          <Button type="button" size="sm" variant="outline" onclick={closeCamera}
+            >{m.profile_camera_cancel()}</Button
+          >
         {:else if source}
           <Button
             type="button"

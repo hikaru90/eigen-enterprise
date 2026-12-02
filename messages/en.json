@@ -1470,5 +1470,11 @@
   "profile_camera_capture": "Capture",
   "profile_camera_cancel": "Cancel",
   "profile_camera_preview_label": "Camera preview",
-  "profile_camera_refused": "The camera couldn’t be opened ({reason}). Allow camera access for this site, or choose a picture instead."
+  "profile_camera_refused": "The camera couldn’t be opened ({reason}). Allow camera access for this site, or choose a picture instead.",
+  "company_language_title": "Company language",
+  "company_language_help": "The language everyone sees unless they chose their own in Settings → Account.",
+  "company_language_save": "Save",
+  "my_language_title": "Language",
+  "my_language_company": "Company language ({language})",
+  "my_language_help": "Your choice wins over the company language."
 }

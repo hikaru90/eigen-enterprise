@@ -1,7 +1,6 @@
 import { desc, eq, or } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { user } from '$lib/server/db/auth.schema'
-import { userPreference } from '$lib/server/db/brain.schema'
 import { contacts } from '$lib/server/db/contacts.schema'
 import { foundingCompanyName } from '$lib/server/overview/sources'
 
@@ -50,7 +49,8 @@ export function buildTranscriptionPrompt(vocabulary: SttVocabulary): string | nu
   const company = vocabulary.companyName?.trim()
   if (company) lines.push(`Dictation in the workspace of ${company}.`)
   const language = vocabulary.uiLanguage ? languageName(vocabulary.uiLanguage) : null
-  if (language) lines.push(`The speaker usually works in ${language}, and may also speak other languages.`)
+  if (language)
+    lines.push(`The speaker usually works in ${language}, and may also speak other languages.`)
 
   const head = lines.join(' ')
   const seen = new Set<string>()
@@ -65,7 +65,8 @@ export function buildTranscriptionPrompt(vocabulary: SttVocabulary): string | nu
     names.push(name)
     length += added
   }
-  const text = names.length > 0 ? `${head} Names that may come up: ${names.join(', ')}.`.trim() : head
+  const text =
+    names.length > 0 ? `${head} Names that may come up: ${names.join(', ')}.`.trim() : head
   return text === '' ? null : text
 }
 
@@ -74,11 +75,8 @@ export async function loadSttVocabulary(userId: string): Promise<SttVocabulary> 
   const db = getDb()
   const [companyName, preference, members, contactRows] = await Promise.all([
     foundingCompanyName(),
-    db
-      .select({ uiLocale: userPreference.preferredUiLocale })
-      .from(userPreference)
-      .where(eq(userPreference.userId, userId))
-      .limit(1),
+    // Wish 1fa4af6f: the member's own language, else the company's default.
+    import('$lib/server/members/language-db').then((l) => l.memberUiLocale(userId)),
     db
       .select({ name: user.name })
       .from(user)
@@ -93,10 +91,9 @@ export async function loadSttVocabulary(userId: string): Promise<SttVocabulary> 
       .orderBy(desc(contacts.updatedAt))
       .limit(STT_CONTACT_NAME_LIMIT),
   ])
-  const uiLocale = preference[0]?.uiLocale?.trim().toLowerCase().split(/[-_]/)[0] ?? ''
   return {
     companyName,
-    uiLanguage: /^[a-z]{2}$/.test(uiLocale) ? uiLocale : null,
+    uiLanguage: preference,
     names: [
       ...members.map((m) => m.name),
       ...contactRows.flatMap((c) => (c.organisation ? [c.name, c.organisation] : [c.name])),

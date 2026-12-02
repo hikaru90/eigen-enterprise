@@ -1,12 +1,12 @@
 import { and, eq, inArray, or } from 'drizzle-orm'
+import { formerMemberLabel } from '$lib/members/former-member'
+import { withDbUser } from '$lib/server/db'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
 import { canonicalEntity, entityAlias } from '$lib/server/db/brain.schema'
 import { calendarAttendees } from '$lib/server/db/calendar.schema'
 import { callChatMessages, callTranscriptSegments } from '$lib/server/db/calls.schema'
-import { withDbUser } from '$lib/server/db'
 import { upsertEntityNode } from '$lib/server/graph/age'
-import { formerMemberLabel } from '$lib/members/former-member'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { avatarBlobs } from '$lib/server/profile/avatar'
 
@@ -26,15 +26,29 @@ export type RemovedPerson = { id: string; name: string; email: string; avatarSha
  */
 export async function scrubRemovedMember(p: RemovedPerson): Promise<void> {
   const label = formerMemberLabel()
-  await authDb.update(callChatMessages).set({ authorName: label }).where(eq(callChatMessages.authorId, p.id))
-  await authDb.update(callTranscriptSegments).set({ speakerName: label }).where(eq(callTranscriptSegments.speakerId, p.id))
-  await authDb.update(calendarAttendees).set({ name: label, email: null }).where(eq(calendarAttendees.memberId, p.id))
+  await authDb
+    .update(callChatMessages)
+    .set({ authorName: label })
+    .where(eq(callChatMessages.authorId, p.id))
+  await authDb
+    .update(callTranscriptSegments)
+    .set({ speakerName: label })
+    .where(eq(callTranscriptSegments.speakerId, p.id))
+  await authDb
+    .update(calendarAttendees)
+    .set({ name: label, email: null })
+    .where(eq(calendarAttendees.memberId, p.id))
 
   const surfaces = [p.name.trim(), p.email.trim()].filter((s) => s.length > 0)
-  if (surfaces.length > 0) await anonymizePersonEntities(p.id, label, surfaces, surfaces.map(computeLexicalText))
+  if (surfaces.length > 0)
+    await anonymizePersonEntities(p.id, label, surfaces, surfaces.map(computeLexicalText))
 
   if (p.avatarSha256) {
-    const [stillUsed] = await authDb.select({ id: user.id }).from(user).where(eq(user.avatarSha256, p.avatarSha256)).limit(1)
+    const [stillUsed] = await authDb
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.avatarSha256, p.avatarSha256))
+      .limit(1)
     const blobs = avatarBlobs()
     if (!stillUsed && (await blobs.has(p.avatarSha256))) await blobs.remove(p.avatarSha256)
   }
@@ -44,9 +58,17 @@ export async function scrubRemovedMember(p: RemovedPerson): Promise<void> {
  * Across every member's memory in one pass: authDb connects as the session
  * role, which is not switched to the RLS app role (Better Auth's own pool).
  */
-async function anonymizePersonEntities(removedId: string, label: string, surfaces: string[], keys: string[]): Promise<void> {
+async function anonymizePersonEntities(
+  removedId: string,
+  label: string,
+  surfaces: string[],
+  keys: string[],
+): Promise<void> {
   const touched = await authDb.transaction(async (tx) => {
-    const aliased = tx.select({ id: entityAlias.canonicalEntityId }).from(entityAlias).where(inArray(entityAlias.aliasText, surfaces))
+    const aliased = tx
+      .select({ id: entityAlias.canonicalEntityId })
+      .from(entityAlias)
+      .where(inArray(entityAlias.aliasText, surfaces))
     const rows = await tx
       .select({ id: canonicalEntity.id, userId: canonicalEntity.userId })
       .from(canonicalEntity)
@@ -62,7 +84,10 @@ async function anonymizePersonEntities(removedId: string, label: string, surface
       const n = (perOwner.get(row.userId) ?? 0) + 1
       perOwner.set(row.userId, n)
       const canonicalKey = `former-member:${removedId}${n === 1 ? '' : `:${n}`}`
-      await tx.update(canonicalEntity).set({ label, canonicalKey }).where(eq(canonicalEntity.id, row.id))
+      await tx
+        .update(canonicalEntity)
+        .set({ label, canonicalKey })
+        .where(eq(canonicalEntity.id, row.id))
       await tx.delete(entityAlias).where(eq(entityAlias.canonicalEntityId, row.id))
       out.push({ ...row, canonicalKey })
     }
@@ -70,7 +95,13 @@ async function anonymizePersonEntities(removedId: string, label: string, surface
   })
   for (const e of touched) {
     await withDbUser(e.userId, () =>
-      upsertEntityNode({ id: e.id, userId: e.userId, canonicalKey: e.canonicalKey, label, entityType: 'person' }),
+      upsertEntityNode({
+        id: e.id,
+        userId: e.userId,
+        canonicalKey: e.canonicalKey,
+        label,
+        entityType: 'person',
+      }),
     )
   }
 }

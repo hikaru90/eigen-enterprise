@@ -39,14 +39,26 @@ export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }
-  const [p, pushDevices, backup] = await Promise.all([
+  const { humanActor } = await import('$lib/server/members')
+  const { readMyLanguage } = await import('$lib/server/members/language')
+  const { dbLanguageStore } = await import('$lib/server/members/language-db')
+  const [p, pushDevices, backup, language] = await Promise.all([
     getProfile(event.locals.user.id),
     listPushDevicesForUser(event.locals.user.id),
     backupEmailDeps().then((d) => getBackupEmail(d, event.locals.user!.id)),
+    humanActor(event.locals.user.id).then((a) => readMyLanguage(a, { store: dbLanguageStore })),
   ])
   return {
+    language,
     user: event.locals.user,
-    profile: { firstName: p.firstName, lastName: p.lastName, name: p.name, email: p.email, image: p.image, complete: p.complete },
+    profile: {
+      firstName: p.firstName,
+      lastName: p.lastName,
+      name: p.name,
+      email: p.email,
+      image: p.image,
+      complete: p.complete,
+    },
     pushDevices,
     backup,
   }
@@ -64,17 +76,38 @@ async function backupStep(
   action: BackupAction,
   run: (d: BackupEmailDeps, userId: string, form: FormData) => Promise<BackupEmailView | null>,
 ) {
-  if (!event.locals.user) return fail(401, { backupAction: action, backupError: 'You must be signed in.' })
+  if (!event.locals.user)
+    return fail(401, { backupAction: action, backupError: 'You must be signed in.' })
   const form = await event.request.formData()
   try {
-    return { backupAction: action, backup: await run(await backupEmailDeps(), event.locals.user.id, form) }
+    return {
+      backupAction: action,
+      backup: await run(await backupEmailDeps(), event.locals.user.id, form),
+    }
   } catch (err) {
-    if (err instanceof BackupEmailError) return fail(400, { backupAction: action, backupError: err.message })
+    if (err instanceof BackupEmailError)
+      return fail(400, { backupAction: action, backupError: err.message })
     throw err
   }
 }
 
 export const actions: Actions = {
+  /** Wish 1fa4af6f: the person's own language (null = follow the company's) — the same service as members.set_my_language. */
+  setLanguage: async (event) => {
+    if (!event.locals.user) return fail(401, { languageError: 'You must be signed in.' })
+    const raw = (await event.request.formData()).get('locale')?.toString()
+    if (raw !== 'en' && raw !== 'de' && raw !== 'company')
+      return fail(400, { languageError: 'Pick a language.' })
+    const { humanActor } = await import('$lib/server/members')
+    const { setMyLanguage } = await import('$lib/server/members/language')
+    const { dbLanguageStore } = await import('$lib/server/members/language-db')
+    const language = await setMyLanguage(
+      await humanActor(event.locals.user.id),
+      { locale: raw === 'company' ? null : raw },
+      { store: dbLanguageStore },
+    )
+    return { language }
+  },
   changeEmail: async (event) => {
     if (!event.locals.user) {
       return fail(401, { emailMessage: 'You must be signed in.' })
@@ -102,9 +135,13 @@ export const actions: Actions = {
     }
   },
   backupSet: (event) =>
-    backupStep(event, 'set', (d, userId, form) => setBackupEmail(d, userId, form.get('email')?.toString() ?? '')),
+    backupStep(event, 'set', (d, userId, form) =>
+      setBackupEmail(d, userId, form.get('email')?.toString() ?? ''),
+    ),
   backupVerify: (event) =>
-    backupStep(event, 'verify', (d, userId, form) => verifyBackupEmail(d, userId, form.get('code')?.toString() ?? '')),
+    backupStep(event, 'verify', (d, userId, form) =>
+      verifyBackupEmail(d, userId, form.get('code')?.toString() ?? ''),
+    ),
   backupRemove: (event) =>
     backupStep(event, 'remove', async (d, userId) => {
       await removeBackupEmail(d, userId)

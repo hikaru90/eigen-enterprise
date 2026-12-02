@@ -63,16 +63,19 @@ const noEffect = (reason: string): UiParity => ({ noEffect: reason })
 
 // ─── humanOnly: the short list, each with its reason ────────────────────────
 const SIGN_IN = 'Sign-in, sign-up and account identity: a person proves who they are.'
-const PROVIDER_SECRET = 'Provider credentials or OAuth: a person types, pastes or exchanges a secret.'
+const PROVIDER_SECRET =
+  'Provider credentials or OAuth: a person types, pastes or exchanges a secret.'
 const API_KEYS = 'API keys: credentials are minted and revoked by a person, never by the agent.'
 const GITHUB_TOKEN = 'A GitHub token: a credential a person pastes.'
 const INTEGRATION =
   'An external integration (webhook endpoint or connected agent) with its own signing secret or callback token.'
 const BACKUP_STORAGE = 'Backup storage credentials (S3 bucket keys), typed and tested by the owner.'
 const RESTORE = 'Replaces the whole company’s data (the running app included) with a snapshot.'
-const WIPE = 'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
+const WIPE =
+  'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
 const MONEY = 'Spends money: buys a domain at a price the owner accepted, with registrant data.'
-const CONSENT_HUB = 'Consent to send company data outside the company (the central Contribute board).'
+const CONSENT_HUB =
+  'Consent to send company data outside the company (the central Contribute board).'
 const APPROVAL_MODE = 'The approval mode is the agent’s own leash: the agent must never loosen it.'
 const CALL_PRESENCE = 'A person’s own presence in a live call: their device’s media session.'
 const CALL_CONSENT = 'Consent to transcribe one’s own voice in a call.'
@@ -89,7 +92,8 @@ const E2E = 'Dev/e2e harness only (refused outside the harness).'
 const PUBLIC = 'A public visitor or mail recipient (no account): a link or form outside the app.'
 const API_KEY_ENDPOINT = 'An API-key endpoint for deployed apps and external callers (no session).'
 const AGENT_CALLBACK = 'A connected external agent reporting back with its callback token.'
-const SPEECH = 'Speech plumbing: audio to text or text to audio; it returns media and changes nothing.'
+const SPEECH =
+  'Speech plumbing: audio to text or text to audio; it returns media and changes nothing.'
 const PUSH = 'Push-notification plumbing for this device.'
 const HEARTBEAT = 'A realtime heartbeat from an open tab (presence, what is on screen).'
 const EDIT_LOCK = 'The browser editor’s session lock (acquire, heartbeat, release), not an action.'
@@ -102,7 +106,8 @@ const VIEW_STATE = 'The person’s own view state (what their screen shows); no 
 const MEMBER_FIRST_RUN =
   'The person’s own first run: their welcome stamp, and the brain’s fixed greeting as the first turn of their own chat; no company effect.'
 const PREVIEW = 'A preview: renders or checks a draft; nothing is saved or sent.'
-const AI_DRAFT = 'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
+const AI_DRAFT =
+  'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
 
 export const UI_PARITY: Record<string, UiParity> = {
   // ─── Calendar's proposal card on a mail in Email › Inbox (the calendar.mail-proposal embed) ───
@@ -265,7 +270,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/thoughts/[thoughtId] PATCH': tool('memory.set_thought_status'),
   '/api/thoughts/[thoughtId]/text-files POST': tool('memory.link_text_file'),
   '/api/thoughts/[thoughtId]/text-files/[fileId] DELETE': tool('memory.unlink_text_file'),
-  '/api/timeline/parse-date-range POST': noEffect('A helper: parses a typed date range for the timeline filter.'),
+  '/api/timeline/parse-date-range POST': noEffect(
+    'A helper: parses a typed date range for the timeline filter.',
+  ),
   '/api/timeline/plan-week POST': noEffect(AI_DRAFT),
   '/api/timeline/projects POST': tool('memory.create_project'),
   '/api/timeline/projects/[entityId]/deadline POST': tool('memory.set_project_deadline'),
@@ -470,6 +477,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),
   '/(nucleus)/settings/members ?/remove': tool('members.remove'),
+  '/(nucleus)/settings/members ?/setCompanyLanguage': tool('members.set_company_language'),
   '/(nucleus)/settings/members ?/setOpenJoin': tool('members.set_open_join'),
   '/(nucleus)/settings/members ?/setRole': tool('members.set_role'),
   '/(nucleus)/settings/members ?/updateGroup': tool('members.group_update'),
@@ -483,7 +491,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings ?/backupSet': tool('members.set_my_backup_email'),
   '/(nucleus)/settings ?/backupVerify': tool('members.verify_my_backup_email'),
   '/(nucleus)/settings ?/changeEmail': human(SIGN_IN),
-  '/(nucleus)/settings/backups ?/check': noEffect('Verifies one backup end to end (download, decrypt, hash); writes nothing.'),
+  '/(nucleus)/settings ?/setLanguage': tool('members.set_my_language'),
+  '/(nucleus)/settings/backups ?/check': noEffect(
+    'Verifies one backup end to end (download, decrypt, hash); writes nothing.',
+  ),
   '/(nucleus)/settings/backups ?/run': tool('kernel.backup_run'),
   '/(nucleus)/settings/export ?/delete': tool('kernel.export_delete'),
   '/(nucleus)/settings/export ?/start': tool('kernel.export_company'),
@@ -598,7 +609,13 @@ export function parityKind(entry: UiParity): ParityKind {
 /** plan/parity-debt.md, generated from the map (the spec keeps the file equal to this). */
 export function debtSummaryMarkdown(map: Record<string, UiParity> = UI_PARITY): string {
   const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b))
-  const counts: Record<ParityKind, number> = { debt: 0, humanOnly: 0, noEffect: 0, tool: 0, transport: 0 }
+  const counts: Record<ParityKind, number> = {
+    debt: 0,
+    humanOnly: 0,
+    noEffect: 0,
+    tool: 0,
+    transport: 0,
+  }
   const byModule = new Map<DebtModule, { key: string; note: string }[]>()
   for (const [key, entry] of entries) {
     counts[parityKind(entry)] += 1
@@ -608,7 +625,9 @@ export function debtSummaryMarkdown(map: Record<string, UiParity> = UI_PARITY): 
       byModule.set(entry.debt, list)
     }
   }
-  const modules = [...byModule.entries()].sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
+  const modules = [...byModule.entries()].sort(
+    ([a, x], [b, y]) => y.length - x.length || a.localeCompare(b),
+  )
   const lines = [
     '# Parity debt: UI-only actions that must become registry actions',
     '',
