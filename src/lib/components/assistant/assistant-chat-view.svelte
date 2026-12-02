@@ -236,7 +236,7 @@
           {/if}
         {:else if entry.role === 'compaction'}
           <div
-            class="flex items-center gap-2 py-2 text-[11px] text-muted-foreground"
+            class="flex items-center gap-2 py-2 text-[13px] text-muted-foreground"
             role="note"
             data-testid="assistant-compaction-marker"
           >
