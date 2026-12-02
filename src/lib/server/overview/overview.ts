@@ -90,13 +90,13 @@ const journeyLabel: Record<JourneyStatus, string> = {
 
 export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>): ResultSource {
   return async ({ registry, ctx }) => {
-    const journey: OverviewResult = {
-      label: 'Website setup (in chat)',
-      detail: journeyLabel[await journeyStatus()],
-      href: null,
-    }
+    const status = await journeyStatus()
+    // cbf80678 (owner 2026-12-03): a setup that never started is not advertised —
+    // the founding journey only shows once the owner asked for it.
+    const journey: OverviewResult[] =
+      status === 'not_started' ? [] : [{ label: 'Website setup (in chat)', detail: journeyLabel[status], href: null }]
     if (!registry.get(APP_LIST_TOOL)) {
-      return { resultsTitle: 'Apps', results: [journey], note: 'Apps not available yet' }
+      return { resultsTitle: 'Apps', results: journey, note: 'Apps not available yet' }
     }
     const list = appListOutput.parse(await registry.execute(APP_LIST_TOOL, {}, ctx))
     const apps = list.services.map((s) => ({
@@ -108,7 +108,7 @@ export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>)
     const healthy = list.services.filter((s) => s.status === 'healthy').length
     return {
       resultsTitle: 'Apps',
-      results: [journey, ...apps],
+      results: [...journey, ...apps],
       counts: [
         { label: 'Apps', value: list.services.length },
         { label: 'Healthy', value: healthy },

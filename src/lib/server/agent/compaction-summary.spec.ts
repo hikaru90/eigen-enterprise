@@ -82,4 +82,19 @@ describe('the chat compaction summary (wish d0a0c775: the person’s language, n
     const decision = await handlers.beforeCompact({ reason: 'threshold', entries: [], messages: MESSAGES, firstKept: 4 }, { conversationId: 7 })
     expect(decision).toEqual({ summary: '## Goal\nDraft the Acme offer.' })
   })
+
+  it('tells the host once a summary was written (the chat marker, wish e4b3ffab) — never on a failed one', async () => {
+    const onSummarized = vi.fn(async () => {})
+    const handlers = compactionExtension(deps({ onSummarized })).hooks![0]!.handlers as {
+      beforeCompact: (c: unknown, api: unknown) => Promise<unknown>
+    }
+    await handlers.beforeCompact({ reason: 'threshold', entries: [], messages: MESSAGES, firstKept: 4 }, { conversationId: 7 })
+    expect(onSummarized).toHaveBeenCalledWith('7')
+
+    const failing = vi.fn(async () => {})
+    const bad = compactionExtension(deps({ onSummarized: failing, complete: vi.fn(async () => answer(' ')) })).hooks![0]!
+      .handlers as { beforeCompact: (c: unknown, api: unknown) => Promise<unknown> }
+    await expect(bad.beforeCompact({ reason: 'threshold', entries: [], messages: MESSAGES, firstKept: 4 }, { conversationId: 7 })).rejects.toThrow()
+    expect(failing).not.toHaveBeenCalled()
+  })
 })

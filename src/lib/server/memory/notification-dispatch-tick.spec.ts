@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { remindersMock, summariesMock, pluginOnMock, alarmsMock } = vi.hoisted(() => ({
+const { remindersMock, summariesMock, pluginOnMock, alarmsMock, followUpsMock } = vi.hoisted(() => ({
   alarmsMock: vi.fn(),
+  followUpsMock: vi.fn(),
   remindersMock: vi.fn(),
   summariesMock: vi.fn(),
   pluginOnMock: vi.fn(),
@@ -22,6 +23,11 @@ vi.mock('$lib/server/memory/reminders/alarm', () => ({
   dispatchReminderAlarms: alarmsMock,
 }))
 
+vi.mock('$lib/server/assistant/follow-ups', () => ({ dispatchDueFollowUps: followUpsMock }))
+vi.mock('$lib/server/assistant/follow-ups-live', () => ({ liveFollowUpDispatchDeps: async () => ({}) }))
+
+const NO_FOLLOW_UPS = { processed: 0, delivered: 0, failed: 0 }
+
 describe('tickNotificationDispatch', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -29,7 +35,27 @@ describe('tickNotificationDispatch', () => {
     remindersMock.mockResolvedValue({ sent: 0, failed: 0 })
     summariesMock.mockResolvedValue({ sent: 0, failed: 0 })
     alarmsMock.mockResolvedValue({ sent: 0, failed: 0 })
+    followUpsMock.mockResolvedValue(NO_FOLLOW_UPS)
     pluginOnMock.mockResolvedValue(true)
+  })
+
+  it('runs the assistant’s due follow-ups (wish 8ec921d9) — also while Memory is switched off', async () => {
+    pluginOnMock.mockImplementation(async (id: string) => id === 'assistant')
+    followUpsMock.mockResolvedValue({ processed: 1, delivered: 1, failed: 0 })
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const { tickNotificationDispatch } = await import('./notification-dispatch-tick')
+    const result = await tickNotificationDispatch()
+    expect(result?.followUps).toEqual({ processed: 1, delivered: 1, failed: 0 })
+    expect(pluginOnMock).toHaveBeenCalledWith('assistant', 'assistant follow-ups')
+    expect(remindersMock).not.toHaveBeenCalled()
+  })
+
+  it('no follow-ups run while the Assistant is switched off', async () => {
+    pluginOnMock.mockImplementation(async (id: string) => id === 'memory')
+    const { tickNotificationDispatch } = await import('./notification-dispatch-tick')
+    const result = await tickNotificationDispatch()
+    expect(followUpsMock).not.toHaveBeenCalled()
+    expect(result?.followUps).toEqual(NO_FOLLOW_UPS)
   })
 
   // Owner, 2026-11-12: a switched-off plugin's background work skips.
@@ -37,7 +63,7 @@ describe('tickNotificationDispatch', () => {
     pluginOnMock.mockResolvedValue(false)
     const { tickNotificationDispatch } = await import('./notification-dispatch-tick')
     const none = { processed: 0, sent: 0, skipped: 0, failed: 0 }
-    await expect(tickNotificationDispatch()).resolves.toEqual({ eventReminders: none, dailySummaries: none, reminderAlarms: none })
+    await expect(tickNotificationDispatch()).resolves.toEqual({ eventReminders: none, dailySummaries: none, reminderAlarms: none, followUps: NO_FOLLOW_UPS })
     expect(remindersMock).not.toHaveBeenCalled()
     expect(alarmsMock).not.toHaveBeenCalled()
     expect(summariesMock).not.toHaveBeenCalled()
@@ -55,6 +81,7 @@ describe('tickNotificationDispatch', () => {
       eventReminders: { sent: 1, failed: 0 },
       dailySummaries: { sent: 0, failed: 1 },
       reminderAlarms: { sent: 2, failed: 0 },
+      followUps: NO_FOLLOW_UPS,
     })
     expect(infoSpy).toHaveBeenCalledWith(
       '[notification-dispatch] tick',

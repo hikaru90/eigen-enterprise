@@ -4,8 +4,9 @@
  * agent-driven, not more scripted UI: every orchestrator turn while assisted
  * onboarding is active carries this context block (prepended to the user input
  * by JourneyAwareAgentRuntime — engine-agnostic
- * see the same thing). The agent opens the website founding journey by
- * emitting an exact protocol marker; the runtime only parses that token.
+ * see the same thing). The agent never pushes the website (cbf80678, owner
+ * 2026-12-03): only when the owner asks for it does it open the founding
+ * journey by emitting an exact protocol marker; the runtime only parses that token.
  */
 
 /** The registry tool that ends the website step (the website module's; called by name, never imported). */
@@ -52,14 +53,12 @@ export function onboardingContextBlock(facts: OnboardingFacts, firstWebsiteQuest
     `- admin account: ${doneOr(facts.adminAccount, 'missing')}`,
     `- company email: ${doneOr(facts.email, 'not set up (offer it later, from settings)')}`,
     `- AI provider: ${doneOr(facts.aiProvider, 'missing')}`,
-    'Next, in order:',
-    '1. The company website (the website founding journey: name, what the company does, tone → pages + brand doc).',
-    '2. Then the other modules, one at a time, offered by you: brand, memory, email, recap.',
     'Protocol:',
-    '- Keep replies short and warm; one question per reply.',
-    `- When the owner agrees to start the website, append exactly ${ONBOARDING_START_WEBSITE_MARKER} as the final line of your reply, and in that same reply do this: ${firstWebsiteQuestion}`,
-    `- When the owner declines the website, or says the company already has one, call ${ONBOARDING_SKIP_WEBSITE_TOOL} (the website step then ends for good), confirm in one short line, and help with what they want instead. Never offer the website again after that.`,
-    '- If the owner wants something else first, help with that; the website offer stays open. Never show or mention markers.',
+    '- Keep replies short and warm; one question per reply. Help with whatever the owner wants.',
+    '- Never suggest, offer or ask about the website (or any setup) on your own. The website founding journey starts only when the owner asks for it.',
+    `- When the owner asks to set up the website, append exactly ${ONBOARDING_START_WEBSITE_MARKER} as the final line of your reply, and in that same reply do this: ${firstWebsiteQuestion}`,
+    `- When the owner says they do not want a website, or the company already has one, call ${ONBOARDING_SKIP_WEBSITE_TOOL} (the website step then ends for good) and confirm in one short line.`,
+    '- Never show or mention markers.',
     '[/company onboarding context]',
   ].join('\n')
 }
@@ -71,8 +70,8 @@ export function onboardingContextBlock(facts: OnboardingFacts, firstWebsiteQuest
 export const ONBOARDING_HANDOFF_INSTRUCTION = [
   '(The owner just finished the scripted setup and is now looking at the chat. This is not their message — open the conversation.)',
   'Open with ONE short, warm message ending in one question, in this spirit:',
-  '"You did it — your company is set up and you’re its admin. What should we build first? I’d suggest your website, and we take it from there."',
-  'Do not start the website yet: wait for the owner’s answer.',
+  '"You did it — your company is set up and you’re its admin. What would you like to do first?"',
+  'Do not suggest the website or any other setup: wait for what the owner wants.',
 ].join('\n')
 
 export function replyStartsWebsite(reply: string): boolean {

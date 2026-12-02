@@ -1496,5 +1496,6 @@
   "company_language_save": "Speichern",
   "my_language_title": "Sprache",
   "my_language_company": "Sprache des Unternehmens ({language})",
-  "my_language_help": "Deine Wahl gilt vor der Sprache des Unternehmens."
+  "my_language_help": "Deine Wahl gilt vor der Sprache des Unternehmens.",
+  "chat_earlier_messages_summarized": "Frühere Nachrichten zusammengefasst"
 }

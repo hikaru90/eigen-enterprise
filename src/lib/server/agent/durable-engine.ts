@@ -12,6 +12,7 @@ import {
 import {
   getDurableHarness,
   type DurableHarnessDeps,
+  type CompactedConversation,
   type ResumedChatTurn,
 } from './durable-harness'
 
@@ -47,6 +48,13 @@ async function defaultChatMirror(turn: ResumedChatTurn): Promise<void> {
   console.info(`[durable] resumed turn of ${turn.conversationKey} → chat mirror: ${outcome}`)
 }
 
+/** Wish e4b3ffab default: the "Earlier messages summarized" marker in the chat (lazy DB import). */
+async function defaultCompactionMarker(conversation: CompactedConversation): Promise<void> {
+  const { writeCompactionMarker } = await import('$lib/server/chat/compaction-marker')
+  const outcome = await writeCompactionMarker(conversation)
+  console.info(`[durable] compaction of ${conversation.conversationKey} → chat marker: ${outcome}`)
+}
+
 /** The lazy pooled DB handle the kernel stores use (request-scoped in ALS). */
 function defaultConversationIndex(): DurableConversationIndex {
   return new DbDurableConversationIndex(async () => {
@@ -71,6 +79,7 @@ export function createDurableEngine(options: DurableEngineFactoryOptions): {
     ...(options.complete === undefined ? {} : { complete: options.complete }),
     runAsPrincipal: options.runAsPrincipal,
     mirrorResumedChatTurn: options.mirrorResumedChatTurn ?? defaultChatMirror,
+    markCompacted: defaultCompactionMarker,
   }
   const startBackgroundRun = async (input: BackgroundRunInput) => {
     const box = await getDurableHarness(deps)

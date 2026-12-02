@@ -18,6 +18,7 @@ import { DurableRunError } from '$lib/kernel/engines/durable'
 import { KernelError } from '$lib/kernel/errors'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
 import { assertPoolModel } from '$lib/server/llm/model-pool'
+import { chatCompactionPolicy } from './compaction-policy'
 import { compactionExtension } from './compaction-summary'
 import { dbScopedGatewayComplete } from './db-scoped-complete'
 import {
@@ -31,6 +32,7 @@ import {
 import {
   createGatewayModelCatalog,
   GATEWAY_MODEL_ID,
+  gatewayModelDescriptor,
   GATEWAY_PROVIDER_ID,
   type GatewayCompleteFn,
 } from './gateway-model'
@@ -201,7 +203,16 @@ export type DurableHarnessDeps = {
    * idempotent on `answerKey`.
    */
   mirrorResumedChatTurn: (turn: ResumedChatTurn) => Promise<void>
+  /**
+   * Wish e4b3ffab: a conversation's older turns were summarized for the model; the host
+   * writes the quiet "Earlier messages summarized" marker into that chat. A failed write
+   * is reported (onReport), never fails the compaction itself.
+   */
+  markCompacted?: (conversation: CompactedConversation) => Promise<void>
 }
+
+/** The conversation a compaction summary was written for (wish e4b3ffab). */
+export type CompactedConversation = { conversationKey: string; agentId: string; llmUserId: string }
 
 /** A chat turn that settled after a restart, with nobody waiting for it (D9). */
 export type ResumedChatTurn = {
@@ -281,6 +292,17 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       complete,
       conversation: (piConversationId) => index.resolveByPiConversationId(piConversationId),
       language: deps.outputLanguage ?? defaultOutputLanguage,
+      onSummarized: async (piConversationId) => {
+        const mark = deps.markCompacted
+        if (!mark) return
+        try {
+          const row = await index.resolveByPiConversationId(piConversationId)
+          if (!row) throw new Error(`compacted durable conversation ${piConversationId} is not indexed — no chat to mark`)
+          await mark({ conversationKey: row.conversationKey, agentId: row.agentId, llmUserId: row.llmUserId })
+        } catch (error) {
+          report(error)
+        }
+      },
     }),
   )
   const harness = await Harness.open(
@@ -288,11 +310,9 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     {
       models,
       registry,
-      onReport:
-        deps.onReport ??
-        ((error: unknown) => {
-          console.error('[durable] report:', error)
-        }),
+      // Wish e4b3ffab: the compaction thresholds, named (compaction-policy.ts).
+      settings: { compaction: chatCompactionPolicy(gatewayModelDescriptor()) },
+      onReport: report,
     },
     BACKGROUND_CONTEXT,
   )

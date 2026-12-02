@@ -239,6 +239,10 @@
               {/if}
             </div>
           {/if}
+        {:else if entry.role === 'notice'}
+          <p class="py-1 text-center text-xs text-muted-foreground" data-testid="chat-compacted-marker">
+            {m.chat_earlier_messages_summarized()}
+          </p>
         {:else if entry.role === 'reasoning'}
           <ChatReasoningStep content={entry.content} />
         {:else if entry.role === 'approval'}

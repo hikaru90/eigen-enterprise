@@ -160,9 +160,8 @@ describe('buildOverview', () => {
       }),
     )
     expect(out.modules[0].note).toBe('Apps not available yet')
-    expect(out.modules[0].results).toEqual([
-      { label: 'Website setup (in chat)', detail: 'Not started', href: null },
-    ])
+    // cbf80678: a website setup that never started is not advertised.
+    expect(out.modules[0].results).toEqual([])
   })
 
   it('shows email sender and setup state, never secrets', async () => {

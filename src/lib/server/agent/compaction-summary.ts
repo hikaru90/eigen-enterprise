@@ -1,8 +1,8 @@
+import type { GatewayCompleteFn } from './gateway-model'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { assertOutputScript, outputLanguageInstruction } from '$lib/server/llm/output-language'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import type { GatewayCompleteFn } from './gateway-model'
 import { CompactionTask, defineExtension, hook, type Extension, type PiMessage } from './pi-durable'
 
 /**
@@ -65,6 +65,11 @@ export type CompactionSummaryDeps = {
   conversation: (piConversationId: string) => Promise<{ llmUserId: string; task: AiTaskId | null } | undefined>
   /** The language that person reads in. */
   language: (userId: string) => Promise<string>
+  /**
+   * A summary was written for this conversation (wish e4b3ffab): the host shows the person a
+   * quiet "Earlier messages summarized" marker in that chat. Optional — not every host has a chat.
+   */
+  onSummarized?: (piConversationId: string) => Promise<void>
 }
 
 function textOf(content: unknown): string {
@@ -127,13 +132,16 @@ export function compactionExtension(deps: CompactionSummaryDeps): Extension {
     name: COMPACTION_EXTENSION,
     hooks: [
       hook(CompactionTask, {
-        beforeCompact: async (compaction, api) => ({
-          summary: await writeCompactionSummary(deps, {
-            conversationId: String(api.conversationId),
+        beforeCompact: async (compaction, api) => {
+          const conversationId = String(api.conversationId)
+          const summary = await writeCompactionSummary(deps, {
+            conversationId,
             messages: compaction.messages,
             ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
-          }),
-        }),
+          })
+          await deps.onSummarized?.(conversationId)
+          return { summary }
+        },
       }),
     ],
   })

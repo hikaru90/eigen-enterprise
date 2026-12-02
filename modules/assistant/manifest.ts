@@ -6,6 +6,10 @@ export const ASSISTANT_TOOL_NAMES = [
   'assistant.conversation_list',
   'assistant.conversation_get',
   'assistant.conversation_rename',
+  // Wish 8ec921d9: the brain keeps "I'll tell you when …" (follow-up-tools.ts).
+  'assistant.follow_up_schedule',
+  'assistant.follow_up_list',
+  'assistant.follow_up_cancel',
 ] as const
 
 /**

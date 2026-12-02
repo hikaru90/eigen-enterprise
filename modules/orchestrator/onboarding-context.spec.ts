@@ -49,12 +49,12 @@ describe('onboarding context block', () => {
     expect(block).toMatch(/AI provider: done/)
   })
 
-  it('names what is next: the website first, then the other modules', () => {
+  it('never pushes the website: no agenda, the website only when the owner asks (cbf80678)', () => {
     const block = onboardingContextBlock(facts(), 'Ask for the company name (one short answer).')
-    const websiteAt = block.indexOf('website')
-    const modulesAt = block.indexOf('other modules')
-    expect(websiteAt).toBeGreaterThan(-1)
-    expect(modulesAt).toBeGreaterThan(websiteAt)
+    expect(block).not.toMatch(/Next, in order/)
+    expect(block).not.toMatch(/offer stays open/)
+    expect(block).toMatch(/Never suggest, offer or ask about the website/)
+    expect(block).toMatch(/only when the owner asks for it/)
   })
 
   it('reports email honestly when it was skipped', () => {
@@ -74,10 +74,11 @@ describe('onboarding context block', () => {
 })
 
 describe('handoff opening turn', () => {
-  it('asks the agent for ONE short, warm question proposing the website — in the owner’s spirit', () => {
+  it('asks the agent for ONE short, warm open question — without proposing the website (cbf80678)', () => {
     expect(ONBOARDING_HANDOFF_INSTRUCTION).toMatch(/one question/i)
     expect(ONBOARDING_HANDOFF_INSTRUCTION).toContain('You did it')
-    expect(ONBOARDING_HANDOFF_INSTRUCTION).toMatch(/website/)
+    expect(ONBOARDING_HANDOFF_INSTRUCTION).not.toMatch(/suggest your website/)
+    expect(ONBOARDING_HANDOFF_INSTRUCTION).toMatch(/Do not suggest the website/)
   })
 })
 

@@ -1498,5 +1498,6 @@
   "company_language_save": "Save",
   "my_language_title": "Language",
   "my_language_company": "Company language ({language})",
-  "my_language_help": "Your choice wins over the company language."
+  "my_language_help": "Your choice wins over the company language.",
+  "chat_earlier_messages_summarized": "Earlier messages summarized"
 }
