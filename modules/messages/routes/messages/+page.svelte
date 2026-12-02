@@ -6,6 +6,7 @@
   import Hash from '@lucide/svelte/icons/hash'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Lock from '@lucide/svelte/icons/lock'
+  import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question-mark'
   import Mic from '@lucide/svelte/icons/mic'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -1235,6 +1236,16 @@
           {/if}
         </ul>
       {/if}
+
+      <!-- Questions for colleagues live with Messages now (wish b3333130): the page keeps its address. -->
+      <a
+        href={resolve('/m/memory/questions')}
+        class="mt-4 flex h-8 w-full items-center gap-2 rounded-md px-2 text-[15px] text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground"
+        data-testid="messages-questions-link"
+      >
+        <MessageCircleQuestion class="size-4" aria-hidden="true" />
+        {msg.memory_tab_questions()}
+      </a>
     </div>
 
     {#if myself}
