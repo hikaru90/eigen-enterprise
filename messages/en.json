@@ -1571,5 +1571,21 @@
   "my_work_source_reminder": "Reminder",
   "my_work_unavailable": "{source}: its plugin is off, so nothing from it is listed.",
   "my_work_manage_reminders": "Manage reminders",
-  "my_work_from": "from {from}"
+  "my_work_from": "from {from}",
+  "share_in_chat_title": "Share a Drive file in this chat",
+  "share_in_chat_title_file": "Share “{name}” in a chat",
+  "share_in_chat_description": "Posts a message with a link to the file. Who can open it is up to the Drive.",
+  "share_in_chat_conversation": "Chat",
+  "share_in_chat_conversation_pick": "Pick a channel or direct message",
+  "share_in_chat_file_search": "Search Drive files",
+  "share_in_chat_files": "Drive files",
+  "share_in_chat_no_files": "No Drive files found.",
+  "share_in_chat_text": "Message (optional)",
+  "share_in_chat_missing": "{names} can’t open “{name}”. Share it with them (they can view it), or post the link without sharing?",
+  "share_in_chat_cancel": "Cancel",
+  "share_in_chat_post": "Post link",
+  "share_in_chat_post_anyway": "Post without sharing",
+  "share_in_chat_share_and_post": "Share and post",
+  "share_in_chat_menu": "Share in chat",
+  "share_in_chat_composer": "Share a Drive file as a link"
 }

@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
+  import FileSymlink from '@lucide/svelte/icons/file-symlink'
   import Folder from '@lucide/svelte/icons/folder'
   import Italic from '@lucide/svelte/icons/italic'
   import Link from '@lucide/svelte/icons/link'
@@ -53,6 +54,7 @@
     driveFolders = false,
     driveFolderTestid = 'composer-drive-folder',
     loadDriveFolders,
+    onsharefile,
     onpaste,
     ondragover,
     ondragleave,
@@ -83,6 +85,8 @@
     driveFolders?: boolean
     driveFolderTestid?: string
     loadDriveFolders?: (query: string, signal?: AbortSignal) => Promise<DriveFolderOption[]>
+    /** Shows "Share a Drive file as a link" (wish 80e2808a); the page opens the share dialog. */
+    onsharefile?: () => void
     onpaste?: (e: ClipboardEvent) => void
     ondragover?: (e: DragEvent) => void
     ondragleave?: (e: DragEvent) => void
@@ -367,6 +371,16 @@
           aria-expanded={folderOpen}
           data-testid={driveFolderTestid}
           onclick={toggleFolder}><Folder class="size-4" /></button
+        >
+      {/if}
+      {#if onsharefile}
+        <button
+          type="button"
+          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          aria-label={m.share_in_chat_composer()}
+          title={m.share_in_chat_composer()}
+          data-testid="composer-share-file"
+          onclick={onsharefile}><FileSymlink class="size-4" /></button
         >
       {/if}
       <button

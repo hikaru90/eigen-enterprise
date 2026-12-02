@@ -81,6 +81,7 @@ export default defineConfig({
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
       'src/lib/office/pdf/pdf-viewer.svelte.spec.ts',
+      'src/lib/components/share-in-chat-dialog.svelte.spec.ts',
       'src/lib/office/pptx/pptx-comments.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
