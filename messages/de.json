@@ -1,7 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "hello_world": "Hallo, {name} aus de!",
-  "former_member_name": "{name} (ehemaliges Mitglied)",
   "former_member_unknown": "Ehemaliges Mitglied",
   "settings_theme_title": "Design",
   "settings_theme_description": "Standard folgt dem Browser- oder Systemdesign.",

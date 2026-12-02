@@ -1464,6 +1464,13 @@
       "when": 1795200000216,
       "tag": "0216_user_backup_email",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1795200000219,
+      "tag": "0219_former_member_gdpr",
+      "breakpoints": true
     }
   ]
 }

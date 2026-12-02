@@ -311,7 +311,7 @@ const canManage = (v: Viewer, row: ContactRow) => v.userId !== null && (v.all ||
 /** What a DTO needs besides the row: names, groups, the viewer's groups and the rows' shares. */
 type DtoContext = {
   names: Map<string, string>
-  /** Removed members' kept names, labelled (Contribute 81f2b4a7): for showing who did what only. */
+  /** Removed members' label (Contribute 81f2b4a7): for showing who did what only. */
   former: ReadonlyMap<string, string>
   groupNames: Map<string, string>
   viewerGroups: Set<string>
@@ -336,9 +336,9 @@ async function dtoContext(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[
   }
 }
 
-/** A member's name, a removed member's as "Ana Silva (former member)" (Contribute 81f2b4a7). */
+/** A member's name, a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54) (Contribute 81f2b4a7). */
 function nameOf(ctx: Pick<DtoContext, 'names' | 'former'>, id: string): string {
-  return ctx.names.get(id) ?? ctx.former.get(id) ?? formerMemberLabel(null)
+  return ctx.names.get(id) ?? ctx.former.get(id) ?? formerMemberLabel()
 }
 
 function sharedWithOf(row: ContactRow, ctx: DtoContext): SharedWith[] {

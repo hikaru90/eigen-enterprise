@@ -67,7 +67,7 @@ export const accessGrant = pgTable(
 
 /**
  * A removed member's name (0216, Contribute 81f2b4a7): the user row is deleted
- * on members.remove (access ends), this keeps "Ana Silva (former member)" on
+ * on members.remove (access ends), this keeps "Former member" (no name kept: GDPR, wish f3bd0f54) on
  * what they did. No foreign key: the user is gone by design.
  */
 export const formerMember = pgTable('former_member', {

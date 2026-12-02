@@ -154,10 +154,10 @@ export async function peopleById(d: MessagesDeps): Promise<People> {
   return Object.assign(new Map(list.map((p) => [p.id, p])), { former })
 }
 
-/** A member's name, or a removed member's as "Ana Silva (former member)". */
+/** A member's name, or a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54). */
 export const displayName = (people: People, id: string): string => {
   const p = people.get(id)
-  return p ? p.name.trim() || p.email : (people.former.get(id) ?? formerMemberLabel(null))
+  return p ? p.name.trim() || p.email : (people.former.get(id) ?? formerMemberLabel())
 }
 
 /** Raster images the browser shows inline (SVG is never inlined: active content). */

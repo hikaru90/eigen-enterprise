@@ -6,6 +6,7 @@
   import { docTitle } from '$lib/shell/title'
   import { shownErrorOf, type AgentReport } from '$lib/errors/agent-report'
   import DictationField from '$lib/voice/dictation-field.svelte'
+  import { formerMemberLabel } from '$lib/members/former-member'
 
   /**
    * Settings → Members: who belongs to the company, their roles (explained in
@@ -16,7 +17,7 @@
 
   const nameOf = (id: string) => {
     const m = data.members.find((x) => x.id === id)
-    return m ? m.name || m.email : 'Former member'
+    return m ? m.name || m.email : formerMemberLabel()
   }
 
   const invited = $derived(

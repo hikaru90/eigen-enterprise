@@ -26,7 +26,7 @@ export function fixture() {
   const former = new Map<string, string>()
   /** A member is removed: no longer in the company, their name kept as a former member. */
   const leave = (userId: string) => {
-    former.set(userId, `${people.get(userId)} (former member)`)
+    former.set(userId, 'Former member')
     people.delete(userId)
     delete roles[userId]
   }

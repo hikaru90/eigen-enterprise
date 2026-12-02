@@ -26,6 +26,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { formerMemberLabel } from '$lib/members/former-member'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
   import { mentionNamesOf } from '$lib/coworkers/handle'
@@ -273,7 +274,7 @@
     const p = peopleById.get(id)
     return {
       id,
-      name: p ? p.name.trim() || p.email : 'Former member',
+      name: p ? p.name.trim() || p.email : formerMemberLabel(),
       image: p?.image ?? null,
       kind: p?.kind ?? 'human',
     }
