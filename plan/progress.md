@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-02 — v0.5.54 released (wishes round 2)
+Owner: "always cut a release after a contribution integration!" — now standing rule: every contribution round ends with a `v*` tag.
+- **`v0.5.54` (`30bf354a`)**, cut from a clean worktree at origin/main (the main checkout still carries the owner's uncommitted env-variable work). Release gate: upgrade rehearsal + 80 e2e green; GitHub release workflow started.
+- **Gate fixes on the way (`88ff424a`):** two e2e specs still asserted pre-round-2 behaviour. `agent-runs-live.e2e.ts` looked for the History row as a `/assistant/<id>` link; my own chats now reopen in the panel (b1790492), so it clicks the row and checks the chat. `calls.e2e.ts` three-person call had the last person hang up; under a88020a2 the call ends for them when the second-to-last leaves, so it now checks the "call ended" screen and closes the tab.
+- **Gate infra:** in a worktree, `docker compose` names the project after the folder and collides with the running `eigen-enterprise-db`; run the gate with `COMPOSE_PROJECT_NAME=eigenenterprise`.
+- **Boards:** the 19 ee-one and 1 os.cerberusblue.com notes from round 2 now say "Released in v0.5.54".
+
 ## 2026-12-01 (late) — Wishes round 2: ee-one + os.cerberusblue.com boards, 10 streams (plan `plan/wishes-2026-12-01-round-2.md`; owner: "integrate the next round of contributions from both mcps … subagents on low. mark them as done when you finish")
 
 - **Read** both boards over MCP: ee-one 18 new, cerberusblue 2 new local (the hub mirrors ee-one; light mode from another install shipped earlier). Both servers run v0.5.53, so last round's in-progress wishes were marked **shipped** (ee-one 24, cerberusblue 7). Still in progress on cerberusblue: c05c3a40 (company plugins) and df14e05a (Google/Outlook calendar sync).
