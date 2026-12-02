@@ -1,6 +1,6 @@
 // Drive as an official module (plan/phase-module-releases.md §10, §11): built by
 // scripts/module-build into modules-dist/drive/<version>/ and loaded by the core's module host.
-// Its pages (/drive/…) and endpoints (/api/drive/…, /api/messages/drive-folders) are routes/; the
+// Its pages (/drive/…) and endpoints (/api/drive/…, /api/messages/drive-folders, /api/messages/drive-files) are routes/; the
 // Drive area's layout stays in the core (src/routes/(nucleus)/drive/+layout.*) so the repos page at
 // /drive/github renders inside it. Its tables stay in the core schema. It gives ports
 // drive.files (Memory's documents, Messages' attachments, the Drive header), drive.source-writer

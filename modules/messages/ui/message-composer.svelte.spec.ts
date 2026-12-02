@@ -64,6 +64,20 @@ describe('message-composer.svelte', () => {
     await expect.element(page.getByTestId('composer')).toHaveValue('halb fertig\nzweite Zeile')
   })
 
+  it('shares a Drive file as a link (80e2808a): the picker hands the file to the page; no button without onfilelink', async () => {
+    const onfilelink = vi.fn()
+    const files = [{ id: 'f1', name: 'Plan.pdf', mime: 'application/pdf', pathLabel: 'My Drive', href: '/drive/file/f1' }]
+    const r = render(MessageComposer, props({ onfilelink, loadDriveFiles: async () => files }))
+    await page.getByRole('button', { name: 'Share a Drive file as a link' }).click()
+    const picker = page.getByRole('dialog', { name: 'Share a Drive file' })
+    await picker.getByRole('option', { name: /Plan\.pdf/ }).click()
+    expect(onfilelink).toHaveBeenCalledWith(files[0])
+    expect(page.getByRole('dialog', { name: 'Share a Drive file' }).elements()).toHaveLength(0)
+    r.unmount()
+    render(MessageComposer, props())
+    expect(page.getByRole('button', { name: 'Share a Drive file as a link' }).elements()).toHaveLength(0)
+  })
+
   it('inserts a Drive folder Markdown link at the caret when driveFolders is enabled, and omits the button otherwise', async () => {
     const ondraft = vi.fn()
     const folders = [

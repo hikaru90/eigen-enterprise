@@ -18,7 +18,7 @@ describe('member-row.svelte', () => {
     render(MemberRow, { member: coworker, meId: 'olga' })
     await expect.element(page.getByTestId('member-row')).toHaveAttribute('data-kind', 'coworker')
     await expect.element(page.getByTestId('ai-mark')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: 'Managed in Co-workers' })).toHaveAttribute('href', '/settings/coworkers')
+    await expect.element(page.getByRole('link', { name: 'Managed in Co-workers' })).toHaveAttribute('href', '/coworkers')
     expect(page.getByTestId('member-role-select').elements()).toHaveLength(0)
     expect(page.getByTestId('member-remove').elements()).toHaveLength(0)
     expect(page.getByText('coworker.invalid').elements()).toHaveLength(0)

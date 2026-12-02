@@ -4481,6 +4481,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "messages.file_access": {
+    input: {
+      "message_id": string
+    }
+    output: unknown
+  }
   "messages.list_channels": {
     input: Record<string, never>
     output: unknown
@@ -4508,6 +4514,7 @@ export type CoreApiTools = {
       "attachment_ids"?: Array<string>
       "body": string
       "conversation_id": string
+      "file_link_id"?: string
       "parent_id"?: string
       "reply_to_id"?: string
       "voice_clips"?: Array<{
@@ -6224,6 +6231,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.create_channel",
   "messages.delete",
   "messages.edit",
+  "messages.file_access",
   "messages.list_channels",
   "messages.mark_read",
   "messages.members",

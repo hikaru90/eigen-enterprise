@@ -617,6 +617,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'messages.create_channel',
   'messages.delete',
   'messages.edit',
+  'messages.file_access',
   'messages.list_channels',
   'messages.mark_read',
   'messages.members',

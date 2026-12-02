@@ -122,14 +122,13 @@ describe('buildShellNav', () => {
     expect(nav.items.find((i) => i.id === 'coworkers')?.match).toBeUndefined()
     const company = nav.items.find((i) => i.id === 'company')
     expect(company?.href).toBe('/settings/company')
-    expect(company?.match).toEqual(['/settings/members', '/settings/org', '/settings/coworkers'])
+    expect(company?.match).toEqual(['/settings/members', '/settings/org'])
     for (const [path, id] of [
       ['/coworkers', 'coworkers'],
       ['/settings/company', 'company'],
       ['/settings/members', 'company'],
       ['/settings/org', 'company'],
       ['/settings/org/cw1', 'company'],
-      ['/settings/coworkers', 'company'],
       ['/settings', 'settings'],
       ['/settings/extensions', 'settings'],
     ] as const) {

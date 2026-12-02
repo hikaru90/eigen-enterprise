@@ -3,7 +3,6 @@ import { z } from 'zod'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { MESSAGES_MODULE_ID } from './manifest'
-import { MAX_QUERY, searchMessages } from './search'
 import {
   presenceFor,
   setDoNotDisturb,
@@ -13,15 +12,18 @@ import {
   type ShareWherePort,
   type WhereDrivePort,
 } from './presence'
+import { MAX_QUERY, searchMessages } from './search'
 import {
   conversationMembers,
   createChannel,
   deleteMessage,
   editMessage,
+  fileLinkAccess,
   listConversations,
   listMessages,
   listThread,
   markRead,
+  membersWithoutFileAccess,
   MessagesError,
   messagePage,
   openDm,
@@ -105,8 +107,10 @@ const postInput = z
     reply_to_id: uuid.optional(),
     attachment_ids: z.array(z.string()).optional(),
     voice_clips: z.array(z.object({ file_id: z.string(), duration_ms: z.number() }).strict()).optional(),
+    file_link_id: z.string().min(1).optional(),
   })
   .strict()
+const fileAccessInput = messageInput
 const editInput = z.object({ message_id: uuid, body: z.string() }).strict()
 const reactInput = z.object({ message_id: uuid, emoji: z.string().min(1) }).strict()
 const dndInput = z.object({ do_not_disturb: z.boolean() }).strict()
@@ -166,6 +170,7 @@ export const MEMBER_TOOLS = [
   'messages.thread',
   'messages.search',
   'messages.members',
+  'messages.file_access',
   'messages.open_dm',
   'messages.post',
   'messages.react',
@@ -307,6 +312,18 @@ export function createMessagesTools(
       }),
     },
     {
+      name: 'messages.file_access',
+      module: MESSAGES_MODULE_ID,
+      summary:
+        'The Drive files a message shares as links (message_id): whether you may open each (canOpen), and — when you shared it — which members may not (membersWithoutAccess). Nothing changes; sharing stays drive.share_many.',
+      auditClass: 'read',
+      inputSchema: fileAccessInput,
+      permission: PERSON,
+      handler: async (ctx, input) => ({
+        files: await fileLinkAccess(await deps(), memberId(ctx), fileAccessInput.parse(input).message_id),
+      }),
+    },
+    {
       name: 'messages.presence',
       module: MESSAGES_MODULE_ID,
       summary:
@@ -364,7 +381,7 @@ export function createMessagesTools(
     ),
     write(
       'messages.post',
-      'Post a message (Markdown) to a conversation you may write in; parent_id makes it a thread reply, reply_to_id quotes a message. DMs, @mentions and thread participants get a push.',
+      'Post a message (Markdown) to a conversation you may write in; parent_id makes it a thread reply, reply_to_id quotes a message. file_link_id shares any Drive file you may open as a link (a card; nobody gains access): the answer then names members_without_access, the members who cannot open it — share it with them through drive.share_many if they should. DMs, @mentions and thread participants get a push.',
       'Posted a message',
       postInput,
       async (userId, d, i) => {
@@ -373,9 +390,11 @@ export function createMessagesTools(
           replyToId: i.reply_to_id ?? null,
           attachmentIds: i.attachment_ids ?? [],
           voiceClips: (i.voice_clips ?? []).map((v) => ({ fileId: v.file_id, durationMs: v.duration_ms })),
+          fileLinkId: i.file_link_id ?? null,
         })
         push(d, conversation, message)
-        return { message, parent }
+        if (i.file_link_id === undefined) return { message, parent }
+        return { message, parent, members_without_access: await membersWithoutFileAccess(d, conversation, i.file_link_id, userId) }
       },
     ),
     write('messages.edit', 'Edit one of your own messages.', 'Edited a message', editInput, async (userId, d, i) => {

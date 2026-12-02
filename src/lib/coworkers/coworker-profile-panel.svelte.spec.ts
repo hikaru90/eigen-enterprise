@@ -46,7 +46,7 @@ describe('coworker-profile-panel', () => {
     await page.getByRole('button', { name: 'Last 7 days' }).click()
     await expect.element(page.getByTestId('coworker-profile-usage-cost')).toHaveTextContent('$0.10')
     expect(load.mock.calls.map((c) => c[1])).toEqual(['30', '7'])
-    await expect.element(page.getByTestId('coworker-profile-edit')).toHaveAttribute('href', '/settings/coworkers#coworker-cw1')
+    await expect.element(page.getByTestId('coworker-profile-edit')).toHaveAttribute('href', '/coworkers#coworker-cw1')
   })
 
   it('a member reads the profile without usage or the edit path', async () => {

@@ -1472,5 +1472,20 @@
   "assistant_compact_hint": "Summarize older messages for the assistant. You keep seeing every message.",
   "assistant_compaction_marker": "Older messages summarized for the assistant",
   "assistant_compact_nothing": "Nothing to compact yet: the conversation is still short.",
-  "assistant_compact_failed": "Compacting did not work. Please try again."
+  "assistant_compact_failed": "Compacting did not work. Please try again.",
+  "messages_file_link_button": "Share a Drive file as a link",
+  "messages_file_link_picker": "Share a Drive file",
+  "messages_file_link_search": "Search Drive files",
+  "messages_file_link_loading": "Loading files…",
+  "messages_file_link_none": "No Drive files available.",
+  "messages_file_link_no_match": "No Drive files match “{query}”.",
+  "messages_file_link_list": "Drive files",
+  "messages_file_link_pending": "Shared as a link · {where}",
+  "messages_file_link_remove": "Remove {name}",
+  "messages_file_link_kind": "Drive file · Open in Drive",
+  "messages_file_link_cannot_open": "You can’t open this file. Ask {name} to share it with you in the Drive.",
+  "messages_file_link_others_cannot": "{names} can’t open this file.",
+  "messages_file_link_share_them": "Share it with them (can view)",
+  "messages_file_link_sharing": "Sharing…",
+  "messages_file_link_shared": "Shared: everyone here can open it now."
 }

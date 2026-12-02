@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { DriveFileOption } from '../../ui/composer'
   import type { Mentionable } from '../../ui/mention'
   import type { load } from './+page.server'
   import ArrowLeft from '@lucide/svelte/icons/arrow-left'
@@ -53,10 +54,11 @@
   import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
   import ConversationRow from '../../ui/conversation-row.svelte'
   import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
-  import { nearTop } from '../../ui/near-top'
   import { createDrafts } from '../../ui/drafts'
+  import FileKindIcon from '../../ui/file-kind-icon.svelte'
   import MessageComposer from '../../ui/message-composer.svelte'
   import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
+  import { nearTop } from '../../ui/near-top'
   import { clipboardFiles, matchUploadedAttachments } from '../../ui/paste'
   import ReplyQuote from '../../ui/reply-quote.svelte'
   import {
@@ -189,6 +191,9 @@
     previewUrl?: string
   }
   let pendingFiles = $state<PendingFile[]>([])
+  /** A Drive file to share as a link with the next message (Contribute 80e2808a), per composer. */
+  let linkedFile = $state<DriveFileOption | null>(null)
+  let threadLinkedFile = $state<DriveFileOption | null>(null)
   let dragging = $state(false)
   let threadPendingFiles = $state<PendingFile[]>([])
   let threadDragging = $state(false)
@@ -246,7 +251,7 @@
   const canSend = $derived(
     !sending &&
       !uploading &&
-      (draft.trim().length > 0 || readyFiles.length > 0 || readyVoice.length > 0),
+      (draft.trim().length > 0 || readyFiles.length > 0 || readyVoice.length > 0 || linkedFile !== null),
   )
   const threadUploading = $derived(threadPendingFiles.some((f) => f.status === 'uploading'))
   const threadReadyFiles = $derived(
@@ -257,7 +262,7 @@
   const canSendReply = $derived(
     !threadSending &&
       !threadUploading &&
-      (threadDraft.trim().length > 0 || threadReadyFiles.length > 0),
+      (threadDraft.trim().length > 0 || threadReadyFiles.length > 0 || threadLinkedFile !== null),
   )
 
   /** @mention highlighting: people's full and first names, a co-worker's @handle; yours marked as "me". */
@@ -328,8 +333,10 @@
     pickerFor = null
     clearPending(pendingFiles)
     pendingFiles = []
+    linkedFile = null
     clearPending(threadPendingFiles)
     threadPendingFiles = []
+    threadLinkedFile = null
     replyingTo = null
     threadReplyingTo = null
     highlightId = null
@@ -376,8 +383,10 @@
     thread = null
     clearPending(pendingFiles)
     pendingFiles = []
+    linkedFile = null
     clearPending(threadPendingFiles)
     threadPendingFiles = []
+    threadLinkedFile = null
     setUrl(null, null)
     void reportViewing()
   }
@@ -434,6 +443,7 @@
             replyToId: replyingTo?.id ?? null,
             attachmentIds,
             voiceClips,
+            fileLinkId: linkedFile?.id ?? null,
           }),
         },
       )
@@ -449,6 +459,7 @@
         return true
       })
       replyingTo = null
+      linkedFile = null
       now = new Date()
       messages = mergeMessages(messages, [posted])
       await tick()
@@ -601,6 +612,7 @@
     threadReplyingTo = null
     clearPending(threadPendingFiles)
     threadPendingFiles = []
+    threadLinkedFile = null
     pickerFor = null
     try {
       const t = await api<{ parent: MessageView; replies: MessageView[] }>(
@@ -620,6 +632,7 @@
     threadReplyingTo = null
     clearPending(threadPendingFiles)
     threadPendingFiles = []
+    threadLinkedFile = null
     setUrl(selectedId, null)
   }
 
@@ -640,10 +653,12 @@
           parentId,
           replyToId: threadReplyingTo?.id ?? null,
           attachmentIds,
+          fileLinkId: threadLinkedFile?.id ?? null,
         }),
       })
       threadDraft = ''
       threadReplyingTo = null
+      threadLinkedFile = null
       const sentIds = new Set(attachmentIds)
       threadPendingFiles = threadPendingFiles.filter((p) => {
         if (p.file && sentIds.has(p.file.fileId)) {
@@ -1568,6 +1583,7 @@
         }}
         onattach={() => fileInput?.click()}
         driveFolders
+        onfilelink={(f) => (linkedFile = f)}
         onpaste={onPaste}
         ondragover={onDragOver}
         ondragleave={() => (dragging = false)}
@@ -1601,6 +1617,7 @@
             />
           {/if}
           {@render pendingList(pendingFiles, 'log')}
+          {#if linkedFile}{@render linkedChip(linkedFile, () => (linkedFile = null), 'messages-linked-file')}{/if}
         {/snippet}
       </MessageComposer>
     {:else}
@@ -1690,6 +1707,7 @@
         attachTestid="thread-attach"
         driveFolders
         driveFolderTestid="thread-drive-folder"
+        onfilelink={(f) => (threadLinkedFile = f)}
         onpaste={(e) => onPaste(e, 'thread')}
         ondragover={(e) => onDragOver(e, 'thread')}
         ondragleave={() => (threadDragging = false)}
@@ -1704,11 +1722,34 @@
             />
           {/if}
           {@render pendingList(threadPendingFiles, 'thread')}
+          {#if threadLinkedFile}{@render linkedChip(threadLinkedFile, () => (threadLinkedFile = null), 'thread-linked-file')}{/if}
         {/snippet}
       </MessageComposer>
     </aside>
   {/if}
 </div>
+
+{#snippet linkedChip(f: DriveFileOption, onremove: () => void, testid: string)}
+  <div class="px-3 pt-2.5">
+    <span
+      class="inline-flex max-w-72 items-center gap-2 rounded-lg border border-border bg-foreground/[0.03] py-1.5 pr-1 pl-2 text-xs"
+      data-testid={testid}
+      data-file-id={f.id}
+    >
+      <FileKindIcon mime={f.mime} class="size-4 shrink-0 text-primary" />
+      <span class="min-w-0">
+        <span class="block truncate font-medium">{f.name}</span>
+        <span class="block truncate text-muted-foreground">{msg.messages_file_link_pending({ where: f.pathLabel })}</span>
+      </span>
+      <button
+        type="button"
+        class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+        aria-label={msg.messages_file_link_remove({ name: f.name })}
+        onclick={onremove}><X class="size-3.5" /></button
+      >
+    </span>
+  </div>
+{/snippet}
 
 {#snippet pendingList(items: PendingFile[], target: 'log' | 'thread')}
   {#if items.length > 0}

@@ -27,6 +27,7 @@ export const MESSAGES_TOOL_NAMES = [
   'messages.thread',
   'messages.search',
   'messages.members',
+  'messages.file_access',
   'messages.presence',
   ...MESSAGES_WRITE_TOOLS,
 ] as const
