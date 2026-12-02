@@ -414,6 +414,15 @@ CREATE POLICY reminders_isolation ON reminders
   USING (user_id = current_setting('app.current_user_id', true))
   WITH CHECK (user_id = current_setting('app.current_user_id', true));
 
+-- The assistant's scheduled follow-ups (migration 0217, wish 8ec921d9).
+ALTER TABLE assistant_follow_ups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE assistant_follow_ups FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS assistant_follow_ups_isolation ON assistant_follow_ups;
+CREATE POLICY assistant_follow_ups_isolation ON assistant_follow_ups
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
 ALTER TABLE entity_top_thoughts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_top_thoughts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS entity_top_thoughts_isolation ON entity_top_thoughts;

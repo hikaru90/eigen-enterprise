@@ -28,7 +28,12 @@ export function chatCompactionPolicy(model: CompactionModel): CompactionPolicy {
       `a context window of ${model.contextWindow} tokens cannot hold the answer reserve (${reserveTokens}), the background band (${BACKGROUND_TOKENS}) and the verbatim tail (${KEEP_RECENT_TOKENS})`,
     )
   }
-  return { enabled: true, reserveTokens, keepRecentTokens: KEEP_RECENT_TOKENS, backgroundTokens: BACKGROUND_TOKENS }
+  return {
+    enabled: true,
+    reserveTokens,
+    keepRecentTokens: KEEP_RECENT_TOKENS,
+    backgroundTokens: BACKGROUND_TOKENS,
+  }
 }
 
 /** The context sizes (tokens) at which a compaction starts in the background / blocks the next request. */

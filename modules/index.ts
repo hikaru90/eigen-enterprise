@@ -28,6 +28,7 @@ import type { ReposConnectedPort } from '$lib/ports/repos'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { createFollowUpTools } from './assistant/follow-up-tools'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
@@ -350,6 +351,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createInboxTools(),
     ...createMembersTools(),
     ...createAssistantTools(),
+    ...createFollowUpTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.

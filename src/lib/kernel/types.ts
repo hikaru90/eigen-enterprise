@@ -48,6 +48,12 @@ export type ToolPrincipal = {
 export type ToolContext = {
   principal: ToolPrincipal
   requestId: string
+  /**
+   * The conversation a brain turn's tool call runs in (the agent and its chat session).
+   * Set by the agent runtime for dispatched turns; absent for CLI / MCP / UI calls. Tools that
+   * act on "this chat" (assistant.follow_up_schedule, wish 8ec921d9) read it.
+   */
+  conversation?: { agentId: string; sessionId: string }
 }
 
 export type ToolDescriptor = {

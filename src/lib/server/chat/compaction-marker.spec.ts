@@ -17,7 +17,12 @@ describe('the "Earlier messages summarized" chat marker (wish e4b3ffab)', () => 
   it('never reaches the model as a reply', () => {
     const history = buildAgentHistoryFromSessionMessages([
       { id: '1', role: 'user', content: 'hi', metadata: {} },
-      { id: '2', role: 'assistant', content: 'Earlier messages summarized', metadata: { variant: COMPACTION_MARKER_VARIANT } },
+      {
+        id: '2',
+        role: 'assistant',
+        content: 'Earlier messages summarized',
+        metadata: { variant: COMPACTION_MARKER_VARIANT },
+      },
     ] as never)
     expect(history).toEqual([{ role: 'user', content: 'hi' }])
   })

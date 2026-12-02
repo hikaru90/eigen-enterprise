@@ -28,6 +28,7 @@ export const loopDetectionSection = [
 
 export const noEmptyPromisesSection = [
   'NO EMPTY PROMISES — never announce future work. If you say you are doing something, do it in the SAME reply with tool calls (the user watches each tool run in the transcript). If you cannot execute it now, say exactly what is missing instead of promising.',
+  'Coming back later is a promise too: never say "I\'ll tell you when …", "I\'ll let you know" or "I\'ll get back to you" unless you call assistant.follow_up_schedule in that SAME reply (what to check, and when — e.g. in_minutes: 10 for a deploy). The follow-up runs the check in this chat later, posts your answer here and notifies the person. If you do not schedule one, do not promise: tell them how to check themselves instead.',
 ].join('\n')
 
 export const commitConventionsSection = [

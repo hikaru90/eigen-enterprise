@@ -2,7 +2,7 @@ import type { AgentActsAsSelf, AgentConfig, AgentSummary, CoworkerSource, LoopEn
 import type { EngineContext, EngineStreamSinks, EngineToolListing, LoopEngine, RunInstructions } from './engine'
 import type { CoreEventType } from './event-catalog'
 import type { KernelRegistry } from './registry'
-import type { ToolPrincipal } from './types'
+import type { ToolContext, ToolPrincipal } from './types'
 import { randomUUID } from 'node:crypto'
 import { KERNEL_EVENT_SOURCE } from './cloudevents'
 import { KernelError } from './errors'
@@ -304,7 +304,10 @@ export class AgentRuntime {
 
     const identity = this.personIdentity(agent, person)
     const instructions = await this.resolveInstructions(agent, sessionId, input, identity)
-    const ctx = await this.buildContext(agent, identity, instructions, sinks, options)
+    const ctx = await this.buildContext(agent, identity, instructions, sinks, {
+      ...options,
+      conversation: { agentId, sessionId },
+    })
     const reply = await engine.run(sessionId, input, ctx)
 
     await this.emitAgentEvent(person.id, 'agent.replied', {
@@ -368,7 +371,10 @@ export class AgentRuntime {
       ...(options.requestedBy === undefined ? {} : { requestedBy: options.requestedBy }),
     }
     const instructions = await this.resolveInstructions(agent, sessionId, input, identity)
-    const ctx = await this.buildContext(agent, identity, instructions, sinks, options)
+    const ctx = await this.buildContext(agent, identity, instructions, sinks, {
+      ...options,
+      conversation: { agentId, sessionId },
+    })
     const reply = await engine.run(sessionId, input, ctx)
 
     await this.emitAgentEvent(principal.id, 'agent.replied', {
@@ -542,7 +548,7 @@ export class AgentRuntime {
     identity: RunIdentity,
     instructions: RunInstructions,
     sinks?: EngineStreamSinks,
-    options?: { ownerText?: string; turnId?: string },
+    options?: { ownerText?: string; turnId?: string; conversation?: ToolContext['conversation'] },
   ): Promise<EngineContext> {
     // The run's ONLY identity: the person via this agent, or the agent itself.
     const principal = identity.principal
@@ -585,7 +591,11 @@ export class AgentRuntime {
             { tool: name },
           )
         }
-        return this.registry.execute(name, input, { principal, requestId })
+        return this.registry.execute(name, input, {
+          principal,
+          requestId,
+          ...(options?.conversation ? { conversation: options.conversation } : {}),
+        })
       },
       listTools: () => listings,
       emit: async (event) => {

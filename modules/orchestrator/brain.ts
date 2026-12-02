@@ -382,6 +382,8 @@ export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [
   'tasks.list',
   'reminders.create',
   'reminders.list',
+  // Wish 8ec921d9: a promise to come back is a scheduled follow-up, in the same reply.
+  'assistant.follow_up_schedule',
   // Everyday reads.
   'calendar.list',
   'contacts.list',

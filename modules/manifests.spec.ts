@@ -288,9 +288,9 @@ describe('merged module manifests', () => {
     expect(await activations.get('website')).toBe(true)
   })
 
-  it('the Assistant is an official plugin: one tool (renaming your own conversation), switched off by a person it stays off — the agent cannot switch it back on', async () => {
+  it('the Assistant is an official plugin: its conversation and follow-up tools, switched off by a person it stays off — the agent cannot switch it back on', async () => {
     const assistant = moduleManifests.find((m) => m.id === 'assistant')
-    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_rename'] })
+    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_rename', 'assistant.follow_up_schedule', 'assistant.follow_up_list', 'assistant.follow_up_cancel'] })
     expect(assistant?.internal).toBeUndefined()
     const { kernel: k, activations } = kernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')

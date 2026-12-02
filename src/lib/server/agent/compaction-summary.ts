@@ -1,8 +1,8 @@
+import type { GatewayCompleteFn } from './gateway-model'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { assertOutputScript, outputLanguageInstruction } from '$lib/server/llm/output-language'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import type { GatewayCompleteFn } from './gateway-model'
 import { CompactionTask, defineExtension, hook, type Extension, type PiMessage } from './pi-durable'
 
 /**

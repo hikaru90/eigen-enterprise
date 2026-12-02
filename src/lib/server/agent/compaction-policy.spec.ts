@@ -20,10 +20,14 @@ describe('chat compaction policy (wish e4b3ffab)', () => {
 
   it('keeps fewer recent tokens verbatim than the background threshold (a summary always frees room)', () => {
     const policy = chatCompactionPolicy(model)
-    expect(policy.keepRecentTokens).toBeLessThan(compactionThresholds(policy, model.contextWindow).backgroundAt)
+    expect(policy.keepRecentTokens).toBeLessThan(
+      compactionThresholds(policy, model.contextWindow).backgroundAt,
+    )
   })
 
   it('fails loud for a model whose window cannot hold the reserve and the background band', () => {
-    expect(() => chatCompactionPolicy({ contextWindow: 40_000, maxTokens: 8_192 })).toThrow(/context window/)
+    expect(() => chatCompactionPolicy({ contextWindow: 40_000, maxTokens: 8_192 })).toThrow(
+      /context window/,
+    )
   })
 })
