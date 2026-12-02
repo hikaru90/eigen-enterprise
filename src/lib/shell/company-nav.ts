@@ -23,8 +23,8 @@ export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // Who reports to whom, people and AI co-workers (plan/phase-ai-coworkers.md C5) — every member;
   // a seat's profile is below it (/settings/org/[id]).
   { id: 'org', name: 'Org chart', href: '/settings/org' },
-  // AI co-workers: create from a template, model, lens, caps, on/off — owner and admins.
-  { id: 'coworkers', name: 'Co-workers', href: '/settings/coworkers' },
+  // AI co-workers left this area (32b03bf4, 2026-12-03): they have their own main-menu entry
+  // (/coworkers, a superset of /settings/coworkers, which stays reachable by its address).
 ]
 
 export function companySections(capabilities: Capabilities): CompanySection[] {

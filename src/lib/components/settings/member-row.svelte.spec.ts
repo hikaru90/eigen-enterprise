@@ -14,11 +14,11 @@ const person = { id: 'bea', name: 'Bea', email: 'bea@k.test', role: 'member' as 
 const coworker = { id: 'cw1', name: 'Mara', email: 'mara.cw1@coworker.invalid', role: 'member' as const, kind: 'coworker' as const, image: null }
 
 describe('member-row.svelte', () => {
-  it('a co-worker: AI mark, a link to Settings → Co-workers, no role or remove control, no made-up address', async () => {
+  it('a co-worker: AI mark, a link to AI Co-workers (/coworkers), no role or remove control, no made-up address', async () => {
     render(MemberRow, { member: coworker, meId: 'olga' })
     await expect.element(page.getByTestId('member-row')).toHaveAttribute('data-kind', 'coworker')
     await expect.element(page.getByTestId('ai-mark')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: 'Managed in Co-workers' })).toHaveAttribute('href', '/settings/coworkers')
+    await expect.element(page.getByRole('link', { name: 'Managed in Co-workers' })).toHaveAttribute('href', '/coworkers')
     expect(page.getByTestId('member-role-select').elements()).toHaveLength(0)
     expect(page.getByTestId('member-remove').elements()).toHaveLength(0)
     expect(page.getByText('coworker.invalid').elements()).toHaveLength(0)
