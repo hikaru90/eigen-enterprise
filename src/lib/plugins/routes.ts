@@ -191,6 +191,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/profile',
   '/api/push',
   '/api/scheduled-tasks',
+  // Quick search, the ⌘K spotlight's results (search.quick, wish b932e322): part of the shell.
+  '/api/search',
   '/api/session',
   '/api/settings',
   '/api/tts',
