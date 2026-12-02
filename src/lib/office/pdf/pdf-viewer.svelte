@@ -1216,24 +1216,34 @@
     flex-shrink: 0;
     overflow-y: auto;
   }
+  /* The page scroller is pinned to .pdf-main (absolute, inset 0), not a flex child of it:
+     Safari (iOS and macOS) does not treat a stretched flex item's height as definite, so a
+     flex:1 scroller grew to the whole document, never scrolled, and thumbnail jumps (which
+     set scrollTop) did nothing (wishes dd630b61, c55abde6). */
   .pdf-main {
     position: relative;
-    display: flex;
     flex: 1;
-    flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
   .pdf-scroller {
-    position: relative;
-    flex: 1;
-    min-height: 0;
+    position: absolute;
+    inset: 0;
     overflow: auto;
+    -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     touch-action: pan-x pan-y;
     outline: none;
     /* pdf.js sizes the text layer with these. */
     --scale-round-x: 1px;
     --scale-round-y: 1px;
+  }
+  /* Loading, password and error cover the pages (also without Tailwind). */
+  .pdf-main > :global(:not(.pdf-scroller)) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
   }
   .pdf-column {
     position: relative;
