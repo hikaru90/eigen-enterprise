@@ -323,3 +323,32 @@ describe('messages.post discloses who actually wrote it (wish 49a4c24a: "Sent by
     expect(own.message.sentBy).toBeNull()
   })
 })
+
+describe('messages.share_file (wish 80e2808a)', () => {
+  it('shares a Drive file as a link card, first naming who cannot open it', async () => {
+    const f = depthFixture()
+    const pushed: string[] = []
+    const tools = Object.fromEntries(
+      createMessagesTools({ deps: async () => f.deps, push: (_d, _c, m) => pushed.push(m.id) }).map((t) => [t.name, t]),
+    )
+    const folder = await f.drive.createSystemFolder(null, 'Bea')
+    await f.drive.initFolderGrants('bea', folder, [{ subject: { kind: 'user', userId: 'bea' }, level: 'manage' }])
+    const up = await f.drive.upload('bea', folder, { name: 'Plan.pdf', mime: 'application/pdf', bytes: new Uint8Array(3) })
+    if (!up.ok) throw new Error(up.error)
+    const dm = await openDm(f.deps, 'bea', ['carl'])
+    const bea = { principal: { id: 'bea', kind: 'human', roles: ['member'] } } as unknown as ToolContext
+    const ask = await tools['messages.share_file']!.handler(bea, { file_id: up.file.id, conversation_id: dm.id })
+    expect(ask).toMatchObject({ posted: false, missing: [{ id: 'carl' }] })
+    expect(pushed).toEqual([])
+    const out = (await tools['messages.share_file']!.handler(bea, {
+      file_id: up.file.id,
+      conversation_id: dm.id,
+      text: 'Plan',
+      share_with_missing: true,
+    })) as { posted: boolean; shared_with: string[]; message: { id: string; attachments: Array<{ fileId: string }> } }
+    expect(out.posted).toBe(true)
+    expect(out.shared_with).toEqual(['carl'])
+    expect(out.message.attachments[0]!.fileId).toBe(up.file.id)
+    expect(pushed).toEqual([out.message.id])
+  })
+})

@@ -28,6 +28,7 @@ import {
   openDm,
   postMessage,
   renameConversation,
+  shareFile,
   toggleReaction,
   uploadAttachments,
   type MessageDto,
@@ -106,6 +107,14 @@ const postInput = z
     reply_to_id: uuid.optional(),
     attachment_ids: z.array(z.string()).optional(),
     voice_clips: z.array(z.object({ file_id: z.string(), duration_ms: z.number() }).strict()).optional(),
+  })
+  .strict()
+const shareFileInput = z
+  .object({
+    file_id: z.string().min(1),
+    conversation_id: uuid,
+    text: z.string().optional(),
+    share_with_missing: z.boolean().optional(),
   })
   .strict()
 const editInput = z.object({ message_id: uuid, body: z.string() }).strict()
@@ -389,6 +398,22 @@ export function createMessagesTools(
         })
         push(d, conversation, message)
         return { message, parent }
+      },
+    ),
+    write(
+      'messages.share_file',
+      'Share a Drive file (file_id) as a link in a conversation (conversation_id), with optional text. The link respects Drive access: when people in the chat cannot open the file and share_with_missing is not given, nothing is posted and { posted: false, missing } names them; share_with_missing true shares the file with them (view, needs manage access on it), false posts anyway.',
+      'Shared a Drive file in a conversation',
+      shareFileInput,
+      async (userId, d, i, ctx) => {
+        const out = await shareFile(d, userId, i.conversation_id, i.file_id, {
+          text: i.text,
+          shareWithMissing: i.share_with_missing,
+          sentBy: sentByOf(ctx.principal),
+        })
+        if (!out.posted) return out
+        push(d, out.conversation, out.message)
+        return { posted: true, message: out.message, shared_with: out.sharedWith }
       },
     ),
     write('messages.edit', 'Edit one of your own messages.', 'Edited a message', editInput, async (userId, d, i) => {

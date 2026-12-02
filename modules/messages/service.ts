@@ -57,6 +57,11 @@ export type AttachmentPort = {
   ): Promise<{ ok: true; file: DriveFileInfo } | { ok: false; error: string }>
   /** The file when the person may view it, else null. */
   fileInfo(actorId: string, fileId: string): Promise<DriveFileInfo | null>
+  /**
+   * Adds a view grant on the file for each of `userIds` (existing grants kept), AS the person:
+   * the Drive's own manage check applies (drive.set_sharing). False when they may not share it.
+   */
+  grantView(actorId: string, fileId: string, userIds: string[]): Promise<boolean>
   /** The file's bytes, read AS the person (the Drive's own view check applies), else null. */
   read(actorId: string, fileId: string): Promise<{ mime: string; bytes: Uint8Array } | null>
 }
@@ -428,6 +433,11 @@ export type PostOptions = {
    * (a recorder's WebM carries no length).
    */
   voiceClips?: VoiceClipInput[]
+  /**
+   * Drive files shared as links (wish 80e2808a): any file the author may open, wherever it is;
+   * shown like an attachment card ("Open in Drive"). Who else may open it stays the Drive's call.
+   */
+  linkedFileIds?: string[]
   /** The AI that wrote it (from the posting principal, wish 49a4c24a); absent = the author typed it. */
   sentBy?: SentBy | null
 }
@@ -441,6 +451,7 @@ export async function postMessage(
   rawBody: string,
   opts: PostOptions = {},
 ): Promise<{ message: MessageDto; conversation: Conversation; parent: MessageDto | null }> {
+  const linkedIds = [...new Set(opts.linkedFileIds ?? [])].filter((id) => !(opts.attachmentIds ?? []).includes(id))
   const attachmentIds = [...new Set(opts.attachmentIds ?? [])]
   const voiceClips = opts.voiceClips ?? []
   const voiceIds = [...new Set(voiceClips.map((v) => v.fileId))]
@@ -452,10 +463,10 @@ export async function postMessage(
       throw new MessagesError('invalid', `a voice recording is 1 ms to ${MAX_VOICE_CLIP_MS} ms long`)
     }
   }
-  if (attachmentIds.length + voiceIds.length > MAX_ATTACHMENTS) {
+  if (attachmentIds.length + voiceIds.length + linkedIds.length > MAX_ATTACHMENTS) {
     throw new MessagesError('invalid', `a message carries at most ${MAX_ATTACHMENTS} files`)
   }
-  const hasFiles = attachmentIds.length + voiceIds.length > 0
+  const hasFiles = attachmentIds.length + voiceIds.length + linkedIds.length > 0
   const body = hasFiles && rawBody.trim() === '' ? '' : normalizeBody(rawBody)
   const c = await visible(d, actorId, conversationId, 'edit')
   let parent: Message | null = null
@@ -475,6 +486,7 @@ export async function postMessage(
   const recordings = await attachableFiles(d, actorId, c, voiceIds)
   if (recordings.some((f) => !isAudio(f.mime))) throw new MessagesError('invalid', 'a voice recording must be an audio file')
   const files = await attachableFiles(d, actorId, c, attachmentIds)
+  const linked = await linkableFiles(d, actorId, linkedIds)
   const m: Message = {
     id: newId(d),
     conversationId: c.id,
@@ -493,7 +505,7 @@ export async function postMessage(
   // The recording comes first (it is played above the transcript), then the ordinary files.
   const durationOf = new Map(voiceClips.map((v) => [v.fileId, v.durationMs]))
   await d.store.insertAttachments(
-    [...recordings, ...files].map(
+    [...recordings, ...files, ...linked].map(
       (f, position): Attachment => ({
         messageId: m.id,
         fileId: f.id,
@@ -530,6 +542,69 @@ async function attachableFiles(d: MessagesDeps, actorId: string, c: Conversation
     out.push(f)
   }
   return out
+}
+
+/** Drive files the actor may open, to share as links; another file answers "not found" (never leaks). */
+async function linkableFiles(d: MessagesDeps, actorId: string, ids: string[]): Promise<DriveFileInfo[]> {
+  if (ids.length === 0) return []
+  const drive = requireDrive(d)
+  const out: DriveFileInfo[] = []
+  for (const id of ids) {
+    const f = await drive.fileInfo(actorId, id)
+    if (!f) throw new MessagesError('not_found', 'file not found')
+    out.push(f)
+  }
+  return out
+}
+
+export type ShareFileOptions = {
+  text?: string
+  /**
+   * People in the chat who cannot open the file: true shares it with them (view, through the
+   * Drive's sharing), false posts anyway, absent stops and names them (nothing is posted).
+   */
+  shareWithMissing?: boolean
+  sentBy?: SentBy | null
+}
+
+export type ShareFileResult =
+  | { posted: true; message: MessageDto; conversation: Conversation; sharedWith: string[] }
+  | { posted: false; file: { id: string; name: string }; missing: Array<{ id: string; name: string }> }
+
+/**
+ * Shares a Drive file as a link in a conversation (wish 80e2808a): a message (optional text)
+ * whose card opens the file. The link respects Drive access: who in the chat cannot open the
+ * file is checked first (see ShareFileOptions.shareWithMissing).
+ */
+export async function shareFile(
+  d: MessagesDeps,
+  actorId: string,
+  conversationId: string,
+  fileId: string,
+  opts: ShareFileOptions,
+): Promise<ShareFileResult> {
+  const drive = requireDrive(d)
+  const c = await visible(d, actorId, conversationId, 'edit')
+  const file = await drive.fileInfo(actorId, fileId)
+  if (!file) throw new MessagesError('not_found', 'file not found')
+  const members = await conversationMembers(d, actorId, c.id)
+  const missing: Array<{ id: string; name: string }> = []
+  for (const p of members) {
+    if (p.id === actorId) continue
+    if (!(await drive.fileInfo(p.id, file.id))) missing.push({ id: p.id, name: p.name })
+  }
+  if (missing.length > 0 && opts.shareWithMissing === undefined) {
+    return { posted: false, file: { id: file.id, name: file.name }, missing }
+  }
+  const sharedWith = missing.length > 0 && opts.shareWithMissing ? missing.map((p) => p.id) : []
+  if (sharedWith.length > 0 && !(await drive.grantView(actorId, file.id, sharedWith))) {
+    throw new MessagesError('forbidden', `you may not share “${file.name}”; ask its owner to share it, or post without sharing`)
+  }
+  const { message, conversation } = await postMessage(d, actorId, c.id, opts.text ?? '', {
+    linkedFileIds: [file.id],
+    sentBy: opts.sentBy ?? null,
+  })
+  return { posted: true, message, conversation, sharedWith }
 }
 
 function requireDrive(d: MessagesDeps): AttachmentPort {

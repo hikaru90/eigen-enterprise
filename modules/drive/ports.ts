@@ -62,6 +62,8 @@ export function driveFilesPort(): DriveFilesPort {
     readText: async (actor, fileId) => (await driveService()).readText(actor, fileId),
     writeText: async (actor, fileId, content) => (await driveService()).writeText(actor, fileId, content),
     rename: async (...a) => (await driveService()).rename(...a),
+    getGrants: async (...a) =>
+      (await (await driveService()).getGrants(...a)).map((g) => ({ subject: g.subject, level: g.level })),
     setGrants: async (...a) => (await driveService()).setGrants(...a),
     moveToTrash: async (...a) => (await driveService()).moveToTrash(...a),
     createFolder: async (...a) => (await driveService()).createFolder(...a),

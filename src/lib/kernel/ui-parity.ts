@@ -379,6 +379,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/messages/conversations/[id]/messages POST': tool('messages.post'),
   '/api/messages/conversations/[id]/name PUT': tool('messages.rename_conversation'),
   '/api/messages/conversations/[id]/read POST': tool('messages.mark_read'),
+  '/api/messages/conversations/[id]/share-file POST': tool('messages.share_file'),
   '/api/messages/dms POST': tool('messages.open_dm'),
   '/api/messages/messages/[id] DELETE': tool('messages.delete'),
   '/api/messages/messages/[id] PATCH': tool('messages.edit'),
