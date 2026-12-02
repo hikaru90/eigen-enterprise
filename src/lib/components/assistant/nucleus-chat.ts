@@ -68,7 +68,14 @@ export type NucleusApprovalTurn = {
   action: string
 }
 
+/** A quiet line in the transcript, not a reply: the model now works from a summary of the earlier messages (wish e4b3ffab). */
+export type NucleusNoticeTurn = {
+  role: 'notice'
+  kind: 'context_compacted'
+}
+
 export type NucleusTurn =
+  | NucleusNoticeTurn
   | NucleusConversationTurn
   | NucleusReasoningTurn
   | NucleusToolPreviewTurn
@@ -259,6 +266,8 @@ export function nucleusTurnsFromPersisted(
     if (variant === undefined || variant === null) {
       const turn = assistantTurnFromResponse(m.content, storedReplyCost(m))
       if (turn) out.push(turn)
+    } else if (variant === 'context_compacted') {
+      out.push({ role: 'notice', kind: 'context_compacted' })
     } else if (variant === 'thinking') {
       const turn = reasoningTurn(m.content)
       if (turn) out.push(turn)

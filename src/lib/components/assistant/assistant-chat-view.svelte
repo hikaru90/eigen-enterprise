@@ -10,6 +10,7 @@
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import { replyCostLine } from '$lib/ai-usage/usage'
+  import { m } from '$lib/paraglide/messages.js'
   import { putApprovalMode } from '$lib/chat/approvals-client'
   import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
   import ApprovalCard from '$lib/components/approval-card.svelte'
@@ -232,6 +233,10 @@
               {/if}
             </div>
           {/if}
+        {:else if entry.role === 'notice'}
+          <p class="py-1 text-center text-xs text-muted-foreground" data-testid="chat-compacted-marker">
+            {m.chat_earlier_messages_summarized()}
+          </p>
         {:else if entry.role === 'reasoning'}
           <ChatReasoningStep content={entry.content} />
         {:else if entry.role === 'tool_preview'}

@@ -1,6 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "hello_world": "Hallo, {name} aus de!",
+  "chat_earlier_messages_summarized": "Frühere Nachrichten zusammengefasst",
   "former_member_name": "{name} (ehemaliges Mitglied)",
   "former_member_unknown": "Ehemaliges Mitglied",
   "settings_theme_title": "Design",

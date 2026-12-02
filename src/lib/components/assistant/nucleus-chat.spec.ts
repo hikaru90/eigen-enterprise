@@ -242,6 +242,18 @@ describe('nucleus-chat harness turns', () => {
 })
 
 describe('nucleusTurnsFromPersisted', () => {
+  it('the compaction marker becomes a quiet notice turn, in place (wish e4b3ffab)', () => {
+    expect(
+      nucleusTurnsFromPersisted(
+        [
+          { role: 'user', content: 'hello', metadata: null },
+          { role: 'assistant', content: 'Earlier messages summarized', metadata: { variant: 'context_compacted' } },
+        ],
+        {},
+      ),
+    ).toEqual([{ role: 'user', content: 'hello' }, { role: 'notice', kind: 'context_compacted' }])
+  })
+
   it('a saved user turn carries its message id (the Edit action names it)', () => {
     expect(
       nucleusTurnsFromPersisted([{ id: 'm-1', role: 'user', content: 'hello', metadata: null }], {}),
