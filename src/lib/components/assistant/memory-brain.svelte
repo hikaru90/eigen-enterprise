@@ -1,17 +1,27 @@
 <script lang="ts">
   import type { MemorySave } from './assistant-chat.svelte'
   import Brain from '@lucide/svelte/icons/brain'
+  import { resolve } from '$app/paths'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The company brain's mark in the Ask pill (wish 390d1756): a brain, not a star. Every memory
    * the chat saves (the brain's memory.capture_thought, or the proactive capture of what the
    * person said) floats a small "+1" off it — keyed by the save, so each one plays once. With
    * reduced motion the "+1" only fades, it does not move.
+   * The mark is the door to the company brain's own pages (wish b3333130): clicking it opens
+   * "Company brain" (What the brain knows, at /m/memory/capture, with links to its sub-pages).
    */
   let { saved, active = false }: { saved: MemorySave | null; active?: boolean } = $props()
 </script>
 
-<span class="relative inline-flex shrink-0">
+<a
+  href={resolve('/m/memory/capture')}
+  class="relative inline-flex shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  aria-label={m.brain_open()}
+  title={m.brain_open()}
+  data-testid="assistant-bar-brain-link"
+>
   <span
     class={['mark mark-yellow rounded-full', active ? 'size-10' : 'size-8']}
     aria-hidden="true"
@@ -24,7 +34,7 @@
       <span class="memory-plus-one" aria-hidden="true" data-testid="memory-plus-one">+1</span>
     {/key}
   {/if}
-</span>
+</a>
 
 <style>
   .memory-plus-one {
