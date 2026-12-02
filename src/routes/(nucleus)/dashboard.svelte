@@ -23,6 +23,7 @@
   import { m } from '$lib/paraglide/messages.js'
   import type { Dashboard } from '$lib/server/overview/dashboard'
   import { appHref } from '$lib/shell/href'
+  import type { Pathname } from '$app/types'
   import { iconFor } from '$lib/shell/module-icon'
 
   /**
@@ -149,7 +150,7 @@
     brain: m.dashboard_section_brain,
   }
   /** Each section's page: where "Open" leads. */
-  const sectionPage: Partial<Record<SectionId, string>> = {
+  const sectionPage: Partial<Record<SectionId, Pathname>> = {
     messages: '/messages',
     coworkers: '/settings/org',
     calls: '/calls',
@@ -219,7 +220,7 @@
 
 {#snippet linked(href: string, title: string, meta: string, testid: string, dot: string = 'bg-coral')}
   <li>
-    <a href={appHref(href)} class={linkRow} data-testid={testid}>
+    <a href={appHref(href as Pathname)} class={linkRow} data-testid={testid}>
       <span class="flex min-w-0 items-center gap-3">
         <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
           ><span class="size-2 rounded-full {dot}"></span></span
