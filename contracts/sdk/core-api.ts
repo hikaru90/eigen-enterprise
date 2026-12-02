@@ -704,6 +704,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.transcript_summary": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
   "calls.transcription_set": {
     input: {
       "call_id": string
@@ -5869,6 +5875,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.schedule",
   "calls.start",
   "calls.transcript_delete",
+  "calls.transcript_summary",
   "calls.transcription_set",
   "chat-gateway.allowlist_add",
   "chat-gateway.allowlist_list",

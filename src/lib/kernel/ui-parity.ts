@@ -386,6 +386,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/brain/answers/[answerId]/share POST': tool('calls.brain_share_answer'),
   '/api/calls/[id]/brain/ask POST': transport(CHAT),
   '/api/calls/[id]/brain/recap POST': tool('calls.brain_recap'),
+  '/api/calls/[id]/transcript/summary POST': tool('calls.transcript_summary'),
   '/api/calls/[id]/call-transcription POST': tool('calls.transcription_set'),
   '/api/calls/[id]/chat POST': tool('calls.chat_post'),
   '/api/calls/[id]/chat/images POST': tool('calls.chat_post_image'),
