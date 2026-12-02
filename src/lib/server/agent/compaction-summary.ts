@@ -65,6 +65,11 @@ export type CompactionSummaryDeps = {
   conversation: (piConversationId: string) => Promise<{ llmUserId: string; task: AiTaskId | null } | undefined>
   /** The language that person reads in. */
   language: (userId: string) => Promise<string>
+  /**
+   * Each summary once written (wishes e4b3ffab / 7cab338c: the chat's quiet marker and its new
+   * name). Synchronous hand-off: what it starts must not hold up or fail the compaction.
+   */
+  onSummary: (written: { conversationId: string; summary: string }) => void
 }
 
 function textOf(content: unknown): string {
@@ -127,13 +132,16 @@ export function compactionExtension(deps: CompactionSummaryDeps): Extension {
     name: COMPACTION_EXTENSION,
     hooks: [
       hook(CompactionTask, {
-        beforeCompact: async (compaction, api) => ({
-          summary: await writeCompactionSummary(deps, {
-            conversationId: String(api.conversationId),
+        beforeCompact: async (compaction, api) => {
+          const conversationId = String(api.conversationId)
+          const summary = await writeCompactionSummary(deps, {
+            conversationId,
             messages: compaction.messages,
             ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
-          }),
-        }),
+          })
+          deps.onSummary({ conversationId, summary })
+          return { summary }
+        },
       }),
     ],
   })

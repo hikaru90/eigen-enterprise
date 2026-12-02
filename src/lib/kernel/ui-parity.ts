@@ -430,6 +430,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/assistant/attachments POST': transport(CHAT),
   '/api/assistant/route POST': tool('memory.route_input'),
   '/api/agent/runs/[id] PATCH': tool('assistant.conversation_rename'),
+  '/api/assistant/conversation/compact POST': tool('assistant.conversation_compact'),
   '/api/tts POST': transport(SPEECH),
   '/api/voice/transcribe POST': transport(SPEECH),
 

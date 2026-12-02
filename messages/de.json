@@ -1464,5 +1464,11 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "assistant_compact": "Verdichten",
+  "assistant_compacting": "Verdichte…",
+  "assistant_compact_hint": "Ältere Nachrichten für den Assistenten zusammenfassen. Du siehst weiterhin jede Nachricht.",
+  "assistant_compaction_marker": "Ältere Nachrichten für den Assistenten zusammengefasst",
+  "assistant_compact_nothing": "Noch nichts zu verdichten: Das Gespräch ist noch kurz.",
+  "assistant_compact_failed": "Das Verdichten hat nicht geklappt. Bitte versuch es noch einmal."
 }

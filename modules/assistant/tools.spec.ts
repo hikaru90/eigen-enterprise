@@ -3,7 +3,14 @@ import { createAssistantTools, type ConversationsPort } from './tools'
 
 function setup(member = true) {
   const renames: unknown[] = []
+  const compactions: unknown[] = []
   const port: ConversationsPort = {
+    compact: async (userId, sessionId) => {
+      compactions.push([userId, sessionId])
+      return sessionId === '00000000-0000-4000-8000-000000000007'
+        ? { ok: true, outcome: 'compacted' }
+        : { ok: false, status: 403, error: 'Only the member who had this conversation can compact it.' }
+    },
     access: async () =>
       member ? { ok: true } : { ok: false, error: 'Forbidden: company members only' },
     rename: async (userId, runId, title) => {
@@ -31,7 +38,9 @@ function setup(member = true) {
     tool: byName('assistant.conversation_rename'),
     list: byName('assistant.conversation_list'),
     get: byName('assistant.conversation_get'),
+    compact: byName('assistant.conversation_compact'),
     renames,
+    compactions,
   }
 }
 
@@ -89,6 +98,30 @@ describe('assistant.conversation_list / conversation_get (wish b1790492: the His
     })
     await expect(setup(false).list.handler(me, {})).rejects.toMatchObject({
       code: 'permission_denied',
+    })
+  })
+})
+
+describe('assistant.conversation_compact (wish e4b3ffab: the Compact action, for ee and the agent too)', () => {
+  const mine = '00000000-0000-4000-8000-000000000007'
+  it('compacts my own chat by its session id and says how it went', async () => {
+    const { compact, compactions } = setup()
+    expect(compact).toMatchObject({ auditClass: 'mutate', approvalRisk: 'internal' })
+    expect(await compact.handler(me, { session_id: mine })).toEqual({ outcome: 'compacted' })
+    expect(compactions).toEqual([['u1', mine]])
+  })
+
+  it("refuses someone else's chat, a non-member, a malformed id and a call as no person", async () => {
+    await expect(
+      setup().compact.handler(me, { session_id: '00000000-0000-4000-8000-000000000008' }),
+    ).rejects.toMatchObject({ code: 'permission_denied' })
+    await expect(setup(false).compact.handler(me, { session_id: mine })).rejects.toMatchObject({
+      code: 'permission_denied',
+    })
+    await expect(setup().compact.handler(me, { session_id: 'nope' })).rejects.toThrow()
+    const agent = { principal: { id: 'a', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
+    await expect(setup().compact.handler(agent, { session_id: mine })).rejects.toMatchObject({
+      code: 'no_person',
     })
   })
 })

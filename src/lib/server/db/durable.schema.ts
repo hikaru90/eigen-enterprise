@@ -38,6 +38,11 @@ export const durableConversations = pgTable('durable_conversations', {
    * written here, so a member's name is never overwritten automatically.
    */
   userTitle: text('user_title'),
+  /**
+   * The name the model wrote for a chat from what it contains (migration 0218, wish 7cab338c):
+   * after the first exchange and after each compaction. Shown only while user_title is NULL.
+   */
+  aiTitle: text('ai_title'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

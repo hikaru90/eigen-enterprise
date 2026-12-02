@@ -25,10 +25,19 @@ export type ConversationsPort = {
     userId: string,
     runId: number,
   ): Promise<{ ok: true; conversation: unknown } | { ok: false; status: number; error: string }>
+  /** Compact one of the person's own chats now (wish e4b3ffab), by its chat session id. */
+  compact(
+    userId: string,
+    sessionId: string,
+  ): Promise<
+    | { ok: true; outcome: 'compacted' | 'nothing_to_compact' }
+    | { ok: false; status: number; error: string }
+  >
 }
 
 const listInput = z.object({}).strict()
 const getInput = z.object({ run_id: z.number().int().positive() }).strict()
+const compactInput = z.object({ session_id: z.string().uuid() }).strict()
 const renameInput = renameRunBody.extend({ run_id: z.number().int().positive() }).strict()
 
 async function livePort(): Promise<ConversationsPort> {
@@ -50,6 +59,7 @@ async function livePort(): Promise<ConversationsPort> {
       const { sessionId, turns } = await loadAssistantTranscript(userId, session.sessionId)
       return { ok: true, conversation: { run_id: runId, sessionId, turns } }
     },
+    compact: (userId, sessionId) => agentRunsSource().compact(userId, sessionId),
   }
 }
 
@@ -133,6 +143,28 @@ export function createAssistantTools(
             out.error,
           )
         return { run: out.run }
+      },
+    },
+    {
+      name: 'assistant.conversation_compact',
+      module: ASSISTANT_MODULE_ID,
+      summary:
+        'Compact one of your own chats with the company agent now (session_id: the chat session id, as assistant.conversation_get returns it). Older turns become a model-written summary in the agent’s context only; the chat keeps showing every message, with a quiet marker where it was compacted. The chat is renamed from the summary unless you named it yourself. Outcome: compacted, or nothing_to_compact (still short). Long chats are also compacted automatically near the model’s context limit.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Compacted a conversation with the company agent',
+      inputSchema: compactInput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const i = compactInput.parse(input)
+        const { userId, p } = await member(ctx)
+        const out = await p.compact(userId, i.session_id)
+        if (!out.ok)
+          throw new KernelError(
+            out.status === 404 ? 'invalid_input' : 'permission_denied',
+            out.error,
+          )
+        return { outcome: out.outcome }
       },
     },
   ]
