@@ -348,9 +348,13 @@ describe('app-shell.svelte', () => {
       touch('touchmove', 140)
       touch('touchend', 140)
       const drawer = page.getByTestId('shell-drawer')
-      await expect.element(drawer).toHaveStyle({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })
-      await new Promise((r) => setTimeout(r, 300))
       await expect.element(drawer).toBeInTheDocument()
+      // The ease ends by clearing the inline transform (translateX(0) while easing, none once
+      // settled), so wait for it to settle and then check the drawer rests fully open.
+      const node = (await drawer.elements())[0] as HTMLElement
+      await expect.poll(() => node.style.transform, { timeout: 1_500 }).toBe('')
+      await expect.element(drawer).toBeInTheDocument()
+      expect(Math.round(node.getBoundingClientRect().left)).toBe(0)
     })
 
     it('leaves vertical flicks and a container that scrolls sideways alone', async () => {
