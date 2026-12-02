@@ -108,6 +108,11 @@
                       >
                       <span class="truncate text-xs text-muted-foreground">
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                        {#if run.running}
+                          <span class="text-foreground/70" data-testid="assistant-history-running"
+                            >· Working…</span
+                          >
+                        {/if}
                       </span>
                     </span>
                     <ChevronRight
@@ -127,6 +132,11 @@
                       >
                       <span class="truncate text-xs text-muted-foreground">
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                        {#if run.running}
+                          <span class="text-foreground/70" data-testid="assistant-history-running"
+                            >· Working…</span
+                          >
+                        {/if}
                       </span>
                     </span>
                     <ChevronRight

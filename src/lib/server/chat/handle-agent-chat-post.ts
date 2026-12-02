@@ -1,3 +1,4 @@
+import { markTurnRunning } from './running-turns'
 import type { RequestEvent } from '@sveltejs/kit'
 import { error, json } from '@sveltejs/kit'
 import { and, eq, sql } from 'drizzle-orm'
@@ -587,6 +588,9 @@ export async function handleAgentChatPost(
     }
 
     const requestAiCtx = requestAiContextAsyncLocal.getStore()
+    // The turn belongs to the server: it runs on when the page leaves, and a
+    // page that comes back sees it running (wish 7cab338c / d7d763fb).
+    const releaseRunning = markTurnRunning(sessionId)
     const chatWork = (async () => {
       let reserved: Awaited<ReturnType<typeof appSql.reserve>> | null = null
       try {
@@ -677,6 +681,7 @@ export async function handleAgentChatPost(
           sendTerminal(chatErrorTerminalPayload(err))
         }
       } finally {
+        releaseRunning()
         if (reserved) {
           await deactivateTenantDbSession(reserved).catch(() => {})
           await reserved.release()

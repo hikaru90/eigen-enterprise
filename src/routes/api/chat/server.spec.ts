@@ -731,6 +731,33 @@ describe('POST /api/chat — harness dispatch', () => {
     consoleSpy.mockRestore()
   })
 
+  it('the turn belongs to the server: the page leaving does not stop it, and it shows as running until it ends (wish 7cab338c)', async () => {
+    const { POST } = await import('./+server')
+    const { isTurnRunning } = await import('$lib/server/chat/running-turns')
+    let finish!: (text: string) => void
+    runtimeDispatchMock.mockImplementation(
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    )
+    const streamDb = buildStreamDb()
+    createScopedDrizzleMock.mockReturnValue(streamDb)
+    const insertMock = streamDb.insert as ReturnType<typeof vi.fn>
+    const ac = new AbortController()
+    const res = await POST({
+      locals: { user: { id: 'u1' } },
+      request: ndjsonRequest({ message: 'hello' }, ac.signal),
+    } as never)
+    const reader = res.body!.getReader()
+    const first = JSON.parse(new TextDecoder().decode((await reader.read()).value)) as {
+      sessionId: string
+    }
+    await vi.waitFor(() => expect(runtimeDispatchMock).toHaveBeenCalled())
+    ac.abort()
+    expect(isTurnRunning(first.sessionId)).toBe(true)
+    finish('Done in the background.')
+    await vi.waitFor(() => expect(isTurnRunning(first.sessionId)).toBe(false))
+    expect(insertMock).toHaveBeenCalled()
+  })
+
   describe('attached files (Contribute: attach documents in the AI assistant)', () => {
     const notes = { name: 'notes.md', kind: 'text', sizeBytes: 21, text: 'Ship the bakery site.' }
     const report = { name: 'q3.pdf', kind: 'pdf', sizeBytes: 4096, text: 'Revenue grew 12%.' }

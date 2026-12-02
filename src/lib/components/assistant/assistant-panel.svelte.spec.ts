@@ -25,6 +25,8 @@ const children = createRawSnippet(() => ({ render: () => '<p>Page body</p>' }))
 type Call = { url: string; body: unknown }
 let calls: Call[] = []
 let conversation: Record<string, unknown>
+/** Scripted reads of the current conversation, one per request (empty: `conversation`). */
+let conversationReads: Array<Record<string, unknown>> = []
 /** The person's AI use today (GET /api/assistant/usage → settings.my_ai_usage); null: the read fails. */
 let usageToday: Record<string, unknown> | null
 /** Scripted /api/chat replies, one per request (empty: the echo reply below). */
@@ -51,7 +53,9 @@ function stubFetch(): void {
         url,
         body: formBody ?? (init?.body instanceof Blob ? init.body : init?.body ? JSON.parse(String(init.body)) : null),
       })
-      if (url === '/api/assistant/conversation') return Response.json(conversation)
+      if (url === '/api/assistant/conversation') {
+        return Response.json(conversationReads.shift() ?? conversation)
+      }
       if (url === '/api/assistant/conversation?run=9') {
         return Response.json({
           ...conversation,
@@ -166,11 +170,13 @@ const spotlightBackdrop = () => page.getByTestId('assistant-spotlight-backdrop')
 
 beforeEach(() => {
   calls = []
+  conversationReads = []
   chatReplies = []
   routeReplies = []
   conversation = {
     sessionId: 's-1',
     turns: [{ role: 'assistant', content: 'Welcome back — your website next?' }],
+    running: false,
     providerReady: true,
     isAdmin: false,
     approvalMode: null,
@@ -401,6 +407,57 @@ describe('assistant panel', () => {
       .toHaveAttribute('href', '/assistant/activity')
     await page.getByTestId('assistant-tab-chat').click()
     await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
+  })
+
+  it('a turn still running on the server shows as working, and its reply appears when it ends (wish 7cab338c / d7d763fb)', async () => {
+    conversationReads = [
+      { ...conversation, turns: [{ role: 'user', content: 'Draft the newsletter' }], running: true },
+      {
+        ...conversation,
+        turns: [
+          { role: 'user', content: 'Draft the newsletter' },
+          { role: 'assistant', content: 'Here is the newsletter draft.' },
+        ],
+        running: false,
+      },
+    ]
+    await openPanel()
+    await expect.element(page.getByText('Draft the newsletter')).toBeInTheDocument()
+    await expect.element(page.getByTestId('assistant-busy')).toHaveTextContent('Working in the background…')
+    // The page cannot stop a turn it does not stream; it runs on on the server.
+    await expect.element(page.getByTestId('assistant-send')).toBeDisabled()
+    await expect
+      .element(page.getByText('Here is the newsletter draft.'), { timeout: 4000 })
+      .toBeInTheDocument()
+    expect(page.getByTestId('assistant-busy').elements()).toHaveLength(0)
+    expect(page.getByText('Draft the newsletter').elements()).toHaveLength(1)
+  })
+
+  it('opening another chat while a turn streams never says it stopped (the server keeps working on it)', async () => {
+    chatReplies = [
+      () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(
+                new TextEncoder().encode(
+                  `${JSON.stringify({ type: 'turn.accepted', sessionId: 's-1', messageId: 'm-1' })}\n`,
+                ),
+              )
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/x-ndjson' } },
+        ),
+    ]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('Write a long report')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByTestId('assistant-busy')).toBeInTheDocument()
+    await page.getByTestId('assistant-tab-history').click()
+    await page.getByRole('button', { name: /Plan the autumn menu/ }).click()
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+    expect(page.getByText('Stopped.').elements()).toHaveLength(0)
+    expect(page.getByTestId('assistant-busy').elements()).toHaveLength(0)
   })
 
   it('History opens a past chat of mine back as the real chat, and continuing it continues that conversation (wish b1790492)', async () => {

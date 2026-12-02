@@ -45,6 +45,12 @@ type ChatRequestBody =
   | { bootstrap: true; onboardingHandoff: true; sessionId?: string }
   | { bootstrap: true; approvalContinuation: string; sessionId?: string }
 
+/** While a turn runs on the server without this page, the chat reads it again this often. */
+export const BACKGROUND_POLL_MS = 1000
+
+/** What the chat says while a turn runs on the server that this page no longer streams. */
+export const BACKGROUND_STATUS = 'Working in the background…'
+
 export type ConversationLoad = 'idle' | 'loading' | 'ready' | 'failed'
 
 /** How an edited message went: sent, refused (the conversation stays as it was), or the turn failed. */
@@ -83,6 +89,12 @@ export class AssistantChat {
   /** The past chat opened from History (its run id); null: the current conversation. */
   run = $state<number | null>(null)
   /**
+   * A turn of this conversation runs on the server, but not in this page's
+   * stream (the person left the chat while it worked, wish 7cab338c): the
+   * chat shows it working and reads the transcript again until it ends.
+   */
+  background = $state(false)
+  /**
    * The person's AI use today against the daily cap (GET /api/assistant/usage →
    * settings.my_ai_usage): null until read; read again after every reply.
    */
@@ -111,6 +123,9 @@ export class AssistantChat {
   #loading: Promise<void> | null = null
   /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
   #loadSeq = 0
+  /** The conversation URL last loaded (what a background turn's poll reads again). */
+  #url = ''
+  #pollTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
@@ -189,9 +204,10 @@ export class AssistantChat {
     return this.#startLoad(`/api/assistant/conversation?run=${runId}`)
   }
 
-  #startLoad(url: string): Promise<void> {
+  #startLoad(url: string, replace = false): Promise<void> {
     const seq = ++this.#loadSeq
-    const loading = this.#fetchConversation(url, seq).finally(() => {
+    this.#url = url
+    const loading = this.#fetchConversation(url, seq, replace).finally(() => {
       if (this.#loading === loading) this.#loading = null
     })
     this.#loading = loading
@@ -204,8 +220,9 @@ export class AssistantChat {
     return this.ensureLoaded()
   }
 
-  async #fetchConversation(url: string, seq: number): Promise<void> {
-    this.load = 'loading'
+  async #fetchConversation(url: string, seq: number, replace: boolean): Promise<void> {
+    // A background turn's poll keeps the transcript on screen while it reads.
+    if (!replace) this.load = 'loading'
     try {
       const res = await this.#deps.fetch(url, {
         headers: { accept: 'application/json' },
@@ -213,8 +230,9 @@ export class AssistantChat {
       if (!res.ok) throw new Error(`conversation load failed: HTTP ${res.status}`)
       const body = (await res.json()) as AssistantConversation
       if (seq !== this.#loadSeq) return
-      // Live turns that arrived before the load finished stay after the saved ones.
-      const live = this.entries
+      // Live turns that arrived before the load finished stay after the saved ones
+      // (a poll replaces the transcript: nothing streams live meanwhile).
+      const live = replace ? [] : this.entries
       this.entries = []
       for (const turn of body.turns) this.#append(turn)
       for (const entry of live) this.entries.push(entry)
@@ -224,13 +242,45 @@ export class AssistantChat {
       this.isAdmin = body.isAdmin
       this.approvalMode = body.approvalMode
       this.load = 'ready'
+      this.#followBackground(body.running)
       this.#changed()
-      void this.refreshUsage()
+      if (!this.background) void this.refreshUsage()
     } catch (err) {
       if (seq !== this.#loadSeq) return
+      this.#endBackground()
       console.error('[assistant] conversation load failed', err)
       this.load = 'failed'
     }
+  }
+
+  /**
+   * The loaded conversation's turn still runs on the server: show it working
+   * and read the transcript again shortly; once it ended, the chat is free.
+   * A turn this page streams itself is shown by its stream, not here.
+   */
+  #followBackground(running: boolean): void {
+    if (running && this.#abort === null) {
+      this.background = true
+      this.busy = true
+      this.status = BACKGROUND_STATUS
+      const seq = this.#loadSeq
+      this.#pollTimer = setTimeout(() => {
+        this.#pollTimer = null
+        if (seq === this.#loadSeq) void this.#startLoad(this.#url, true)
+      }, BACKGROUND_POLL_MS)
+    } else if (this.background) {
+      this.#endBackground()
+    }
+  }
+
+  /** Stop following a background turn (it ended, or another chat opened); the turn itself runs on. */
+  #endBackground(): void {
+    if (this.#pollTimer !== null) clearTimeout(this.#pollTimer)
+    this.#pollTimer = null
+    if (!this.background) return
+    this.background = false
+    this.busy = false
+    this.status = null
   }
 
   /**
@@ -309,9 +359,15 @@ export class AssistantChat {
     await this.#stream({ bootstrap: true, onboardingHandoff: true })
   }
 
-  /** A fresh chat session: the next message starts a new conversation. */
+  /**
+   * A fresh chat session: the next message starts a new conversation. A turn
+   * still running in the chat left behind runs on on the server (wish
+   * 7cab338c): this page only stops listening to it; coming back shows it.
+   */
   reset(): void {
-    this.stop()
+    this.#deps.cancelSpeak()
+    this.#abort?.abort()
+    this.#endBackground()
     this.run = null
     this.entries = []
     this.#sentFiles.clear()
@@ -323,6 +379,7 @@ export class AssistantChat {
     this.#changed()
   }
 
+  /** The explicit Stop of the turn this page streams. */
   stop(): void {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
