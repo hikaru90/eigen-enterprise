@@ -1,10 +1,23 @@
 import type { ToolContext } from './types'
 import { describe, expect, it, vi } from 'vitest'
-import { createSearchTools, rankQuickSearch, type QuickSearchEntry, type QuickSearchPort } from './search-tools'
+import {
+  createSearchTools,
+  rankQuickSearch,
+  type QuickSearchEntry,
+  type QuickSearchPort,
+} from './search-tools'
 
-const ctx: ToolContext = { principal: { id: 'ann', kind: 'human', roles: ['member'] }, requestId: 'r' }
+const ctx: ToolContext = {
+  principal: { id: 'ann', kind: 'human', roles: ['member'] },
+  requestId: 'r',
+}
 
-const e = (kind: QuickSearchEntry['kind'], title: string, href: string, subtitle: string | null = null): QuickSearchEntry => ({
+const e = (
+  kind: QuickSearchEntry['kind'],
+  title: string,
+  href: string,
+  subtitle: string | null = null,
+): QuickSearchEntry => ({
   kind,
   id: `${kind}:${href}`,
   title,
@@ -34,7 +47,12 @@ describe('rankQuickSearch', () => {
 
   it('ranks a title prefix before a word start before a substring', () => {
     expect(rankQuickSearch(entries, 'mü', 10).map((r) => r.title)).toEqual(['Anna Müller'])
-    expect(rankQuickSearch(entries, 'm', 4).map((r) => r.title)).toEqual(['Messages', 'Max Kalender', 'Anna Müller', 'Jo Acme'])
+    expect(rankQuickSearch(entries, 'm', 4).map((r) => r.title)).toEqual([
+      'Messages',
+      'Max Kalender',
+      'Anna Müller',
+      'Jo Acme',
+    ])
     expect(rankQuickSearch(entries, 'cal', 10).map((r) => r.title)).toEqual(['Calendar'])
     const s = rankQuickSearch(entries, 'ess', 10).map((r) => r.title)
     expect(s).toEqual(['Passkeys & sessions', 'Messages'])

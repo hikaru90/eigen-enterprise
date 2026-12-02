@@ -34,16 +34,30 @@ function build(role: 'owner' | 'member') {
 
 describe('buildQuickSearchEntries', () => {
   it('lists active, non-internal modules the person may open; not inactive ones', () => {
-    const modules = build('owner').filter((e) => e.kind === 'module').map((e) => e.title)
+    const modules = build('owner')
+      .filter((e) => e.kind === 'module')
+      .map((e) => e.title)
     expect(modules).toEqual(expect.arrayContaining(['Messages', 'Website', 'Contacts']))
     expect(modules).not.toContain('Calendar')
     expect(modules).not.toContain('Kernel')
   })
 
   it('features are the nav pages, settings and company sections the person may open', () => {
-    const owner = build('owner').filter((e) => e.kind === 'feature').map((e) => e.href)
-    expect(owner).toEqual(expect.arrayContaining(['/coworkers', '/settings', '/settings/ai-usage', '/settings/org', '/settings/export']))
-    const member = build('member').filter((e) => e.kind === 'feature').map((e) => e.href)
+    const owner = build('owner')
+      .filter((e) => e.kind === 'feature')
+      .map((e) => e.href)
+    expect(owner).toEqual(
+      expect.arrayContaining([
+        '/coworkers',
+        '/settings',
+        '/settings/ai-usage',
+        '/settings/org',
+        '/settings/export',
+      ]),
+    )
+    const member = build('member')
+      .filter((e) => e.kind === 'feature')
+      .map((e) => e.href)
     expect(member).not.toContain('/settings/export')
     expect(member).toContain('/settings/org')
   })
@@ -56,14 +70,38 @@ describe('buildQuickSearchEntries', () => {
   it('people: members and co-workers to their profile, contacts to their card', () => {
     const people = build('member').filter((e) => e.kind === 'person')
     expect(people).toEqual([
-      { kind: 'person', id: 'person:u1', title: 'Anna', subtitle: 'Admin · Sales', href: '/settings/org/u1' },
-      { kind: 'person', id: 'person:u2', title: 'Robo', subtitle: 'AI co-worker', href: '/settings/org/u2' },
-      { kind: 'person', id: 'contact:c1', title: 'Jo', subtitle: 'Contact · Acme', href: '/m/email/people/c1' },
+      {
+        kind: 'person',
+        id: 'person:u1',
+        title: 'Anna',
+        subtitle: 'Admin · Sales',
+        href: '/settings/org/u1',
+      },
+      {
+        kind: 'person',
+        id: 'person:u2',
+        title: 'Robo',
+        subtitle: 'AI co-worker',
+        href: '/settings/org/u2',
+      },
+      {
+        kind: 'person',
+        id: 'contact:c1',
+        title: 'Jo',
+        subtitle: 'Contact · Acme',
+        href: '/m/email/people/c1',
+      },
     ])
   })
 
   it('ends with the company brain', () => {
     const all = build('member')
-    expect(all.at(-1)).toEqual({ kind: 'brain', id: 'brain', title: 'Company brain', subtitle: null, href: COMPANY_BRAIN_HREF })
+    expect(all.at(-1)).toEqual({
+      kind: 'brain',
+      id: 'brain',
+      title: 'Company brain',
+      subtitle: null,
+      href: COMPANY_BRAIN_HREF,
+    })
   })
 })

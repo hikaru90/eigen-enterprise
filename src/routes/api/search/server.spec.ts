@@ -36,7 +36,15 @@ describe('GET /api/search', () => {
   })
 
   it('runs search.quick as the signed-in person', async () => {
-    const results = [{ kind: 'module', id: 'module:/calendar', title: 'Calendar', subtitle: null, href: '/calendar' }]
+    const results = [
+      {
+        kind: 'module',
+        id: 'module:/calendar',
+        title: 'Calendar',
+        subtitle: null,
+        href: '/calendar',
+      },
+    ]
     runMock.mockResolvedValue({ results })
     const out = await call({ id: 'u1' }, 'cal')
     expect(out).toEqual({ status: 200, body: { results } })

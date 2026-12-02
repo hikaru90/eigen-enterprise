@@ -1464,5 +1464,11 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "spotlight_results_label": "Suchergebnisse",
+  "spotlight_kind_feature": "Seite",
+  "spotlight_kind_module": "Modul",
+  "spotlight_kind_person": "Person",
+  "spotlight_kind_brain": "Gehirn",
+  "spotlight_search_failed": "Suche fehlgeschlagen: {error}"
 }

@@ -1,5 +1,5 @@
-import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
+import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
 import { COMPANY_SECTIONS } from './company-nav'
 import { buildShellNav } from './nav'
@@ -17,10 +17,25 @@ import { SETTINGS_SECTIONS } from './settings-nav'
 export const COMPANY_BRAIN_HREF = '/m/memory/capture'
 
 type ManifestLike = { id: string; name: string; internal?: boolean }
-export type OrgSeat = { id: string; name: string; kind: 'human' | 'coworker'; role: 'owner' | 'admin' | 'member'; title: string | null }
-export type ContactSeat = { id: string; name: string; organisation: string | null; title: string | null }
+export type OrgSeat = {
+  id: string
+  name: string
+  kind: 'human' | 'coworker'
+  role: 'owner' | 'admin' | 'member'
+  title: string | null
+}
+export type ContactSeat = {
+  id: string
+  name: string
+  organisation: string | null
+  title: string | null
+}
 
-const ROLE_LABEL: Record<OrgSeat['role'], string> = { owner: 'Owner', admin: 'Admin', member: 'Member' }
+const ROLE_LABEL: Record<OrgSeat['role'], string> = {
+  owner: 'Owner',
+  admin: 'Admin',
+  member: 'Member',
+}
 
 export function buildQuickSearchEntries(input: {
   manifests: readonly ManifestLike[]
@@ -31,7 +46,12 @@ export function buildQuickSearchEntries(input: {
 }): QuickSearchEntry[] {
   const { capabilities } = input
   const seen = new Set<string>()
-  const page = (kind: 'feature' | 'module', title: string, href: string, subtitle: string | null): QuickSearchEntry[] => {
+  const page = (
+    kind: 'feature' | 'module',
+    title: string,
+    href: string,
+    subtitle: string | null,
+  ): QuickSearchEntry[] => {
     const id = `${kind}:${href}#${title}`
     if (!canOpen(capabilities, href) || seen.has(id)) return []
     seen.add(id)
@@ -57,7 +77,10 @@ export function buildQuickSearchEntries(input: {
       kind: 'person' as const,
       id: `person:${p.id}`,
       title: p.name,
-      subtitle: p.kind === 'coworker' ? 'AI co-worker' : [ROLE_LABEL[p.role], p.title].filter(Boolean).join(' · '),
+      subtitle:
+        p.kind === 'coworker'
+          ? 'AI co-worker'
+          : [ROLE_LABEL[p.role], p.title].filter(Boolean).join(' · '),
       href: `/settings/org/${p.id}`,
     })),
     ...input.contacts.map((c) => ({
@@ -69,6 +92,12 @@ export function buildQuickSearchEntries(input: {
     })),
   ]
 
-  const brain: QuickSearchEntry = { kind: 'brain', id: 'brain', title: 'Company brain', subtitle: null, href: COMPANY_BRAIN_HREF }
+  const brain: QuickSearchEntry = {
+    kind: 'brain',
+    id: 'brain',
+    title: 'Company brain',
+    subtitle: null,
+    href: COMPANY_BRAIN_HREF,
+  }
   return [...features, ...modules, ...people, brain]
 }

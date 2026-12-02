@@ -52,7 +52,11 @@ function score(entry: QuickSearchEntry, q: string): number {
 }
 
 /** The best matches first; ties keep the sources' order (features, modules, people, brain). */
-export function rankQuickSearch(entries: readonly QuickSearchEntry[], query: string, limit: number): QuickSearchEntry[] {
+export function rankQuickSearch(
+  entries: readonly QuickSearchEntry[],
+  query: string,
+  limit: number,
+): QuickSearchEntry[] {
   const q = fold(query.trim())
   if (q === '') return []
   return entries

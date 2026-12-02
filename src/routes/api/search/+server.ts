@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
-import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { json } from '@sveltejs/kit'
+import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { personRun } from '$lib/server/org/person-run'
 
@@ -15,7 +15,12 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
   const query = url.searchParams.get('q')?.trim() ?? ''
   if (query === '') return json({ error: 'Type something to search for (q).' }, { status: 400 })
-  if (query.length > 200) return json({ error: 'A search is at most 200 characters.' }, { status: 400 })
-  const out = await personRun<{ results: QuickSearchEntry[] }>({ id: locals.user.id }, 'search.quick', { query })
+  if (query.length > 200)
+    return json({ error: 'A search is at most 200 characters.' }, { status: 400 })
+  const out = await personRun<{ results: QuickSearchEntry[] }>(
+    { id: locals.user.id },
+    'search.quick',
+    { query },
+  )
   return json(out)
 }

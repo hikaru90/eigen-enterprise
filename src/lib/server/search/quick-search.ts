@@ -1,10 +1,14 @@
+import { KernelError } from '$lib/kernel/errors'
 import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import type { ToolContext } from '$lib/kernel/types'
-import { KernelError } from '$lib/kernel/errors'
 import { capabilitiesFor } from '$lib/server/auth/capabilities'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
-import { buildQuickSearchEntries, type ContactSeat, type OrgSeat } from '$lib/shell/quick-search-sources'
+import {
+  buildQuickSearchEntries,
+  type ContactSeat,
+  type OrgSeat,
+} from '$lib/shell/quick-search-sources'
 
 /**
  * The live sources of search.quick (wish b932e322): the caller's capabilities (their role),
@@ -14,7 +18,11 @@ import { buildQuickSearchEntries, type ContactSeat, type OrgSeat } from '$lib/sh
  */
 export async function quickSearchSources(ctx: ToolContext): Promise<QuickSearchEntry[]> {
   const role = await getUserRole(ctx.principal.id)
-  if (!role) throw new KernelError('unknown_principal', `search.quick: ${ctx.principal.id} is not a member of the company.`)
+  if (!role)
+    throw new KernelError(
+      'unknown_principal',
+      `search.quick: ${ctx.principal.id} is not a member of the company.`,
+    )
   const kernel = await appKernel()
   const activations = await kernel.activations.list()
   const on = (id: string) => activations.get(id) === true
@@ -23,7 +31,8 @@ export async function quickSearchSources(ctx: ToolContext): Promise<QuickSearchE
       ? ((await kernel.registry.execute('org.chart', {}, ctx)) as { people: OrgSeat[] }).people
       : ([] as OrgSeat[]),
     on('contacts')
-      ? ((await kernel.registry.execute('contacts.list', {}, ctx)) as { contacts: ContactSeat[] }).contacts
+      ? ((await kernel.registry.execute('contacts.list', {}, ctx)) as { contacts: ContactSeat[] })
+          .contacts
       : ([] as ContactSeat[]),
   ])
   return buildQuickSearchEntries({

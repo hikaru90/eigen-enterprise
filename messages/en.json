@@ -1466,5 +1466,11 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "spotlight_results_label": "Search results",
+  "spotlight_kind_feature": "Page",
+  "spotlight_kind_module": "Module",
+  "spotlight_kind_person": "Person",
+  "spotlight_kind_brain": "Brain",
+  "spotlight_search_failed": "Search failed: {error}"
 }
