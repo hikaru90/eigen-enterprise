@@ -11,6 +11,7 @@ import {
   requireWriter,
   type MemoryWriter,
 } from './assistant-writes'
+import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
 import { createRouteTools, type RouteToolDeps } from './route-tools'
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
@@ -56,6 +57,7 @@ export type MemoryToolDeps = {
   thoughts?: ThoughtToolDeps
   /** memory.intake — what the brain took in (intake-tools.ts); it shares writerOf unless given its own. */
   intake?: IntakeToolDeps
+  brainMoments?: Omit<BrainMomentToolDeps, 'writerOf'>
   route?: RouteToolDeps
   /** Projects, scheduled tasks, timeline items (project-schedule-tools.ts); they share writerOf unless given their own. */
   projectSchedule?: ProjectScheduleToolDeps
@@ -316,6 +318,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createOwnTaskTools({ writerOf: opts.writerOf, ...opts.ownTasks }),
     ...createThoughtTools({ writerOf: opts.writerOf, ...opts.thoughts }),
     ...createIntakeTools({ writerOf: opts.writerOf, ...opts.intake }),
+    ...createBrainMomentTools({ writerOf: opts.writerOf, ...opts.brainMoments }),
     ...createRouteTools({ writerOf: opts.writerOf, ...opts.route }),
     ...createTaskTools({ writerOf: opts.writerOf, ...opts.tasks }),
     ...createReminderTools({ writerOf: opts.writerOf, ...opts.reminders }),

@@ -473,6 +473,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/members ?/setOpenJoin': tool('members.set_open_join'),
   '/(nucleus)/settings/members ?/setRole': tool('members.set_role'),
   '/(nucleus)/settings/members ?/updateGroup': tool('members.group_update'),
+  // Wishes 2026-12-03 stream M: a lightning question's one-tap answer (brain page, Projects, dashboard).
+  '/api/memory/lightning POST': tool('memory.lightning_answer'),
   '/api/onboarding/name POST': tool('members.set_my_called'),
   '/api/people/avatar/upload POST': tool('coworkers.avatar_upload'),
   '/api/profile PUT': tool('members.set_my_name'),
