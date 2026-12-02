@@ -11,6 +11,7 @@ import {
   loadCurrentConversation,
   loadPendingApprovalsByTool,
 } from '$lib/server/chat/current-conversation'
+import { isTurnRunning } from '$lib/server/chat/running-turns'
 import { getDb } from '$lib/server/db'
 import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
 
@@ -39,6 +40,7 @@ export async function loadAssistantConversation(
 
   return {
     ...transcript,
+    running: transcript.sessionId !== null && isTurnRunning(transcript.sessionId),
     providerReady: await isCompanyProviderReady(),
     isAdmin,
     approvalMode,

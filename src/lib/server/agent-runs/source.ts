@@ -1,3 +1,4 @@
+import { isTurnRunning } from '$lib/server/chat/running-turns'
 import type { RunSummary } from '$lib/agent-runs/feed'
 import { runTitle } from '$lib/agent-runs/titles'
 import { sessionIdOfConversationKey } from '$lib/kernel/engines/durable'
@@ -78,6 +79,7 @@ export function createAgentRunsSource(deps: {
           }),
         renamable: row.llmUserId === viewerUserId,
         chat: row.runPrincipalId === null,
+        running: row.runPrincipalId === null && isTurnRunning(sessionOf(row)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))

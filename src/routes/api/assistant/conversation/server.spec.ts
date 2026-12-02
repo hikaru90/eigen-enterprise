@@ -86,6 +86,16 @@ describe('GET /api/assistant/conversation', () => {
     })
   })
 
+  it('says whether a turn of the session still runs on the server (wish 7cab338c)', async () => {
+    const { markTurnRunning } = await import('$lib/server/chat/running-turns')
+    loadConversationMock.mockResolvedValue({ sessionId: 's-run', messages: [] })
+    expect((await call({ id: 'u1' })).body.running).toBe(false)
+    const release = markTurnRunning('s-run')
+    expect((await call({ id: 'u1' })).body.running).toBe(true)
+    release()
+    expect((await call({ id: 'u1' })).body.running).toBe(false)
+  })
+
   it('starts empty when the member has no saved conversation', async () => {
     const { body } = await call({ id: 'u1' })
     expect(body).toMatchObject({ sessionId: null, turns: [] })

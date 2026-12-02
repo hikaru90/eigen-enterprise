@@ -370,8 +370,9 @@
       <Button
         type="button"
         onclick={chat.busy ? () => chat.stop() : send}
-        disabled={!chat.busy && !canSend}
+        disabled={chat.background || (!chat.busy && !canSend)}
         aria-label={chat.busy ? 'Stop' : 'Send'}
+        title={chat.background ? 'This reply runs on the server; it shows here when it is done.' : undefined}
         data-testid="assistant-send"
         class={[
           'size-9 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary/85',

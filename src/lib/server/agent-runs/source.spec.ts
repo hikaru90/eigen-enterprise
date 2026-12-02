@@ -43,6 +43,7 @@ describe('createAgentRunsSource', () => {
       'createdAt',
       'id',
       'renamable',
+      'running',
       'title',
       'updatedAt',
     ])
@@ -50,6 +51,15 @@ describe('createAgentRunsSource', () => {
     expect(runs.map((r) => r.title)).toEqual(['Chat with Ada Park', 'Chat with a team member'])
     expect(JSON.stringify(runs)).not.toMatch(/prov-secret|user-a|user-b/)
     expect(typeof runs[0].createdAt).toBe('string')
+  })
+
+  it('marks a chat whose turn still runs on the server (wish 7cab338c)', async () => {
+    const { markTurnRunning } = await import('$lib/server/chat/running-turns')
+    const source = createAgentRunsSource({ index: await seeded(), harness: vi.fn() })
+    const release = markTurnRunning('b')
+    const running = Object.fromEntries((await source.list('viewer')).map((r) => [r.conversationKey, r.running]))
+    release()
+    expect(running).toEqual({ 'orchestrator:a': false, 'orchestrator:b': true })
   })
 
   it('titles a chat after its first message when there is one', async () => {
