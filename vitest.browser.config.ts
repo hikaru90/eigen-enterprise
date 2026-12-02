@@ -210,6 +210,7 @@ export default defineConfig({
       'src/lib/components/assistant/brain-knows.svelte.spec.ts',
       'src/lib/components/assistant/memory-brain.svelte.spec.ts',
       'src/lib/brand-theme/water-flow.svelte.spec.ts',
+      'src/lib/brand-theme/active-style-cascade.svelte.spec.ts',
       'modules/contacts/ui/*.svelte.spec.ts',
       'modules/calendar/ui/*.svelte.spec.ts',
       'modules/email/inbox/ui/*.svelte.spec.ts',
