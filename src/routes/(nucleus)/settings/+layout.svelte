@@ -40,7 +40,7 @@
       tabTestId={(id) => `company-nav-${id}`}
     >
       {#snippet info()}
-        <p>Who the company is and who works in it: its name and logo, members, the org chart and the AI co-workers.</p>
+        <p>Who the company is and who works in it: its name and logo, members and the org chart.</p>
       {/snippet}
     </PageHeader>
     <div class="mt-8 min-w-0">
