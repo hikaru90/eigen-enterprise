@@ -1,3 +1,4 @@
+import type { MyWorkResult } from '../../../../../../modules/memory/my-work-tools'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { error, fail, redirect } from '@sveltejs/kit'
@@ -13,7 +14,6 @@ import {
   markTaskSeen,
 } from '$lib/server/memory/assigned-tasks/service'
 import { loadTimelinePageData } from '../../../../timeline/timeline-page-load'
-import type { MyWorkResult } from '../../../../../../modules/memory/my-work-tools'
 
 /**
  * Projects › Tasks, the Projects area's landing (wish b3333130 + 1010d6d6):

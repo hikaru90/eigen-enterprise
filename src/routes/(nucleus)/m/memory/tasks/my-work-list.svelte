@@ -40,7 +40,7 @@
           <a href={item.href} class="flex min-w-0 items-center gap-3 px-3 py-2 hover:bg-accent">
             <span class="min-w-0 flex-1 truncate text-sm text-foreground">{item.title}</span>
             <span class="shrink-0 text-xs text-muted-foreground">
-              {SOURCE[item.source]()}{#if item.from}{' · '}{m.my_work_from({ from: item.from })}{/if}
+              {SOURCE[item.source]()}{#if item.from}&ensp;·&ensp;{m.my_work_from({ from: item.from })}{/if}
             </span>
             {#if day(item.when)}
               <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{day(item.when)}</span>

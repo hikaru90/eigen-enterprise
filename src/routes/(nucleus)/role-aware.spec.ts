@@ -171,7 +171,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
 
   it('the settings tabs hold only sections they can open', () => {
     const tabs = settingsSections(member)
-    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys'])
+    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys', 'company-brain', 'brand'])
     expect(companySections(member).map((t) => t.id)).toEqual(['org'])
     for (const tab of [...tabs, ...companySections(member)]) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
   })
