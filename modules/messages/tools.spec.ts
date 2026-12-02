@@ -161,6 +161,41 @@ describe('messages.* write tools (the person acts with their own access)', () =>
     expect(message.attachments).toHaveLength(1)
   })
 
+  it('shares a Drive file as a link (80e2808a): an in-app card, and who of the members cannot open it', async () => {
+    const { run, drive } = await writeSetup()
+    const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
+    drive.folders.push({ id: 'bea-private', parentId: null, name: 'Bea', grants: [{ subject: { kind: 'user', userId: 'bea' }, level: 'manage' }] })
+    drive.files.push({ id: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', size: 42, folderId: 'bea-private', ownerId: 'bea' })
+
+    const posted = (await run('messages.post', 'bea', { conversation_id: conversation.id, body: '', file_link_id: 'f-plan' })) as {
+      message: Msg & { attachments: Array<{ fileId: string; name: string; mime: string; link: boolean }> }
+      members_without_access: Array<{ id: string; name: string }>
+    }
+    expect(posted.message.attachments).toEqual([expect.objectContaining({ fileId: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', link: true })])
+    // Never widened silently: Carl is named, nothing was shared.
+    expect(posted.members_without_access).toEqual([{ id: 'carl', name: 'Carl Member' }])
+
+    // Carl sees the card and that he cannot open it; Bea (the sharer) sees who cannot.
+    expect(await run('messages.file_access', 'carl', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', canOpen: false, membersWithoutAccess: [] }],
+    })
+    expect(await run('messages.file_access', 'bea', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', canOpen: true, membersWithoutAccess: [{ id: 'carl', name: 'Carl Member' }] }],
+    })
+    // Once the file is shared with him (Drive sharing), he can.
+    drive.folders.find((x) => x.id === 'bea-private')!.grants!.push({ subject: { kind: 'user', userId: 'carl' }, level: 'view' })
+    expect(await run('messages.file_access', 'carl', { message_id: posted.message.id })).toMatchObject({ files: [{ canOpen: true }] })
+  })
+
+  it('links only a file the sharer may open, once per message, never also attached', async () => {
+    const { run, drive } = await writeSetup()
+    const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
+    drive.folders.push({ id: 'carl-private', parentId: null, name: 'Carl', grants: [{ subject: { kind: 'user', userId: 'carl' }, level: 'manage' }] })
+    drive.files.push({ id: 'f-carl', name: 'Carl.txt', mime: 'text/plain', size: 1, folderId: 'carl-private', ownerId: 'carl' })
+    await expect(run('messages.post', 'bea', { conversation_id: conversation.id, body: 'x', file_link_id: 'f-carl' })).rejects.toThrow(/file not found/)
+    await expect(run('messages.post', 'carl', { conversation_id: conversation.id, body: 'x', file_link_id: 'f-carl', attachment_ids: ['f-carl'] })).rejects.toThrow(/attached once/)
+  })
+
   it('do not disturb on and off', async () => {
     const { run } = await writeSetup()
     expect(await run('messages.set_do_not_disturb', 'bea', { do_not_disturb: true })).toMatchObject({ presence: { doNotDisturb: true } })
@@ -218,6 +253,7 @@ describe('messages.* for an AI co-worker (plan/phase-ai-coworkers.md C3: a membe
         'messages.thread',
         'messages.search',
         'messages.members',
+        'messages.file_access',
         'messages.open_dm',
         'messages.post',
         'messages.react',

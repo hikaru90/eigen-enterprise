@@ -1470,5 +1470,20 @@
   "assistant_compact_hint": "Ältere Nachrichten für den Assistenten zusammenfassen. Du siehst weiterhin jede Nachricht.",
   "assistant_compaction_marker": "Ältere Nachrichten für den Assistenten zusammengefasst",
   "assistant_compact_nothing": "Noch nichts zu verdichten: Das Gespräch ist noch kurz.",
-  "assistant_compact_failed": "Das Verdichten hat nicht geklappt. Bitte versuch es noch einmal."
+  "assistant_compact_failed": "Das Verdichten hat nicht geklappt. Bitte versuch es noch einmal.",
+  "messages_file_link_button": "Drive-Datei als Link teilen",
+  "messages_file_link_picker": "Drive-Datei teilen",
+  "messages_file_link_search": "Drive-Dateien durchsuchen",
+  "messages_file_link_loading": "Dateien werden geladen…",
+  "messages_file_link_none": "Keine Drive-Dateien verfügbar.",
+  "messages_file_link_no_match": "Keine Drive-Datei passt zu „{query}“.",
+  "messages_file_link_list": "Drive-Dateien",
+  "messages_file_link_pending": "Als Link geteilt · {where}",
+  "messages_file_link_remove": "{name} entfernen",
+  "messages_file_link_kind": "Drive-Datei · Im Drive öffnen",
+  "messages_file_link_cannot_open": "Du kannst diese Datei nicht öffnen. Bitte {name}, sie im Drive mit dir zu teilen.",
+  "messages_file_link_others_cannot": "Diese Datei nicht öffnen können: {names}.",
+  "messages_file_link_share_them": "Mit ihnen teilen (ansehen)",
+  "messages_file_link_sharing": "Wird geteilt…",
+  "messages_file_link_shared": "Geteilt: alle hier können sie jetzt öffnen."
 }

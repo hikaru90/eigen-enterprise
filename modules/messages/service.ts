@@ -227,7 +227,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Peopl
         ? []
         : files
             .filter((a) => a.messageId === m.id && a.voiceDurationMs === null)
-            .map((a) => ({ fileId: a.fileId, name: a.name, mime: a.mime, size: a.size, image: isInlineImage(a.mime) })),
+            .map((a) => ({ fileId: a.fileId, name: a.name, mime: a.mime, size: a.size, image: !a.link && isInlineImage(a.mime), link: a.link })),
       voice: deleted
         ? []
         : files.flatMap((a) =>
@@ -418,6 +418,11 @@ export function normalizeBody(raw: string): string {
 
 export type PostOptions = {
   parentId?: string | null
+  /**
+   * A Drive file shared as a link (Contribute 80e2808a): any file the writer may open, wherever it
+   * lives. The message carries an in-app card; its access stays the Drive's (nobody gains access).
+   */
+  fileLinkId?: string | null
   /** The message this one quotes ("Reply"): any live message of the same conversation. */
   replyToId?: string | null
   attachmentIds?: string[]
@@ -441,7 +446,12 @@ export async function postMessage(
   const attachmentIds = [...new Set(opts.attachmentIds ?? [])]
   const voiceClips = opts.voiceClips ?? []
   const voiceIds = [...new Set(voiceClips.map((v) => v.fileId))]
-  if (voiceIds.length !== voiceClips.length || voiceIds.some((id) => attachmentIds.includes(id))) {
+  const linkId = opts.fileLinkId ?? null
+  if (
+    voiceIds.length !== voiceClips.length ||
+    voiceIds.some((id) => attachmentIds.includes(id)) ||
+    (linkId !== null && (attachmentIds.includes(linkId) || voiceIds.includes(linkId)))
+  ) {
     throw new MessagesError('invalid', 'a file is attached once: as a file or as a voice recording')
   }
   for (const v of voiceClips) {
@@ -449,10 +459,10 @@ export async function postMessage(
       throw new MessagesError('invalid', `a voice recording is 1 ms to ${MAX_VOICE_CLIP_MS} ms long`)
     }
   }
-  if (attachmentIds.length + voiceIds.length > MAX_ATTACHMENTS) {
+  if (attachmentIds.length + voiceIds.length + (linkId === null ? 0 : 1) > MAX_ATTACHMENTS) {
     throw new MessagesError('invalid', `a message carries at most ${MAX_ATTACHMENTS} files`)
   }
-  const hasFiles = attachmentIds.length + voiceIds.length > 0
+  const hasFiles = attachmentIds.length + voiceIds.length > 0 || linkId !== null
   const body = hasFiles && rawBody.trim() === '' ? '' : normalizeBody(rawBody)
   const c = await visible(d, actorId, conversationId, 'edit')
   let parent: Message | null = null
@@ -472,6 +482,7 @@ export async function postMessage(
   const recordings = await attachableFiles(d, actorId, c, voiceIds)
   if (recordings.some((f) => !isAudio(f.mime))) throw new MessagesError('invalid', 'a voice recording must be an audio file')
   const files = await attachableFiles(d, actorId, c, attachmentIds)
+  const linked = linkId === null ? null : await linkableFile(d, actorId, linkId)
   const m: Message = {
     id: newId(d),
     conversationId: c.id,
@@ -489,7 +500,7 @@ export async function postMessage(
   // The recording comes first (it is played above the transcript), then the ordinary files.
   const durationOf = new Map(voiceClips.map((v) => [v.fileId, v.durationMs]))
   await d.store.insertAttachments(
-    [...recordings, ...files].map(
+    [...recordings, ...files, ...(linked ? [linked] : [])].map(
       (f, position): Attachment => ({
         messageId: m.id,
         fileId: f.id,
@@ -498,6 +509,7 @@ export async function postMessage(
         mime: f.mime,
         size: f.size,
         voiceDurationMs: durationOf.get(f.id) ?? null,
+        link: f === linked,
       }),
     ),
   )
@@ -524,6 +536,49 @@ async function attachableFiles(d: MessagesDeps, actorId: string, c: Conversation
       throw new MessagesError('invalid', 'attach files by uploading them to this conversation')
     }
     out.push(f)
+  }
+  return out
+}
+
+/** A file shared as a link: any Drive file the writer may open (else "not found": its existence never leaks). */
+async function linkableFile(d: MessagesDeps, actorId: string, fileId: string): Promise<DriveFileInfo> {
+  const f = await requireDrive(d).fileInfo(actorId, fileId)
+  if (!f) throw new MessagesError('not_found', 'file not found')
+  return f
+}
+
+export type MemberRef = { id: string; name: string }
+
+/** The conversation's members (everyone who may read it; but the sharer) the Drive would not let open the file. */
+export async function membersWithoutFileAccess(d: MessagesDeps, c: Conversation, fileId: string, sharerId: string): Promise<MemberRef[]> {
+  const drive = requireDrive(d)
+  const out: MemberRef[] = []
+  for (const p of await conversationMembers(d, sharerId, c.id)) {
+    if (p.id === sharerId) continue
+    if (!(await drive.fileInfo(p.id, fileId))) out.push({ id: p.id, name: p.name.trim() || p.email })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export type FileLinkAccess = { fileId: string; canOpen: boolean; membersWithoutAccess: MemberRef[] }
+
+/**
+ * The Drive files a message shares as links, as the reader sees them: whether they may open each,
+ * and — for the sharer only — which members may not (so they can share it with them in the Drive).
+ */
+export async function fileLinkAccess(d: MessagesDeps, actorId: string, messageId: string): Promise<FileLinkAccess[]> {
+  const m = isId(messageId) ? await d.store.getMessage(messageId) : null
+  if (!m) throw new MessagesError('not_found', 'message not found')
+  const c = await visible(d, actorId, m.conversationId)
+  if (m.deletedAt) return []
+  const drive = requireDrive(d)
+  const out: FileLinkAccess[] = []
+  for (const a of (await d.store.attachmentsFor([m.id])).filter((x) => x.link)) {
+    out.push({
+      fileId: a.fileId,
+      canOpen: (await drive.fileInfo(actorId, a.fileId)) !== null,
+      membersWithoutAccess: actorId === m.authorId ? await membersWithoutFileAccess(d, c, a.fileId, actorId) : [],
+    })
   }
   return out
 }
@@ -576,7 +631,7 @@ export async function uploadAttachments(
   const errors: string[] = []
   for (const f of files) {
     const r = await drive.upload(actorId, folderId, f)
-    if (r.ok) uploaded.push({ fileId: r.file.id, name: r.file.name, mime: r.file.mime, size: r.file.size, image: isInlineImage(r.file.mime) })
+    if (r.ok) uploaded.push({ fileId: r.file.id, name: r.file.name, mime: r.file.mime, size: r.file.size, image: isInlineImage(r.file.mime), link: false })
     else errors.push(r.error)
   }
   return { uploaded, errors }

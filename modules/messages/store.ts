@@ -45,6 +45,8 @@ export type Attachment = {
   size: number
   /** Set: this file is the message's dictated voice recording, this long; null for ordinary files. */
   voiceDurationMs: number | null
+  /** Shared as a link (0220, Contribute 80e2808a): any Drive file, its access unchanged; false for files uploaded here. */
+  link: boolean
 }
 
 export type ThreadStats = {

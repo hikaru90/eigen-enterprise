@@ -7,6 +7,7 @@ import {
 } from '../../../../../../http'
 import {
   listMessages,
+  membersWithoutFileAccess,
   MessagesError,
   postMessage,
 } from '../../../../../../service'
@@ -24,7 +25,9 @@ export const GET: RequestHandler = ({ locals, params, url }) =>
  * Post { body (Markdown), parentId? (a thread reply), replyToId? (the message
  * this one quotes — same conversation only), attachmentIds? (files uploaded
  * via ./attachments), voiceClips? ([{ fileId, durationMs }]: the dictated
- * recording(s) the body was transcribed from, uploaded via ./attachments) }. DMs, @mentions and thread participants get a
+ * recording(s) the body was transcribed from, uploaded via ./attachments),
+ * fileLinkId? (a Drive file the writer may open, shared as a link: the answer
+ * then names membersWithoutAccess) }. DMs, @mentions and thread participants get a
  * push when they are not looking at it.
  */
 export const POST: RequestHandler = ({ locals, params, request }) =>
@@ -37,13 +40,19 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     if (b.replyToId !== undefined && b.replyToId !== null && typeof b.replyToId !== 'string') {
       throw new MessagesError('invalid', 'replyToId must be a message id')
     }
+    if (b.fileLinkId !== undefined && b.fileLinkId !== null && (typeof b.fileLinkId !== 'string' || b.fileLinkId === '')) {
+      throw new MessagesError('invalid', 'fileLinkId must be a Drive file id')
+    }
+    const fileLinkId = (b.fileLinkId as string | null | undefined) ?? null
     const { message, conversation, parent } = await postMessage(d, userId, params.id, b.body, {
       parentId: (b.parentId as string | null | undefined) ?? null,
       replyToId: (b.replyToId as string | null | undefined) ?? null,
       attachmentIds: stringList(b.attachmentIds, 'attachmentIds'),
       voiceClips: voiceClipList(b.voiceClips),
+      fileLinkId,
     })
     const { pushNewMessage } = await import('../../../../../../live')
     pushNewMessage(d, conversation, message)
-    return { message, parent }
+    if (fileLinkId === null) return { message, parent }
+    return { message, parent, membersWithoutAccess: await membersWithoutFileAccess(d, conversation, fileLinkId, userId) }
   })

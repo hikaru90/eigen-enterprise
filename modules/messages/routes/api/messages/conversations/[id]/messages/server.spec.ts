@@ -71,3 +71,19 @@ describe('POST messages with voiceClips', () => {
     expect((await post('bea', ch.id, { body: 'x', voiceClips: [{ fileId: 'f' }] })).status).toBe(400)
   })
 })
+
+describe('POST messages with fileLinkId (Contribute 80e2808a)', () => {
+  it('shares a Drive file as a link and names the members who cannot open it', async () => {
+    const f = depthFixture()
+    live.deps = f.deps
+    const ch = await createChannel(f.deps, 'bea', { name: 'plans', private: true, userIds: ['carl'] })
+    f.drive.folders.push({ id: 'bea-own', parentId: null, name: 'Bea', grants: [{ subject: { kind: 'user', userId: 'bea' }, level: 'manage' }] })
+    f.drive.files.push({ id: 'f1', name: 'Plan.pdf', mime: 'application/pdf', size: 3, folderId: 'bea-own', ownerId: 'bea' })
+    const res = await post('bea', ch.id, { body: '', fileLinkId: 'f1' })
+    expect(res.status).toBe(200)
+    const out = (await res.json()) as { message: { attachments: Array<{ link: boolean }> }; membersWithoutAccess: Array<{ id: string }> }
+    expect(out.message.attachments).toMatchObject([{ link: true }])
+    expect(out.membersWithoutAccess.map((m) => m.id)).toEqual(['carl'])
+    expect((await post('bea', ch.id, { body: 'x', fileLinkId: 7 })).status).toBe(400)
+  })
+})

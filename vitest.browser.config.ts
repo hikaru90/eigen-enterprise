@@ -140,6 +140,8 @@ export default defineConfig({
       'modules/messages/ui/message-edit.svelte.spec.ts',
       'modules/messages/ui/message-composer.svelte.spec.ts',
       'modules/messages/ui/drive-folder-picker.svelte.spec.ts',
+      'modules/messages/ui/drive-file-picker.svelte.spec.ts',
+      'modules/messages/ui/file-link-card.svelte.spec.ts',
       'modules/messages/ui/emoji-picker.svelte.spec.ts',
       'modules/messages/ui/reply-quote.svelte.spec.ts',
       'modules/messages/ui/voice-player.svelte.spec.ts',

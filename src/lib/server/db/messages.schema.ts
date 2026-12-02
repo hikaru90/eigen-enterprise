@@ -111,6 +111,8 @@ export const messageAttachments = pgTable(
     size: bigint('size', { mode: 'number' }).notNull(),
     /** Set: this file is the message's dictated voice recording, this long (0156). Null for ordinary files. */
     voiceDurationMs: integer('voice_duration_ms'),
+    /** A Drive file shared as a link (0220, Contribute 80e2808a), not uploaded into the conversation's folder. */
+    link: boolean('link').default(false).notNull(),
   },
   (t) => [primaryKey({ columns: [t.messageId, t.fileId], name: 'message_attachments_pk' })],
 )
