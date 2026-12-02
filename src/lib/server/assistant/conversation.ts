@@ -11,9 +11,9 @@ import {
   loadCurrentConversation,
   loadPendingApprovalsByTool,
 } from '$lib/server/chat/current-conversation'
-import { runningChatTurns } from './running-turns'
 import { getDb } from '$lib/server/db'
 import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
+import { runningChatTurns } from './running-turns'
 
 /**
  * The company agent's current conversation for one member (polish P-1: the

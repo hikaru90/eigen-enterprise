@@ -23,6 +23,8 @@ describe('panel session (board de821eda: the panel survives a full page load in 
     expect(readPanelSession(() => storage)).toEqual({ open: false, tab: 'chat' })
     writePanelSession(() => storage, { open: true, tab: 'chat', run: 9 })
     expect(readPanelSession(() => storage)).toEqual({ open: true, tab: 'chat', run: 9 })
+    writePanelSession(() => storage, { open: true, tab: 'chat', session: 's-2' })
+    expect(readPanelSession(() => storage)).toEqual({ open: true, tab: 'chat', session: 's-2' })
   })
 
   it('has nothing to restore when nothing (usable) is stored', () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { renameRunBody } from '$lib/agent-runs/rename'
 import { KernelError } from '$lib/kernel/errors'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { ASSISTANT_MODULE_ID } from './manifest'
 
 /**

@@ -14,6 +14,7 @@ import {
   composeAgentMessage,
   parseChatAttachments,
 } from '$lib/server/assistant/attachments'
+import { runningChatTurns } from '$lib/server/assistant/running-turns'
 import {
   appDbAsyncLocal,
   appSql,
@@ -24,7 +25,6 @@ import {
 } from '$lib/server/db'
 import { chatSession, chatMessage, type ChatSessionMode } from '$lib/server/db/brain.schema'
 import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
-import { runningChatTurns } from '$lib/server/assistant/running-turns'
 import { errorReport } from '$lib/server/errors/report'
 import { EmptyReplyError, emptyReplyReport, emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
 import {

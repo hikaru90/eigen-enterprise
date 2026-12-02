@@ -54,8 +54,12 @@ export async function writeSessionTitle(
   })
   const raw = extractChatContent(response).trim()
   // Strip wrapping quotes the model may add (structure, not meaning).
-  const title = raw.replace(/^["'“”„«»]+|["'“”„«»]+$/g, '').trim().slice(0, TITLE_MAX)
-  if (!title) throw new Error(`session title for ${input.sessionId}: the model wrote an empty title`)
+  const title = raw
+    .replace(/^["'“”„«»]+|["'“”„«»]+$/g, '')
+    .trim()
+    .slice(0, TITLE_MAX)
+  if (!title)
+    throw new Error(`session title for ${input.sessionId}: the model wrote an empty title`)
   await deps.store(input.sessionId, title)
 }
 

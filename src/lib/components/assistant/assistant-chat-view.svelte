@@ -16,18 +16,20 @@
   import ApprovalModeSelect from '$lib/components/approval-mode-select.svelte'
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
   import ChatReasoningStep from '$lib/components/chat-reasoning-step.svelte'
-  import ChatToolStep from '$lib/components/chat-tool-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import AssistantToolGroup from './assistant-tool-group.svelte'
   import AttachmentChip from './attachment-chip.svelte'
   import { ASSISTANT_ATTACHMENT_ACCEPT, ASSISTANT_ATTACHMENT_LIMITS_TEXT } from './attachments'
+  import { transcriptGroups } from './transcript-groups'
   import VoiceOutputToggle from './voice-output-toggle.svelte'
 
   /**
    * The Chat tab: the current conversation with the company's agent —
-   * transcript (markdown, the model's reasoning collapsed above a reply, a rounded step per tool it ran, approval cards, and a quiet cost
+   * transcript (markdown, the model's reasoning collapsed above a reply, its tool steps folded into one quiet line (wish 9a507e8b), approval cards, and a quiet cost
    * line under each reply) and the composer:
    * attach · message · microphone · send/stop, the microphone directly left of send
    * (Contribute: improve voice input), and "Read replies aloud" labelled under it.
@@ -38,6 +40,7 @@
   let { assistant }: { assistant: AssistantController } = $props()
 
   const chat = $derived(assistant.chat)
+  const groups = $derived(transcriptGroups(chat.entries))
   const attachments = $derived(assistant.attachments)
   let fileInputEl = $state<HTMLInputElement | undefined>(undefined)
   const canSend = $derived(
@@ -160,7 +163,11 @@
       aria-label="Conversation"
       data-testid="nucleus-transcript"
     >
-      {#each chat.entries as entry (entry.key)}
+      {#each groups as group (group.key)}
+        {#if group.kind === 'tools'}
+          <AssistantToolGroup steps={group.steps} />
+        {:else}
+        {@const entry = group.entry}
         {#if entry.role === 'user'}
           <div class="group/message flex w-full flex-col items-end py-1.5">
             <div
@@ -234,14 +241,6 @@
           {/if}
         {:else if entry.role === 'reasoning'}
           <ChatReasoningStep content={entry.content} />
-        {:else if entry.role === 'tool_preview'}
-          <ChatToolStep
-            tool={entry.tool}
-            status={entry.status}
-            inputSummary={entry.inputSummary}
-            resultSummary={entry.resultSummary}
-            testid="tool-preview"
-          />
         {:else if entry.role === 'approval'}
           {@const approvalId = entry.approvalId}
           <ApprovalCard
@@ -256,6 +255,7 @@
             }}
           />
         {/if}
+        {/if}
       {/each}
 
       {#if chat.busy}
@@ -264,7 +264,9 @@
           data-testid="assistant-busy"
         >
           <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} />
-          <span class="min-w-0 truncate">{chat.status ?? 'Working…'}</span>
+          <span class="min-w-0 truncate"
+            >{chat.background ? m.assistant_chat_still_working() : (chat.status ?? 'Working…')}</span
+          >
         </div>
       {/if}
     </div>

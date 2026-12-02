@@ -65,6 +65,8 @@ export class AssistantController {
     this.#deps = deps
     this.fetch = deps.fetch
     this.chat = new AssistantChat(deps)
+    // The chat shown is remembered for this tab, so a reload or a page change brings it back (wish d7d763fb).
+    this.chat.onsession = () => this.#remember()
     this.attachments = new ComposerAttachments(deps.fetch)
     this.door = new OneDoor({ fetch: deps.fetch, ask: (text) => this.ask(text) })
     const remembered = readPanelWidth(deps.storage)
@@ -97,6 +99,7 @@ export class AssistantController {
     const session = readPanelSession(this.#deps.sessionStorage)
     // The past chat that was open comes back, not the newest conversation.
     if (session?.run !== undefined) void this.chat.openRun(session.run)
+    else if (session?.session !== undefined) void this.chat.openSession(session.session)
     if (session?.open) this.openPanel(session.tab)
     else if (session) this.tab = session.tab
   }
@@ -106,6 +109,9 @@ export class AssistantController {
       open: this.open,
       tab: this.tab,
       ...(this.chat.run !== null ? { run: this.chat.run } : {}),
+      ...(this.chat.run === null && this.chat.sessionId !== null
+        ? { session: this.chat.sessionId }
+        : {}),
     })
   }
 
@@ -192,6 +198,7 @@ export class AssistantController {
     this.draft = ''
     this.attachments.clear()
     this.openPanel('chat')
+    this.#remember()
     queueMicrotask(() => this.composerInput?.focus())
   }
 

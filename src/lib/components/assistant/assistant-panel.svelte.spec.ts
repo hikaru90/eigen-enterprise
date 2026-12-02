@@ -8,6 +8,7 @@ import AppShell from '$lib/components/app-shell.svelte'
 import { buildShellNav } from '$lib/shell/nav'
 import { FakeMediaRecorder, installVoiceDoubles } from '$lib/test/voice-doubles'
 import { DICTATION_MISSING_MESSAGE } from '$lib/voice/dictation-readiness'
+import { AssistantChat } from './assistant-chat.svelte'
 import { HANDOFF_PENDING_KEY } from './handoff'
 import { PANEL_SESSION_KEY } from './panel-session'
 import { PANEL_DEFAULT_WIDTH, PANEL_MIN_WIDTH, PANEL_WIDTH_KEY, panelMaxWidth } from './panel-width'
@@ -31,6 +32,10 @@ let usageToday: Record<string, unknown> | null
 let chatReplies: Array<(signal: AbortSignal | null | undefined) => Response> = []
 /** Scripted /api/assistant/route answers (the one door), one per request; empty: a question (to the chat). */
 let routeReplies: Array<() => Response> = []
+/** Run 9's reads while its turn is still answering on the server (wish 7cab338c); empty: stored, done. */
+let run9Running: boolean[] = []
+/** Whether History lists run 9 as answering right now. */
+let run9Listed = false
 /** What the speech-to-text endpoint hears in a dictation test. */
 let voiceTranscript = ''
 
@@ -53,12 +58,29 @@ function stubFetch(): void {
       })
       if (url === '/api/assistant/conversation') return Response.json(conversation)
       if (url === '/api/assistant/conversation?run=9') {
+        const running = run9Running.shift() ?? false
         return Response.json({
           ...conversation,
           sessionId: 's-old',
+          running,
+          turns: running
+            ? [
+                { role: 'user', content: 'Plan the autumn menu' },
+                { role: 'tool_preview', tool: 'drive.list', inputSummary: null, stepId: 'x', status: 'running', resultSummary: null },
+              ]
+            : [
+                { role: 'user', content: 'Plan the autumn menu' },
+                { role: 'assistant', content: 'Pumpkin bread first.' },
+              ],
+        })
+      }
+      if (url === '/api/assistant/conversation?session=s-2') {
+        return Response.json({
+          ...conversation,
+          sessionId: 's-2',
           turns: [
-            { role: 'user', content: 'Plan the autumn menu' },
-            { role: 'assistant', content: 'Pumpkin bread first.' },
+            { role: 'user', content: 'Draft the newsletter' },
+            { role: 'assistant', content: 'Here is a first draft.' },
           ],
         })
       }
@@ -117,6 +139,7 @@ function stubFetch(): void {
               title: 'Plan the autumn menu',
               renamable: true,
               chat: true,
+              running: run9Listed,
               createdAt: '2026-10-03T10:00:00.000Z',
               updatedAt: '2026-10-04T09:30:00.000Z',
             },
@@ -166,6 +189,8 @@ const spotlightBackdrop = () => page.getByTestId('assistant-spotlight-backdrop')
 
 beforeEach(() => {
   calls = []
+  run9Running = []
+  run9Listed = false
   chatReplies = []
   routeReplies = []
   conversation = {
@@ -523,6 +548,66 @@ describe('assistant panel', () => {
     }
   })
 
+  it('switching away from a running chat lets it run on; History and the chat show it working, then its answer (wish 7cab338c)', async () => {
+    AssistantChat.pollMs = 50
+    // The reply streams forever until the browser lets go of it.
+    chatReplies = [
+      (signal) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(JSON.stringify({ type: 'turn.accepted', sessionId: 's-old', messageId: 'm-1' }) + '\n'))
+              signal?.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')))
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/x-ndjson' } },
+        ),
+    ]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('Plan the autumn menu')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByTestId('assistant-busy')).toBeInTheDocument()
+    await page.getByTestId('assistant-new-conversation').click()
+    // Let go, not stopped: no "Stopped." line, the composer is free for the new chat.
+    await expect.element(page.getByText('What do you need?')).toBeInTheDocument()
+    expect(page.getByText('Stopped.').elements()).toHaveLength(0)
+
+    run9Listed = true
+    run9Running = [true, true]
+    await page.getByTestId('assistant-tab-history').click()
+    await expect.element(page.getByTestId('assistant-history-running')).toHaveTextContent('Working…')
+    await page.getByRole('button', { name: /Plan the autumn menu/ }).click()
+    await expect.element(page.getByTestId('assistant-busy')).toHaveTextContent(/Still working on this/)
+    await expect.element(page.getByTestId('assistant-tool-group-summary')).toHaveTextContent('Using List…')
+    // The turn is stored: the answer shows, the chat is free again.
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+    await expect.element(page.getByTestId('assistant-busy')).not.toBeInTheDocument()
+    AssistantChat.pollMs = 2000
+  })
+
+  it('after a reload the chat that was open comes back, and the next message continues it (wish d7d763fb)', async () => {
+    sessionStorage.setItem(PANEL_SESSION_KEY, JSON.stringify({ open: true, tab: 'chat', session: 's-2' }))
+    renderShell()
+    await expect.element(page.getByText('Here is a first draft.')).toBeInTheDocument()
+    expect(page.getByText('Welcome back — your website next?').elements()).toHaveLength(0)
+    await page.getByTestId('assistant-composer-input').fill('Shorter, please')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('You said: Shorter, please')).toBeInTheDocument()
+    expect(calls.find((c) => c.url === '/api/chat')?.body).toEqual({ message: 'Shorter, please', sessionId: 's-2' })
+  })
+
+  it('remembers the chat shown for this tab, so a reload or a page change brings it back (wish d7d763fb)', async () => {
+    await openPanel()
+    await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
+    expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!)).toMatchObject({ session: 's-1' })
+    await page.getByTestId('assistant-new-conversation').click()
+    expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!).session).toBeUndefined()
+    await page.getByTestId('assistant-composer-input').fill('Fresh start')
+    await page.getByRole('button', { name: 'Send' }).click()
+    await expect.element(page.getByText('You said: Fresh start')).toBeInTheDocument()
+    expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!)).toMatchObject({ session: 's-new' })
+  })
+
   it('"New conversation" starts a fresh chat session', async () => {
     await openPanel()
     await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
@@ -595,6 +680,12 @@ describe('assistant panel', () => {
     await page.getByTestId('assistant-composer-input').fill('note: call Acme, mail them')
     await page.getByTestId('assistant-send').click()
     await expect.element(page.getByText('Saved it; the mail needs a subject.')).toBeInTheDocument()
+    // Folded into one quiet line, closed (wish 9a507e8b); opened, each step as before.
+    const group = page.getByTestId('assistant-tool-group')
+    await expect.element(page.getByTestId('assistant-tool-group-summary')).toHaveTextContent('Used 2 tools · 1 failed')
+    expect((group.element() as HTMLDetailsElement).open).toBe(false)
+    await page.getByTestId('assistant-tool-group-summary').click()
+    expect((group.element() as HTMLDetailsElement).open).toBe(true)
     const steps = page.getByTestId('tool-preview')
     await expect.element(steps.nth(0)).toHaveAttribute('data-status', 'done')
     await expect.element(steps.nth(0)).toHaveTextContent(/Capture thought/)

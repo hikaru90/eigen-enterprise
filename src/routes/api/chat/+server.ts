@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit'
 import { KERNEL_EVENT_SOURCE } from '$lib/kernel/cloudevents'
 import { emitKernelEvent } from '$lib/kernel/events'
 import { approvalContinuationMessage, findApprovalAsOwner } from '$lib/server/approvals/owner-decision'
+import { sessionTitleCompletion, writeSessionTitle } from '$lib/server/assistant/session-title'
 import { isUserAdmin, personFor } from '$lib/server/auth/user-role'
 import { bootApp } from '$lib/server/boot'
 import {
@@ -12,7 +13,6 @@ import {
 } from '$lib/server/chat/handle-agent-chat-post'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
 import { liveProactiveCaptureDeps, startProactiveCapture } from '../../../../modules/memory/proactive-capture'
-import { sessionTitleCompletion, writeSessionTitle } from '$lib/server/assistant/session-title'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
 /**

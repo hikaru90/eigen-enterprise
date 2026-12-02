@@ -8,7 +8,12 @@ describe('writeSessionTitle (wish 7cab338c: a chat is named after what it holds)
     const complete = vi.fn().mockResolvedValue(reply('  "Q3 invoice follow-up for Acme"\n'))
     const store = vi.fn().mockResolvedValue(undefined)
     await writeSessionTitle(
-      { userId: 'u1', sessionId: 's1', message: 'Did Acme pay?', reply: 'Not yet — reminder sent.' },
+      {
+        userId: 'u1',
+        sessionId: 's1',
+        message: 'Did Acme pay?',
+        reply: 'Not yet — reminder sent.',
+      },
       { complete, store },
     )
     const call = complete.mock.calls[0]![0]
@@ -22,7 +27,10 @@ describe('writeSessionTitle (wish 7cab338c: a chat is named after what it holds)
   it('cuts a long title to 120 characters (the rename limit)', async () => {
     const complete = vi.fn().mockResolvedValue(reply('x'.repeat(300)))
     const store = vi.fn().mockResolvedValue(undefined)
-    await writeSessionTitle({ userId: 'u', sessionId: 's', message: 'm', reply: 'r' }, { complete, store })
+    await writeSessionTitle(
+      { userId: 'u', sessionId: 's', message: 'm', reply: 'r' },
+      { complete, store },
+    )
     expect(store.mock.calls[0]![1]).toHaveLength(120)
   })
 
@@ -30,7 +38,10 @@ describe('writeSessionTitle (wish 7cab338c: a chat is named after what it holds)
     const complete = vi.fn().mockResolvedValue(reply('   '))
     const store = vi.fn()
     await expect(
-      writeSessionTitle({ userId: 'u', sessionId: 's', message: 'm', reply: 'r' }, { complete, store }),
+      writeSessionTitle(
+        { userId: 'u', sessionId: 's', message: 'm', reply: 'r' },
+        { complete, store },
+      ),
     ).rejects.toThrow(/empty/)
     expect(store).not.toHaveBeenCalled()
   })

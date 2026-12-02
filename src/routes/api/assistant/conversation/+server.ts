@@ -21,7 +21,8 @@ export const GET: RequestHandler = async ({ locals, fetch, url }) => {
   if (!locals.user) return json({ error: 'Unauthorized' }, { status: 401 })
   const sessionId = url.searchParams.get('session')
   if (sessionId !== null) {
-    if (!UUID.test(sessionId)) return json({ error: `invalid session id: ${sessionId}` }, { status: 400 })
+    if (!UUID.test(sessionId))
+      return json({ error: `invalid session id: ${sessionId}` }, { status: 400 })
     if (!(await ownsChatSession(getDb(), locals.user.id, sessionId))) {
       return json({ error: `unknown chat session ${sessionId}` }, { status: 404 })
     }

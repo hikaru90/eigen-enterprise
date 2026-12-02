@@ -1464,5 +1464,11 @@
   "backup_email_verified": "{email} ist bestätigt: Dein Anmeldecode kann dorthin geschickt werden.",
   "backup_email_remove": "Entfernen",
   "backup_email_change": "Andere Adresse verwenden",
-  "backup_email_none": "Noch keine Backup-Adresse."
+  "backup_email_none": "Noch keine Backup-Adresse.",
+  "assistant_tools_used_one": "1 Werkzeug benutzt",
+  "assistant_tools_used": "{count} Werkzeuge benutzt",
+  "assistant_tools_using": "Nutzt {tool}…",
+  "assistant_tools_failed": "{count} fehlgeschlagen",
+  "assistant_chat_still_working": "Arbeitet noch daran — du kannst gehen und später zurückkommen.",
+  "assistant_history_running": "Arbeitet…"
 }

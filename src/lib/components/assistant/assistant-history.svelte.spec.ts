@@ -18,6 +18,7 @@ const mine: RunSummary = {
   title: 'Kannst du mir bitte helfen, eine Website für meine Bäckerei',
   renamable: true,
   chat: true,
+  running: false,
   createdAt: '2026-11-03T10:00:00.000Z',
   updatedAt: '2026-11-04T09:30:00.000Z',
 }

@@ -1466,5 +1466,11 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "assistant_tools_used_one": "Used 1 tool",
+  "assistant_tools_used": "Used {count} tools",
+  "assistant_tools_using": "Using {tool}…",
+  "assistant_tools_failed": "{count} failed",
+  "assistant_chat_still_working": "Still working on this — you can leave and come back.",
+  "assistant_history_running": "Working…"
 }

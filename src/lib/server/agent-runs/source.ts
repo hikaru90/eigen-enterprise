@@ -83,7 +83,9 @@ export function createAgentRunsSource(deps: {
         renamable: row.llmUserId === viewerUserId,
         chat: row.runPrincipalId === null,
         running:
-          row.runPrincipalId === null && row.llmUserId === viewerUserId && running.has(sessionOf(row)),
+          row.runPrincipalId === null &&
+          row.llmUserId === viewerUserId &&
+          running.has(sessionOf(row)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))

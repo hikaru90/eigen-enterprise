@@ -36,8 +36,8 @@ vi.mock('$lib/server/chat/current-conversation', () => ({
 }))
 const { ownsSessionMock } = vi.hoisted(() => ({ ownsSessionMock: vi.fn(async () => true) }))
 
-import { GET } from './+server'
 import { runningChatTurns } from '$lib/server/assistant/running-turns'
+import { GET } from './+server'
 
 /** Stand-in for event.fetch against GET /api/approvals/mode. */
 function modeFetch(res: { ok: boolean; body?: unknown }) {
@@ -178,7 +178,7 @@ describe('GET /api/assistant/conversation', () => {
     expect(body).toMatchObject({ sessionId: id, turns: [{ role: 'user', content: 'go on' }] })
   })
 
-  it("refuses a session that is not mine, or no session id at all", async () => {
+  it('refuses a session that is not mine, or no session id at all', async () => {
     ownsSessionMock.mockResolvedValueOnce(false)
     const id = '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e'
     expect((await call({ id: 'u1' }, undefined, `?session=${id}`)).status).toBe(404)
@@ -191,13 +191,21 @@ describe('GET /api/assistant/conversation', () => {
       sessionId: 's-1',
       messages: [{ id: 'm1', role: 'user', content: 'list my files', metadata: null }],
     })
-    const steps = [{ content: 'all', metadata: { variant: 'tool_preview', tool: 'drive.list', stepId: 'x', status: 'running' } }]
+    const steps = [
+      {
+        content: 'all',
+        metadata: { variant: 'tool_preview', tool: 'drive.list', stepId: 'x', status: 'running' },
+      },
+    ]
     const end = runningChatTurns.start({ sessionId: 's-1', userId: 'u1', steps })
     try {
       const { body } = await call({ id: 'u1' })
       expect(body).toMatchObject({
         running: true,
-        turns: [{ role: 'user', content: 'list my files' }, { role: 'tool_preview', tool: 'drive.list' }],
+        turns: [
+          { role: 'user', content: 'list my files' },
+          { role: 'tool_preview', tool: 'drive.list' },
+        ],
       })
     } finally {
       end()
