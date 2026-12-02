@@ -1,0 +1,51 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { page } from 'vitest/browser'
+import BrainPatterns from './brain-patterns.svelte'
+
+const ok = {
+  status: 'ok' as const,
+  day: '2026-12-03',
+  createdAt: '2026-12-03T08:00:00Z',
+  windowDays: 21,
+  insight: 'Lately, you keep returning to the studio.',
+  patterns: [
+    {
+      title: 'Studio rebuild',
+      distillation: 'Walls, light and the lamp.',
+      thoughtIds: ['t1', 't2'],
+      graph: {
+        nodes: [
+          { id: 'e1', label: 'Studio', type: 'place' },
+          { id: 'e2', label: 'Lamp', type: 'thing' },
+        ],
+        edges: [{ sourceId: 'e1', targetId: 'e2', predicate: 'contains' }],
+      },
+    },
+  ],
+  thoughtPreviews: [],
+}
+
+describe('brain-patterns', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('loads on mount and shows the insight and each pattern with its graph sketch', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(ok), { status: 200 })))
+    render(BrainPatterns)
+    await expect.element(page.getByTestId('brain-patterns-insight')).toHaveTextContent('Lately, you keep returning to the studio.')
+    await expect.element(page.getByRole('heading', { name: 'Studio rebuild' })).toBeInTheDocument()
+    await expect.element(page.getByRole('img', { name: /Studio, Lamp/ })).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-testid="brain-pattern-sketch"] line')).toHaveLength(1)
+  })
+
+  it('says when nothing was captured in the window', async () => {
+    render(BrainPatterns, { props: { initial: { status: 'empty', day: '2026-12-03', windowDays: 21 } } })
+    await expect.element(page.getByTestId('brain-patterns-empty')).toHaveTextContent('21 days')
+  })
+
+  it('shows a failure with Try again', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Brain patterns could not be loaded right now. Try again.' }), { status: 502 })))
+    render(BrainPatterns)
+    await expect.element(page.getByTestId('brain-patterns-error')).toBeInTheDocument()
+  })
+})

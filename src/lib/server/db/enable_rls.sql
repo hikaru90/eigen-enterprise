@@ -695,3 +695,20 @@ CREATE POLICY thought_team_question_read ON thought
         )
     )
   );
+
+-- A person's brain patterns (migration 0222) and lightning questions (migration 0223).
+ALTER TABLE brain_pattern_digest ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_pattern_digest FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_pattern_digest_isolation ON brain_pattern_digest;
+CREATE POLICY brain_pattern_digest_isolation ON brain_pattern_digest
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
+ALTER TABLE lightning_card ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lightning_card FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS lightning_card_isolation ON lightning_card;
+CREATE POLICY lightning_card_isolation ON lightning_card
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));

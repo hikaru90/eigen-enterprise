@@ -53,6 +53,9 @@ export const THOUGHT_TOOL_NAMES = [
 export const INTAKE_TOOL_NAMES = ['memory.intake'] as const
 export const ROUTE_TOOL_NAMES = ['memory.route_input'] as const
 
+/** Brain patterns + lightning questions (brain-moment-tools.ts, ported from eigenMesh). */
+export const BRAIN_MOMENT_TOOL_NAMES = ['memory.patterns', 'memory.lightning_next', 'memory.lightning_answer'] as const
+
 /** The person's own Memory › Tasks (own-task-tools.ts): list, add, change, complete, delete. */
 export const OWN_TASK_TOOL_NAMES = [
   'memory.list_tasks',
@@ -128,6 +131,6 @@ export const memoryManifest: ModuleManifest = {
   description:
     'Thought capture, hybrid retrieval, and GTD project/text-note tools over the eigen memory system.',
   toolNamespaces: [MEMORY_MODULE_ID, 'tasks', 'reminders', 'questions', 'handover'],
-  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES],
+  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
 }

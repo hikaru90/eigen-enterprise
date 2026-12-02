@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { page } from 'vitest/browser'
+import type { LightningView } from '$lib/memory/lightning'
+import LightningCard from './lightning-card.svelte'
+
+const card = (id: string, text: string): LightningView => ({
+  state: 'card',
+  remaining: 1,
+  card: { id, kind: 'sort', text, why: 'Captured in October.', suggestedStep: null, answers: ['done', 'drop', 'keep', 'not_now'], task: { thoughtId: 't', title: 'x' }, project: null },
+})
+
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+
+describe('lightning-card', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('loads the card on mount, answers in one tap and shows the next card', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? reply(card('c2', 'Call the landlord.')) : reply(card('c1', 'Change the key battery: still open?')),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(LightningCard)
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Change the key battery: still open?')
+    await expect.element(page.getByText('Lightning questions')).toBeInTheDocument()
+    await page.getByTestId('lightning-answer-drop').click()
+    await expect.element(page.getByTestId('lightning-text')).toHaveTextContent('Call the landlord.')
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ cardId: 'c1', answer: 'drop' })
+  })
+
+  it('shrinks to one quiet line when clear or at the daily limit', async () => {
+    render(LightningCard, { props: { initial: { state: 'limit' } } })
+    await expect.element(page.getByTestId('lightning-quiet')).toHaveTextContent("That's it for today.")
+  })
+
+  it('shows the error with Try again, which loads again', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ error: 'Lightning questions could not be loaded right now. Try again.' }, 502))
+      .mockResolvedValueOnce(reply({ state: 'clear' }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(LightningCard)
+    await expect.element(page.getByTestId('lightning-error')).toBeInTheDocument()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect.element(page.getByTestId('lightning-quiet')).toHaveTextContent('Nothing needs you right now.')
+  })
+})
