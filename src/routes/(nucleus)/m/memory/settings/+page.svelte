@@ -7,6 +7,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { TIMEZONE_OFFSET_OPTIONS } from '$lib/i18n/timezone-offset'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -23,7 +24,7 @@
     'h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
-<svelte:head><title>{docTitle('Settings', 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.brain_link_settings(), m.brain_title())}</title></svelte:head>
 
 <div class="w-full px-4 pt-8 pb-16 sm:px-8">
   <section aria-labelledby="settings-heading" data-testid="memory-settings">

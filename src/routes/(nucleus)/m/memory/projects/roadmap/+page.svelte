@@ -10,6 +10,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Textarea } from '$lib/components/ui/textarea'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -57,7 +58,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Roadmap', 'Memory')}</title>
+  <title>{docTitle('Roadmap', m.projects_title())}</title>
 </svelte:head>
 
 <div

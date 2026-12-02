@@ -14,6 +14,15 @@ vi.mock('../../../../timeline/timeline-page-load', () => ({
   }),
 }))
 
+const { execute } = vi.hoisted(() => ({
+  execute: vi.fn(async (_name: string, _input: unknown, _ctx: unknown) => ({ items: [], unavailable: [] }) as unknown),
+}))
+vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: { execute } }) }))
+vi.mock('$lib/server/auth/user-role', () => ({
+  getUserRole: async (id: string) => (id === 'stranger' ? null : 'member'),
+  kernelRolesFor: () => ['member'],
+}))
+
 import { assignTask } from '$lib/server/memory/assigned-tasks/service'
 import { actions, load } from './+page.server'
 
@@ -54,6 +63,26 @@ const post = (id: string, fields: Record<string, string>) => {
 }
 type Ev = Parameters<typeof load>[0]
 type ActEv = Parameters<(typeof actions)['complete']>[0]
+
+describe('Projects › Tasks page: everything assigned to me (wish b3333130)', () => {
+  it('reads memory.my_work through the registry as the signed-in member', async () => {
+    setup()
+    const items = [{ source: 'reminder', id: 'r1', title: 'Timesheet', from: null, when: '2026-12-02', href: '/m/memory/reminders' }]
+    execute.mockResolvedValueOnce({ items, unavailable: [] })
+    const data = (await load(as('ony') as unknown as Ev)) as { myWork: { items: unknown[] } }
+    expect(execute).toHaveBeenLastCalledWith(
+      'memory.my_work',
+      {},
+      expect.objectContaining({ principal: { id: 'ony', kind: 'human', roles: ['member'] } }),
+    )
+    expect(data.myWork.items).toEqual(items)
+  })
+
+  it('refuses someone who is no member of this company', async () => {
+    setup()
+    await expect(load(as('stranger') as unknown as Ev)).rejects.toMatchObject({ status: 403 })
+  })
+})
 
 describe('Memory › Tasks page: assigned tasks', () => {
   it('loads the tasks assigned to and by the signed-in member next to their own timeline', async () => {

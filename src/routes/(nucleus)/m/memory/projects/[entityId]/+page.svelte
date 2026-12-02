@@ -254,7 +254,7 @@
       : 'rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground'
 </script>
 
-<svelte:head><title>{docTitle('Project', 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle('Project', m.projects_title())}</title></svelte:head>
 
 <div
   class="flex min-h-[70dvh] w-full flex-1 flex-col overflow-hidden px-4 pt-6 sm:px-8"

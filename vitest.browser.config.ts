@@ -185,6 +185,7 @@ export default defineConfig({
       'src/routes/(nucleus)/m/memory/memory-privacy-note.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/settings/your-data.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/tasks/assigned-tasks.svelte.spec.ts',
+      'src/routes/(nucleus)/m/memory/tasks/my-work-list.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/reminders/reminders.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/capture/intake/brain-intake.svelte.spec.ts',
       'src/routes/(nucleus)/m/memory/questions/questions.svelte.spec.ts',

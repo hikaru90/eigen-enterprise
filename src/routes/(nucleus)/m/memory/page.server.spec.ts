@@ -45,9 +45,9 @@ describe('/m/memory layout', () => {
 
 })
 
-describe('/m/memory (its front page is What the brain knows, wish f3fc516e)', () => {
-  it('redirects to /m/memory/capture, What the brain knows (plan/concept-memory-one-door.md)', () => {
-    expect(() => load(signedIn as never)).toThrow(expect.objectContaining({ status: 307, location: '/m/memory/capture' }))
+describe('/m/memory (the Projects area lands on Tasks, wish b3333130)', () => {
+  it('redirects to /m/memory/tasks, everything assigned to me', () => {
+    expect(() => load(signedIn as never)).toThrow(expect.objectContaining({ status: 307, location: '/m/memory/tasks' }))
   })
 
   it('has no form actions left (the Overview’s Delete is the Tasks drawer’s, memory.delete_task)', async () => {

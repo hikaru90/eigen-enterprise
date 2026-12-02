@@ -1466,5 +1466,20 @@
   "backup_email_change": "Andere Adresse verwenden",
   "backup_email_none": "Noch keine Backup-Adresse.",
   "nav_projects": "Projekte",
-  "nav_calls": "Anrufe"
+  "nav_calls": "Anrufe",
+  "projects_title": "Projekte",
+  "projects_tasks_line": "Alles, was dir zugewiesen ist, und woher es kommt.",
+  "brain_title": "Firmengehirn",
+  "brain_link_settings": "Einstellungen",
+  "brain_open": "Firmengehirn öffnen",
+  "my_work_title": "Alles, was dir zugewiesen ist",
+  "my_work_empty": "Gerade ist dir nichts zugewiesen.",
+  "my_work_source_own": "Deine Gedanken",
+  "my_work_source_assigned": "Zugewiesene Aufgabe",
+  "my_work_source_handover": "Übergabe",
+  "my_work_source_follow_up": "Nachfassen",
+  "my_work_source_reminder": "Erinnerung",
+  "my_work_unavailable": "{source}: Das Plugin ist aus, darum steht nichts davon hier.",
+  "my_work_manage_reminders": "Erinnerungen verwalten",
+  "my_work_from": "von {from}"
 }
