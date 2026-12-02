@@ -6,7 +6,7 @@
   import FirstRunFrame from '$lib/components/first-run-frame.svelte'
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
-  import { saveHiddenTiles } from '$lib/dashboard/save-tiles'
+  import { saveSections } from '$lib/dashboard/save-sections'
   import { docTitle } from '$lib/shell/title'
   import Dashboard from './dashboard.svelte'
 
@@ -81,11 +81,9 @@
     dashboard={data.dashboard}
     greetingName={data.greetingName}
     companyName={data.shell.companyName}
-    navItems={data.shell.nav.items}
     capabilities={data.shell.capabilities}
     providerMissing={data.providerMissing}
     mailMissing={data.needsMail}
-    hiddenTiles={data.hiddenTiles}
-    saveHiddenTiles={(hidden) => saveHiddenTiles(fetch, hidden)}
+    saveSections={(prefs) => saveSections(fetch, prefs)}
   />
 {/if}

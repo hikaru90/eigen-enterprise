@@ -691,8 +691,10 @@ export const userPreference = pgTable(
     welcomeCompletedAt: timestamp('welcome_completed_at'),
     /** The name given during the boot sequence — "Hello, {name}." NULL = never asked/skipped. */
     displayName: text('display_name'),
-    /** Dashboard tiles this person closed with their × (src/lib/dashboard/tiles.ts). Empty = all shown. */
+    /** Retired (wish 57d4249f): the former dashboard tiles a person closed; read by nothing, dropped in a later ee:contract migration. */
     dashboardHiddenTiles: jsonb('dashboard_hidden_tiles').$type<string[]>().notNull().default([]),
+    /** The dashboard sections this person hid and their order (src/lib/dashboard/sections.ts, wish 57d4249f). */
+    dashboardSections: jsonb('dashboard_sections').$type<{ hidden: string[]; order: string[] }>().notNull().default({ hidden: [], order: [] }),
     /** "Share where I am" (plan/phase-multiplayer-presence.md): off = others see the status, never the place. */
     shareWhere: boolean('share_where').notNull().default(true),
     updatedAt: timestamp('updated_at')

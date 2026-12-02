@@ -81,7 +81,7 @@ test('Make a wish: propose from the top bar, vote instead on a duplicate, an adm
     await expect(done).toContainText('Thanks — it’s on the board.')
     await expect(done).toContainText('Sounds like a bug in Messages')
     await member.screenshot({ path: `${SHOTS}/1-shared.png` })
-    await done.getByRole('link', { name: 'See the board' }).click()
+    await done.getByRole('link', { name: 'See all wishes' }).click()
     await expect(member).toHaveURL(/\/contribute$/)
     await expect(member).toHaveTitle(/^Make a wish · /)
     const row = member.getByTestId('contribute-row').filter({ hasText: title })
