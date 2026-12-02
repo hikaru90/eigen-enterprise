@@ -24,6 +24,10 @@ function setup(member = true) {
             status: 403,
             error: 'Only the member who had this conversation can open it as a chat.',
           },
+    getSession: async (_userId, sessionId) =>
+      sessionId === '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e'
+        ? { ok: true, conversation: { sessionId: 's-7', running: true, turns: [] } }
+        : { ok: false, status: 404, error: `unknown chat session ${sessionId}` },
   }
   const tools = createAssistantTools({ port: async () => port })
   const byName = (n: string) => tools.find((t) => t.name === n)!
@@ -81,6 +85,18 @@ describe('assistant.conversation_list / conversation_get (wish b1790492: the His
       sessionId: 's-7',
       turns: [{ role: 'user', content: 'hi' }],
     })
+  })
+
+  it('reads my chat by its session id too, saying whether it still answers (wishes d7d763fb, 7cab338c)', async () => {
+    const { get } = setup()
+    expect(await get.handler(me, { session_id: '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e' })).toEqual({
+      sessionId: 's-7',
+      running: true,
+      turns: [],
+    })
+    await expect(get.handler(me, { session_id: '1b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e' })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(get.handler(me, {})).rejects.toThrow()
+    await expect(get.handler(me, { run_id: 7, session_id: '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e' })).rejects.toThrow()
   })
 
   it("refuses someone else's chat and a non-member", async () => {

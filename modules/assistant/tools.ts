@@ -25,17 +25,35 @@ export type ConversationsPort = {
     userId: string,
     runId: number,
   ): Promise<{ ok: true; conversation: unknown } | { ok: false; status: number; error: string }>
+  /** One of the person's own chats by its session id (GET /api/assistant/conversation?session=). */
+  getSession(
+    userId: string,
+    sessionId: string,
+  ): Promise<{ ok: true; conversation: unknown } | { ok: false; status: number; error: string }>
 }
 
 const listInput = z.object({}).strict()
-const getInput = z.object({ run_id: z.number().int().positive() }).strict()
+const getInput = z
+  .object({ run_id: z.number().int().positive().optional(), session_id: z.string().uuid().optional() })
+  .strict()
+  .refine((i) => (i.run_id === undefined) !== (i.session_id === undefined), {
+    message: 'name exactly one of run_id or session_id',
+  })
 const renameInput = renameRunBody.extend({ run_id: z.number().int().positive() }).strict()
 
 async function livePort(): Promise<ConversationsPort> {
-  const [{ runViewAccess }, { agentRunsSource }, { loadAssistantTranscript }] = await Promise.all([
+  const [
+    { runViewAccess },
+    { agentRunsSource },
+    { loadAssistantTranscript },
+    { ownsChatSession },
+    { getDb },
+  ] = await Promise.all([
     import('$lib/server/agent-runs/access'),
     import('$lib/server/agent-runs/source'),
     import('$lib/server/assistant/conversation'),
+    import('$lib/server/chat/current-conversation'),
+    import('$lib/server/db'),
   ])
   return {
     access: async (userId) => {
@@ -47,8 +65,14 @@ async function livePort(): Promise<ConversationsPort> {
     get: async (userId, runId) => {
       const session = await agentRunsSource().chatSessionOf(userId, runId)
       if (!session.ok) return session
-      const { sessionId, turns } = await loadAssistantTranscript(userId, session.sessionId)
-      return { ok: true, conversation: { run_id: runId, sessionId, turns } }
+      const { sessionId, turns, running } = await loadAssistantTranscript(userId, session.sessionId)
+      return { ok: true, conversation: { run_id: runId, sessionId, running, turns } }
+    },
+    getSession: async (userId, sessionId) => {
+      if (!(await ownsChatSession(getDb(), userId, sessionId))) {
+        return { ok: false, status: 404, error: `unknown chat session ${sessionId}` }
+      }
+      return { ok: true, conversation: await loadAssistantTranscript(userId, sessionId) }
     },
   }
 }
@@ -93,14 +117,15 @@ export function createAssistantTools(
       name: 'assistant.conversation_get',
       module: ASSISTANT_MODULE_ID,
       summary:
-        'Read one of your own past chats with the company agent as the chat transcript (run_id from assistant.conversation_list). The returned sessionId continues it. Only the person the chat ran for may read it.',
+        'Read one of your own chats with the company agent as the chat transcript: run_id (from assistant.conversation_list) or session_id (a chat session id). The returned sessionId continues it; `running` says a reply is still being worked on. Only the person the chat ran for may read it.',
       auditClass: 'read',
       inputSchema: getInput,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => {
         const i = getInput.parse(input)
         const { userId, p } = await member(ctx)
-        const out = await p.get(userId, i.run_id)
+        const out =
+          i.run_id !== undefined ? await p.get(userId, i.run_id) : await p.getSession(userId, i.session_id!)
         if (!out.ok)
           throw new KernelError(
             out.status === 404 ? 'invalid_input' : 'permission_denied',

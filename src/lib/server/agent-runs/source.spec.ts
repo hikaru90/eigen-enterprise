@@ -43,6 +43,7 @@ describe('createAgentRunsSource', () => {
       'createdAt',
       'id',
       'renamable',
+      'running',
       'title',
       'updatedAt',
     ])
@@ -68,6 +69,18 @@ describe('createAgentRunsSource', () => {
       'orchestrator:a': 'Chat with Ada Park',
       'orchestrator:b': 'Build me a bakery site',
     })
+  })
+
+  it('marks the viewer’s own chats that are answering right now as running (wish 7cab338c)', async () => {
+    const index = await seeded()
+    const runningSessions = vi.fn((viewer: string) => new Set(viewer === 'user-b' ? ['b'] : []))
+    const source = createAgentRunsSource({ index, harness: vi.fn(), runningSessions })
+    const runs = await source.list('user-b')
+    expect(Object.fromEntries(runs.map((r) => [r.conversationKey, r.running]))).toEqual({
+      'orchestrator:a': false,
+      'orchestrator:b': true,
+    })
+    expect(runningSessions).toHaveBeenCalledWith('user-b')
   })
 
   it('watches a run through the harness box with its pi conversation id', async () => {

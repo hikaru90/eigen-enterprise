@@ -12,6 +12,7 @@ import {
 } from '$lib/server/chat/handle-agent-chat-post'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
 import { liveProactiveCaptureDeps, startProactiveCapture } from '../../../../modules/memory/proactive-capture'
+import { sessionTitleCompletion, writeSessionTitle } from '$lib/server/assistant/session-title'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
 /**
@@ -119,6 +120,8 @@ export const POST: RequestHandler = async (event) => {
       if (userId !== person.id) throw new Error('proactive memory for a session of another person')
       return startProactiveCapture(liveProactiveCaptureDeps, { userId, text })
     },
+    // The conversation's name after its first exchange (wish 7cab338c), written through the gateway.
+    nameSession: (input, store) => writeSessionTitle(input, { complete: sessionTitleCompletion, store }),
     resolveAgentUserMessage: ({ bootstrap, message, briefingPeriod: period }) => {
       // The hand-off input is assembled by the runtime (onboarding context + instruction).
       if (onboardingHandoff) return ''

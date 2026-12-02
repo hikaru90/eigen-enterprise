@@ -7,6 +7,7 @@ import {
 } from '$lib/server/agent/conversation-index'
 import { openedDurableHarness, type DurableHarnessBox } from '$lib/server/agent/durable-harness'
 import type { AgentEventStream } from '$lib/server/agent/pi-durable'
+import { runningChatTurns } from '$lib/server/assistant/running-turns'
 
 /** A rename's outcome: the renamed run, or why not (403: not the owner). */
 export type RenameRunResult =
@@ -45,8 +46,10 @@ export function createAgentRunsSource(deps: {
   harness: () => Promise<Pick<DurableHarnessBox, 'events'>>
   /** Display names for the chatting members' user ids (missing ids are unknown). */
   memberNames?: (userIds: string[]) => Promise<ReadonlyMap<string, string>>
-  /** A chat's first message per chat session id (missing ids have none yet). */
+  /** A chat's name per chat session id: its session title, else its first message (missing ids have none yet). */
   chatTopics?: (sessionIds: string[]) => Promise<ReadonlyMap<string, string>>
+  /** The viewer's chat sessions whose turn is running right now (running-turns.ts). */
+  runningSessions?: (viewerUserId: string) => ReadonlySet<string>
 }): AgentRunsSource {
   const list = async (viewerUserId: string): Promise<RunSummary[]> => {
     const rows = await deps.index.listConversations()
@@ -61,6 +64,7 @@ export function createAgentRunsSource(deps: {
       deps.chatTopics && chats.length > 0
         ? await deps.chatTopics(chats.map(sessionOf))
         : new Map<string, string>()
+    const running = deps.runningSessions?.(viewerUserId) ?? new Set<string>()
     return rows
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.id - a.id)
       .map((row) => ({
@@ -78,6 +82,8 @@ export function createAgentRunsSource(deps: {
           }),
         renamable: row.llmUserId === viewerUserId,
         chat: row.runPrincipalId === null,
+        running:
+          row.runPrincipalId === null && row.llmUserId === viewerUserId && running.has(sessionOf(row)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))
@@ -155,13 +161,24 @@ async function defaultMemberNames(userIds: string[]): Promise<ReadonlyMap<string
 /** Chat session ids are uuids; anything else cannot name a chat_session row. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Each chat session's first member message: what the conversation is about. */
+/**
+ * Each chat session's name: the title written on the session (the model's
+ * name for what it holds, wish 7cab338c), else its oldest member message.
+ */
 async function defaultChatTopics(sessionIds: string[]): Promise<ReadonlyMap<string, string>> {
   const ids = sessionIds.filter((id) => UUID.test(id))
   if (ids.length === 0) return new Map()
   const { getDb } = await import('$lib/server/db')
-  const { chatMessage } = await import('$lib/server/db/brain.schema')
+  const { chatMessage, chatSession } = await import('$lib/server/db/brain.schema')
   const { and, asc, eq, inArray } = await import('drizzle-orm')
+  const titled = await getDb()
+    .select({ id: chatSession.id, title: chatSession.title })
+    .from(chatSession)
+    .where(inArray(chatSession.id, ids))
+  const out = new Map<string, string>()
+  for (const r of titled) if (r.title?.trim()) out.set(r.id, r.title)
+  const untitled = ids.filter((id) => !out.has(id))
+  if (untitled.length === 0) return out
   // One row per session: its oldest user message.
   const rows = await getDb()
     .selectDistinctOn([chatMessage.sessionId], {
@@ -169,9 +186,10 @@ async function defaultChatTopics(sessionIds: string[]): Promise<ReadonlyMap<stri
       content: chatMessage.content,
     })
     .from(chatMessage)
-    .where(and(inArray(chatMessage.sessionId, ids), eq(chatMessage.role, 'user')))
+    .where(and(inArray(chatMessage.sessionId, untitled), eq(chatMessage.role, 'user')))
     .orderBy(chatMessage.sessionId, asc(chatMessage.createdAt))
-  return new Map(rows.map((r) => [r.sessionId, r.content]))
+  for (const r of rows) out.set(r.sessionId, r.content)
+  return out
 }
 
 /**
@@ -184,5 +202,6 @@ export function agentRunsSource(): AgentRunsSource {
     harness: () => openedDurableHarness(),
     memberNames: defaultMemberNames,
     chatTopics: defaultChatTopics,
+    runningSessions: (viewer) => runningChatTurns.runningSessions(viewer),
   })
 }

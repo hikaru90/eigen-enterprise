@@ -24,6 +24,7 @@ import {
 } from '$lib/server/db'
 import { chatSession, chatMessage, type ChatSessionMode } from '$lib/server/db/brain.schema'
 import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
+import { runningChatTurns } from '$lib/server/assistant/running-turns'
 import { errorReport } from '$lib/server/errors/report'
 import { EmptyReplyError, emptyReplyReport, emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
 import {
@@ -366,6 +367,14 @@ export type HandleAgentChatPostOptions = {
    * settled when the reply is done. Runs for streamed member messages only.
    */
   proactiveMemory: (userId: string, text: string) => TurnProactiveCapture
+  /**
+   * Name the conversation after its first exchange (wish 7cab338c): the model
+   * writes the title text; `store` writes it on the chat session.
+   */
+  nameSession: (
+    input: { userId: string; sessionId: string; message: string; reply: string },
+    store: (sessionId: string, title: string) => Promise<void>,
+  ) => Promise<void>
 }
 
 export async function handleAgentChatPost(
@@ -587,6 +596,9 @@ export async function handleAgentChatPost(
     }
 
     const requestAiCtx = requestAiContextAsyncLocal.getStore()
+    // The turn runs to its end whether or not the browser keeps reading (wish 7cab338c):
+    // the chat and History see it as running, with its steps so far, until it is stored.
+    const endRunning = runningChatTurns.start({ sessionId, userId: user.id, steps: intermediateSteps })
     const chatWork = (async () => {
       let reserved: Awaited<ReturnType<typeof appSql.reserve>> | null = null
       try {
@@ -654,6 +666,7 @@ export async function handleAgentChatPost(
           ...(userMessageId ? { turnOf: userMessageId } : {}),
           usage,
         })
+        endRunning()
         sendTerminal({
           type: 'done',
           response: responseText,
@@ -665,6 +678,22 @@ export async function handleAgentChatPost(
         if (isFirstMessage && !bootstrap && message.length > 0) {
           const title = message.length > 80 ? message.slice(0, 77) + '...' : message
           await scopedDb.update(chatSession).set({ title }).where(eq(chatSession.id, sessionId))
+          // Then the name of what the conversation holds; the first words stay when it fails (logged).
+          try {
+            await inTurn(() =>
+              options.nameSession(
+                { userId: user.id, sessionId, message, reply: responseText },
+                async (id, named) => {
+                  await scopedDb.update(chatSession).set({ title: named }).where(eq(chatSession.id, id))
+                },
+              ),
+            )
+          } catch (err) {
+            console.error(`[${options.logTag ?? 'api/chat'}] naming the conversation failed`, {
+              sessionId,
+              error: redactForLog(err instanceof Error ? err.message : String(err)),
+            })
+          }
         }
       } catch (err) {
         if (stoppedByEdit(err)) {
@@ -677,6 +706,7 @@ export async function handleAgentChatPost(
           sendTerminal(chatErrorTerminalPayload(err))
         }
       } finally {
+        endRunning()
         if (reserved) {
           await deactivateTenantDbSession(reserved).catch(() => {})
           await reserved.release()

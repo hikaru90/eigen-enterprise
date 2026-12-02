@@ -68,6 +68,14 @@ vi.mock('$lib/server/chat/reply-cost', () => ({
   readReplyCost: readReplyCostMock,
 }))
 
+const { writeSessionTitleMock } = vi.hoisted(() => ({
+  writeSessionTitleMock: vi.fn(async (..._args: unknown[]) => undefined),
+}))
+vi.mock('$lib/server/assistant/session-title', () => ({
+  writeSessionTitle: writeSessionTitleMock,
+  sessionTitleCompletion: vi.fn(),
+}))
+
 const SESSION_ID = 'sess-1'
 const ASSISTANT_MSG_ID = 'asst-1'
 
@@ -729,6 +737,54 @@ describe('POST /api/chat — harness dispatch', () => {
 
     expect(enqueueFailedCalls(consoleSpy)).toHaveLength(0)
     consoleSpy.mockRestore()
+  })
+
+  it('a turn runs on after its browser left: running with its steps so far until stored (wish 7cab338c)', async () => {
+    const { POST } = await import('./+server')
+    const { runningChatTurns } = await import('$lib/server/assistant/running-turns')
+    let finish!: (reply: string) => void
+    runtimeDispatchMock.mockImplementation(
+      async (_a: string, _s: string, _m: string, sinks: { surfaceEvent: (e: unknown) => void }) => {
+        sinks.surfaceEvent({ type: 'tool.preview', stepId: 'st-1', tool: 'drive.list', inputSummary: 'all' })
+        return new Promise<string>((resolve) => (finish = resolve))
+      },
+    )
+    const streamDb = buildStreamDb()
+    createScopedDrizzleMock.mockReturnValue(streamDb)
+    const ac = new AbortController()
+    const res = await POST({ locals: { user: { id: 'u1' } }, request: ndjsonRequest({ message: 'files?' }, ac.signal) } as never)
+    const reader = res.body!.getReader()
+    await reader.read()
+    ac.abort()
+    await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+    expect(runningChatTurns.running('u1', SESSION_ID)).toBe(true)
+    expect(runningChatTurns.liveSteps('u1', SESSION_ID)).toEqual([
+      expect.objectContaining({ content: 'all', metadata: expect.objectContaining({ variant: 'tool_preview', tool: 'drive.list' }) }),
+    ])
+    finish('Here are your files.')
+    await vi.waitFor(() => expect(runningChatTurns.running('u1', SESSION_ID)).toBe(false))
+    const rows = (streamDb.insert.mock.results[0]!.value as { values: ReturnType<typeof vi.fn> }).values.mock.calls.map(
+      (call) => call[0] as { content: string },
+    )
+    expect(rows).toContainEqual(expect.objectContaining({ content: 'Here are your files.' }))
+  })
+
+  it('names the conversation after its first exchange through the gateway title writer (wish 7cab338c)', async () => {
+    const { POST } = await import('./+server')
+    writeSessionTitleMock.mockClear()
+    runtimeDispatchMock.mockResolvedValue('Sent it.')
+    // A new session: its one stored message is this first one.
+    const db = buildMainDb()
+    db.select = vi.fn().mockReturnValue({
+      from: vi.fn().mockReturnValue({ where: vi.fn().mockImplementation(() => thenableWhere([{ count: 1 }])) }),
+    })
+    getDbMock.mockReturnValue(db)
+    const res = await POST({ locals: { user: { id: 'u1' } }, request: ndjsonRequest({ message: 'email alex' }) } as never)
+    await res.text()
+    expect(writeSessionTitleMock).toHaveBeenCalledWith(
+      { userId: 'u1', sessionId: SESSION_ID, message: 'email alex', reply: 'Sent it.' },
+      expect.objectContaining({ store: expect.any(Function) }),
+    )
   })
 
   describe('attached files (Contribute: attach documents in the AI assistant)', () => {

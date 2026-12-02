@@ -9,6 +9,8 @@ export type AssistantConversation = {
   sessionId: string | null
   /** The saved transcript of that session, as the panel renders it. */
   turns: NucleusTurn[]
+  /** A turn of this session is still answering on the server (wish 7cab338c): read again until it ends. */
+  running: boolean
   /** Without a working AI provider the panel says so and links to the setup. */
   providerReady: boolean
   /** Owner/admin decide approval cards and set the approval mode. */
