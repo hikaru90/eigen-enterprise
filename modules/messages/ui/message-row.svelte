@@ -254,6 +254,12 @@
       </p>
     {/if}
 
+    {#if m.sentBy && !m.deleted}
+      <p class="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground" data-testid="messages-sent-by-ai">
+        {m.sentBy.kind === 'assistant' ? `${msg.messages_sent_by_ai()} · ${msg.messages_sent_by_ai_assistant()}` : msg.messages_sent_by_ai()}
+      </p>
+    {/if}
+
     {#if m.replyTo && !m.deleted}
       <ReplyQuote quote={m.replyTo} onopen={() => onopenquote?.()} />
     {/if}

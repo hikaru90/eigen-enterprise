@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coworkerPrincipal } from '$lib/kernel/principals'
+import { coworkerPrincipal, delegatedPrincipal } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
 import { PresenceTracker } from '$lib/server/presence/tracker'
 import { MESSAGES_TOOL_NAMES, MESSAGES_WRITE_TOOLS } from './manifest'
@@ -294,5 +294,32 @@ describe('messages.search', () => {
     await expect(f.tools['messages.search'].handler(human('owner'), { conversation_id: f.dm.id, query: 'dm' })).rejects.toMatchObject({
       code: 'not_found',
     })
+  })
+})
+
+describe('messages.post discloses who actually wrote it (wish 49a4c24a: "Sent by AI")', () => {
+  type Sent = { message: { id: string; sentBy: { kind: string; agentId: string | null } | null } }
+
+  it('the brain posting for a person is stored and read back as sent by the assistant', async () => {
+    const f = await writeSetup()
+    const general = await createChannel(f.deps, 'owner', { name: 'general', private: false })
+    const brain = delegatedPrincipal({ id: 'bea', roles: ['member'] }, 'agent-brain')
+    const out = (await f.tools['messages.post'].handler({ principal: brain, requestId: 'r' }, { conversation_id: general.id, body: 'drafted for Bea' })) as Sent
+    expect(out.message.sentBy).toEqual({ kind: 'assistant', agentId: 'agent-brain' })
+    const read = (await f.run('messages.read', 'carl', { conversation_id: general.id })) as { messages: Sent['message'][] }
+    expect(read.messages.at(-1)?.sentBy).toEqual({ kind: 'assistant', agentId: 'agent-brain' })
+  })
+
+  it('an AI co-worker posting is sent by a co-worker; a person typing it themselves is not marked', async () => {
+    const f = await writeSetup()
+    addCoworker(f, { id: 'cw-mkt', slug: 'marketing', name: 'Marketing' })
+    const general = await createChannel(f.deps, 'owner', { name: 'general', private: false })
+    const cw = (await f.tools['messages.post'].handler(
+      { principal: coworkerPrincipal('cw-mkt', 'coworker-cw-mkt'), requestId: 'r' },
+      { conversation_id: general.id, body: 'kick-off' },
+    )) as Sent
+    expect(cw.message.sentBy).toEqual({ kind: 'coworker', agentId: 'coworker-cw-mkt' })
+    const own = (await f.run('messages.post', 'bea', { conversation_id: general.id, body: 'me' })) as Sent
+    expect(own.message.sentBy).toBeNull()
   })
 })

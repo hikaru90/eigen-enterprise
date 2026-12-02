@@ -24,6 +24,7 @@ const base: MessageView = {
   voice: [],
   call: null,
   replyTo: null,
+  sentBy: null,
 }
 
 const props = (over: Partial<Parameters<typeof render<typeof MessageRow>>[1]> = {}) => ({
@@ -73,6 +74,18 @@ describe('message-row.svelte', () => {
     await expect.element(mark).toBeVisible()
     await expect.element(mark).toHaveTextContent('AI')
     await expect.element(page.getByTestId('messages-item')).toHaveAttribute('aria-label', expect.stringContaining('Marketing Manager (AI co-worker)'))
+  })
+
+  it('wish 49a4c24a: a message the assistant wrote for its author says "Sent by AI" — also inside a grouped run', async () => {
+    render(MessageRow, props({ message: { ...base, sentBy: { kind: 'assistant', agentId: 'agent-brain' } }, grouped: true }))
+    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI · Assistant')
+  })
+
+  it('wish 49a4c24a: a co-worker’s own post says "Sent by AI"; a person’s own message carries no marker', async () => {
+    render(MessageRow, props({ message: { ...base, id: 'm2', authorKind: 'coworker', sentBy: { kind: 'coworker', agentId: 'a1' } } }))
+    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI')
+    render(MessageRow, props({ message: { ...base, id: 'm3' } }))
+    expect(page.getByTestId('messages-sent-by-ai').elements()).toHaveLength(1)
   })
 
   it('wish 7c6db153: an AI co-worker’s name and avatar open its profile; a person’s name stays plain text', async () => {

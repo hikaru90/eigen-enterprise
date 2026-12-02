@@ -52,6 +52,8 @@ export const messages = pgTable('messages', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   /** A call line (0123): how a DM/channel call ended; null for ordinary messages. One per call. */
   call: jsonb('call').$type<{ callId: string; outcome: 'ended' | 'missed' | 'declined'; durationSeconds: number | null }>(),
+  /** Written by AI (0225, wish 49a4c24a): the principal at post time; null = the author typed it. */
+  sentBy: jsonb('sent_by').$type<{ kind: 'assistant' | 'coworker'; agentId: string | null }>(),
 }, (t) => [
   /** Keyword search inside a conversation (0207). */
   index('messages_body_fts_idx').using('gin', sql`to_tsvector('simple', ${t.body})`),

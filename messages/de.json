@@ -448,6 +448,8 @@
   "wish_board_attempted": "Für einen Wunsch auf dem Board „Wünsch dir was“ stimmen, ihn ändern oder zurückziehen",
   "wish_board_you": "du",
   "coworkers_ai_mark": "KI",
+  "messages_sent_by_ai": "Von KI gesendet",
+  "messages_sent_by_ai_assistant": "Assistent",
   "coworkers_ai_mark_title": "KI-Kolleg:in",
   "coworkers_ai_mark_with_family": "KI-Kolleg:in, Modell von {family}",
   "coworkers_page_title": "KI-Kolleg:innen",
