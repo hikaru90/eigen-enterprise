@@ -1202,7 +1202,10 @@
   .pdf-viewer {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    /* Not `flex: 1`: its zero basis in the Drive's preview box (a flex column
+       with only a minimum height) let the viewer grow to all its pages, so
+       the scroller never scrolled and the box clipped them (wish dd630b61). */
+    flex: 1 0 auto;
     height: 78vh;
     min-height: 24rem;
   }
