@@ -264,3 +264,54 @@ describe('PDF viewer', () => {
       .toHaveTextContent('Loading the file failed (404).')
   })
 })
+
+// Wish dd630b61 / c55abde6 (NOT reproduced here — regression guard only): the viewer in the file page’s frame.
+// Card (flex column, overflow hidden) in a bounded grid, phone + desktop: pages scroll to the end and a
+// thumbnail lands. These passed before any change; with the app's real CSS the file page scrolled too.
+describe('PDF viewer inside the file page’s frame', () => {
+  async function openFramed(width: number, height: number) {
+    await page.viewport(width, height)
+    host.style.display = 'grid'
+    host.style.width = `${width}px`
+    host.style.height = `${Math.round(height * 0.6)}px`
+    host.style.minHeight = '0'
+    const card = document.createElement('div')
+    card.style.cssText = 'display:flex;flex-direction:column;min-width:0;min-height:200px;overflow:hidden'
+    host.append(card)
+    readBytes.mockResolvedValue(await makePdf(pages(8)))
+    render(PdfViewer, { target: card, props: { fileId: 'f1', name: 'report.pdf', canEdit: false, heartbeatMs: 10_000 } })
+    await ready()
+    return card
+  }
+  afterEach(async () => {
+    await page.viewport(1280, 900)
+  })
+
+  for (const [label, w, h] of [
+    ['desktop', 1280, 900],
+    ['phone', 390, 844],
+  ] as const) {
+    it(`${label}: the pages scroll inside the frame, all the way to the last page`, async () => {
+      await openFramed(w, h)
+      const frame = host.getBoundingClientRect()
+      const box = scroller().getBoundingClientRect()
+      expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5)
+      scroller().scrollTop = scroller().scrollHeight
+      await expect.element(page.getByTestId('pdf-page-input')).toHaveValue('8')
+      const last = pageEl(7).getBoundingClientRect()
+      expect(last.bottom).toBeLessThanOrEqual(frame.bottom + 0.5)
+    })
+  }
+
+  it('desktop: a page picked in the sidebar is the page the main view shows', async () => {
+    await openFramed(1280, 900)
+    const toggle = page.getByTestId('pdf-toggle-thumbnails')
+    if (toggle.element().getAttribute('aria-pressed') !== 'true') await toggle.click()
+    await page.getByTestId('pdf-thumb').nth(6).click()
+    await expect.element(page.getByTestId('pdf-page-input')).toHaveValue('7')
+    const frame = host.getBoundingClientRect()
+    const shown = pageEl(6).getBoundingClientRect()
+    expect(shown.top).toBeGreaterThanOrEqual(frame.top)
+    expect(shown.top).toBeLessThan(frame.bottom)
+  })
+})
