@@ -310,6 +310,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'decisions.label',
           'dashboard.patterns',
           'dashboard.patterns_refresh',
+          'search.quick',
         ],
         active: true,
         core: true,

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { capabilitiesFor } from '$lib/server/auth/capabilities'
+import { buildQuickSearchEntries, COMPANY_BRAIN_HREF } from './quick-search-sources'
+
+const manifests = [
+  { id: 'messages', name: 'Messages' },
+  { id: 'calendar', name: 'Calendar' },
+  { id: 'website', name: 'Website' },
+  { id: 'contacts', name: 'Contacts' },
+  { id: 'assistant', name: 'Assistant' },
+  { id: 'kernel', name: 'Kernel', internal: true },
+]
+const activations = new Map([
+  ['messages', true],
+  ['calendar', false],
+  ['website', true],
+  ['contacts', true],
+  ['assistant', true],
+  ['kernel', true],
+])
+
+function build(role: 'owner' | 'member') {
+  return buildQuickSearchEntries({
+    manifests,
+    activations,
+    capabilities: capabilitiesFor(role),
+    org: [
+      { id: 'u1', name: 'Anna', kind: 'human', role: 'admin', title: 'Sales' },
+      { id: 'u2', name: 'Robo', kind: 'coworker', role: 'member', title: null },
+    ],
+    contacts: [{ id: 'c1', name: 'Jo', organisation: 'Acme', title: null }],
+  })
+}
+
+describe('buildQuickSearchEntries', () => {
+  it('lists active, non-internal modules the person may open; not inactive ones', () => {
+    const modules = build('owner')
+      .filter((e) => e.kind === 'module')
+      .map((e) => e.title)
+    expect(modules).toEqual(expect.arrayContaining(['Messages', 'Website', 'Contacts']))
+    expect(modules).not.toContain('Calendar')
+    expect(modules).not.toContain('Kernel')
+  })
+
+  it('features are the nav pages, settings and company sections the person may open', () => {
+    const owner = build('owner')
+      .filter((e) => e.kind === 'feature')
+      .map((e) => e.href)
+    expect(owner).toEqual(
+      expect.arrayContaining([
+        '/coworkers',
+        '/settings',
+        '/settings/ai-usage',
+        '/settings/org',
+        '/settings/export',
+      ]),
+    )
+    const member = build('member')
+      .filter((e) => e.kind === 'feature')
+      .map((e) => e.href)
+    expect(member).not.toContain('/settings/export')
+    expect(member).toContain('/settings/org')
+  })
+
+  it('a member does not find the pages they may not open (no 403 from search)', () => {
+    const member = build('member').map((e) => e.href)
+    expect(member).not.toContain('/m/website')
+  })
+
+  it('people: members and co-workers to their profile, contacts to their card', () => {
+    const people = build('member').filter((e) => e.kind === 'person')
+    expect(people).toEqual([
+      {
+        kind: 'person',
+        id: 'person:u1',
+        title: 'Anna',
+        subtitle: 'Admin · Sales',
+        href: '/settings/org/u1',
+      },
+      {
+        kind: 'person',
+        id: 'person:u2',
+        title: 'Robo',
+        subtitle: 'AI co-worker',
+        href: '/settings/org/u2',
+      },
+      {
+        kind: 'person',
+        id: 'contact:c1',
+        title: 'Jo',
+        subtitle: 'Contact · Acme',
+        href: '/m/email/people/c1',
+      },
+    ])
+  })
+
+  it('ends with the company brain', () => {
+    const all = build('member')
+    expect(all.at(-1)).toEqual({
+      kind: 'brain',
+      id: 'brain',
+      title: 'Company brain',
+      subtitle: null,
+      href: COMPANY_BRAIN_HREF,
+    })
+  })
+})

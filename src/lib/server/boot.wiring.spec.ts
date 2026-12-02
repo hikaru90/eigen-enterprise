@@ -348,6 +348,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   // Wish 75a4e570: What's happening on the dashboard, read and refreshed by every member.
   'dashboard.patterns',
   'dashboard.patterns_refresh',
+  // Wish b932e322: quick search (the ⌘K spotlight) for every member.
+  'search.quick',
   'org.chart',
   'org.set_position',
   'assistant.conversation_get',

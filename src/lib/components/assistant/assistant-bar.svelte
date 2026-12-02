@@ -4,13 +4,19 @@
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import { onMount } from 'svelte'
+  import { goto } from '$app/navigation'
+  import type { Pathname } from '$app/types'
+  import type { QuickSearchEntry } from '$lib/kernel/search-tools'
   import { m } from '$lib/paraglide/messages.js'
+  import { appHref } from '$lib/shell/href'
   import { isApplePlatform, modKeyLabel } from '$lib/shell/shortcut-keys'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import MemoryBrain from './memory-brain.svelte'
   import MemoryToast from './memory-toast.svelte'
   import OneDoorChip from './one-door-chip.svelte'
+  import SpotlightResults from './spotlight-results.svelte'
+  import { SpotlightSearch } from './spotlight-search.svelte'
 
   /**
    * The shell's top bar (polish P-1): one field to ask the company's
@@ -38,6 +44,10 @@
    * The one door (plan/concept-memory-one-door.md M1): Enter goes to memory.route_input first —
    * Jev decides; only a question or a reminder opens the panel. The chip under the pill says
    * what was filed and lets the person change it.
+   *
+   * Quick search (wish b932e322): as the person types, the spotlight lists the features,
+   * modules and people that match (search.quick). ↑/↓ pick one and Enter opens it; with
+   * nothing picked Enter asks as above.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -53,6 +63,8 @@
   let cursorPlaced = false
   /** Where focus was before the spotlight took it; it goes back there on close. */
   let returnTo: HTMLElement | null = null
+  const search = new SpotlightSearch()
+  const resultsId = 'assistant-spotlight-results'
 
   onMount(() => {
     isMac = isApplePlatform(navigator as Navigator & { userAgentData?: { platform?: string } })
@@ -100,10 +112,34 @@
     const text = value.trim()
     if (voiceActive || !text || assistant.chat.busy || assistant.door.busy) return
     value = ''
+    search.clear()
     close(false)
     inputEl?.blur()
     // The one door: Jev routes first; only a question (or a reminder) opens the chat.
     void assistant.door.submit(text)
+  }
+
+  function openResult(entry: QuickSearchEntry): void {
+    value = ''
+    search.clear()
+    close(false)
+    inputEl?.blur()
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- appHref() is resolve() for a pathname held in data ($lib/shell/href)
+    void goto(appHref(entry.href as Pathname))
+  }
+
+  /** ↑/↓ pick a search result; Enter on a picked one opens it instead of asking. */
+  function onInputKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (search.results.length === 0) return
+      event.preventDefault()
+      search.move(event.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    if (event.key === 'Enter' && !event.isComposing && search.picked) {
+      event.preventDefault()
+      openResult(search.picked)
+    }
   }
 
   function onWindowKeydown(event: KeyboardEvent): void {
@@ -191,6 +227,15 @@
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           data-testid="assistant-bar-input"
           onfocus={() => (cursorPlaced = true)}
+          oninput={() => search.input(value)}
+          onkeydown={onInputKeydown}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={active && search.results.length > 0}
+          aria-controls={resultsId}
+          aria-activedescendant={search.selected >= 0
+            ? `${resultsId}-${search.selected}`
+            : undefined}
           class={[
             'h-full w-full min-w-0 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground',
             active ? 'text-base' : 'text-sm',
@@ -241,6 +286,9 @@
             data-testid="assistant-bar-shortcut"
             aria-hidden="true">{modKeyLabel(isMac, m.shortcut_ctrl_key())} K</kbd
           >
+        {/if}
+        {#if active && !voiceActive}
+          <SpotlightResults {search} listId={resultsId} onopen={openResult} />
         {/if}
       </form>
     </div>

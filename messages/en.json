@@ -1469,5 +1469,11 @@
   "backup_email_none": "No backup address yet.",
   "theme_save_failed": "This device switched, but your account didn't keep the choice: {reason}",
   "ai_usage_mine_title": "Your AI usage",
-  "ai_usage_mine_intro": "What your own AI calls cost, by product, model and day. Days are UTC. The owner and admins see the whole company’s."
+  "ai_usage_mine_intro": "What your own AI calls cost, by product, model and day. Days are UTC. The owner and admins see the whole company’s.",
+  "spotlight_results_label": "Search results",
+  "spotlight_kind_feature": "Page",
+  "spotlight_kind_module": "Module",
+  "spotlight_kind_person": "Person",
+  "spotlight_kind_brain": "Brain",
+  "spotlight_search_failed": "Search failed: {error}"
 }

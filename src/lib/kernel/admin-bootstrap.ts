@@ -28,6 +28,7 @@ import {
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
+import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import { registerModuleTools } from './wiring'
 
@@ -66,6 +67,8 @@ export type RegisterAdminToolsOptions = {
   decisions?: DecisionsPort
   /** Overrides the live What's happening port (tests inject fakes). */
   patterns?: PatternsPort
+  /** Overrides the live quick-search sources (tests inject fakes). */
+  search?: QuickSearchPort
 }
 
 /**
@@ -97,6 +100,7 @@ export async function registerAdminTools(
       ...KERNEL_EXPORT_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
+      ...KERNEL_SEARCH_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
     )
@@ -125,6 +129,7 @@ export async function registerAdminTools(
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
+    ...createSearchTools({ port: options.search ?? liveSearchPort() }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
 }
@@ -319,4 +324,9 @@ async function listApprovalsFromDb(
     ...(row.decidedAt === null ? {} : { decidedAt: row.decidedAt.toISOString() }),
     ...(row.consumedAt ? { consumedAt: row.consumedAt.toISOString() } : {}),
   }))
+}
+
+/** The live quick-search sources (the ⌘K spotlight), loaded on first use. */
+function liveSearchPort(): QuickSearchPort {
+  return { sources: async (ctx) => (await import('$lib/server/search/quick-search')).quickSearchSources(ctx) }
 }
