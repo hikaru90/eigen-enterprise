@@ -167,6 +167,54 @@ export const actions = {
       })
     }
   },
+  envReveal: async (event) => {
+    const user = await requireAdmin(event.locals.user)
+    const key = field(await event.request.formData(), 'key')
+    try {
+      const out = await ownerRun<{ value: string }>(user, 'website.app_env_reveal', {
+        name: event.params.name,
+        key,
+      })
+      return { action: 'envReveal' as const, ok: true, key, value: out.value }
+    } catch (err) {
+      logAppFailure('website.app_env_reveal', err)
+      return fail(400, {
+        action: 'envReveal' as const,
+        ...appErrorReport(err, {
+          attempted: `Showing the variable ${key} of ${event.params.name}`,
+          tool: 'website.app_env_reveal',
+          input: { name: event.params.name, key },
+        }),
+      })
+    }
+  },
+  envDelete: async (event) => {
+    const user = await requireAdmin(event.locals.user)
+    const key = field(await event.request.formData(), 'key')
+    try {
+      const out = await ownerRun<{ applied: boolean }>(user, 'website.app_env_delete', {
+        name: event.params.name,
+        key,
+      })
+      return {
+        action: 'envDelete' as const,
+        ok: true,
+        message: out.applied
+          ? `Deleted ${key}. The app restarted without it.`
+          : `Deleted ${key}, but the app didn't restart cleanly without it — see the deploy history.`,
+      }
+    } catch (err) {
+      logAppFailure('website.app_env_delete', err)
+      return fail(400, {
+        action: 'envDelete' as const,
+        ...appErrorReport(err, {
+          attempted: `Deleting the variable ${key} of ${event.params.name}`,
+          tool: 'website.app_env_delete',
+          input: { name: event.params.name, key },
+        }),
+      })
+    }
+  },
   secretSet: async (event) => {
     const user = await requireAdmin(event.locals.user)
     const f = await event.request.formData()

@@ -340,6 +340,7 @@ function send(res: ServerResponse, status: number, data: unknown): void {
 const author = z.string().min(1).max(64)
 const domainInput = z.object({ host: routeSchema.shape.host, workload: z.string().regex(NAME), role: z.enum(['console', 'public', 'app']), author }).strict()
 const secretInput = z.object({ workload: z.string().regex(/^[a-z_][a-z0-9_-]{1,30}$/), name: z.string().regex(/^[A-Z_][A-Z0-9_]*$/), value: z.string().min(1).max(16384), author }).strict()
+const secretRefInput = secretInput.omit({ value: true })
 const appInput = z
   .object({
     name: z.string().regex(NAME),
@@ -468,6 +469,39 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
           const r = await ee.change(`secret: ${i.workload} declares ${i.name}`, i.author, (s) => ({
             ...s,
             workloads: s.workloads.map((w) => (w.name === i.workload ? { ...w, secrets: [...w.secrets, i.name] } : w)),
+          }))
+          return send(res, 200, { ok: true, reconcileError: r.reconcileError })
+        }
+        try {
+          await ee.reconcile()
+          return send(res, 200, { ok: true, reconcileError: null })
+        } catch (err) {
+          return send(res, 200, { ok: true, reconcileError: (err as Error).message })
+        }
+      }
+      if (route === 'POST /v1/secrets/reveal' || route === 'DELETE /v1/secrets') {
+        // An app's own variables only: system workloads (os, modules) and internal scopes hold
+        // ee-minted credentials that are never read back or removed by hand.
+        const i = secretRefInput.parse(await body(req))
+        if (i.workload.startsWith('_')) throw new HttpError(403, 'internal secret scopes are not readable or removable')
+        const desired = await ee.repo.read()
+        const target = desired.workloads.find((w) => w.name === i.workload)
+        if (!target) throw new HttpError(404, `no workload ${i.workload}`)
+        if (target.tier !== 'app') throw new HttpError(403, `${i.workload} is not an app; its secrets are not readable or removable`)
+        const value = ee.secrets.all()[i.workload]?.[i.name]
+        if (route === 'POST /v1/secrets/reveal') {
+          if (value === undefined) throw new HttpError(404, `${i.workload} has no secret ${i.name}`)
+          emit(ee.journal, ee.sys, 'secret.revealed', i.workload, `secret ${i.name} revealed to ${i.author}`)
+          return send(res, 200, { value })
+        }
+        if (value === undefined && !target.secrets.includes(i.name)) throw new HttpError(404, `${i.workload} has no secret ${i.name}`)
+        await ee.exclusive(() => ee.secrets.delete(i.workload, i.name))
+        emit(ee.journal, ee.sys, 'secret.deleted', i.workload, `secret ${i.name} deleted by ${i.author}`)
+        // Undeclare it too, so the next (health-gated) deploy runs without it instead of failing on a missing value.
+        if (target.secrets.includes(i.name)) {
+          const r = await ee.change(`secret: ${i.workload} drops ${i.name}`, i.author, (s) => ({
+            ...s,
+            workloads: s.workloads.map((w) => (w.name === i.workload ? { ...w, secrets: w.secrets.filter((n) => n !== i.name) } : w)),
           }))
           return send(res, 200, { ok: true, reconcileError: r.reconcileError })
         }

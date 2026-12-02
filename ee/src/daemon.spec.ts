@@ -315,6 +315,71 @@ describe('control API: deploy keys', () => {
   })
 })
 
+describe('control API: an app variable is revealed or deleted, never a system one', () => {
+  const release = { kind: 'release', tarball: '/var/lib/ee/releases/x.tar.gz', sha256: 'a'.repeat(64) }
+  const state = () => ({
+    workloads: [
+      { name: 'os', tier: 'system', source: release, env: {}, secrets: ['EE_CLAIM_TOKEN_HASH'], deploy: { auto: false } },
+      { name: 'shop', tier: 'app', source: release, env: {}, secrets: ['API_KEY', 'OTHER'], deploy: { auto: false } },
+    ],
+    routes: [],
+    settings: { consoleHost: 'os.example.com', publicHost: null, callsHost: null },
+  })
+  async function seeded() {
+    const started = await start()
+    const { ee } = started
+    vi.spyOn(ee.repo, 'read').mockResolvedValue(state() as never)
+    const committed: ReturnType<typeof state>[] = []
+    vi.spyOn(ee.repo, 'commit').mockImplementation(async (_m, _a, mutate) => {
+      committed.push(mutate(state() as never) as never)
+      return 'r'.repeat(40)
+    })
+    vi.spyOn(ee, 'reconcile').mockResolvedValue(undefined as never)
+    await ee.secrets.set('shop', 'API_KEY', 'sk-shop-1')
+    await ee.secrets.set('shop', 'OTHER', 'o')
+    await ee.secrets.set('os', 'EE_CLAIM_TOKEN_HASH', 'h')
+    return { ...started, committed }
+  }
+
+  it('POST /v1/secrets/reveal answers the value of an app variable, journaled without it', async () => {
+    const { ee, call } = await seeded()
+    const r = await call('POST', '/v1/secrets/reveal', { workload: 'shop', name: 'API_KEY', author: 'human:u1' })
+    expect(r.status).toBe(200)
+    expect(r.data).toEqual({ value: 'sk-shop-1' })
+    const e = ee.journal.events.find((x) => x.type === 'secret.revealed')
+    expect(e).toMatchObject({ workload: 'shop', message: 'secret API_KEY revealed to human:u1' })
+    expect(JSON.stringify(ee.journal.events)).not.toContain('sk-shop-1')
+  })
+
+  it('reveal refuses a system workload, an internal scope, and an unset name', async () => {
+    const { call } = await seeded()
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'os', name: 'EE_CLAIM_TOKEN_HASH', author: 'a' })).status).toBe(403)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: '_postgres', name: 'X', author: 'a' })).status).toBe(403)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'shop', name: 'NOPE', author: 'a' })).status).toBe(404)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'ghost', name: 'API_KEY', author: 'a' })).status).toBe(404)
+  })
+
+  it('DELETE /v1/secrets forgets the value and the declaration, journaled', async () => {
+    const { ee, call, committed } = await seeded()
+    const r = await call('DELETE', '/v1/secrets', { workload: 'shop', name: 'API_KEY', author: 'human:u1' })
+    expect(r.status).toBe(200)
+    expect(r.data).toEqual({ ok: true, reconcileError: null })
+    expect(ee.secrets.all()['shop']).toEqual({ OTHER: 'o' })
+    expect(committed.at(-1)!.workloads.find((w) => w.name === 'shop')!.secrets).toEqual(['OTHER'])
+    expect(ee.journal.events.find((x) => x.type === 'secret.deleted')).toMatchObject({
+      workload: 'shop',
+      message: 'secret API_KEY deleted by human:u1',
+    })
+  })
+
+  it('delete refuses a system workload and answers 404 for a name that is not there', async () => {
+    const { ee, call } = await seeded()
+    expect((await call('DELETE', '/v1/secrets', { workload: 'os', name: 'EE_CLAIM_TOKEN_HASH', author: 'a' })).status).toBe(403)
+    expect(ee.secrets.all()['os']?.['EE_CLAIM_TOKEN_HASH']).toBe('h')
+    expect((await call('DELETE', '/v1/secrets', { workload: 'shop', name: 'NOPE', author: 'a' })).status).toBe(404)
+  })
+})
+
 describe('control API: apps from the dashboard', () => {
   it('GET /v1/catalog lists the runtimes eigen provides', async () => {
     const { call } = await start()

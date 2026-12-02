@@ -4,7 +4,11 @@
   import { enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import Eye from '@lucide/svelte/icons/eye'
+  import EyeOff from '@lucide/svelte/icons/eye-off'
+  import Trash from '@lucide/svelte/icons/trash-2'
   import AppStatusDot from '$lib/components/app-status-dot.svelte'
+  import CopyButton from '$lib/components/email/copy-button.svelte'
   import HostAddresses from '$lib/components/domains/host-addresses.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
@@ -23,7 +27,7 @@
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
   const formError = $derived(shownErrorOf(form))
 
-  type Busy = 'env' | 'secretSet' | 'remove' | 'mailEnable' | 'mailDisable'
+  type Busy = 'env' | 'envDelete' | 'secretSet' | 'remove' | 'mailEnable' | 'mailDisable'
   let busy = $state<Busy | null>(null)
   let starting = $state(false)
   let panel = $state<ReturnType<typeof AppDeployProgress> | null>(null)
@@ -73,6 +77,31 @@
       await update()
       busy = null
     }
+  }
+
+  /** Values the owner chose to show (per variable, this page view only; never in page data). */
+  let revealed = $state<Record<string, string>>({})
+  let revealing = $state<string | null>(null)
+  let deleting = $state<string | null>(null)
+
+  const reveal = (key: string) => () => {
+    revealing = key
+    return async ({
+      result,
+      update,
+    }: {
+      result: { type: string; data?: Record<string, unknown> }
+      update: () => Promise<void>
+    }) => {
+      revealing = null
+      if (result.type === 'success' && typeof result.data?.value === 'string')
+        revealed = { ...revealed, [key]: result.data.value }
+      else await update()
+    }
+  }
+  const hide = (key: string) => {
+    const { [key]: _gone, ...rest } = revealed
+    revealed = rest
   }
 
   const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never')
@@ -280,32 +309,121 @@
         <Card.Title>Environment variables &amp; secrets</Card.Title>
         <Card.Description>
           API keys, passwords and settings the app reads from its environment. Stored encrypted on
-          this server, given to the app while it builds and while it runs, and never shown again.
-          Changing one rebuilds the app.
+          this server and given to the app while it builds and while it runs. Show reveals a value
+          to you (recorded in the app's history); changing or deleting one rebuilds the app.
         </Card.Description>
       </Card.Header>
       <Card.Content class="flex flex-col gap-3">
         {#if data.secretNames.length === 0}
           <p class="text-sm text-muted-foreground">None yet.</p>
         {:else}
-          <ul class="flex flex-col gap-1" data-testid="env-names">
+          <ul class="flex flex-col divide-y divide-border" data-testid="env-names">
             {#each data.secretNames as key (key)}
-              <li class="flex items-center gap-2 font-mono text-xs">
-                {key}
-                {#if data.app.env.includes(key)}
-                  <Badge variant="outline">sealed</Badge>
-                {:else}
-                  <Badge variant="destructive">needed by the repo, not set</Badge>
+              <li class="flex flex-col gap-1.5 py-2" data-testid="env-row">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="truncate font-mono text-xs">{key}</span>
+                  <CopyButton value={key} label={`Copy the name ${key}`} />
+                  {#if data.app.env.includes(key)}
+                    <Badge variant="outline">sealed</Badge>
+                  {:else}
+                    <Badge variant="destructive">needed by the repo, not set</Badge>
+                  {/if}
+                  <span class="ml-auto flex items-center gap-1">
+                    {#if data.app.env.includes(key)}
+                      {#if key in revealed}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onclick={() => hide(key)}
+                          aria-label={`Hide ${key}`}
+                        >
+                          <EyeOff class="size-3.5" /> Hide
+                        </Button>
+                      {:else}
+                        <form method="POST" action="?/envReveal" use:enhance={reveal(key)}>
+                          <input type="hidden" name="key" value={key} />
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="sm"
+                            disabled={revealing !== null}
+                            aria-label={`Show ${key}`}
+                          >
+                            <Eye class="size-3.5" />
+                            {revealing === key ? 'Showing…' : 'Show'}
+                          </Button>
+                        </form>
+                      {/if}
+                    {/if}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      class="text-destructive hover:text-destructive"
+                      disabled={busy !== null}
+                      onclick={() => (deleting = key)}
+                      aria-label={`Delete ${key}`}
+                    >
+                      <Trash class="size-3.5" />
+                    </Button>
+                  </span>
+                </div>
+                {#if key in revealed}
+                  <div class="flex min-w-0 items-start gap-1 rounded-md bg-muted px-2 py-1.5">
+                    <code
+                      class="min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap"
+                      data-testid="env-value">{revealed[key]}</code
+                    >
+                    <CopyButton value={revealed[key]!} label={`Copy the value of ${key}`} />
+                  </div>
                 {/if}
               </li>
             {/each}
           </ul>
         {/if}
+        <AlertDialog.Root
+          open={deleting !== null}
+          onOpenChange={(open) => {
+            if (!open) deleting = null
+          }}
+        >
+          <AlertDialog.Content>
+            <AlertDialog.Header>
+              <AlertDialog.Title>Delete {deleting}?</AlertDialog.Title>
+              <AlertDialog.Description>
+                Its value is erased from this server and the app restarts without it. This cannot
+                be undone; set it again to bring it back.
+              </AlertDialog.Description>
+            </AlertDialog.Header>
+            <form
+              method="POST"
+              action="?/envDelete"
+              use:enhance={() => {
+                busy = 'envDelete'
+                return async ({ update }) => {
+                  if (deleting) hide(deleting)
+                  deleting = null
+                  await update()
+                  busy = null
+                }
+              }}
+            >
+              <input type="hidden" name="key" value={deleting ?? ''} />
+              <AlertDialog.Footer>
+                <AlertDialog.Cancel disabled={busy !== null}>Keep it</AlertDialog.Cancel>
+                <AlertDialog.Action type="submit" variant="destructive" disabled={busy !== null}>
+                  {busy === 'envDelete' ? 'Deleting…' : 'Delete variable'}
+                </AlertDialog.Action>
+              </AlertDialog.Footer>
+            </form>
+          </AlertDialog.Content>
+        </AlertDialog.Root>
         <form
           method="POST"
           action="?/env"
           use:enhance={track('env')}
-          class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row"
+          class="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-start"
           autocomplete="off"
         >
           <Input
@@ -314,15 +432,16 @@
             required
             placeholder="NAME"
             aria-label="Variable name"
-            class="font-mono text-xs"
+            class="font-mono text-xs sm:w-56 sm:flex-none"
           />
           <Input
+            dictation={false}
             name="value"
             type="password"
             required
-            placeholder="value (stored sealed, never shown again)"
+            placeholder="value (stored encrypted)"
             aria-label="Variable value"
-            class="min-w-0 flex-1 font-mono text-xs"
+            class="flex-1 font-mono text-xs"
           />
           <Button type="submit" variant="outline" disabled={busy !== null}>
             {busy === 'env' ? 'Saving…' : 'Set'}

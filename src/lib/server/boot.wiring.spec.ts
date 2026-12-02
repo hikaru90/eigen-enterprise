@@ -874,6 +874,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'website.app_diagnose',
   'website.app_domain_remove',
   'website.app_domain_set',
+  'website.app_env_delete',
+  'website.app_env_reveal',
   'website.app_env_set',
   'website.app_get',
   'website.app_list',

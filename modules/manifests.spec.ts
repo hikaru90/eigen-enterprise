@@ -414,6 +414,8 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
     'website.app_suggest_contract',
     'website.app_deploy',
     'website.app_env_set',
+    'website.app_env_delete',
+    'website.app_env_reveal',
     'website.app_remove',
     'website.app_auto_deploy',
     'website.app_domain_set',

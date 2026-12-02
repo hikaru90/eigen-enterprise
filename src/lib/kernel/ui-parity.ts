@@ -284,6 +284,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Website ──────────────────────────────────────────────────────────────
   '/(nucleus)/m/website/apps/[name] ?/deploy': tool('website.app_deploy'),
   '/(nucleus)/m/website/apps/[name] ?/env': tool('website.app_env_set'),
+  '/(nucleus)/m/website/apps/[name] ?/envDelete': tool('website.app_env_delete'),
+  '/(nucleus)/m/website/apps/[name] ?/envReveal': tool('website.app_env_reveal'),
   '/(nucleus)/m/website/apps/[name] ?/mailDisable': tool('website.app_mail_disable'),
   '/(nucleus)/m/website/apps/[name] ?/mailEnable': tool('website.app_mail_enable'),
   '/(nucleus)/m/website/apps/[name] ?/remove': tool('website.app_remove'),

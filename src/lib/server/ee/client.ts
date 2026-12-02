@@ -648,6 +648,18 @@ export class EeClient {
   }): Promise<{ ok: true; reconcileError: string | null }> {
     return this.call('POST', '/v1/secrets', i)
   }
+  /** An app variable's value (ee refuses system workloads and internal scopes; journaled). */
+  revealSecret(i: { workload: string; name: string; author: string }): Promise<{ value: string }> {
+    return this.call('POST', '/v1/secrets/reveal', i)
+  }
+  /** Forget an app variable: its value and its declaration; the app restarts without it. */
+  deleteSecret(i: {
+    workload: string
+    name: string
+    author: string
+  }): Promise<{ ok: true; reconcileError: string | null }> {
+    return this.call('DELETE', '/v1/secrets', i)
+  }
 
   // ─── Company modules (plan/phase-upgrades-u2.md §5, contracts/module-workload.ts) ─
   // Every body is checked against the contract before it leaves, and every

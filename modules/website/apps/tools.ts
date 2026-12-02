@@ -68,6 +68,8 @@ export type AppsEe = Pick<
   | 'addDomain'
   | 'removeDomain'
   | 'setSecret'
+  | 'revealSecret'
+  | 'deleteSecret'
   | 'events'
   | 'logs'
   | 'removeApp'
@@ -113,6 +115,11 @@ const RESERVED_ENV = [
   'EE_API_URL',
   MAIL_KEY_ENV,
 ]
+
+function refuseReserved(key: string) {
+  if (RESERVED_ENV.includes(key))
+    throw new AppUserError(`${key} is set by the server itself and can't be changed here.`)
+}
 
 const NAME = z
   .string()
@@ -160,6 +167,7 @@ const suggestInput = z
 const envSetInput = z
   .object({ name: NAME, key: ENV_KEY, value: z.string().min(1).max(16384) })
   .strict()
+const envKeyInput = z.object({ name: NAME, key: ENV_KEY }).strict()
 const autoDeployInput = z
   .object({
     repoId: z.number().int().positive(),
@@ -909,15 +917,55 @@ export function createAppTools(deps: AppToolDeps = {}): ToolDescriptor[] {
       handler: async (ctx, input) => {
         const author = deployer(ctx, 'website.app_env_set')
         const i = envSetInput.parse(input)
-        if (RESERVED_ENV.includes(i.key)) {
-          throw new AppUserError(`${i.key} is set by the server itself and can't be changed here.`)
-        }
+        refuseReserved(i.key)
         await mustService(i.name)
         const out = await viaEe(`store ${i.key}`, () =>
           ee.setSecret({ workload: i.name, name: i.key, value: i.value, author }),
         )
         if (out.reconcileError)
           console.error(`[website/apps] ${i.name} after setting ${i.key}: ${out.reconcileError}`)
+        return { name: i.name, key: i.key, applied: out.reconcileError === null }
+      },
+    },
+    {
+      name: 'website.app_env_reveal',
+      module: WEBSITE_MODULE_ID,
+      summary:
+        "Show the value of one of an app's environment variables (human only: the agent never reads a value back). Each reveal is recorded in the app's history, without the value.",
+      auditClass: 'read',
+      inputSchema: envKeyInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input) => {
+        const author = requireHuman(ctx, 'website.app_env_reveal', 'Website › Apps')
+        const i = envKeyInput.parse(input)
+        refuseReserved(i.key)
+        await mustService(i.name)
+        const { value } = await viaEe(`read ${i.key}`, () =>
+          ee.revealSecret({ workload: i.name, name: i.key, author }),
+        )
+        return { name: i.name, key: i.key, value }
+      },
+    },
+    {
+      name: 'website.app_env_delete',
+      module: WEBSITE_MODULE_ID,
+      summary:
+        "Delete an environment variable from an app: its value and the app's use of it. The app restarts without it (health-gated). The agent needs the owner's approval.",
+      auditClass: 'mutate',
+      approvalRisk: 'public',
+      activity: (input: z.infer<typeof envKeyInput>) => `Deleted ${input.key} on ${input.name}`,
+      inputSchema: envKeyInput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx, input) => {
+        const author = deployer(ctx, 'website.app_env_delete')
+        const i = envKeyInput.parse(input)
+        refuseReserved(i.key)
+        await mustService(i.name)
+        const out = await viaEe(`delete ${i.key}`, () =>
+          ee.deleteSecret({ workload: i.name, name: i.key, author }),
+        )
+        if (out.reconcileError)
+          console.error(`[website/apps] ${i.name} after deleting ${i.key}: ${out.reconcileError}`)
         return { name: i.name, key: i.key, applied: out.reconcileError === null }
       },
     },
