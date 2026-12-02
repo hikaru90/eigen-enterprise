@@ -102,13 +102,44 @@ function userPrompt(lens: string, digest: string, feedback: string): string {
   ].join('\n')
 }
 
+/**
+ * A reasoning model spends completion tokens on reasoning before it answers;
+ * 2048 was eaten whole by reasoning (wish 8aaccd6b: content null, finish_reason
+ * "length"). This budget fits reasoning plus the seed block.
+ */
+export const PROPOSE_MAX_TOKENS = 16_000
+
 function extractContent(response: unknown): string {
-  const content = (response as { choices?: Array<{ message?: { content?: unknown } }> })
-    ?.choices?.[0]?.message?.content
-  if (typeof content !== 'string') {
-    throw new Error('gateway response is missing choices[0].message.content (string)')
+  const choice = (
+    response as {
+      choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown; reasoning_content?: unknown; reasoning?: unknown } }>
+    }
+  )?.choices?.[0]
+  const content = choice?.message?.content
+  if (typeof content === 'string' && content.trim() !== '') return content
+  if (Array.isArray(content)) {
+    const text = content
+      .map((part) =>
+        part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'
+          ? (part as { text: string }).text
+          : '',
+      )
+      .join('')
+    if (text.trim() !== '') return text
   }
-  return content
+  const finish = choice?.finish_reason
+  const reasoned =
+    typeof choice?.message?.reasoning_content === 'string' || typeof choice?.message?.reasoning === 'string'
+  if (finish === 'length') {
+    throw new Error(
+      reasoned
+        ? `the model's reasoning used the whole token budget (${PROPOSE_MAX_TOKENS}) before it wrote an answer`
+        : `the model hit the token budget (${PROPOSE_MAX_TOKENS}) before it wrote an answer`,
+    )
+  }
+  throw new Error(
+    `the model returned no answer (finish_reason: ${typeof finish === 'string' ? finish : 'none'}) — choices[0].message.content is empty`,
+  )
 }
 
 /** Parse-only cleanup: models occasionally emit a markdown fence despite json_object mode. */
@@ -138,7 +169,7 @@ async function runLensRound(args: {
           userId: args.userId,
           messages: args.messagesFor(LENSES[label]),
           temperature: TEMPERATURES[i],
-          maxTokens: 2048,
+          maxTokens: PROPOSE_MAX_TOKENS,
           task: args.task,
           responseFormat: 'json_object',
           ...(args.aiSessionId === undefined ? {} : { aiSessionId: args.aiSessionId }),
