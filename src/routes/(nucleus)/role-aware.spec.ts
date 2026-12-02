@@ -67,7 +67,6 @@ import { _coworkersDeps, load as coworkers } from '../../../modules/coworkers/ro
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
-import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
@@ -83,7 +82,6 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
   '/settings/members': { path: '/settings/members', load: members as Load },
   '/settings/coworkers': { path: '/settings/coworkers', load: coworkers as Load },
-  '/settings/ai-usage': { path: '/settings/ai-usage', load: aiUsage as Load },
   '/settings/backups': { path: '/settings/backups', load: backups as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
@@ -130,7 +128,6 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
           throw new SubstrateUnavailableError('not on a box in this spec')
         },
       }) as never
-    _aiUsageDeps.run = (async () => ({})) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
     // Settings → Co-workers reads coworkers.* / org.chart past its guard.
     _coworkersDeps.run = (async (_user: unknown, tool: string) =>
@@ -171,7 +168,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
 
   it('the settings tabs hold only sections they can open', () => {
     const tabs = settingsSections(member)
-    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys', 'company-brain', 'brand'])
+    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys', 'company-brain', 'brand'])
     expect(companySections(member).map((t) => t.id)).toEqual(['org'])
     for (const tab of [...tabs, ...companySections(member)]) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
   })
@@ -185,10 +182,8 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
     const hidden = [...new Set(ownerHrefs.filter((h) => !memberHrefs.has(h)))]
     expect(hidden.sort()).toEqual([
       '/m/website',
-      '/settings/ai-usage',
       '/settings/backups',
       '/settings/company',
-      '/settings/coworkers',
       '/settings/domains',
       '/settings/export',
       '/settings/members',

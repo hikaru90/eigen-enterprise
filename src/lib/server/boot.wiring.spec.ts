@@ -348,6 +348,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   // Wish 75a4e570: What's happening on the dashboard, read and refreshed by every member.
   'dashboard.patterns',
   'dashboard.patterns_refresh',
+  // Wish 57d4249f: the dashboard as the person's inbox, and their own section choice.
+  'dashboard.inbox',
+  'dashboard.sections',
+  'dashboard.set_sections',
   // Wish b932e322: quick search (the ⌘K spotlight) for every member.
   'search.quick',
   'org.chart',
@@ -355,6 +359,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'assistant.conversation_get',
   'assistant.conversation_list',
   'assistant.conversation_rename',
+  // Wish 8ec921d9: follow-ups keep the assistant's "I'll tell you when …".
+  'assistant.follow_up_cancel',
+  'assistant.follow_up_list',
+  'assistant.follow_up_schedule',
   // Wish 7478dbe4: artifacts (pages + decks in Drive) for every member.
   'artifacts.create',
   'artifacts.export_pdf',
@@ -550,6 +558,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'members.get_my_backup_email',
   'members.get_my_appearance',
   'members.set_my_appearance',
+  // Wish 1fa4af6f: a member's own language (null follows the company's).
+  'members.get_my_language',
+  'members.set_my_language',
   'members.group_list',
   'members.remove_my_backup_email',
   'members.set_my_backup_email',
@@ -829,10 +840,12 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'members.group_create',
   'members.group_delete',
   'members.group_update',
+  'members.get_company_language',
   'members.get_open_join',
   'members.invite',
   'members.list',
   'members.remove',
+  'members.set_company_language',
   'members.set_open_join',
   'members.set_role',
   // U2: building, running and removing the company's own modules is the admins' (and the agent's for them).

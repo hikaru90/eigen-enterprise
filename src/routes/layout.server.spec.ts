@@ -31,6 +31,7 @@ const { companyIdentityMock } = vi.hoisted(() => ({
 const memberUiLocaleMock = vi.hoisted(() => vi.fn(async () => 'en'))
 vi.mock('$lib/server/members/language-db', () => ({ memberUiLocale: memberUiLocaleMock }))
 vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: companyIdentityMock }))
+vi.mock('$lib/server/members/appearance', () => ({ dbAppearance: { get: vi.fn(async () => null), set: vi.fn() } }))
 
 function makeCookies() {
   return {
@@ -68,6 +69,7 @@ describe('layout server load', () => {
     const cookies = makeCookies()
     await expect(load({ locals: { user: { id: 'u1' } }, cookies } as never)).resolves.toEqual({
       user: { id: 'u1' },
+      appearance: null,
       isAdmin: false,
       isOwner: false,
       preferredUiLocale: 'en',
@@ -85,6 +87,7 @@ describe('layout server load', () => {
 
     await expect(load({ locals: { user: undefined }, cookies } as never)).resolves.toEqual({
       user: null,
+      appearance: null,
       isAdmin: false,
       isOwner: false,
       preferredUiLocale: null,

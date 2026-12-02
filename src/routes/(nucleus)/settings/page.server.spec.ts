@@ -28,6 +28,14 @@ vi.mock('$lib/server/profile/service', () => ({
   })),
 }))
 
+// Wish 1fa4af6f: the Account section also reads the person's own language (members.get_my_language's service).
+vi.mock('$lib/server/members', () => ({ humanActor: async (id: string) => ({ id, role: 'member' }) }))
+vi.mock('$lib/server/members/language-db', () => ({ dbLanguageStore: {} }))
+vi.mock('$lib/server/members/language', () => ({
+  readMyLanguage: async () => ({ locale: null, companyDefault: null, effective: 'en' }),
+  setMyLanguage: vi.fn(),
+}))
+
 const backup = vi.hoisted(() => ({ deps: null as unknown, sent: [] as Array<{ to: string }> }))
 vi.mock('$lib/server/auth/backup-email-live', async () => {
   const { memoryBackupEmailStore } = await import('$lib/server/auth/backup-email')
@@ -82,6 +90,7 @@ describe('/settings — the Account section', () => {
   it('loads the account, its profile and the person’s notification devices — nothing else (the other sections are their own pages)', async () => {
     const result = await load({ locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)
     expect(result).toEqual({
+      language: { locale: null, companyDefault: null, effective: 'en' },
       user: { id: 'u1', email: 'a@b.c' },
       profile: {
         firstName: 'Ada',
@@ -106,7 +115,7 @@ describe('/settings — the Account section', () => {
   })
 
   it('exposes the email action and the backup-email steps — sign-in is passwordless, the password form is gone', () => {
-    expect(Object.keys(actions)).toEqual(['changeEmail', 'backupSet', 'backupVerify', 'backupRemove'])
+    expect(Object.keys(actions)).toEqual(['setLanguage', 'changeEmail', 'backupSet', 'backupVerify', 'backupRemove'])
   })
 
   it('returns 401 for unauthenticated account actions', async () => {
