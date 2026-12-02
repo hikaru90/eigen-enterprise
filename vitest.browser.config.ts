@@ -85,6 +85,7 @@ export default defineConfig({
       'src/routes/(nucleus)/m/email/reputation/reputation-page.svelte.spec.ts',
       'src/lib/components/settings/speech-status.svelte.spec.ts',
       'src/routes/(nucleus)/settings/members/members-page.svelte.spec.ts',
+      'src/routes/(nucleus)/settings/org/org-page.svelte.spec.ts',
       'src/lib/components/settings/ai-usage-overview.svelte.spec.ts',
       'src/lib/components/ai-usage-meter.svelte.spec.ts',
       'src/lib/components/settings/logo-cropper.svelte.spec.ts',

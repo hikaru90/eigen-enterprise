@@ -52,7 +52,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/domains', capability: 'company.manage' },
   { prefix: '/settings/members', capability: 'members.manage' },
   { prefix: '/settings/coworkers', capability: 'coworkers.manage' },
-  { prefix: '/settings/ai-usage', capability: 'ai_usage.view' },
+  // No /settings/ai-usage guard (f869112e): every member opens it — the owner and admins see the
+  // company's usage (ai_usage.view), a member their own (settings.my_ai_usage).
   // No /settings/approvals guard (owner, 2026-11-27, Contribute a8494cc2): the
   // approval-mode settings page was removed; the mode is picked under the chat
   // composer, and PUT /api/approvals/mode keeps its own admin check.

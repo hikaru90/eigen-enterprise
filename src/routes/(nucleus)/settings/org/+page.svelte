@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { PageProps } from './$types'
-  import OrgChartTree from '$lib/coworkers/org-chart-tree.svelte'
+  import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
-  /** Settings → Org chart: who reports to whom, people and AI co-workers alike (plan/phase-ai-coworkers.md C5). */
+  /**
+   * Company → Org chart: who reports to whom, people and AI co-workers alike (plan/phase-ai-coworkers.md C5),
+   * as an organigram like the AI Co-workers page (979238f6); its List toggle keeps the nested list.
+   */
   let { data, form }: PageProps = $props()
 </script>
 
@@ -19,5 +22,5 @@
       {data.me.canManage ? m.org_page_intro_admin() : m.org_page_intro_member()}
     </p>
   </header>
-  <OrgChartTree people={data.people} me={data.me} {form} />
+  <OrgDiagram people={data.people} me={data.me} {form} />
 </div>

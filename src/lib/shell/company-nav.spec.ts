@@ -9,12 +9,11 @@ const owner = caps(CAPABILITIES)
 const member = caps([])
 
 describe('company sub-navigation (Contribute 0e10c045: out of Settings into its own entry)', () => {
-  it('holds Company, Members & invites, Org chart and Co-workers, at their existing addresses', () => {
+  it('holds Company, Members & invites and Org chart, at their existing addresses (Co-workers left: 32b03bf4, it has its own main-menu entry)', () => {
     expect(COMPANY_SECTIONS.map((s) => [s.name, s.href])).toEqual([
       ['Company', '/settings/company'],
       ['Members & invites', '/settings/members'],
       ['Org chart', '/settings/org'],
-      ['Co-workers', '/settings/coworkers'],
     ])
   })
   it('a member sees only what they can open; the entry leads to the first of those', () => {
@@ -30,7 +29,7 @@ describe('company sub-navigation (Contribute 0e10c045: out of Settings into its 
     ['/settings/company/signals', 'company'],
     ['/settings/members', 'members'],
     ['/settings/org/u1', 'org'],
-    ['/settings/coworkers', 'coworkers'],
+    ['/settings/coworkers', null],
     ['/settings', null],
     ['/settings/llm', null],
   ])('%s -> %s', (path, id) => {

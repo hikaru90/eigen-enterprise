@@ -36,7 +36,7 @@
   </div>
   {#if m_.kind === 'coworker'}
     <a
-      href={resolve('/settings/coworkers')}
+      href={resolve('/coworkers')}
       class="rounded-sm text-xs underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="member-coworker-link">{m.members_coworker_managed()}</a
     >

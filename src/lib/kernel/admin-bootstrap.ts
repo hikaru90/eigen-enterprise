@@ -111,6 +111,7 @@ export async function registerAdminTools(
     approvals,
     tool: (name) => kernel.registry.get(name),
   })
+  const aiUsagePort = options.aiUsage ?? liveAiUsagePort()
   tools.push(
     ...createSettingsTools({
       port: options.settings ?? liveSettingsPort(),
@@ -119,8 +120,8 @@ export async function registerAdminTools(
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
-    ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort() }),
-    ...createAiUsageTools({ port: options.aiUsage ?? liveAiUsagePort() }),
+    ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
+    ...createAiUsageTools({ port: aiUsagePort }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),

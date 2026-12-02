@@ -1,4 +1,6 @@
 import type { AiBilling } from '../ai-usage/billing'
+import type { AiUsageRow } from '../ai-usage/overview'
+import type { AiUsagePort } from './ai-usage-tools'
 import type { ToolContext } from './types'
 import { describe, expect, it } from 'vitest'
 import { InMemoryApprovalModeStore, InMemoryApprovalStore, ModeAwareApprovalPolicy } from './approvals'
@@ -60,7 +62,30 @@ function makePort(billing: AiBilling | null = null) {
       return 0.2
     },
   }
-  return { port, sets, usageCalls, replyCalls }
+  const row = (userId: string, over: Partial<AiUsageRow> = {}): AiUsageRow => ({
+    userId,
+    name: userId,
+    kind: 'person',
+    task: null,
+    model: 'm/one',
+    day: '2026-11-20',
+    costUsd: 1,
+    calls: 1,
+    promptTokens: 10,
+    completionTokens: 5,
+    cachedTokens: 0,
+    eigenInferenceUsd: 0,
+    ...over,
+  })
+  const periods: Array<{ from: string | null; to: string | null }> = []
+  const usage: AiUsagePort = {
+    rows: async (period) => {
+      periods.push(period)
+      return [row('u-mia'), row('u-mia', { model: 'm/two', costUsd: 2 }), row('u-admin', { costUsd: 50 })]
+    },
+    billing: async () => billing,
+  }
+  return { port, usage, periods, sets, usageCalls, replyCalls }
 }
 
 function makeRegistry(mode: 'ask' | 'reasonable' | 'allow_all' = 'allow_all', billing: AiBilling | null = null) {
@@ -73,7 +98,7 @@ function makeRegistry(mode: 'ask' | 'reasonable' | 'allow_all' = 'allow_all', bi
     approvalStore: approvals,
   })
   const fx = makePort(billing)
-  for (const tool of createMemberAiCapTools({ port: fx.port })) registry.register(tool)
+  for (const tool of createMemberAiCapTools({ port: fx.port, usage: fx.usage })) registry.register(tool)
   return { registry, approvals, events, ...fx }
 }
 
@@ -92,8 +117,8 @@ async function approvedRun(
 
 describe('member AI cap tools surface', () => {
   it('is the cap read, the cap change and a person’s own usage today', () => {
-    const { port } = makePort()
-    const tools = createMemberAiCapTools({ port })
+    const { port, usage } = makePort()
+    const tools = createMemberAiCapTools({ port, usage })
     expect(tools.map((t) => t.name)).toEqual([...KERNEL_MEMBER_AI_CAP_TOOL_NAMES])
     expect(KERNEL_MEMBER_AI_CAP_TOOL_NAMES).toEqual([
       'settings.member_ai_cap_get',
@@ -210,6 +235,29 @@ describe('settings.my_ai_usage', () => {
     const fx = makeRegistry()
     await expect(fx.registry.execute('settings.my_ai_usage', {}, bareAgent)).rejects.toMatchObject({
       code: 'permission_denied',
+    })
+  })
+})
+
+describe('settings.my_ai_usage breakdown (f869112e: a member sees their own usage like the admin overview)', () => {
+  it('folds only the caller’s rows of the period by product, model and day', async () => {
+    const fx = makeRegistry()
+    const out = (await fx.registry.execute('settings.my_ai_usage', { breakdown: true, from: '2026-11-01', to: '2026-11-30' }, member)) as {
+      breakdown: { from: string; to: string; totals: { costUsd: number; calls: number }; people: Array<{ userId: string }>; models: unknown[] }
+    }
+    expect(fx.periods).toEqual([{ from: '2026-11-01', to: '2026-11-30' }])
+    expect(out.breakdown.from).toBe('2026-11-01')
+    expect(out.breakdown.totals).toMatchObject({ costUsd: 3, calls: 2 })
+    expect(out.breakdown.people.map((p) => p.userId)).toEqual(['u-mia'])
+    expect(out.breakdown.models).toHaveLength(2)
+  })
+  it('without breakdown reads no rows; a reversed period is refused', async () => {
+    const fx = makeRegistry()
+    const out = await fx.registry.execute('settings.my_ai_usage', {}, member)
+    expect(out).not.toHaveProperty('breakdown')
+    expect(fx.periods).toEqual([])
+    await expect(fx.registry.execute('settings.my_ai_usage', { breakdown: true, from: '2026-11-30', to: '2026-11-01' }, member)).rejects.toMatchObject({
+      code: 'invalid_input',
     })
   })
 })
