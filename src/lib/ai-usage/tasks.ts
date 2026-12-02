@@ -46,6 +46,7 @@ export const AI_TASKS = {
   'assistant.attachment_read': { product: 'assistant', label: 'Reading attachments', op: 'assistant_attachment_read' },
   'assistant.web_search': { product: 'assistant', label: 'Web searches' },
   'assistant.web_image_read': { product: 'assistant', label: 'Images and PDFs on the web' },
+  'assistant.session_title': { product: 'assistant', label: 'Naming conversations' },
 
   'coworkers.turn': { product: 'coworkers', label: 'Co-worker turns', op: 'durable_agent' },
 

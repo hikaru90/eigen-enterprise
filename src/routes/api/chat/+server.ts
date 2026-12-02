@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit'
 import { KERNEL_EVENT_SOURCE } from '$lib/kernel/cloudevents'
 import { emitKernelEvent } from '$lib/kernel/events'
 import { approvalContinuationMessage, findApprovalAsOwner } from '$lib/server/approvals/owner-decision'
+import { sessionTitleCompletion, writeSessionTitle } from '$lib/server/assistant/session-title'
 import { isUserAdmin, personFor } from '$lib/server/auth/user-role'
 import { bootApp } from '$lib/server/boot'
 import {
@@ -119,6 +120,8 @@ export const POST: RequestHandler = async (event) => {
       if (userId !== person.id) throw new Error('proactive memory for a session of another person')
       return startProactiveCapture(liveProactiveCaptureDeps, { userId, text })
     },
+    // The conversation's name after its first exchange (wish 7cab338c), written through the gateway.
+    nameSession: (input, store) => writeSessionTitle(input, { complete: sessionTitleCompletion, store }),
     resolveAgentUserMessage: ({ bootstrap, message, briefingPeriod: period }) => {
       // The hand-off input is assembled by the runtime (onboarding context + instruction).
       if (onboardingHandoff) return ''

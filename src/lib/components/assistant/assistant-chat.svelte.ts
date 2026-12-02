@@ -1,6 +1,5 @@
 import type { AssistantAttachment } from './attachments'
 import type { ApprovalModeState, AssistantConversation } from './types'
-import { ArtifactPanel } from './artifact-panel-state.svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { AiUsageToday } from '$lib/ai-usage/usage'
 import {
@@ -14,6 +13,7 @@ import {
   consumeChatNdjsonStream,
   ChatStreamError,
 } from '$lib/chat/consume-chat-ndjson'
+import { ArtifactPanel } from './artifact-panel-state.svelte'
 import {
   assistantTurnFromResponse,
   failedTurn,
@@ -83,6 +83,12 @@ export class AssistantChat {
   /** The past chat opened from History (its run id); null: the current conversation. */
   run = $state<number | null>(null)
   /**
+   * The server is still answering this conversation without a stream here
+   * (wish 7cab338c: the person left while it worked and came back): the chat
+   * reads it again every few seconds until the turn is stored.
+   */
+  background = $state(false)
+  /**
    * The person's AI use today against the daily cap (GET /api/assistant/usage →
    * settings.my_ai_usage): null until read; read again after every reply.
    */
@@ -98,6 +104,8 @@ export class AssistantChat {
 
   /** The view's hook for keeping the newest line in view (no effect needed). */
   onchange: (() => void) | null = null
+  /** The controller's hook: the conversation shown now has a (new) session id, to remember across loads. */
+  onsession: (() => void) | null = null
 
   #deps: AssistantChatDeps
   #seq = 0
@@ -111,6 +119,7 @@ export class AssistantChat {
   #loading: Promise<void> | null = null
   /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
   #loadSeq = 0
+  #poll: ReturnType<typeof setTimeout> | null = null
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
@@ -170,11 +179,26 @@ export class AssistantChat {
   ensureLoaded(): Promise<void> {
     if (this.load === 'ready') return Promise.resolve()
     if (this.#loading) return this.#loading
-    return this.#startLoad(
-      this.run === null
-        ? '/api/assistant/conversation'
-        : `/api/assistant/conversation?run=${this.run}`,
-    )
+    return this.#startLoad(this.#conversationUrl())
+  }
+
+  /** The conversation shown: a chat opened from History, the session it had before a reload, or the current one. */
+  #conversationUrl(): string {
+    if (this.run !== null) return `/api/assistant/conversation?run=${this.run}`
+    if (this.sessionId !== null)
+      return `/api/assistant/conversation?session=${encodeURIComponent(this.sessionId)}`
+    return '/api/assistant/conversation'
+  }
+
+  /**
+   * Open the person's own chat by its session (wish d7d763fb): after a full
+   * page load the chat comes back as it was, and the next message continues it.
+   */
+  openSession(sessionId: string): Promise<void> {
+    this.reset()
+    this.sessionId = sessionId
+    this.load = 'idle'
+    return this.#startLoad(this.#conversationUrl())
   }
 
   /**
@@ -213,6 +237,15 @@ export class AssistantChat {
       if (!res.ok) throw new Error(`conversation load failed: HTTP ${res.status}`)
       const body = (await res.json()) as AssistantConversation
       if (seq !== this.#loadSeq) return
+      if (this.background) {
+        // A read while the server answers without us: the stored turns plus its steps so far.
+        this.entries = []
+        for (const turn of body.turns) this.#append(turn)
+        this.#followBackground(body.running)
+        this.load = 'ready'
+        this.#changed()
+        return
+      }
       // Live turns that arrived before the load finished stay after the saved ones.
       const live = this.entries
       this.entries = []
@@ -224,13 +257,51 @@ export class AssistantChat {
       this.isAdmin = body.isAdmin
       this.approvalMode = body.approvalMode
       this.load = 'ready'
+      if (body.running && !this.busy) {
+        this.background = true
+        this.#followBackground(true)
+      }
+      this.onsession?.()
       this.#changed()
       void this.refreshUsage()
     } catch (err) {
       if (seq !== this.#loadSeq) return
       console.error('[assistant] conversation load failed', err)
+      if (this.background) {
+        // A failed re-read of a running chat: try again, it is said in the console.
+        this.#schedulePoll()
+        return
+      }
       this.load = 'failed'
     }
+  }
+
+  /** Every few seconds while the server still answers: read the conversation again. */
+  static pollMs = 2000
+
+  #followBackground(running: boolean): void {
+    if (running) {
+      this.busy = true
+      this.#schedulePoll()
+      return
+    }
+    this.background = false
+    this.busy = false
+    this.status = null
+    void this.refreshUsage()
+  }
+
+  #schedulePoll(): void {
+    this.#clearPoll()
+    this.#poll = setTimeout(() => {
+      this.#poll = null
+      if (this.background) void this.#startLoad(this.#conversationUrl())
+    }, AssistantChat.pollMs)
+  }
+
+  #clearPoll(): void {
+    if (this.#poll !== null) clearTimeout(this.#poll)
+    this.#poll = null
   }
 
   /**
@@ -291,6 +362,7 @@ export class AssistantChat {
   /** The server stored the member turn: name its entry, and continue its session. */
   #accepted(userKey: string, event: { sessionId: string; messageId: string }): void {
     this.sessionId = event.sessionId
+    this.onsession?.()
     const entry = this.entries.find((e) => e.key === userKey)
     if (entry && entry.role === 'user') entry.messageId = event.messageId
     this.#changed()
@@ -309,9 +381,20 @@ export class AssistantChat {
     await this.#stream({ bootstrap: true, onboardingHandoff: true })
   }
 
-  /** A fresh chat session: the next message starts a new conversation. */
+  /**
+   * A fresh chat session: the next message starts a new conversation. A reply
+   * still streaming here is let go, not stopped: the server finishes it, and
+   * the chat shows it again when the person comes back (wish 7cab338c).
+   */
   reset(): void {
-    this.stop()
+    this.#deps.cancelSpeak()
+    this.#abort?.abort()
+    this.#abort = null
+    this.#clearPoll()
+    this.background = false
+    this.busy = false
+    this.#loadSeq += 1
+    this.#loading = null
     this.run = null
     this.entries = []
     this.#sentFiles.clear()
@@ -360,6 +443,8 @@ export class AssistantChat {
     this.busy = true
     this.status = null
     this.#changed()
+    this.#clearPoll()
+    this.background = false
     const body: ChatRequestBody = this.sessionId
       ? { ...request, sessionId: this.sessionId }
       : request
@@ -420,7 +505,10 @@ export class AssistantChat {
 
       const responseText = sanitizeFinalAnswerText(done.response ?? '', answerPreview)
       if (generation !== this.generation) return 'failed'
-      if (done.sessionId) this.sessionId = done.sessionId
+      if (done.sessionId && done.sessionId !== this.sessionId) {
+        this.sessionId = done.sessionId
+        this.onsession?.()
+      }
       const reply = assistantTurnFromResponse(responseText, done.usage)
       if (reply) {
         this.#deps.speak(reply.content)

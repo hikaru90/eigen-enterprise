@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import type { RunSummary } from '$lib/agent-runs/feed'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import RunTitleEditor from './run-title-editor.svelte'
 
   /**
@@ -107,7 +108,17 @@
                         >{run.title}</span
                       >
                       <span class="truncate text-xs text-muted-foreground">
-                        <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                        {#if run.running}
+                          <span
+                            class="inline-flex items-center gap-1 text-foreground/70"
+                            data-testid="assistant-history-running"
+                          >
+                            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />
+                            {m.assistant_history_running()}
+                          </span>
+                        {:else}
+                          <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                        {/if}
                       </span>
                     </span>
                     <ChevronRight

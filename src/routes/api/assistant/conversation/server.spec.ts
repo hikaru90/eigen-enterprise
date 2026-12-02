@@ -32,8 +32,11 @@ vi.mock('$lib/server/chat/current-conversation', () => ({
   loadConversationOfSession: loadSessionMock,
   loadApprovalStatuses: loadApprovalStatusesMock,
   loadPendingApprovalsByTool: async () => ({}),
+  ownsChatSession: ownsSessionMock,
 }))
+const { ownsSessionMock } = vi.hoisted(() => ({ ownsSessionMock: vi.fn(async () => true) }))
 
+import { runningChatTurns } from '$lib/server/assistant/running-turns'
 import { GET } from './+server'
 
 /** Stand-in for event.fetch against GET /api/approvals/mode. */
@@ -160,6 +163,54 @@ describe('GET /api/assistant/conversation', () => {
       sessionId: 's-old',
       turns: [{ role: 'user', content: 'the bakery site' }],
     })
+  })
+
+  it('reopens my chat by its session after a reload or a page change (wish d7d763fb)', async () => {
+    const id = '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e'
+    loadSessionMock.mockResolvedValueOnce({
+      sessionId: id,
+      messages: [{ role: 'user', content: 'go on', metadata: null }],
+    })
+    const { status, body } = await call({ id: 'u1' }, undefined, `?session=${id}`)
+    expect(status).toBe(200)
+    expect(ownsSessionMock).toHaveBeenCalledWith(expect.anything(), 'u1', id)
+    expect(loadSessionMock).toHaveBeenCalledWith(expect.anything(), 'u1', id)
+    expect(body).toMatchObject({ sessionId: id, turns: [{ role: 'user', content: 'go on' }] })
+  })
+
+  it('refuses a session that is not mine, or no session id at all', async () => {
+    ownsSessionMock.mockResolvedValueOnce(false)
+    const id = '0b9f3c4e-1d2a-4b5c-8d9e-0f1a2b3c4d5e'
+    expect((await call({ id: 'u1' }, undefined, `?session=${id}`)).status).toBe(404)
+    expect((await call({ id: 'u1' }, undefined, '?session=nope')).status).toBe(400)
+    expect(loadSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('a chat still answering says so, with its steps so far (wish 7cab338c)', async () => {
+    loadConversationMock.mockResolvedValue({
+      sessionId: 's-1',
+      messages: [{ id: 'm1', role: 'user', content: 'list my files', metadata: null }],
+    })
+    const steps = [
+      {
+        content: 'all',
+        metadata: { variant: 'tool_preview', tool: 'drive.list', stepId: 'x', status: 'running' },
+      },
+    ]
+    const end = runningChatTurns.start({ sessionId: 's-1', userId: 'u1', steps })
+    try {
+      const { body } = await call({ id: 'u1' })
+      expect(body).toMatchObject({
+        running: true,
+        turns: [
+          { role: 'user', content: 'list my files' },
+          { role: 'tool_preview', tool: 'drive.list' },
+        ],
+      })
+    } finally {
+      end()
+    }
+    expect((await call({ id: 'u1' })).body).toMatchObject({ running: false })
   })
 
   it("refuses someone else's run, a bad id and a non-member", async () => {

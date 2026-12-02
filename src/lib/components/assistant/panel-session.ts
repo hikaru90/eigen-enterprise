@@ -12,8 +12,11 @@ import type { AssistantTab } from './types'
  */
 export const PANEL_SESSION_KEY = 'ee.assistant-panel-session'
 
-/** `run`: a past chat opened from History (its run id); absent: the current conversation. */
-export type PanelSession = { open: boolean; tab: AssistantTab; run?: number }
+/**
+ * `run`: a past chat opened from History (its run id); `session`: the chat
+ * session shown otherwise (wish d7d763fb); both absent: the current conversation.
+ */
+export type PanelSession = { open: boolean; tab: AssistantTab; run?: number; session?: string }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -34,10 +37,21 @@ export function readPanelSession(storage: () => StorageLike): PanelSession | nul
     return null
   }
   if (typeof parsed !== 'object' || parsed === null) return null
-  const { open, tab, run } = parsed as { open?: unknown; tab?: unknown; run?: unknown }
+  const {
+    open,
+    tab,
+    run,
+    session: sessionId,
+  } = parsed as {
+    open?: unknown
+    tab?: unknown
+    run?: unknown
+    session?: unknown
+  }
   if (typeof open !== 'boolean' || !TABS.includes(tab as AssistantTab)) return null
   const session: PanelSession = { open, tab: tab as AssistantTab }
   if (typeof run === 'number' && Number.isSafeInteger(run) && run > 0) session.run = run
+  else if (typeof sessionId === 'string' && sessionId.length > 0) session.session = sessionId
   return session
 }
 

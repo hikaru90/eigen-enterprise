@@ -1480,5 +1480,11 @@
   "spotlight_kind_module": "Modul",
   "spotlight_kind_person": "Person",
   "spotlight_kind_brain": "Gehirn",
-  "spotlight_search_failed": "Suche fehlgeschlagen: {error}"
+  "spotlight_search_failed": "Suche fehlgeschlagen: {error}",
+  "assistant_tools_used_one": "1 Werkzeug benutzt",
+  "assistant_tools_used": "{count} Werkzeuge benutzt",
+  "assistant_tools_using": "Nutzt {tool}…",
+  "assistant_tools_failed": "{count} fehlgeschlagen",
+  "assistant_chat_still_working": "Arbeitet noch daran — du kannst gehen und später zurückkommen.",
+  "assistant_history_running": "Arbeitet…"
 }

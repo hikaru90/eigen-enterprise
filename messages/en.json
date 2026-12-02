@@ -1482,5 +1482,11 @@
   "spotlight_kind_module": "Module",
   "spotlight_kind_person": "Person",
   "spotlight_kind_brain": "Brain",
-  "spotlight_search_failed": "Search failed: {error}"
+  "spotlight_search_failed": "Search failed: {error}",
+  "assistant_tools_used_one": "Used 1 tool",
+  "assistant_tools_used": "Used {count} tools",
+  "assistant_tools_using": "Using {tool}…",
+  "assistant_tools_failed": "{count} failed",
+  "assistant_chat_still_working": "Still working on this — you can leave and come back.",
+  "assistant_history_running": "Working…"
 }

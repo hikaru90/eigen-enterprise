@@ -13,6 +13,7 @@ import {
 } from '$lib/server/chat/current-conversation'
 import { getDb } from '$lib/server/db'
 import { isCompanyProviderReady } from '$lib/server/llm/provider-ready'
+import { runningChatTurns } from './running-turns'
 
 /**
  * The company agent's current conversation for one member (polish P-1: the
@@ -52,19 +53,23 @@ export async function loadAssistantConversation(
 export async function loadAssistantTranscript(
   userId: string,
   sessionId?: string,
-): Promise<Pick<AssistantConversation, 'sessionId' | 'turns'>> {
+): Promise<Pick<AssistantConversation, 'sessionId' | 'turns' | 'running'>> {
   const conversation =
     sessionId === undefined
       ? await loadCurrentConversation(getDb(), userId)
       : await loadConversationOfSession(getDb(), userId, sessionId)
-  const approvalStatuses = await loadApprovalStatuses(
-    getDb(),
-    persistedApprovalIds(conversation.messages),
-  )
+  // A turn still answering (it runs on without the browser, wish 7cab338c): its steps so far follow.
+  const running =
+    conversation.sessionId !== null && runningChatTurns.running(userId, conversation.sessionId)
+  const messages = running
+    ? [...conversation.messages, ...runningChatTurns.liveSteps(userId, conversation.sessionId!)]
+    : conversation.messages
+  const approvalStatuses = await loadApprovalStatuses(getDb(), persistedApprovalIds(messages))
   return {
     sessionId: conversation.sessionId,
+    running,
     turns: nucleusTurnsFromPersisted(
-      conversation.messages,
+      messages,
       approvalStatuses,
       await loadPendingApprovalsByTool(getDb()),
     ),
