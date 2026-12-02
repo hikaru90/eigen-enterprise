@@ -20,10 +20,14 @@ const nav = buildShellNav(
     { id: 'email', name: 'Email' },
     { id: 'brand', name: 'Brand' },
     { id: 'repo', name: 'Repo' },
+    { id: 'memory', name: 'Memory' },
+    { id: 'calls', name: 'Calls' },
   ],
   new Map([
     ['website', true],
     ['email', true],
+    ['memory', true],
+    ['calls', true],
   ]),
   capabilities,
 )
@@ -95,9 +99,13 @@ describe('app-shell.svelte', () => {
     await expect
       .element(page.getByTestId('shell-nav-email').first())
       .toHaveAttribute('href', '/m/email')
+    // Memory is Projects (wish b3333130); Calls has its own entry (8961da08); Brand has none (95027aca).
+    await expect.element(page.getByTestId('shell-nav-memory').first()).toHaveTextContent('Projects')
     await expect
-      .element(page.getByTestId('shell-nav-brand').first())
-      .toHaveAttribute('href', '/brand')
+      .element(page.getByTestId('shell-nav-calls').first())
+      .toHaveAttribute('href', '/calls')
+    await expect.element(page.getByTestId('shell-nav-calls').first()).toHaveTextContent('Calls')
+    await expect.element(page.getByTestId('shell-nav-brand')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('shell-nav-repo').first()).toHaveTextContent('Off')
     await expect
       .element(page.getByTestId('shell-nav-settings').first())
@@ -664,6 +672,16 @@ describe('app-shell.svelte', () => {
           const email = rail.getByRole('link', { name: 'Email', exact: true })
           await expect.element(email).toBeVisible()
           await expect.element(email).not.toHaveAttribute('aria-current')
+          // Projects and Calls are in the rail too, each an icon with its name (b3333130, 8961da08).
+          for (const [name, href] of [
+            ['Projects', '/m/memory'],
+            ['Calls', '/calls'],
+          ]) {
+            const link = rail.getByRole('link', { name, exact: true })
+            await expect.element(link).toBeVisible()
+            await expect.element(link).toHaveAttribute('href', href)
+            expect(link.element().querySelector('svg')).not.toBeNull()
+          }
           await expect
             .element(rail.getByRole('link', { name: 'Kindred Digital Labs — Dashboard' }))
             .toHaveAttribute('href', '/')

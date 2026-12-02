@@ -9,7 +9,7 @@
   let { data }: { data: PageData } = $props()
 </script>
 
-<svelte:head><title>{docTitle(m.memory_intake_title(), 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_intake_title(), m.brain_title())}</title></svelte:head>
 
 <div class="w-full min-w-0 px-4 pt-6 pb-10 sm:px-8" data-testid="memory-intake-page">
   <a

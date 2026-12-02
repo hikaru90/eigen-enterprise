@@ -3,9 +3,11 @@
   import { page } from '$app/state'
   import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import TimelineShell from '../../../../timeline/timeline-shell.svelte'
   import AssignedTasks from './assigned-tasks.svelte'
+  import MyWorkList from './my-work-list.svelte'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
 
@@ -22,8 +24,12 @@
   )
 </script>
 
-<svelte:head><title>{docTitle('Tasks', 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle('Tasks', m.projects_title())}</title></svelte:head>
 
+<!-- Everything assigned to me first (wish b3333130): the overview, each row linking to where it lives. -->
+<div class="w-full shrink-0 px-4 pt-4 sm:px-8">
+  <MyWorkList myWork={data.myWork} />
+</div>
 <div class="w-full shrink-0 px-4 pt-4 sm:px-8"><LightningCard /></div>
 {#if hasAssigned}
   <!-- Tasks assigned between members: shared with one colleague, not part of your private Memory. -->

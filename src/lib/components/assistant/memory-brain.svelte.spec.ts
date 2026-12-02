@@ -17,6 +17,13 @@ describe('memory-brain.svelte', () => {
     expect(document.querySelector('[data-testid="memory-plus-one"]')).toBeNull()
   })
 
+  it('opens the Company brain page when clicked (wish b3333130)', async () => {
+    render(MemoryBrain, { saved: null })
+    const link = page.getByRole('link', { name: 'Open the company brain' })
+    await expect.element(link).toHaveAttribute('href', '/m/memory/capture')
+    await expect.element(link.getByTestId('assistant-bar-brain')).toBeInTheDocument()
+  })
+
   it('plays a fresh +1 for every save', async () => {
     const screen = render(MemoryBrain, { saved: { id: 1, source: 'proactive', gist: 'Acme renews in March' } })
     const first = page.getByTestId('memory-plus-one')

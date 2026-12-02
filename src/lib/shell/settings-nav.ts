@@ -25,6 +25,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'ai-usage', name: 'AI usage', href: '/settings/ai-usage' },
   { id: 'passkeys', name: 'Passkeys & sessions', href: '/settings/passkeys' },
   { id: 'api-keys', name: 'API keys', href: '/settings/api-keys' },
+  // Links out to pages with no sidebar entry (wish b3333130, 95027aca): the company brain's
+  // settings (also behind the Ask bar's brain icon) and Brand (no sidebar entry any more).
+  { id: 'company-brain', name: 'Company brain', href: '/m/memory/settings' },
+  { id: 'brand', name: 'Brand', href: '/brand' },
   // No Approval-mode section (owner, 2026-11-27, Contribute a8494cc2): the one
   // approval-mode control lives under the chat composer — a second settings page
   // for the same dropdown was removed, not moved.

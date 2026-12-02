@@ -63,22 +63,26 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
   await page.setViewportSize({ width: 1280, height: 860 })
   const ownerId = await newOwner(context, page)
 
-  await test.step('open Memory from the navigation: Active, it lands on What the brain knows', async () => {
+  await test.step('open Projects from the navigation: Active, it lands on Tasks (wish b3333130)', async () => {
     await page.goto('/')
     const navEntry = page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory')
     await expect(navEntry).toHaveAttribute('href', '/m/memory')
+    await expect(navEntry).toHaveText(/Projects/)
     await navEntry.click()
-    await expect(page).toHaveURL(/\/m\/memory\/capture$/)
-    await expectMemoryTab(page, 'knows', /^What the brain knows · Memory · eigenEnterprise$/)
+    await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
+    await expectMemoryTab(page, 'tasks', /^Tasks · Projects · eigenEnterprise$/)
     await expect(page.getByTestId('module-status')).toHaveText('Active')
     await expect(page.getByText('Not active')).toHaveCount(0)
-    await expect(page.getByTestId('memory-tab-overview')).toHaveCount(0)
-    await expect(page.getByTestId('memory-tab-description')).toHaveText('Everything the brain took in, and whether it’s indexed yet.')
-    await page.screenshot({ path: `${SHOTS}/knows-landing.png`, fullPage: true })
+    await expect(page.getByTestId('my-work')).toBeVisible()
+    await expect(page.getByTestId('memory-tab-description')).toHaveText('Everything assigned to you, and where it comes from.')
+    await page.screenshot({ path: `${SHOTS}/tasks-landing.png`, fullPage: true })
   })
 
-  await test.step('open Settings from the header (right) and save one', async () => {
-    await page.getByTestId('memory-settings-link').click()
+  await test.step('the Ask bar brain opens the Company brain; its Settings saves one', async () => {
+    await page.getByTestId('assistant-bar-brain-link').click()
+    await expect(page).toHaveURL(/\/m\/memory\/capture$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Company brain' })).toBeVisible()
+    await page.getByTestId('memory-tab-settings').click()
     await expect(page).toHaveURL(/\/m\/memory\/settings$/)
     // Typed before hydration, the value is reset by hydration and Save sends the old one.
     await waitForHydration(page)
@@ -92,11 +96,8 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
   })
 
   for (const [tab, path, title] of [
-    ['tasks', '/m/memory/tasks', /^Tasks · Memory · eigenEnterprise$/],
-    ['projects', '/m/memory/projects', /^Projects · Memory · eigenEnterprise$/],
-    ['reminders', '/m/memory/reminders', /^Reminders · Memory · eigenEnterprise$/],
-    ['questions', '/m/memory/questions', /^Questions · Memory · eigenEnterprise$/],
-    ['knows', '/m/memory/capture', /^What the brain knows · Memory · eigenEnterprise$/],
+    ['tasks', '/m/memory/tasks', /^Tasks · Projects · eigenEnterprise$/],
+    ['projects', '/m/memory/projects', /^Projects · Projects · eigenEnterprise$/],
   ] as const) {
     await test.step(`sub-page ${tab}`, async () => {
       await page.getByTestId(`memory-tab-${tab}`).click()
@@ -109,6 +110,7 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     })
   }
 
+  await page.goto('/m/memory/capture')
   const stamp = Date.now()
   const raw = `TODO: call the printer about the flyer order ${stamp}`
 
@@ -149,7 +151,7 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     await expect(known.getByTestId('brain-knows-status')).toHaveText('Indexed')
     await page.screenshot({ path: `${SHOTS}/brain-knows.png`, fullPage: true })
 
-    await page.getByTestId('memory-tab-tasks').click()
+    await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
     await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
     await page.getByRole('tab', { name: /to\s*do/i }).click()
     const row2 = page.getByRole('button', { name: new RegExp(`flyer order ${stamp}`) }).first()

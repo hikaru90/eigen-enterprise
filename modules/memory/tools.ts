@@ -15,6 +15,7 @@ import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
 import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
 import { MEMORY_TOOL_NAMES } from './manifest'
+import { createMyWorkTools, type MyWorkToolDeps } from './my-work-tools'
 import { createOwnTaskTools, type OwnTaskToolDeps } from './own-task-tools'
 import { createProjectScheduleTools, type ProjectScheduleToolDeps } from './project-schedule-tools'
 import { createQuestionTools, type QuestionToolDeps } from './question-tools'
@@ -63,6 +64,8 @@ export type MemoryToolDeps = {
   projectSchedule?: ProjectScheduleToolDeps
   /** The handover.* tools (handover-tools.ts); they share writerOf unless given their own. */
   handover?: HandoverToolDeps
+  /** memory.my_work — everything assigned to me (my-work-tools.ts). */
+  myWork?: MyWorkToolDeps
 }
 
 /** Every member's own Memory: members, admins, and agent principals that are a person (MCP keys). */
@@ -325,6 +328,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createQuestionTools({ writerOf: opts.writerOf, ...opts.questions }),
     ...createProjectScheduleTools({ writerOf: opts.writerOf, ...opts.projectSchedule }),
     ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
+    ...createMyWorkTools(opts.myWork),
   ].map(refusingCoworkerWhereHumanOnly)
 }
 

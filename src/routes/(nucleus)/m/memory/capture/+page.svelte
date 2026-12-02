@@ -379,7 +379,7 @@
   })
 </script>
 
-<svelte:head><title>{docTitle(m.memory_tab_knows(), 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_knows(), m.brain_title())}</title></svelte:head>
 
 <div
   class="flex min-h-[70dvh] w-full max-w-4xl flex-1 flex-col overflow-hidden pt-6 sm:px-3"

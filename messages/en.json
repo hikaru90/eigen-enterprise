@@ -1552,5 +1552,22 @@
   "brain_patterns_none": "No clear pattern in your recent thoughts.",
   "brain_patterns_error": "Patterns could not be loaded.",
   "brain_patterns_thoughts": "{count} thoughts",
-  "brain_patterns_graph_label": "Knowledge graph slice: {labels}"
+  "brain_patterns_graph_label": "Knowledge graph slice: {labels}",
+  "nav_projects": "Projects",
+  "nav_calls": "Calls",
+  "projects_title": "Projects",
+  "projects_tasks_line": "Everything assigned to you, and where it comes from.",
+  "brain_title": "Company brain",
+  "brain_link_settings": "Settings",
+  "brain_open": "Open the company brain",
+  "my_work_title": "Everything assigned to you",
+  "my_work_empty": "Nothing is assigned to you right now.",
+  "my_work_source_own": "Your thoughts",
+  "my_work_source_assigned": "Assigned task",
+  "my_work_source_handover": "Handover",
+  "my_work_source_follow_up": "Follow-up",
+  "my_work_source_reminder": "Reminder",
+  "my_work_unavailable": "{source}: its plugin is off, so nothing from it is listed.",
+  "my_work_manage_reminders": "Manage reminders",
+  "my_work_from": "from {from}"
 }

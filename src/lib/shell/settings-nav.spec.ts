@@ -18,10 +18,19 @@ describe('settings sub-navigation', () => {
       'AI usage',
       'Passkeys & sessions',
       'API keys',
+      'Company brain',
+      'Brand',
       'Plugins',
       'Updates',
     ])
     expect(settingsSections(owner).map((s) => s.id).slice(-2)).toEqual(['backups', 'export'])
+  })
+  it('links the company brain settings and Brand, which have no sidebar entry (wishes b3333130, 95027aca)', () => {
+    expect(settingsSections(member).filter((s) => s.id === 'company-brain' || s.id === 'brand').map((s) => s.href)).toEqual(
+      ['/m/memory/settings', '/brand'].filter((h) => canOpen(member, h as never)),
+    )
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'company-brain')?.href).toBe('/m/memory/settings')
+    expect(SETTINGS_SECTIONS.find((s) => s.id === 'brand')?.href).toBe('/brand')
   })
   it('has no Approval mode section: the one approval-mode control lives under the chat composer (Contribute a8494cc2)', () => {
     expect(SETTINGS_SECTIONS.some((s) => s.id === 'approvals')).toBe(false)
@@ -48,7 +57,7 @@ describe('settings sub-navigation', () => {
     expect(settingsSections(member).some((s) => s.id === 'updates')).toBe(false)
   })
   it('a member sees only the sections they can open', () => {
-    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys'])
+    expect(settingsSections(member).map((s) => s.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys', 'company-brain', 'brand'])
   })
   it('every section shown is one the capability set opens (no tab leads to a 403)', () => {
     for (const set of [owner, admin, member]) {
