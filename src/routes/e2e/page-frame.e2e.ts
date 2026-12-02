@@ -67,7 +67,7 @@ test('every area page wears the one page header', async ({ page, context }) => {
     ['/m/email', 'Email', null],
     ['/brand', 'Brand', 'brand-nav'],
     ['/assistant', 'Your company brain', 'assistant-area-nav'],
-    ['/m/memory', 'Memory', 'memory-nav'],
+    ['/m/memory', 'Projects', 'memory-nav'],
     ['/settings', 'Settings', 'settings-nav'],
   ]
   const lefts: Record<string, number> = {}
