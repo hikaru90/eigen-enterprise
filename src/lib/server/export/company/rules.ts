@@ -75,6 +75,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   member_invite: fullWith('token_hash'),
   // A person's backup sign-in address (0217): the pending code's hash is a secret.
   user_backup_email: fullWith('code_hash'),
+  // A person's light/dark/system choice (0221).
+  user_appearance: full,
   // Removed members' kept names (0216): who did what after they left.
   former_member: full,
   member_open_join: full,

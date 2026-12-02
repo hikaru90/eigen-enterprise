@@ -546,6 +546,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'handover.update_entry',
   'kernel.whoami',
   'members.get_my_backup_email',
+  'members.get_my_appearance',
+  'members.set_my_appearance',
   'members.group_list',
   'members.remove_my_backup_email',
   'members.set_my_backup_email',

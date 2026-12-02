@@ -477,6 +477,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/people/avatar/upload POST': tool('coworkers.avatar_upload'),
   '/api/profile PUT': tool('members.set_my_name'),
   '/api/profile/avatar POST': tool('members.set_my_picture'),
+  '/api/profile/appearance PUT': tool('members.set_my_appearance'),
 
   // ─── Settings and the kernel ──────────────────────────────────────────────
   '/(nucleus)/settings ?/backupRemove': tool('members.remove_my_backup_email'),

@@ -1466,5 +1466,6 @@
   "backup_email_verified": "{email} is confirmed: your sign-in code can be sent there.",
   "backup_email_remove": "Remove",
   "backup_email_change": "Use another address",
-  "backup_email_none": "No backup address yet."
+  "backup_email_none": "No backup address yet.",
+  "theme_save_failed": "This device switched, but your account didn't keep the choice: {reason}"
 }

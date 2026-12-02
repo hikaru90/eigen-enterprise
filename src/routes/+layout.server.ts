@@ -1,4 +1,5 @@
 import type { LayoutServerLoad } from './$types'
+import { dbAppearance } from '$lib/server/members/appearance'
 import { redirect } from '@sveltejs/kit'
 import { eq } from 'drizzle-orm'
 import { normalizeUiLocale } from '$lib/i18n/ui-locale'
@@ -67,7 +68,13 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
   // the root layout can emit the global :root override. Null = no active set
   // = the app keeps its own style (legit state, never a fallback); every
   // other store failure propagates loud.
-  const [activeVisualSet, company] = await Promise.all([findActiveVisualTokens(), companyIdentity()])
+  // Wish 95027aca: the person's own light/dark/system choice kept with the
+  // account (members.set_my_appearance); null = never chosen, the device keeps its own.
+  const [activeVisualSet, company, appearance] = await Promise.all([
+    findActiveVisualTokens(),
+    companyIdentity(),
+    locals.user ? dbAppearance.get(locals.user.id) : Promise.resolve(null),
+  ])
   // The installed app's identity (src/lib/pwa/identity.ts): the head links the
   // company's icons — its logo, else its monogram (null = the product's) — and
   // names the home-screen app.
@@ -83,6 +90,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     activeVisualSet: activeVisualSet
       ? { cssVars: activeVisualSet.cssVars, darkCssVars: activeVisualSet.darkCssVars }
       : null,
+    appearance,
     app: { name: identity.name, iconVersion: hasCompanyIcons(identity) ? identity.version : null },
   }
 }

@@ -241,3 +241,34 @@ describe('my backup email (Contribute 979cad5c)', () => {
     expect(tool('members.get_my_backup_email')).toMatchObject({ auditClass: 'read' })
   })
 })
+
+describe('my appearance (wish 95027aca: style for a member via the co-worker)', () => {
+  function withAppearance() {
+    const stored = new Map<string, 'light' | 'dark' | 'system'>()
+    const tools = createMembersTools({
+      appearance: async () => ({
+        get: async (userId) => stored.get(userId) ?? null,
+        set: async (userId, theme) => void stored.set(userId, theme),
+      }),
+    })
+    const tool = (name: string) => tools.find((t) => t.name === name)!
+    const me = { principal: { id: 'm', kind: 'human' as const, roles: ['member'] }, requestId: 'r' }
+    const agent = { principal: { id: 'orchestrator', kind: 'agent' as const, roles: ['agent'] }, requestId: 'r' }
+    return { tool, me, agent }
+  }
+
+  it('reads, sets and re-reads my own light/dark/system choice', async () => {
+    const { tool, me } = withAppearance()
+    expect(await tool('members.get_my_appearance').handler(me, {})).toEqual({ appearance: { theme: null } })
+    expect(await tool('members.set_my_appearance').handler(me, { theme: 'dark' })).toEqual({ appearance: { theme: 'dark' } })
+    expect(await tool('members.get_my_appearance').handler(me, {})).toEqual({ appearance: { theme: 'dark' } })
+  })
+
+  it('refuses anything but light, dark or system, and a call that runs as no person', async () => {
+    const { tool, me, agent } = withAppearance()
+    await expect(tool('members.set_my_appearance').handler(me, { theme: 'neon' })).rejects.toThrow()
+    await expect(tool('members.set_my_appearance').handler(agent, { theme: 'dark' })).rejects.toThrow(/no person/)
+    expect(tool('members.get_my_appearance')).toMatchObject({ auditClass: 'read' })
+    expect(tool('members.set_my_appearance')).toMatchObject({ auditClass: 'mutate' })
+  })
+})
