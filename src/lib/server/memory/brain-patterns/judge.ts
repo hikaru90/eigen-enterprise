@@ -1,7 +1,7 @@
+import type { PatternsLlmInput } from './input'
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
 import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
 import { INSIGHT_MAX_LENGTH, PATTERNS_MAX_COUNT, PATTERN_MAX_THOUGHT_IDS } from './contract'
-import type { PatternsLlmInput } from './input'
 
 /**
  * The brain patterns judge (ported from eigenMesh Patterns): ONE LLM call over structured

@@ -27,6 +27,8 @@
   import CaptureRecentThoughts from '$lib/components/capture-recent-thoughts.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import GroundingQuestionCard from '$lib/components/grounding-question-card.svelte'
+  import BrainPatterns from '$lib/components/memory/brain-patterns.svelte'
+  import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import TellTheBrain from '$lib/components/tell-the-brain.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { Button } from '$lib/components/ui/button'
@@ -392,6 +394,8 @@
     >
       {m.memory_intake_open()}
     </a>
+    <LightningCard />
+    <BrainPatterns />
     {#if groundingQuestion && !groundingQuestionDismissed}
       {#if groundingQuestion.kind === 'relevance'}
         <GroundingQuestionCard

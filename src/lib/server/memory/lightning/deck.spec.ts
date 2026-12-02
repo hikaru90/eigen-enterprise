@@ -1,6 +1,6 @@
+import type { LightningPlanItem } from './plan'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LightningDeckError, validateLightningDeck, writeLightningDeck } from './deck'
-import type { LightningPlanItem } from './plan'
 
 const { llm } = vi.hoisted(() => ({ llm: vi.fn() }))
 vi.mock('$lib/server/llm/llm-client', () => ({ llmChatCompletion: llm }))

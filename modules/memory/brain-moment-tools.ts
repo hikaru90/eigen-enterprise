@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { LIGHTNING_ALL_ANSWERS, LIGHTNING_KINDS, type LightningView } from '$lib/memory/lightning'
 import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
+import { LIGHTNING_ALL_ANSWERS, LIGHTNING_KINDS, type LightningView } from '$lib/memory/lightning'
 import { liveMemoryWriterOf, requireWriter, type MemoryWriter } from './assistant-writes'
 import { BRAIN_MOMENT_TOOL_NAMES } from './manifest'
 

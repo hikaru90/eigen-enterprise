@@ -1,3 +1,4 @@
+import type { LightningCardWords } from './deck'
 import { KernelError } from '$lib/kernel/errors'
 import {
   LIGHTNING_ANSWERS,
@@ -8,7 +9,6 @@ import {
   type LightningKind,
   type LightningView,
 } from '$lib/memory/lightning'
-import type { LightningCardWords } from './deck'
 import { planLightningDeck, type LightningPlanItem, type LightningProjectCandidate, type LightningTaskCandidate } from './plan'
 
 /**

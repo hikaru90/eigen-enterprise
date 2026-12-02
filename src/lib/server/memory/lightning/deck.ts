@@ -1,6 +1,6 @@
+import type { LightningPlanItem } from './plan'
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
 import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import type { LightningPlanItem } from './plan'
 
 /**
  * The lightning deck writer (eigenMesh NOW-5, reshaped): ONE LLM call writes the words of a

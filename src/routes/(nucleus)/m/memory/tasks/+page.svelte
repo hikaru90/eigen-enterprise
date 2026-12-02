@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActionData, PageData } from './$types'
   import { page } from '$app/state'
+  import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import TimelineShell from '../../../../timeline/timeline-shell.svelte'
@@ -23,6 +24,7 @@
 
 <svelte:head><title>{docTitle('Tasks', 'Memory')}</title></svelte:head>
 
+<div class="w-full shrink-0 px-4 pt-4 sm:px-8"><LightningCard /></div>
 {#if hasAssigned}
   <!-- Tasks assigned between members: shared with one colleague, not part of your private Memory. -->
   <div class="w-full shrink-0 px-4 pt-4 sm:px-8">

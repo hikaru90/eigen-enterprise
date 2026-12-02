@@ -1,9 +1,9 @@
+import type { LightningStore, StoredLightningCard } from './service'
 import { and, asc, eq, gt, isNotNull, lt, max } from 'drizzle-orm'
 import { decryptTenantValue, encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import { getDb } from '$lib/server/db'
 import { canonicalEntity, lightningCard, type CaptureSource } from '$lib/server/db/schema'
 import { writeLightningDeck, type LightningCardWords } from './deck'
-import type { LightningStore, StoredLightningCard } from './service'
 
 /**
  * The live lightning store: the person's pile read through the Tasks page's own service and the

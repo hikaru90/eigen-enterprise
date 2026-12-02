@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PatternsLlmInput } from './input'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildBrainPatternsJudgeMessages, runBrainPatternsJudge } from './judge'
 
 const { llm } = vi.hoisted(() => ({ llm: vi.fn() }))

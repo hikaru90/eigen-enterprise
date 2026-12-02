@@ -1,3 +1,4 @@
+import type { BrainPatternsDeps } from './service'
 import { and, eq, gte, inArray, isNotNull, ne, sql } from 'drizzle-orm'
 import type { BrainPatternsView } from '$lib/memory/brain-patterns/view'
 import { decryptTenantValue, encryptTenantValue } from '$lib/server/crypto/tenant-encryption'
@@ -14,7 +15,6 @@ import {
 import { fetchEntityRelationsAmong } from '$lib/server/graph/age'
 import { PATTERNS_CATALOG_LIMIT, PATTERN_ROW_SUMMARY_MAX_LENGTH, type PatternThoughtRow } from './input'
 import { runBrainPatternsJudge } from './judge'
-import type { BrainPatternsDeps } from './service'
 
 /**
  * The live store behind brain patterns: every query is scoped to the person (eq userId, and
