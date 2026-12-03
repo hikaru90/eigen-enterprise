@@ -31284,7 +31284,7 @@
         "additionalProperties": false,
         "properties": {
           "all": {
-            "description": "Tick off every open occurrence, not only the oldest.",
+            "description": "Default true: one Done ticks off every open occurrence. false ticks off only the oldest.",
             "type": "boolean"
           },
           "reminder_id": {

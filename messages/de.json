@@ -4241,5 +4241,7 @@
   "ui_grounding_dismiss": "Frage ausblenden",
   "ui_grounding_not_anymore": "Nicht mehr",
   "ui_grounding_still_relevant": "Noch relevant",
-  "ui_grounding_answer_placeholder": "Deine Antwort…"
+  "ui_grounding_answer_placeholder": "Deine Antwort…",
+  "graph_timeline_project_no_project": "Kein Projekt",
+  "graph_timeline_project_no_project_hint": "Aufgaben, die noch in keinem Projekt sind. Mit „Projekt zuweisen“ legst du eine in ein Projekt."
 }

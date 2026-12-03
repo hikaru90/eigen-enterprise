@@ -151,23 +151,23 @@ import * as s146 from '$lib/server/csrf'
 import * as s147 from '$lib/server/db'
 import * as s148 from '$lib/server/db/auth-db'
 import * as s149 from '$lib/server/db/auth.schema'
-import * as s150 from '$lib/server/db/brand.schema'
-import * as s151 from '$lib/server/db/calendar.schema'
-import * as s152 from '$lib/server/db/calls.schema'
-import * as s153 from '$lib/server/db/contacts.schema'
-import * as s154 from '$lib/server/db/context'
-import * as s155 from '$lib/server/db/contribute.schema'
-import * as s156 from '$lib/server/db/coworker-events.schema'
-import * as s157 from '$lib/server/db/coworkers.schema'
-import * as s158 from '$lib/server/db/drive.schema'
-import * as s159 from '$lib/server/db/email.schema'
-import * as s160 from '$lib/server/db/execute-rows'
-import * as s161 from '$lib/server/db/gateway.schema'
+import * as s150 from '$lib/server/db/brain.schema'
+import * as s151 from '$lib/server/db/brand.schema'
+import * as s152 from '$lib/server/db/calendar.schema'
+import * as s153 from '$lib/server/db/calls.schema'
+import * as s154 from '$lib/server/db/contacts.schema'
+import * as s155 from '$lib/server/db/context'
+import * as s156 from '$lib/server/db/contribute.schema'
+import * as s157 from '$lib/server/db/coworker-events.schema'
+import * as s158 from '$lib/server/db/coworkers.schema'
+import * as s159 from '$lib/server/db/drive.schema'
+import * as s160 from '$lib/server/db/email.schema'
+import * as s161 from '$lib/server/db/execute-rows'
 import * as s162 from '$lib/server/db/github.schema'
 import * as s163 from '$lib/server/db/inbox.schema'
-import * as s164 from '$lib/server/db/kernel.schema'
-import * as s165 from '$lib/server/db/messages.schema'
-import * as s166 from '$lib/server/db/module-hub.schema'
+import * as s164 from '$lib/server/db/messages.schema'
+import * as s165 from '$lib/server/db/module-hub.schema'
+import * as s166 from '$lib/server/db/recap.schema'
 import * as s167 from '$lib/server/db/repos.schema'
 import * as s168 from '$lib/server/db/schema'
 import * as s169 from '$lib/server/db/sheet-live.schema'
@@ -262,20 +262,21 @@ import * as s257 from '$lib/server/traces/contribute-hub'
 import * as s258 from '$lib/server/traces/upgrades'
 import * as s259 from '$lib/server/website/owner-run'
 import * as s260 from '$lib/shell/area-nav'
-import * as s261 from '$lib/shell/href'
-import * as s262 from '$lib/shell/module-copy'
-import * as s263 from '$lib/shell/module-tone'
-import * as s264 from '$lib/shell/title'
-import * as s265 from '$lib/svelte/change-feed'
-import * as s266 from '$lib/table/sort'
-import * as s267 from '$lib/traces/enums'
-import * as s268 from '$lib/traces/payload'
-import * as s269 from '$lib/utils'
-import * as s270 from '$lib/utils.js'
-import * as s271 from '$lib/voice/clip-speech'
-import * as s272 from '$lib/voice/dictation-insert'
-import * as s273 from '$lib/voice/transcribe-voice-clip'
-import * as s274 from '$lib/voice/voice-message'
+import * as s261 from '$lib/shell/company-nav'
+import * as s262 from '$lib/shell/href'
+import * as s263 from '$lib/shell/module-copy'
+import * as s264 from '$lib/shell/module-tone'
+import * as s265 from '$lib/shell/title'
+import * as s266 from '$lib/svelte/change-feed'
+import * as s267 from '$lib/table/sort'
+import * as s268 from '$lib/traces/enums'
+import * as s269 from '$lib/traces/payload'
+import * as s270 from '$lib/utils'
+import * as s271 from '$lib/utils.js'
+import * as s272 from '$lib/voice/clip-speech'
+import * as s273 from '$lib/voice/dictation-insert'
+import * as s274 from '$lib/voice/transcribe-voice-clip'
+import * as s275 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -428,23 +429,23 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db': s147,
   '$lib/server/db/auth-db': s148,
   '$lib/server/db/auth.schema': s149,
-  '$lib/server/db/brand.schema': s150,
-  '$lib/server/db/calendar.schema': s151,
-  '$lib/server/db/calls.schema': s152,
-  '$lib/server/db/contacts.schema': s153,
-  '$lib/server/db/context': s154,
-  '$lib/server/db/contribute.schema': s155,
-  '$lib/server/db/coworker-events.schema': s156,
-  '$lib/server/db/coworkers.schema': s157,
-  '$lib/server/db/drive.schema': s158,
-  '$lib/server/db/email.schema': s159,
-  '$lib/server/db/execute-rows': s160,
-  '$lib/server/db/gateway.schema': s161,
+  '$lib/server/db/brain.schema': s150,
+  '$lib/server/db/brand.schema': s151,
+  '$lib/server/db/calendar.schema': s152,
+  '$lib/server/db/calls.schema': s153,
+  '$lib/server/db/contacts.schema': s154,
+  '$lib/server/db/context': s155,
+  '$lib/server/db/contribute.schema': s156,
+  '$lib/server/db/coworker-events.schema': s157,
+  '$lib/server/db/coworkers.schema': s158,
+  '$lib/server/db/drive.schema': s159,
+  '$lib/server/db/email.schema': s160,
+  '$lib/server/db/execute-rows': s161,
   '$lib/server/db/github.schema': s162,
   '$lib/server/db/inbox.schema': s163,
-  '$lib/server/db/kernel.schema': s164,
-  '$lib/server/db/messages.schema': s165,
-  '$lib/server/db/module-hub.schema': s166,
+  '$lib/server/db/messages.schema': s164,
+  '$lib/server/db/module-hub.schema': s165,
+  '$lib/server/db/recap.schema': s166,
   '$lib/server/db/repos.schema': s167,
   '$lib/server/db/schema': s168,
   '$lib/server/db/sheet-live.schema': s169,
@@ -539,21 +540,22 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/traces/upgrades': s258,
   '$lib/server/website/owner-run': s259,
   '$lib/shell/area-nav': s260,
-  '$lib/shell/href': s261,
-  '$lib/shell/module-copy': s262,
-  '$lib/shell/module-tone': s263,
-  '$lib/shell/title': s264,
-  '$lib/svelte/change-feed': s265,
-  '$lib/table/sort': s266,
-  '$lib/traces/enums': s267,
-  '$lib/traces/payload': s268,
-  '$lib/utils': s269,
-  '$lib/utils.js': s270,
-  '$lib/voice/clip-speech': s271,
-  '$lib/voice/dictation-insert': s272,
-  '$lib/voice/transcribe-voice-clip': s273,
-  '$lib/voice/voice-message': s274,
+  '$lib/shell/company-nav': s261,
+  '$lib/shell/href': s262,
+  '$lib/shell/module-copy': s263,
+  '$lib/shell/module-tone': s264,
+  '$lib/shell/title': s265,
+  '$lib/svelte/change-feed': s266,
+  '$lib/table/sort': s267,
+  '$lib/traces/enums': s268,
+  '$lib/traces/payload': s269,
+  '$lib/utils': s270,
+  '$lib/utils.js': s271,
+  '$lib/voice/clip-speech': s272,
+  '$lib/voice/dictation-insert': s273,
+  '$lib/voice/transcribe-voice-clip': s274,
+  '$lib/voice/voice-message': s275,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  '56256f1ed9775ab5b73ec8aaf617bc3707d7535ccb55a2519ea4db09c928ad35'
+  'e913908ba894d77fc6f08d1988e5e21179ed58c9553b5e5c51fd985f0141f2cc'
