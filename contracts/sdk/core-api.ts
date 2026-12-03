@@ -144,6 +144,42 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "brain.wiki_history": {
+    input: {
+      "slug": string
+    }
+    output: unknown
+  }
+  "brain.wiki_index": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_log": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.wiki_read": {
+    input: {
+      "slugs": Array<string>
+    }
+    output: unknown
+  }
+  "brain.wiki_rebuild": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_schema_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_schema_set": {
+    input: {
+      "body": string
+    }
+    output: unknown
+  }
   "brand.corpus_get": {
     input: {
       "itemId": string
@@ -6185,6 +6221,13 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_schedule",
   "brain.intake_backfill",
   "brain.intake_status",
+  "brain.wiki_history",
+  "brain.wiki_index",
+  "brain.wiki_log",
+  "brain.wiki_read",
+  "brain.wiki_rebuild",
+  "brain.wiki_schema_get",
+  "brain.wiki_schema_set",
   "brand.corpus_get",
   "brand.corpus_list",
   "brand.corpus_similar",

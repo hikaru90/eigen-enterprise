@@ -12,6 +12,7 @@ import { recoverStaleRunningJobs } from './recover-stale-running'
 import { loadJobQueueSnapshot } from './snapshot'
 import { tickTraces } from './traces-tick'
 import { tickBrainIntake } from '$lib/server/brain/intake/tick'
+import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
 
 export type TickGlobalJobQueueResult = {
   enqueued: number
@@ -62,6 +63,8 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   await moduleTick('messages')?.()
   // The company brain's intake (plan/phase-brain-wiki.md W1): project reconcile + brain.meta_level in shadow.
   await tickBrainIntake()
+  // The company wiki (plan/phase-brain-wiki.md W3): people pages + the ingest compiler, under a per-tick spend cap.
+  await tickBrainWiki()
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0
   const shouldHeartbeat = tickCount % HEARTBEAT_EVERY_TICKS === 0
   const shouldInspectBacklog = hasActivity || shouldHeartbeat || drain.claimed === 0
