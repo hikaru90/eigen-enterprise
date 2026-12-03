@@ -25,6 +25,7 @@
     width,
     type Grid,
   } from '$lib/drive/csv-grid'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The CSV grid editor (W-1): row 1 is the header row. Edit cells in place;
@@ -151,7 +152,7 @@
   const actions = {
     addRow: () => commit(insertRow(grid, active.r + 1), { r: active.r + 1, c: active.c }),
     addColumn: () =>
-      commit(insertColumn(grid, active.c + 1, `Column ${cols + 1}`), {
+      commit(insertColumn(grid, active.c + 1, m.drive_csv_default_column({ n: cols + 1 })), {
         r: active.r,
         c: active.c + 1,
       }),
@@ -162,7 +163,9 @@
       ),
     removeColumn: () =>
       commit(
-        cols <= 1 ? [['Column 1'], ...grid.slice(1).map(() => [''])] : removeColumn(grid, active.c),
+        cols <= 1
+          ? [[m.drive_csv_default_column({ n: 1 })], ...grid.slice(1).map(() => [''])]
+          : removeColumn(grid, active.c),
         { r: active.r, c: active.c },
       ),
     rowUp: () =>
@@ -181,15 +184,15 @@
   const toolbar: Array<
     { id: keyof typeof actions; label: string; icon: typeof ArrowUpIcon } | 'sep'
   > = [
-    { id: 'addRow', label: 'Add row below', icon: BetweenHorizontalStartIcon },
-    { id: 'rowUp', label: 'Move row up', icon: ArrowUpIcon },
-    { id: 'rowDown', label: 'Move row down', icon: ArrowDownIcon },
-    { id: 'removeRow', label: 'Delete row', icon: Trash2Icon },
+    { id: 'addRow', label: m.drive_csv_add_row_below(), icon: BetweenHorizontalStartIcon },
+    { id: 'rowUp', label: m.drive_csv_move_row_up(), icon: ArrowUpIcon },
+    { id: 'rowDown', label: m.drive_csv_move_row_down(), icon: ArrowDownIcon },
+    { id: 'removeRow', label: m.drive_csv_delete_row(), icon: Trash2Icon },
     'sep',
-    { id: 'addColumn', label: 'Add column right', icon: BetweenVerticalStartIcon },
-    { id: 'colLeft', label: 'Move column left', icon: ArrowLeftIcon },
-    { id: 'colRight', label: 'Move column right', icon: ArrowRightIcon },
-    { id: 'removeColumn', label: 'Delete column', icon: Trash2Icon },
+    { id: 'addColumn', label: m.drive_csv_add_column_right(), icon: BetweenVerticalStartIcon },
+    { id: 'colLeft', label: m.drive_csv_move_column_left(), icon: ArrowLeftIcon },
+    { id: 'colRight', label: m.drive_csv_move_column_right(), icon: ArrowRightIcon },
+    { id: 'removeColumn', label: m.drive_csv_delete_column(), icon: Trash2Icon },
   ]
 </script>
 
@@ -197,8 +200,8 @@
   <ErrorNotice
     class="px-6 py-8"
     testid="drive-csv-error"
-    error={`${error} Download the file to fix it.`}
-    attempted="Reading a CSV file in the browser to show it as a table"
+    error={m.drive_csv_parse_failed({ error })}
+    attempted={m.drive_csv_parse_attempted()}
   />
 {:else}
   <div class="flex flex-col" data-testid="drive-csv-editor">
@@ -206,7 +209,7 @@
       <div
         class="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b bg-background/95 px-2 py-1 backdrop-blur"
         role="toolbar"
-        aria-label="Table"
+        aria-label={m.drive_csv_toolbar_label()}
         data-testid="drive-csv-toolbar"
       >
         {#each toolbar as t, i (i)}
@@ -228,7 +231,11 @@
           {/if}
         {/each}
         <span class="ml-auto px-2 text-xs text-muted-foreground" data-testid="drive-csv-position"
-          >{letters(active.c)}{active.r + 1} · {grid.length} rows × {cols} columns</span
+          >{m.drive_csv_position({
+            cell: `${letters(active.c)}${active.r + 1}`,
+            rows: grid.length,
+            cols,
+          })}</span
         >
       </div>
     {/if}
@@ -274,7 +281,9 @@
                       data-r={r}
                       data-c={c}
                       data-testid="drive-csv-cell"
-                      aria-label={`${letters(c)}${r + 1}${r === 0 ? ' (header)' : ''}`}
+                      aria-label={r === 0
+                        ? m.drive_csv_header_cell({ cell: `${letters(c)}${r + 1}` })
+                        : `${letters(c)}${r + 1}`}
                       onfocus={() => (active = { r, c })}
                       oninput={(e) => oninput(r, c, e)}
                       {onkeydown}

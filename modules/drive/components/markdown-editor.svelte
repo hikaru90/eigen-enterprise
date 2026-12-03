@@ -25,6 +25,7 @@
     type MarkdownAction,
     type MarkdownEditorHandle,
   } from '$lib/drive/markdown-editor'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * WYSIWYG Markdown (Milkdown): the toolbar, Milkdown's own shortcuts
@@ -112,25 +113,40 @@
   const tools: Array<
     { action: MarkdownAction; label: string; icon: typeof BoldIcon; keys?: string } | 'sep'
   > = [
-    { action: 'paragraph', label: 'Text', icon: PilcrowIcon, keys: 'Mod-Alt-0' },
-    { action: 'h1', label: 'Heading 1', icon: Heading1Icon, keys: 'Mod-Alt-1' },
-    { action: 'h2', label: 'Heading 2', icon: Heading2Icon, keys: 'Mod-Alt-2' },
-    { action: 'h3', label: 'Heading 3', icon: Heading3Icon, keys: 'Mod-Alt-3' },
+    { action: 'paragraph', label: m.drive_md_text(), icon: PilcrowIcon, keys: 'Mod-Alt-0' },
+    { action: 'h1', label: m.drive_md_heading_1(), icon: Heading1Icon, keys: 'Mod-Alt-1' },
+    { action: 'h2', label: m.drive_md_heading_2(), icon: Heading2Icon, keys: 'Mod-Alt-2' },
+    { action: 'h3', label: m.drive_md_heading_3(), icon: Heading3Icon, keys: 'Mod-Alt-3' },
     'sep',
-    { action: 'bold', label: 'Bold', icon: BoldIcon, keys: 'Mod-B' },
-    { action: 'italic', label: 'Italic', icon: ItalicIcon, keys: 'Mod-I' },
-    { action: 'strike', label: 'Strikethrough', icon: StrikethroughIcon, keys: 'Mod-Alt-X' },
-    { action: 'code', label: 'Inline code', icon: CodeIcon, keys: 'Mod-E' },
+    { action: 'bold', label: m.drive_sheet_fmt_bold(), icon: BoldIcon, keys: 'Mod-B' },
+    { action: 'italic', label: m.drive_sheet_fmt_italic(), icon: ItalicIcon, keys: 'Mod-I' },
+    {
+      action: 'strike',
+      label: m.drive_sheet_fmt_strike(),
+      icon: StrikethroughIcon,
+      keys: 'Mod-Alt-X',
+    },
+    { action: 'code', label: m.drive_md_inline_code(), icon: CodeIcon, keys: 'Mod-E' },
     'sep',
-    { action: 'bullet', label: 'Bulleted list', icon: ListIcon, keys: 'Mod-Alt-8' },
-    { action: 'ordered', label: 'Numbered list', icon: ListOrderedIcon, keys: 'Mod-Alt-7' },
-    { action: 'task', label: 'Task list', icon: ListChecksIcon },
-    { action: 'quote', label: 'Quote', icon: QuoteIcon, keys: 'Mod-Shift-B' },
-    { action: 'codeblock', label: 'Code block', icon: SquareCodeIcon, keys: 'Mod-Alt-C' },
-    { action: 'table', label: 'Table', icon: TableIcon },
+    { action: 'bullet', label: m.drive_md_bulleted_list(), icon: ListIcon, keys: 'Mod-Alt-8' },
+    {
+      action: 'ordered',
+      label: m.drive_md_numbered_list(),
+      icon: ListOrderedIcon,
+      keys: 'Mod-Alt-7',
+    },
+    { action: 'task', label: m.drive_md_task_list(), icon: ListChecksIcon },
+    { action: 'quote', label: m.drive_md_quote(), icon: QuoteIcon, keys: 'Mod-Shift-B' },
+    {
+      action: 'codeblock',
+      label: m.drive_md_code_block(),
+      icon: SquareCodeIcon,
+      keys: 'Mod-Alt-C',
+    },
+    { action: 'table', label: m.drive_md_table(), icon: TableIcon },
     'sep',
-    { action: 'undo', label: 'Undo', icon: Undo2Icon, keys: 'Mod-Z' },
-    { action: 'redo', label: 'Redo', icon: Redo2Icon, keys: 'Mod-Shift-Z' },
+    { action: 'undo', label: m.drive_md_undo(), icon: Undo2Icon, keys: 'Mod-Z' },
+    { action: 'redo', label: m.drive_md_redo(), icon: Redo2Icon, keys: 'Mod-Shift-Z' },
   ]
 </script>
 
@@ -139,7 +155,7 @@
 <div
   class="flex flex-col"
   role="group"
-  aria-label="Markdown editor"
+  aria-label={m.drive_md_editor_label()}
   {onkeydown}
   data-testid="drive-md"
 >
@@ -147,7 +163,7 @@
     <div
       class="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b bg-background/95 px-2 py-1 backdrop-blur"
       role="toolbar"
-      aria-label="Formatting"
+      aria-label={m.drive_md_formatting()}
       data-testid="drive-md-toolbar"
     >
       {#each tools as tool, i (i)}
@@ -171,8 +187,8 @@
         size="icon"
         variant="ghost"
         class="size-8"
-        title="Link (Ctrl/⌘-K)"
-        aria-label="Link"
+        title={`${m.drive_sheet_link_btn()} (Ctrl/⌘-K)`}
+        aria-label={m.drive_sheet_link_btn()}
         onmousedown={(e: MouseEvent) => e.preventDefault()}
         onclick={openLink}
         data-testid="drive-md-link"><LinkIcon class="size-4" /></Button
@@ -187,22 +203,22 @@
         <Input
           dictation={false}
           class="h-8 max-w-md"
-          placeholder="https://… (empty removes the link)"
+          placeholder={m.drive_md_link_placeholder()}
           bind:value={linkHref}
           autofocus
           data-testid="drive-md-link-input"
         />
-        <Button size="sm" type="submit">Apply</Button>
+        <Button size="sm" type="submit">{m.drive_md_link_apply()}</Button>
         <Button size="sm" variant="ghost" type="button" onclick={() => (linkOpen = false)}
-          >Cancel</Button
+          >{m.drive_sheet_cancel()}</Button
         >
       </form>
     {/if}
   {/if}
   {#if failed}<ErrorNotice
       class="px-6 py-4"
-      error={`The editor could not start: ${failed}`}
-      attempted="Starting the Markdown editor in the browser"
+      error={m.drive_md_start_failed({ error: failed })}
+      attempted={m.drive_md_start_attempted()}
     />{/if}
   <div
     bind:this={root}

@@ -8,6 +8,7 @@
   import { shortWhen } from '$lib/drive/display'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Suggest what to archive": the person picks how long a file must have
@@ -28,12 +29,13 @@
   } = $props()
 
   const AGES: Array<{ days: number; label: string }> = [
-    { days: 90, label: '3 months' },
-    { days: 180, label: '6 months' },
-    { days: 365, label: '1 year' },
-    { days: 730, label: '2 years' },
+    { days: 90, label: m.drive_archive_suggest_age_3_months() },
+    { days: 180, label: m.drive_archive_suggest_age_6_months() },
+    { days: 365, label: m.drive_archive_suggest_age_1_year() },
+    { days: 730, label: m.drive_archive_suggest_age_2_years() },
   ]
-  const labelOf = (d: number) => AGES.find((a) => a.days === d)?.label ?? `${d} days`
+  const labelOf = (d: number) =>
+    AGES.find((a) => a.days === d)?.label ?? m.drive_archive_suggest_age_days({ days: d })
 
   // The picker starts at the server's default; a later change of the prop is not a reset.
   // svelte-ignore state_referenced_locally
@@ -47,17 +49,23 @@
   const chosen = $derived(result ? result.suggestions.filter((s) => ticked[s.file.id]) : [])
   const where = (s: ArchiveSuggestions['suggestions'][number]) =>
     [s.root.label, ...s.path.map((c) => c.name)].join(' / ')
-  const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
-
   const summary = $derived.by(() => {
     if (!result) return ''
     const span = labelOf(result.olderThanDays)
-    if (result.considered === 0) return 'No file you can edit has gone unchanged that long.'
+    const count = result.considered
+    if (count === 0) return m.drive_archive_suggest_summary_none()
     if (result.suggestions.length === 0)
-      return `The AI looked at ${files(result.considered)} unchanged for ${span} and suggests keeping all of them in view.`
-    return `The AI suggests ${result.suggestions.length} of ${files(result.considered)} unchanged for ${span}${
-      result.more ? ' (the longest unchanged; ask again later for the rest)' : ''
-    }. Untick what you want to keep in view.`
+      return count === 1
+        ? m.drive_archive_suggest_summary_keep_all_one({ count, span })
+        : m.drive_archive_suggest_summary_keep_all_many({ count, span })
+    const suggested = result.suggestions.length
+    if (result.more)
+      return count === 1
+        ? m.drive_archive_suggest_summary_more_one({ suggested, count, span })
+        : m.drive_archive_suggest_summary_more_many({ suggested, count, span })
+    return count === 1
+      ? m.drive_archive_suggest_summary_one({ suggested, count, span })
+      : m.drive_archive_suggest_summary_many({ suggested, count, span })
   })
 
   async function ask() {
@@ -83,7 +91,12 @@
       const out = await driveApi.archiveMany(chosen.map((s) => ({ type: 'file', id: s.file.id })))
       await invalidateAll()
       const failed = out.errors.map((e) => e.error).join(' ')
-      ondone(`Archived ${files(out.archived.length)}.${failed ? ` ${failed}` : ''}`)
+      const count = out.archived.length
+      const done =
+        count === 1
+          ? m.drive_archive_suggest_archived_one({ count })
+          : m.drive_archive_suggest_archived_many({ count })
+      ondone(`${done}${failed ? ` ${failed}` : ''}`)
     } catch (err) {
       error = driveShownError(err)
     } finally {
@@ -94,13 +107,13 @@
 
 <section
   class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
-  aria-label="Suggest what to archive"
+  aria-label={m.drive_archive_suggest_panel_label()}
   data-testid="drive-suggest-panel"
 >
   <div class="flex flex-wrap items-center gap-2 text-sm">
     <SparklesIcon class="size-4 text-primary" aria-hidden="true" />
     <label for="drive-suggest-age" class="font-medium"
-      >Look at files I can edit, unchanged for</label
+      >{m.drive_archive_suggest_age_label()}</label
     >
     <select
       id="drive-suggest-age"
@@ -114,15 +127,18 @@
       {/each}
     </select>
     <Button size="sm" onclick={ask} disabled={asking || archiving} data-testid="drive-suggest-run">
-      {asking ? 'Looking…' : result ? 'Ask again' : 'Suggest'}
+      {asking
+        ? m.drive_archive_suggest_looking()
+        : result
+          ? m.drive_archive_suggest_ask_again()
+          : m.drive_archive_suggest_run()}
     </Button>
     <Button size="sm" variant="ghost" onclick={onclose} data-testid="drive-suggest-close"
-      >Close</Button
+      >{m.drive_archive_suggest_close()}</Button
     >
   </div>
   <p class="text-xs text-muted-foreground">
-    The AI sees each file’s name, folder, type, size and dates — not its content. It only suggests:
-    nothing is archived until you confirm, and archived files can be brought back any time.
+    {m.drive_archive_suggest_privacy_note()}
   </p>
 
   {#if error}
@@ -132,8 +148,8 @@
       error={error.error}
       agent={error.agent}
       attempted={result
-        ? 'Archiving the files the AI suggested'
-        : 'Asking the AI which Drive files to archive'}
+        ? m.drive_archive_suggest_attempted_archive()
+        : m.drive_archive_suggest_attempted_ask()}
     />
   {/if}
 
@@ -147,7 +163,7 @@
               type="checkbox"
               class="mt-1 size-4 shrink-0"
               bind:checked={ticked[s.file.id]}
-              aria-label={`Archive ${s.file.name}`}
+              aria-label={m.drive_archive_suggest_archive_item({ name: s.file.name })}
             />
             <div class="flex min-w-0 flex-col gap-0.5">
               <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -158,9 +174,11 @@
                   rel="noopener noreferrer">{s.file.name}</a
                 >
                 <span class="text-xs text-muted-foreground"
-                  >{where(s)} · changed {shortWhen(s.file.updatedAt)} · {formatSize(
-                    s.file.size,
-                  )}</span
+                  >{m.drive_archive_suggest_meta({
+                    where: where(s),
+                    changed: shortWhen(s.file.updatedAt),
+                    size: formatSize(s.file.size),
+                  })}</span
                 >
               </span>
               <span class="text-muted-foreground">{s.reason}</span>
@@ -173,9 +191,12 @@
           size="sm"
           onclick={confirm}
           disabled={archiving || chosen.length === 0}
-          data-testid="drive-suggest-confirm">Archive {files(chosen.length)}</Button
+          data-testid="drive-suggest-confirm"
+          >{chosen.length === 1
+            ? m.drive_archive_suggest_confirm_one({ count: chosen.length })
+            : m.drive_archive_suggest_confirm_many({ count: chosen.length })}</Button
         >
-        <Button size="sm" variant="outline" onclick={onclose} disabled={archiving}>Keep all</Button>
+        <Button size="sm" variant="outline" onclick={onclose} disabled={archiving}>{m.drive_archive_suggest_keep_all()}</Button>
       </div>
     {/if}
   {/if}

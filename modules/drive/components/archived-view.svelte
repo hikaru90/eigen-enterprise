@@ -136,8 +136,8 @@
     try {
       const out = await driveApi.unarchive(item)
       notice = out.stillIn
-        ? `“${item.name}” is unarchived. “${out.stillIn.name}”, the folder it is in, is still archived.`
-        : `“${item.name}” is back in ${placeOf(group)}.`
+        ? m.drive_archived_unarchived_still_in({ name: item.name, folder: out.stillIn.name })
+        : m.drive_archived_back_in({ name: item.name, place: placeOf(group) })
       await invalidateAll()
     } catch (err) {
       error = driveShownError(err)
@@ -164,13 +164,13 @@
 <section
   class="flex min-h-0 flex-1 flex-col"
   data-testid="drive-archived"
-  aria-label="Archived"
+  aria-label={m.drive_archived_title()}
   bind:this={listEl}
 >
   <header
     class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-6"
   >
-    <h2 class="min-w-0 flex-1 text-base font-semibold">Archived</h2>
+    <h2 class="min-w-0 flex-1 text-base font-semibold">{m.drive_archived_title()}</h2>
     <Button
       size="sm"
       variant="outline"
@@ -179,14 +179,13 @@
       aria-expanded={suggesting}
       data-testid="drive-suggest-archive"
     >
-      <SparklesIcon class="size-4" aria-hidden="true" /> Suggest what to archive
+      <SparklesIcon class="size-4" aria-hidden="true" /> {m.drive_archived_suggest()}
     </Button>
   </header>
 
   <div class="flex flex-col gap-3 px-4 pt-3 sm:px-6">
     <p class="text-sm text-muted-foreground" data-testid="drive-note">
-      Archived files and folders stay where they are: they still open, show up in search and keep
-      their sharing — they just leave the everyday view. Unarchive brings one back.
+      {m.drive_archived_note()}
     </p>
     {#if error}
       <ErrorNotice
@@ -194,7 +193,7 @@
         testid="drive-error"
         error={error.error}
         agent={error.agent}
-        attempted="Unarchiving an item in Drive’s archive"
+        attempted={m.drive_archived_attempted_unarchive()}
       />
     {/if}
     {#if bulkFailed?.failed}
@@ -262,10 +261,9 @@
         <div class="flex size-14 items-center justify-center rounded-2xl bg-muted">
           <ArchiveIcon class="size-6 text-muted-foreground" aria-hidden="true" />
         </div>
-        <p class="text-sm font-medium">Nothing is archived.</p>
+        <p class="text-sm font-medium">{m.drive_archived_empty_title()}</p>
         <p class="max-w-sm text-sm text-muted-foreground">
-          Archive files you don’t need day to day but want to keep — from any folder, or let the AI
-          suggest old files you might be done with.
+          {m.drive_archived_empty_hint()}
         </p>
       </div>
     {:else}
@@ -303,34 +301,34 @@
                   />
                 </th>
                 <SortableHead
-                  label="Name"
+                  label={m.drive_archived_col_name()}
                   sortKey="name"
                   {sort}
                   class="px-3 py-2"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Modified"
+                  label={m.drive_archived_col_modified()}
                   sortKey="modified"
                   {sort}
                   class="hidden w-32 px-3 py-2 sm:table-cell"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Archived"
+                  label={m.drive_archived_col_archived()}
                   sortKey="archived"
                   {sort}
                   class="hidden w-52 px-3 py-2 md:table-cell"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Size"
+                  label={m.drive_archived_col_size()}
                   sortKey="size"
                   {sort}
                   class="hidden w-24 px-3 py-2 lg:table-cell"
                   onsort={sortBy}
                 />
-                <th class="w-24 px-3 py-2"><span class="sr-only">Actions</span></th>
+                <th class="w-24 px-3 py-2"><span class="sr-only">{m.drive_archived_col_actions()}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -389,8 +387,8 @@
                       {#if item.type === 'file'}
                         <a
                           class={btn}
-                          title="Download"
-                          aria-label={`Download ${item.name}`}
+                          title={m.drive_archived_download()}
+                          aria-label={m.drive_archived_download_item({ name: item.name })}
                           href={`/api/drive/files/${item.id}/content?download=1`}
                           download><DownloadIcon class="size-4" /></a
                         >
@@ -398,8 +396,8 @@
                       {#if item.canEdit}
                         <button
                           class={btn}
-                          title="Unarchive"
-                          aria-label={`Unarchive ${item.name}`}
+                          title={m.drive_archived_unarchive()}
+                          aria-label={m.drive_archived_unarchive_item({ name: item.name })}
                           disabled={busy}
                           data-testid="drive-unarchive"
                           onclick={() => unarchive(group, item)}

@@ -14,6 +14,7 @@
   } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Share a folder or file with people, groups or everyone in the company, at
@@ -22,9 +23,9 @@
   let { item, onclose }: { item: DriveItem; onclose: () => void } = $props()
 
   const LEVELS: Array<{ id: AccessLevel; label: string }> = [
-    { id: 'view', label: 'Can view' },
-    { id: 'edit', label: 'Can edit' },
-    { id: 'manage', label: 'Can manage' },
+    { id: 'view', label: m.drive_share_level_view() },
+    { id: 'edit', label: m.drive_share_level_edit() },
+    { id: 'manage', label: m.drive_share_level_manage() },
   ]
 
   let open = $state(true)
@@ -43,11 +44,13 @@
   const keyOf = (s: GrantSubject) =>
     s.kind === 'user' ? `user:${s.userId}` : s.kind === 'group' ? `group:${s.groupId}` : 'company'
   function labelOf(s: GrantSubject): string {
-    if (s.kind === 'company') return 'Everyone in the company'
+    if (s.kind === 'company') return m.drive_share_many_everyone()
     if (s.kind === 'group')
-      return `Group: ${targets.groups.find((g) => g.id === s.groupId)?.name ?? 'unknown group'}`
+      return m.drive_share_many_group({
+        name: targets.groups.find((g) => g.id === s.groupId)?.name ?? m.drive_share_unknown_group(),
+      })
     const p = targets.people.find((x) => x.id === s.userId)
-    return p ? `${p.name || p.email} (${p.email})` : 'Unknown person'
+    return p ? `${p.name || p.email} (${p.email})` : m.drive_share_unknown_person()
   }
   const taken = $derived(new Set(grants.map((g) => keyOf(g.subject))))
   /** Everyone not in the share yet, narrowed by the search (name, email or group name). */
@@ -78,7 +81,7 @@
   function pick(subject: GrantSubject) {
     if (taken.has(keyOf(subject))) return
     grants = [...grants, { subject, level: pickLevel }]
-    announce = `${labelOf(subject)} added: ${levelLabel(pickLevel)}.`
+    announce = m.drive_share_added({ name: labelOf(subject), level: levelLabel(pickLevel) })
     query = ''
     error = null
     search?.focus()
@@ -96,7 +99,7 @@
     // Text left in the search was never picked: say so rather than saving without it.
     if (query.trim()) {
       error = {
-        error: `“${query.trim()}” is typed but not picked. Pick them from the list, or clear the search.`,
+        error: m.drive_share_typed_not_picked({ query: query.trim() }),
         agent: null,
       }
       search?.focus()
@@ -124,16 +127,14 @@
 >
   <Dialog.Content class="max-w-lg grid-cols-[minmax(0,1fr)]" data-testid="drive-share-dialog">
     <Dialog.Header>
-      <Dialog.Title>Share “{item.name}”</Dialog.Title>
+      <Dialog.Title>{m.drive_share_title({ name: item.name })}</Dialog.Title>
       <Dialog.Description>
-        {item.type === 'folder'
-          ? 'Everything inside this folder is shared the same way.'
-          : 'Who can open this file.'} The owner and admins can always manage.
+        {item.type === 'folder' ? m.drive_share_description_folder() : m.drive_share_description_file()}
       </Dialog.Description>
     </Dialog.Header>
 
     {#if loading}
-      <p class="text-sm text-muted-foreground">Loading…</p>
+      <p class="text-sm text-muted-foreground">{m.drive_share_loading()}</p>
     {:else}
       <ul class="flex flex-col divide-y rounded-md border text-sm" data-testid="drive-share-list">
         {#each grants as g, i (keyOf(g.subject))}
@@ -142,7 +143,7 @@
             <select
               class="h-8 rounded-md border bg-background px-2"
               bind:value={grants[i]!.level}
-              aria-label={`Access for ${labelOf(g.subject)}`}
+              aria-label={m.drive_share_access_for({ name: labelOf(g.subject) })}
               data-testid="drive-share-level"
             >
               {#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
@@ -150,13 +151,12 @@
             <button
               class="text-muted-foreground hover:text-foreground"
               onclick={() => (grants = grants.filter((_, j) => j !== i))}
-              aria-label={`Remove ${labelOf(g.subject)}`}>Remove</button
+              aria-label={m.drive_share_many_remove({ name: labelOf(g.subject) })}>{m.drive_share_remove()}</button
             >
           </li>
         {:else}
           <li class="px-3 py-3 text-muted-foreground">
-            Only you{item.type === 'folder' ? ', people with access to folders above,' : ''} and admins
-            can open it.
+            {item.type === 'folder' ? m.drive_share_only_you_folder() : m.drive_share_only_you_file()}
           </li>
         {/each}
       </ul>
@@ -168,8 +168,8 @@
             bind:value={query}
             type="search"
             class="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
-            placeholder="Find people, a group or everyone…"
-            aria-label="Share with"
+            placeholder={m.drive_share_search_placeholder()}
+            aria-label={m.drive_share_search_label()}
             aria-describedby="drive-share-pick-help"
             onkeydown={onSearchKeydown}
             data-testid="drive-share-pick"
@@ -177,14 +177,14 @@
           <select
             class="h-9 rounded-md border bg-background px-2 text-sm"
             bind:value={pickLevel}
-            aria-label="Access for people you pick"
+            aria-label={m.drive_share_pick_level_label()}
             data-testid="drive-share-pick-level"
           >
             {#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
           </select>
         </div>
         <p id="drive-share-pick-help" class="text-xs text-muted-foreground">
-          Pick someone to add them; Save applies the changes.
+          {m.drive_share_pick_help()}
         </p>
         <section
           class="rounded-lg bg-muted p-1.5"
@@ -192,7 +192,7 @@
           data-testid="drive-share-candidates-area"
         >
           <h3 id="drive-share-candidates-heading" class="px-1.5 pt-0.5 pb-1 text-xs font-medium text-muted-foreground">
-            People in your company
+            {m.drive_share_candidates_heading()}
           </h3>
           <ul
             class="flex max-h-48 flex-col overflow-y-auto text-sm"
@@ -204,7 +204,7 @@
                 <button
                   type="button"
                   class="w-full truncate rounded-md px-1.5 py-1.5 text-left hover:bg-background focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  aria-label={`Share with ${labelOf(c)}`}
+                  aria-label={m.drive_share_with({ name: labelOf(c) })}
                   onclick={() => pick(c)}
                   data-testid="drive-share-candidate">{labelOf(c)}</button
                 >
@@ -215,8 +215,8 @@
                 data-testid={query.trim() ? 'drive-share-no-match' : undefined}
               >
                 {query.trim()
-                  ? `No one matches “${query.trim()}”.`
-                  : 'Everyone is in the share already.'}
+                  ? m.drive_share_no_match({ query: query.trim() })
+                  : m.drive_share_everyone_added()}
               </li>
             {/each}
           </ul>
@@ -229,7 +229,7 @@
         testid="drive-share-error"
         error={error.error}
         agent={error.agent}
-        attempted="Sharing a Drive item (reading or saving who has access)"
+        attempted={m.drive_share_attempted()}
       />{/if}
     <Dialog.Footer>
       <Button
@@ -237,10 +237,10 @@
         onclick={() => {
           open = false
           onclose()
-        }}>Cancel</Button
+        }}>{m.drive_share_cancel()}</Button
       >
       <Button onclick={save} disabled={saving || loading} data-testid="drive-share-save"
-        >Save</Button
+        >{m.drive_share_save()}</Button
       >
     </Dialog.Footer>
   </Dialog.Content>

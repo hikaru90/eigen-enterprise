@@ -5,13 +5,14 @@
   import FolderSuggestions from '../../components/folder-suggestions.svelte'
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps<typeof load> = $props()
   /** Who has which row open (plan/phase-multiplayer-presence.md); null while the presence feed is off. */
   const company = getCompanyPresence()
 </script>
 
-<svelte:head><title>{docTitle(data.origin === 'mine' ? 'My drive' : 'Overview', 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.origin === 'mine' ? m.drive_page_title_mine() : m.drive_page_title_overview(), 'Drive')}</title></svelte:head>
 
 {#if !data.results}
   <FolderSuggestions />
@@ -28,6 +29,6 @@
   query={data.query}
   results={data.results}
   describe={data.describe}
-  emptyText="Your drive is empty."
-  emptyHint="Folders and files you create or upload here land in My drive; shared items, Messages attachments, and connected sources appear here too."
+  emptyText={m.drive_page_home_empty()}
+  emptyHint={m.drive_page_home_empty_hint()}
 />
