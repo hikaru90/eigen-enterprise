@@ -13,6 +13,7 @@ import { loadJobQueueSnapshot } from './snapshot'
 import { tickTraces } from './traces-tick'
 import { tickBrainIntake } from '$lib/server/brain/intake/tick'
 import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
+import { startBrainPass } from '$lib/server/brain/lane'
 
 export type TickGlobalJobQueueResult = {
   enqueued: number
@@ -61,10 +62,14 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   // Messages reconciles its messages into the company brain's intake (modules/messages/brain-report.ts),
   // provided as its module tick from start(); it throttles itself to once a minute and logs its own failures.
   await moduleTick('messages')?.()
-  // The company brain's intake (plan/phase-brain-wiki.md W1): project reconcile + brain.meta_level in shadow.
-  await tickBrainIntake()
-  // The company wiki (plan/phase-brain-wiki.md W3): people pages + the ingest compiler, under a per-tick spend cap.
-  await tickBrainWiki()
+  // The company brain (plan/phase-brain-wiki.md): the intake (W1: project reconcile, brain.meta_level
+  // in shadow, the graph compiler) then the wiki (W3: people pages, the ingest compiler under its
+  // spend cap). On its own lane (../brain/lane.ts): a pass takes minutes of model calls and must
+  // never hold this tick; while one runs, this tick starts none.
+  startBrainPass(async () => {
+    await tickBrainIntake()
+    await tickBrainWiki()
+  })
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0
   const shouldHeartbeat = tickCount % HEARTBEAT_EVERY_TICKS === 0
   const shouldInspectBacklog = hasActivity || shouldHeartbeat || drain.claimed === 0

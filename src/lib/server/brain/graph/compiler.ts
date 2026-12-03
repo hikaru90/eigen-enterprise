@@ -6,6 +6,7 @@ import { foldLexicalChars } from '$lib/server/memory/lexical-fold'
 import { accessKeysFor } from './access'
 import { resolveMember, resolveMention, type GraphEntity, type ResolverDeps, type ResolverStore } from './resolve'
 import { compiledVersion, removeContent, writeContent } from './store'
+import { brainErrorMessage } from '../error-message'
 
 /**
  * The graph compiler (plan/phase-brain-wiki.md W2 step 5): drains the intake's `graph` queue on the
@@ -132,7 +133,7 @@ export async function runGraphCompilerPass(deps: CompilerDeps, opts: { limit?: n
       await deps.mark(item, { ok: true })
     } catch (err) {
       result.failed += 1
-      const message = err instanceof Error ? err.message : String(err)
+      const message = brainErrorMessage(err)
       console.error('[brain-graph] compile failed', { item: `${item.sourceModule}/${item.sourceKind}/${item.sourceId}@${item.version}`, message })
       await deps.mark(item, { ok: false, error: message })
       break

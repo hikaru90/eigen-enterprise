@@ -1,5 +1,6 @@
 import type { CompileResult } from './compile'
 import type { BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intake/types'
+import { brainErrorMessage } from '../error-message'
 
 /**
  * The wiki's background pass (plan/phase-brain-wiki.md W3) on the global job-queue tick (./tick.ts):
@@ -75,5 +76,5 @@ async function compileItems(deps: WikiPassDeps, opts: { limit: number; spendCapU
 }
 
 function message(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
+  return brainErrorMessage(err)
 }

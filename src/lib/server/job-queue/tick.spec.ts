@@ -144,6 +144,24 @@ describe('tickGlobalJobQueue', () => {
     expect(domainsTickMock).toHaveBeenCalledOnce()
   })
 
+  // Live, 2026-12-03: brain passes took minutes inside the tick, so every other job waited.
+  it('never waits for the company brain: a running pass holds no tick, and no second pass starts beside it', async () => {
+    let finish: () => void = () => {}
+    brainIntakeTickMock.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+    const { tickGlobalJobQueue } = await import('./tick')
+    const { runningBrainPass } = await import('$lib/server/brain/lane')
+    await tickGlobalJobQueue()
+    await tickGlobalJobQueue()
+    expect(drainMock).toHaveBeenCalledTimes(2)
+    expect(brainIntakeTickMock).toHaveBeenCalledOnce()
+    expect(brainWikiTickMock).not.toHaveBeenCalled()
+    finish()
+    await runningBrainPass()
+    expect(brainWikiTickMock).toHaveBeenCalledOnce()
+    await tickGlobalJobQueue()
+    expect(brainIntakeTickMock).toHaveBeenCalledTimes(2)
+  })
+
   it('sends calendar reminders while Calendar is on, never while it is off', async () => {
     const { tickGlobalJobQueue } = await import('./tick')
     await tickGlobalJobQueue()

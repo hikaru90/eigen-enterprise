@@ -55,9 +55,10 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
       if (r.outcome === 'observed' && r.jev) return { choice: r.jev.choice, decisionId: r.decisionId }
       throw new Error(`brain.entity_same gave no decision (${r.outcome})`)
     },
+    // Through the compiler's own handle: the tick runs with no request, so getDb() is not there.
     seal: async (item, plaintext) => {
-      const { encryptTenantValue } = await import('$lib/server/crypto/tenant-encryption')
-      return encryptTenantValue({ userId: sealSubject(item.ownerUserId), table: SEAL_TABLE, column: SEAL_COLUMN, plaintext, scope: 'company' })
+      const { encryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
+      return encryptCompanyValueVia(db, { userId: sealSubject(item.ownerUserId), table: SEAL_TABLE, column: SEAL_COLUMN, plaintext })
     },
     projection: ageProjection(dbCypherRunner(db)),
     next: async (limit) => (await import('$lib/server/brain/intake/port')).nextItemsFor('graph', limit, db),
@@ -65,9 +66,9 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
   }
 }
 
-export async function unsealContent(row: Pick<SearchRow, 'sealedText' | 'ownerUserId'>): Promise<string> {
-  const { decryptTenantValue } = await import('$lib/server/crypto/tenant-encryption')
-  return decryptTenantValue({ userId: sealSubject(row.ownerUserId), table: SEAL_TABLE, column: SEAL_COLUMN, ciphertext: row.sealedText })
+export async function unsealContent(db: AppDatabase, row: Pick<SearchRow, 'sealedText' | 'ownerUserId'>): Promise<string> {
+  const { decryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
+  return decryptCompanyValueVia(db, { userId: sealSubject(row.ownerUserId), table: SEAL_TABLE, column: SEAL_COLUMN, ciphertext: row.sealedText })
 }
 
 /** Search on `db` (the member's RLS session in a request; the condition is applied either way). */
@@ -78,7 +79,7 @@ export function liveSearchDeps(db: AppDatabase): SearchDeps {
       const { createThoughtEmbedding } = await import('$lib/server/llm/embedding')
       return createThoughtEmbedding(readerId, query, 'brain.retrieval_embedding')
     },
-    unseal: unsealContent,
+    unseal: (row) => unsealContent(db, row),
     rerank: async (readerId, query, candidates, topK) => {
       const { rerankCandidates } = await import('$lib/server/retrieval/reranker')
       return rerankCandidates(readerId, query, candidates, undefined, topK)
