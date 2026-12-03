@@ -53,6 +53,8 @@ export async function setUpEvalCompany(
     env?: Record<string, string>
     /** A per-run database (the unit gate) instead of ee_eval_brain (the CLI, kept for inspection). */
     databaseName?: string
+    /** What the brain's turns carry (plan/phase-brain-wiki.md W4): 'wiki' for the wiki and hybrid arms. Always explicit here. */
+    brainTurnContext: 'none' | 'wiki'
   },
 ): Promise<EvalCompany> {
   const testUrl = process.env.DATABASE_URL?.trim()
@@ -64,7 +66,7 @@ export async function setUpEvalCompany(
   await pointAppEnv({ ...opts.env, DATABASE_URL: await recreateEvalBrainDatabase(testUrl, opts.databaseName), EE_STATE_DIR: stateDir })
 
   const { bootApp } = await import('$lib/server/boot')
-  const boot = await bootApp({ recap: { startTick: false } })
+  const boot = await bootApp({ recap: { startTick: false }, brainTurnContext: opts.brainTurnContext })
   const { seedCompany } = await import('./fixture/seed')
   const seeded = await seedCompany(f, { anchor: opts.anchor, enrichThoughts: opts.enrichThoughts, registry: boot.kernel.registry })
   const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')

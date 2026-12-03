@@ -25,7 +25,7 @@ describe.skipIf(!url)('north-star eval, tool level (seeded company, real boot, n
   beforeAll(async () => {
     const { setUpEvalCompany } = await import('./harness')
     const { crawlCompany, staticResult, surfaceOf } = await import('./static')
-    company = await setUpEvalCompany(COMPANY, { anchor: new Date(), enrichThoughts: false, databaseName: `ee_eval_brain_gate_${process.pid}` })
+    company = await setUpEvalCompany(COMPANY, { anchor: new Date(), enrichThoughts: false, databaseName: `ee_eval_brain_gate_${process.pid}`, brainTurnContext: 'none' })
     crawls = await crawlCompany(company, COMPANY)
     result = staticResult(COMPANY, surfaceOf(company), crawls)
   }, 180_000)

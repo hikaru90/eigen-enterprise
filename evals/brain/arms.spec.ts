@@ -1,19 +1,54 @@
 import type { CrawlCall } from './crawl'
 import type { RecallableItem } from './types'
 import { describe, expect, it } from 'vitest'
-import { a0Arm, assertArmBuilt, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources } from './arms'
+import { a0Arm, assertArmRunnable, fuseArms, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources, wikiArm, type Arm, type WikiArmDeps } from './arms'
 import { COMPANY } from './fixture/company'
 
 const call = (tool: string, output: string): CrawlCall => ({ tool, input: {}, ok: true, output })
 const item = (over: Partial<RecallableItem>): RecallableItem => ({ suite: 'knows', id: 'K', qtype: 'needle', layer: 'understand', concept: 'c', asker: 'jonas', prompt: '?', gold: '', sources: [], ...over }) as RecallableItem
 
 describe('arms', () => {
-  it('only a0 is built; the others fail loud with the milestone that builds them (no fallback)', () => {
-    expect(() => assertArmBuilt('a0')).not.toThrow()
-    expect(() => assertArmBuilt('graph')).toThrow('arm graph not built yet (W2)')
-    expect(() => assertArmBuilt('wiki')).toThrow('arm wiki not built yet (W4)')
-    expect(() => assertArmBuilt('hybrid')).toThrow('arm hybrid not built yet (W2/W4)')
-    expect(() => resolveArm('wiki', { f: COMPANY, crawls: {} })).toThrow('arm wiki not built yet (W4)')
+  it('an arm that cannot run fails loud before anything is set up (no fallback)', () => {
+    const chat = { mode: 'chat', provider: 'platform' } as const
+    expect(() => assertArmRunnable('a0', { mode: 'static', provider: null })).not.toThrow()
+    expect(() => assertArmRunnable('graph', chat)).toThrow('arm graph not built yet (W2)')
+    expect(() => assertArmRunnable('hybrid', chat)).toThrow('hybrid needs the graph arm (W2)')
+    // The wiki must be compiled first, and that calls real models (Jev + the LLM).
+    expect(() => assertArmRunnable('wiki', { mode: 'static', provider: null })).toThrow(/--mode chat --provider platform/)
+    expect(() => assertArmRunnable('wiki', { mode: 'chat', provider: 'mock' })).toThrow(/real models/)
+    expect(() => assertArmRunnable('wiki', chat)).not.toThrow()
+    expect(() => resolveArm('wiki', { f: COMPANY, crawls: {} })).toThrow(/compiled company wiki/)
+    expect(() => resolveArm('hybrid', { f: COMPANY, crawls: {} })).toThrow('hybrid needs the graph arm (W2)')
+  })
+
+  it('wiki: the pages wiki_search finds (asked as the asker), their cited sources as fixture ids, then the overview', async () => {
+    const asked: string[] = []
+    const deps: WikiArmDeps = {
+      search: async (asker, q) => {
+        asked.push(`${asker}:${q}`)
+        return ['stakeholder/acme', 'outcome/pricing']
+      },
+      read: async (_asker, slugs) =>
+        slugs.map((slug) => ({
+          slug,
+          sections: [{ sources: slug === 'company' ? [{ itemId: 'i-all' }] : slug === 'stakeholder/acme' ? [{ itemId: 'i-acme' }, { itemId: 'i-x' }] : [{ itemId: 'i-price' }] }],
+        })),
+      fixtureSourcesOf: async (ids) => new Map(ids.map((id) => [id, id === 'i-acme' ? ['drive-customers'] : id === 'i-price' ? ['msg-general-pricing'] : id === 'i-all' ? ['drive-projects', 'drive-customers'] : []])),
+    }
+    const ev = await wikiArm(deps).retrieve('ony', 'who are our customers?')
+    expect(asked).toEqual(['ony:who are our customers?'])
+    expect(ev).toEqual([
+      { rank: 1, tool: 'brain.wiki_search', sourceIds: ['drive-customers'] },
+      { rank: 2, tool: 'brain.wiki_search', sourceIds: ['msg-general-pricing'] },
+      { rank: 3, tool: 'wiki.overview', sourceIds: ['drive-customers', 'drive-projects'] },
+    ])
+  })
+
+  it('hybrid fuses two arms’ source rankings by reciprocal rank', async () => {
+    const fixed = (name: Arm['name'], ids: string[][]): Arm => ({ name, retrieve: async () => ids.map((sourceIds, n) => ({ rank: n + 1, tool: name, sourceIds })) })
+    const ev = await fuseArms(fixed('wiki', [['a'], ['b']]), fixed('graph', [['b'], ['c']])).retrieve('ony', 'q')
+    expect(ev.map((e) => e.sourceIds)).toEqual([['b'], ['a'], ['c']])
+    expect(ev.map((e) => e.rank)).toEqual([1, 2, 3])
   })
 
   it('a0 hands the asker’s own tool results, in call order, with the fixture sources each one carries (markers)', async () => {

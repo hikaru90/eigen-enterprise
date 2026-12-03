@@ -11,7 +11,7 @@ export const BRAIN_EVAL_USAGE = [
   'npm run eval:brain -- --mode chat --provider mock      # the real chat path against the e2e mock gateway (runner check)',
   'npm run eval:brain -- --mode chat --provider platform  # real model (PLATFORM_LLM_* set): the per-release baseline',
   '  --only K01,L03                                       # a subset of items',
-  '  --arm a0|graph|wiki|hybrid                          # the retrieval arm (plan/phase-brain-wiki.md §5); a0 = today, the default',
+  '  --arm a0|graph|wiki|hybrid                          # the retrieval arm (plan/phase-brain-wiki.md §5); a0 = today, the default; wiki compiles the company wiki first (needs --mode chat --provider platform)',
   '  --suite coworkers                                    # the AI co-workers suite alone (C8: Keeps, Does with --provider mock, Different with --provider platform)',
 ].join('\n')
 
