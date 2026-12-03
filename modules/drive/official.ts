@@ -5,8 +5,11 @@
 // /drive/github renders inside it. Its tables stay in the core schema. It gives ports
 // drive.files (Memory's documents, Messages' attachments, the Drive header), drive.source-writer
 // (GitHub repos) and drive.side-files (Brand › Social); start() seals plain blobs at rest and
-// provides the hourly unreferenced-blob sweep as its module tick.
+// provides the hourly unreferenced-blob sweep as its module tick and the Memory re-index job's handler.
+import { DRIVE_MEMORY_REINDEX_JOB } from '$lib/server/job-queue/constants'
+import { provideModuleJobHandler } from '$lib/server/job-queue/module-jobs'
 import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
+import { runMemoryReindexJob } from './memory-reindex'
 import { tickDriveBlobs } from './blobs-tick'
 import { sealDriveBlobsAtStartup } from './index'
 import { DRIVE_MODULE_ID, driveManifest } from './manifest'
@@ -14,6 +17,7 @@ import { driveFilesPort, driveSideFilesPort, driveSourceWriterPort } from './por
 import { createDriveTools } from './tools'
 
 let undoTick: (() => void) | null = null
+let undoReindex: (() => void) | null = null
 
 export default {
   manifest: driveManifest,
@@ -30,9 +34,18 @@ export default {
     )
     undoTick?.()
     undoTick = provideModuleTick(DRIVE_MODULE_ID, () => tickDriveBlobs())
+    // Memory re-indexes saved documents off the save's response (memory-reindex.ts).
+    undoReindex?.()
+    undoReindex = provideModuleJobHandler(DRIVE_MEMORY_REINDEX_JOB, async (job) =>
+      runMemoryReindexJob(job, async (fileId, ownerId) =>
+        (await import('$lib/server/text-files/service')).reindexMemoryDocument(fileId, ownerId),
+      ),
+    )
   },
   stop: () => {
     undoTick?.()
     undoTick = null
+    undoReindex?.()
+    undoReindex = null
   },
 }

@@ -128,7 +128,7 @@ export type DriveDeps = {
   lockTtlMs?: number
   now?: () => Date
   /** Told after a file's content was saved (Memory re-indexes its documents, src/lib/server/text-files). */
-  onContentSaved?: (file: { id: string; ownerId: string }) => Promise<void>
+  onContentSaved?: (file: { id: string; ownerId: string; sha256: string }) => Promise<void>
 }
 
 /** What an editor session learns about a file's edit lock. */
@@ -393,7 +393,8 @@ export function createDriveService(deps: DriveDeps) {
       })
       revision = { ...ongoing, sha256: blob.sha256, size: blob.size, createdAt: at }
     } else revision = await storeRevision(file.id, blob.sha256, blob.size, actor, at)
-    if (deps.onContentSaved) await deps.onContentSaved({ id: file.id, ownerId: file.ownerId })
+    // Only queues follow-up work (the live hook queues Memory's re-index): the save answers once blob and rows are stored.
+    if (deps.onContentSaved) await deps.onContentSaved({ id: file.id, ownerId: file.ownerId, sha256: blob.sha256 })
     return { file: await view('file', file.id), revision }
   }
 

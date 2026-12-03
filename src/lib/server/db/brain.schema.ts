@@ -1667,6 +1667,8 @@ export const userJobTypeEnum = [
   'company_export',
   /** Module hub (U2 §7): summarise one published module version (modules/module-hub/live.ts). */
   'module_hub_summarize',
+  /** Drive: re-index a saved Memory document after the save answered (modules/drive/memory-reindex.ts). */
+  'drive_memory_reindex',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 
