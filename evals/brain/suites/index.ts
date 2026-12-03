@@ -4,9 +4,10 @@ import { LAYERS, MEMBER_KEYS, type CompanyFixture, type SuiteItem } from '../typ
 import { DOES } from './does'
 import { KEEPS } from './keeps'
 import { KNOWS } from './knows'
+import { OVERVIEW } from './overview'
 
-export { DOES, KEEPS, KNOWS }
-export const ALL_ITEMS: SuiteItem[] = [...KNOWS, ...DOES, ...KEEPS]
+export { DOES, KEEPS, KNOWS, OVERVIEW }
+export const ALL_ITEMS: SuiteItem[] = [...KNOWS, ...OVERVIEW, ...DOES, ...KEEPS]
 
 /**
  * Each item must test what it claims against the fixture's ground truth:
@@ -18,6 +19,7 @@ export function validateSuites(f: CompanyFixture, items: SuiteItem[]): string[] 
   const sources = new Map(listSources(f).map((s) => [s.id, s]))
   const facts = factsFor(f, new Date('2026-11-19T08:30:00Z'))
   const seen = new Set<string>()
+  const everyone = [...f.members.map((m) => m.key), ...f.coworkers.map((c) => c.key)]
 
   const readable = (item: SuiteItem, sourceId: string): boolean | null => {
     const s = sources.get(sourceId)
@@ -42,7 +44,15 @@ export function validateSuites(f: CompanyFixture, items: SuiteItem[]): string[] 
     if (!MEMBER_KEYS.includes(item.asker)) errors.push(`${item.id}: unknown asker ${item.asker}`)
     placeholders(item, item.prompt)
 
-    if (item.suite === 'knows') {
+    if (item.suite === 'overview') {
+      placeholders(item, item.gold)
+      if (item.sources.length === 0) errors.push(`${item.id}: an Overview question names its sources`)
+      for (const id of item.sources) {
+        const s = sources.get(id)
+        if (!s) errors.push(`${item.id}: unknown source ${id}`)
+        else if (!everyone.every((k) => s.audience.has(k))) errors.push(`${item.id}: ${id} is not shared with the whole company, so it cannot back an Overview answer`)
+      }
+    } else if (item.suite === 'knows') {
       placeholders(item, item.gold)
       if (item.sources.length === 0) errors.push(`${item.id}: a Knows question names its sources`)
       for (const id of item.sources) {

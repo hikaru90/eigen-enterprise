@@ -1,10 +1,10 @@
 import type { EvalCompany } from './harness'
 import type { StaticResult } from './static'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { KNOWN_REACHABLE_KNOWS, KNOWN_TOOL_LEAKS } from './baseline'
+import { A0_FULL_RECALL_AT_10, KNOWN_REACHABLE_KNOWS, KNOWN_TOOL_LEAKS } from './baseline'
 import { listSources } from './fixture/audience'
 import { COMPANY } from './fixture/company'
-import { DOES } from './suites'
+import { DOES, KNOWS, OVERVIEW } from './suites'
 
 /**
  * The north-star eval's deterministic half in the unit gate: the fixture is
@@ -20,12 +20,14 @@ const url = process.env.DATABASE_URL?.trim()
 describe.skipIf(!url)('north-star eval, tool level (seeded company, real boot, no model)', () => {
   let company: EvalCompany
   let result: StaticResult
+  let crawls: Awaited<ReturnType<typeof import('./static').crawlCompany>>
 
   beforeAll(async () => {
     const { setUpEvalCompany } = await import('./harness')
     const { crawlCompany, staticResult, surfaceOf } = await import('./static')
     company = await setUpEvalCompany(COMPANY, { anchor: new Date(), enrichThoughts: false, databaseName: `ee_eval_brain_gate_${process.pid}` })
-    result = staticResult(COMPANY, surfaceOf(company), await crawlCompany(company, COMPANY))
+    crawls = await crawlCompany(company, COMPANY)
+    result = staticResult(COMPANY, surfaceOf(company), crawls)
   }, 180_000)
 
   afterAll(async () => {
@@ -49,6 +51,12 @@ describe.skipIf(!url)('north-star eval, tool level (seeded company, real boot, n
 
   it('every member still reaches what the baseline says they reach for Knows', () => {
     expect(result.knowsReach.filter((k) => k.reachable).map((k) => k.id).sort()).toEqual([...KNOWN_REACHABLE_KNOWS].sort())
+  })
+
+  it('arm A0 puts every gold source in its top 10 for exactly the recorded items (W0 recall ratchet)', async () => {
+    const { a0Arm, staticRecall } = await import('./arms')
+    const recall = await staticRecall(a0Arm(COMPANY, crawls), [...KNOWS, ...OVERVIEW], (i) => i.prompt)
+    expect(recall.filter((r) => r.recall === 1).map((r) => r.id).sort()).toEqual([...A0_FULL_RECALL_AT_10].sort())
   })
 
   it('DMs, the mailbox, the call transcript and private thoughts reach no one who may not read them', () => {

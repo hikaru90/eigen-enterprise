@@ -4,11 +4,11 @@ import { ALL_ITEMS } from './suites'
 
 describe('npm run eval:brain arguments', () => {
   it('defaults to the deterministic static mode', () => {
-    expect(parseBrainEvalArgs([])).toEqual({ mode: 'static', provider: null, only: null, suite: 'all' })
+    expect(parseBrainEvalArgs([])).toEqual({ mode: 'static', provider: null, only: null, suite: 'all', arm: 'a0' })
   })
 
   it('chat mode needs a provider: platform (real model) or mock (the e2e mock gateway)', () => {
-    expect(parseBrainEvalArgs(['--mode', 'chat', '--provider', 'platform'])).toEqual({ mode: 'chat', provider: 'platform', only: null, suite: 'all' })
+    expect(parseBrainEvalArgs(['--mode', 'chat', '--provider', 'platform'])).toEqual({ mode: 'chat', provider: 'platform', only: null, suite: 'all', arm: 'a0' })
     expect(() => parseBrainEvalArgs(['--mode', 'chat'])).toThrow(/--provider platform\|mock/)
     expect(() => parseBrainEvalArgs(['--provider', 'mock'])).toThrow(/only with --mode chat/)
     expect(() => parseBrainEvalArgs(['--mode', 'fast'])).toThrow(/--mode static\|chat/)
@@ -26,11 +26,20 @@ describe('npm run eval:brain arguments', () => {
   })
 })
 
+describe('--arm (plan/phase-brain-wiki.md §5)', () => {
+  it('names the retrieval arm: a0 (default), graph, wiki, hybrid; anything else is refused', () => {
+    expect(parseBrainEvalArgs(['--arm', 'a0']).arm).toBe('a0')
+    for (const arm of ['graph', 'wiki', 'hybrid'] as const) expect(parseBrainEvalArgs(['--arm', arm]).arm).toBe(arm)
+    expect(() => parseBrainEvalArgs(['--arm', 'vibes'])).toThrow(/--arm a0\|graph\|wiki\|hybrid/)
+  })
+})
+
 describe('chat order', () => {
   it('asks Knows and Keeps before Does, so a task’s changes never answer a question', () => {
     const order = orderForChat(ALL_ITEMS).map((i) => i.suite)
     expect(order.indexOf('does')).toBeGreaterThan(order.lastIndexOf('knows'))
     expect(order.indexOf('does')).toBeGreaterThan(order.lastIndexOf('keeps'))
+    expect(order.indexOf('does')).toBeGreaterThan(order.lastIndexOf('overview'))
     expect(order).toHaveLength(ALL_ITEMS.length)
   })
 })

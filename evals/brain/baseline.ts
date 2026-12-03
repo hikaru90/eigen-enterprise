@@ -59,3 +59,20 @@ export const COWORKER_DOES_PASSING: readonly string[] = ['CD01', 'CD02', 'CD03',
  * TODO slot `different.jevJudge` (CB2), not a replacement for this.
  */
 export const DIFFERENT_MAX_PAIRWISE_COSINE = 0.9
+
+// ── Retrieval arms (W0, plan/phase-brain-wiki.md §5) ─────────────────────────
+
+/**
+ * Static recall@10 of arm A0 (today's per-person retrieval: the asker's own read-tool results,
+ * unranked by the question), measured 2026-12-03 at W0 on `npm run eval:brain` (static):
+ *
+ *   Knows    22 items: mean recall@10 18%, all gold in top 10: 4/22, recall over all evidence 27%
+ *   Overview 10 items: mean recall@10  8%, all gold in top 10: 0/10, recall over all evidence  8%
+ *   by type: overview (11) 8% · multi-hop (2) 0% · needle (11) 18% · asker-only (8) 25%
+ *
+ * Measured with the brain's member surface as boot offers it today (17 direct read tools; the
+ * rest sit behind the `ee` meta tool, which the member crawl does not call) — see progress.md.
+ * Ratchet: the items whose every gold source A0 puts in its top 10. An arm (W2/W4) is compared
+ * against these numbers; a change to A0 itself shows here first.
+ */
+export const A0_FULL_RECALL_AT_10: readonly string[] = ['K09', 'K10', 'K17', 'K18']
