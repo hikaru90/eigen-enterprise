@@ -356,7 +356,12 @@ describe('app-shell.svelte', () => {
       touch('touchmove', 140)
       touch('touchend', 140)
       const drawer = page.getByTestId('shell-drawer')
-      await expect.element(drawer).toHaveStyle({ transform: 'matrix(1, 0, 0, 1, 0, 0)' })
+      // Landed fully open: no offset left, whether the 220 ms ease is still running
+      // (identity matrix) or already done (no transform) when the check runs under load.
+      await vi.waitFor(async () => {
+        const el = (await drawer.elements())[0] as HTMLElement
+        expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(getComputedStyle(el).transform)
+      })
       await new Promise((r) => setTimeout(r, 300))
       await expect.element(drawer).toBeInTheDocument()
     })
