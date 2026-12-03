@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
+  import { m } from '$lib/paraglide/messages.js'
   import { pickerQuery, type PickerCard, type PreviewMode } from './types'
 
   /** Full-width grid of precompiled preview cards (plan/phase-brand-picker.md P1). */
@@ -16,7 +17,7 @@
       >
         <img
           src={card.preview[mode]}
-          alt={`${card.name} preview (${mode})`}
+          alt={mode === 'dark' ? m.brand_picker_preview_dark({ name: card.name }) : m.brand_picker_preview_light({ name: card.name })}
           class="aspect-[8/5] w-full object-cover"
           loading="lazy"
           width="480"

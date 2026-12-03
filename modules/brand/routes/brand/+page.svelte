@@ -8,6 +8,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import PickerBreadcrumb from '../../ui/picker/picker-breadcrumb.svelte'
   import PickerGrid from '../../ui/picker/picker-grid.svelte'
@@ -29,11 +30,11 @@
 
   const levelTitle = $derived(
     data.current === null
-      ? 'Pick a direction'
+      ? m.brand_picker_pick_direction()
       : data.current.level === 'genre'
-        ? `Styles in ${data.current.name}`
+        ? m.brand_picker_styles_in({ name: data.current.name })
         : data.current.level === 'style'
-          ? `Variants of ${data.current.name}`
+          ? m.brand_picker_variants_of({ name: data.current.name })
           : data.current.name,
   )
   const duration = $derived(prefersReducedMotion.current ? 0 : 220)
@@ -53,7 +54,7 @@
         body: JSON.stringify({ nodeId }),
       })
       if (!response.ok) {
-        throw brandRequestError(response.status, await response.text(), 'Choosing')
+        throw brandRequestError(response.status, await response.text(), m.brand_picker_choosing_what())
       }
       await invalidateAll()
     } catch (err) {
@@ -65,7 +66,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Brand')}</title>
+  <title>{docTitle(m.brand_style_doc_title())}</title>
 </svelte:head>
 
 <div class="mt-8 flex w-full flex-col gap-6">
@@ -75,7 +76,7 @@
       <h2 class="text-base font-semibold tracking-tight">{levelTitle}</h2>
       {#if data.active}
         <p class="text-muted-foreground text-sm" data-testid="active-style">
-          Active style:
+          {m.brand_picker_active_style()}
           {#if data.active.nodeId}
             <a
               class="text-foreground font-medium underline-offset-4 hover:underline"
@@ -90,30 +91,30 @@
           <a
             class="text-foreground font-medium underline-offset-4 hover:underline"
             href={resolve('/brand/system')}
-            data-testid="open-design-system">See its design system</a
+            data-testid="open-design-system">{m.brand_picker_see_design_system()}</a
           >
         </p>
       {:else}
         <p class="text-muted-foreground text-sm" data-testid="active-style">
-          No style chosen yet — the app uses its default look.
+          {m.brand_picker_no_style()}
         </p>
       {/if}
     </div>
     <div
       class="border-border bg-muted inline-flex rounded-lg border p-0.5 text-sm"
       role="group"
-      aria-label="Preview mode"
+      aria-label={m.brand_picker_preview_mode()}
     >
-      {#each ['light', 'dark'] as const as m (m)}
+      {#each ['light', 'dark'] as const as option (option)}
         <button
           type="button"
-          aria-pressed={mode === m}
-          class="rounded-md px-3 py-1.5 capitalize transition-colors {mode === m
+          aria-pressed={mode === option}
+          class="rounded-md px-3 py-1.5 capitalize transition-colors {mode === option
             ? 'bg-background text-foreground shadow-sm'
             : 'text-muted-foreground hover:text-foreground'}"
-          onclick={() => (mode = m)}
+          onclick={() => (mode = option)}
         >
-          {m}
+          {option === 'light' ? m.brand_picker_mode_light() : m.brand_picker_mode_dark()}
         </button>
       {/each}
     </div>
@@ -129,7 +130,7 @@
         >
           <img
             src={node.preview[mode]}
-            alt={`${node.name} preview (${mode})`}
+            alt={mode === 'dark' ? m.brand_picker_preview_dark({ name: node.name }) : m.brand_picker_preview_light({ name: node.name })}
             class="border-border w-full rounded-xl border"
             width="480"
             height="300"
@@ -138,7 +139,7 @@
             <p class="text-muted-foreground">{node.description}</p>
             {#if data.active?.nodeId === node.id}
               <p class="text-foreground font-medium" data-testid="chosen-notice">
-                This is your active style.
+                {m.brand_picker_is_active()}
               </p>
             {:else if data.canChoose}
               <button
@@ -147,11 +148,11 @@
                 disabled={choosing}
                 onclick={() => void choose(node.id)}
               >
-                {choosing ? 'Choosing…' : 'Choose this style'}
+                {choosing ? m.brand_picker_choosing() : m.brand_picker_choose()}
               </button>
             {:else}
               <p class="text-muted-foreground text-sm">
-                Only the company owner can choose the style.
+                {m.brand_picker_owner_only()}
               </p>
             {/if}
             {#if chooseError}

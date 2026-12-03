@@ -61,9 +61,9 @@
   <thead class="text-xs text-muted-foreground">
     <tr class="border-b border-border">
       <th class="px-3 py-2 text-left font-medium">{first}</th>
-      <th class="px-3 py-2 text-right font-medium">{billing ? 'Invoiced' : 'Cost'}</th>
-      <th class="px-3 py-2 text-right font-medium">Calls</th>
-      <th class="px-3 py-2 text-right font-medium">Tokens</th>
+      <th class="px-3 py-2 text-right font-medium">{billing ? m.settings_aiusage_invoiced() : m.settings_aiusage_cost()}</th>
+      <th class="px-3 py-2 text-right font-medium">{m.settings_aiusage_calls()}</th>
+      <th class="px-3 py-2 text-right font-medium">{m.settings_aiusage_tokens()}</th>
     </tr>
   </thead>
 {/snippet}
@@ -77,15 +77,15 @@
 
 <div class="space-y-8" data-testid="ai-usage">
   <SectionHeader
-    title={scope === 'mine' ? m.ai_usage_mine_title() : 'AI usage'}
+    title={scope === 'mine' ? m.ai_usage_mine_title() : m.settings_section_ai_usage()}
     description={scope === 'mine'
       ? m.ai_usage_mine_intro()
       : billing
-      ? 'What the company is invoiced for eigenInference, from the cost the provider reported. Days are UTC.'
-      : "What the company's AI calls cost, as the gateway reported it. Days are UTC."}
+      ? m.settings_aiusage_intro_billing()
+      : m.settings_aiusage_intro()}
   >
     {#snippet actions()}
-      <nav class="flex gap-1" aria-label="Period" data-sveltekit-noscroll>
+      <nav class="flex gap-1" aria-label={m.settings_aiusage_period()} data-sveltekit-noscroll>
         {#each AI_USAGE_PERIODS as option (option.id)}
           <a
             href={resolve(`/settings/ai-usage?period=${option.id}`)}
@@ -105,33 +105,33 @@
 
   <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
     <div class="{card} p-4">
-      <dt class="text-sm text-muted-foreground">{billing ? 'Invoiced' : 'Spend'}</dt>
+      <dt class="text-sm text-muted-foreground">{billing ? m.settings_aiusage_invoiced() : m.settings_aiusage_spend()}</dt>
       <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-spend">{amountOf(overview.totals)}</dd>
       {#if billing}
         <dd class="text-xs text-muted-foreground" data-testid="ai-usage-provider-usd">
-          {formatAiUsd(providerUsdOf(overview.totals))} provider cost
+          {m.settings_aiusage_provider_cost({ amount: formatAiUsd(providerUsdOf(overview.totals)) })}
         </dd>
       {/if}
     </div>
     <div class="{card} p-4">
-      <dt class="text-sm text-muted-foreground">Calls</dt>
+      <dt class="text-sm text-muted-foreground">{m.settings_aiusage_calls()}</dt>
       <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-calls">{count(overview.totals.calls)}</dd>
     </div>
     <div class="{card} p-4">
-      <dt class="text-sm text-muted-foreground">Tokens</dt>
+      <dt class="text-sm text-muted-foreground">{m.settings_aiusage_tokens()}</dt>
       <dd class="mt-1 text-2xl font-semibold" data-testid="ai-usage-tokens">{tokensOf(overview.totals)}</dd>
-      <dd class="text-xs text-muted-foreground">{formatTokens(overview.totals.cachedTokens)} of the input from the cache</dd>
+      <dd class="text-xs text-muted-foreground">{m.settings_aiusage_cached({ tokens: formatTokens(overview.totals.cachedTokens) })}</dd>
     </div>
   </dl>
 
   {#if overview.totals.calls === 0}
-    <p class="{card} p-6 text-center text-sm text-muted-foreground" data-testid="ai-usage-empty">No AI calls in this period.</p>
+    <p class="{card} p-6 text-center text-sm text-muted-foreground" data-testid="ai-usage-empty">{m.settings_aiusage_empty()}</p>
   {:else}
     <section class="space-y-3">
-      <h3 class="text-sm font-semibold">{billing ? 'Invoiced per day' : 'Spend per day'}</h3>
+      <h3 class="text-sm font-semibold">{billing ? m.settings_aiusage_invoiced_per_day() : m.settings_aiusage_spend_per_day()}</h3>
       <div class="{card} p-4">
         <div class="flex justify-between gap-3 text-xs text-muted-foreground">
-          <span>Full height: {money(peak)}</span>
+          <span>{m.settings_aiusage_full_height({ amount: money(peak) })}</span>
           <span class="min-h-4 text-right" role="status" data-testid="ai-usage-day-detail">
             {#if hoveredBar}
               {dayLabel(hoveredBar.date)}: {money(hoveredBar.amount)}{#each hoveredBar.segments as segment (segment.id)}
@@ -165,7 +165,7 @@
           <span>{dayLabel(bars[0]!.date)}</span>
           <span>{dayLabel(bars.at(-1)!.date)}</span>
         </div>
-        <div class="mt-3 flex flex-wrap gap-1.5" aria-label="Mark one product in the bars" role="group">
+        <div class="mt-3 flex flex-wrap gap-1.5" aria-label={m.settings_aiusage_mark_product()} role="group">
           {#each legend as product (product.id)}
             <button
               type="button"
@@ -184,10 +184,10 @@
   {/if}
 
   <section class="space-y-3" data-testid="ai-usage-products">
-    <h3 class="text-sm font-semibold">Products</h3>
+    <h3 class="text-sm font-semibold">{m.settings_aiusage_products()}</h3>
     <div class="{card} overflow-x-auto">
       <table class="w-full text-sm">
-        {@render head('Product')}
+        {@render head(m.settings_aiusage_product())}
         <tbody>
           {#each overview.products as product (product.id)}
             <tr class={['border-b border-border last:border-0', product.calls === 0 && 'text-muted-foreground']} data-testid="ai-usage-product-row">
@@ -202,7 +202,7 @@
                 </tr>
               {:else}
                 <tr class="border-b border-border bg-muted/40 last:border-0">
-                  <td class="py-2 pr-3 pl-8 text-muted-foreground" colspan="4">No calls in this period.</td>
+                  <td class="py-2 pr-3 pl-8 text-muted-foreground" colspan="4">{m.settings_aiusage_no_calls()}</td>
                 </tr>
               {/each}
             {/if}
@@ -214,10 +214,10 @@
 
   {#if scope === 'company' && overview.people.length > 0}
     <section class="space-y-3" data-testid="ai-usage-people">
-      <h3 class="text-sm font-semibold">People & co-workers</h3>
+      <h3 class="text-sm font-semibold">{m.settings_aiusage_people()}</h3>
       <div class="{card} overflow-x-auto">
         <table class="w-full text-sm">
-          {@render head('Name')}
+          {@render head(m.settings_aiusage_name())}
           <tbody>
             {#each overview.people as person (person.userId)}
               <tr class="border-b border-border last:border-0">
@@ -225,7 +225,7 @@
                   <div class="flex items-center gap-2">
                     {@render opener(`person:${person.userId}`, person.name)}
                     {#if person.kind === 'coworker'}
-                      <span class="rounded-full border border-border px-2 text-xs text-muted-foreground">AI co-worker</span>
+                      <span class="rounded-full border border-border px-2 text-xs text-muted-foreground">{m.settings_aiusage_ai_coworker()}</span>
                     {/if}
                   </div>
                 </td>
@@ -248,15 +248,15 @@
 
   {#if overview.models.length > 0}
     <section class="space-y-3" data-testid="ai-usage-models">
-      <h3 class="text-sm font-semibold">Models</h3>
+      <h3 class="text-sm font-semibold">{m.settings_aiusage_models()}</h3>
       <div class="{card} overflow-x-auto">
         <table class="w-full text-sm">
-          {@render head('Model')}
+          {@render head(m.settings_aiusage_model())}
           <tbody>
             {#each overview.models as model (model.model)}
               <tr class="border-b border-border last:border-0">
                 <td class="px-3 py-2 font-mono text-xs">
-                  {#if model.model === null}<span class="font-sans text-muted-foreground">Not recorded</span>{:else}{model.model}{/if}
+                  {#if model.model === null}<span class="font-sans text-muted-foreground">{m.settings_aiusage_not_recorded()}</span>{:else}{model.model}{/if}
                 </td>
                 {@render amounts(model)}
               </tr>

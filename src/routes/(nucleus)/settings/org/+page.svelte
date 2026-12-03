@@ -12,7 +12,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle(m.org_page_title(), 'Company')}</title>
+  <title>{docTitle(m.org_page_title(), m.nav_company())}</title>
 </svelte:head>
 
 <div>

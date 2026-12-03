@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SpecimenSectionId } from '../style-format/drivers'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Full specimen canvas (phase-2d M6, V8): the in-repo demo component set —
@@ -56,14 +57,14 @@
   <header
     class="section nav"
     role="group"
-    aria-label="Specimen: top navigation"
+    aria-label={m.brand_specimen_nav()}
     data-section="nav"
     tabindex="0"
     onclick={() => onsectionclick?.('nav')}
     onkeydown={keyActivate('nav')}
   >
     <span class="nav-brand">{brandName}</span>
-    <nav class="nav-links" aria-label="Specimen links">
+    <nav class="nav-links" aria-label={m.brand_specimen_links()}>
       <a href="#product" onclick={(e) => e.preventDefault()}>Product</a>
       <a href="#pricing" onclick={(e) => e.preventDefault()}>Pricing</a>
       <a href="#about" onclick={(e) => e.preventDefault()}>About</a>
@@ -77,7 +78,7 @@
     <section
       class="section hero"
       role="group"
-      aria-label="Specimen: hero"
+      aria-label={m.brand_specimen_hero()}
       data-section="hero"
       tabindex="0"
       onclick={() => onsectionclick?.('hero')}
@@ -99,7 +100,7 @@
     <section
       class="section cards"
       role="group"
-      aria-label="Specimen: card grid"
+      aria-label={m.brand_specimen_cards()}
       data-section="cards"
       tabindex="0"
       onclick={() => onsectionclick?.('cards')}
@@ -131,7 +132,7 @@
       <section
         class="section form"
         role="group"
-        aria-label="Specimen: form"
+        aria-label={m.brand_specimen_form()}
         data-section="form"
         tabindex="0"
         onclick={() => onsectionclick?.('form')}
@@ -160,7 +161,7 @@
       <section
         class="section pricing"
         role="group"
-        aria-label="Specimen: pricing"
+        aria-label={m.brand_specimen_pricing()}
         data-section="pricing"
         tabindex="0"
         onclick={() => onsectionclick?.('pricing')}
@@ -185,7 +186,7 @@
   <footer
     class="section footer"
     role="group"
-    aria-label="Specimen: footer"
+    aria-label={m.brand_specimen_footer()}
     data-section="footer"
     tabindex="0"
     onclick={() => onsectionclick?.('footer')}

@@ -51,9 +51,9 @@
   let kind = $state<MaterialKind>('flyer')
   let formatId = $state(formatsOf('flyer')[0].id)
   let mode = $state<'light' | 'dark'>('light')
-  let headline = $state('Your headline')
-  let body = $state('One or two sentences about what you are announcing.')
-  let cta = $state('Find out more')
+  let headline = $state(m.brand_material_default_headline())
+  let body = $state(m.brand_material_default_body())
+  let cta = $state(m.brand_material_default_cta())
   let showLogo = $state(true)
   let brief = $state('')
   let writing = $state(false)
@@ -131,7 +131,7 @@
   <section class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <form class="flex flex-col gap-4" onsubmit={(e) => e.preventDefault()}>
       {#if formats.length > 1}
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Size">
+        <div class="flex flex-wrap gap-2" role="group" aria-label={m.brand_material_size()}>
           {#each formats as f (f.id)}
             <Button
               size="sm"
@@ -195,16 +195,16 @@
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <Label for="material-headline">{kind === 'merch' ? 'Slogan' : 'Headline'}</Label>
+        <Label for="material-headline">{kind === 'merch' ? m.brand_material_slogan() : m.brand_material_headline()}</Label>
         <Input id="material-headline" bind:value={headline} />
       </div>
       {#if kind !== 'merch'}
         <div class="flex flex-col gap-1.5">
-          <Label for="material-body">Text</Label>
+          <Label for="material-body">{m.brand_material_text()}</Label>
           <Textarea id="material-body" bind:value={body} rows={3} />
         </div>
         <div class="flex flex-col gap-1.5">
-          <Label for="material-cta">Button</Label>
+          <Label for="material-cta">{m.brand_material_button()}</Label>
           <Input id="material-cta" bind:value={cta} />
         </div>
       {/if}
@@ -212,7 +212,7 @@
         <div
           class="inline-flex w-fit rounded-md border border-border p-0.5"
           role="group"
-          aria-label="Preview theme"
+          aria-label={m.brand_material_preview_theme()}
         >
           {#each ['light', 'dark'] as const as md (md)}
             <Button
@@ -221,7 +221,7 @@
               aria-pressed={mode === md}
               onclick={() => (mode = md)}
             >
-              {md === 'light' ? 'Light' : 'Dark'}
+              {md === 'light' ? m.brand_material_light() : m.brand_material_dark()}
             </Button>
           {/each}
         </div>

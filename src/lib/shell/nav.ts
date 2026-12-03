@@ -5,9 +5,10 @@ import { m } from '$lib/paraglide/messages.js'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
 /**
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
- * polish P-1/P-2): one fixed order — Messages, AI Co-workers, Calls, Calendar,
+ * polish P-1/P-2): one fixed order — Messages, Calls, Calendar,
  * Website, Email, Projects (the Memory module, wish b3333130), Drive, Company, Settings.
- * Brand has no entry (wish 95027aca): it is reached from Settings and ⌘K. The assistant is not a nav
+ * AI Co-workers and Brand have no entry of their own (wishes d432ec2c, 8a2ddc1d, 95027aca):
+ * both are Company sections ($lib/shell/company-nav), Company is current on their pages. The assistant is not a nav
  * entry: it is the shell's top bar and panel on every page. The dashboard at
  * `/` is the company badge at the top of the sidebar, not an entry either.
  * Module entries come from the module registry (name + activation state); a
@@ -48,7 +49,7 @@ const FIXED_ORDER = ['messages', 'calls', 'calendar', 'website', 'email', 'memor
 
 /**
  * Plugins with no sidebar entry although they have pages (wish 95027aca):
- * Brand is reached from Settings (its link there) and ⌘K; Settings is the
+ * Brand is a Company section (8a2ddc1d) and reached from ⌘K; Company is the
  * current entry on its pages.
  */
 export const NOT_IN_SIDEBAR = ['brand'] as const
@@ -70,13 +71,6 @@ const NAMES: Readonly<Record<string, () => string>> = {
  */
 const EXTRA_MATCH: Readonly<Record<string, readonly string[]>> = {
   messages: ['/m/memory/questions'],
-}
-
-const COWORKERS_NAV: ShellNavItem = {
-  id: 'coworkers',
-  name: 'AI Co-workers',
-  href: '/coworkers',
-  active: true,
 }
 
 /**
@@ -112,7 +106,7 @@ function companyItem(capabilities: Capabilities): ShellNavItem[] {
   const match = companySections(capabilities)
     .map((s) => s.href)
     .filter((h) => h !== href)
-  return [{ id: 'company', name: 'Company', href, active: true, ...(match.length > 0 ? { match } : {}) }]
+  return [{ id: 'company', name: m.nav_company(), href, active: true, ...(match.length > 0 ? { match } : {}) }]
 }
 
 export function buildShellNav(
@@ -139,13 +133,12 @@ export function buildShellNav(
   const others = visible.filter((mf) => !fixed.includes(mf.id)).map(moduleItem)
 
   const items: ShellNavItem[] = [
-    ...known('messages'),
-    COWORKERS_NAV,
-    ...FIXED_ORDER.filter((id) => id !== 'messages').flatMap(known),
+    // No AI Co-workers entry (Contribute d432ec2c): it is a Company section, Company is current on /coworkers.
+    ...FIXED_ORDER.flatMap(known),
     ...others,
     ...companyItem(capabilities),
-    // Settings is current on Brand's pages: Brand is reached from Settings (wish 95027aca).
-    { id: 'settings', name: 'Settings', href: '/settings', active: true, match: [PLUGIN_ROUTES.brand.page] },
+    // Brand's pages belong to Company now (8a2ddc1d), not Settings.
+    { id: 'settings', name: m.nav_settings(), href: '/settings', active: true },
   ]
   return { items: items.filter((item) => canOpen(capabilities, item.href)) }
 }

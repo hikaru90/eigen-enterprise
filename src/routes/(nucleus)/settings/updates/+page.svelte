@@ -37,15 +37,13 @@
   )
 
   const STEPS: Array<{ label: string; steps: UpgradeStep[] }> = [
-    { label: 'Check the release and its signature', steps: ['handover', 'verifying'] },
+    { label: m.settings_updates_step_check(), steps: ['handover', 'verifying'] },
     {
-      label:
-        'Take a safety copy (the database and the server’s own settings, and a backup when backups are set up)',
+      label: m.settings_updates_step_safety(),
       steps: ['safety-copy', 'backup'],
     },
     {
-      label:
-        'Install the new release and start it (migrations run; the old one stays live until it is healthy)',
+      label: m.settings_updates_step_install(),
       steps: ['installing'],
     },
     {
@@ -112,35 +110,37 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Updates', 'Settings')}</title>
+  <title>{docTitle(m.settings_section_updates(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">Updates</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.settings_section_updates()}</h2>
 
 {#if !info.onBox}
   <p
     class="mt-6 rounded-lg border border-border px-4 py-3 text-sm text-foreground/60"
     data-testid="updates-unmanaged"
   >
-    Updates are installed by the server this company runs on. This copy of eigenEnterprise is not
-    running on such a server, so there is nothing to update here.
+    {m.settings_updates_unmanaged()}
   </p>
 {:else}
   <p class="mt-4 text-sm" data-testid="updates-installed">
     {#if info.installed}
       {@const p = parts(info.installed.tarball)}
-      This server runs <strong>eigenEnterprise {p.version}</strong>
-      {#if p.build}<span class="text-xs text-foreground/60">(build {p.build})</span>{/if}.
+      {m.settings_updates_runs()} <strong>{m.settings_updates_product_version({ version: p.version })}</strong>
+      {#if p.build}<span class="text-xs text-foreground/60">{m.settings_updates_build({ build: p.build })}</span>{/if}.
     {:else}
-      This server has no eigenEnterprise release installed yet.
+      {m.settings_updates_none_installed()}
     {/if}
   </p>
 
   {#if job && job.status === 'succeeded' && !watched}
     <p class="mt-2 text-xs text-foreground/60" data-testid="updates-last">
-      Last update: to {parts(job.installedAfter ?? job.release).version}{job.endedAt
-        ? `, ${new Date(job.endedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
-        : ''}.
+      {job.endedAt
+        ? m.settings_updates_last_at({
+            version: parts(job.installedAfter ?? job.release).version,
+            when: new Date(job.endedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+          })
+        : m.settings_updates_last({ version: parts(job.installedAfter ?? job.release).version })}
     </p>
   {:else if job}
     <section
@@ -151,43 +151,40 @@
     >
       {#if job.status === 'running'}
         <p class="text-sm">
-          Updating to <strong>eigenEnterprise {parts(job.release).version}</strong>. Keep this page
-          open if you like — the update carries on without it, and this page reconnects while the
-          server restarts.
+          {m.settings_updates_updating_to()} <strong>{m.settings_updates_product_version({ version: parts(job.release).version })}</strong>{m.settings_updates_updating_note()}
         </p>
       {:else if job.status === 'succeeded'}
         <div class="rounded-lg border border-eigen-green/60 px-4 py-3" data-testid="updates-done">
           <p class="text-sm font-medium">
-            Updated to eigenEnterprise {parts(job.installedAfter ?? job.release).version}.
+            {m.settings_updates_done({ version: parts(job.installedAfter ?? job.release).version })}
           </p>
           <p class="mt-1 text-xs text-foreground/70">
-            Everything was kept. A safety copy from just before the update stays on the server{job.safetyCopy
-              ? ` (${job.safetyCopy})`
-              : ''}.
+            {job.safetyCopy
+              ? m.settings_updates_kept_with_copy({ copy: job.safetyCopy })
+              : m.settings_updates_kept()}
           </p>
           <a
             href={resolve('/(nucleus)/settings/updates')}
             data-sveltekit-reload
-            class="{secondary} mt-3">Reload the app</a
+            class="{secondary} mt-3">{m.settings_updates_reload()}</a
           >
         </div>
       {:else}
         <ErrorNotice
           class="rounded-lg border border-red-700/60 px-4 py-3"
           testid="updates-failed"
-          title={`The update to ${parts(job.release).version} did not finish.`}
-          error={job.error ?? 'ee did not say why.'}
-          attempted={`Updating eigenEnterprise to ${job.release} (ee upgrade job ${job.id})`}
+          title={m.settings_updates_failed_title({ version: parts(job.release).version })}
+          error={job.error ?? m.settings_updates_failed_no_reason()}
+          attempted={m.settings_updates_failed_attempted({ release: job.release, id: job.id })}
         >
           {#if job.safetyCopy}
             <p class="mt-2 text-xs text-foreground/70">
-              The server keeps a safety copy from just before the update. To go back to it, run the
-              steps in
-              <code class="font-mono">{job.safetyCopy}/ROLLBACK.txt</code> on the server as root.
+              {m.settings_updates_rollback_before()}
+              <code class="font-mono">{job.safetyCopy}/ROLLBACK.txt</code>{m.settings_updates_rollback_after()}
             </p>
           {:else}
             <p class="mt-2 text-xs text-foreground/70">
-              It stopped before anything on the server was changed.
+              {m.settings_updates_stopped_early()}
             </p>
           {/if}
         </ErrorNotice>
@@ -204,16 +201,16 @@
 
       {#if conn === 'offline' && job.status === 'running'}
         <p class="text-xs text-amber-700" data-testid="updates-offline">
-          The server is restarting — reconnecting…
+          {m.settings_updates_offline()}
         </p>
       {:else if conn === 'signed-out'}
         <p class="text-xs text-foreground/70" data-testid="updates-signed-out">
-          The server is back, but this page lost your sign-in. <a
+          {m.settings_updates_signed_out_before()} <a
             href={resolve('/login')}
             data-sveltekit-reload
-            class="underline">Sign in again</a
+            class="underline">{m.settings_updates_sign_in_again()}</a
           >
-          to see the result here.
+          {m.settings_updates_signed_out_after()}
         </p>
       {/if}
 
@@ -248,7 +245,7 @@
 
       {#if job.log.length > 0}
         <details class="text-xs text-foreground/60">
-          <summary class="cursor-pointer">Details</summary>
+          <summary class="cursor-pointer">{m.settings_updates_details()}</summary>
           <pre
             class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded border border-border p-2 font-mono">{job.log.join(
               '\n',
@@ -263,7 +260,7 @@
       class="mt-6 rounded-lg border border-border px-4 py-3 text-sm text-foreground/70"
       data-testid="updates-managed"
     >
-      Your hosting provider updates this server: new releases are installed for you.
+      {m.settings_updates_managed()}
     </p>
   {:else if job?.status !== 'running'}
     <section class="mt-6 space-y-3">
@@ -278,8 +275,8 @@
         <div class="space-y-3 rounded-lg border border-border p-4" data-testid="updates-available">
           <h3 class="text-sm font-semibold">
             {latest.state === 'rebuild'
-              ? `A new build of eigenEnterprise ${latest.version} is available`
-              : `eigenEnterprise ${latest.version} is available`}
+              ? m.settings_updates_rebuild_available({ version: latest.version })
+              : m.settings_updates_available({ version: latest.version })}
           </h3>
           {#if latest.notes}
             <pre
@@ -287,21 +284,18 @@
               data-testid="updates-notes">{latest.notes}</pre>
           {:else}
             <p class="text-xs text-foreground/60" data-testid="updates-notes">
-              This release has no release notes.
+              {m.settings_updates_no_notes()}
             </p>
           {/if}
           <ul class="list-disc space-y-1 pl-5 text-xs text-foreground/70">
             <li>
-              Its signature is checked first; nothing that isn't signed by eigenEnterprise is
-              installed.
+              {m.settings_updates_bullet_signature()}
             </li>
             <li>
-              A safety copy of the database and the server's settings is taken before anything
-              changes.
+              {m.settings_updates_bullet_safety()}
             </li>
             <li>
-              The company stays online: the new version takes over only once it answers, so most
-              people won't notice.
+              {m.settings_updates_bullet_online()}
             </li>
           </ul>
           <form
@@ -324,15 +318,15 @@
           >
             <input type="hidden" name="release" value={latest.name} />
             <button type="submit" class={primary} disabled={busy} data-testid="updates-start"
-              >{busy ? 'Starting…' : `Update to ${latest.version}`}</button
+              >{busy ? m.settings_updates_starting() : m.settings_updates_start({ version: latest.version })}</button
             >
           </form>
         </div>
       {:else if latest}
         <p class="text-sm" data-testid="updates-current">
           {latest.state === 'older'
-            ? `This server runs a newer version than the newest release (${latest.version}).`
-            : 'eigenEnterprise is up to date.'}
+            ? m.settings_updates_newer_than_release({ version: latest.version })
+            : m.settings_updates_up_to_date()}
         </p>
       {/if}
       {#if error}
@@ -341,13 +335,13 @@
           testid="updates-error"
           error={error.error}
           agent={error.agent}
-          attempted="Starting the update"
+          attempted={m.settings_updates_start_attempted()}
         />
       {/if}
       <a
         href={resolve('/(nucleus)/settings/updates')}
         data-sveltekit-reload
-        class="text-xs text-foreground/60 underline hover:text-foreground">Check again</a
+        class="text-xs text-foreground/60 underline hover:text-foreground">{m.settings_updates_check_again()}</a
       >
     </section>
   {/if}

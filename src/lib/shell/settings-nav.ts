@@ -7,6 +7,7 @@
 
 import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
+import { m } from '$lib/paraglide/messages.js'
 
 export type SettingsSection = {
   id: string
@@ -14,32 +15,40 @@ export type SettingsSection = {
   href: Pathname
 }
 
+/** A section whose name is read in the current locale each time (Paraglide), not frozen at import. */
+const section = (id: string, name: () => string, href: Pathname): SettingsSection => ({
+  id,
+  get name() {
+    return name()
+  },
+  href,
+})
+
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { id: 'account', name: 'Account', href: '/settings' },
+  section('account', () => m.settings_section_account(), '/settings'),
   // Company, Members & invites, Org chart and Co-workers are the Company entry's
   // tabs now (Contribute 0e10c045) — same pages, same addresses: $lib/shell/company-nav.
   // The company's domains: bought through eigenEnterprise or connected (plan/managed-domains.md) — owner and admins.
-  { id: 'domains', name: 'Domains', href: '/settings/domains' },
-  { id: 'llm', name: 'AI provider', href: '/settings/llm' },
+  section('domains', () => m.settings_section_domains(), '/settings/domains'),
+  section('llm', () => m.settings_section_llm(), '/settings/llm'),
   // Where the AI money goes: the company's for owner and admins, a member's own for a member (f869112e).
-  { id: 'ai-usage', name: 'AI usage', href: '/settings/ai-usage' },
-  { id: 'passkeys', name: 'Passkeys & sessions', href: '/settings/passkeys' },
-  { id: 'api-keys', name: 'API keys', href: '/settings/api-keys' },
-  // Links out to pages with no sidebar entry (wish b3333130, 95027aca): the company brain's
-  // settings (also behind the Ask bar's brain icon) and Brand (no sidebar entry any more).
-  { id: 'company-brain', name: 'Company brain', href: '/m/memory/settings' },
-  { id: 'brand', name: 'Brand', href: '/brand' },
+  section('ai-usage', () => m.settings_section_ai_usage(), '/settings/ai-usage'),
+  section('passkeys', () => m.settings_section_passkeys(), '/settings/passkeys'),
+  section('api-keys', () => m.settings_section_api_keys(), '/settings/api-keys'),
+  // No Company brain link (Contribute 86953958, 2026-12-03): the Ask bar's brain icon is the way
+  // to the company brain; /m/memory/settings itself is unchanged. No Brand link either
+  // (Contribute 8a2ddc1d): Brand is a Company section ($lib/shell/company-nav).
   // No Approval-mode section (owner, 2026-11-27, Contribute a8494cc2): the one
   // approval-mode control lives under the chat composer — a second settings page
   // for the same dropdown was removed, not moved.
   // Every plugin, on or off, and the switch (owner, 2026-11-12) — owner and admins.
-  { id: 'modules', name: 'Plugins', href: '/settings/modules' },
+  section('modules', () => m.settings_section_plugins(), '/settings/modules'),
   // Updating eigenEnterprise on this server (ee does it) — owner and admins.
-  { id: 'updates', name: 'Updates', href: '/settings/updates' },
+  section('updates', () => m.settings_section_updates(), '/settings/updates'),
   // The owner's alone: backups hold the company's recovery code (D11).
-  { id: 'backups', name: 'Backups', href: '/settings/backups' },
+  section('backups', () => m.settings_section_backups(), '/settings/backups'),
   // The owner's alone: everything the company owns, in open formats (plan/phase-export.md).
-  { id: 'export', name: 'Export', href: '/settings/export' },
+  section('export', () => m.settings_section_export(), '/settings/export'),
 ]
 
 export function settingsSections(capabilities: Capabilities): SettingsSection[] {

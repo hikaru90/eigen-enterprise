@@ -14,6 +14,7 @@
     type LogoCrop,
   } from '$lib/company/logo-crop'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Zoom and position the company logo in a square frame before it is saved
@@ -179,8 +180,8 @@
     <div
       bind:this={frameEl}
       role="application"
-      aria-roledescription="crop frame"
-      aria-label="Logo crop: drag to move, scroll or pinch to zoom; arrow keys move, + and − zoom"
+      aria-roledescription={m.settings_logo_crop_frame()}
+      aria-label={m.settings_logo_crop_label()}
       tabindex="0"
       class="relative shrink-0 cursor-grab touch-none overflow-hidden rounded-md border border-border bg-muted outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       style="width:{FRAME}px;height:{FRAME}px"
@@ -190,7 +191,7 @@
     >
       <img
         {src}
-        alt="The logo being cropped"
+        alt={m.settings_logo_crop_alt()}
         draggable="false"
         class="pointer-events-none absolute top-0 left-0 max-w-none origin-top-left {size
           ? ''
@@ -207,7 +208,7 @@
       ></span>
     </div>
     <div class="space-y-2">
-      <p class="text-xs text-muted-foreground">How it will look</p>
+      <p class="text-xs text-muted-foreground">{m.settings_logo_preview()}</p>
       <div class="flex items-center gap-3" aria-hidden="true">
         {#each [{ px: 48, round: false }, { px: 32, round: true }] as p (p.px)}
           <span
@@ -233,12 +234,12 @@
   {#if loadError}
     <ErrorNotice
       class="text-xs"
-      error="This image could not be shown for cropping."
-      attempted="Showing the chosen logo image in the crop frame (the browser could not decode it)"
+      error={m.settings_logo_load_error()}
+      attempted={m.settings_logo_load_attempted()}
     />
   {/if}
   <label class="flex max-w-60 items-center gap-2 text-xs text-muted-foreground">
-    <span>Zoom</span>
+    <span>{m.settings_logo_zoom()}</span>
     <input
       type="range"
       min="0"
@@ -257,7 +258,7 @@
       size="sm"
       disabled={!size || busy}
       onclick={() => onsave(cropOf(view, FRAME))}
-      data-testid="logo-crop-save">Save logo</Button
+      data-testid="logo-crop-save">{m.settings_logo_save()}</Button
     >
     <Button
       type="button"
@@ -265,7 +266,7 @@
       variant="outline"
       disabled={!size || busy}
       onclick={() => size && (view = fitView(size, FRAME))}
-      data-testid="logo-crop-fit">Show it whole</Button
+      data-testid="logo-crop-fit">{m.settings_logo_fit()}</Button
     >
     <Button
       type="button"
@@ -273,7 +274,7 @@
       variant="ghost"
       disabled={busy}
       onclick={oncancel}
-      data-testid="logo-crop-cancel">Cancel</Button
+      data-testid="logo-crop-cancel">{m.settings_logo_cancel()}</Button
     >
   </div>
 </div>

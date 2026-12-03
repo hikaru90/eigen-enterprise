@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { m } from '$lib/paraglide/messages.js'
+
   let {
     title,
     candidate,
@@ -17,7 +19,7 @@
 
 {#if candidate.error}
   <div class="ee-specimen-invalid">
-    <strong>{candidate.label}</strong>: invalid candidate — {candidate.error}
+    <strong>{candidate.label}</strong>{m.brand_extract_invalid_candidate({ error: candidate.error })}
   </div>
 {:else}
   <section class="specimen" style={varsStyle}>

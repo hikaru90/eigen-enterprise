@@ -27,6 +27,7 @@
   import PresenceNav from '$lib/messages/presence-nav.svelte'
   import type { SelfPresence } from '$lib/messages/self-presence.svelte'
   import * as Popover from '$lib/components/ui/popover'
+  import { m } from '$lib/paraglide/messages.js'
   import type { CompanyPresence, PresencePerson } from '$lib/presence/company-presence.svelte'
   import PresenceStack from '$lib/presence/presence-stack.svelte'
   import { DASHBOARD_AREA, type WhereReport } from '$lib/presence/where'
@@ -194,26 +195,34 @@
   const footerItems = $derived(shell.nav.items.filter((i) => i.id === 'settings'))
   const onDashboard = $derived(pathname === '/')
 
-  const companyName = $derived(shell.companyName ?? 'Your company')
+  const companyName = $derived(shell.companyName ?? m.nav_shell_your_company())
   const initial = $derived(companyName.slice(0, 1).toUpperCase())
   // Settings → Company: the logo replaces the initial badge.
   const companyLogo = $derived(shell.companyLogo)
-  const userLabel = $derived(user?.name || user?.email || 'Signed in')
+  const userLabel = $derived(user?.name || user?.email || m.nav_shell_signed_in())
   const userImage = $derived(user?.image?.trim() || null)
   const myStatus = $derived(presence?.view ?? null)
-  const menuLabel = $derived(
-    (drawerOpen ? 'Close menu' : 'Open menu') +
-      (myStatus ? ` — your status: ${presenceLabel(myStatus, new Date())}` : ''),
-  )
+  const menuLabel = $derived.by(() => {
+    const base = drawerOpen ? m.nav_shell_close_menu() : m.nav_shell_open_menu()
+    return myStatus ? m.nav_shell_menu_with_status({ menu: base, status: presenceLabel(myStatus, new Date()) }) : base
+  })
 
   const hereWithYou = $derived(company?.hereWithMe(where) ?? [])
   const atWork = $derived(company?.others.length ?? 0)
   const toggleLabel = $derived(
-    (sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar') +
-      (sidebarCollapsed && atWork > 0
-        ? ` — ${atWork} ${atWork === 1 ? 'person' : 'people'} at work in the app`
-        : ''),
+    sidebarCollapsed && atWork > 0
+      ? atWork === 1
+        ? m.nav_shell_expand_sidebar_at_work_one({ count: atWork })
+        : m.nav_shell_expand_sidebar_at_work_other({ count: atWork })
+      : sidebarCollapsed
+        ? m.nav_shell_expand_sidebar()
+        : m.nav_shell_collapse_sidebar(),
   )
+  /** The rail link's accessible name: the entry, its unread count, whether it is off. */
+  function railLabel(name: string, count: number, off: boolean): string {
+    const withCount = count > 0 ? m.nav_shell_rail_unread({ name, count }) : name
+    return off ? m.nav_shell_rail_off({ name: withCount }) : withCount
+  }
   const peopleIn = (area: string): PresencePerson[] => company?.peopleIn(area) ?? []
   /** Room for the avatar stack at the right end of a pill (20px avatars overlapping by 6px, +n chip). */
   const stackRoom = (n: number) => 12 + 20 + (Math.min(n, 3) - 1) * 14 + (n > 3 ? 20 : 0)
@@ -377,9 +386,7 @@
     href={appHref(item.href)}
     onclick={closeDrawer}
     aria-current={current ? 'page' : undefined}
-    aria-label={rail
-      ? item.name + (count > 0 ? ` — ${count} unread` : '') + (dimmed ? ' (off)' : '')
-      : undefined}
+    aria-label={rail ? railLabel(item.name, count, dimmed) : undefined}
     title={rail ? item.name : undefined}
     data-testid="shell-nav-{item.id}"
     style={here.length > 0 ? `padding-right: ${stackRoom(here.length)}px;` : undefined}
@@ -409,7 +416,7 @@
       {#if count > 0}
         <span
           class="ml-auto min-w-5 shrink-0 rounded-full bg-coral px-1.5 text-center text-[13px] leading-5 font-semibold tabular-nums text-white"
-          aria-label="{navCounts[item.id]} unread"
+          aria-label={m.nav_shell_unread({ count: navCounts[item.id] })}
           data-testid="shell-nav-count-{item.id}"
           >{navCounts[item.id] > 99 ? '99+' : navCounts[item.id]}</span
         >
@@ -417,14 +424,14 @@
           class="ml-auto size-1.5 shrink-0 rounded-full bg-coral"
           aria-hidden="true"
         ></span>{/if}
-      {#if dimmed}<span class="chip chip-line ml-auto shrink-0">Off</span>{/if}
+      {#if dimmed}<span class="chip chip-line ml-auto shrink-0">{m.nav_shell_off()}</span>{/if}
     {/if}
   </a>
   {#if here.length > 0}
     <!-- Beside the link, not inside it (no button in a link): who is working in this entry now. -->
     <PresenceStack
       people={here}
-      title="In {item.name}"
+      title={m.nav_shell_presence_in({ name: item.name })}
       class="absolute top-1/2 right-1.5 -translate-y-1/2"
       testid="shell-nav-presence-{item.id}"
     />
@@ -440,9 +447,9 @@
         href={resolve('/')}
         onclick={closeDrawer}
         aria-current={onDashboard ? 'page' : undefined}
-        aria-label={rail ? `${companyName} — Dashboard` : undefined}
+        aria-label={rail ? m.nav_shell_company_dashboard({ company: companyName }) : undefined}
         data-testid="shell-company-link"
-        title="Dashboard"
+        title={m.nav_shell_dashboard()}
         style={onDash.length > 0 ? `padding-right: ${stackRoom(onDash.length)}px;` : undefined}
         class="group flex h-11 min-w-0 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring
           {rail ? 'mx-auto w-11 justify-center' : 'flex-1 gap-2.5 pr-3 pl-1.5'}
@@ -468,13 +475,13 @@
           <span class="truncate text-sm font-medium tracking-tight" data-testid="shell-company"
             >{companyName}</span
           >
-          <span class="truncate font-mono text-xs text-muted-foreground">Dashboard</span>
+          <span class="truncate font-mono text-xs text-muted-foreground">{m.nav_shell_dashboard()}</span>
         </span>
       </a>
       {#if onDash.length > 0}
         <PresenceStack
           people={onDash}
-          title="On the dashboard"
+          title={m.nav_shell_on_dashboard()}
           class="absolute top-1/2 right-5 -translate-y-[calc(50%-0.125rem)]"
           testid="shell-nav-presence-dashboard"
         />
@@ -482,7 +489,7 @@
     </div>
     <nav
       class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-2 pb-4 {rail ? 'px-2' : 'px-3'}"
-      aria-label="Main"
+      aria-label={m.nav_shell_main()}
       data-testid="shell-nav-scroll"
     >
       <ul class="flex flex-col gap-0.5" data-testid="shell-nav">
@@ -500,8 +507,8 @@
         <button
           type="button"
           class="mx-auto mt-5 flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Expand sidebar"
-          title="Expand sidebar"
+          aria-label={m.nav_shell_expand_sidebar()}
+          title={m.nav_shell_expand_sidebar()}
           onclick={toggleSidebar}
           data-testid="shell-rail-expand"
         >
@@ -585,7 +592,7 @@
       <button
         type="button"
         class="absolute inset-0 bg-overlay/30"
-        aria-label="Close menu"
+        aria-label={m.nav_shell_close_menu()}
         tabindex="-1"
         onclick={closeDrawer}
         transition:fade={{ duration: motionDuration(160) }}
@@ -651,7 +658,7 @@
         aria-expanded={!sidebarCollapsed}
         aria-controls="shell-sidebar"
         aria-keyshortcuts="Meta+Backslash Control+Backslash"
-        title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={sidebarCollapsed ? m.nav_shell_expand_sidebar() : m.nav_shell_collapse_sidebar()}
         onclick={toggleSidebar}
         data-testid="shell-sidebar-toggle"
       >
@@ -681,7 +688,7 @@
         <Popover.Root>
           <Popover.Trigger
             class="flex size-9 shrink-0 items-center justify-center rounded-full text-destructive outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Where everyone is working is unavailable. Show why"
+            aria-label={m.nav_shell_presence_error()}
             data-testid="shell-presence-error"
           >
             <CircleAlert class="size-4" aria-hidden="true" strokeWidth={1.75} />
@@ -690,7 +697,7 @@
             <ErrorNotice
               class="text-xs"
               error={company.error}
-              attempted="Showing where everyone is working (presence feed)"
+              attempted={m.nav_shell_presence_attempted()}
             />
           </Popover.Content>
         </Popover.Root>
@@ -698,7 +705,7 @@
       {#if hereWithYou.length > 0}
         <PresenceStack
           people={hereWithYou}
-          title="Here with you"
+          title={m.nav_shell_here_with_you()}
           side="bottom"
           testid="shell-here-with-you"
         />

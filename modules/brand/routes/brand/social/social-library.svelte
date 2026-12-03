@@ -3,10 +3,10 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { cn } from '$lib/utils.js'
   import {
     SOCIAL_NETWORK_LABELS,
-    SOCIAL_STATUS_LABELS,
     SOCIAL_STATUSES,
     type SocialPost,
     type SocialPostStatus,
@@ -80,9 +80,9 @@
     error = null
     try {
       const post = await api.createGraphic({
-        title: 'New post',
+        title: m.brand_social_new_post_title(),
         format: 'square',
-        graphic: { headline: 'Your headline', body: '', cta: '', mode: 'light' },
+        graphic: { headline: m.brand_material_default_headline(), body: '', cta: '', mode: 'light' },
         networks: ['instagram', 'linkedin'],
       })
       replace(post)
@@ -94,6 +94,10 @@
       creating = false
     }
   }
+
+  /** A status's name in the current locale (SOCIAL_STATUS_LABELS stays the tools' English). */
+  const statusLabel = (s: SocialPostStatus): string =>
+    s === 'draft' ? m.brand_social_status_draft() : s === 'ready' ? m.brand_social_status_ready() : m.brand_social_status_posted()
 
   function day(iso: string) {
     return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
@@ -109,22 +113,22 @@
     {#if assistantOn}
       <Button
         href={`?prefill=${encodeURIComponent(ASSISTANT_PREFILL)}`}
-        data-testid="social-assistant">Create with assistant</Button
+        data-testid="social-assistant">{m.brand_social_create_with_assistant()}</Button
       >
     {/if}
-    <Button variant="outline" onclick={newGraphic} disabled={!style || creating}>New graphic</Button
+    <Button variant="outline" onclick={newGraphic} disabled={!style || creating}>{m.brand_social_new_graphic()}</Button
     >
-    <Button variant="outline" onclick={() => (uploadOpen = true)}>Upload a post</Button>
+    <Button variant="outline" onclick={() => (uploadOpen = true)}>{m.brand_social_upload_post()}</Button>
     <span class="flex-1"></span>
     <p class="text-xs text-muted-foreground" data-testid="social-not-connected">
-      Posting to the networks isn’t connected yet.
+      {m.brand_social_not_connected()}
     </p>
   </div>
   {#if !style}
     <p class="text-sm text-muted-foreground">
-      Graphics are drawn from your active style. <a class="underline" href={resolve('/brand')}
-        >Choose a style</a
-      > to make one.
+      {m.brand_social_graphics_need_style_before()} <a class="underline" href={resolve('/brand')}
+        >{m.brand_social_choose_style()}</a
+      > {m.brand_social_to_make_one()}
     </p>
   {/if}
   {#if error}
@@ -135,14 +139,14 @@
     />
   {/if}
 
-  <div class="flex flex-wrap gap-1" role="group" aria-label="Status">
+  <div class="flex flex-wrap gap-1" role="group" aria-label={m.brand_social_status()}>
     <Button
       size="sm"
       variant={filter === 'all' ? 'secondary' : 'ghost'}
       aria-pressed={filter === 'all'}
       onclick={() => (filter = 'all')}
     >
-      All · {posts.length}
+      {m.brand_social_filter_all({ count: posts.length })}
     </Button>
     {#each SOCIAL_STATUSES as s (s)}
       <Button
@@ -151,7 +155,7 @@
         aria-pressed={filter === s}
         onclick={() => (filter = s)}
       >
-        {SOCIAL_STATUS_LABELS[s]} · {counts[s]}
+        {m.brand_social_filter_status({ status: statusLabel(s), count: counts[s] })}
       </Button>
     {/each}
   </div>
@@ -161,17 +165,16 @@
       class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-16 text-center"
       data-testid="social-empty"
     >
-      <h3 class="text-base font-semibold">No posts yet</h3>
+      <h3 class="text-base font-semibold">{m.brand_social_empty_title()}</h3>
       <p class="max-w-sm text-sm text-muted-foreground">
-        Ask the company brain for a post in your style, start a graphic, or upload posts you’ve
-        already made.
+        {m.brand_social_empty_body()}
       </p>
     </div>
   {:else}
     <div class={cn('grid gap-8', selected && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]')}>
       <ul
         class="grid content-start gap-4 [grid-template-columns:repeat(auto-fill,minmax(11rem,1fr))]"
-        aria-label="Posts"
+        aria-label={m.brand_social_posts()}
         data-testid="social-posts"
       >
         {#each shown as post (post.id)}
@@ -207,13 +210,13 @@
                     />
                   </div>
                 {:else if post.media[0]?.mime.startsWith('video/')}
-                  <span class="text-xs text-muted-foreground">Video</span>
+                  <span class="text-xs text-muted-foreground">{m.brand_social_video()}</span>
                 {:else if post.media[0]?.mime === 'application/pdf'}
                   <SocialPdfThumb url={mediaUrl(post.media[0].id)} render={pdfThumb} />
                 {:else if post.media[0]}
                   <img class="size-full object-cover" src={mediaUrl(post.media[0].id)} alt="" />
                 {:else}
-                  <span class="text-xs text-muted-foreground">Graphic</span>
+                  <span class="text-xs text-muted-foreground">{m.brand_social_graphic()}</span>
                 {/if}
               </div>
               <span class="truncate text-sm font-medium">{post.title}</span>
@@ -230,10 +233,10 @@
                     )}
                     aria-hidden="true"
                   ></span>
-                  {SOCIAL_STATUS_LABELS[post.status]}
+                  {statusLabel(post.status)}
                 </span>
                 {#if post.plannedFor}<span>{day(post.plannedFor)}</span>{/if}
-                {#if post.media.length > 1}<span>{post.media.length} images</span>{/if}
+                {#if post.media.length > 1}<span>{m.brand_social_images({ count: post.media.length })}</span>{/if}
               </span>
               <span class="truncate text-xs text-muted-foreground"
                 >{post.networks.map((n) => SOCIAL_NETWORK_LABELS[n]).join(' · ')}</span

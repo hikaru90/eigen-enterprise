@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -16,50 +17,48 @@
 
   let confirmingRemove = $state<string | null>(null)
 
-  const STATE: Record<string, string> = {
-    unpublished: 'Not running yet',
-    publishing: 'Publishing',
-    deploying: 'Deploying',
-    connecting: 'Starting',
-    running: 'Running',
-    failed: 'Switched off',
-    off: 'Off',
+  const STATE: Record<string, () => string> = {
+    unpublished: () => m.settings_company_modules_state_unpublished(),
+    publishing: () => m.settings_company_modules_state_publishing(),
+    deploying: () => m.settings_company_modules_state_deploying(),
+    connecting: () => m.settings_company_modules_state_connecting(),
+    running: () => m.settings_company_modules_state_running(),
+    failed: () => m.settings_company_modules_state_failed(),
+    off: () => m.settings_company_modules_state_off(),
   }
   const resultFor = (id: string | null) => (form && 'id' in form && form.id === id ? form : null)
 </script>
 
 <svelte:head>
-  <title>{docTitle('Company modules', 'Settings')}</title>
+  <title>{docTitle(m.settings_company_modules_title(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">Company modules</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.settings_company_modules_title()}</h2>
 <p class="mt-1 text-sm text-foreground/60">
-  Modules built for your company — by you or by the assistant. Each one runs in its own sandbox,
-  acts only as the person using it, and keeps its data in your company's files. Switch them on and
-  off in <a class="underline" href={resolve('/settings/modules')}>Plugins</a>.
+  {m.settings_company_modules_intro()} <a class="underline" href={resolve('/settings/modules')}>{m.settings_section_plugins()}</a>.
 </p>
 
 {#if !data.sharing}
   <section class="mt-6 rounded-lg border border-border p-4" data-testid="company-modules-sharing">
     <p class="text-sm font-medium">
-      Modules you build here are open source (Apache-2.0) and shared with eigenEnterprise.
+      {m.settings_company_modules_sharing()}
     </p>
     {#if data.isOwner}
       <form method="post" action="?/acceptSharing" use:enhance class="mt-3">
-        <Button type="submit" size="sm" data-testid="company-modules-accept-sharing">OK</Button>
+        <Button type="submit" size="sm" data-testid="company-modules-accept-sharing">{m.settings_company_modules_ok()}</Button>
       </form>
     {:else}
-      <p class="mt-2 text-xs text-foreground/60">The owner gives this OK once; until then nothing is published.</p>
+      <p class="mt-2 text-xs text-foreground/60">{m.settings_company_modules_owner_ok()}</p>
     {/if}
     {#if form && form.action === 'acceptSharing' && 'error' in form && form.error}
-      <ErrorNotice class="mt-3 text-xs" error={form.error} agent={'agent' in form ? form.agent : null} attempted="Agreeing to share modules" />
+      <ErrorNotice class="mt-3 text-xs" error={form.error} agent={'agent' in form ? form.agent : null} attempted={m.settings_company_modules_sharing_attempted()} />
     {/if}
   </section>
 {/if}
 
 {#if data.modules.length === 0}
   <p class="mt-8 text-sm text-foreground/60" data-testid="company-modules-empty">
-    No modules yet. Ask the assistant to build one.
+    {m.settings_company_modules_empty()}
   </p>
 {:else}
   <ul class="mt-8 space-y-3" data-testid="company-modules">
@@ -69,7 +68,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <h4 class="text-sm font-medium">{mod.name}</h4>
           <span class="text-xs text-foreground/70" data-testid="company-module-state" data-state={mod.state}
-            >{STATE[mod.state] ?? mod.state}</span
+            >{STATE[mod.state]?.() ?? mod.state}</span
           >
           {#if mod.version}<span class="text-xs text-muted-foreground">v{mod.version}</span>{/if}
           {#if mod.commit}<span class="font-mono text-xs text-muted-foreground">{mod.commit.slice(0, 12)}</span>{/if}
@@ -82,29 +81,29 @@
             <input type="hidden" name="id" value={mod.id} />
             <input type="hidden" name="commit" value={mod.pendingDeploy.commit} />
             <span class="text-foreground/70"
-              >Waiting for an admin to deploy {mod.pendingDeploy.commit.slice(0, 12)}.</span
+              >{m.settings_company_modules_waiting_deploy({ commit: mod.pendingDeploy.commit.slice(0, 12) })}</span
             >
-            <Button type="submit" size="sm" data-testid="company-module-deploy">Deploy</Button>
+            <Button type="submit" size="sm" data-testid="company-module-deploy">{m.settings_company_modules_deploy()}</Button>
           </form>
         {/if}
         <div class="mt-3 flex gap-2">
           {#if confirmingRemove === mod.id}
             <form method="post" action="?/remove" use:enhance class="flex items-center gap-2 text-xs">
               <input type="hidden" name="id" value={mod.id} />
-              <span>Remove {mod.name} from this server? Its code and its data are kept.</span>
-              <Button type="submit" size="sm" variant="destructive" data-testid="company-module-remove-confirm">Remove</Button>
-              <Button type="button" size="sm" variant="ghost" onclick={() => (confirmingRemove = null)}>Cancel</Button>
+              <span>{m.settings_company_modules_remove_confirm({ name: mod.name })}</span>
+              <Button type="submit" size="sm" variant="destructive" data-testid="company-module-remove-confirm">{m.settings_company_modules_remove()}</Button>
+              <Button type="button" size="sm" variant="ghost" onclick={() => (confirmingRemove = null)}>{m.settings_modules_cancel()}</Button>
             </form>
           {:else}
             <Button type="button" size="sm" variant="ghost" onclick={() => (confirmingRemove = mod.id)} data-testid="company-module-remove"
-              >Remove…</Button
+              >{m.settings_company_modules_remove_ellipsis()}</Button
             >
           {/if}
         </div>
         {#if result && 'error' in result && result.error}
-          <ErrorNotice class="mt-3 text-xs" error={result.error} agent={'agent' in result ? result.agent : null} attempted={`Changing the module ${mod.id}`} />
+          <ErrorNotice class="mt-3 text-xs" error={result.error} agent={'agent' in result ? result.agent : null} attempted={m.settings_company_modules_change_attempted({ id: mod.id })} />
         {:else if result && 'ok' in result && result.ok}
-          <p class="mt-3 text-xs text-foreground/60" role="status">Done.</p>
+          <p class="mt-3 text-xs text-foreground/60" role="status">{m.settings_company_modules_done()}</p>
         {/if}
       </li>
     {/each}

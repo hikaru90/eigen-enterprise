@@ -19,10 +19,10 @@ describe('buildShellNav', () => {
       ]),
       owner,
     )
-    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'website', 'company', 'settings'])
+    expect(nav.items.map((i) => i.id)).toEqual(['website', 'company', 'settings'])
   })
 
-  it('keeps the one fixed order: Messages, AI Co-workers, Calls, Calendar, Website, Email, Projects, Drive, Settings — no Brand (wish 95027aca)', () => {
+  it('keeps the one fixed order: Messages, Calls, Calendar, Website, Email, Projects, Drive, Settings — no Brand (wish 95027aca)', () => {
     const nav = buildShellNav(
       [
         manifest('drive', 'Drive'),
@@ -48,7 +48,6 @@ describe('buildShellNav', () => {
     )
     expect(nav.items.map((i) => [i.name, i.href, i.active])).toEqual([
       ['Messages', '/messages', true],
-      ['AI Co-workers', '/coworkers', true],
       ['Calls', '/calls', true],
       ['Calendar', '/m/calendar', true],
       ['Website', '/m/website', true],
@@ -72,13 +71,14 @@ describe('buildShellNav', () => {
         ]),
         owner,
       )
-      expect(nav.items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'company', 'settings'])
+      expect(nav.items.map((i) => i.id)).toEqual(['messages', 'company', 'settings'])
     }
   })
 
-  it('always carries AI Co-workers and Settings, even with no modules', () => {
+  it('always carries Company and Settings, even with no modules; AI Co-workers is inside Company (d432ec2c)', () => {
     const nav = buildShellNav([], new Map(), member)
-    expect(nav.items.map((i) => i.href)).toEqual(['/coworkers', '/settings/org', '/settings'])
+    expect(nav.items.map((i) => i.href)).toEqual(['/settings/org', '/settings'])
+    expect(nav.items.map((i) => i.id)).not.toContain('coworkers')
   })
 
   it('never lists a page the person cannot open: no Website for a member, modules it does not know stay', () => {
@@ -88,8 +88,8 @@ describe('buildShellNav', () => {
       ['website', true],
       ['recap', true],
     ])
-    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'recap', 'company', 'settings'])
-    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'coworkers', 'website', 'recap', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'recap', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'website', 'recap', 'company', 'settings'])
   })
 
   it('lists GitHub repos and Contacts inside Drive and Email, not as entries of their own (owner, 2026-11-13)', () => {
@@ -103,7 +103,7 @@ describe('buildShellNav', () => {
       ]),
       owner,
     )
-    expect(nav.items.map((i) => i.id)).toEqual(['coworkers', 'email', 'drive', 'company', 'settings'])
+    expect(nav.items.map((i) => i.id)).toEqual(['email', 'drive', 'company', 'settings'])
     expect(nav.items.find((i) => i.id === 'drive')?.match).toEqual(['/drive/github', '/m/repos'])
     expect(nav.items.find((i) => i.id === 'email')?.match).toEqual(['/m/email/people', '/m/contacts'])
     for (const [path, id] of [
@@ -116,14 +116,17 @@ describe('buildShellNav', () => {
     }
   })
 
-  it('highlights Company on its sections (Contribute 0e10c045), AI Co-workers on /coworkers', () => {
+  it('highlights Company on its sections (Contribute 0e10c045), AI Co-workers and Brand included (d432ec2c, 8a2ddc1d)', () => {
     const nav = buildShellNav([], new Map(), owner)
-    expect(nav.items.find((i) => i.id === 'coworkers')?.match).toBeUndefined()
+    expect(nav.items.find((i) => i.id === 'coworkers')).toBeUndefined()
     const company = nav.items.find((i) => i.id === 'company')
     expect(company?.href).toBe('/settings/company')
-    expect(company?.match).toEqual(['/settings/members', '/settings/org'])
+    expect(company?.match).toEqual(['/settings/members', '/settings/org', '/coworkers', '/brand'])
     for (const [path, id] of [
-      ['/coworkers', 'coworkers'],
+      ['/coworkers', 'company'],
+      ['/coworkers/x', 'company'],
+      ['/brand', 'company'],
+      ['/brand/social', 'company'],
       ['/settings/company', 'company'],
       ['/settings/members', 'company'],
       ['/settings/org', 'company'],
@@ -150,11 +153,12 @@ describe('buildShellNav', () => {
     ])
   })
 
-  it('has no Brand entry: Brand is reached from Settings, which is current on its pages (wish 95027aca)', () => {
+  it('has no Brand entry: Brand is under Company, which is current on its pages (wish 95027aca, 8a2ddc1d)', () => {
     const nav = buildShellNav([manifest('brand', 'Brand')], new Map([['brand', true]]), owner)
     expect(nav.items.map((i) => i.id)).not.toContain('brand')
-    expect(currentNavId(nav.items, '/brand')).toBe('settings')
-    expect(currentNavId(nav.items, '/brand/material')).toBe('settings')
+    expect(currentNavId(nav.items, '/brand')).toBe('company')
+    expect(currentNavId(nav.items, '/brand/material')).toBe('company')
+    expect(nav.items.find((i) => i.id === 'settings')?.match).toBeUndefined()
   })
 
   it('makes Messages current on the questions page: questions left Projects (wish b3333130)', () => {
@@ -189,7 +193,7 @@ describe('currentNavId', () => {
     ['/', null],
     ['/overview', null],
     ['/m/website/settings', 'website'],
-    ['/brand/editor/x', 'settings'],
+    ['/brand/editor/x', 'company'],
     ['/assistant', null],
     ['/assistant/12', null],
     ['/agent/runs/12', null],

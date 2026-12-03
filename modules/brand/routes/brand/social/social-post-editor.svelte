@@ -7,12 +7,12 @@
   import { Label } from '$lib/components/ui/label'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     NETWORK_CAPTION_LIMITS,
     SOCIAL_FORMATS,
     SOCIAL_NETWORK_LABELS,
     SOCIAL_NETWORKS,
-    SOCIAL_STATUS_LABELS,
     SOCIAL_STATUSES,
     socialFormat,
     type SocialCaptions,
@@ -91,7 +91,11 @@
   let graphicRoot = $state<HTMLElement | null>(null)
 
   const isGraphic = $derived(post.source === 'graphic')
-  const isVideo = $derived(post.media.some((m) => m.mime.startsWith('video/')))
+  const isVideo = $derived(post.media.some((f) => f.mime.startsWith('video/')))
+
+  /** A status's name in the current locale (SOCIAL_STATUS_LABELS stays the tools' English). */
+  const statusLabel = (s: SocialPostStatus): string =>
+    s === 'draft' ? m.brand_social_status_draft() : s === 'ready' ? m.brand_social_status_ready() : m.brand_social_status_posted()
 
   function toggleNetwork(n: SocialNetwork) {
     networks = networks.includes(n)
@@ -159,7 +163,7 @@
   async function downloadGraphic() {
     error = null
     try {
-      if (!graphicRoot) throw new Error('The graphic is not on the page.')
+      if (!graphicRoot) throw new Error(m.brand_social_graphic_not_on_page())
       const f = socialFormat(format)
       saveBlob(
         await renderGraphicPng(graphicRoot, f),
@@ -181,7 +185,7 @@
   }
 </script>
 
-<section class="flex flex-col gap-6" data-testid="social-editor" aria-label="Post {post.title}">
+<section class="flex flex-col gap-6" data-testid="social-editor" aria-label={m.brand_social_post_label({ title: post.title })}>
   <div class="flex flex-col gap-3">
     {#if isGraphic}
       {#if style}
@@ -202,16 +206,16 @@
           />
         </div>
         <Button variant="outline" size="sm" class="w-fit" onclick={downloadGraphic}>
-          Download PNG · {socialFormat(format).width} × {socialFormat(format).height}
+          {m.brand_social_download_png({ width: socialFormat(format).width, height: socialFormat(format).height })}
         </Button>
       {:else}
         <p
           class="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground"
         >
-          This graphic is drawn from your active style. <a
+          {m.brand_social_graphic_needs_style_before()} <a
             class="underline"
-            href={resolve('/brand')}>Choose a style</a
-          > to see it.
+            href={resolve('/brand')}>{m.brand_social_choose_style()}</a
+          > {m.brand_social_to_see_it()}
         </p>
       {/if}
     {:else if isVideo}
@@ -232,20 +236,20 @@
         variant="outline"
         size="sm"
         href={mediaUrl(post.media[0].id, true)}
-        download={post.media[0].name}>Download {post.media[0].name}</Button
+        download={post.media[0].name}>{m.brand_social_download_file({ name: post.media[0].name })}</Button
       >
     {/if}
   </div>
 
   <div class="flex flex-col gap-1.5">
-    <Label for="social-title">Title</Label>
+    <Label for="social-title">{m.brand_social_title()}</Label>
     <Input id="social-title" bind:value={title} oninput={() => (saved = false)} />
   </div>
 
   {#if isGraphic}
     <fieldset class="flex flex-col gap-3">
-      <legend class="mb-2 text-sm font-medium">Graphic</legend>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Format">
+      <legend class="mb-2 text-sm font-medium">{m.brand_social_graphic()}</legend>
+      <div class="flex flex-wrap gap-2" role="group" aria-label={m.brand_social_format()}>
         {#each SOCIAL_FORMATS as f (f.id)}
           <Button
             size="sm"
@@ -258,11 +262,11 @@
         {/each}
       </div>
       <div class="flex flex-col gap-1.5">
-        <Label for="social-headline">Headline</Label>
+        <Label for="social-headline">{m.brand_material_headline()}</Label>
         <Input id="social-headline" bind:value={graphic.headline} oninput={() => (saved = false)} />
       </div>
       <div class="flex flex-col gap-1.5">
-        <Label for="social-body">Text</Label>
+        <Label for="social-body">{m.brand_material_text()}</Label>
         <Textarea
           id="social-body"
           rows={2}
@@ -271,22 +275,22 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <Label for="social-cta">Button</Label>
+        <Label for="social-cta">{m.brand_material_button()}</Label>
         <Input id="social-cta" bind:value={graphic.cta} oninput={() => (saved = false)} />
       </div>
       <div
         class="inline-flex w-fit rounded-md border border-border p-0.5"
         role="group"
-        aria-label="Graphic theme"
+        aria-label={m.brand_social_graphic_theme()}
       >
-        {#each ['light', 'dark'] as const as m (m)}
+        {#each ['light', 'dark'] as const as md (md)}
           <Button
             size="sm"
-            variant={graphic.mode === m ? 'default' : 'ghost'}
-            aria-pressed={graphic.mode === m}
-            onclick={() => ((graphic.mode = m), (saved = false))}
+            variant={graphic.mode === md ? 'default' : 'ghost'}
+            aria-pressed={graphic.mode === md}
+            onclick={() => ((graphic.mode = md), (saved = false))}
           >
-            {m === 'light' ? 'Light' : 'Dark'}
+            {md === 'light' ? m.brand_material_light() : m.brand_material_dark()}
           </Button>
         {/each}
       </div>
@@ -294,7 +298,7 @@
   {/if}
 
   <div class="flex flex-col gap-2">
-    <span class="text-sm font-medium" id="social-networks-label">Networks</span>
+    <span class="text-sm font-medium" id="social-networks-label">{m.brand_social_networks()}</span>
     <div class="flex flex-wrap gap-2" role="group" aria-labelledby="social-networks-label">
       {#each SOCIAL_NETWORKS as n (n)}
         <Button
@@ -311,7 +315,7 @@
 
   <div class="flex flex-wrap items-end gap-4">
     <div class="flex flex-col gap-2">
-      <span class="text-sm font-medium" id="social-status-label">Status</span>
+      <span class="text-sm font-medium" id="social-status-label">{m.brand_social_status()}</span>
       <div
         class="inline-flex w-fit rounded-md border border-border p-0.5"
         role="group"
@@ -324,13 +328,13 @@
             aria-pressed={status === s}
             onclick={() => ((status = s), (saved = false))}
           >
-            {SOCIAL_STATUS_LABELS[s]}
+            {statusLabel(s)}
           </Button>
         {/each}
       </div>
     </div>
     <div class="flex flex-col gap-1.5">
-      <Label for="social-planned">Planned for</Label>
+      <Label for="social-planned">{m.brand_social_planned_for()}</Label>
       <Input
         id="social-planned"
         type="date"
@@ -342,9 +346,9 @@
   </div>
 
   <div class="flex flex-col gap-4">
-    <h3 class="text-sm font-medium">Captions</h3>
+    <h3 class="text-sm font-medium">{m.brand_social_captions()}</h3>
     {#if networks.length === 0}
-      <p class="text-sm text-muted-foreground">Pick a network to write its caption.</p>
+      <p class="text-sm text-muted-foreground">{m.brand_social_pick_network()}</p>
     {/if}
     {#each networks as n (n)}
       <div class="flex flex-col gap-1.5">
@@ -355,7 +359,7 @@
               >{(captions[n] ?? '').length} / {NETWORK_CAPTION_LIMITS[n]}</span
             >
             <Button size="sm" variant="ghost" onclick={() => copy(n)} disabled={!captions[n]}>
-              {copied === n ? 'Copied' : 'Copy'}
+              {copied === n ? m.brand_social_copied() : m.brand_social_copy()}
             </Button>
           </span>
         </div>
@@ -373,19 +377,19 @@
       <div class="flex flex-col gap-3 rounded-lg border border-border p-4">
         <div class="flex flex-col gap-1.5">
           <Label for="social-brief"
-            >What should the captions say? <span class="font-normal text-muted-foreground"
-              >(optional)</span
+            >{m.brand_social_brief_label()} <span class="font-normal text-muted-foreground"
+              >{m.brand_social_optional()}</span
             ></Label
           >
           <Input
             id="social-brief"
             bind:value={brief}
-            placeholder="e.g. mention the launch on Friday"
+            placeholder={m.brand_social_brief_placeholder()}
           />
         </div>
         {#if activeLocales.length > 1}
           <div class="flex flex-col gap-1.5">
-            <Label for="social-locale">Language</Label>
+            <Label for="social-locale">{m.brand_social_language()}</Label>
             <select
               id="social-locale"
               class="h-9 w-fit rounded-md border border-border bg-background px-2 text-sm"
@@ -396,7 +400,7 @@
           </div>
         {/if}
         <Button variant="outline" size="sm" class="w-fit" onclick={suggest} disabled={suggesting}>
-          {suggesting ? 'Suggesting…' : 'Suggest captions'}
+          {suggesting ? m.brand_social_suggesting() : m.brand_social_suggest_captions()}
         </Button>
         {#if suggestError}
           <ErrorNotice
@@ -408,7 +412,7 @@
         {#if suggestions}
           {#if !suggestions.voice}
             <p class="text-xs text-muted-foreground">
-              No brand voice is active yet, so these follow the post only.
+              {m.brand_social_no_voice()}
             </p>
           {/if}
           <div class="flex flex-col gap-4" data-testid="caption-suggestions">
@@ -424,7 +428,7 @@
                       <Button
                         size="sm"
                         variant="ghost"
-                        onclick={() => setCaption(network as SocialNetwork, text)}>Use</Button
+                        onclick={() => setCaption(network as SocialNetwork, text)}>{m.brand_social_use()}</Button
                       >
                     </li>
                   {/each}
@@ -436,7 +440,7 @@
       </div>
     {:else if networks.length > 0}
       <p class="text-xs text-muted-foreground">
-        Save the post to get caption suggestions for the networks you added.
+        {m.brand_social_save_first()}
       </p>
     {/if}
   </div>
@@ -451,18 +455,18 @@
 
   <div class="flex flex-wrap items-center gap-3 border-t border-border pt-4">
     <Button onclick={save} disabled={saving || networks.length === 0 || !title.trim()}
-      >{saving ? 'Saving…' : 'Save'}</Button
+      >{saving ? m.brand_social_saving() : m.brand_social_save()}</Button
     >
-    {#if saved}<span class="text-sm text-muted-foreground" role="status">Saved</span>{/if}
+    {#if saved}<span class="text-sm text-muted-foreground" role="status">{m.brand_social_saved()}</span>{/if}
     <span class="flex-1"></span>
     {#if confirmDelete}
       <span class="text-sm text-muted-foreground"
-        >Delete this post{post.media.length ? ' and its files' : ''}?</span
+        >{post.media.length ? m.brand_social_delete_confirm_files() : m.brand_social_delete_confirm()}</span
       >
-      <Button variant="destructive" size="sm" onclick={remove}>Delete</Button>
-      <Button variant="ghost" size="sm" onclick={() => (confirmDelete = false)}>Keep</Button>
+      <Button variant="destructive" size="sm" onclick={remove}>{m.brand_social_delete()}</Button>
+      <Button variant="ghost" size="sm" onclick={() => (confirmDelete = false)}>{m.brand_social_keep()}</Button>
     {:else}
-      <Button variant="ghost" size="sm" onclick={() => (confirmDelete = true)}>Delete…</Button>
+      <Button variant="ghost" size="sm" onclick={() => (confirmDelete = true)}>{m.brand_social_delete_ellipsis()}</Button>
     {/if}
   </div>
 </section>
