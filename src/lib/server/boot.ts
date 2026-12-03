@@ -63,6 +63,27 @@ export type AppBootOptions = {
   companyModules?: { start?: boolean }
   /** Our official modules from their bundles (plan/phase-module-releases.md §9): default loaded (not while building); specs opt out. */
   officialModules?: { start?: boolean }
+  /**
+   * What the brain's turns carry about the company (plan/phase-brain-wiki.md W4): 'wiki' prepends the
+   * company wiki's overview + index (budgeted) to every orchestrator turn; 'none' carries nothing.
+   * The eval's wiki and hybrid arms set 'wiki'. Unset = PRODUCTION_BRAIN_TURN_CONTEXT.
+   */
+  brainTurnContext?: BrainTurnContext
+}
+
+export type BrainTurnContext = 'none' | 'wiki'
+
+/**
+ * Production turns' context, until the owner picks the default arm at W6 (plan/phase-brain-wiki.md §5).
+ * Switching production to the wiki is this one line: 'none' → 'wiki'.
+ */
+export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'none'
+
+/** The wiki's turn block, read as the turn's person (their RLS session). */
+async function wikiTurnBlock(personId: string): Promise<string | null> {
+  const [{ wikiTurnContext }, { withDbUser }] = await Promise.all([import('$lib/server/brain/wiki/turn-context'), import('$lib/server/db')])
+  const ctx = await withDbUser(personId, (db) => wikiTurnContext(db))
+  return ctx.mode === 'empty' ? null : ctx.markdown
 }
 
 export type AppBootStatus = {
@@ -203,6 +224,7 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
       (await import('$lib/server/onboarding/assisted')).onboardingFactsFor(personId),
     // AI co-workers act as themselves: their daily cap is read from the real cost ledger.
     spentUsdToday: ledgerSpentUsdToday,
+    ...((options.brainTurnContext ?? PRODUCTION_BRAIN_TURN_CONTEXT) === 'wiki' ? { wikiTurnContext: wikiTurnBlock } : {}),
   })
   // The agent runtime stays core; the AI co-workers (an official module, plan/phase-module-releases.md §10)
   // load themselves into it from their start(), which waits for it ($lib/server/agent/runtime-host).

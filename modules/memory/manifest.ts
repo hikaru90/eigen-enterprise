@@ -112,6 +112,8 @@ export const BRAIN_WIKI_TOOL_NAMES = [
   'brain.wiki_read',
   'brain.wiki_log',
   'brain.wiki_history',
+  'brain.wiki_search',
+  'brain.wiki_file_answer',
   'brain.wiki_rebuild',
   'brain.wiki_schema_get',
   'brain.wiki_schema_set',

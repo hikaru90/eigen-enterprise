@@ -10,7 +10,7 @@ import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/modul
 import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
 import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../../../modules/orchestrator/brain'
-import { bootApp } from './boot'
+import { bootApp, PRODUCTION_BRAIN_TURN_CONTEXT } from './boot'
 
 /**
  * The official modules (Contacts, plan/phase-module-releases.md step 3), registered from source as
@@ -30,6 +30,12 @@ async function loadOfficialModules(
  * production incident "unknown tool: kernel.module_activate": the web
  * server's kernel never registered the admin tools (only the CLI did).
  */
+describe('bootApp — the brain turn context (plan/phase-brain-wiki.md W4)', () => {
+  it('production turns carry no wiki block until the owner picks the default arm at W6', () => {
+    expect(PRODUCTION_BRAIN_TURN_CONTEXT).toBe('none')
+  })
+})
+
 describe('bootApp — production wiring', () => {
   it('the web kernel carries the admin tools and offers them to the orchestrator', async () => {
     const activations = new InMemoryActivationStore()
@@ -331,11 +337,14 @@ const NO_BRAIN_REACH = [
 
 /** What a member (no admin role) reaches through the brain — as themselves, under their own access checks. */
 const MEMBER_KEEPS_VIA_BRAIN = [
-  // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki.
+  // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki;
+  // W4: searches it and files durable answers back (company-shared citations only).
+  'brain.wiki_file_answer',
   'brain.wiki_history',
   'brain.wiki_index',
   'brain.wiki_log',
   'brain.wiki_read',
+  'brain.wiki_search',
   // C7: which events a co-worker notices, and what became of them (counts only).
   'coworkers.event_subscriptions_get',
   'coworkers.get',

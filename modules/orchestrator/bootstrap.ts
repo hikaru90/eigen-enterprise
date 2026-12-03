@@ -1,4 +1,5 @@
 import type { OnboardingFactsResolver } from './onboarding-context'
+import type { WikiTurnContextPort } from './wiki-context'
 import {
   agentAdminManifest,
   AGENT_ADMIN_MODULE_ID,
@@ -96,6 +97,8 @@ export type OrchestratorBootOptions = {
    * registered while building the kernel (provideConnectedReposPort).
    */
   connectedRepos?: ConnectedReposPort
+  /** The company wiki's turn block (W4). Absent = turns carry none (boot.ts decides). */
+  wikiTurnContext?: WikiTurnContextPort
   /**
    * The cost ledger for agents that act as themselves (AI co-workers, plan/phase-ai-coworkers.md
    * §3): the composition root injects src/lib/server/agent/ledger-spend.ts. Without it the
@@ -157,6 +160,7 @@ export async function bootstrapOrchestrator(
       spec: WEBSITE_FOUNDING_JOURNEY,
       ...(options.onboardingFacts ? { onboardingFacts: options.onboardingFacts } : {}),
       ...connectedReposOption(options.connectedRepos ?? connectedReposPort()),
+      ...(options.wikiTurnContext ? { wikiTurnContext: options.wikiTurnContext } : {}),
     })
   for (const [id, engine] of options.engines ?? []) {
     runtime.registerEngine(id, engine)
