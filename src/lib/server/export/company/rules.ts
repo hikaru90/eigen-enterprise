@@ -449,6 +449,15 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The brain's company digest every member reads (observations, counts per person × module).
   pattern_digest: full,
   calendar_reminders_sent: full,
+  // The daily recap (0234): the switch and the company time zone are settings; a member's recap is
+  // their own space (written from what they may see), so its text and error are content.
+  recap_member_settings: full,
+  recap_company_settings: full,
+  recap_deliveries: meta(
+    always,
+    ['id', 'member_id', 'local_day', 'time_zone', 'window_start', 'window_end', 'status', 'attempts', 'created_at', 'updated_at'],
+    ['body', 'error'],
+  ),
 
   // --- Mail reputation (0189): sending health the owner reads in the app -----
   mail_reputation_checks: full,

@@ -10,6 +10,7 @@
   import BackupEmailSettings from '$lib/components/backup-email-settings.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import ProfileEditor from '$lib/components/profile-editor.svelte'
+  import RecapSettings from '$lib/components/recap/recap-settings.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { UI_LOCALE_OPTIONS } from '$lib/i18n/ui-locale'
@@ -148,6 +149,8 @@
   />
 
   <PushDevices devices={data.pushDevices} onchanged={() => invalidateAll()} />
+
+  <RecapSettings />
 
   <form
     method="post"

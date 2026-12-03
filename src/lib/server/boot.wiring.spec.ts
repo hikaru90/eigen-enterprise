@@ -685,6 +685,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'questions.get',
   'questions.list',
   'questions.tags',
+  'recap.run_now',
+  'recap.settings_get',
+  'recap.settings_set',
   'reminders.complete',
   'reminders.create',
   'reminders.delete',
@@ -708,7 +711,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
  * CB3 announced change: the tools a non-admin member reached through the brain
  * (the old admin agent identity) and no longer does — the admins' tools. Not
  * in this composition, lost the same way: chat-gateway.status (owner/admin, when
- * that module is on). recap.run_now (an official module, always registered now) is listed.
+ * that module is on). The recap's tools are a member's own since wish b91e73fa (their own daily recap).
  */
 const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.avatar_upload',
@@ -890,7 +893,6 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'modules.test',
   'modules.write_file',
   'owlery.status',
-  'recap.run_now',
   'repo.merge',
   'repo.read_file',
   'repo.run',

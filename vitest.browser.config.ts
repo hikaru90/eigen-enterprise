@@ -83,6 +83,7 @@ export default defineConfig({
       'src/lib/office/pdf/pdf-viewer.svelte.spec.ts',
       'src/lib/office/pptx/pptx-comments.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
+      'src/lib/components/recap/recap-settings.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
       'src/lib/components/memory/brain-patterns.svelte.spec.ts',
       'src/lib/components/backup-email-settings.svelte.spec.ts',

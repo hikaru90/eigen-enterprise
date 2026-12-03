@@ -151,23 +151,23 @@ import * as s146 from '$lib/server/csrf'
 import * as s147 from '$lib/server/db'
 import * as s148 from '$lib/server/db/auth-db'
 import * as s149 from '$lib/server/db/auth.schema'
-import * as s150 from '$lib/server/db/brand.schema'
-import * as s151 from '$lib/server/db/calendar.schema'
-import * as s152 from '$lib/server/db/calls.schema'
-import * as s153 from '$lib/server/db/contacts.schema'
-import * as s154 from '$lib/server/db/context'
-import * as s155 from '$lib/server/db/contribute.schema'
-import * as s156 from '$lib/server/db/coworker-events.schema'
-import * as s157 from '$lib/server/db/coworkers.schema'
-import * as s158 from '$lib/server/db/drive.schema'
-import * as s159 from '$lib/server/db/email.schema'
-import * as s160 from '$lib/server/db/execute-rows'
-import * as s161 from '$lib/server/db/gateway.schema'
+import * as s150 from '$lib/server/db/brain.schema'
+import * as s151 from '$lib/server/db/brand.schema'
+import * as s152 from '$lib/server/db/calendar.schema'
+import * as s153 from '$lib/server/db/calls.schema'
+import * as s154 from '$lib/server/db/contacts.schema'
+import * as s155 from '$lib/server/db/context'
+import * as s156 from '$lib/server/db/contribute.schema'
+import * as s157 from '$lib/server/db/coworker-events.schema'
+import * as s158 from '$lib/server/db/coworkers.schema'
+import * as s159 from '$lib/server/db/drive.schema'
+import * as s160 from '$lib/server/db/email.schema'
+import * as s161 from '$lib/server/db/execute-rows'
 import * as s162 from '$lib/server/db/github.schema'
 import * as s163 from '$lib/server/db/inbox.schema'
-import * as s164 from '$lib/server/db/kernel.schema'
-import * as s165 from '$lib/server/db/messages.schema'
-import * as s166 from '$lib/server/db/module-hub.schema'
+import * as s164 from '$lib/server/db/messages.schema'
+import * as s165 from '$lib/server/db/module-hub.schema'
+import * as s166 from '$lib/server/db/recap.schema'
 import * as s167 from '$lib/server/db/repos.schema'
 import * as s168 from '$lib/server/db/schema'
 import * as s169 from '$lib/server/db/sheet-live.schema'
@@ -428,23 +428,23 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db': s147,
   '$lib/server/db/auth-db': s148,
   '$lib/server/db/auth.schema': s149,
-  '$lib/server/db/brand.schema': s150,
-  '$lib/server/db/calendar.schema': s151,
-  '$lib/server/db/calls.schema': s152,
-  '$lib/server/db/contacts.schema': s153,
-  '$lib/server/db/context': s154,
-  '$lib/server/db/contribute.schema': s155,
-  '$lib/server/db/coworker-events.schema': s156,
-  '$lib/server/db/coworkers.schema': s157,
-  '$lib/server/db/drive.schema': s158,
-  '$lib/server/db/email.schema': s159,
-  '$lib/server/db/execute-rows': s160,
-  '$lib/server/db/gateway.schema': s161,
+  '$lib/server/db/brain.schema': s150,
+  '$lib/server/db/brand.schema': s151,
+  '$lib/server/db/calendar.schema': s152,
+  '$lib/server/db/calls.schema': s153,
+  '$lib/server/db/contacts.schema': s154,
+  '$lib/server/db/context': s155,
+  '$lib/server/db/contribute.schema': s156,
+  '$lib/server/db/coworker-events.schema': s157,
+  '$lib/server/db/coworkers.schema': s158,
+  '$lib/server/db/drive.schema': s159,
+  '$lib/server/db/email.schema': s160,
+  '$lib/server/db/execute-rows': s161,
   '$lib/server/db/github.schema': s162,
   '$lib/server/db/inbox.schema': s163,
-  '$lib/server/db/kernel.schema': s164,
-  '$lib/server/db/messages.schema': s165,
-  '$lib/server/db/module-hub.schema': s166,
+  '$lib/server/db/messages.schema': s164,
+  '$lib/server/db/module-hub.schema': s165,
+  '$lib/server/db/recap.schema': s166,
   '$lib/server/db/repos.schema': s167,
   '$lib/server/db/schema': s168,
   '$lib/server/db/sheet-live.schema': s169,
@@ -556,4 +556,4 @@ export const HOST_SURFACE: HostSurface = {
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'ad3e19381011f93b577fb41d5afd91b35108e0e275e3b07665de7ee7f8e640ce'
+  '0a503ebaac8e028fab6760e50fa6733ac3dca566b15a1b9859d56f74aafa6ec1'
