@@ -23,10 +23,10 @@ export const brainEntitySame = defineDecisionKind<EntitySameInput, 'same' | 'dif
   module: 'brain',
   title: 'Is this name the same thing as a known company entity?',
   instructions:
-    'A company document names something. The company graph already knows an entity of the same kind with a similar name. Do the name in the document and the known entity refer to the same real-world person, project, organisation, deal, artifact, decision, commitment, product or role?',
+    'A company document names something. The company graph already knows an entity with a similar name — of the same kind, of a related kind (a company and its product or project can be read as either), or a company member when the name is a person. Do the name in the document and the known entity refer to the same real-world person, project, organisation, deal, artifact, decision, commitment, product or role?',
   choices: ['same', 'different'],
   criteria: {
-    same: 'The same real-world thing: a different spelling, a short form, an abbreviation, a nickname or a translation of the known entity’s name, and nothing in the context contradicts it.',
+    same: 'The same real-world thing: a different spelling, a short form, an abbreviation, a nickname, a first name or a translation of the known entity’s name, or the same thing read as a related kind, and nothing in the context contradicts it.',
     different: 'A different thing that only has a similar name, or the context shows it is something else.',
   },
   status: 'shadow',

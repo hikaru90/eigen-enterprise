@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Company graph resolution fixes from the 12-03 live findings (branch t3/brain-graph-resolution-fixes)
+
+- **One thing, two kinds** ("eigenEnterprise" as `product` and `organisation`): `compatibleKinds` (kinds.ts, a closed table: product ↔ organisation ↔ project) widens the embedding candidates; `brain.entity_same` (Jev, still `shadow`, same two choices) decides; a `same` files the name as an alias under the mention's kind. Person/role never mix. Decision kind instructions updated to say the candidate may be of a related kind or a member.
+- **Persons not linked to members** ("Alex"/"Ony" with `memberUserId` null): members only matched by user id / email, and a member's entity existed only once a module hinted them, so a bare first name never met the member. Now every member gets a person entity on the first person mention (`membersWithoutEntity`) and member entities are candidates for every person mention (`nearestMemberEntities`, nearest first, `CANDIDATE_LIMIT`), Jev deciding same. A member with no name yet is labelled by email. Existing duplicates on production (Alex, Ony, eigenEnterprise org) are not rewritten: merge them with `brain.entity_merge`.
+- **File names as artifacts**: the extraction prompt says the item itself is the source (never its own title/file name) and that file names, attachment labels and placeholders are not artifacts; `parseGraphExtraction(…, { title })` drops an entity whose key equals the item's own title (and relations naming it) — structural equality with the source, not a name filter.
+- **"the model returned no content" on a ~4000-char Drive file**: the call sent no `maxTokens` (gateway default 8192), and a reasoning model can spend that before writing JSON; one call also took up to 6000 chars. Now the text is read in parts of ≤3000 chars (max 4, the rest marked truncated), each with `maxTokens: 16384`, extractions merged (relations re-spelled to the merged names); an empty reply's error names finish_reason and token counts.
+- Tests: resolve.spec / extract.spec; graph.pg.spec scopes member candidates to its own users (the shared test DB has ~3.7k users).
+
 ## 2026-12-03 (late night) — Brain wiki + graph tested live on v0.5.59 (one.eigenenterprise.app, os.cerberusblue.com); three bugs fixed
 
 **Live test.** Both instances backfilled and compile. ee-one: 576 intake items (69 Drive files, 11 projects, 496 messages); the wiki has 15 pages (company overview, GTM outcome, the Innofounder pitch-deck project, roles, people, sources) with per-section citations; `brain.search` and `brain.wiki_search` put the right sources first for "Pilot price and target group" and "Innofounder status". Person pages hold profile facts only, as decided.

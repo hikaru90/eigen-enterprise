@@ -1,11 +1,11 @@
 import type { BrainEntityKind, BrainResolutionMethod } from './kinds'
-import { normalizeEntityKey } from './kinds'
+import { compatibleKinds, normalizeEntityKey } from './kinds'
 
 /**
  * Entity resolution at company scope (plan/phase-brain-wiki.md W2 step 3, Appendix A):
  *
  *   member (user id / email: structure, no model) → normalised key → alias → embedding candidates
- *   → Jev `brain.entity_same` per near candidate → alias + log; all `different` → a new entity.
+ *   (same and compatible kinds, kinds.ts; members for a person) → Jev `brain.entity_same` per candidate → alias + log; all `different` → a new entity.
  *
  * Ported from EigenMesh's entity-resolution (key → alias → ANN → judge), with the judge a declared
  * Jev kind instead of a chat verdict. Every resolution is one brain_resolution_log row.
@@ -21,8 +21,12 @@ export type ResolverStore = {
   entityOfMember(userId: string): Promise<GraphEntity | null>
   entityByKey(kind: BrainEntityKind, key: string): Promise<GraphEntity | null>
   entityByAlias(kind: BrainEntityKind, key: string): Promise<GraphEntity | null>
-  /** Live entities of the kind nearest to the vector, within `maxDistance` (cosine), nearest first. */
-  nearestEntities(kind: BrainEntityKind, embedding: number[], limit: number, maxDistance: number): Promise<GraphEntity[]>
+  /** Members (human users) with no person entity yet. */
+  membersWithoutEntity(): Promise<Member[]>
+  /** Live member person entities nearest to the vector (no distance cap: the member list is small), nearest first. */
+  nearestMemberEntities(embedding: number[], limit: number): Promise<GraphEntity[]>
+  /** Live entities of these kinds nearest to the vector, within `maxDistance` (cosine), nearest first. */
+  nearestEntities(kinds: BrainEntityKind[], embedding: number[], limit: number, maxDistance: number): Promise<GraphEntity[]>
   aliasesOf(entityId: string): Promise<string[]>
   createEntity(e: { kind: BrainEntityKind; canonicalKey: string; label: string; embedding: number[] | null; memberUserId: string | null }): Promise<GraphEntity>
   /** Adds the alias unless the key is taken (idempotent). */
@@ -47,15 +51,21 @@ export const CANDIDATE_MAX_DISTANCE = 0.35
 export type Mention = { name: string; kind: BrainEntityKind; email?: string; userId?: string }
 export type Resolution = { entity: GraphEntity; method: BrainResolutionMethod }
 
-/** The member's person entity, created on first sight (key `member:<id>`, alias = their name). */
+/** Creates the member's person entity (key `member:<id>`, aliases = name and email). */
+async function createMemberEntity(deps: ResolverDeps, member: Member): Promise<GraphEntity> {
+  // A member who has not set a name yet is known by their email until they do.
+  const named = /[\p{L}\p{N}]/u.test(member.name)
+  const label = named ? member.name : member.email
+  const entity = await deps.store.createEntity({ kind: 'person', canonicalKey: `member:${member.userId}`, label, embedding: await deps.embed(label), memberUserId: member.userId })
+  if (named) await deps.store.addAlias(entity.id, 'person', normalizeEntityKey(member.name), member.name)
+  await deps.store.addAlias(entity.id, 'person', normalizeEntityKey(member.email), member.email)
+  return entity
+}
+
+/** The member's person entity, created on first sight. */
 export async function resolveMember(deps: ResolverDeps, member: Member, itemId: string | null): Promise<Resolution> {
   const { store } = deps
-  let entity = await store.entityOfMember(member.userId)
-  if (!entity) {
-    entity = await store.createEntity({ kind: 'person', canonicalKey: `member:${member.userId}`, label: member.name, embedding: await deps.embed(member.name), memberUserId: member.userId })
-  }
-  await store.addAlias(entity.id, 'person', normalizeEntityKey(member.name), member.name)
-  await store.addAlias(entity.id, 'person', normalizeEntityKey(member.email), member.email)
+  const entity = (await store.entityOfMember(member.userId)) ?? (await createMemberEntity(deps, member))
   await store.log({ itemId, kind: 'person', mentionKey: `member:${member.userId}`, entityId: entity.id, method: 'member', candidateIds: [], decisionIds: [] })
   return { entity, method: 'member' }
 }
@@ -85,12 +95,21 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
     return { entity: byAlias, method: 'alias' }
   }
   const embedding = await deps.embed(mention.name)
-  const candidates = await store.nearestEntities(mention.kind, embedding, CANDIDATE_LIMIT, CANDIDATE_MAX_DISTANCE)
+  const near = await store.nearestEntities(compatibleKinds(mention.kind), embedding, CANDIDATE_LIMIT, CANDIDATE_MAX_DISTANCE)
+  // A person named without an email ("Alex") may be a member ("Alex Bückner"): every member is a
+  // candidate — nearest first — and Jev decides "same?". No name comparison in code.
+  const members: GraphEntity[] = []
+  if (mention.kind === 'person') {
+    for (const m of await store.membersWithoutEntity()) await createMemberEntity(deps, m)
+    members.push(...(await store.nearestMemberEntities(embedding, CANDIDATE_LIMIT)))
+  }
+  const candidates = [...members, ...near.filter((c) => !members.some((m) => m.id === c.id))]
   const decisionIds: string[] = []
   for (const candidate of candidates) {
     const answer = await deps.same({ name: mention.name, kind: mention.kind, context: ctx.context }, candidate, await store.aliasesOf(candidate.id))
     decisionIds.push(answer.decisionId)
     if (answer.choice === 'same') {
+      // Filed under the mention's kind: the next "eigenEnterprise" read as an organisation finds the product by alias.
       await store.addAlias(candidate.id, mention.kind, key, mention.name)
       await log(candidate, 'jev_same', candidates.map((c) => c.id), decisionIds)
       return { entity: candidate, method: 'jev_same' }
