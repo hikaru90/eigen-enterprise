@@ -274,6 +274,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['user_title'],
   ),
   // Derived from the Memory tables above (rebuilt from them), or run logs.
+  // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
+  brain_item: excluded('derived from the modules’ own tables (the brain’s intake copy); rebuilt by brain.intake_backfill'),
+  brain_item_consumer_state: excluded('the compilers’ work queue over brain_item; rebuilt with it'),
   thought_neighbor: excluded('derived from Memory (nearest neighbours); rebuilt from thought'),
   entity_top_thoughts: excluded('derived from Memory (ranking cache)'),
   entity_resolution_log: excluded('derived from Memory (how mentions were matched)'),

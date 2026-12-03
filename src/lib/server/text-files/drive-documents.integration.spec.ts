@@ -56,6 +56,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
 
   afterAll(async () => {
     clearPorts()
+    await operator`delete from brain_item where owner_user_id in (${ana}, ${ben}, ${boss})`
     await operator`delete from access_grant where resource_type = 'file' and resource_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
     await operator`delete from drive_revision where file_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
     await operator`delete from drive_file where owner_id in (${ana}, ${ben}, ${boss})`
@@ -243,5 +244,28 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     expect(await as(ana, () => svc.listTextFiles(ana, { scope: 'mine' }))).toEqual([])
     const drive = await driveMod.driveService()
     expect((await drive.trash(user(ana))).map((i) => i.id)).toContain(doc.id)
+  })
+
+  it('the company brain takes in what is shared with the company: edits, a private switch and a delete reach its queues', async () => {
+    const brainRow = async (id: string) =>
+      (await operator`select title, text, deleted_at, version from brain_item where source_module = 'memory' and source_kind = 'document' and source_id = ${id}`)[0]
+    const doc = await as(ana, () => svc.createTextFile(ana, { title: 'Pricing', body: 'Per seat.' }))
+    expect(await brainRow(doc.id)).toMatchObject({ title: 'Pricing', text: 'Per seat.', deleted_at: null })
+    await as(ana, () => svc.updateTextFile(ana, doc.id, { body: 'Per seat, yearly.' }))
+    expect(await brainRow(doc.id)).toMatchObject({ text: 'Per seat, yearly.', deleted_at: null })
+
+    // Narrowing company → private: the brain forgets it; widening again brings it back.
+    await as(ana, () => svc.setTextFileVisibility(ana, doc.id, 'private'))
+    expect(await brainRow(doc.id)).toMatchObject({ text: '', deleted_at: expect.any(Date) })
+    await as(ana, () => svc.setTextFileVisibility(ana, doc.id, 'company'))
+    expect(await brainRow(doc.id)).toMatchObject({ text: 'Per seat, yearly.', deleted_at: null })
+
+    // A private document is never taken in; deleting a shared one reaches both queues as a delete.
+    const secret = await as(ana, () => svc.createTextFile(ana, { title: 'Diary', body: 'mine', visibility: 'private' }))
+    expect(await brainRow(secret.id)).toBeUndefined()
+    await as(ana, () => svc.deleteTextFile(ana, doc.id))
+    expect(await brainRow(doc.id)).toMatchObject({ deleted_at: expect.any(Date) })
+    const queues = await operator`select s.consumer, s.status from brain_item_consumer_state s join brain_item i on i.id = s.item_id where i.source_id = ${doc.id} order by s.consumer`
+    expect(queues.map((q) => [q.consumer, q.status])).toEqual([['graph', 'pending'], ['wiki', 'pending']])
   })
 })

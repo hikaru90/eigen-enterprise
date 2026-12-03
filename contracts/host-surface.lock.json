@@ -2571,6 +2571,24 @@
       "personFor"
     ],
     "$lib/server/boot": ["appKernel", "bootApp"],
+    "$lib/server/brain/intake/backfill": ["brainBackfills", "provideBrainBackfill"],
+    "$lib/server/brain/intake/port": [
+      "brainIntakeDb",
+      "brainIntakeStatus",
+      "markProcessed",
+      "nextItemsFor",
+      "reportToBrain"
+    ],
+    "$lib/server/brain/intake/store": [
+      "BRAIN_MAX_ATTEMPTS",
+      "ingestReport",
+      "intakeStatus",
+      "itemsAwaitingMetaLevel",
+      "liveSourceVersions",
+      "markProcessed",
+      "nextItemsFor",
+      "recordMetaLevel"
+    ],
     "$lib/server/brand-theme/active-visual-set": ["findActiveVisualTokens"],
     "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],
     "$lib/server/browser/executable": [
@@ -2776,6 +2794,7 @@
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
     "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
     "$lib/server/db/schema": [
+      "BRAIN_CONSUMER_STATUSES",
       "COWORKER_EVENT_KINDS",
       "COWORKER_EVENT_OUTCOMES",
       "COWORKER_EVENT_ROUTE_OUTCOMES",
@@ -2796,6 +2815,8 @@
       "agentWebhookEventTypeEnum",
       "assistantFollowUps",
       "billingModeEnum",
+      "brainItem",
+      "brainItemConsumerState",
       "brainPatternDigest",
       "canonicalEntity",
       "captureSession",
@@ -3368,6 +3389,7 @@
       "listTextFilesForThought",
       "listTextFilesForThoughtIds",
       "listThoughtsForTextFile",
+      "readMemoryDocumentBody",
       "reindexMemoryDocument",
       "searchTextFiles",
       "setTextFileVisibility",

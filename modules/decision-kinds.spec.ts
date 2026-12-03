@@ -5,6 +5,7 @@ import { DECISION_KINDS } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
+import { brainMetaLevel } from './memory/brain-report'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
 import { memoryWorthKeeping } from './memory/proactive-capture'
@@ -50,11 +51,19 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
   })
 
-  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module', async () => {
+  it('declares the brain’s meta_level kind (W1): shared | abstract | private, in shadow, owned by Memory’s brain namespace', () => {
+    expect(DECISION_KINDS.get('brain.meta_level')).toBe(brainMetaLevel)
+    expect(brainMetaLevel.status).toBe('shadow')
+    expect(brainMetaLevel.choices).toEqual(['shared', 'abstract', 'private'])
+    expect(brainMetaLevel.lowConfidence).toBe(0)
+  })
+
+  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module (or a tool namespace one owns)', async () => {
     const kinds = DECISION_KINDS.list()
     expect(new Set(kinds.map((k) => k.id)).size).toBe(kinds.length)
     // Official modules (traces …) load from their bundles; their manifests come from source here.
-    const moduleIds = new Set([...moduleManifests, ...(await officialManifestsFromSource())].map((m) => m.id))
+    const manifests = [...moduleManifests, ...(await officialManifestsFromSource())]
+    const moduleIds = new Set(manifests.flatMap((m) => [m.id, ...(m.toolNamespaces ?? [])]))
     for (const kind of kinds) {
       expect(DECISION_STATUSES).toContain(kind.status)
       expect(moduleIds.has(kind.module), `${kind.id}: module ${kind.module}`).toBe(true)

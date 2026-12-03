@@ -11,6 +11,7 @@ import {
   requireWriter,
   type MemoryWriter,
 } from './assistant-writes'
+import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake-tools'
 import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
 import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
@@ -66,6 +67,7 @@ export type MemoryToolDeps = {
   handover?: HandoverToolDeps
   /** memory.my_work — everything assigned to me (my-work-tools.ts). */
   myWork?: MyWorkToolDeps
+  brainIntake?: BrainIntakeToolDeps
 }
 
 /** Every member's own Memory: members, admins, and agent principals that are a person (MCP keys). */
@@ -329,6 +331,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createProjectScheduleTools({ writerOf: opts.writerOf, ...opts.projectSchedule }),
     ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
     ...createMyWorkTools(opts.myWork),
+    ...createBrainIntakeTools(opts.brainIntake),
   ].map(refusingCoworkerWhereHumanOnly)
 }
 

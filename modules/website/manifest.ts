@@ -47,6 +47,8 @@ export const websiteManifest: ModuleManifest = {
     ...GITHUB_TOOL_NAMES,
   ],
   permissions: { roles: ['admin', 'agent', 'service'] },
+  // Published pages and docs reach the company brain (brain-report.ts).
+  brain: { kinds: ['page', 'doc'] },
   approvalGated: [
     // Website founding journey: publishing is a public, owner-owned act — the journey's
     // website.publish_page artifacts gate here, surfacing as the chatbox approval card.

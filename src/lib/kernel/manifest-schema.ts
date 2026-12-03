@@ -5,6 +5,8 @@ const VERSION_PATTERN = /^\d+\.\d+\.\d+$/
 const TOOL_NAME_PATTERN = /^[a-z][a-z0-9_-]*\.[a-z][a-zA-Z0-9_-]*$/
 /** A tool namespace: exactly what TOOL_NAME_PATTERN allows before the "." (contribute-hub owns `contribute_hub.*`). */
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9_-]*$/
+/** A brain source kind (src/lib/server/brain/intake/types.ts: sourceKind). */
+const BRAIN_KIND_PATTERN = /^[a-z][a-z0-9_]*$/
 
 /** Published plugin contract for `ModuleManifest` — validated at `ModuleRegistry.register()`. */
 export const manifestSchema = z.object({
@@ -25,6 +27,8 @@ export const manifestSchema = z.object({
   /** A system module: self-seeded active once (a loaded official module). */
   system: z.boolean().optional(),
   permissions: z.object({ roles: z.array(z.string()).min(1) }),
+  /** The source kinds this module reports to the company brain (plan/phase-brain-wiki.md W1); omitted = none. */
+  brain: z.object({ kinds: z.array(z.string().regex(BRAIN_KIND_PATTERN)).min(1) }).strict().optional(),
   /** Live ZodType — not JSON-Schema-able; accepted and ignored here. */
   settingsSchema: z.unknown().optional(),
   /** Declarative agent types (phase-1b, additive): accepted, not enforced. */

@@ -706,6 +706,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.rhythm_update',
   'coworkers.update',
   'agent.list',
+  'brain.intake_backfill',
+  'brain.intake_status',
   'brand.corpus_get',
   'brand.corpus_list',
   'brand.corpus_similar',

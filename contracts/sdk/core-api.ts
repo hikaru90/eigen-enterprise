@@ -136,6 +136,14 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.intake_backfill": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.intake_status": {
+    input: Record<string, never>
+    output: unknown
+  }
   "brand.corpus_get": {
     input: {
       "itemId": string
@@ -6175,6 +6183,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_cancel",
   "assistant.follow_up_list",
   "assistant.follow_up_schedule",
+  "brain.intake_backfill",
+  "brain.intake_status",
   "brand.corpus_get",
   "brand.corpus_list",
   "brand.corpus_similar",
