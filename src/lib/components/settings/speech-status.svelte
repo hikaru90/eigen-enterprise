@@ -1,5 +1,6 @@
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     DICTATION_MISSING_MESSAGE,
     type SpeechFeature,
@@ -20,31 +21,33 @@
     providerLabel,
   }: { dictation: SpeechReadiness; models: SpeechModelStatus[]; providerLabel: string } = $props()
 
-  const FEATURE_LABEL: Record<SpeechFeature, string> = {
-    dictation: 'Dictation (speech to text)',
-    voice: 'Your company brain’s voice (text to speech)',
+  const FEATURE_LABEL: Record<SpeechFeature, () => string> = {
+    dictation: () => m.settings_speech_feature_dictation(),
+    voice: () => m.settings_speech_feature_voice(),
   }
 
   function providerLine(s: Extract<SpeechModelStatus, { endpoints: number }>): string {
-    if (s.endpoints === 0) return 'No providers on OpenRouter — every call fails'
-    return `${s.endpoints} ${s.endpoints === 1 ? 'provider' : 'providers'} (${s.providers.join(', ')})`
+    if (s.endpoints === 0) return m.settings_speech_no_providers()
+    const list = s.providers.join(', ')
+    return s.endpoints === 1
+      ? m.settings_speech_providers_one({ count: s.endpoints, list })
+      : m.settings_speech_providers_other({ count: s.endpoints, list })
   }
 </script>
 
 <section class="space-y-3" data-testid="speech-status">
   <div>
-    <h3 class="text-sm font-semibold">Speech</h3>
+    <h3 class="text-sm font-semibold">{m.settings_speech_title()}</h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      Dictation and the assistant’s voice run on {providerLabel}, whichever provider does the
-      chat.
+      {m.settings_speech_intro({ provider: providerLabel })}
     </p>
   </div>
 
   <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border text-sm">
     <li class="flex items-start justify-between gap-3 px-4 py-3" data-testid="speech-dictation">
-      <span class="font-medium text-foreground">Dictation</span>
+      <span class="font-medium text-foreground">{m.settings_speech_dictation()}</span>
       {#if dictation.ready}
-        <span class="text-foreground/70">Ready</span>
+        <span class="text-foreground/70">{m.settings_speech_ready()}</span>
       {:else}
         <span class="text-right text-destructive"
           >{DICTATION_MISSING_MESSAGE[dictation.missing]}</span
@@ -59,14 +62,14 @@
         role={dead ? 'alert' : undefined}
       >
         <span class="min-w-0">
-          <span class="block font-medium text-foreground">{FEATURE_LABEL[s.feature]}</span>
+          <span class="block font-medium text-foreground">{FEATURE_LABEL[s.feature]()}</span>
           <span class="block truncate font-mono text-xs text-muted-foreground">{s.model}</span>
         </span>
         {#if 'error' in s}
           <ErrorNotice
             class="items-end text-right"
-            error={`Couldn’t check: ${s.error}`}
-            attempted={`Checking the OpenRouter endpoints of the speech model ${s.model} (Settings → AI provider)`}
+            error={m.settings_speech_check_failed({ error: s.error })}
+            attempted={m.settings_speech_check_attempted({ model: s.model })}
           />
         {:else}
           <span class={['text-right', dead ? 'text-destructive' : 'text-foreground/70']}

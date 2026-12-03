@@ -1,4 +1,5 @@
 import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * The brand pages' failed requests in the one error shape: the server's
@@ -23,7 +24,7 @@ export function brandRequestError(status: number, text: string, what: string): B
   }
   return new BrandRequestError(
     shownErrorOf(body) ?? {
-      error: `${what} failed (${status}): ${text.slice(0, 400)}`,
+      error: m.brand_style_request_failed({ what, status, text: text.slice(0, 400) }),
       agent: null,
     },
   )

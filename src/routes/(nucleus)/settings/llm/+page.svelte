@@ -9,6 +9,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -18,13 +19,13 @@
     { id: 'eurouter' as const, label: 'EUrouter' },
   ]
 
-  const SLOT_LABEL: Record<string, { label: string; hint: string }> = {
-    chat: { label: 'Chat', hint: 'Writes: answers, drafts, summaries.' },
-    stt: { label: 'Speech to text', hint: 'Every transcript: dictation, voice notes, calls.' },
-    tts: { label: 'Text to speech', hint: "The assistant's voice." },
+  const SLOT_LABEL: Record<string, { label: () => string; hint: () => string }> = {
+    chat: { label: () => m.settings_llm_slot_chat(), hint: () => m.settings_llm_slot_chat_hint() },
+    stt: { label: () => m.settings_llm_slot_stt(), hint: () => m.settings_llm_slot_stt_hint() },
+    tts: { label: () => m.settings_llm_slot_tts(), hint: () => m.settings_llm_slot_tts_hint() },
     decision: {
-      label: 'Decisions',
-      hint: 'Answers from a fixed set of choices (yes/no, one of several).',
+      label: () => m.settings_llm_slot_decision(),
+      hint: () => m.settings_llm_slot_decision_hint(),
     },
   }
 
@@ -39,13 +40,12 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('AI provider', 'Settings')}</title>
+  <title>{docTitle(m.settings_section_llm(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">AI provider</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.settings_section_llm()}</h2>
 <p class="mt-1 text-sm text-muted-foreground">
-  The models that do the thinking for your company: the chat, reading what you capture, voice notes
-  and the assistant's voice. They are the company's, whoever uses them.
+  {m.settings_llm_intro()}
 </p>
 
 <div class="mt-8 max-w-2xl space-y-8">
@@ -58,13 +58,12 @@
     >
       <input type="hidden" name="on" value={data.ai.useEigenInference ? 'false' : 'true'} />
       <div>
-        <h3 class="text-sm font-semibold" id="eigen-inference-label">Use eigenInference</h3>
+        <h3 class="text-sm font-semibold" id="eigen-inference-label">{m.settings_llm_use_eigen()}</h3>
         <p class="mt-1 text-sm text-muted-foreground">
           {#if data.ai.useEigenInference}
-            Every model call runs on eigenEnterprise's inference, billed per call in Activity. No
-            keys to manage.
+            {m.settings_llm_eigen_on()}
           {:else}
-            Off: every model call runs on the company's own key (under Advanced).
+            {m.settings_llm_eigen_off()}
           {/if}
         </p>
       </div>
@@ -90,8 +89,8 @@
     {#if eigenInferenceMissing}
       <ErrorNotice
         testid="eigen-inference-missing"
-        error="eigenInference is not connected on this server yet, so model calls fail. Turn it off and add the company's own key under Advanced."
-        attempted="Using eigenInference for model calls (Settings → AI provider); the server has no eigenInference connection configured"
+        error={m.settings_llm_eigen_missing()}
+        attempted={m.settings_llm_eigen_missing_attempted()}
       />
     {/if}
     {#if form?.aiMessage}
@@ -103,10 +102,10 @@
   {#if !data.ai.useEigenInference}
     <section class="space-y-3" data-testid="model-slots">
       <div>
-        <h3 class="text-sm font-semibold">Models</h3>
+        <h3 class="text-sm font-semibold">{m.settings_llm_models()}</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          Each role runs on a model we checked is good enough for eigenEnterprise.
-          {#if !data.canManageAi}Owners and admins choose them.{/if}
+          {m.settings_llm_models_help()}
+          {#if !data.canManageAi}{m.settings_llm_models_owners()}{/if}
         </p>
       </div>
 
@@ -123,8 +122,8 @@
             >
               <input type="hidden" name="slot" value={slot.slot} />
               <div>
-                <Label for="slot-{slot.slot}">{meta?.label ?? slot.slot}</Label>
-                <p class="text-xs text-muted-foreground">{meta?.hint}</p>
+                <Label for="slot-{slot.slot}">{meta?.label() ?? slot.slot}</Label>
+                <p class="text-xs text-muted-foreground">{meta?.hint()}</p>
               </div>
               <div class="space-y-1">
                 <select
@@ -136,19 +135,21 @@
                   class="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:ring-2 -ring disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {#if !slot.available}
-                    <option value={slot.model} disabled>{slot.model} (not available)</option>
+                    <option value={slot.model} disabled>{m.settings_llm_not_available({ model: slot.model })}</option>
                   {/if}
                   {#each slot.options as option (option.id)}
                     <option value={option.id}
-                      >{option.id}{option.recommended ? ' (recommended)' : ''}</option
+                      >{option.recommended ? m.settings_llm_recommended({ model: option.id }) : option.id}</option
                     >
                   {/each}
                 </select>
                 {#if !slot.available}
                   <ErrorNotice
                     testid="slot-unavailable-{slot.slot}"
-                    error={`${slot.model} is not available on ${data.ai.providerLabel}, so these calls fail. ${data.canManageAi ? 'Pick another model.' : 'An owner or admin picks another model.'}`}
-                    attempted={`Running the ${meta?.label ?? slot.slot} role on ${slot.model} (Settings → AI provider)`}
+                    error={data.canManageAi
+                      ? m.settings_llm_slot_unavailable_manage({ model: slot.model, provider: data.ai.providerLabel })
+                      : m.settings_llm_slot_unavailable_member({ model: slot.model, provider: data.ai.providerLabel })}
+                    attempted={m.settings_llm_slot_attempted({ role: meta?.label() ?? slot.slot, model: slot.model })}
                   />
                 {:else if current}
                   <p class="text-xs text-muted-foreground">{current.note}</p>
@@ -162,14 +163,13 @@
           data-testid="embedding-slot"
         >
           <div>
-            <p class="text-sm font-medium leading-none">Search</p>
-            <p class="text-xs text-muted-foreground">Finds related memories (an embedding model).</p>
+            <p class="text-sm font-medium leading-none">{m.settings_llm_search()}</p>
+            <p class="text-xs text-muted-foreground">{m.settings_llm_search_hint()}</p>
           </div>
           <div class="space-y-1">
-            <p class="font-mono text-sm">{data.ai.embeddingModel ?? 'Set on first use'}</p>
+            <p class="font-mono text-sm">{data.ai.embeddingModel ?? m.settings_llm_set_on_first_use()}</p>
             <p class="text-xs text-muted-foreground">
-              Fixed for this install: changing it would mean re-reading everything the company has
-              stored.
+              {m.settings_llm_embedding_fixed()}
             </p>
           </div>
         </li>
@@ -189,13 +189,12 @@
   <MemberAiCap usage={data.memberAiCap.usage} canManage={data.canManageAi} message={form?.capMessage} />
 
   <details class="group space-y-4" data-testid="advanced" open={!data.ai.useEigenInference}>
-    <summary class="cursor-pointer text-sm font-semibold">Advanced: your own keys</summary>
+    <summary class="cursor-pointer text-sm font-semibold">{m.settings_llm_advanced()}</summary>
 
     {#if data.isOwner}
       <section class="mt-4 space-y-3" data-testid="llm-providers">
         <p class="text-sm text-muted-foreground">
-          Used when "Use eigenInference" is off. Connect a provider with its API key; the active one
-          does all the work. Speech always needs an OpenRouter key.
+          {m.settings_llm_providers_help()}
         </p>
 
         <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -209,9 +208,9 @@
               >
                 <span class="font-medium text-foreground">{item.label}</span>
                 {#if configured}
-                  <StatusPill label={isActive ? 'Active' : 'Connected'} on={isActive} />
+                  <StatusPill label={isActive ? m.settings_llm_active() : m.settings_llm_connected()} on={isActive} />
                 {:else}
-                  <span class="text-muted-foreground">Set up →</span>
+                  <span class="text-muted-foreground">{m.settings_llm_set_up()}</span>
                 {/if}
               </a>
             </li>
@@ -224,10 +223,9 @@
 
       <section class="space-y-3" data-testid="eurouter-rules">
         <div>
-          <h3 class="text-sm font-semibold">EUrouter routing rules</h3>
+          <h3 class="text-sm font-semibold">{m.settings_llm_eurouter_rules()}</h3>
           <p class="mt-1 text-sm text-muted-foreground">
-            Only for an EUrouter key: EUrouter picks its models by routing rule. Every other key
-            runs on the models chosen above.
+            {m.settings_llm_eurouter_help()}
           </p>
         </div>
 
@@ -243,32 +241,32 @@
         >
           <input type="hidden" name="provider" value="eurouter" />
           <div class="space-y-1.5">
-            <Label for="ruleChat">Chat routing rule</Label>
+            <Label for="ruleChat">{m.settings_llm_rule_chat()}</Label>
             <Input
               dictation={false}
               id="ruleChat"
               type="text"
               name="ruleChat"
               value={data.providers?.eurouter?.ruleChat ?? ''}
-              placeholder="Routing rule ID from EUrouter"
+              placeholder={m.settings_llm_rule_placeholder()}
               class="font-mono"
             />
           </div>
           <div class="space-y-1.5">
-            <Label for="ruleEmbedding">Search routing rule</Label>
+            <Label for="ruleEmbedding">{m.settings_llm_rule_search()}</Label>
             <Input
               dictation={false}
               id="ruleEmbedding"
               type="text"
               name="ruleEmbedding"
               value={data.providers?.eurouter?.ruleEmbedding ?? ''}
-              placeholder="Routing rule ID from EUrouter"
+              placeholder={m.settings_llm_rule_placeholder()}
               class="font-mono"
             />
           </div>
 
           <div class="flex items-center gap-3">
-            <Button type="submit" variant="outline" size="sm">Save rules</Button>
+            <Button type="submit" variant="outline" size="sm">{m.settings_llm_save_rules()}</Button>
             {#if form?.modelMessage}
               <p class="text-sm text-muted-foreground">{form.modelMessage}</p>
             {/if}
@@ -277,7 +275,7 @@
       </section>
     {:else}
       <p class="mt-4 text-sm text-muted-foreground" data-testid="advanced-owner-only">
-        The company's own keys are the owner's to manage.
+        {m.settings_llm_owner_only()}
       </p>
     {/if}
   </details>

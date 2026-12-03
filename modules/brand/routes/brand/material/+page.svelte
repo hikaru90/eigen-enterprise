@@ -3,6 +3,7 @@
   import { page } from '$app/state'
   import { Button } from '$lib/components/ui/button'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import MaterialWorkbench from './material-workbench.svelte'
 
@@ -14,13 +15,13 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Material', 'Brand')}</title>
+  <title>{docTitle(m.brand_tab_material(), m.nav_company_brand())}</title>
 </svelte:head>
 
 <div class="mt-8 flex w-full flex-col gap-6">
   <header class="flex flex-col gap-1">
-    <h2 class="text-base font-semibold tracking-tight">Brand material</h2>
-    <p class="text-sm text-muted-foreground">Reusable pieces in your company's style.</p>
+    <h2 class="text-base font-semibold tracking-tight">{m.brand_material_heading()}</h2>
+    <p class="text-sm text-muted-foreground">{m.brand_material_intro()}</p>
   </header>
 
   {#if !data.style}
@@ -28,11 +29,11 @@
       class="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-16 text-center"
       data-testid="material-empty"
     >
-      <h2 class="text-lg font-semibold">Choose a style first</h2>
+      <h2 class="text-lg font-semibold">{m.brand_material_empty_title()}</h2>
       <p class="max-w-sm text-sm text-muted-foreground">
-        Brand material is drawn from your active style.
+        {m.brand_material_empty_body()}
       </p>
-      <Button href="/brand">Choose a style</Button>
+      <Button href="/brand">{m.brand_material_choose_style()}</Button>
     </div>
   {:else}
     <MaterialWorkbench style={data.style} logoUrl={page.data.shell?.companyLogo ?? null} />

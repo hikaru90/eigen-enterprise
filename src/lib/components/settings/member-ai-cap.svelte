@@ -5,6 +5,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import type { MemberAiUsageView } from '$lib/kernel/member-ai-cap-tools'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Settings → AI provider, "Daily AI cap per member" (DC3). Owner and admins set the cap
@@ -22,10 +23,9 @@
 
 <section class="space-y-3" data-testid="member-ai-cap">
   <div>
-    <h3 class="text-sm font-semibold">Daily AI cap per member</h3>
+    <h3 class="text-sm font-semibold">{m.settings_ai_cap_title()}</h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      The most a member's AI use may cost per day (UTC). Owners and admins have no cap. Leave it
-      empty for no cap.
+      {m.settings_ai_cap_intro()}
     </p>
   </div>
 
@@ -33,7 +33,7 @@
     {#if canManage}
       <form method="post" action="?/setMemberAiCap" use:enhance class="flex items-end gap-3">
         <div class="space-y-1.5">
-          <Label for="member-ai-cap">Dollars per member per day</Label>
+          <Label for="member-ai-cap">{m.settings_ai_cap_label()}</Label>
           <Input
             dictation={false}
             id="member-ai-cap"
@@ -43,15 +43,15 @@
             step="0.01"
             inputmode="decimal"
             value={usage.capUsd === null ? '' : usage.capUsd.toFixed(2)}
-            placeholder="No cap"
+            placeholder={m.settings_ai_cap_placeholder()}
             class="w-40 font-mono"
           />
         </div>
-        <Button type="submit" variant="outline" size="sm">Save cap</Button>
+        <Button type="submit" variant="outline" size="sm">{m.settings_ai_cap_save()}</Button>
       </form>
     {:else}
       <p class="text-sm" data-testid="member-ai-cap-value">
-        {usage.capUsd === null ? 'No cap is set.' : `${dollars(usage.capUsd)} per member per day.`}
+        {usage.capUsd === null ? m.settings_ai_cap_none() : m.settings_ai_cap_value({ amount: dollars(usage.capUsd) })}
       </p>
     {/if}
 

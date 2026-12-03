@@ -6,6 +6,8 @@
  * preview. Text is re-flowed into each part's box at the same type size.
  */
 
+import { m } from '$lib/paraglide/messages.js'
+
 const TEXT_PARTS = new Set(['name', 'headline', 'body', 'cta'])
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -43,15 +45,15 @@ function drawText(ctx: CanvasRenderingContext2D, el: HTMLElement, x: number, y: 
 
 export async function renderGraphicPng(root: HTMLElement, size: { width: number; height: number }): Promise<Blob> {
   const article = root.querySelector('article')
-  if (!article) throw new Error('The graphic is not on the page.')
+  if (!article) throw new Error(m.brand_social_graphic_not_on_page())
   await document.fonts?.ready
   const box = article.getBoundingClientRect()
-  if (box.width === 0) throw new Error('The graphic has no size yet.')
+  if (box.width === 0) throw new Error(m.brand_social_graphic_no_size())
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('This browser cannot draw the graphic.')
+  if (!ctx) throw new Error(m.brand_social_browser_cannot_draw())
   const s = size.width / box.width
   ctx.setTransform(s, 0, 0, s, 0, 0)
   ctx.fillStyle = getComputedStyle(article).backgroundColor
@@ -74,7 +76,7 @@ export async function renderGraphicPng(root: HTMLElement, size: { width: number;
   }
 
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The graphic could not be turned into a PNG.'))), 'image/png'),
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(m.brand_social_png_failed()))), 'image/png'),
   )
 }
 

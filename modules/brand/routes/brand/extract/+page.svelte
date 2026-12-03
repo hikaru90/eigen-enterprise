@@ -4,6 +4,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { BrandRequestError, brandRequestError, brandShownError } from '../brand-errors'
@@ -81,7 +82,7 @@
   async function loadSession(id: string): Promise<void> {
     const response = await fetch(`/api/brand/extract/session/${id}`)
     if (!response.ok)
-      throw brandRequestError(response.status, await response.text(), 'session fetch')
+      throw brandRequestError(response.status, await response.text(), m.brand_extract_session_fetch())
     const result = (await response.json()) as {
       session: { url: string | null; title: string | null }
       guide: GuideMeta | null
@@ -194,15 +195,14 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Extract', 'Brand')}</title>
+  <title>{docTitle(m.brand_tab_extract(), m.brand_style_doc_title())}</title>
 </svelte:head>
 
 <div class="mt-8 flex w-full flex-col gap-6">
   <header>
-    <h2 class="text-base font-semibold tracking-tight">Brand extraction judge</h2>
+    <h2 class="text-base font-semibold tracking-tight">{m.brand_extract_title()}</h2>
     <p class="mt-1 text-sm text-muted-foreground">
-      Capture a public site or upload your brand guide, judge three seed candidates per round, stage
-      the winner. Staging is not publishing — promotion happens through the activation gate later.
+      {m.brand_extract_intro()}
     </p>
   </header>
 
@@ -219,13 +219,13 @@
 
   {#if acceptedItem}
     <section class="flex flex-col gap-3">
-      <h2 class="text-lg font-medium">Staged corpus item</h2>
+      <h2 class="text-lg font-medium">{m.brand_extract_staged_item()}</h2>
       <pre class="max-h-96 overflow-auto rounded border bg-neutral-100 p-3 text-xs">{JSON.stringify(
           acceptedItem,
           null,
           2,
         )}</pre>
-      <a class="text-sm underline" href={resolve('/brand/extract')}>Start another extraction</a>
+      <a class="text-sm underline" href={resolve('/brand/extract')}>{m.brand_extract_start_another()}</a>
     </section>
   {:else}
     {#if !sessionId}
@@ -238,32 +238,32 @@
       />
     {:else}
       <p class="text-sm text-neutral-600">
-        Session <code>{sessionId}</code>{sessionTitle ? ` — ${sessionTitle}` : ''}{sessionUrl
+        {m.brand_extract_session()} <code>{sessionId}</code>{sessionTitle ? ` — ${sessionTitle}` : ''}{sessionUrl
           ? ` (${sessionUrl})`
           : ''}
       </p>
 
       {#if candidates.length > 0 && !roundJudged}
         <section class="flex flex-col gap-3">
-          <h2 class="text-lg font-medium">Round {currentRound} — pick the closest</h2>
+          <h2 class="text-lg font-medium">{m.brand_extract_round_pick({ round: String(currentRound) })}</h2>
           <div class="flex flex-row items-stretch gap-4 overflow-x-auto">
             {#each candidates as candidate, index (index)}
               <div class="flex w-96 shrink-0 flex-col gap-2">
-                <SpecimenMini title={sessionTitle || 'Untitled site'} {candidate} />
+                <SpecimenMini title={sessionTitle || m.brand_extract_untitled_site()} {candidate} />
                 <button
                   type="button"
                   class="rounded bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
                   disabled={busy || candidate.error !== undefined}
                   onclick={() => void judge(index)}
                 >
-                  Closest
+                  {m.brand_extract_closest()}
                 </button>
               </div>
             {/each}
           </div>
           <div class="flex flex-col gap-2 rounded border p-3">
             <label class="text-sm font-medium" for="reject-note">
-              None of these — retry with a corrective note (optional)
+              {m.brand_extract_reject_note_label()}
             </label>
             <DictationField field={noteEl} kind="textarea" testid="reject-note-voice">
               <textarea
@@ -272,7 +272,7 @@
                 class="w-full rounded border p-2 pr-10 text-sm"
                 rows="2"
                 bind:value={note}
-                placeholder="e.g. too corporate, warmer neutrals, keep the rounded corners"
+                placeholder={m.brand_extract_reject_note_placeholder()}
               ></textarea>
             </DictationField>
             <button
@@ -281,7 +281,7 @@
               disabled={busy}
               onclick={() => void judge(null)}
             >
-              Reject round & repropose
+              {m.brand_extract_reject_round()}
             </button>
           </div>
         </section>
@@ -289,14 +289,14 @@
 
       {#if roundJudged && !judged}
         <section class="flex flex-col gap-2">
-          <p class="text-sm">Round {currentRound} was rejected. Next round is loading…</p>
+          <p class="text-sm">{m.brand_extract_round_rejected({ round: String(currentRound) })}</p>
           <button
             type="button"
             class="self-start rounded border px-3 py-2 text-sm disabled:opacity-50"
             disabled={busy}
             onclick={() => void retryPropose()}
           >
-            Propose now
+            {m.brand_extract_propose_now()}
           </button>
         </section>
       {/if}
@@ -304,20 +304,20 @@
       {#if judged}
         <section class="flex flex-col gap-3 rounded border-2 border-neutral-900 p-4">
           <h2 class="text-lg font-medium">
-            Chosen from round {judged.round}: {judged.candidate?.label ?? 'candidate'}
+            {m.brand_extract_chosen_from({ round: String(judged.round), label: judged.candidate?.label ?? m.brand_extract_candidate() })}
           </h2>
           {#if judged.candidate}
-            <SpecimenMini title={sessionTitle || 'Untitled site'} candidate={judged.candidate} />
+            <SpecimenMini title={sessionTitle || m.brand_extract_untitled_site()} candidate={judged.candidate} />
           {/if}
           <div class="flex flex-col gap-2">
-            <label class="text-sm font-medium" for="corpus-name">Corpus item name</label>
+            <label class="text-sm font-medium" for="corpus-name">{m.brand_extract_corpus_name()}</label>
             <DictationField field={nameEl} kind="input" testid="corpus-name-voice" class="max-w-sm">
               <input
                 bind:this={nameEl}
                 id="corpus-name"
                 class="w-full rounded border py-2 pr-9 pl-3 text-sm"
                 type="text"
-                placeholder="e.g. Kindred web"
+                placeholder={m.brand_extract_corpus_name_placeholder()}
                 bind:value={name}
               />
             </DictationField>
@@ -327,7 +327,7 @@
               disabled={!canAccept}
               onclick={() => void accept()}
             >
-              Accept this candidate
+              {m.brand_extract_accept()}
             </button>
           </div>
         </section>
@@ -335,10 +335,10 @@
 
       {#if screenshotB64}
         <section class="flex flex-col gap-2">
-          <h2 class="text-lg font-medium">Live capture for comparison</h2>
+          <h2 class="text-lg font-medium">{m.brand_extract_live_capture()}</h2>
           <img
             class="w-full max-w-3xl rounded border"
-            alt="Captured site"
+            alt={m.brand_extract_captured_site()}
             src={`data:image/jpeg;base64,${screenshotB64}`}
           />
         </section>
@@ -347,7 +347,7 @@
       {#if guide}
         {@const guideHref = resolve(`/api/brand/extract/session/${encodeURIComponent(sessionId)}/guide`)}
         <section class="flex flex-col gap-2" data-testid="extract-guide-preview">
-          <h2 class="text-lg font-medium">Your brand guide for comparison</h2>
+          <h2 class="text-lg font-medium">{m.brand_extract_guide_compare()}</h2>
           {#if guide.mime === 'application/pdf'}
             <iframe
               class="min-h-[70vh] w-full max-w-3xl rounded border"
@@ -358,14 +358,14 @@
             <img class="w-full max-w-3xl rounded border" alt={guide.filename} src={guideHref} />
           {/if}
           <a class="text-sm underline" href={guideHref} target="_blank" rel="noopener noreferrer"
-            >Open “{guide.filename}”</a
+            >{m.brand_extract_open_guide({ filename: guide.filename })}</a
           >
         </section>
       {/if}
 
       {#if candidateCount === 0 && candidates.length > 0 && !roundJudged}
         <ErrorNotice
-          error="All three candidates this round were invalid."
+          error={m.brand_extract_all_invalid()}
           attempted={`Proposing three brand styles (brand.extract_propose, session ${sessionId}, round ${currentRound}): the model's candidates all failed validation`}
         />
       {/if}

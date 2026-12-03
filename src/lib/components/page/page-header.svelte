@@ -2,6 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- tab hrefs go through appHref(), which calls resolve() */
   import type { Snippet } from 'svelte'
   import InfoPopover from '$lib/components/ui/info-popover.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import type { AreaTab } from '$lib/shell/area-nav'
   import { appHref } from '$lib/shell/href'
   import { iconFor } from '$lib/shell/module-icon'
@@ -58,7 +59,7 @@
           </span>
         {/if}
         <h1 class="min-w-0 truncate text-[1.375rem] leading-tight font-medium tracking-[-0.02em]">{title}</h1>
-        {#if info}<InfoPopover label={infoLabel ?? `About ${title}`} testid="page-info" children={info} />{/if}
+        {#if info}<InfoPopover label={infoLabel ?? m.nav_page_about({ title })} testid="page-info" children={info} />{/if}
         {#if status}<StatusPill label={status.label} on={status.on} />{/if}
       </div>
       {#if description}
@@ -77,7 +78,7 @@
     <!-- Controls are pills: a pill track, the current tab the white pill on it. -->
     <nav
       class="mt-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
-      aria-label={navLabel ?? `${title} sections`}
+      aria-label={navLabel ?? m.nav_page_sections({ title })}
       data-testid={navTestId}
     >
       {#each tabs as tab (tab.id)}

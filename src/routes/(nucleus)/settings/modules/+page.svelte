@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
   import { Switch } from '$lib/components/ui/switch'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -53,13 +54,12 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Plugins', 'Settings')}</title>
+  <title>{docTitle(m.settings_section_plugins(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">Plugins</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.settings_section_plugins()}</h2>
 <p class="mt-1 text-sm text-foreground/60">
-  Everything in the sidebar is a plugin. Switch off what your company doesn't use — nothing it has
-  stored is deleted, and you can switch it back on any time.
+  {m.settings_modules_intro()}
 </p>
 
 {#snippet pluginItem(plugin: PluginRow)}
@@ -72,11 +72,11 @@
           <span
             class="rounded-md border border-border px-1.5 py-0.5 text-xs font-medium text-foreground/70"
             data-testid="plugin-origin"
-            >{plugin.origin === 'official' ? 'Official' : 'Company'}</span
+            >{plugin.origin === 'official' ? m.settings_modules_official() : m.settings_modules_company()}</span
           >
           <span
             class={['text-xs', plugin.active ? 'text-foreground/70' : 'text-muted-foreground']}
-            data-testid="plugin-state">{plugin.active ? 'On' : 'Off'}</span
+            data-testid="plugin-state">{plugin.active ? m.settings_modules_on() : m.settings_modules_off()}</span
           >
         </div>
         {#if plugin.description}
@@ -84,13 +84,13 @@
         {/if}
         {#if plugin.unavailable && !plugin.active}
           <p class="text-xs text-foreground/70" data-testid={`plugin-unavailable-${plugin.id}`}>
-            Not available on this server: it needs a part this server does not run.
+            {m.settings_modules_unavailable()}
           </p>
         {:else if plugin.requires.length > 0}
-          <p class="text-xs text-foreground/60">Needs {names(plugin.requires)}</p>
+          <p class="text-xs text-foreground/60">{m.settings_modules_needs({ names: names(plugin.requires) })}</p>
         {/if}
         {#if plugin.requiredBy.length > 0}
-          <p class="text-xs text-foreground/60">Needed by {names(plugin.requiredBy)}</p>
+          <p class="text-xs text-foreground/60">{m.settings_modules_needed_by({ names: names(plugin.requiredBy) })}</p>
         {/if}
       </div>
       <form
@@ -105,7 +105,7 @@
       <Switch
         bind:checked={() => plugin.active, (next) => requestSwitch(plugin, next)}
         disabled={pending !== null || (plugin.unavailable && !plugin.active)}
-        aria-label={`${plugin.name} ${plugin.active ? 'on' : 'off'}`}
+        aria-label={plugin.active ? m.settings_modules_switch_on_label({ name: plugin.name }) : m.settings_modules_switch_off_label({ name: plugin.name })}
         data-testid={`plugin-switch-${plugin.id}`}
         class="mt-0.5"
       />
@@ -121,30 +121,30 @@
         data-testid={`plugin-confirm-form-${plugin.id}`}
       >
         <div data-testid={`plugin-confirm-${plugin.id}`} class="space-y-2">
-          <p class="text-sm font-medium">Switch off {plugin.name}?</p>
+          <p class="text-sm font-medium">{m.settings_modules_confirm_title({ name: plugin.name })}</p>
           <ul class="list-disc space-y-1 pl-4 text-foreground/70">
-            <li>Its entry in the sidebar is dimmed.</li>
+            <li>{m.settings_modules_confirm_dimmed()}</li>
             <li>
               {plugin.tools.length > 0
-                ? `The agent can no longer use its ${plugin.tools.length} tools.`
-                : 'It gives the agent no tools.'}
+                ? m.settings_modules_confirm_tools({ count: plugin.tools.length })
+                : m.settings_modules_confirm_no_tools()}
             </li>
             {#if needers}
               <li class="text-destructive">
-                {needers}
-                {plugin.requiredBy.filter((r) => r.active).length === 1 ? 'needs' : 'need'} it: switch
-                {plugin.requiredBy.filter((r) => r.active).length === 1 ? 'it' : 'them'} off first.
+                {plugin.requiredBy.filter((r) => r.active).length === 1
+                  ? m.settings_modules_confirm_needed_one({ names: needers })
+                  : m.settings_modules_confirm_needed_other({ names: needers })}
               </li>
             {/if}
-            <li>Everything it has stored is kept. Switch it back on any time.</li>
+            <li>{m.settings_modules_confirm_kept()}</li>
           </ul>
           <input type="hidden" name="module_id" value={plugin.id} />
           <div class="flex gap-2 pt-1">
             <Button type="submit" size="sm" variant="destructive" disabled={pending !== null}
-              >Switch off</Button
+              >{m.settings_modules_switch_off()}</Button
             >
             <Button type="button" size="sm" variant="ghost" onclick={() => (confirming = null)}
-              >Cancel</Button
+              >{m.settings_modules_cancel()}</Button
             >
           </div>
         </div>
@@ -156,11 +156,11 @@
         class="mt-3 text-xs"
         error={result.error}
         agent={'agent' in result ? result.agent : null}
-        attempted={`Switching the plugin ${plugin.id} on or off`}
+        attempted={m.settings_modules_switch_attempted({ id: plugin.id })}
       />
     {:else if result && 'ok' in result && result.ok}
       <p class="mt-3 text-xs text-foreground/60" role="status">
-        {result.action === 'activate' ? 'Switched on.' : 'Switched off.'}
+        {result.action === 'activate' ? m.settings_modules_switched_on() : m.settings_modules_switched_off()}
       </p>
     {/if}
   </li>
@@ -168,9 +168,9 @@
 
 <div class="mt-8 space-y-8" data-testid="settings-plugins">
   <section class="space-y-3">
-    <h3 class="text-sm font-medium">Official plugins</h3>
+    <h3 class="text-sm font-medium">{m.settings_modules_official_title()}</h3>
     <p class="text-xs text-foreground/60">
-      Shipped with eigenEnterprise. They are only switched on or off.
+      {m.settings_modules_official_help()}
     </p>
     <ul class="space-y-3">
       {#each official as plugin (plugin.id)}
@@ -181,8 +181,8 @@
 
   {#if company.length > 0}
     <section class="space-y-3" data-testid="plugins-company">
-      <h3 class="text-sm font-medium">Company plugins</h3>
-      <p class="text-xs text-foreground/60">Added by your company, alongside the official ones.</p>
+      <h3 class="text-sm font-medium">{m.settings_modules_company_title()}</h3>
+      <p class="text-xs text-foreground/60">{m.settings_modules_company_help()}</p>
       <ul class="space-y-3">
         {#each company as plugin (plugin.id)}
           {@render pluginItem(plugin)}
@@ -192,16 +192,15 @@
   {/if}
 
   <p class="text-xs text-foreground/60" data-testid="plugins-company-modules-link">
-    Modules built for your company — their state, the sharing OK and deploys:
-    <a class="underline" href={resolve('/settings/modules/company')}>Company modules</a>.
+    {m.settings_modules_company_link_lead()}
+    <a class="underline" href={resolve('/settings/modules/company')}>{m.settings_company_modules_title()}</a>.
   </p>
 
   <p
     class="rounded-lg border border-dashed border-border p-4 text-xs text-foreground/60"
     data-testid="plugins-core"
   >
-    <span class="font-medium text-foreground/80">Core:</span>
-    {data.core.map((c) => c.name).join(', ')}. It runs eigenEnterprise itself and cannot be switched
-    off.
+    <span class="font-medium text-foreground/80">{m.settings_modules_core()}</span>
+    {m.settings_modules_core_help({ names: data.core.map((c) => c.name).join(', ') })}
   </p>
 </div>

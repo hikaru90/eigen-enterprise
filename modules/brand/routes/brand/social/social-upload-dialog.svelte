@@ -7,13 +7,13 @@
   import { Label } from '$lib/components/ui/label'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     SOCIAL_DOCUMENT_TYPES,
     SOCIAL_IMAGE_TYPES,
     SOCIAL_MAX_IMAGES,
     SOCIAL_NETWORK_LABELS,
     SOCIAL_NETWORKS,
-    SOCIAL_STATUS_LABELS,
     SOCIAL_STATUSES,
     SOCIAL_VIDEO_TYPES,
     type SocialNetwork,
@@ -43,6 +43,10 @@
   let error = $state<ShownError | null>(null)
 
   const accept = [...SOCIAL_IMAGE_TYPES, ...SOCIAL_VIDEO_TYPES, ...SOCIAL_DOCUMENT_TYPES].join(',')
+
+  /** A status's name in the current locale (SOCIAL_STATUS_LABELS stays the tools' English). */
+  const statusLabel = (s: SocialPostStatus): string =>
+    s === 'draft' ? m.brand_social_status_draft() : s === 'ready' ? m.brand_social_status_ready() : m.brand_social_status_posted()
 
   function pick(e: Event & { currentTarget: HTMLInputElement }) {
     files = [...(e.currentTarget.files ?? [])]
@@ -88,21 +92,21 @@
   <Dialog.Content class="max-w-lg">
     <form class="flex flex-col gap-4" onsubmit={submit}>
       <Dialog.Header>
-        <Dialog.Title>Upload a post</Dialog.Title>
+        <Dialog.Title>{m.brand_social_upload_post()}</Dialog.Title>
         <Dialog.Description>
-          Images for a single post or a carousel (up to {SOCIAL_MAX_IMAGES}), one video, or one PDF (LinkedIn shows its pages as a carousel).
+          {m.brand_social_upload_description({ max: SOCIAL_MAX_IMAGES })}
         </Dialog.Description>
       </Dialog.Header>
       <div class="flex flex-col gap-1.5">
-        <Label for="upload-files">Files</Label>
+        <Label for="upload-files">{m.brand_social_files()}</Label>
         <input id="upload-files" type="file" multiple {accept} class="text-sm" onchange={pick} />
       </div>
       <div class="flex flex-col gap-1.5">
-        <Label for="upload-title">Title</Label>
+        <Label for="upload-title">{m.brand_social_title()}</Label>
         <Input id="upload-title" bind:value={title} required maxlength={120} />
       </div>
       <div class="flex flex-col gap-2">
-        <span class="text-sm font-medium" id="upload-networks-label">Networks</span>
+        <span class="text-sm font-medium" id="upload-networks-label">{m.brand_social_networks()}</span>
         <div class="flex flex-wrap gap-2" role="group" aria-labelledby="upload-networks-label">
           {#each SOCIAL_NETWORKS as n (n)}
             <Button
@@ -119,15 +123,15 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <Label for="upload-caption"
-          >Caption <span class="font-normal text-muted-foreground"
-            >(for every network; edit each later)</span
+          >{m.brand_social_caption()} <span class="font-normal text-muted-foreground"
+            >{m.brand_social_caption_hint()}</span
           ></Label
         >
         <Textarea id="upload-caption" rows={3} bind:value={caption} />
       </div>
       <div class="flex flex-wrap items-end gap-4">
         <div class="flex flex-col gap-2">
-          <span class="text-sm font-medium" id="upload-status-label">Status</span>
+          <span class="text-sm font-medium" id="upload-status-label">{m.brand_social_status()}</span>
           <div
             class="inline-flex w-fit rounded-md border border-border p-0.5"
             role="group"
@@ -141,13 +145,13 @@
                 aria-pressed={status === s}
                 onclick={() => (status = s)}
               >
-                {SOCIAL_STATUS_LABELS[s]}
+                {statusLabel(s)}
               </Button>
             {/each}
           </div>
         </div>
         <div class="flex flex-col gap-1.5">
-          <Label for="upload-planned">Planned for</Label>
+          <Label for="upload-planned">{m.brand_social_planned_for()}</Label>
           <Input id="upload-planned" type="date" class="w-44" bind:value={plannedFor} />
         </div>
       </div>
@@ -159,12 +163,12 @@
         />
       {/if}
       <Dialog.Footer>
-        <Button type="button" variant="ghost" onclick={() => (open = false)}>Cancel</Button>
+        <Button type="button" variant="ghost" onclick={() => (open = false)}>{m.brand_social_cancel()}</Button>
         <Button
           type="submit"
           disabled={busy || files.length === 0 || networks.length === 0 || !title.trim()}
         >
-          {busy ? 'Uploading…' : 'Upload'}
+          {busy ? m.brand_social_uploading() : m.brand_social_upload()}
         </Button>
       </Dialog.Footer>
     </form>

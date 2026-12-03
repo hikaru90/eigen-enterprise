@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- the grouping is resolve() + a query string */
   import type { PageProps } from './$types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import { resolve } from '$app/paths'
 
@@ -10,13 +11,13 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Product signals', 'Settings')}</title>
+  <title>{docTitle(m.settings_traces_title(), m.settings_title())}</title>
 </svelte:head>
 
 <div class="space-y-4">
   <div>
-    <h2 class="text-base font-semibold tracking-tight">Product signals</h2>
-    <p class="text-xs text-foreground/60">What every box shared, {data.from_day} to {data.to_day}. Usage statistics only, never content.</p>
+    <h2 class="text-base font-semibold tracking-tight">{m.settings_traces_title()}</h2>
+    <p class="text-xs text-foreground/60">{m.settings_traces_intro({ from: data.from_day, to: data.to_day })}</p>
   </div>
   <nav class="flex flex-wrap gap-2 text-xs">
     {#each data.groups as g (g)}
@@ -24,11 +25,11 @@
     {/each}
   </nav>
   {#if data.rows.length === 0}
-    <p class="text-sm text-foreground/60">No signals yet.</p>
+    <p class="text-sm text-foreground/60">{m.settings_traces_empty()}</p>
   {:else}
     <table class="w-full text-left text-xs" data-testid="hub-stats">
       <thead class="text-foreground/60">
-        <tr><th class="py-1">{data.groupBy}</th><th>Spans</th><th>Error rate</th><th>p50</th><th>p95</th><th>Installs</th><th>Cost</th></tr>
+        <tr><th class="py-1">{data.groupBy}</th><th>{m.settings_traces_spans()}</th><th>{m.settings_traces_error_rate()}</th><th>p50</th><th>p95</th><th>{m.settings_traces_installs()}</th><th>{m.settings_traces_cost()}</th></tr>
       </thead>
       <tbody>
         {#each data.rows as r (r.key ?? '—')}
