@@ -2,6 +2,21 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W1b: Drive + Messages report into the brain; intake text sealed (merge `6ff0e11c`)
+
+- **Drive** (`modules/drive/brain-report.ts`, kind `file`):
+  - reports Markdown, CSV, text and office files through the existing parsers;
+  - audience comes from the grants on the file and the folders above it: a company grant → company; people or groups → members; none → owner;
+  - trash and delete send a delete report; restoring sends a higher version.
+- **Messages** (`modules/messages/brain-report.ts`, kind `message`): one item per message with a body. Public channel → company; private channel and DM → members.
+- **Both report through a reconcile** on their module tick (at most once a minute, `brain/intake/reconcile.ts`), not at each write site. Access changes happen outside both modules, in the access contract and group membership. A change without a timestamp is sent at the stored version + 1.
+- **Sealing:** `brain_item` title and text are encrypted with the company key, bound to their row and column. Earlier plaintext rows are sealed by the first tick, and an unsealed value fails loud.
+- **Decisions (owner may veto):** GitHub source mirrors and HTML pages are not reported, so the wiki doesn't see code. Over-size text (more than 25 MB, or more than 1 MB of text) is skipped, not cut short.
+- **Open:**
+  - the reconcile reads every Drive file and every message id each minute, which is fine at one company's size;
+  - message markup and mentions are stored raw;
+  - `src/lib/server/brain/intake/test-intake.ts` is a test helper living in `src/lib`.
+
 ## 2026-12-03 — Brain wiki W1a: the intake spine (merge `35b3d693`)
 
 - **Shipped (on the branch):**
