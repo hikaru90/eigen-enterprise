@@ -60,7 +60,7 @@ Ordered by what stops a recurrence first. TDD throughout (guardrail): every step
    - *Follow-up, not P0:* move from per-request reservations to per-transaction (`set_config(..., true)` inside `begin`) so a long LLM call or stream never pins a connection. Bigger change, needs its own plan.
 3. **Fail loud on pool exhaustion.** Waiting for a connection gets a deadline (e.g. 10 s). On expiry the request gets **503** "The company app is overloaded; try again in a moment." plus a log line naming the pool size, how many are waiting, and the routes currently holding connections. No silent hang, and no fallback either: the request fails explicitly.
 4. **Deadline on request bodies.** An upload body that sends no bytes for 30 s (or exceeds a total of size ÷ minimum rate) is aborted with 408 and its connection and memory freed. Set at the adapter/route level, not by trusting the client.
-5. **Background work gets its own pool.** Job queue, notification dispatch, repos and module ticks use a separate small pool (e.g. 3), so request pressure can't stop jobs and a stuck job can't take down requests.
+5. **Background work gets its own pool.** Job queue, notification dispatch, repos and module ticks use a separate pool (default 10; agent runs hold one across each LLM call), so request pressure can't stop jobs and a stuck job can't take down requests.
 
 ### P1 — Memory: uploads that don't triple in RAM
 

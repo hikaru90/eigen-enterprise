@@ -12,8 +12,8 @@ describe('pool config (env, validated: garbage throws, unset takes the documente
       )
   })
 
-  it('DB_BACKGROUND_POOL_MAX: default 3, a positive integer, anything else throws', () => {
-    expect(backgroundPoolMax({})).toBe(3)
+  it('DB_BACKGROUND_POOL_MAX: default 10 (agent runs hold one across each LLM call), a positive integer, anything else throws', () => {
+    expect(backgroundPoolMax({})).toBe(10)
     expect(backgroundPoolMax({ DB_BACKGROUND_POOL_MAX: '5' })).toBe(5)
     for (const bad of ['0', 'x', '1.5'])
       expect(() => backgroundPoolMax({ DB_BACKGROUND_POOL_MAX: bad })).toThrow(

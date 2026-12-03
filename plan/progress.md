@@ -11,11 +11,11 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - The request connection is now reserved on the first query (`src/lib/server/db/request-db.ts`).
   - Waiting for a connection has a 10 s deadline → 503 (`pool-gate.ts`, `DB_POOL_ACQUIRE_TIMEOUT_MS`).
   - Upload bodies have a 30 s idle deadline → 408 (`src/lib/server/http/body-deadline.ts`, 6 upload routes).
-  - Background loops get their own pool (`DB_BACKGROUND_POOL_MAX`, default 3).
+  - Background work gets its own pool (`DB_BACKGROUND_POOL_MAX`, default 10). The first gate run with 3 failed: agent runs hold a connection across each LLM call (`db-scoped-complete.ts` `withDbUser`) and ran out of the 3. Follow-up: stop pinning a connection across LLM calls.
   - `/healthz` reserves a connection with a 2 s deadline and runs `select 1`.
   - The ee watchdog (`ee/src/watchdog.ts`) probes a workload's `ee.json` `watchdog.path`: 3 failures → restart the slot, grace period, exponential backoff, paused during installs and upgrades.
   - Repro `src/lib/server/db/pool-exhaustion.pg.spec.ts` (6 cases) hung on the old code and passes now. Unit 12,632 passed, ee 766 passed, check 0 errors, lint 0 errors. E2e not run.
-- **Behaviour changes:** overload gives a 503 within 10 s instead of hanging; a stalled upload ends with a 408 after 30 s; up to `DB_POOL_MAX` + 3 connections. Work a request started that calls `getDb()` **after** the request has ended now throws `RequestDbEndedError`. It used to run on a connection already given back, which could carry someone else's session.
+- **Behaviour changes:** overload gives a 503 within 10 s instead of hanging; a stalled upload ends with a 408 after 30 s; up to `DB_POOL_MAX` + `DB_BACKGROUND_POOL_MAX` (20) connections. Work a request started that calls `getDb()` **after** the request has ended now throws `RequestDbEndedError`. It used to run on a connection already given back, which could carry someone else's session.
 - **Decision: watchdog rollout in two releases.** ee's `ee.json` contract is strict, so the old ee on a box would reject a `watchdog` key. This release ships the ee watchdog + `/healthz`. The next release adds `"watchdog": { "path": "/healthz" }` to the root `ee.json`. Until then os is not watched.
 - **Next:** P1 step 6 (stream uploads to disk) + 7 (upload cap, 429), step 10 (notify on `workload.watchdog_restarted`), step 11 (health read tool), step 12 (`DB_POOL_MAX=20` on cerberus), step 13 (runbook). Watchdog backoff memory resets on ee restart (could be seeded from the journal).
 

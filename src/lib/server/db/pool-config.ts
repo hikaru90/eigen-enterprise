@@ -18,9 +18,9 @@ function positiveInt(env: Env, key: string, whenUnset: number, unit = ''): numbe
 export const requestPoolMax = (env: Env = process.env): number =>
   positiveInt(env, 'DB_POOL_MAX', 10)
 
-/** Connections for background loops: job queue, tickers, module ticks (`DB_BACKGROUND_POOL_MAX`, default 3). */
+/** Connections for background work: job queue, tickers, module ticks, agent and co-worker runs (`DB_BACKGROUND_POOL_MAX`, default 10). Agent runs hold one across each LLM call (db-scoped-complete.ts withDbUser), so this matches the capacity background work had in the shared pool before the split. */
 export const backgroundPoolMax = (env: Env = process.env): number =>
-  positiveInt(env, 'DB_BACKGROUND_POOL_MAX', 3)
+  positiveInt(env, 'DB_BACKGROUND_POOL_MAX', 10)
 
 /** How long a caller waits for a pooled connection before failing loud (`DB_POOL_ACQUIRE_TIMEOUT_MS`, default 10 s). */
 export const poolAcquireTimeoutMs = (env: Env = process.env): number =>
