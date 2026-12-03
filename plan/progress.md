@@ -2,7 +2,7 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-03 — Brain wiki W1a: the intake spine (branch `t3/brain-intake-spine`, not merged)
+## 2026-12-03 — Brain wiki W1a: the intake spine (merge `35b3d693`)
 
 - **Shipped (on the branch):**
   - contract `src/lib/server/brain/intake/types.ts` (`BrainItem`, `BrainItemReport` upsert | delete, audience company | members | owner; only company items may feed the wiki);
