@@ -20,6 +20,7 @@
   import * as Card from '$lib/components/ui/card'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
 
   let {
     github,
@@ -41,26 +42,25 @@
 
 <Card.Root data-testid="github-connect-app">
   <Card.Header>
-    <Card.Title>Connect through a GitHub App</Card.Title>
+    <Card.Title>{m.modules_github_title()}</Card.Title>
     <Card.Description>
-      An app on your GitHub account that can list and read the repos you pick — only the repos you
-      choose, and only read.
+      {m.modules_github_description()}
     </Card.Description>
   </Card.Header>
   <Card.Content>
     {#if !github.connected && manifest}
       <ol class="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Click “Connect GitHub”. GitHub opens and shows a ready-made app for your company.</li>
-        <li>Click “Create GitHub App” there. It can only read code, and only of repos you pick.</li>
+        <li>{m.modules_github_step_connect()}</li>
+        <li>{m.modules_github_step_create()}</li>
         <li>
-          GitHub then asks where to install it: pick your account or organization and the repos.
+          {m.modules_github_step_install()}
         </li>
-        <li>You come back here and the app shows as connected.</li>
+        <li>{m.modules_github_step_back()}</li>
       </ol>
       <form method="POST" action={manifestAction} class="mt-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="manifest" value={manifest.json} />
         <Label class="min-w-48 flex-1" for="github-org">
-          GitHub organization (leave empty for your personal account)
+          {m.modules_github_org_label()}
           <Input dictation={false}
             id="github-org"
             bind:value={githubOrg}
@@ -69,13 +69,14 @@
             autocomplete="off"
           />
         </Label>
-        <Button type="submit" data-testid="github-connect-start">Connect GitHub</Button>
+        <Button type="submit" data-testid="github-connect-start">{m.modules_repos_connect()}</Button>
       </form>
     {:else if github.connected && !github.installed}
       <p class="text-sm text-muted-foreground" data-testid="github-app-not-installed">
-        The app <strong>{github.appSlug}</strong> exists but is not installed yet.
+        {m.modules_github_not_installed_before()} <strong>{github.appSlug}</strong>
+        {m.modules_github_not_installed_after()}
         <a class="underline" rel="external" href={github.manageUrl}
-          >Install it on your repositories</a
+          >{m.modules_github_install_link()}</a
         >.
       </p>
     {:else}
@@ -83,15 +84,17 @@
         class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
         data-testid="github-connected"
       >
-        <Badge data-testid="github-installed-badge">Installed</Badge>
-        <span> Connected through the GitHub App <strong>{github.appSlug}</strong>.</span>
+        <Badge data-testid="github-installed-badge">{m.modules_github_installed()}</Badge>
+        <span>
+          {m.modules_github_connected_before()} <strong>{github.appSlug}</strong>.</span
+        >
       </p>
       {#if github.manageUrl}
         <a
           class="mt-2 inline-block text-sm underline"
           rel="external"
           href={github.manageUrl}
-          data-testid="github-manage-link">Manage the installation on GitHub</a
+          data-testid="github-manage-link">{m.modules_github_manage()}</a
         >
       {/if}
     {/if}

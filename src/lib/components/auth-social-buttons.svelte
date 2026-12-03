@@ -2,6 +2,7 @@
   import { authClient } from '$lib/auth-client'
   import { Button } from '$lib/components/ui/button'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import type { SocialProviderId } from '$lib/server/auth-social'
 
   let {
@@ -18,9 +19,9 @@
   let busy = $state<SocialProviderId | null>(null)
   let errorMessage = $state<string | null>(null)
 
-  const labels: Record<SocialProviderId, string> = {
-    google: 'Continue with Google',
-    github: 'Continue with GitHub',
+  const providerNames: Record<SocialProviderId, string> = {
+    google: 'Google',
+    github: 'GitHub',
   }
 
   function providerButtonClass(provider: SocialProviderId): string {
@@ -37,7 +38,7 @@
     try {
       await authClient.signIn.social({ provider, callbackURL })
     } catch (err) {
-      errorMessage = err instanceof Error ? err.message : 'Social sign-in failed'
+      errorMessage = err instanceof Error ? err.message : m.auth_social_failed()
       busy = null
     }
   }
@@ -73,7 +74,9 @@
             />
           </svg>
         {/if}
-        {busy === provider ? 'Redirecting…' : labels[provider]}
+        {busy === provider
+          ? m.auth_social_redirecting()
+          : m.auth_social_continue_with({ provider: providerNames[provider] })}
       </Button>
     {/each}
     {#if errorMessage}

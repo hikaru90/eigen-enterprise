@@ -35,7 +35,7 @@
    */
   let {
     profile,
-    submitLabel = 'Save',
+    submitLabel = m.ui_profile_save(),
     requireComplete = false,
     onsaved,
     onpicture,
@@ -148,14 +148,14 @@
     shot.height = videoEl.videoHeight
     const ctx = shot.getContext('2d')
     if (!ctx) {
-      error = { error: 'This browser can’t draw the picture.', agent: null }
+      error = { error: m.ui_profile_cannot_draw(), agent: null }
       return
     }
     ctx.drawImage(videoEl, 0, 0)
     closeCamera()
     shot.toBlob((blob) => {
       if (!blob) {
-        error = { error: 'The photo could not be made.', agent: null }
+        error = { error: m.ui_profile_photo_failed(), agent: null }
         return
       }
       loadPicture(new File([blob], 'photo.png', { type: blob.type }))
@@ -165,7 +165,7 @@
   function loadPicture(file: File) {
     if (!file.type.startsWith('image/')) {
       error = {
-        error: `“${file.name}” isn’t a picture. Choose a JPEG, PNG, WebP or GIF.`,
+        error: m.ui_profile_not_a_picture({ name: file.name }),
         agent: null,
       }
       return
@@ -183,7 +183,7 @@
     img.onerror = () => {
       URL.revokeObjectURL(url)
       error = {
-        error: `This browser can’t open “${file.name}”. Choose a JPEG, PNG, WebP or GIF.`,
+        error: m.ui_profile_cannot_open({ name: file.name }),
         agent: null,
       }
     }
@@ -244,23 +244,21 @@
   /** The cropped square, resized to 256 px, as WebP (fails loud when the browser can't encode WebP). */
   function renderWebp(): Promise<Blob> {
     return new Promise((resolve, reject) => {
-      if (!source || !crop) return reject(new Error('Choose a picture first.'))
+      if (!source || !crop) return reject(new Error(m.ui_profile_choose_first()))
       const out = document.createElement('canvas')
       out.width = AVATAR_SIZE
       out.height = AVATAR_SIZE
       const ctx = out.getContext('2d')
-      if (!ctx) return reject(new Error('This browser can’t draw the picture.'))
+      if (!ctx) return reject(new Error(m.ui_profile_cannot_draw()))
       const { sx, sy, side } = sourceRect(source.naturalWidth, source.naturalHeight, crop)
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(source, sx, sy, side, side, 0, 0, AVATAR_SIZE, AVATAR_SIZE)
       out.toBlob(
         (blob) => {
-          if (!blob) return reject(new Error('The picture could not be made.'))
+          if (!blob) return reject(new Error(m.ui_profile_picture_failed()))
           if (blob.type !== 'image/webp') {
             return reject(
-              new Error(
-                'This browser can’t save WebP pictures. Try a current Chrome, Edge, Firefox or Safari.',
-              ),
+              new Error(m.ui_profile_no_webp()),
             )
           }
           resolve(blob)
@@ -284,12 +282,12 @@
       })
       const body = (await res.json().catch(() => ({}))) as { profile?: EditableProfile }
       if (!res.ok || !body.profile) {
-        error = shownErrorOf(body) ?? { error: `Upload failed (${res.status}).`, agent: null }
+        error = shownErrorOf(body) ?? { error: m.ui_profile_upload_failed({ status: res.status }), agent: null }
         return
       }
       image = body.profile.image
       discardSource()
-      notice = 'Picture saved.'
+      notice = m.ui_profile_picture_saved()
       await onpicture?.(body.profile)
     } catch (err) {
       error = { error: err instanceof Error ? err.message : String(err), agent: null }
@@ -312,13 +310,13 @@
       })
       const body = (await res.json().catch(() => ({}))) as { profile?: EditableProfile }
       if (!res.ok || !body.profile) {
-        error = shownErrorOf(body) ?? { error: `Saving failed (${res.status}).`, agent: null }
+        error = shownErrorOf(body) ?? { error: m.ui_profile_save_failed({ status: res.status }), agent: null }
         return
       }
       firstName = body.profile.firstName
       lastName = body.profile.lastName
       image = body.profile.image
-      notice = 'Profile saved.'
+      notice = m.ui_profile_saved()
       await onsaved?.(body.profile)
     } catch (err) {
       error = { error: err instanceof Error ? err.message : String(err), agent: null }
@@ -352,7 +350,7 @@
           class="cursor-grab touch-none rounded-xl border border-border bg-foreground/[0.04] outline-none focus-visible:ring-2 -ring active:cursor-grabbing"
           style="width: {VIEW}px; height: {VIEW}px;"
           tabindex="0"
-          aria-label="Crop preview — drag or use the arrow keys to move the picture"
+          aria-label={m.ui_profile_crop_label()}
           onpointerdown={onPointerDown}
           onpointermove={onPointerMove}
           onpointerup={onPointerUp}
@@ -360,7 +358,7 @@
           onkeydown={onCropKey}
         ></canvas>
         <label class="flex w-full items-center gap-2 text-xs text-muted-foreground">
-          Zoom
+          {m.ui_profile_zoom()}
           <input
             type="range"
             min="1"
@@ -369,7 +367,7 @@
             value={crop?.zoom ?? 1}
             oninput={onZoom}
             class="flex-1 accent-primary"
-            aria-label="Zoom"
+            aria-label={m.ui_profile_zoom()}
             data-testid="profile-crop-zoom"
           />
         </label>
@@ -378,10 +376,9 @@
       <UserAvatar name={displayName} {image} size="xl" testid="profile-avatar" />
     {/if}
     <div class="min-w-0 space-y-2">
-      <p class="text-sm font-medium">Profile picture</p>
+      <p class="text-sm font-medium">{m.ui_profile_picture_title()}</p>
       <p class="text-xs text-muted-foreground">
-        {#if source}Drag to frame your face, then use it.{:else}A photo people recognise you by —
-          square, it’s cropped here.{/if}
+        {#if source}{m.ui_profile_crop_hint()}{:else}{m.ui_profile_picture_hint()}{/if}
       </p>
       <input
         bind:this={fileInput}
@@ -423,14 +420,14 @@
             data-testid="profile-crop-apply"
           >
             {#if uploading}<LoaderCircle class="size-4 animate-spin" />{/if}
-            Use this picture
+            {m.ui_profile_use_picture()}
           </Button>
           <Button
             type="button"
             size="sm"
             variant="outline"
             onclick={discardSource}
-            disabled={uploading}>Cancel</Button
+            disabled={uploading}>{m.profile_camera_cancel()}</Button
           >
         {:else}
           <Button
@@ -441,7 +438,7 @@
             data-testid="profile-picture-choose"
           >
             <Camera class="size-4" />
-            {image ? 'Change picture' : 'Choose a picture'}
+            {image ? m.ui_profile_change_picture() : m.ui_profile_choose_picture()}
           </Button>
           <Button
             type="button"
@@ -460,7 +457,7 @@
 
   <div class="grid gap-4 sm:grid-cols-2">
     <div class="space-y-1.5">
-      <Label for="profile-first-name">First name</Label>
+      <Label for="profile-first-name">{m.ui_profile_first_name()}</Label>
       <Input
         id="profile-first-name"
         bind:value={firstName}
@@ -471,7 +468,7 @@
       />
     </div>
     <div class="space-y-1.5">
-      <Label for="profile-last-name">Last name</Label>
+      <Label for="profile-last-name">{m.ui_profile_last_name()}</Label>
       <Input
         id="profile-last-name"
         bind:value={lastName}
@@ -500,7 +497,7 @@
       {submitLabel}
     </Button>
     {#if requireComplete && !image}
-      <span class="text-xs text-muted-foreground">Add a picture to continue.</span>
+      <span class="text-xs text-muted-foreground">{m.ui_profile_add_picture()}</span>
     {/if}
   </div>
 </form>

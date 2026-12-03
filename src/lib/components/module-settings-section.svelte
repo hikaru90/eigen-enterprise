@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- data-held hrefs go through appHref(), which calls resolve() */
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
+  import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
   import type { ModuleSettingsSlot } from '$lib/shell/module-settings'
 
@@ -10,7 +11,7 @@
 
 {#if !slot}
   <p class="text-sm text-muted-foreground" data-testid="module-settings-empty">
-    This module has no settings yet.
+    {m.modules_settings_none()}
   </p>
 {:else}
   {#if slot.note}<p class="mb-3 text-sm text-foreground/65">{slot.note}</p>{/if}

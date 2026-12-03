@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { APP_UPDATED_SENTENCE } from '$lib/app-update/detect'
   import { appUpdate, reloadPage } from '$lib/app-update/state.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "eigenEnterprise was updated — reload to open this." with a Reload button:
@@ -33,6 +33,6 @@
   })
 </script>
 
-<ErrorNotice class={className} {testid} error={APP_UPDATED_SENTENCE} {attempted}>
-  <Button size="sm" variant="outline" onclick={() => reload()}>Reload</Button>
+<ErrorNotice class={className} {testid} error={m.ui_app_updated()} {attempted}>
+  <Button size="sm" variant="outline" onclick={() => reload()}>{m.ui_reload()}</Button>
 </ErrorNotice>

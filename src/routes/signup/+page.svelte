@@ -13,6 +13,7 @@
   import { Label } from '$lib/components/ui/label'
   import { websiteLegalUrl } from '$lib/legal/website-legal-urls'
   import AuthCodeStep from '$lib/components/auth-code-step.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { signUpCodeRequestSchema } from '$lib/validation/auth'
 
   const websiteOrigin = (import.meta.env.PUBLIC_WEBSITE_ORIGIN ?? '').replace(/\/$/, '')
@@ -43,12 +44,16 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(data.openJoin ? 'Join' : 'Sign up')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.openJoin ? m.auth_join() : m.auth_sign_up())}</title></svelte:head>
 
 <PublicFrame
-  title={data.openJoin ? `Join ${data.companyName ?? 'the company'}` : 'Create an account'}
+  title={data.openJoin
+    ? data.companyName
+      ? m.auth_signup_join_company({ company: data.companyName })
+      : m.auth_signup_join_the_company()
+    : m.auth_signup_create_title()}
   subtitle={data.openJoin
-    ? 'Verify your email with a sign-in code and you are in, as a member.'
+    ? m.auth_signup_join_subtitle()
     : data.plan
       ? signupPlanSubtitle(data.plan)
       : null}
@@ -88,25 +93,25 @@
                 aria-describedby={fieldErrors.acceptTerms ? 'accept-terms-error' : undefined}
               />
               <span>
-                I accept the
+                {m.auth_signup_accept_before()}
                 <a
                   href={termsHref}
                   class="text-foreground underline underline-offset-2"
                   target="_blank"
                   rel="noopener noreferrer external"
                 >
-                  Terms of Service (AGB)
+                  {m.auth_signup_terms()}
                 </a>
-                and
+                {m.auth_signup_accept_and()}
                 <a
                   href={privacyHref}
                   class="text-foreground underline underline-offset-2"
                   target="_blank"
                   rel="noopener noreferrer external"
                 >
-                  Privacy Policy
+                  {m.auth_signup_privacy()}
                 </a>
-                , including receiving emails related to my account and the Service.
+                {m.auth_signup_accept_after()}
                 <span class="text-muted-foreground">
                   (
                   <a
@@ -115,7 +120,7 @@
                     target="_blank"
                     rel="noopener noreferrer external"
                   >
-                    Imprint
+                    {m.auth_signup_imprint()}
                   </a>
                   )
                 </span>
@@ -132,7 +137,7 @@
             <AuthSocialButtons providers={data.socialProviders} disabled={!acceptTerms} />
             {#if !acceptTerms}
               <p class="text-muted-foreground text-xs">
-                Accept the Terms of Service (AGB) above before continuing with a social provider.
+                {m.auth_signup_accept_first()}
               </p>
             {/if}
             <div class="relative py-1">
@@ -140,13 +145,13 @@
               <p
                 class="text-muted-foreground absolute inset-x-0 top-1/2 -translate-y-1/2 bg-card px-2 text-center text-xs mx-auto w-fit"
               >
-                or
+                {m.auth_or()}
               </p>
             </div>
           {/if}
 
           <div class="space-y-1">
-            <Label for="email">Email</Label>
+            <Label for="email">{m.auth_email_label()}</Label>
             <input
               id="email"
               type="email"
@@ -160,9 +165,9 @@
               <p id="email-error" class="text-destructive text-xs">{fieldErrors.email}</p>
             {/if}
           </div>
-          <p class="text-muted-foreground text-xs">No password: we email you a 6-digit code.</p>
+          <p class="text-muted-foreground text-xs">{m.auth_signup_no_password()}</p>
           <Button type="submit" class="w-full rounded-[4px]" data-testid="signup-submit"
-            >{data.openJoin ? 'Join' : 'Create account'}</Button
+            >{data.openJoin ? m.auth_join() : m.auth_signup_create_account()}</Button
           >
           {#if form && 'message' in form && form.message}
             <ErrorNotice
@@ -175,9 +180,9 @@
         </form>
 
         <p class="text-muted-foreground text-center text-xs">
-          Already have an account?
+          {m.auth_signup_have_account()}
           <a href={resolve('/login')} class="text-foreground underline-offset-2 hover:underline"
-            >Sign in</a
+            >{m.auth_sign_in()}</a
           >
         </p>
       {/if}

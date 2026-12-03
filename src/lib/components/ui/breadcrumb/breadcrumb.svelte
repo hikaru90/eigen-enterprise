@@ -2,6 +2,7 @@
 	import type { WithElementRef } from "$lib/utils.js";
 	import { cn } from "$lib/utils.js";
 	import type { HTMLAttributes } from "svelte/elements";
+	import { m } from '$lib/paraglide/messages.js';
 
 	let {
 		ref = $bindable(null),
@@ -14,7 +15,7 @@
 <nav
 	bind:this={ref}
 	data-slot="breadcrumb"
-	aria-label="breadcrumb"
+	aria-label={m.ui_breadcrumb()}
 	class={cn(className)}
 	{...restProps}
 >

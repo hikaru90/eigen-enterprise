@@ -4,6 +4,7 @@
   import MessageSquare from '@lucide/svelte/icons/message-square'
   import { resolve } from '$app/paths'
   import * as Dialog from '$lib/components/ui/dialog'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The Add dialog behind the Add button on the Website module's front page: the
@@ -21,21 +22,19 @@
     onOpenChange: (open: boolean) => void
   } = $props()
 
-  const BUILD_PREFILL = 'Build me an app: '
-
-  const options = [
+  // Built at render time so the texts follow the locale.
+  const options = () => [
     {
       icon: MessageSquare,
-      href: `/?prefill=${encodeURIComponent(BUILD_PREFILL)}`,
-      title: 'Build it with chat',
-      description: 'Describe an app or website and build it with your agent.',
+      href: `/?prefill=${encodeURIComponent(m.modules_add_app_build_prefill())}`,
+      title: m.modules_add_app_build_title(),
+      description: m.modules_add_app_build_description(),
     },
     {
       icon: GitBranch,
       href: resolve('/m/website/apps/new'),
-      title: 'Connect a repo',
-      description:
-        'Public or private GitHub repositories. Private repos use a read-only deploy key.',
+      title: m.modules_add_app_repo_title(),
+      description: m.modules_add_app_repo_description(),
     },
   ]
 </script>
@@ -43,13 +42,13 @@
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Content class="max-w-lg">
     <Dialog.Header>
-      <Dialog.Title>Add an app</Dialog.Title>
-      <Dialog.Description>Where should the next app come from?</Dialog.Description>
+      <Dialog.Title>{m.modules_add_app_title()}</Dialog.Title>
+      <Dialog.Description>{m.modules_add_app_description()}</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-2">
       <!-- eslint-disable svelte/no-navigation-without-resolve -- the chat draft
            travels as a query param (?prefill=), which resolve() can't carry. -->
-      {#each options as option (option.href)}
+      {#each options() as option (option.href)}
         <a
           href={option.href}
           class="group flex items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:border-foreground/25 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 -ring"

@@ -4,6 +4,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Passwordless step 2 (shared by /signup and /login): enter the 6-digit code
@@ -45,7 +46,7 @@
   {/if}
   {#if askName}
     <div class="space-y-1">
-      <Label for="name">Your name</Label>
+      <Label for="name">{m.auth_your_name()}</Label>
       <input
         id="name"
         name="name"
@@ -58,7 +59,7 @@
     </div>
   {/if}
   <div class="space-y-1">
-    <Label for="code">Code</Label>
+    <Label for="code">{m.auth_code_label()}</Label>
     <input
       id="code"
       name="code"
@@ -70,7 +71,7 @@
       class="border-input bg-card text-foreground h-11 w-full border px-2.5 text-center font-mono text-lg tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
     />
   </div>
-  <Button type="submit" class="w-full rounded-[4px]">Continue</Button>
+  <Button type="submit" class="w-full rounded-[4px]">{m.auth_code_continue()}</Button>
   {#if error}
     <ErrorNotice
       class="text-xs"
@@ -86,6 +87,6 @@
   <input type="hidden" name="acceptTerms" value="on" />
   {#if backup}<input type="hidden" name="to" value="backup" />{/if}
   <button type="submit" class="text-muted-foreground text-xs underline-offset-2 hover:underline">
-    Send a new code
+    {m.auth_code_resend()}
   </button>
 </form>
