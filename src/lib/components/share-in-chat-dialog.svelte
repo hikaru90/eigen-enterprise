@@ -60,6 +60,7 @@
 </script>
 
 <script lang="ts">
+  import DictationField from '$lib/voice/dictation-field.svelte'
   import { onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -96,6 +97,7 @@
   let files = $state<ShareFileOption[]>([])
   let query = $state('')
   let text = $state('')
+  let textEl = $state<HTMLTextAreaElement | null>(null)
   let busy = $state(false)
   let missing = $state<Array<{ id: string; name: string }> | null>(null)
   let error = $state<ShownError | null>(null)
@@ -225,11 +227,14 @@
       {/if}
       <label class="flex flex-col gap-1 text-sm">
         <span class="text-muted-foreground">{m.share_in_chat_text()}</span>
-        <textarea
-          class="min-h-16 rounded-md border bg-background px-2.5 py-1.5 text-sm"
-          bind:value={text}
-          data-testid="share-in-chat-text"
-        ></textarea>
+        <DictationField field={textEl} kind="textarea" testid="share-in-chat-voice">
+          <textarea
+            bind:this={textEl}
+            class="min-h-16 w-full rounded-md border bg-background py-1.5 pr-10 pl-2.5 text-sm"
+            bind:value={text}
+            data-testid="share-in-chat-text"
+          ></textarea>
+        </DictationField>
       </label>
     {/if}
 

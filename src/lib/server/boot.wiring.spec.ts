@@ -639,6 +639,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'messages.members',
   'messages.open_dm',
   'messages.post',
+  // Wish 80e2808a: share a Drive file in a chat as a link.
+  'messages.share_file',
   'messages.presence',
   'messages.react',
   'messages.read',
