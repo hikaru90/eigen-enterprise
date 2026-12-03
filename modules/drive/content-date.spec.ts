@@ -108,3 +108,48 @@ describe('drive content date: the date formats', () => {
     expect(parsePdfDate('yesterday')).toBeNull()
   })
 })
+
+describe('drive content date: a large PDF is read only where its dates are (upload speed)', () => {
+  const MB = 1024 * 1024
+  /** `size` bytes of a PDF with `info` placed `at` (head, tail, or a byte offset reached via the xref). */
+  function bigPdf(size: number, info: string, where: 'head' | 'tail' | 'middle'): Uint8Array {
+    const buf = Buffer.alloc(size, 0x20)
+    const head = '%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n'
+    buf.write(head, 0, 'latin1')
+    const obj = `3 0 obj << ${info} >> endobj\n`
+    const objAt = where === 'head' ? head.length : where === 'middle' ? Math.floor(size / 2) : size - 4096
+    buf.write(obj, objAt, 'latin1')
+    const xrefAt = size - 1024
+    const xref = `xref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000000 00000 f \n${String(objAt).padStart(10, '0')} 00000 n \ntrailer << /Root 1 0 R /Info 3 0 R /Size 4 >>\nstartxref\n${xrefAt}\n%%EOF\n`
+    buf.write(xref, xrefAt, 'latin1')
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+  }
+
+  it('finds the creation date in the head of a 50 MB PDF fast', async () => {
+    const bytes = bigPdf(50 * MB, '/CreationDate (D:20190314)', 'head')
+    const t = performance.now()
+    expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2019-03-14T00:00:00.000Z'), kind: 'created' })
+    expect(performance.now() - t).toBeLessThan(5)
+  })
+
+  it('finds the creation date in the tail of a 50 MB PDF fast', async () => {
+    const bytes = bigPdf(50 * MB, '/CreationDate (D:20200101)', 'tail')
+    const t = performance.now()
+    expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2020-01-01T00:00:00.000Z'), kind: 'created' })
+    expect(performance.now() - t).toBeLessThan(5)
+  })
+
+  it('finds an Info dictionary in the middle through the trailer and xref, without scanning the file', async () => {
+    const bytes = bigPdf(50 * MB, '/CreationDate (D:20210707)', 'middle')
+    const t = performance.now()
+    expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2021-07-07T00:00:00.000Z'), kind: 'created' })
+    expect(performance.now() - t).toBeLessThan(5)
+  })
+
+  it('a 50 MB PDF without any date is answered fast with null', async () => {
+    const bytes = bigPdf(50 * MB, '/Title (x)', 'middle')
+    const t = performance.now()
+    expect(await contentDateOf(bytes, 'application/pdf')).toBeNull()
+    expect(performance.now() - t).toBeLessThan(5)
+  })
+})
