@@ -26,8 +26,21 @@ export type ShareTargets = {
 
 export type DriveAccessPort = {
   canAccess(userId: string, ref: DriveResourceRef, level: AccessLevel): Promise<boolean>
+  /**
+   * The strongest level the user holds on each item (keyed `type:id`; absent
+   * = none): for each exactly what canAccess decides with that chain, read
+   * once for all of them (a listing is a few reads, not a few per item).
+   */
+  levels(userId: string, refs: readonly DriveResourceRef[]): Promise<Map<string, AccessLevel>>
+  /**
+   * The folders and files a grant names the user on (directly, via a group or
+   * the whole company); `everything` for the owner and admins, who hold manage on all.
+   */
+  grantedItems(userId: string): Promise<{ everything: boolean; items: Array<{ resourceType: 'folder' | 'file'; resourceId: string }> }>
   /** Grants set directly on this resource (not inherited ones). Drive has already checked manage. */
   listGrants(resourceType: 'folder' | 'file', resourceId: string): Promise<Grant[]>
+  /** Grants set directly on any of these resources, in one read. Drive has already checked manage. */
+  listGrantsOn(resources: ReadonlyArray<{ resourceType: 'folder' | 'file'; resourceId: string }>): Promise<Grant[]>
   /** The first grants of an item its creator just made (a member creating a folder becomes its manager). */
   initializeGrants(creatorId: string, resourceType: 'folder' | 'file', resourceId: string, grants: Grant[]): Promise<void>
   /** Replaces the resource's direct grants (validated + audited; the contract checks the actor holds manage). */
@@ -66,7 +79,7 @@ export function levelCovers(have: AccessLevel, need: AccessLevel): boolean {
 }
 
 export type ContractDeps = {
-  access: Pick<Access, 'canAccess' | 'setGrants' | 'initializeGrants'>
+  access: Pick<Access, 'canAccess' | 'effectiveLevels' | 'grantedResources' | 'setGrants' | 'initializeGrants'>
   store: Pick<AccessStore, 'grantsOn' | 'replaceGrants'>
   shareTargets: () => Promise<ShareTargets>
   /** Where systemGrants are recorded (the contract's own audit: kernel_events). */
@@ -81,7 +94,19 @@ export function contractDriveAccess(deps: ContractDeps): DriveAccessPort {
   const keys = (gs: Grant[]) => gs.map((g) => ({ subject: subjectKey(g.subject), level: g.level }))
   return {
     canAccess: (userId, ref, level) => deps.access.canAccess(userId, ref.resourceType, ref.resourceId, level, { ancestors: ref.folderChain }),
+    levels: (userId, refs) => deps.access.effectiveLevels(userId, refs.map((r) => ({ resourceType: r.resourceType, resourceId: r.resourceId, ancestors: r.folderChain }))),
+    async grantedItems(userId) {
+      const { everything, resources } = await deps.access.grantedResources(userId, ['folder', 'file'])
+      const items: Array<{ resourceType: 'folder' | 'file'; resourceId: string }> = []
+      for (const r of resources) {
+        if (r.resourceType === 'channel') throw new Error(`drive grant lookup returned a channel grant for ${r.resourceId}`)
+        items.push({ resourceType: r.resourceType, resourceId: r.resourceId })
+      }
+      return { everything, items }
+    },
     listGrants: direct,
+    // The contract store reads many resources in IN (…) chunks of its own.
+    listGrantsOn: (resources) => deps.store.grantsOn(resources),
     async initializeGrants(creatorId, type, id, grants) {
       await deps.access.initializeGrants(creatorId, type, id, inputs(grants))
     },
@@ -131,9 +156,14 @@ export async function liveDriveAccess(): Promise<DriveAccessPort> {
     folder: async (id: string) => (await dbDriveStore.getFolder(id)) !== null,
     file: async (id: string) => (await dbDriveStore.getFile(id)) !== null,
   }
+  // The batch resolvers let a listing check that its items exist in one read (effectiveLevels).
+  const many = {
+    folder: async (ids: readonly string[]) => new Set((await dbDriveStore.getFolders([...ids])).map((f) => f.id)),
+    file: async (ids: readonly string[]) => new Set((await dbDriveStore.getFiles([...ids])).map((f) => f.id)),
+  }
   if (!registered) {
-    accessMod.registerResourceResolver('folder', resolvers.folder)
-    accessMod.registerResourceResolver('file', resolvers.file)
+    accessMod.registerResourceResolver('folder', resolvers.folder, many.folder)
+    accessMod.registerResourceResolver('file', resolvers.file, many.file)
     registered = true
   }
   return contractDriveAccess({

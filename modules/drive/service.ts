@@ -517,6 +517,80 @@ export function createDriveService(deps: DriveDeps) {
     return (await chainFrom(parentId)).some((f) => f.trashedAt !== null)
   }
 
+  /*
+   * Listings decide for many items at once, with exactly the rules of
+   * allows/inTrash above: the folders above all of them are read in one go
+   * (foldersWithAncestors), and the actor's level on each item, with its
+   * chain, in one access read (access.levels). A listing is then a handful
+   * of reads however many items it holds.
+   */
+  type Entry = { type: ItemType; item: DriveFolder | DriveFile }
+  type Rights = { chain: DriveFolder[]; can: (level: AccessLevel) => boolean }
+
+  /** These folders and every folder above them, by id, in one read. */
+  async function folderMapFor(folderIds: ReadonlyArray<string | null>): Promise<Map<string, DriveFolder>> {
+    const ids = [...new Set(folderIds.filter((id): id is string => id !== null))]
+    const map = new Map<string, DriveFolder>()
+    if (ids.length > 0) for (const f of await store.foldersWithAncestors(ids)) map.set(f.id, f)
+    return map
+  }
+
+  /** chainFrom over a folder map: the same folders in the same order, the same failures. */
+  function chainIn(map: ReadonlyMap<string, DriveFolder>, parentId: string | null): DriveFolder[] {
+    const out: DriveFolder[] = []
+    const seen = new Set<string>()
+    let id = parentId
+    while (id) {
+      if (seen.has(id)) throw new Error(`drive folder cycle at ${id}`)
+      seen.add(id)
+      const f = map.get(id)
+      if (!f) throw new Error(`drive folder ${id} is missing from its child's chain`)
+      out.push(f)
+      id = f.parentId
+    }
+    return out
+  }
+
+  /** What `allows` answers for each entry (and its chain), with the chains and levels read once for all. */
+  async function rightsEach(actor: Actor, entries: readonly Entry[], known?: ReadonlyMap<string, DriveFolder>): Promise<Rights[]> {
+    if (entries.length === 0) return []
+    const map = known ?? (await folderMapFor(entries.map((e) => parentOf(e.item))))
+    const chains = entries.map((e) => chainIn(map, parentOf(e.item)))
+    let levels: Array<AccessLevel | null>
+    if (actor.kind === 'agent') levels = entries.map(() => 'manage')
+    else {
+      const got = await access.levels(
+        actor.userId,
+        entries.map((e, i) => ({ resourceType: e.type, resourceId: e.item.id, folderChain: chains[i]!.map((f) => f.id) })),
+      )
+      levels = entries.map((e) => got.get(`${e.type}:${e.item.id}`) ?? null)
+    }
+    return entries.map((e, i) => {
+      const chain = chains[i]!
+      const have = levels[i]!
+      return {
+        chain,
+        can: (level: AccessLevel) => {
+          if (level === 'edit' && sourceRootOf(e.item, chain)) return false
+          return have !== null && LEVEL_RANK[have] >= LEVEL_RANK[level]
+        },
+      }
+    })
+  }
+
+  /** For each parent id: the nearest archived folder from it up that the actor can open (archivedAbove for many). */
+  async function archivedAboveEach(actor: Actor, parentIds: ReadonlyArray<string | null>): Promise<Array<Crumb | null>> {
+    const map = await folderMapFor(parentIds)
+    const chains = parentIds.map((id) => chainIn(map, id))
+    const archived = [...new Map(chains.flat().filter((f) => f.archivedAt).map((f) => [f.id, f])).values()]
+    const rights = await rightsEach(actor, archived.map((item) => ({ type: 'folder' as const, item })), map)
+    const open = new Set(archived.filter((_, i) => rights[i]!.can('view')).map((f) => f.id))
+    return chains.map((chain) => {
+      const f = chain.find((c) => c.archivedAt && open.has(c.id))
+      return f ? { id: f.id, name: f.name } : null
+    })
+  }
+
   async function requireFolder(actor: Actor, id: string, level: AccessLevel): Promise<DriveFolder> {
     return (await requireItem(actor, 'folder', id, level)) as DriveFolder
   }
@@ -551,8 +625,9 @@ export function createDriveService(deps: DriveDeps) {
     chain: DriveFolder[],
     item: DriveFolder | DriveFile,
   ): Promise<{ root: PathRoot; path: Crumb[] }> {
+    const opens = await rightsEach(actor, chain.map((item) => ({ type: 'folder' as const, item })))
     let start = 0
-    while (start < chain.length && !(await allows(actor, 'folder', chain[start]!, 'view'))) start++
+    while (start < chain.length && !opens[start]!.can('view')) start++
     let visibleChain = chain.slice(start)
     const top = visibleChain[0] ?? item
     let root: PathRoot
@@ -710,30 +785,28 @@ export function createDriveService(deps: DriveDeps) {
     items: { folders: DriveFolder[]; files: DriveFile[] },
     opts: { archived: 'hide' | 'include' },
   ) {
-    const out: ItemView[] = []
-    const withRights = async (type: ItemType, f: DriveFolder | DriveFile, v: ItemView) => ({
-      ...v,
-      canEdit: await allows(actor, type, f, 'edit'),
-      canManage: await allows(actor, type, f, 'manage'),
-    })
     const shown = (f: DriveFolder | DriveFile) =>
       !f.trashedAt && (opts.archived === 'include' || !f.archivedAt)
-    for (const f of items.folders)
-      if (shown(f) && !(await inTrash(f.parentId)) && (await allows(actor, 'folder', f, 'view')))
-        out.push(await withRights('folder', f, folderView(f)))
-    for (const f of items.files)
-      if (shown(f) && !(await inTrash(f.folderId)) && (await allows(actor, 'file', f, 'view')))
-        out.push(await withRights('file', f, fileView(f)))
+    const candidates: Entry[] = [
+      ...items.folders.filter(shown).map((item) => ({ type: 'folder' as const, item })),
+      ...items.files.filter(shown).map((item) => ({ type: 'file' as const, item })),
+    ]
+    const map = await folderMapFor(candidates.map((e) => parentOf(e.item)))
+    const live = candidates.filter((e) => !chainIn(map, parentOf(e.item)).some((f) => f.trashedAt !== null))
+    const rights = await rightsEach(actor, live, map)
+    const out: ItemView[] = []
+    live.forEach((e, i) => {
+      const r = rights[i]!
+      if (!r.can('view')) return
+      const v = e.type === 'folder' ? folderView(e.item as DriveFolder) : fileView(e.item as DriveFile)
+      out.push({ ...v, canEdit: r.can('edit'), canManage: r.can('manage') })
+    })
     return out
   }
 
   /** The nearest folder from parentId up that is archived and that the actor can open, if any. */
   async function archivedAbove(actor: Actor, parentId: string | null): Promise<Crumb | null> {
-    for (const f of await chainFrom(parentId)) {
-      if (f.archivedAt && (await allows(actor, 'folder', f, 'view')))
-        return { id: f.id, name: f.name }
-    }
-    return null
+    return (await archivedAboveEach(actor, [parentId]))[0]!
   }
 
   async function setArchived(
@@ -820,13 +893,14 @@ export function createDriveService(deps: DriveDeps) {
       }
       const folder = await requireFolder(actor, folderId, 'view')
       const { root, path } = await pathFor(actor, (await chainFrom(folder.id)).reverse(), folder)
+      const [rights] = await rightsEach(actor, [{ type: 'folder', item: folder }])
       return {
         folder: folderView(folder),
         path,
         root,
         items: sorted(await visible(actor, await store.children(folder.id), { archived: 'hide' })),
-        canEdit: await allows(actor, 'folder', folder, 'edit'),
-        canManage: await allows(actor, 'folder', folder, 'manage'),
+        canEdit: rights!.can('edit'),
+        canManage: rights!.can('manage'),
         /** The archived folder above this one, when it sits inside one (the folder itself: `folder.archivedAt`). */
         archivedIn: await archivedAbove(actor, folder.parentId),
       }
@@ -838,46 +912,54 @@ export function createDriveService(deps: DriveDeps) {
       // Top-most is decided over everything viewable, archived included: the
       // contents of an archived shared folder don't surface on their own.
       // Source folders have their own rail section, so they are not listed here.
-      const everything = await store.findByName('')
+      // A top-most item holds a grant itself (its parent would otherwise inherit
+      // the view it has), so only what grants name is read; the owner and admins
+      // view everything, so for them it is the top level.
+      const granted = await access.grantedItems(actor.userId)
+      const ids = (type: ItemType) => granted.items.filter((i) => i.resourceType === type).map((i) => i.resourceId)
+      const found = granted.everything
+        ? await store.children(null)
+        : { folders: await store.getFolders(ids('folder')), files: await store.getFiles(ids('file')) }
       const people = {
-        folders: everything.folders.filter((f) => f.source === null),
-        files: everything.files.filter((f) => f.source === null),
+        folders: found.folders.filter((f) => f.source === null),
+        files: found.files.filter((f) => f.source === null),
       }
       const all = await visible(actor, people, { archived: 'include' })
-      const viewable = new Set(all.map((i) => `${i.type}:${i.id}`))
+      const parentIds = [...new Set(all.flatMap((i) => (i.parentId ? [i.parentId] : [])))]
+      const parents = (await store.getFolders(parentIds)).filter((f) => f.source === null)
+      const viewable = new Set(
+        (await visible(actor, { folders: parents, files: [] }, { archived: 'include' })).map((i) => i.id),
+      )
       return sorted(
         all.filter(
           (i) =>
             !i.archivedAt &&
             i.ownerId !== actor.userId &&
-            !(i.parentId && viewable.has(`folder:${i.parentId}`)),
+            !(i.parentId && viewable.has(i.parentId)),
         ),
       )
     },
 
     /** The source roots the actor can open, for the Drive rail (one section each), by name. */
     async sourceRoots(actor: Actor): Promise<SourceRootView[]> {
-      const out: SourceRootView[] = []
-      for (const r of await store.sourceRoots()) {
-        if (r.trashedAt || r.source === null || !(await allows(actor, 'folder', r, 'view')))
-          continue
-        out.push({ source: r.source, folderId: r.id, name: r.name, href: sourcePathRoot(r).href })
-      }
-      return out.sort((a, b) => a.name.localeCompare(b.name))
+      const roots = (await store.sourceRoots()).filter((r) => !r.trashedAt && r.source !== null)
+      const rights = await rightsEach(actor, roots.map((item) => ({ type: 'folder' as const, item })))
+      return roots
+        .filter((_, i) => rights[i]!.can('view'))
+        .map((r) => ({ source: r.source!, folderId: r.id, name: r.name, href: sourcePathRoot(r).href }))
+        .sort((a, b) => a.name.localeCompare(b.name))
     },
 
     /** Messages: the conversation attachment folders (inside the Messages folder) the actor can open. */
     async messagesFolders(actor: Actor): Promise<ItemView[]> {
       const top = await store.children(null)
-      const out: ItemView[] = []
-      for (const root of top.folders) {
-        if (root.ownerId !== MESSAGES_SYSTEM_OWNER || root.trashedAt) continue
-        const kids = await store.children(root.id)
-        out.push(
-          ...(await visible(actor, { folders: kids.folders, files: [] }, { archived: 'hide' })),
-        )
-      }
-      return sorted(out)
+      const roots = top.folders.filter((r) => r.ownerId === MESSAGES_SYSTEM_OWNER && !r.trashedAt)
+      if (roots.length === 0) return []
+      const rank = new Map(roots.map((r, i) => [r.id, i]))
+      const kids = (await store.childrenOfFolders(roots.map((r) => r.id))).folders.sort(
+        (a, b) => rank.get(a.parentId!)! - rank.get(b.parentId!)!,
+      )
+      return sorted(await visible(actor, { folders: kids, files: [] }, { archived: 'hide' }))
     },
 
     /**
@@ -910,19 +992,19 @@ export function createDriveService(deps: DriveDeps) {
         add(item, 'mine', MY_DRIVE.label)
       }
       for (const item of messages) add(item, 'messages', MESSAGES.label)
-      for (const r of roots) {
-        const folder = await store.getFolder(r.folderId)
-        if (!folder || folder.trashedAt || folder.archivedAt) continue
+      const rootFolders = new Map((await store.getFolders(roots.map((r) => r.folderId))).map((f) => [f.id, f]))
+      const shownRoots = roots.flatMap((r) => {
+        const folder = rootFolders.get(r.folderId)
+        return folder && !folder.trashedAt && !folder.archivedAt ? [{ r, folder }] : []
+      })
+      const rootRights = await rightsEach(actor, shownRoots.map(({ folder }) => ({ type: 'folder' as const, item: folder })))
+      shownRoots.forEach(({ r, folder }, i) =>
         add(
-          {
-            ...folderView(folder),
-            canEdit: await allows(actor, 'folder', folder, 'edit'),
-            canManage: await allows(actor, 'folder', folder, 'manage'),
-          },
+          { ...folderView(folder), canEdit: rootRights[i]!.can('edit'), canManage: rootRights[i]!.can('manage') },
           'source',
           r.name,
-        )
-      }
+        ),
+      )
       for (const item of shared) {
         // The synthetic Messages container is surfaced via its conversation folders above, not as a shared item.
         if (
@@ -951,25 +1033,46 @@ export function createDriveService(deps: DriveDeps) {
       const people = new Map(
         (await access.shareTargets()).people.map((p) => [p.id, p.name || p.email]),
       )
+      const ids = (type: ItemType) => [...new Set(items.filter((i) => i.type === type).map((i) => i.id))]
+      const [folders, files] = await Promise.all([store.getFolders(ids('folder')), store.getFiles(ids('file'))])
+      const loaded = new Map<string, Entry>([
+        ...folders.map((item): [string, Entry] => [`folder:${item.id}`, { type: 'folder', item }]),
+        ...files.map((item): [string, Entry] => [`file:${item.id}`, { type: 'file', item }]),
+      ])
+      const present = [...loaded.values()]
+      const rights = await rightsEach(actor, present)
+      const facts = new Map(
+        present.map((e, i) => [
+          `${e.type}:${e.item.id}`,
+          { source: sourceRootOf(e.item, rights[i]!.chain), manages: rights[i]!.can('manage') },
+        ]),
+      )
+      const managed = present.filter((e) => facts.get(`${e.type}:${e.item.id}`)!.manages)
+      const grants = new Map<string, Grant[]>()
+      if (managed.length > 0)
+        for (const g of await access.listGrantsOn(managed.map((e) => ({ resourceType: e.type, resourceId: e.item.id })))) {
+          const key = `${g.resourceType}:${g.resourceId}`
+          grants.set(key, [...(grants.get(key) ?? []), g])
+        }
       const out: Record<string, ItemDescription> = {}
       for (const item of items) {
-        const loaded = await load(item.type, item.id)
-        const source = loaded ? sourceRootOf(loaded, await chainFrom(parentOf(loaded))) : null
+        const key = `${item.type}:${item.id}`
+        const fact = facts.get(key)
+        const source = fact?.source ?? null
         const ownerName = source
           ? source.name
           : item.ownerId === MESSAGES_SYSTEM_OWNER
             ? 'Messages'
             : (people.get(item.ownerId) ?? null)
-        const manages = loaded !== null && (await allows(actor, item.type, loaded, 'manage'))
         // A source root's company-wide view grant is how it is made, not sharing someone chose.
-        const shared = manages
-          ? (await access.listGrants(item.type, item.id)).some(
+        const shared = fact?.manages
+          ? (grants.get(key) ?? []).some(
               (g) =>
                 !(g.subject.kind === 'user' && g.subject.userId === item.ownerId) &&
                 !(source?.id === item.id && g.subject.kind === 'company' && g.level === 'view'),
             )
           : null
-        out[`${item.type}:${item.id}`] = {
+        out[key] = {
           ownerName,
           shared,
           readOnlyFrom: source ? source.name : null,
@@ -983,35 +1086,24 @@ export function createDriveService(deps: DriveDeps) {
       if (!q) return []
       // Archived items are still found, marked (inside an archived folder counts).
       const found = await visible(actor, await store.findByName(q), { archived: 'include' })
-      const marked: ItemView[] = []
-      for (const i of found)
-        marked.push({
-          ...i,
-          inArchive: i.archivedAt !== null || (await archivedAbove(actor, i.parentId)) !== null,
-        })
-      return sorted(marked)
+      const above = await archivedAboveEach(actor, found.map((i) => i.parentId))
+      return sorted(found.map((i, n) => ({ ...i, inArchive: i.archivedAt !== null || above[n] !== null })))
     },
 
     /** Trashed items the actor can change (only the item that was trashed, not what's inside it). */
     async trash(actor: Actor): Promise<ItemView[]> {
       const all = await store.findByName('')
+      const trashed: Entry[] = [
+        ...all.folders.filter((f) => f.trashedAt).map((item) => ({ type: 'folder' as const, item })),
+        ...all.files.filter((f) => f.trashedAt).map((item) => ({ type: 'file' as const, item })),
+      ]
+      const rights = await rightsEach(actor, trashed)
       const out: ItemView[] = []
-      for (const f of all.folders) {
-        if (f.trashedAt && (await allows(actor, 'folder', f, 'edit')))
-          out.push({
-            ...folderView(f),
-            canEdit: true,
-            canManage: await allows(actor, 'folder', f, 'manage'),
-          })
-      }
-      for (const f of all.files) {
-        if (f.trashedAt && (await allows(actor, 'file', f, 'edit')))
-          out.push({
-            ...fileView(f),
-            canEdit: true,
-            canManage: await allows(actor, 'file', f, 'manage'),
-          })
-      }
+      trashed.forEach((e, i) => {
+        if (!rights[i]!.can('edit')) return
+        const v = e.type === 'folder' ? folderView(e.item as DriveFolder) : fileView(e.item as DriveFile)
+        out.push({ ...v, canEdit: true, canManage: rights[i]!.can('manage') })
+      })
       return out.sort((a, b) => (b.trashedAt?.getTime() ?? 0) - (a.trashedAt?.getTime() ?? 0))
     },
 
