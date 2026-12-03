@@ -35,14 +35,18 @@ export type WikiJev = {
 }
 
 export type WikiWriteRequest = {
-  /** `ingest`: fold the item in; `forget`: rewrite the named sections from their remaining sources only. */
-  mode: 'ingest' | 'forget'
+  /**
+   * `ingest`: fold the item in; `forget`: rewrite the named sections from their remaining sources
+   * only; `lint` (W5): write exactly the sections in `rewrite` (or a new page) from `sources` only,
+   * resolving `contradictions` and dropping links that are no page.
+   */
+  mode: 'ingest' | 'forget' | 'lint'
   /** The conventions page (brain_wiki_schema). */
   schema: string
   page: { slug: string; kind: WikiPageKind; title: string; indexLine: string; sections: WikiSection[] } | { slug: null; kind: WikiPageKind }
   /** The item being ingested (ingest only). */
   item: { id: string; title: string; text: string; ref: string; occurredAt: string } | null
-  /** forget: the live sources still cited by the sections to rewrite. */
+  /** forget / lint: the live sources the sections to rewrite may rest on. */
   sources: { id: string; title: string; text: string }[]
   /** forget: the sections to rewrite without the forgotten source; removed: sections already dropped. */
   rewrite: string[]
@@ -97,9 +101,10 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
   const byKey = await store.livePages(db, { entityKeys: keys })
   const citing = await store.pagesCiting(db, item.id)
   const lexical = await store.lexicalCandidates(db, `${item.title}\n${item.text}`, LEXICAL_CANDIDATES)
+  const corrected = await correctedPage(db, item)
   const [company] = await store.livePages(db, { slugs: [COMPANY_PAGE_SLUG] })
   const seen = new Map<string, store.StoredPage | null>()
-  for (const p of [...byKey, ...citing, ...lexical]) if (!WIKI_CODE_BUILT_KINDS.includes(p.kind)) seen.set(p.slug, p)
+  for (const p of [...corrected, ...byKey, ...citing, ...lexical]) if (!WIKI_CODE_BUILT_KINDS.includes(p.kind)) seen.set(p.slug, p)
   seen.set(COMPANY_PAGE_SLUG, company ?? null)
 
   const cards: WikiPageCard[] = [...seen.entries()].map(([slug, p]) =>
@@ -221,6 +226,21 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
   return { pages: written, removed, costUsd: sumCost(planned.map((p) => p.costUsd)) }
 }
 
+/**
+ * A correction (W5, `brain.wiki_correct`) names the page it corrects (entityHints.wikiSlug, a
+ * structured field the tool sets): that page is always a candidate — Jev still decides whether the
+ * correction changes it (`brain.wiki_touches`) and which claim it supersedes (`brain.wiki_contradicts`).
+ * A page renamed since resolves through its alias.
+ */
+async function correctedPage(db: AppDatabase, item: BrainQueueItem): Promise<store.StoredPage[]> {
+  const slug = item.entityHints?.wikiSlug
+  if (!slug) return []
+  const direct = await store.livePages(db, { slugs: [slug] })
+  if (direct.length) return direct
+  const moved = (await store.liveAliases(db)).get(slug)
+  return moved ? store.livePages(db, { slugs: [moved] }) : []
+}
+
 // ─── forget (deleted item, or one no longer shared with the whole company) ───
 
 async function forgetItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<CompileResult> {
@@ -310,10 +330,14 @@ export async function syncPeoplePages(db: AppDatabase, people: readonly WikiOrgP
     const existing = (await store.livePages(t)).filter((p) => p.kind === 'person' || p.kind === 'role')
     const byEntity = new Map(existing.map((p) => [p.entityKey, p]))
     const keep = new Set(wanted.map((w) => w.entityKey))
+    const renamed: [string, string][] = []
     for (const page of existing) {
-      if (page.entityKey && keep.has(page.entityKey) && wanted.find((w) => w.entityKey === page.entityKey)!.slug === page.slug) continue
+      const want = page.entityKey && keep.has(page.entityKey) ? wanted.find((w) => w.entityKey === page.entityKey)! : null
+      if (want && want.slug === page.slug) continue
       await store.deletePage(t, page, { cause: 'profile', item: null, runId, costUsd: null })
-      await store.appendLog(t, 'profile', page.title, `removed ${page.slug}`)
+      await store.appendLog(t, 'profile', page.title, want ? `renamed ${page.slug} → ${want.slug}` : `removed ${page.slug}`)
+      // Same person or role under a new slug (a profile rename): old [[links]] keep resolving until lint repairs them (W5).
+      if (want) renamed.push([page.slug, want.slug])
       removed.push(page.slug)
     }
     for (const w of wanted) {
@@ -323,20 +347,21 @@ export async function syncPeoplePages(db: AppDatabase, people: readonly WikiOrgP
       await store.appendLog(t, 'profile', w.title, `${old && old.slug === w.slug ? 'updated' : 'created'} ${w.slug}`)
       written.push(w.slug)
     }
+    for (const [from, to] of renamed) await store.addAlias(t, from, to)
   })
   return { written, removed }
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-function parseOutput(output: unknown) {
+export function parseOutput(output: unknown) {
   const parsed = wikiWriteOutputSchema.safeParse(output)
   if (!parsed.success) throw new WikiValidationError(`The wiki write is not the expected shape: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
   return parsed.data
 }
 
 /** Merges the model's sections into the page: replaced by anchor, new ones appended, removals applied. Validates each written section. */
-function applySections(current: readonly WikiSection[], out: z.infer<typeof wikiWriteOutputSchema>, check: { slugs: ReadonlySet<string>; itemIds: ReadonlySet<string> }): WikiSection[] {
+export function applySections(current: readonly WikiSection[], out: z.infer<typeof wikiWriteOutputSchema>, check: { slugs: ReadonlySet<string>; itemIds: ReadonlySet<string> }): WikiSection[] {
   const anchors = out.sections.map((s) => s.anchor)
   if (new Set(anchors).size !== anchors.length) throw new WikiValidationError('The wiki write names a section twice.')
   for (const s of out.sections) validateSection(s, check)
@@ -351,6 +376,6 @@ async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string
   return slug
 }
 
-function sumCost(costs: (number | null)[]): number {
+export function sumCost(costs: (number | null)[]): number {
   return costs.reduce<number>((a, c) => a + (c ?? 0), 0)
 }

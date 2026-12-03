@@ -1,8 +1,12 @@
 import type { WikiCompileDeps, WikiJev, WikiWriteRequest, WikiWriteResult } from './compile'
+import type { WikiLintDeps, WikiLintJev } from './lint'
+import type { LintSchedule } from './night'
 import type { WikiOrgPerson } from './people'
+import { and, eq } from 'drizzle-orm'
 import type { OrgChartEntry } from '$lib/ports/coworkers'
+import type { AppDatabase } from '$lib/server/db/context'
 import type { DecisionResult } from '$lib/server/decisions/decide'
-import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
+import { brainWikiContradicts, brainWikiDeservesPage, brainWikiGap, type WikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
 import { hintEntityResolver } from './resolver'
 
 /**
@@ -71,6 +75,9 @@ Return ONE JSON object:
 - mode "ingest": fold the new source into the page. For each entry of "contradictions", rewrite that
   section: "supersedes" → state the new fact and keep the old one marked *superseded*; "disputes" → keep
   both versions, marked *disputed*.
+- mode "lint": write exactly the sections in "rewrite" (for a new page, page.slug is null: the whole page)
+  from "sources" only. For each entry of "contradictions", rewrite that section as in mode "ingest". Drop
+  any [[link]] whose slug is not in "slugs" (write the plain words instead). Touch no other section.
 - mode "forget": rewrite exactly the sections in "rewrite" from "sources" only (a source was withdrawn);
   write nothing that only the withdrawn source said; touch no other section.
 - People appear only as owners or role holders. Never write what a person did, how much, or how well.`
@@ -139,3 +146,50 @@ export async function liveCompileDeps(): Promise<WikiCompileDeps> {
   return { db: await brainIntakeDb(), resolver: hintEntityResolver, jev: liveWikiJev, write: liveWikiWrite }
 }
 
+
+// ─── the nightly lint (W5) ───────────────────────────────────────────────────
+
+export const liveLintJev: WikiLintJev = {
+  async deservesPage(inputs) {
+    const { decide } = await import('$lib/server/decisions/decide')
+    return asCompanyOwner(async (owner) => {
+      const out: boolean[] = []
+      for (const input of inputs) out.push(choiceOf(await decide(brainWikiDeservesPage, input, { requestedBy: owner, judge: { none: true } }), brainWikiDeservesPage.id) === 'yes')
+      return out
+    })
+  },
+  contradicts: (item, claims) => liveWikiJev.contradicts(item, claims),
+  async gap(inputs) {
+    const { decide } = await import('$lib/server/decisions/decide')
+    return asCompanyOwner(async (owner) => {
+      const out: WikiGap[] = []
+      for (const input of inputs) out.push(choiceOf(await decide(brainWikiGap, input, { requestedBy: owner, judge: { none: true } }), brainWikiGap.id))
+      return out
+    })
+  },
+}
+
+/**
+ * A gap's question goes through the questions module's registry tool (`questions.ask`) as the
+ * company owner — a normal question to one person; the wiki is never shown. The module inactive:
+ * the tool is refused and the lint fails loud (logged by the tick).
+ */
+async function askAsOwner(owner: string, q: { toUserId: string; text: string; tags: string[] }): Promise<void> {
+  const { personRun } = await import('$lib/server/org/person-run')
+  await personRun({ id: owner }, 'questions.ask', { text: q.text, tags: q.tags, person_ids: [q.toUserId] })
+}
+
+/** The owner's overnight schedule (the row overnight consolidation uses; its defaults otherwise). */
+export async function liveLintSchedule(db: AppDatabase, owner: string): Promise<LintSchedule> {
+  const [{ userScheduledTask }, c] = await Promise.all([import('$lib/server/db/schema'), import('$lib/server/job-queue/constants')])
+  const [row] = await db
+    .select({ timezone: userScheduledTask.timezone, runHour: userScheduledTask.runHour, runMinute: userScheduledTask.runMinute })
+    .from(userScheduledTask)
+    .where(and(eq(userScheduledTask.userId, owner), eq(userScheduledTask.taskType, c.OVERNIGHT_CONSOLIDATION_JOB)))
+    .limit(1)
+  return row ?? { timezone: c.DEFAULT_OVERNIGHT_TIMEZONE, runHour: c.DEFAULT_OVERNIGHT_HOUR, runMinute: c.DEFAULT_OVERNIGHT_MINUTE }
+}
+
+export async function liveLintDeps(db: AppDatabase, owner: string, night: string): Promise<WikiLintDeps> {
+  return { db, jev: liveLintJev, write: liveWikiWrite, ask: (q) => askAsOwner(owner, q), askerId: owner, night }
+}

@@ -40,6 +40,8 @@ export type BrainEntityHints = {
   projectId?: string
   /** People the item is about or involves, by user id. */
   userIds?: string[]
+  /** The company wiki page a correction is about (sourceModule `brain`, kind `correction`; W5). */
+  wikiSlug?: string
 }
 
 export type BrainItem = {
@@ -119,7 +121,7 @@ export const brainItemSchema = z
     occurredAt: z.date(),
     ref: z.string().min(1),
     entityHints: z
-      .object({ projectId: z.string().min(1).optional(), userIds: z.array(userId).optional() })
+      .object({ projectId: z.string().min(1).optional(), userIds: z.array(userId).optional(), wikiSlug: z.string().min(1).max(200).optional() })
       .strict()
       .optional(),
   })

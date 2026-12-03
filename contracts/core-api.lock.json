@@ -1257,6 +1257,46 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "description": "The page the correction is about (from brain.wiki_index / brain.wiki_read).",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statement": {
+            "description": "What is true, in the person’s words (e.g. \"Acme pays 40 EUR per seat since December\").",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "statement"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_correct",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
@@ -1387,6 +1427,42 @@
       },
       "module": "memory",
       "name": "brain.wiki_rebuild",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_revert",
       "output": null,
       "permission": {
         "roles": [

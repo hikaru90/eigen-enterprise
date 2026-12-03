@@ -805,3 +805,11 @@ ALTER TABLE brain_wiki_schema ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_wiki_schema FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS brain_wiki_schema_member_read ON brain_wiki_schema;
 CREATE POLICY brain_wiki_schema_member_read ON brain_wiki_schema FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+-- The company wiki's aliases and lint marks (drizzle/0231_wiki_lint.sql; keep identical).
+ALTER TABLE brain_wiki_alias ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_alias FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_alias_member_read ON brain_wiki_alias;
+CREATE POLICY brain_wiki_alias_member_read ON brain_wiki_alias FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_lint_mark ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;

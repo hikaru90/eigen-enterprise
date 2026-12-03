@@ -104,3 +104,21 @@ export const brainWikiSchema = pgTable('brain_wiki_schema', {
   setBy: text('set_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
+
+/** Old slug → current slug (migration 0231, W5): a person page renamed keeps old [[links]] resolving until lint repairs them. */
+export const brainWikiAlias = pgTable(
+  'brain_wiki_alias',
+  {
+    oldSlug: text('old_slug').primaryKey(),
+    slug: text('slug').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('brain_wiki_alias_slug_idx').on(t.slug)],
+)
+
+/** What the nightly lint did once (migration 0231, W5): `night:<date>`, `gap:<slug>:<gap>:v<version>`. Admin pool only. */
+export const brainWikiLintMark = pgTable('brain_wiki_lint_mark', {
+  mark: text('mark').primaryKey(),
+  night: text('night').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})

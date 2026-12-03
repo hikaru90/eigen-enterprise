@@ -14,6 +14,12 @@ describe('brain wiki tools', () => {
     rebuild: vi.fn(async () => ({ removedPages: 3, requeuedItems: 9 })),
     schemaGet: vi.fn(async () => ({ version: 1, body: '# conventions', setBy: null })),
     schemaSet: vi.fn(async () => 2),
+    correct: vi.fn(async (i: { slug: string }) => {
+      if (i.slug === 'nope') throw Object.assign(new Error('No wiki page "nope".'), { name: 'WikiCorrectionError' })
+      return { slug: i.slug, correctionId: 'c1' }
+    }),
+    revert: vi.fn(async (slug: string, version: number) => ({ slug, version: version + 10 })),
+    writerOf: vi.fn(async (c: ToolContext) => ({ kind: 'assistant' as const, userId: c.principal.id })),
   }
   const tools = createBrainWikiTools(deps)
   const byName = new Map(tools.map((t) => [t.name, t]))
@@ -25,7 +31,10 @@ describe('brain wiki tools', () => {
       expect(byName.get(name)!.permission.roles).toEqual(['admin', 'member', 'agent'])
       expect(byName.get(name)!.auditClass).toBe('read')
     }
-    for (const name of ['brain.wiki_rebuild', 'brain.wiki_schema_get', 'brain.wiki_schema_set']) expect(byName.get(name)!.permission.roles).toEqual(['admin'])
+    expect(byName.get('brain.wiki_correct')!.permission.roles).toEqual(['admin', 'member', 'agent'])
+    expect(byName.get('brain.wiki_correct')!.auditClass).toBe('mutate')
+    expect(byName.get('brain.wiki_revert')!.auditClass).toBe('mutate')
+    for (const name of ['brain.wiki_revert', 'brain.wiki_rebuild', 'brain.wiki_schema_get', 'brain.wiki_schema_set']) expect(byName.get(name)!.permission.roles).toEqual(['admin'])
     expect(byName.get('brain.wiki_rebuild')!.auditClass).toBe('mutate')
     expect(byName.get('brain.wiki_schema_set')!.auditClass).toBe('mutate')
   })
@@ -45,6 +54,20 @@ describe('brain wiki tools', () => {
     expect(await byName.get('brain.wiki_schema_set')!.handler(ctx, { body: '# new' })).toEqual({ version: 2 })
     expect(deps.schemaSet).toHaveBeenCalledWith('# new', 'u_admin')
     expect(await byName.get('brain.wiki_schema_get')!.handler(ctx, {})).toEqual({ version: 1, body: '# conventions', setBy: null })
+  })
+
+  it('correct records the statement for the person the caller works for; an unknown page is invalid input', async () => {
+    const member = { principal: { id: 'u_anna', kind: 'human', roles: ['member'] }, requestId: 'r' } as unknown as ToolContext
+    expect(await byName.get('brain.wiki_correct')!.handler(member, { slug: 'stakeholder/acme', statement: ' Acme pays 40 EUR. ' })).toEqual({ slug: 'stakeholder/acme', correctionId: 'c1' })
+    expect(deps.correct).toHaveBeenCalledWith({ slug: 'stakeholder/acme', statement: 'Acme pays 40 EUR.', userId: 'u_anna' })
+    await expect(byName.get('brain.wiki_correct')!.handler(member, { slug: 'nope', statement: 'x' })).rejects.toMatchObject({ code: 'invalid_input' })
+    await expect(byName.get('brain.wiki_correct')!.handler(member, { slug: 'x', statement: '  ' })).rejects.toThrow()
+  })
+
+  it('revert restores a version as the calling admin', async () => {
+    expect(await byName.get('brain.wiki_revert')!.handler(ctx, { slug: 'topic/t', version: 1 })).toEqual({ slug: 'topic/t', version: 11 })
+    expect(deps.revert).toHaveBeenCalledWith('topic/t', 1, 'u_admin')
+    await expect(byName.get('brain.wiki_revert')!.handler(ctx, { slug: 'topic/t', version: 0 })).rejects.toThrow()
   })
 
   it('refuses malformed input', async () => {

@@ -1,17 +1,23 @@
 import type { WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { openBrainValue } from '$lib/server/brain/intake/seal'
 import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import { brainItem } from '$lib/server/db/brain-intake.schema'
-import { brainWikiCitation, brainWikiLog, brainWikiPage, brainWikiRevision, brainWikiSchema } from '$lib/server/db/company-wiki.schema'
+import { brainWikiAlias, brainWikiCitation, brainWikiLintMark, brainWikiLog, brainWikiPage, brainWikiRevision, brainWikiSchema } from '$lib/server/db/company-wiki.schema'
 import type { AppDatabase } from '$lib/server/db/context'
 import { parsePage } from './markdown'
 import { DEFAULT_WIKI_SCHEMA } from './schema-default'
+import { isSealed, openWikiValue, sealWikiValue, type WikiSealedRow } from './seal'
 
 /**
  * The company wiki's storage (plan/phase-brain-wiki.md §3.2). Writes run on the admin pool (the
  * compiler, the admin tools); reads run on whatever handle the caller passes (members read through
  * RLS). A page change is always: page row + one append-only revision + its citations replaced.
+ *
+ * Sealed at rest (W5, ./seal.ts): title, index line and body of pages and revisions are written
+ * sealed and opened here on every read, so everything above this file sees plaintext only. Lexical
+ * recall therefore runs over the opened index lines (lexicalCandidates), not over a stored tsvector.
  */
 
 export type StoredPage = WikiPageView & { id: string; deletedAt: Date | null }
@@ -28,6 +34,28 @@ const pageCols = {
   sourceCount: brainWikiPage.sourceCount,
   updatedAt: brainWikiPage.updatedAt,
   deletedAt: brainWikiPage.deletedAt,
+}
+
+/** A page row as stored (title, index line and body sealed). */
+type PageRow = StoredPage
+
+const pageRef = (id: string): WikiSealedRow => ({ table: 'brain_wiki_page', id })
+const revisionRef = (id: string): WikiSealedRow => ({ table: 'brain_wiki_revision', id })
+
+async function openPage(db: AppDatabase, row: PageRow): Promise<StoredPage> {
+  const ref = pageRef(row.id)
+  return {
+    ...row,
+    title: await openWikiValue(db, ref, 'title', row.title),
+    indexLine: await openWikiValue(db, ref, 'index_line', row.indexLine),
+    body: await openWikiValue(db, ref, 'body', row.body),
+  }
+}
+
+async function openPages(db: AppDatabase, rows: PageRow[]): Promise<StoredPage[]> {
+  const out: StoredPage[] = []
+  for (const r of rows) out.push(await openPage(db, r))
+  return out
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -60,7 +88,7 @@ export async function setSchema(db: AppDatabase, body: string, setBy: string): P
 export async function livePages(db: AppDatabase, where?: { slugs?: string[]; entityKeys?: string[] }): Promise<StoredPage[]> {
   if (where?.slugs && where.slugs.length === 0) return []
   if (where?.entityKeys && where.entityKeys.length === 0) return []
-  return (await db
+  const rows = (await db
     .select(pageCols)
     .from(brainWikiPage)
     .where(
@@ -70,12 +98,13 @@ export async function livePages(db: AppDatabase, where?: { slugs?: string[]; ent
         where?.entityKeys ? inArray(brainWikiPage.entityKey, where.entityKeys) : undefined,
       ),
     )
-    .orderBy(asc(brainWikiPage.slug))) as StoredPage[]
+    .orderBy(asc(brainWikiPage.slug))) as PageRow[]
+  return openPages(db, rows)
 }
 
 export async function pageBySlugAny(db: AppDatabase, slug: string): Promise<StoredPage | null> {
   const [row] = await db.select(pageCols).from(brainWikiPage).where(eq(brainWikiPage.slug, slug)).limit(1)
-  return (row as StoredPage | undefined) ?? null
+  return row ? openPage(db, row as PageRow) : null
 }
 
 export async function liveSlugs(db: AppDatabase): Promise<Set<string>> {
@@ -85,33 +114,39 @@ export async function liveSlugs(db: AppDatabase): Promise<Set<string>> {
 
 /** Live pages with a section citing this intake item. */
 export async function pagesCiting(db: AppDatabase, itemId: string): Promise<StoredPage[]> {
-  return (await db
+  const rows = (await db
     .selectDistinct(pageCols)
     .from(brainWikiPage)
     .innerJoin(brainWikiCitation, eq(brainWikiCitation.pageId, brainWikiPage.id))
-    .where(and(eq(brainWikiCitation.brainItemId, itemId), isNull(brainWikiPage.deletedAt)))) as StoredPage[]
+    .where(and(eq(brainWikiCitation.brainItemId, itemId), isNull(brainWikiPage.deletedAt)))) as PageRow[]
+  return openPages(db, rows)
 }
 
 /**
  * Lexical recall over the index (plan §4.1 step 1): pages whose title or index line share words
  * with the item's title and opening text, best first. Candidates only — Jev decides.
+ *
+ * Titles and index lines are sealed at rest (W5), so no tsvector can be stored or indexed over
+ * them. At company scale (hundreds of pages) the live lines are opened here and ranked by
+ * Postgres's own full-text functions over the opened text passed as a query parameter — the same
+ * `simple` config, OR-query and ts_rank as before sealing; nothing plain is written. (W4's
+ * brain.wiki_search with embeddings is the path once the index outgrows this.)
  */
 export async function lexicalCandidates(db: AppDatabase, text: string, limit: number): Promise<StoredPage[]> {
   const query = text.slice(0, 2_000)
-  return (await db
-    .select(pageCols)
-    .from(brainWikiPage)
-    .where(
-      and(
-        isNull(brainWikiPage.deletedAt),
-        sql`to_tsvector('simple', ${brainWikiPage.title} || ' ' || ${brainWikiPage.indexLine}) @@ nullif(replace(plainto_tsquery('simple', ${query})::text, '&', '|'), '')::tsquery`,
-      ),
-    )
-    .orderBy(
-      desc(sql`ts_rank(to_tsvector('simple', ${brainWikiPage.title} || ' ' || ${brainWikiPage.indexLine}), nullif(replace(plainto_tsquery('simple', ${query})::text, '&', '|'), '')::tsquery)`),
-      asc(brainWikiPage.slug),
-    )
-    .limit(limit)) as StoredPage[]
+  const pages = await livePages(db)
+  if (pages.length === 0) return []
+  const docs = JSON.stringify(pages.map((p) => `${p.title} ${p.indexLine}`))
+  const ranked = await db.execute<{ n: number; rank: number }>(sql`
+    select t.n::int as n, ts_rank(to_tsvector('simple', t.d), q.q) as rank
+    from jsonb_array_elements_text(${docs}::jsonb) with ordinality as t(d, n),
+         (select nullif(replace(plainto_tsquery('simple', ${query})::text, '&', '|'), '')::tsquery as q) as q
+    where to_tsvector('simple', t.d) @@ q.q`)
+  return [...ranked]
+    .map((r) => ({ page: pages[Number(r.n) - 1]!, rank: Number(r.rank) }))
+    .sort((a, b) => b.rank - a.rank || a.page.slug.localeCompare(b.page.slug))
+    .slice(0, limit)
+    .map((r) => r.page)
 }
 
 export type PageWrite = {
@@ -143,11 +178,13 @@ export async function writePage(db: AppDatabase, w: PageWrite): Promise<StoredPa
     if (missing.length) throw new Error(`Wiki page ${w.slug} cites unknown intake items: ${missing.join(', ')}`)
   }
   const existing = await pageBySlugAny(db, w.slug)
+  const pageId = existing?.id ?? randomUUID()
+  const ref = pageRef(pageId)
   const fields = {
     kind: w.kind,
-    title: w.title,
-    indexLine: w.indexLine,
-    body: w.body,
+    title: await sealWikiValue(db, ref, 'title', w.title),
+    indexLine: await sealWikiValue(db, ref, 'index_line', w.indexLine),
+    body: await sealWikiValue(db, ref, 'body', w.body),
     entityKey: w.entityKey,
     sourceCount: ids.length,
     updatedAt: sql`now()`,
@@ -161,15 +198,17 @@ export async function writePage(db: AppDatabase, w: PageWrite): Promise<StoredPa
         .returning(pageCols)
     : await db
         .insert(brainWikiPage)
-        .values({ ...fields, slug: w.slug, version: 1 })
+        .values({ ...fields, id: pageId, slug: w.slug, version: 1 })
         .returning(pageCols)
-  const stored = page as StoredPage
+  const stored: StoredPage = { ...(page as PageRow), title: w.title, indexLine: w.indexLine, body: w.body }
+  const revId = randomUUID()
   await db.insert(brainWikiRevision).values({
+    id: revId,
     pageId: stored.id,
     version: stored.version,
-    title: w.title,
-    indexLine: w.indexLine,
-    body: w.body,
+    title: await sealWikiValue(db, revisionRef(revId), 'title', w.title),
+    indexLine: await sealWikiValue(db, revisionRef(revId), 'index_line', w.indexLine),
+    body: await sealWikiValue(db, revisionRef(revId), 'body', w.body),
     deleted: false,
     cause: w.cause,
     brainItemId: w.item?.id ?? null,
@@ -198,11 +237,13 @@ export async function deletePage(
     .set({ deletedAt: sql`now()`, updatedAt: sql`now()`, version: sql`${brainWikiPage.version} + 1`, sourceCount: 0 })
     .where(eq(brainWikiPage.id, page.id))
     .returning({ version: brainWikiPage.version })
+  const revId = randomUUID()
   await db.insert(brainWikiRevision).values({
+    id: revId,
     pageId: page.id,
     version: row!.version,
-    title: page.title,
-    indexLine: page.indexLine,
+    title: await sealWikiValue(db, revisionRef(revId), 'title', page.title),
+    indexLine: await sealWikiValue(db, revisionRef(revId), 'index_line', page.indexLine),
     body: '',
     deleted: true,
     cause: w.cause,
@@ -216,10 +257,12 @@ export async function deletePage(
 
 // ─── items the wiki may cite ─────────────────────────────────────────────────
 
-export type CitableItem = Pick<BrainItem, 'title' | 'text' | 'ref' | 'occurredAt'> & { id: string; version: number }
+export type CitableItem = Pick<BrainItem, 'sourceModule' | 'sourceKind' | 'sourceId' | 'ownerUserId' | 'title' | 'text' | 'ref' | 'occurredAt'> & { id: string; version: number }
 
 /** Of these intake items, the ones still live and shared with the whole company, title and text opened (sealed at rest, W1b). */
-export async function citableItems(db: AppDatabase, ids: readonly string[]): Promise<Map<string, CitableItem>> {
+export async function citableItems(db: AppDatabase, all: readonly string[]): Promise<Map<string, CitableItem>> {
+  // Code-built pages cite `profile:<id>` / `org-chart`, never an intake item.
+  const ids = all.filter((id) => UUID.test(id))
   if (ids.length === 0) return new Map()
   const rows = await db
     .select({
@@ -228,6 +271,7 @@ export async function citableItems(db: AppDatabase, ids: readonly string[]): Pro
       sourceModule: brainItem.sourceModule,
       sourceKind: brainItem.sourceKind,
       sourceId: brainItem.sourceId,
+      ownerUserId: brainItem.ownerUserId,
       title: brainItem.title,
       text: brainItem.text,
       ref: brainItem.ref,
@@ -240,6 +284,10 @@ export async function citableItems(db: AppDatabase, ids: readonly string[]): Pro
     out.set(r.id, {
       id: r.id,
       version: r.version,
+      sourceModule: r.sourceModule,
+      sourceKind: r.sourceKind,
+      sourceId: r.sourceId,
+      ownerUserId: r.ownerUserId,
       title: await openBrainValue(db, r, 'title', r.title),
       text: await openBrainValue(db, r, 'text', r.text),
       ref: r.ref,
@@ -277,8 +325,9 @@ export async function readLog(db: AppDatabase, limit: number): Promise<WikiLogLi
 // ─── reads ───────────────────────────────────────────────────────────────────
 
 export async function indexEntries(db: AppDatabase): Promise<WikiIndexEntry[]> {
-  return db
+  const rows = await db
     .select({
+      id: brainWikiPage.id,
       slug: brainWikiPage.slug,
       kind: brainWikiPage.kind,
       title: brainWikiPage.title,
@@ -288,25 +337,37 @@ export async function indexEntries(db: AppDatabase): Promise<WikiIndexEntry[]> {
     })
     .from(brainWikiPage)
     .where(isNull(brainWikiPage.deletedAt))
+  const out: WikiIndexEntry[] = []
+  for (const { id, ...r } of rows) {
+    out.push({ ...r, title: await openWikiValue(db, pageRef(id), 'title', r.title), indexLine: await openWikiValue(db, pageRef(id), 'index_line', r.indexLine) })
+  }
+  return out
 }
 
 export async function history(db: AppDatabase, slug: string): Promise<WikiRevisionView[] | null> {
   const page = await pageBySlugAny(db, slug)
   if (!page) return null
   const rows = await db.select().from(brainWikiRevision).where(eq(brainWikiRevision.pageId, page.id)).orderBy(desc(brainWikiRevision.version))
-  return rows.map((r) => ({
+  const out: WikiRevisionView[] = []
+  for (const r of rows) out.push(await openRevision(db, r))
+  return out
+}
+
+async function openRevision(db: AppDatabase, r: typeof brainWikiRevision.$inferSelect): Promise<WikiRevisionView> {
+  const ref = revisionRef(r.id)
+  return {
     version: r.version,
     cause: r.cause,
     deleted: r.deleted,
-    title: r.title,
-    indexLine: r.indexLine,
-    body: r.body,
+    title: await openWikiValue(db, ref, 'title', r.title),
+    indexLine: await openWikiValue(db, ref, 'index_line', r.indexLine),
+    body: await openWikiValue(db, ref, 'body', r.body),
     brainItemId: r.brainItemId,
     brainItemVersion: r.brainItemVersion,
     runId: r.runId,
     costUsd: r.costUsd,
     createdAt: r.createdAt,
-  }))
+  }
 }
 
 // ─── rebuild ─────────────────────────────────────────────────────────────────
@@ -322,9 +383,145 @@ export async function rebuildWiki(db: AppDatabase, requestedBy: string, runId: s
     const pages = (await livePages(t)).filter((p) => p.kind !== 'person' && p.kind !== 'role')
     for (const page of pages) await deletePage(t, page, { cause: 'rebuild', item: null, runId, costUsd: null })
     const requeued = await t.execute<{ item_id: string }>(
-      sql`update brain_item_consumer_state set status = 'pending', processed_version = null, attempts = 0, error = null, updated_at = now() where consumer = 'wiki' returning item_id`,
+      // Queued again in the order things happened (the queue drains oldest updated_at first), so a
+      // correction (W5) compiles after the sources of the page it corrects, as it did the first time.
+      sql`update brain_item_consumer_state s set status = 'pending', processed_version = null, attempts = 0, error = null, updated_at = least(i.occurred_at, now()) from brain_item i where i.id = s.item_id and s.consumer = 'wiki' returning s.item_id`,
     )
     await appendLog(t, 'rebuild', `${pages.length} pages`, `requested by ${requestedBy}; ${requeued.length} items queued again`)
     return { removedPages: pages.length, requeuedItems: requeued.length }
+  })
+}
+
+// ─── sealing old rows (W5) ───────────────────────────────────────────────────
+
+const SEALED_PREFIX = '{"v":1,"'
+const plainIn = (col: unknown) => and(sql`${col} <> ''`, sql`left(${col}, 8) <> ${SEALED_PREFIX}`)
+
+/**
+ * Seals title, index line and body of pages and revisions written before the wiki sealed at rest
+ * (W3 stored them plain). Idempotent; runs first on the wiki tick. Returns how many rows it sealed.
+ */
+export async function sealPlainWiki(db: AppDatabase, batch = 200): Promise<number> {
+  let sealed = 0
+  for (;;) {
+    const rows = await db
+      .select({ id: brainWikiPage.id, title: brainWikiPage.title, indexLine: brainWikiPage.indexLine, body: brainWikiPage.body })
+      .from(brainWikiPage)
+      .where(or(plainIn(brainWikiPage.title), plainIn(brainWikiPage.indexLine), plainIn(brainWikiPage.body)))
+      .limit(batch)
+    for (const r of rows) {
+      const ref = pageRef(r.id)
+      await db
+        .update(brainWikiPage)
+        .set({
+          title: isSealed(r.title) ? r.title : await sealWikiValue(db, ref, 'title', r.title),
+          indexLine: isSealed(r.indexLine) ? r.indexLine : await sealWikiValue(db, ref, 'index_line', r.indexLine),
+          body: isSealed(r.body) ? r.body : await sealWikiValue(db, ref, 'body', r.body),
+        })
+        .where(eq(brainWikiPage.id, r.id))
+    }
+    sealed += rows.length
+    if (rows.length < batch) break
+  }
+  for (;;) {
+    const rows = await db
+      .select({ id: brainWikiRevision.id, title: brainWikiRevision.title, indexLine: brainWikiRevision.indexLine, body: brainWikiRevision.body })
+      .from(brainWikiRevision)
+      .where(or(plainIn(brainWikiRevision.title), plainIn(brainWikiRevision.indexLine), plainIn(brainWikiRevision.body)))
+      .limit(batch)
+    for (const r of rows) {
+      const ref = revisionRef(r.id)
+      await db
+        .update(brainWikiRevision)
+        .set({
+          title: isSealed(r.title) ? r.title : await sealWikiValue(db, ref, 'title', r.title),
+          indexLine: isSealed(r.indexLine) ? r.indexLine : await sealWikiValue(db, ref, 'index_line', r.indexLine),
+          body: isSealed(r.body) ? r.body : await sealWikiValue(db, ref, 'body', r.body),
+        })
+        .where(eq(brainWikiRevision.id, r.id))
+    }
+    sealed += rows.length
+    if (rows.length < batch) return sealed
+  }
+}
+
+// ─── slug aliases (W5: a renamed person page) ────────────────────────────────
+
+/** `oldSlug` now lives at `slug`; aliases that pointed at `oldSlug` follow; an alias for a slug that is a page again goes. */
+export async function addAlias(db: AppDatabase, oldSlug: string, slug: string): Promise<void> {
+  if (oldSlug === slug) return
+  await db.update(brainWikiAlias).set({ slug }).where(eq(brainWikiAlias.slug, oldSlug))
+  await db.delete(brainWikiAlias).where(eq(brainWikiAlias.oldSlug, slug))
+  await db.insert(brainWikiAlias).values({ oldSlug, slug }).onConflictDoUpdate({ target: brainWikiAlias.oldSlug, set: { slug, createdAt: sql`now()` } })
+}
+
+/** Old slug → current slug, for every alias whose target is a live page. */
+export async function liveAliases(db: AppDatabase): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ oldSlug: brainWikiAlias.oldSlug, slug: brainWikiAlias.slug })
+    .from(brainWikiAlias)
+    .innerJoin(brainWikiPage, and(eq(brainWikiPage.slug, brainWikiAlias.slug), isNull(brainWikiPage.deletedAt)))
+  return new Map(rows.map((r) => [r.oldSlug, r.slug]))
+}
+
+// ─── lint marks (W5) ─────────────────────────────────────────────────────────
+
+/** Records `mark` once; true = this call recorded it (the thing it stands for has not been done yet). */
+export async function markOnce(db: AppDatabase, mark: string, night: string): Promise<boolean> {
+  const rows = await db.insert(brainWikiLintMark).values({ mark, night }).onConflictDoNothing().returning({ mark: brainWikiLintMark.mark })
+  return rows.length === 1
+}
+
+export async function hasMark(db: AppDatabase, mark: string): Promise<boolean> {
+  const [row] = await db.select({ mark: brainWikiLintMark.mark }).from(brainWikiLintMark).where(eq(brainWikiLintMark.mark, mark)).limit(1)
+  return !!row
+}
+
+// ─── revert (W5, admin) ──────────────────────────────────────────────────────
+
+export class WikiRevertError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'WikiRevertError'
+  }
+}
+
+/**
+ * brain.wiki_revert: writes revision `version` of page `slug` again as a new revision (cause
+ * `revert`). Refused when that revision removed the page, or when it cites a source that is no
+ * longer live and shared with the whole company — a revert never brings back what a deletion or a
+ * narrowed dial took out (plan §4.1 step 5).
+ */
+export async function revertPage(db: AppDatabase, slug: string, version: number, requestedBy: string, runId: string): Promise<StoredPage> {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as AppDatabase
+    const page = await pageBySlugAny(t, slug)
+    if (!page) throw new WikiRevertError(`No wiki page "${slug}".`)
+    const [row] = await t
+      .select()
+      .from(brainWikiRevision)
+      .where(and(eq(brainWikiRevision.pageId, page.id), eq(brainWikiRevision.version, version)))
+      .limit(1)
+    if (!row) throw new WikiRevertError(`Wiki page "${slug}" has no version ${version}.`)
+    const rev = await openRevision(t, row)
+    if (rev.deleted) throw new WikiRevertError(`Version ${version} of "${slug}" removed the page; there is nothing to restore.`)
+    const cites = [...new Set(parsePage(rev.body).sections.flatMap((s) => s.cites).filter((id) => UUID.test(id)))]
+    const live = await citableItems(t, cites)
+    const gone = cites.filter((id) => !live.has(id))
+    if (gone.length) throw new WikiRevertError(`Version ${version} of "${slug}" cites sources that were withdrawn since (${gone.join(', ')}); it cannot be restored.`)
+    const stored = await writePage(t, {
+      slug,
+      kind: page.kind,
+      title: rev.title,
+      indexLine: rev.indexLine,
+      body: rev.body,
+      entityKey: page.entityKey,
+      cause: 'revert',
+      item: null,
+      runId,
+      costUsd: null,
+    })
+    await appendLog(t, 'revert', slug, `to version ${version} by ${requestedBy}`)
+    return stored
   })
 }

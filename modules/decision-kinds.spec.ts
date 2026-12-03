@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { officialManifestsFromSource } from '$lib/module-host/source'
+import { brainWikiContradicts, brainWikiDeservesPage, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
-import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from './memory/brain-report'
-import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
@@ -65,6 +65,11 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('brain.wiki_new_page')).toBe(brainWikiNewPage)
     expect(DECISION_KINDS.get('brain.wiki_source_page')).toBe(brainWikiSourcePage)
     expect(DECISION_KINDS.get('brain.wiki_contradicts')).toBe(brainWikiContradicts)
+    // The nightly lint's kinds (W5): shadow, acted on like the compiler's.
+    expect(DECISION_KINDS.get('brain.wiki_deserves_page')).toBe(brainWikiDeservesPage)
+    expect(DECISION_KINDS.get('brain.wiki_gap')).toBe(brainWikiGap)
+    expect(brainWikiGap.choices).toEqual(['owner', 'outcome', 'status', 'none'])
+    for (const k of [brainWikiDeservesPage, brainWikiGap]) expect(k.status).toBe('shadow')
     for (const k of [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts]) expect(k.status).toBe('shadow')
     expect(brainWikiNewPage.choices).toEqual(['project', 'outcome', 'stakeholder', 'topic', 'product', 'glossary', 'none'])
     expect(brainWikiTouches.batch).toBeDefined()

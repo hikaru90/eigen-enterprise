@@ -1,8 +1,12 @@
+import type { AppDatabase } from '$lib/server/db/context'
+
 /**
  * The company wiki on the global job-queue tick (src/lib/server/job-queue/tick.ts;
- * plan/phase-brain-wiki.md W3): people pages from the org chart, then up to WIKI_TICK_ITEMS queued
- * intake items under the per-tick spend cap (./worker.ts). A failure is logged loudly and never
- * stops the rest of the tick.
+ * plan/phase-brain-wiki.md W3/W5): rows written before the wiki sealed at rest are sealed (a no-op
+ * once done); people pages from the org chart, then up to WIKI_TICK_ITEMS queued intake items under
+ * the per-tick spend cap (./worker.ts); then, once per company night from the owner's overnight
+ * time on, the lint (./lint.ts) under its own spend cap. A failure is logged loudly and never stops
+ * the rest of the tick.
  */
 export async function tickBrainWiki(): Promise<void> {
   try {
@@ -13,13 +17,39 @@ export async function tickBrainWiki(): Promise<void> {
       import('$lib/server/brain/intake/port'),
     ])
     const deps = await live.liveCompileDeps()
+    const { sealPlainWiki } = await import('./store')
+    const sealed = await sealPlainWiki(deps.db)
+    if (sealed > 0) console.info('[brain-wiki] sealed plain wiki rows at rest', { sealed })
     await runWikiPass({
       next: (limit) => port.nextItemsFor('wiki', limit, deps.db),
       compile: (item) => compileItem(item, deps),
       mark: (id, version, result) => port.markProcessed('wiki', id, version, result, deps.db),
       syncPeople: async () => syncPeoplePages(deps.db, await live.liveOrgPeople()),
     })
+    await tickWikiLint(deps.db)
   } catch (err) {
     console.error('[brain-wiki] pass failed', { message: err instanceof Error ? err.message : String(err) })
+  }
+}
+
+async function tickWikiLint(db: AppDatabase): Promise<void> {
+  const [{ companyOwnerId }, live, { lintNight }, store, { lintWiki }] = await Promise.all([
+    import('$lib/server/llm/company-provider'),
+    import('./live'),
+    import('./night'),
+    import('./store'),
+    import('./lint'),
+  ])
+  const owner = await companyOwnerId()
+  if (!owner) return
+  const night = lintNight(new Date(), await live.liveLintSchedule(db, owner))
+  // Marked before it runs: a failing lint is logged and waits for the next night, never retried
+  // every tick (each try costs model calls).
+  if (!night || !(await store.markOnce(db, `night:${night}`, night))) return
+  try {
+    const report = await lintWiki(await live.liveLintDeps(db, owner, night))
+    console.info('[brain-wiki] nightly lint', { night, written: report.written.length, removed: report.removed.length, questions: report.questions.length, spentUsd: report.spentUsd, capped: report.capped })
+  } catch (err) {
+    console.error('[brain-wiki] nightly lint failed', { night, message: err instanceof Error ? err.message : String(err) })
   }
 }
