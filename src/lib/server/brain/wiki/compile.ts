@@ -35,8 +35,11 @@ export type WikiJev = {
 }
 
 export type WikiWriteRequest = {
-  /** `ingest`: fold the item in; `forget`: rewrite the named sections from their remaining sources only. */
-  mode: 'ingest' | 'forget'
+  /**
+   * `ingest`: fold the item in; `forget`: rewrite the named sections from their remaining sources
+   * only; `file` (W4): write a filed answer (`answer`) as a topic page from `sources` only.
+   */
+  mode: 'ingest' | 'forget' | 'file'
   /** The conventions page (brain_wiki_schema). */
   schema: string
   page: { slug: string; kind: WikiPageKind; title: string; indexLine: string; sections: WikiSection[] } | { slug: null; kind: WikiPageKind }
@@ -53,6 +56,8 @@ export type WikiWriteRequest = {
   slugs: string[]
   /** Item ids a section may cite. */
   cites: string[]
+  /** file: the question and the answer the brain gave. */
+  answer?: { question: string; answer: string }
 }
 
 export type WikiWriteResult = { output: unknown; costUsd: number | null }
@@ -329,14 +334,14 @@ export async function syncPeoplePages(db: AppDatabase, people: readonly WikiOrgP
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-function parseOutput(output: unknown) {
+export function parseOutput(output: unknown) {
   const parsed = wikiWriteOutputSchema.safeParse(output)
   if (!parsed.success) throw new WikiValidationError(`The wiki write is not the expected shape: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
   return parsed.data
 }
 
 /** Merges the model's sections into the page: replaced by anchor, new ones appended, removals applied. Validates each written section. */
-function applySections(current: readonly WikiSection[], out: z.infer<typeof wikiWriteOutputSchema>, check: { slugs: ReadonlySet<string>; itemIds: ReadonlySet<string> }): WikiSection[] {
+export function applySections(current: readonly WikiSection[], out: z.infer<typeof wikiWriteOutputSchema>, check: { slugs: ReadonlySet<string>; itemIds: ReadonlySet<string> }): WikiSection[] {
   const anchors = out.sections.map((s) => s.anchor)
   if (new Set(anchors).size !== anchors.length) throw new WikiValidationError('The wiki write names a section twice.')
   for (const s of out.sections) validateSection(s, check)
@@ -345,7 +350,7 @@ function applySections(current: readonly WikiSection[], out: z.infer<typeof wiki
   return next.filter((s) => !out.remove.includes(s.anchor)).map((s) => ({ anchor: s.anchor, heading: s.heading.trim(), text: s.text.trim(), cites: [...new Set(s.cites)] }))
 }
 
-async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string>): Promise<string> {
+export async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string>): Promise<string> {
   let slug = base
   for (let n = 2; taken.has(slug) || (await store.pageBySlugAny(db, slug))?.deletedAt === null; n += 1) slug = `${base}-${n}`
   return slug

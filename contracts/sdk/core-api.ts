@@ -144,6 +144,18 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "brain.wiki_file_answer": {
+    input: {
+      "answer": string
+      "citations": Array<({
+        "page": string
+      }) | ({
+        "item": string
+      })>
+      "question": string
+    }
+    output: unknown
+  }
   "brain.wiki_history": {
     input: {
       "slug": string
@@ -151,7 +163,9 @@ export type CoreApiTools = {
     output: unknown
   }
   "brain.wiki_index": {
-    input: Record<string, never>
+    input: {
+      "kind"?: "company" | "project" | "outcome" | "stakeholder" | "topic" | "product" | "role" | "person" | "source" | "glossary"
+    }
     output: unknown
   }
   "brain.wiki_log": {
@@ -177,6 +191,13 @@ export type CoreApiTools = {
   "brain.wiki_schema_set": {
     input: {
       "body": string
+    }
+    output: unknown
+  }
+  "brain.wiki_search": {
+    input: {
+      "k"?: number
+      "query": string
     }
     output: unknown
   }
@@ -6221,6 +6242,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_schedule",
   "brain.intake_backfill",
   "brain.intake_status",
+  "brain.wiki_file_answer",
   "brain.wiki_history",
   "brain.wiki_index",
   "brain.wiki_log",
@@ -6228,6 +6250,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brain.wiki_rebuild",
   "brain.wiki_schema_get",
   "brain.wiki_schema_set",
+  "brain.wiki_search",
   "brand.corpus_get",
   "brand.corpus_list",
   "brand.corpus_similar",

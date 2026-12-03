@@ -755,3 +755,7 @@ ALTER TABLE brain_wiki_schema ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_wiki_schema FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS brain_wiki_schema_member_read ON brain_wiki_schema;
 CREATE POLICY brain_wiki_schema_member_read ON brain_wiki_schema FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_page_embedding ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_page_embedding FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding;
+CREATE POLICY brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');

@@ -1102,6 +1102,82 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "page": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "page"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "citations",
+          "question"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_file_answer",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
@@ -1137,7 +1213,23 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "kind": {
+            "enum": [
+              "company",
+              "project",
+              "outcome",
+              "stakeholder",
+              "topic",
+              "product",
+              "role",
+              "person",
+              "source",
+              "glossary"
+            ],
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "module": "memory",
@@ -1287,6 +1379,44 @@
       "permission": {
         "roles": [
           "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "k": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_search",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
         ]
       }
     },

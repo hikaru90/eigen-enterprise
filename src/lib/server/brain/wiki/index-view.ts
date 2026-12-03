@@ -10,11 +10,14 @@ export function renderIndex(entries: readonly WikiIndexEntry[]): WikiIndex {
     .map((g) =>
       [
         `## ${g.kind}`,
-        ...g.entries.map(
-          (e) => `- [[${e.slug}]] · ${e.title} — ${e.indexLine} (updated ${e.updatedAt.toISOString().slice(0, 10)}, ${e.sourceCount} source${e.sourceCount === 1 ? '' : 's'})`,
-        ),
+        ...g.entries.map(renderIndexLine),
       ].join('\n'),
     )
     .join('\n\n')
   return { groups, markdown, pages: entries.length }
+}
+
+/** One page's index line: `- [[slug]] · title — line (updated YYYY-MM-DD, n sources)`. */
+export function renderIndexLine(e: WikiIndexEntry): string {
+  return `- [[${e.slug}]] · ${e.title} — ${e.indexLine} (updated ${e.updatedAt.toISOString().slice(0, 10)}, ${e.sourceCount} source${e.sourceCount === 1 ? '' : 's'})`
 }

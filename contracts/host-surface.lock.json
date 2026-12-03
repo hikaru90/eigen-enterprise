@@ -2570,7 +2570,7 @@
       "memberDirectory",
       "personFor"
     ],
-    "$lib/server/boot": ["appKernel", "bootApp"],
+    "$lib/server/boot": ["PRODUCTION_BRAIN_TURN_CONTEXT", "appKernel", "bootApp"],
     "$lib/server/brain/intake/backfill": ["brainBackfills", "provideBrainBackfill"],
     "$lib/server/brain/intake/port": [
       "brainIntakeDb",
@@ -2828,6 +2828,7 @@
       "brainWikiCitation",
       "brainWikiLog",
       "brainWikiPage",
+      "brainWikiPageEmbedding",
       "brainWikiRevision",
       "brainWikiSchema",
       "canonicalEntity",

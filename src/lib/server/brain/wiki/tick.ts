@@ -6,9 +6,10 @@
  */
 export async function tickBrainWiki(): Promise<void> {
   try {
-    const [{ runWikiPass }, { compileItem, syncPeoplePages }, live, port] = await Promise.all([
+    const [{ runWikiPass }, { compileItem, syncPeoplePages }, { embedStalePages, WIKI_EMBED_BATCH }, live, port] = await Promise.all([
       import('./worker'),
       import('./compile'),
+      import('./search'),
       import('./live'),
       import('$lib/server/brain/intake/port'),
     ])
@@ -18,6 +19,7 @@ export async function tickBrainWiki(): Promise<void> {
       compile: (item) => compileItem(item, deps),
       mark: (id, version, result) => port.markProcessed('wiki', id, version, result, deps.db),
       syncPeople: async () => syncPeoplePages(deps.db, await live.liveOrgPeople()),
+      embedPages: () => embedStalePages(deps.db, live.liveEmbedPages, WIKI_EMBED_BATCH),
     })
   } catch (err) {
     console.error('[brain-wiki] pass failed', { message: err instanceof Error ? err.message : String(err) })

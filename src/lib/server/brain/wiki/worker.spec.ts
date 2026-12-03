@@ -31,6 +31,7 @@ describe('runWikiPass', () => {
         return true
       }),
       syncPeople: vi.fn(async () => ({ written: [], removed: [] })),
+      embedPages: vi.fn(async () => 0),
     }
   }
 
@@ -39,6 +40,18 @@ describe('runWikiPass', () => {
     expect(await runWikiPass(d, { limit: 10, spendCapUsd: 1 })).toEqual({ compiled: 2, failed: 0, spentUsd: 0.01, capped: false })
     expect(d.marked).toEqual([['a', 1, { ok: true }], ['b', 1, { ok: true }]])
     expect(d.syncPeople).toHaveBeenCalledOnce()
+    expect(d.embedPages).toHaveBeenCalledOnce()
+  })
+
+  it('embeds changed pages after the items, also when the pass failed early; an embedding failure does not fail the pass', async () => {
+    const d = deps([q('a')], async () => {
+      throw new Error('provider down')
+    })
+    d.embedPages = vi.fn(async () => {
+      throw new Error('embeddings down')
+    })
+    expect(await runWikiPass(d, { limit: 10, spendCapUsd: 1 })).toEqual({ compiled: 0, failed: 1, spentUsd: 0, capped: false })
+    expect(d.embedPages).toHaveBeenCalledOnce()
   })
 
   it('stops when the spend cap is reached; the rest stays queued for a later tick', async () => {

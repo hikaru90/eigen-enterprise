@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, vector } from 'drizzle-orm/pg-core'
 import type { WikiLogOp, WikiPageKind, WikiRevisionCause } from '$lib/server/brain/wiki/types'
 import { brainItem } from './brain-intake.schema'
 
@@ -37,6 +37,8 @@ export const brainWikiPage = pgTable(
   (t) => [
     uniqueIndex('brain_wiki_page_slug_uidx').on(t.slug),
     uniqueIndex('brain_wiki_page_entity_uidx').on(t.entityKey).where(sql`"entity_key" IS NOT NULL AND "deleted_at" IS NULL`),
+    // brain.wiki_search's lexical arm (0230).
+    index('brain_wiki_page_fts_idx').using('gin', sql`to_tsvector('simple', ${t.title} || ' ' || ${t.indexLine} || ' ' || ${t.body})`),
   ],
 )
 
@@ -103,4 +105,18 @@ export const brainWikiSchema = pgTable('brain_wiki_schema', {
   /** The admin who set it; null = the seeded default. */
   setBy: text('set_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/**
+ * brain.wiki_search's vector arm (migration 0230, W4): one embedding per page, computed from the page
+ * version in `pageVersion`. A page whose version moved on is stale until the wiki pass embeds it
+ * again (search then finds it lexically only). Members read; the wiki pass writes (admin pool).
+ */
+export const brainWikiPageEmbedding = pgTable('brain_wiki_page_embedding', {
+  pageId: uuid('page_id')
+    .primaryKey()
+    .references(() => brainWikiPage.id, { onDelete: 'cascade' }),
+  pageVersion: integer('page_version').notNull(),
+  embedding: vector('embedding', { dimensions: 1536 }).notNull(),
+  embeddedAt: timestamp('embedded_at', { withTimezone: true }).defaultNow().notNull(),
 })

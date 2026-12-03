@@ -14,6 +14,10 @@ import type { BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intak
  * count against the company's daily AI cap like every decision. The first failure marks its item
  * failed and ends the pass (the intake retries it later), so a broken provider costs one item per
  * tick, not the whole queue.
+ *
+ * 3. (W4) pages changed since their last embedding are embedded for brain.wiki_search, after the
+ *    items (also when the pass stopped early). A failure is logged loudly; search then finds those
+ *    pages lexically until the next pass.
  */
 
 export const WIKI_TICK_ITEMS = 10
@@ -24,6 +28,8 @@ export type WikiPassDeps = {
   compile(item: BrainQueueItem): Promise<CompileResult>
   mark(itemId: string, version: number, result: BrainProcessResult): Promise<boolean>
   syncPeople(): Promise<{ written: string[]; removed: string[] }>
+  /** W4: embeds pages whose embedding is missing or older than the page (brain.wiki_search); returns how many. */
+  embedPages(): Promise<number>
 }
 
 export type WikiPassResult = { compiled: number; failed: number; spentUsd: number; capped: boolean }
@@ -37,6 +43,16 @@ export async function runWikiPass(
   } catch (err) {
     console.error('[brain-wiki] people pages failed', { message: message(err) })
   }
+  const result = await compileItems(deps, opts)
+  try {
+    await deps.embedPages()
+  } catch (err) {
+    console.error('[brain-wiki] page embeddings failed', { message: message(err) })
+  }
+  return result
+}
+
+async function compileItems(deps: WikiPassDeps, opts: { limit: number; spendCapUsd: number }): Promise<WikiPassResult> {
   const items = await deps.next(opts.limit)
   let compiled = 0
   let failed = 0

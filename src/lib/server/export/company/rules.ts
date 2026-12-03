@@ -285,6 +285,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   brain_wiki_citation: full,
   brain_wiki_log: full,
   brain_wiki_schema: full,
+  brain_wiki_page_embedding: excluded('derived from the wiki pages (search vectors); the wiki pass embeds them again'),
   thought_neighbor: excluded('derived from Memory (nearest neighbours); rebuilt from thought'),
   entity_top_thoughts: excluded('derived from Memory (ranking cache)'),
   entity_resolution_log: excluded('derived from Memory (how mentions were matched)'),

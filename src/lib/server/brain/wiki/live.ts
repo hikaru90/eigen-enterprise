@@ -1,8 +1,9 @@
 import type { WikiCompileDeps, WikiJev, WikiWriteRequest, WikiWriteResult } from './compile'
+import type { WikiFileDeps } from './file-answer'
 import type { WikiOrgPerson } from './people'
 import type { OrgChartEntry } from '$lib/ports/coworkers'
 import type { DecisionResult } from '$lib/server/decisions/decide'
-import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
+import { brainWikiContradicts, brainWikiFileWorthy, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
 import { hintEntityResolver } from './resolver'
 
 /**
@@ -73,6 +74,9 @@ Return ONE JSON object:
   both versions, marked *disputed*.
 - mode "forget": rewrite exactly the sections in "rewrite" from "sources" only (a source was withdrawn);
   write nothing that only the withdrawn source said; touch no other section.
+- mode "file": an answer the assistant gave ("answer") is kept as a topic page. Give it a "title" naming the
+  topic (not the question), and write it from "sources" only: state what the sources support, drop what
+  they don't.
 - People appear only as owners or role holders. Never write what a person did, how much, or how well.`
 
 function chatContent(response: unknown): string {
@@ -92,7 +96,7 @@ export async function liveWikiWrite(req: WikiWriteRequest): Promise<WikiWriteRes
   const response = await asCompanyOwner((owner) =>
     llmChatCompletion({
       userId: owner,
-      task: 'brain.wiki_compile',
+      task: req.mode === 'file' ? 'brain.wiki_file' : 'brain.wiki_compile',
       temperature: 0,
       responseFormat: 'json_object',
       // Items include company Memory documents: their text is never logged or analysed.
@@ -132,6 +136,29 @@ export async function liveOrgPeople(): Promise<WikiOrgPerson[]> {
     accountabilities: p.accountabilities,
     reportsToUserIds: p.reportsToUserIds,
   }))
+}
+
+/** brain.wiki_file_worthy as the company owner (shadow, acted on: see choiceOf). */
+export async function liveFileWorthy(input: Parameters<WikiFileDeps['worthy']>[0]): Promise<boolean> {
+  const { decide } = await import('$lib/server/decisions/decide')
+  return asCompanyOwner(async (owner) => choiceOf(await decide(brainWikiFileWorthy, input, { requestedBy: owner, judge: { none: true } }), brainWikiFileWorthy.id) === 'yes')
+}
+
+export async function liveFileDeps(): Promise<WikiFileDeps> {
+  const { brainIntakeDb } = await import('$lib/server/brain/intake/port')
+  return { db: await brainIntakeDb(), worthy: liveFileWorthy, write: liveWikiWrite }
+}
+
+/** Page embeddings through the gateway (task `brain.wiki_embedding`), paid by the company owner. */
+export async function liveEmbedPages(texts: string[]): Promise<number[][]> {
+  const { createThoughtEmbeddings } = await import('$lib/server/llm/embedding')
+  return asCompanyOwner((owner) => createThoughtEmbeddings(owner, texts, 'brain.wiki_embedding'))
+}
+
+/** The searcher's query embedding, paid by the searcher (the member the brain acts for). */
+export async function liveEmbedQuery(userId: string, query: string): Promise<number[]> {
+  const { createThoughtEmbedding } = await import('$lib/server/llm/embedding')
+  return createThoughtEmbedding(userId, query, 'brain.wiki_embedding')
 }
 
 export async function liveCompileDeps(): Promise<WikiCompileDeps> {

@@ -1,4 +1,4 @@
-import type { WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
+import type { WikiCitedSource, WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { openBrainValue } from '$lib/server/brain/intake/seal'
 import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
@@ -307,6 +307,52 @@ export async function history(db: AppDatabase, slug: string): Promise<WikiRevisi
     costUsd: r.costUsd,
     createdAt: r.createdAt,
   }))
+}
+
+/**
+ * The sources cited by these pages' sections, keyed `pageId \0 anchor \0 itemId`, titles opened.
+ * Runs on the caller's handle: items the reader may not see are simply not returned (RLS).
+ */
+export async function citedSources(db: AppDatabase, pageIds: readonly string[]): Promise<Map<string, WikiCitedSource>> {
+  if (pageIds.length === 0) return new Map()
+  const rows = await db
+    .select({
+      pageId: brainWikiCitation.pageId,
+      anchor: brainWikiCitation.anchor,
+      citedVersion: brainWikiCitation.itemVersion,
+      id: brainItem.id,
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      sourceId: brainItem.sourceId,
+      title: brainItem.title,
+      ref: brainItem.ref,
+    })
+    .from(brainWikiCitation)
+    .innerJoin(brainItem, eq(brainItem.id, brainWikiCitation.brainItemId))
+    .where(and(inArray(brainWikiCitation.pageId, [...pageIds]), isNull(brainItem.deletedAt)))
+  const out = new Map<string, WikiCitedSource>()
+  for (const r of rows) {
+    out.set(`${r.pageId}\u0000${r.anchor}\u0000${r.id}`, {
+      itemId: r.id,
+      sourceModule: r.sourceModule,
+      sourceKind: r.sourceKind,
+      sourceId: r.sourceId,
+      citedVersion: r.citedVersion,
+      ref: r.ref,
+      title: await openBrainValue(db, r, 'title', r.title),
+    })
+  }
+  return out
+}
+
+/** Intake items by id with their audience kind and liveness (the file-answer structure check). */
+export async function itemAudiences(db: AppDatabase, ids: readonly string[]): Promise<Map<string, { audience: BrainItem['audience']['kind']; deleted: boolean }>> {
+  if (ids.length === 0) return new Map()
+  const rows = await db
+    .select({ id: brainItem.id, kind: sql<BrainItem['audience']['kind']>`${brainItem.audience}->>'kind'`, deletedAt: brainItem.deletedAt })
+    .from(brainItem)
+    .where(inArray(brainItem.id, [...ids]))
+  return new Map(rows.map((r) => [r.id, { audience: r.kind, deleted: r.deletedAt !== null }]))
 }
 
 // ─── rebuild ─────────────────────────────────────────────────────────────────
