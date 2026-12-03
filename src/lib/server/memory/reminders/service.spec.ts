@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryReminderStore } from './memory-store'
 import {
   completeReminder,
@@ -21,7 +21,7 @@ const OTHER = 'user-other'
 describe('reminders service', () => {
   let now: Date
   let n: number
-  let deps: ReminderDeps & { store: ReturnType<typeof memoryReminderStore> }
+  let deps: ReminderDeps & { store: ReturnType<typeof memoryReminderStore>; clearAlarm: ReturnType<typeof vi.fn> }
 
   beforeEach(() => {
     // Saturday 2026-11-21 12:00 UTC.
@@ -32,6 +32,7 @@ describe('reminders service', () => {
       timeZoneOf: async () => 'Europe/Berlin',
       now: () => now,
       newId: () => `rem-${++n}`,
+      clearAlarm: vi.fn(async () => {}),
     }
   })
 
@@ -91,22 +92,72 @@ describe('reminders service', () => {
     await expect(deleteReminder(deps, OTHER, r.id)).rejects.toMatchObject({ code: 'not_found' })
   })
 
-  it('ticks off the oldest open occurrence; the rest stay', async () => {
+  it('with all: false ticks off only the oldest open occurrence; the rest stay', async () => {
     const r = await linkedIn()
     now = new Date('2026-11-27T10:00:00Z')
-    const after = await completeReminder(deps, ONY, r.id)
+    const after = await completeReminder(deps, ONY, r.id, { all: false })
     expect(after.due).toEqual({ oldestAt: '2026-11-26T08:00:00.000Z', latestAt: '2026-11-26T08:00:00.000Z', count: 1 })
-    const done = await completeReminder(deps, ONY, r.id)
+    const done = await completeReminder(deps, ONY, r.id, { all: false })
     expect(done.due).toBeNull()
     expect(await needsYouReminders(deps, ONY)).toEqual([])
     await expect(completeReminder(deps, ONY, r.id)).rejects.toMatchObject({ code: 'conflict' })
   })
 
-  it('ticks off every open occurrence at once with all', async () => {
+  it('one Done ends what is due (wish 562a9a75): every open occurrence at once', async () => {
     const r = await linkedIn()
     now = new Date('2026-12-04T10:00:00Z') // four missed
     expect((await listReminders(deps, ONY))[0].due?.count).toBe(4)
-    expect((await completeReminder(deps, ONY, r.id, { all: true })).due).toBeNull()
+    expect((await completeReminder(deps, ONY, r.id)).due).toBeNull()
+    expect(await needsYouReminders(deps, ONY)).toEqual([])
+  })
+
+  it('Done also closes the alarm notifications on every device, once an alarm went out', async () => {
+    const r = await linkedIn()
+    now = new Date('2026-12-04T10:00:00Z')
+    // The alarm tick pushed the latest open occurrence (alarm.ts records notifiedAt).
+    await deps.store.update(ONY, r.id, { notifiedAt: new Date('2026-12-03T08:00:00Z') })
+    await completeReminder(deps, ONY, r.id)
+    expect(deps.clearAlarm).toHaveBeenCalledWith(ONY, r.id)
+  })
+
+  it('no alarm went out for what is open: nothing to clear on the devices', async () => {
+    const r = await linkedIn()
+    now = new Date('2026-12-04T10:00:00Z')
+    await completeReminder(deps, ONY, r.id)
+    expect(deps.clearAlarm).not.toHaveBeenCalled()
+  })
+
+  it('while occurrences stay open (all: false) the alarm stays on the devices', async () => {
+    const r = await linkedIn()
+    now = new Date('2026-12-04T10:00:00Z')
+    await deps.store.update(ONY, r.id, { notifiedAt: new Date('2026-12-03T08:00:00Z') })
+    await completeReminder(deps, ONY, r.id, { all: false })
+    expect(deps.clearAlarm).not.toHaveBeenCalled()
+  })
+
+  it('snoozing, pausing or deleting an alarmed reminder closes its notifications too', async () => {
+    const [a, b, c] = [await linkedIn(), await linkedIn(), await linkedIn()]
+    for (const r of [a, b, c]) await deps.store.update(ONY, r.id, { notifiedAt: new Date('2026-12-03T08:00:00Z') })
+    now = new Date('2026-12-04T10:00:00Z')
+    await snoozeReminder(deps, ONY, a.id, { minutes: 60 })
+    await pauseReminder(deps, ONY, b.id)
+    await deleteReminder(deps, ONY, c.id)
+    expect(deps.clearAlarm.mock.calls).toEqual([
+      [ONY, a.id],
+      [ONY, b.id],
+      [ONY, c.id],
+    ])
+  })
+
+  it('a failed clear never undoes the Done: it is logged', async () => {
+    const r = await linkedIn()
+    now = new Date('2026-12-04T10:00:00Z')
+    await deps.store.update(ONY, r.id, { notifiedAt: new Date('2026-12-03T08:00:00Z') })
+    deps.clearAlarm.mockRejectedValueOnce(new Error('push service down'))
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await completeReminder(deps, ONY, r.id)).due).toBeNull()
+    expect(err).toHaveBeenCalled()
+    err.mockRestore()
   })
 
   it('snoozes: hidden from Needs you until then, back afterwards (with what came due meanwhile)', async () => {
@@ -129,7 +180,7 @@ describe('reminders service', () => {
     const r = await linkedIn()
     now = new Date('2026-11-27T10:00:00Z')
     await snoozeReminder(deps, ONY, r.id, { minutes: 120 })
-    const after = await completeReminder(deps, ONY, r.id)
+    const after = await completeReminder(deps, ONY, r.id, { all: false })
     expect(after.snoozedUntil).toBeNull()
     expect(await needsYouReminders(deps, ONY)).toHaveLength(1)
   })

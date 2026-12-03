@@ -281,15 +281,6 @@
                     </select>
                     <button type="submit" class={soft} data-testid="reminder-snooze">Snooze</button>
                   </form>
-                  {#if r.due.count > 1}
-                    <form method="POST" action="?/complete" use:enhance>
-                      <input type="hidden" name="reminder_id" value={r.id} />
-                      <input type="hidden" name="all" value="1" />
-                      <button type="submit" class={soft} data-testid="reminder-done-all"
-                        >All {r.due.count} done</button
-                      >
-                    </form>
-                  {/if}
                   <form method="POST" action="?/complete" use:enhance>
                     <input type="hidden" name="reminder_id" value={r.id} />
                     <button type="submit" class={ink} data-testid="reminder-done">Done</button>

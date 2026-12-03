@@ -137,7 +137,7 @@ taskDeps()
 
 const clock = { now: new Date('2026-11-21T12:00:00Z') }
 function reminderDeps(): ReminderDeps {
-  const deps: ReminderDeps = { store: memoryReminderStore(), timeZoneOf: async () => 'Europe/Berlin', now: () => clock.now }
+  const deps: ReminderDeps = { store: memoryReminderStore(), timeZoneOf: async () => 'Europe/Berlin', now: () => clock.now, clearAlarm: async () => {} }
   reminders.deps = deps
   return deps
 }

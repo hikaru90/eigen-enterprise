@@ -79,7 +79,8 @@ describe('Memory › Reminders', () => {
       .element(page.getByTestId('reminder-due'))
       .toHaveTextContent(/Due since Mon 23 Nov, 09:00 · 2 open/)
     await expect.element(page.getByTestId('reminder-done')).toBeInTheDocument()
-    await expect.element(page.getByTestId('reminder-done-all')).toHaveTextContent('All 2 done')
+    // One Done ends both open occurrences (wish 562a9a75): no separate "All 2 done".
+    await expect.element(page.getByTestId('reminder-done-all')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('reminder-snooze')).toBeInTheDocument()
     await expect
       .element(page.getByRole('alert'))
