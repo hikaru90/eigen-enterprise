@@ -7,6 +7,7 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import NextUpStrip from '../../../../../ui/next-up-strip.svelte'
   import PipelineBoard from '../../../../../ui/pipeline-board.svelte'
@@ -33,27 +34,27 @@
     const result = deserialize(await res.text())
     if (result.type === 'failure') {
       const err = (result.data as { error?: unknown } | undefined)?.error
-      return typeof err === 'string' ? err : `Couldn’t save that (HTTP ${result.status}).`
+      return typeof err === 'string' ? err : m.contacts_save_failed_http({ status: String(result.status) })
     }
     if (result.type === 'error')
       return result.error instanceof Error
         ? result.error.message
-        : `Couldn’t save that (HTTP ${result.status ?? res.status}).`
+        : m.contacts_save_failed_http({ status: String(result.status ?? res.status) })
     await invalidateAll()
     return null
   }
 </script>
 
-<svelte:head><title>{docTitle('Pipeline', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.contacts_pipeline(), m.dashboard_section_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Pipeline"
-  description="Everyone you’re in touch with, in the list you put them in: our move, waiting for a reply, keep in the loop, not contacted yet. Change who holds a contact, how, the status and the next step right here; drag a row or pick its list to move it."
+  title={m.contacts_pipeline()}
+  description={m.contacts_pipeline_description()}
   testid="pipeline-header"
 >
   {#snippet actions()}
-    <Button variant="outline" href={resolve('/m/email/people')}>All contacts</Button>
-    <Button href={resolve('/m/email/people/new')}>Add a contact</Button>
+    <Button variant="outline" href={resolve('/m/email/people')}>{m.contacts_all_contacts()}</Button>
+    <Button href={resolve('/m/email/people/new')}>{m.contacts_add_a_contact()}</Button>
   {/snippet}
 </SectionHeader>
 

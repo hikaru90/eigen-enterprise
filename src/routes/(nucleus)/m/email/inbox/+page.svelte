@@ -18,14 +18,14 @@
   import { Input } from '$lib/components/ui/input'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
   import { ResumableStream } from '$lib/messages/resumable-stream'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import ComposeForm from '../../../../../../modules/email/inbox/ui/compose-form.svelte'
-  import { labelDot } from '../../../../../../modules/email/inbox/ui/display'
+  import { FOLDER_NAMES, labelDot } from '../../../../../../modules/email/inbox/ui/display'
   import FolderNav from '../../../../../../modules/email/inbox/ui/folder-nav.svelte'
   import MailReader from '../../../../../../modules/email/inbox/ui/mail-reader.svelte'
   import MessageList from '../../../../../../modules/email/inbox/ui/message-list.svelte'
   import { inboxHref, type InboxState } from '../../../../../../modules/email/inbox/url'
-  import { FOLDER_LABELS } from '../../../../../../modules/email/inbox/view'
   import { INBOX_DEPENDENCY } from './dependency'
 
   /**
@@ -67,25 +67,26 @@
       : inbox.label
         ? inbox.label.name
         : inbox.view === 'starred'
-          ? 'Starred'
-          : FOLDER_LABELS[inbox.folder ?? 'inbox'],
+          ? m.email_inbox_starred()
+          : FOLDER_NAMES[inbox.folder ?? 'inbox'](),
   )
   const listHref = $derived(inboxHref(base, here))
-  const filterLabel = $derived(inbox?.filter === 'unread' ? 'unread ' : '')
   const emptyText = $derived(
     inbox?.q
-      ? `No ${filterLabel}mail in ${folderLabel} matches “${inbox.q}”.`
+      ? inbox.filter === 'unread'
+        ? m.email_inbox_empty_search_unread({ place: folderLabel, query: inbox.q })
+        : m.email_inbox_empty_search({ place: folderLabel, query: inbox.q })
       : inbox?.filter === 'unread'
-        ? `No unread mail in ${folderLabel}.`
+        ? m.email_inbox_empty_unread({ place: folderLabel })
         : inbox?.filter === 'attachments'
-          ? `No mail with attachments in ${folderLabel}.`
+          ? m.email_inbox_empty_attachments({ place: folderLabel })
           : inbox?.view === 'starred'
-            ? 'Nothing starred. Star a mail to find it here.'
+            ? m.email_inbox_empty_starred()
             : inbox?.label
-              ? `No mail labelled ${inbox.label.name}.`
+              ? m.email_inbox_empty_label({ label: inbox.label.name })
               : inbox?.folder === 'inbox'
-                ? 'No mail in your inbox.'
-                : `Nothing in ${folderLabel}.`,
+                ? m.email_inbox_empty_inbox()
+                : m.email_inbox_empty_folder({ place: folderLabel }),
   )
   const currentPlace = $derived(
     !inbox
@@ -118,20 +119,23 @@
             .filter((f) => f.folder === 'inbox')
             .map((f) => ({
               href: folderHref(f.folder),
-              label: f.unread > 0 ? `${f.label} (${f.unread})` : f.label,
+              label:
+                f.unread > 0
+                  ? m.email_inbox_place_unread({ place: FOLDER_NAMES[f.folder](), count: f.unread })
+                  : FOLDER_NAMES[f.folder](),
               here: currentPlace.kind === 'folder' && currentPlace.folder === f.folder,
             })),
-          { href: starredHref, label: 'Starred', here: currentPlace.kind === 'starred' },
+          { href: starredHref, label: m.email_inbox_starred(), here: currentPlace.kind === 'starred' },
           ...inbox.folders
             .filter((f) => f.folder !== 'inbox')
             .map((f) => ({
               href: folderHref(f.folder),
-              label: f.label,
+              label: FOLDER_NAMES[f.folder](),
               here: currentPlace.kind === 'folder' && currentPlace.folder === f.folder,
             })),
           ...inbox.labels.map((l) => ({
             href: labelHref(l.id),
-            label: `Label: ${l.name}`,
+            label: m.email_inbox_place_label({ name: l.name }),
             here: currentPlace.kind === 'label' && currentPlace.labelId === l.id,
           })),
         ]
@@ -179,7 +183,7 @@
     const result = deserialize(await res.text())
     if (result.type === 'success') return null
     if (result.type === 'failure') return failureOf(result.data)
-    return { error: `Could not mark the mail read (HTTP ${res.status}).`, agent: null }
+    return { error: m.email_inbox_mark_read_failed({ status: res.status }), agent: null }
   }
 
   async function open(item: MessageListItem, event: MouseEvent) {
@@ -217,7 +221,7 @@
         const sent = (result.data as { sent?: { id: string; mailboxId: string } } | undefined)?.sent
         if (!sent) {
           sendError = {
-            error: 'The mail was sent, but the page could not open it. Look in Sent.',
+            error: m.email_inbox_sent_not_opened(),
             agent: null,
           }
           return
@@ -236,7 +240,7 @@
       }
       if (result.type === 'error') {
         sendError = {
-          error: 'The mail could not be sent. Nothing went out; try again in a moment.',
+          error: m.email_inbox_send_failed(),
           agent: null,
         }
         return
@@ -354,7 +358,7 @@
 </script>
 
 <svelte:head
-  ><title>{docTitle(inbox ? `${folderLabel} · ${inbox.box.address}` : 'Inbox', 'Email')}</title
+  ><title>{docTitle(inbox ? `${folderLabel} · ${inbox.box.address}` : FOLDER_NAMES.inbox(), m.wish_area_email())}</title
   ></svelte:head
 >
 
@@ -363,7 +367,7 @@
     <details class="relative" data-testid="inbox-label-picker">
       <summary
         class="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden"
-        ><Tag class="size-4" aria-hidden="true" />Label{readerLabels.length > 0
+        ><Tag class="size-4" aria-hidden="true" />{m.email_inbox_label()}{readerLabels.length > 0
           ? ` (${readerLabels.length})`
           : ''}</summary
       >
@@ -372,7 +376,7 @@
       >
         {#if inbox.labels.length === 0}
           <p class="px-2 py-1.5 text-xs text-muted-foreground">
-            No labels yet. Make one with + next to Labels.
+            {m.email_inbox_no_labels_hint()}
           </p>
         {/if}
         {#each inbox.labels as l (l.id)}
@@ -417,27 +421,24 @@
     data-testid="inbox-no-mailbox"
     aria-labelledby="inbox-start-heading"
   >
-    <h2 id="inbox-start-heading" class="text-base font-medium">Set up your inbox</h2>
+    <h2 id="inbox-start-heading" class="text-base font-medium">{m.email_inbox_start_heading()}</h2>
     {#if !data.start.canCreate}
       <p class="mt-1 text-sm text-muted-foreground">
-        You have no mailbox yet. The owner or an admin gives you one under Setup › Mailboxes; your
-        mail shows here once they do.
+        {m.email_inbox_start_no_mailbox()}
       </p>
     {:else if data.start.domains.length === 0}
       <p class="mt-1 text-sm text-muted-foreground">
-        A mailbox lives on a verified domain, and there is none yet. Add your domain under Setup ›
-        Account; if it is already set up in Amazon SES, ee uses it as it is.
+        {m.email_inbox_start_no_domain()}
       </p>
       <Button
         class="mt-4"
         size="sm"
         href={resolve('/m/email/setup')}
-        data-testid="inbox-start-domain">Go to Setup › Account</Button
+        data-testid="inbox-start-domain">{m.email_inbox_start_go_setup()}</Button
       >
     {:else}
       <p class="mt-1 text-sm text-muted-foreground">
-        Pick your address. You can send from it right away; mail to it arrives here once receiving
-        is on for its domain.
+        {m.email_inbox_start_pick()}
       </p>
       <form
         method="POST"
@@ -446,7 +447,7 @@
         data-testid="inbox-create-mine"
         use:enhance={createSubmit}
       >
-        <label class="sr-only" for="inbox-mine-local">Address before the @</label>
+        <label class="sr-only" for="inbox-mine-local">{m.email_inbox_start_local_part()}</label>
         <Input
           dictation={false}
           id="inbox-mine-local"
@@ -457,17 +458,17 @@
           autocomplete="off"
         />
         <span class="text-sm text-muted-foreground">@</span>
-        <label class="sr-only" for="inbox-mine-domain">Domain</label>
+        <label class="sr-only" for="inbox-mine-domain">{m.email_inbox_start_domain()}</label>
         <select id="inbox-mine-domain" name="domainId" class={selectClass}>
           {#each data.start.domains as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
         </select>
         <Button type="submit" size="sm" disabled={creating}
-          >{creating ? 'Creating…' : 'Create my mailbox'}</Button
+          >{creating ? m.email_inbox_start_creating() : m.email_inbox_start_create()}</Button
         >
         {#if createError}<ErrorNotice {...createError} class="w-full" />{/if}
       </form>
       <p class="mt-3 text-xs text-muted-foreground">
-        Shared addresses (info@, sales@) and mailboxes for others are under Setup › Mailboxes.
+        {m.email_inbox_start_shared_hint()}
       </p>
     {/if}
   </section>
@@ -486,12 +487,12 @@
         role="status"
         data-testid="inbox-sent-confirmation"
       >
-        Sent. Your copy is in Sent.
+        {m.email_inbox_sent_confirmation()}
       </p>
     {/if}
     {#if inbox.box.disabled}
       <p class="text-[13px] text-muted-foreground" data-testid="inbox-disabled">
-        This address receives no new mail. What it holds stays here.
+        {m.email_inbox_disabled()}
       </p>
     {/if}
     {#if inbox.receivingOff}
@@ -499,25 +500,25 @@
         class="rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground"
         data-testid="inbox-receiving-off"
       >
-        Sending from {inbox.box.address} works. To receive mail here, turn on receiving for
+        {m.email_inbox_receiving_off_before({ address: inbox.box.address })}
         <a
           class="text-foreground underline underline-offset-4"
           href={resolve(`/m/email/domains/${inbox.receivingOff.domainId}`)}
           >{inbox.receivingOff.domain}</a
         >
-        (it changes where mail for the domain is delivered).
+        {m.email_inbox_receiving_off_after()}
       </p>
     {/if}
     {#if inbox.searchError}<ErrorNotice {...inbox.searchError} />{/if}
     {#if actionError && !inbox.reader}<ErrorNotice
         {...actionError}
-        attempted="Changing a mail in the inbox"
+        attempted={m.email_inbox_page_attempted()}
       />{/if}
 
     <div class="grid gap-4 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
-      <aside class="hidden flex-col gap-4 lg:flex" aria-label="Mailbox">
+      <aside class="hidden flex-col gap-4 lg:flex" aria-label={m.email_inbox_mailbox()}>
         <Button href={newMailHref} class="w-full justify-start" data-testid="inbox-new-mail"
-          ><PenLine aria-hidden="true" />New mail</Button
+          ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
         >
         {#if inbox.boxes.length > 1}
           <form
@@ -529,7 +530,7 @@
             <label
               for="inbox-box"
               class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase"
-              >Mailbox</label
+              >{m.email_inbox_mailbox()}</label
             >
             <select
               id="inbox-box"
@@ -539,10 +540,12 @@
               onchange={pickMailbox}
             >
               {#each inbox.boxes as b (b.id)}
-                <option value={b.id}>{b.address}{b.kind === 'shared' ? ' (shared)' : ''}</option>
+                <option value={b.id}
+                  >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
+                >
               {/each}
             </select>
-            <noscript><Button type="submit" size="sm" variant="outline">Open</Button></noscript>
+            <noscript><Button type="submit" size="sm" variant="outline">{m.dashboard_open()}</Button></noscript>
           </form>
         {:else}
           <p
@@ -569,7 +572,7 @@
         <div class="flex flex-wrap items-center gap-2 lg:hidden">
           {#if inbox.boxes.length > 1}
             <form method="GET" action={base}>
-              <label class="sr-only" for="inbox-box-narrow">Mailbox</label>
+              <label class="sr-only" for="inbox-box-narrow">{m.email_inbox_mailbox()}</label>
               <select
                 id="inbox-box-narrow"
                 name="box"
@@ -578,12 +581,12 @@
                 onchange={pickMailbox}
               >
                 {#each inbox.boxes as b (b.id)}<option value={b.id}
-                    >{b.address}{b.kind === 'shared' ? ' (shared)' : ''}</option
+                    >{b.kind === 'shared' ? m.email_inbox_box_shared({ address: b.address }) : b.address}</option
                   >{/each}
               </select>
             </form>
           {/if}
-          <label class="sr-only" for="inbox-place">Folder or label</label>
+          <label class="sr-only" for="inbox-place">{m.email_inbox_place_picker()}</label>
           <select
             id="inbox-place"
             class={selectClass}
@@ -594,7 +597,7 @@
               >{/each}
           </select>
           <Button href={newMailHref} size="sm" class="ml-auto"
-            ><PenLine aria-hidden="true" />New mail</Button
+            ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
           >
         </div>
 
@@ -621,14 +624,14 @@
               name="q"
               type="search"
               value={inbox.q ?? ''}
-              placeholder={`Search ${folderLabel}`}
-              aria-label={`Search ${folderLabel}`}
+              placeholder={m.email_inbox_search_place({ place: folderLabel })}
+              aria-label={m.email_inbox_search_place({ place: folderLabel })}
               class="h-8"
             />
-            <Button type="submit" size="sm" variant="outline">Search</Button>
+            <Button type="submit" size="sm" variant="outline">{m.email_inbox_search()}</Button>
           </form>
           {#if live === 'reconnecting'}<span class="text-xs text-muted-foreground" role="status"
-              >Reconnecting…</span
+              >{m.drive_sheet_reconnecting()}</span
             >{/if}
         </div>
 
@@ -639,13 +642,13 @@
             class="min-w-0 border-border md:border-r {inbox.reader
               ? 'hidden md:block'
               : ''}"
-            aria-label={`${folderLabel} list`}
+            aria-label={m.email_inbox_list_label({ place: folderLabel })}
           >
             <div
               class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
             >
-              <nav class="flex gap-0.5" aria-label="Filter" data-testid="inbox-filters">
-                {#each [{ id: null, label: 'All' }, { id: 'unread', label: 'Unread' }, { id: 'attachments', label: 'Attachments' }] as const as f (f.label)}
+              <nav class="flex gap-0.5" aria-label={m.graph_filter()} data-testid="inbox-filters">
+                {#each [{ id: null, label: m.questions_filter_all() }, { id: 'unread', label: m.email_inbox_filter_unread() }, { id: 'attachments', label: m.email_inbox_attachments() }] as const as f (f.id ?? 'all')}
                   <a
                     href={filterHref(f.id)}
                     aria-current={inbox.filter === f.id ? 'true' : undefined}
@@ -662,19 +665,19 @@
                 class="text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
                 data-testid="inbox-sort"
                 aria-label={inbox.sort === 'oldest'
-                  ? 'Sorted oldest first. Sort newest first'
-                  : 'Sorted newest first. Sort oldest first'}
-                >{inbox.sort === 'oldest' ? 'Oldest first' : 'Newest first'} ↕</a
+                  ? m.email_inbox_sort_to_newest()
+                  : m.email_inbox_sort_to_oldest()}
+                >{inbox.sort === 'oldest' ? m.email_inbox_sort_oldest() : m.memory_intake_recent()} ↕</a
               >
             </div>
             {#if inbox.q}
               <p
                 class="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground"
               >
-                <span class="truncate">Results for “{inbox.q}”</span>
+                <span class="truncate">{m.email_inbox_results_for({ query: inbox.q })}</span>
                 <a
                   class="underline-offset-4 hover:underline"
-                  href={inboxHref(base, { ...place, filter: inbox.filter })}>Clear</a
+                  href={inboxHref(base, { ...place, filter: inbox.filter })}>{m.email_inbox_search_clear()}</a
                 >
               </p>
             {/if}
@@ -682,7 +685,7 @@
               messages={inbox.messages}
               labels={inbox.labels}
               selectedId={inbox.reader?.id ?? null}
-              label={`Mail in ${folderLabel}`}
+              label={m.email_inbox_list_mail_in({ place: folderLabel })}
               empty={emptyText}
               href={messageHref}
               onopen={open}
@@ -692,7 +695,7 @@
             class="min-w-0 {inbox.reader
               ? ''
               : 'hidden md:flex md:items-center md:justify-center'}"
-            aria-label="Reading pane"
+            aria-label={m.email_inbox_reading_pane()}
           >
             {#if inbox.reader}
               <!-- Calendar K7: the appointment found in this mail (Calendar's embed; nothing while Calendar is off). -->
@@ -712,7 +715,7 @@
                 />
               {/key}
             {:else}
-              <p class="px-4 py-6 text-sm text-muted-foreground">Pick a mail to read it.</p>
+              <p class="px-4 py-6 text-sm text-muted-foreground">{m.email_inbox_pick_mail()}</p>
             {/if}
           </section>
         </div>

@@ -5,7 +5,8 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
-  import { CHANNEL_LABELS } from '../types'
+  import { m } from '$lib/paraglide/messages.js'
+  import { CHANNEL_LABEL } from './labels'
   import VisibilityChoice from './visibility-choice.svelte'
 
   /**
@@ -44,12 +45,15 @@
 
 <div class="grid max-w-3xl gap-4" data-testid="import-preview">
   <p class="text-sm" role="status" data-testid="import-counts">
-    {preview.counts.new} new · {preview.counts.duplicate} already in your contacts · {preview.counts
-      .invalid} can’t be imported
+    {m.contacts_import_counts({
+      fresh: preview.counts.new,
+      duplicate: preview.counts.duplicate,
+      invalid: preview.counts.invalid,
+    })}
   </p>
 
   {#if newRows.length > 0}
-    <ul class="divide-y divide-border rounded-lg border border-border" aria-label="New people">
+    <ul class="divide-y divide-border rounded-lg border border-border" aria-label={m.contacts_import_new_people()}>
       {#each newRows as r (r.index)}
         {#if r.status === 'new'}
           <li class="flex items-start gap-3 px-4 py-2.5 text-sm" data-testid="import-new">
@@ -70,15 +74,15 @@
               {#if r.contact.channels.length > 0}
                 <span class="truncate text-xs text-muted-foreground"
                   >{r.contact.channels
-                    .map((c) => `${CHANNEL_LABELS[c.type]}: ${c.value}`)
+                    .map((c) => `${CHANNEL_LABEL[c.type]()}: ${c.value}`)
                     .join(' · ')}</span
                 >
               {/if}
               {#if r.contact.tags.length > 0}<span class="text-xs text-muted-foreground"
-                  >Tags: {r.contact.tags.join(', ')}</span
+                  >{m.contacts_import_tags({ tags: r.contact.tags.join(', ') })}</span
                 >{/if}
               {#if r.contact.whyRelevant}<span class="line-clamp-2 text-xs text-muted-foreground"
-                  >Why they matter: {r.contact.whyRelevant}</span
+                  >{m.contacts_import_why({ why: r.contact.whyRelevant })}</span
                 >{/if}
             </label>
           </li>
@@ -88,24 +92,27 @@
   {/if}
 
   {#if others.length > 0}
-    <ul class="grid gap-1.5 text-sm" aria-label="Not imported" data-testid="import-not-imported">
+    <ul class="grid gap-1.5 text-sm" aria-label={m.contacts_import_not_imported()} data-testid="import-not-imported">
       {#each others as r (r.index)}
         <li data-testid={`import-${r.status}`}>
           {#if r.status === 'duplicate'}
             <span class="font-medium">{r.contact.name}</span>
             <span class="text-muted-foreground">
-              — {r.email} is already
               {#if r.existing}
-                in your contacts as <a
-                  class="underline"
-                  href={resolve(`/m/email/people/${r.existing.id}`)}>{r.existing.name}</a
-                >. Not imported; that contact stays as it is.
+                {m.contacts_import_dup_as({ email: r.email })}
+                <a class="underline" href={resolve(`/m/email/people/${r.existing.id}`)}
+                  >{r.existing.name}</a
+                >{m.contacts_import_dup_as_after()}
               {:else}
-                in an earlier row of this file. Not imported twice.
+                {m.contacts_import_dup_earlier({ email: r.email })}
               {/if}
             </span>
           {:else if r.status === 'invalid'}
-            <span class="font-medium">Row {r.index + 1}{r.name ? ` (${r.name})` : ''}</span>
+            <span class="font-medium"
+              >{r.name
+                ? m.contacts_import_row_named({ n: r.index + 1, name: r.name })
+                : m.drive_sheet_row_label({ n: r.index + 1 })}</span
+            >
             <span class="text-destructive">— {r.error}</span>
           {/if}
         </li>
@@ -121,12 +128,14 @@
       data-testid="import-chosen"
     />
     <VisibilityChoice initial={visibility} plural testid="import-visibility" />
-    {#if error}<ErrorNotice {error} {agent} attempted="Importing contacts" />{/if}
+    {#if error}<ErrorNotice {error} {agent} attempted={m.contacts_attempted_import()} />{/if}
     <div class="flex flex-wrap gap-2">
       <Button type="submit" disabled={chosen.length === 0} data-testid="import-confirm"
-        >Import {chosen.length} {chosen.length === 1 ? 'contact' : 'contacts'}</Button
+        >{chosen.length === 1
+          ? m.contacts_import_confirm_one({ count: chosen.length })
+          : m.contacts_import_confirm_other({ count: chosen.length })}</Button
       >
-      <Button variant="ghost" href={resolve('/m/email/people/import')}>Start over</Button>
+      <Button variant="ghost" href={resolve('/m/email/people/import')}>{m.contacts_import_start_over()}</Button>
     </div>
   </form>
 </div>

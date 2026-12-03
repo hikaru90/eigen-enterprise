@@ -5,6 +5,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ConnectedDomain } from '$lib/domains/connected'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "I already have one" (plan/managed-domains.md, the Domain act b): enter
@@ -37,13 +38,13 @@
       const raw: unknown = await res.json().catch(() => null)
       if (!res.ok) {
         error = shownErrorOf(raw) ?? {
-          error: `That did not work (HTTP ${res.status}).`,
+          error: m.domains_http_failed({ status: res.status }),
           agent: null,
         }
         return
       }
       const out = raw as { domain?: ConnectedDomain } | null
-      if (!out?.domain) throw new Error('The server answered without the domain.')
+      if (!out?.domain) throw new Error(m.domains_connect_no_domain())
       domain = out.domain
       onconnected?.(out.domain)
     } catch (err) {
@@ -67,7 +68,7 @@
       }}
     >
       <label class="flex-1 text-xs text-muted-foreground">
-        Your domain
+        {m.domains_your_domain()}
         <input
           bind:value={name}
           type="text"
@@ -87,7 +88,7 @@
         {#if busy}<LoaderCircle
             class="mx-auto size-4 animate-spin"
             strokeWidth={1.75}
-          />{:else}Add{/if}
+          />{:else}{m.domains_add()}{/if}
       </button>
     </form>
   {:else}
@@ -97,11 +98,9 @@
     </div>
     <p class="mt-1 text-sm text-muted-foreground">
       {#if domain.sendable}
-        Verified — mail can go out from any address at {domain.name}.
+        {m.domains_connect_verified({ domain: domain.name })}
       {:else}
-        Add these records where you manage {domain.name}’s DNS (where you bought it, or Cloudflare,
-        Route 53 …). They are checked again every few minutes; DNS changes can take a few hours to
-        appear.
+        {m.domains_connect_add_records({ domain: domain.name })}
       {/if}
     </p>
     {#if domain.errorMessage}
@@ -120,8 +119,7 @@
       disabled={busy}
       onclick={() => domain && void post(`/api/domains/connected/${domain.id}/check`)}
     >
-      {#if busy}<LoaderCircle class="inline size-4 animate-spin" strokeWidth={1.75} />{:else}Check
-        the records now{/if}
+      {#if busy}<LoaderCircle class="inline size-4 animate-spin" strokeWidth={1.75} />{:else}{m.domains_check_records_now()}{/if}
     </button>
   {/if}
   {#if error}
@@ -130,8 +128,8 @@
       error={error.error}
       agent={error.agent}
       attempted={domain
-        ? `Checking the DNS records of ${domain.name}`
-        : 'Adding a domain the company already has'}
+        ? m.domains_attempted_check_records({ domain: domain.name })
+        : m.domains_attempted_connect()}
     />
   {/if}
 </div>

@@ -4,6 +4,7 @@
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import ContactForm from '../../../../../ui/contact-form.svelte'
 
@@ -11,21 +12,21 @@
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
 </script>
 
-<svelte:head><title>{docTitle('Add a contact', 'Contacts')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.contacts_add_a_contact(), m.contacts_title())}</title></svelte:head>
 
 <a class="text-sm text-muted-foreground hover:text-foreground" href={resolve('/m/email/people')}
-  >← All contacts</a
+  >{m.contacts_back_to_all()}</a
 >
 <div class="mt-3">
   <SectionHeader
-    title="Add a contact"
-    description="Only the name is needed — type it in, or tell me about them and the AI fills in the form for you to check. Who sees it starts at your default for new contacts."
+    title={m.contacts_add_a_contact()}
+    description={m.contacts_new_description()}
   />
 </div>
 <div class="mt-6">
   <ContactForm
     suggestedTags={data.tags}
-    submitLabel="Add contact"
+    submitLabel={m.contacts_add_contact()}
     newVisibility={data.visibility}
     describeOpen
     error={form && 'error' in form ? form.error : null}

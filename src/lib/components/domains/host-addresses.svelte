@@ -4,6 +4,7 @@
   import StatusPill from '$lib/components/page/status-pill.svelte'
   import type { Address } from '$lib/domains/host-status'
   import type { ErrorReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * A module page's addresses (plan/domains-one-claim.md: module pages only
@@ -30,7 +31,7 @@
   {#if addresses.length === 0}
     <p class="text-sm text-muted-foreground">
       {empty}
-      <a class="underline underline-offset-2" href={settings}>Add one in Settings › Domains</a>.
+      <a class="underline underline-offset-2" href={settings}>{m.domains_add_one_in_settings()}</a>.
     </p>
   {:else}
     <ul class="flex flex-col gap-2">
@@ -45,7 +46,7 @@
           <StatusPill label={a.label} on={a.on} />
           <a
             class="text-xs text-muted-foreground underline-offset-4 hover:underline"
-            href="{settings}#{a.host}">Change in Settings › Domains</a
+            href="{settings}#{a.host}">{m.domains_change_in_settings()}</a
           >
         </li>
       {/each}

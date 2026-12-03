@@ -14,6 +14,7 @@
   import { Input } from '$lib/components/ui/input'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const isAdmin = $derived(data.email.isAdmin)
@@ -28,12 +29,12 @@
   const testError = $derived(shownErrorOf(feedback('test')))
   const eventsError = $derived(shownErrorOf(feedback('events')))
   const receivingError = $derived(shownErrorOf(feedback('receiving')))
-  const reputationLabel: Record<string, string> = {
-    unjudged: 'Not enough mail yet',
-    healthy: 'Healthy',
-    watch: 'Watch',
-    held: 'Sending on hold',
-    paused: 'Paused by Amazon',
+  const reputationLabel: Record<string, () => string> = {
+    unjudged: m.email_reputation_band_unjudged,
+    healthy: m.email_reputation_band_healthy,
+    watch: m.email_reputation_band_watch,
+    held: m.email_reputation_band_held,
+    paused: m.email_reputation_band_paused,
   }
   const pctOf = (r: number | null) => (r === null ? '—' : `${(r * 100).toFixed(r < 0.01 ? 2 : 1)}%`)
   let busy = $state<string | null>(null)
@@ -44,76 +45,72 @@
     account?.managed
       ? {
           id: 'connect',
-          title: 'eigenEnterprise Mail',
+          title: m.email_setup_step_managed_title(),
           done: true,
           detail: account.sender
-            ? `Mail goes out through eigenEnterprise Mail. Default sender: ${account.sender}.`
-            : 'Mail goes out through eigenEnterprise Mail. Add your domain; its first sender becomes the default.',
+            ? m.email_setup_step_managed_detail_sender({ sender: account.sender })
+            : m.email_setup_step_managed_detail(),
         }
       : {
           id: 'connect',
-          title: 'Connect Amazon SES',
+          title: m.email_setup_step_connect_title(),
           done: Boolean(account),
           detail: account
-            ? `Connected in ${account.region}. Default sender: ${account.sender}.`
-            : 'Mail goes out through your own Amazon SES account. Paste an access key and choose who mail comes from.',
+            ? m.email_setup_step_connect_detail_done({ region: account.region, sender: account.sender })
+            : m.email_setup_step_connect_detail(),
         },
     {
       id: 'domain',
-      title: 'Add your domain',
+      title: m.email_setup_step_domain_title(),
       done: data.domains.length > 0,
       detail:
         data.domains.length > 0
           ? `${data.domains.map((d) => d.name).join(', ')}`
           : data.suggestedDomain
-            ? `Your default sender is at ${data.suggestedDomain}. Add it here; if it is already set up in Amazon SES, ee uses it as it is.`
-            : 'Send from your own domain (like yourcompany.com) with DKIM, SPF and DMARC, so mail lands in inboxes.',
+            ? m.email_setup_step_domain_detail_suggested({ domain: data.suggestedDomain })
+            : m.email_setup_step_domain_detail(),
     },
     {
       id: 'dns',
-      title: 'Publish the DNS records',
+      title: m.email_setup_step_dns_title(),
       done: Boolean(verifiedDomain),
       detail: verifiedDomain
         ? verifiedDomain.adopted
-          ? `${verifiedDomain.name} is verified at Amazon; its DNS records are already in place.`
-          : `${verifiedDomain.name} is verified.`
+          ? m.email_setup_step_dns_detail_adopted({ domain: verifiedDomain.name })
+          : m.email_setup_step_dns_detail_verified({ domain: verifiedDomain.name })
         : firstDomain
-          ? `Add the records for ${firstDomain.name} at your DNS provider. ee checks every minute and tells you when Amazon sees them.`
-          : 'After adding a domain you get four records to copy into your DNS provider.',
+          ? m.email_setup_step_dns_detail_pending({ domain: firstDomain.name })
+          : m.email_setup_step_dns_detail(),
     },
     {
       id: 'test',
-      title: 'Send a test email',
+      title: m.email_setup_step_test_title(),
       done: data.sentAny,
       detail: data.sentAny
-        ? 'Mail has gone out. Every send is in Logs.'
-        : `A real email to ${data.me.email}, so you see what recipients see.`,
+        ? m.email_setup_step_test_detail_done()
+        : m.email_setup_step_test_detail({ email: data.me.email }),
     },
   ])
 
-  const eventsCopy: Record<string, string> = {
-    not_set_up: 'Not set up yet.',
-    waiting:
-      'Waiting for Amazon SNS to confirm the subscription. This usually takes under a minute once Amazon can reach this server.',
-    ready: 'On. Deliveries, bounces, complaints, opens and clicks appear in Logs.',
-    failed: 'Not working.',
+  const eventsCopy: Record<string, () => string> = {
+    not_set_up: m.email_setup_events_not_set_up,
+    waiting: m.email_setup_events_waiting,
+    ready: m.email_setup_events_ready,
+    failed: m.email_setup_not_working,
   }
 
-  const receivingCopy: Record<string, string> = {
-    not_set_up:
-      'Not set up yet. Turn on "Receive mail on this domain" on a verified domain, or set it up here.',
-    waiting:
-      'Waiting for Amazon to confirm. Amazon SNS confirms the subscription once it can reach this server, usually within a minute.',
-    ready:
-      'Ready. Mail to your mailbox addresses arrives here once the domain’s MX record points to Amazon.',
-    failed: 'Not working.',
+  const receivingCopy: Record<string, () => string> = {
+    not_set_up: m.email_setup_receiving_not_set_up,
+    waiting: m.email_setup_receiving_waiting,
+    ready: m.email_setup_receiving_ready,
+    failed: m.email_setup_not_working,
   }
 
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
-<svelte:head><title>{docTitle('Email setup')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_setup_doc_title())}</title></svelte:head>
 
 {#snippet addDomainForm(where: 'step' | 'list')}
   <form
@@ -129,14 +126,14 @@
       }
     }}
   >
-    <label class="sr-only" for={`domain-name-${where}`}>Domain</label>
+    <label class="sr-only" for={`domain-name-${where}`}>{m.email_domain()}</label>
     <Input
       dictation={false}
       id={`domain-name-${where}`}
       name="name"
       required
       class="h-8 max-w-64 flex-1"
-      placeholder="yourcompany.com"
+      placeholder={m.email_setup_domain_placeholder()}
       autocomplete="off"
       value={where === 'step' ? (data.suggestedDomain ?? '') : ''}
       disabled={busy === 'addDomain'}
@@ -148,10 +145,10 @@
       disabled={busy === 'addDomain'}
       data-testid={where === 'step' ? 'email-step-add-domain' : undefined}
       >{busy === 'addDomain'
-        ? 'Adding…'
+        ? m.email_setup_adding()
         : where === 'step'
-          ? 'Add domain'
-          : 'Add another domain'}</Button
+          ? m.email_setup_add_domain()
+          : m.email_setup_add_another_domain()}</Button
     >
     {#if addDomainError}
       <ErrorNotice {...addDomainError} class="w-full" />
@@ -162,11 +159,11 @@
 <div class="grid gap-x-10 gap-y-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
   <section aria-labelledby="setup-heading">
     <SectionHeader
-      title="Set up"
-      description="Four steps; each one tells you what to do next."
+      title={m.email_setup_title()}
+      description={m.email_setup_description()}
       testid="email-setup"
     />
-    <span id="setup-heading" class="sr-only">Set up</span>
+    <span id="setup-heading" class="sr-only">{m.email_setup_title()}</span>
     <ol
       class="mt-4 divide-y divide-border rounded-lg border border-border"
       data-testid="email-checklist"
@@ -186,7 +183,7 @@
           >
           <div class="min-w-0 flex-1">
             <h3 class="text-sm font-medium">
-              {step.title}<span class="sr-only">{step.done ? ' (done)' : ' (to do)'}</span>
+              {step.title}<span class="sr-only">{step.done ? ` ${m.email_setup_step_done()}` : ` ${m.email_setup_step_todo()}`}</span>
             </h3>
             <p class="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
 
@@ -195,11 +192,10 @@
                 {#if isAdmin}
                   <details class="mt-3" data-testid="email-own-ses">
                     <summary class="cursor-pointer text-[13px] text-muted-foreground"
-                      >Use your own Amazon SES instead</summary
+                      >{m.email_setup_own_ses()}</summary
                     >
                     <p class="mt-2 text-xs text-muted-foreground">
-                      Once your own keys are saved, mail goes out through your Amazon SES account
-                      instead of eigenEnterprise Mail.
+                      {m.email_setup_own_ses_hint()}
                     </p>
                     <div class="mt-3"><SesConnectForm /></div>
                   </details>
@@ -209,7 +205,7 @@
                   <div class="mt-4"><SesConnectForm /></div>
                 {:else}
                   <p class="mt-2 text-sm text-muted-foreground">
-                    The owner or an admin connects Amazon SES.
+                    {m.email_setup_owner_connects()}
                   </p>
                 {/if}
               {:else if isAdmin}
@@ -218,7 +214,7 @@
                     <SesConnectForm
                       initialRegion={account.region}
                       initialSender={account.sender}
-                      submitLabel="Save and send me a test email"
+                      submitLabel={m.email_setup_save_and_test()}
                     />
                   </div>
                 {:else}
@@ -226,7 +222,7 @@
                     class="mt-3"
                     size="sm"
                     variant="outline"
-                    onclick={() => (changingKeys = true)}>Change keys or default sender</Button
+                    onclick={() => (changingKeys = true)}>{m.email_setup_change_keys()}</Button
                   >
                 {/if}
               {/if}
@@ -237,7 +233,7 @@
                 class="mt-3"
                 size="sm"
                 href={`/m/email/domains/${firstDomain.id}`}
-                data-testid="email-step-dns">See the DNS records</Button
+                data-testid="email-step-dns">{m.email_setup_see_dns()}</Button
               >
             {:else if step.id === 'test' && account && isAdmin}
               <form
@@ -253,7 +249,7 @@
                 }}
               >
                 {#if data.senders.length > 1}
-                  <label class="sr-only" for="test-from">From</label>
+                  <label class="sr-only" for="test-from">{m.email_from()}</label>
                   <select
                     id="test-from"
                     name="from"
@@ -270,14 +266,14 @@
                   size="sm"
                   variant={step.done ? 'outline' : 'default'}
                   disabled={busy === 'test'}
-                  data-testid="email-send-test">Send a test email to {data.me.email}</Button
+                  data-testid="email-send-test">{m.email_setup_send_test_to({ email: data.me.email })}</Button
                 >
               </form>
               {#if feedback('test')?.ok}
                 <p class="mt-2 text-sm" role="status" data-testid="email-test-sent">
-                  Sent to {feedback('test')?.sentTo}.
+                  {m.email_setup_sent_to({ to: feedback('test')?.sentTo ?? '' })}
                   <a class="underline underline-offset-4" href={resolve('/m/email/logs')}
-                    >See it in Logs</a
+                    >{m.email_setup_see_in_logs()}</a
                   >
                 </p>
               {:else if testError}
@@ -292,13 +288,13 @@
     {#if account}
       <section id="domains" class="mt-8 scroll-mt-6" aria-labelledby="domains-heading">
         <SectionHeader
-          title="Domains"
-          description="The domains you send from. Open one for its DNS records, receiving and tracking."
+          title={m.email_setup_domains_title()}
+          description={m.email_setup_domains_description()}
         />
-        <span id="domains-heading" class="sr-only">Domains</span>
+        <span id="domains-heading" class="sr-only">{m.email_setup_domains_title()}</span>
         {#if data.domains.length === 0}
           <p class="mt-3 text-sm text-muted-foreground" data-testid="domains-empty">
-            No domains yet.
+            {m.email_setup_domains_empty()}
           </p>
         {:else}
           <ul
@@ -314,12 +310,12 @@
                 >
                   <span class="min-w-0 flex-1 truncate text-sm font-medium">{d.name}</span>
                   <span class="text-xs text-muted-foreground"
-                    >{d.recordsDone} of {d.recordsRequired} required records found</span
+                    >{m.email_setup_records_found({ done: d.recordsDone, required: d.recordsRequired })}</span
                   >
-                  {#if d.receiving}<span class="text-xs text-muted-foreground">Receives mail</span
+                  {#if d.receiving}<span class="text-xs text-muted-foreground">{m.email_setup_receives_mail()}</span
                     >{/if}
                   {#if d.tracking}<span class="text-xs text-muted-foreground"
-                      >Open & click tracking</span
+                      >{m.email_setup_tracking()}</span
                     >{/if}
                   <DnsStatus status={d.status} />
                 </a>
@@ -331,18 +327,18 @@
           <div class="mt-3">{@render addDomainForm('list')}</div>
         {/if}
         <p class="mt-3 text-xs text-muted-foreground" data-testid="email-domains-settings-link">
-          Every company domain — what its addresses show, its DNS records and certificates — is in
+          {m.email_setup_settings_domains_hint()}
           <a class="underline underline-offset-2" href={resolve('/settings/domains')}
-            >Settings › Domains</a
+            >{m.email_setup_settings_domains_link()}</a
           >.
         </p>
       </section>
     {/if}
   </section>
 
-  <aside class="flex flex-col gap-6" aria-label="Account">
+  <aside class="flex flex-col gap-6" aria-label={m.email_setup_account()}>
     <div>
-      <SectionHeader title={account?.managed ? 'Mail account' : 'Amazon SES account'} />
+      <SectionHeader title={account?.managed ? m.email_setup_mail_account() : m.email_setup_ses_account()} />
       {#if account?.managed}
         <ManagedMailCard
           region={account.region}
@@ -357,34 +353,33 @@
           data-testid="email-account"
         >
           <div class="flex justify-between gap-4 px-4 py-2.5">
-            <dt class="text-muted-foreground">Region</dt>
+            <dt class="text-muted-foreground">{m.email_region()}</dt>
             <dd>{account.region}</dd>
           </div>
           <div class="flex justify-between gap-4 px-4 py-2.5">
-            <dt class="text-muted-foreground">Default sender</dt>
+            <dt class="text-muted-foreground">{m.email_default_sender()}</dt>
             <dd class="min-w-0 truncate">{account.sender}</dd>
           </div>
           <div class="px-4 py-2.5">
             <div class="flex justify-between gap-4">
-              <dt class="text-muted-foreground">Sending to</dt>
+              <dt class="text-muted-foreground">{m.email_setup_sending_to()}</dt>
               <dd>
                 {account.sandbox === null
                   ? '—'
                   : account.sandbox
-                    ? 'Verified addresses only'
-                    : 'Anyone'}
+                    ? m.email_setup_verified_only()
+                    : m.email_setup_anyone()}
               </dd>
             </div>
             {#if account.sandbox}
               <p class="mt-1.5 text-xs text-muted-foreground" data-testid="email-sandbox">
-                Your account is in Amazon's sandbox: it can only mail addresses you verified at
-                Amazon.
+                {m.email_setup_sandbox()}
                 <a
                   class="underline underline-offset-4"
                   href="https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html"
                   target="_blank"
-                  rel="noopener noreferrer">Request production access</a
-                > to mail anyone.
+                  rel="noopener noreferrer">{m.email_setup_request_production()}</a
+                > {m.email_setup_to_mail_anyone()}
               </p>
             {/if}
             {#if account.accountError}<ErrorNotice
@@ -399,13 +394,13 @@
           data-testid="email-events"
           data-status={account.events.status}
         >
-          <h3 class="font-medium">Delivery tracking</h3>
-          <p class="mt-1 text-muted-foreground">{eventsCopy[account.events.status]}</p>
+          <h3 class="font-medium">{m.email_setup_delivery_tracking()}</h3>
+          <p class="mt-1 text-muted-foreground">{eventsCopy[account.events.status]?.()}</p>
           {#if account.events.error}<ErrorNotice {...account.events.error} class="mt-1" />{/if}
           {#if eventsError}<ErrorNotice {...eventsError} class="mt-1" />{/if}
           {#if isAdmin && account.events.status !== 'ready'}
             <form method="POST" action="?/events" class="mt-2" use:enhance>
-              <Button type="submit" size="sm" variant="outline">Set up again</Button>
+              <Button type="submit" size="sm" variant="outline">{m.email_setup_again()}</Button>
             </form>
           {/if}
         </div>
@@ -416,8 +411,8 @@
             data-testid="email-receiving"
             data-status={r.status}
           >
-            <h3 class="font-medium">Receiving</h3>
-            <p class="mt-1 text-muted-foreground">{receivingCopy[r.status]}</p>
+            <h3 class="font-medium">{m.email_setup_receiving()}</h3>
+            <p class="mt-1 text-muted-foreground">{receivingCopy[r.status]?.()}</p>
             {#if r.error}<ErrorNotice
                 {...r.error}
                 class="mt-1"
@@ -434,10 +429,10 @@
                     >
                     <span class="shrink-0 text-xs text-muted-foreground"
                       >{d.mx === 'SUCCESS'
-                        ? 'MX points to Amazon'
+                        ? m.email_setup_mx_ok()
                         : d.mx === 'TEMPORARY_FAILURE'
-                          ? 'MX lookup failed'
-                          : 'MX not seen yet'}</span
+                          ? m.email_setup_mx_failed()
+                          : m.email_setup_mx_pending()}</span
                     >
                   </li>
                 {/each}
@@ -463,32 +458,31 @@
                   disabled={busy === 'receiving'}
                   data-testid="email-receiving-setup"
                   >{r.status === 'not_set_up'
-                    ? 'Set up receiving'
-                    : 'Set up receiving again'}</Button
+                    ? m.email_setup_receiving_setup()
+                    : m.email_setup_receiving_again()}</Button
                 >
               </form>
             {/if}
             {#if isAdmin}
               <details class="mt-3">
                 <summary class="cursor-pointer text-[13px] text-muted-foreground"
-                  >IAM policy for the inbound mail bucket</summary
+                  >{m.email_setup_iam_summary()}</summary
                 >
                 <p class="mt-2 text-xs text-muted-foreground">
-                  Receiving also needs Amazon S3 on one bucket. Add this policy to the IAM user of
-                  your access key (on top of AmazonSESFullAccess and AmazonSNSFullAccess).
+                  {m.email_setup_iam_hint()}
                 </p>
                 <div class="mt-2 flex items-start gap-1">
                   <pre
                     class="max-h-64 min-w-0 flex-1 overflow-auto rounded-md bg-muted px-3 py-2 font-mono text-xs"
                     data-testid="email-receiving-iam">{r.iamPolicy}</pre>
-                  <CopyButton value={r.iamPolicy} label="Copy the IAM policy" />
+                  <CopyButton value={r.iamPolicy} label={m.email_setup_copy_iam()} />
                 </div>
               </details>
             {/if}
           </div>
         {/if}
       {:else}
-        <p class="mt-3 text-sm text-muted-foreground">Not connected yet.</p>
+        <p class="mt-3 text-sm text-muted-foreground">{m.email_setup_not_connected()}</p>
       {/if}
     </div>
 
@@ -503,14 +497,14 @@
         data-band={rep.band}
       >
         <span class="flex items-baseline justify-between gap-3">
-          <span class="font-medium">Sender reputation</span>
+          <span class="font-medium">{m.email_setup_sender_reputation()}</span>
           <span class="text-xs {rep.sendingHeld ? 'text-destructive' : 'text-muted-foreground'}"
-            >{reputationLabel[rep.band] ?? rep.band}</span
+            >{reputationLabel[rep.band]?.() ?? rep.band}</span
           >
         </span>
         <span class="mt-1 block text-muted-foreground tabular-nums"
-          >{rep.bounceRate === null ? 'No mail counted yet' : `${pctOf(rep.bounceRate)} bounced · ${pctOf(rep.complaintRate)} spam`}{rep.flagged > 0
-            ? ` · ${rep.flagged} flagged`
+          >{rep.bounceRate === null ? m.email_setup_no_mail_counted() : m.email_setup_rates({ bounced: pctOf(rep.bounceRate), spam: pctOf(rep.complaintRate) })}{rep.flagged > 0
+            ? ` · ${m.email_setup_flagged({ count: rep.flagged })}`
             : ''}</span
         >
       </a>
@@ -518,31 +512,31 @@
 
     {#if account}
       <div>
-        <SectionHeader title="Recent mail">
+        <SectionHeader title={m.email_setup_recent_mail()}>
           {#snippet actions()}
             <a
               class="text-[13px] text-muted-foreground underline-offset-4 hover:underline"
-              href={resolve('/m/email/logs')}>All logs</a
+              href={resolve('/m/email/logs')}>{m.email_setup_all_logs()}</a
             >
           {/snippet}
         </SectionHeader>
         {#if data.recent.length === 0}
-          <p class="mt-3 text-sm text-muted-foreground">Nothing sent yet.</p>
+          <p class="mt-3 text-sm text-muted-foreground">{m.email_setup_nothing_sent()}</p>
         {:else}
           <ul class="mt-3 divide-y divide-border rounded-lg border border-border">
-            {#each data.recent as m (m.id)}
+            {#each data.recent as msg (msg.id)}
               <li>
                 <a
                   class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50"
-                  href={resolve(`/m/email/logs/${m.id}`)}
+                  href={resolve(`/m/email/logs/${msg.id}`)}
                 >
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm">{m.subject}</span>
+                    <span class="block truncate text-sm">{msg.subject}</span>
                     <span class="block truncate text-xs text-muted-foreground"
-                      >{m.to} · {when(m.createdAt)}</span
+                      >{msg.to} · {when(msg.createdAt)}</span
                     >
                   </span>
-                  <MessageStatus status={m.status} />
+                  <MessageStatus status={msg.status} />
                 </a>
               </li>
             {/each}

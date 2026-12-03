@@ -7,10 +7,12 @@
   import { Label } from '$lib/components/ui/label'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { readDescription, type ReadDescription } from '../client'
   import { LOG_FIELDS, planFields, type Change, type LogFieldKey } from '../prefill'
-  import { CONTACT_LIMITS, PIPELINE_STAGES, STAGE_INFO } from '../types'
+  import { CONTACT_LIMITS, PIPELINE_STAGES } from '../types'
   import DescribeThem from './describe-them.svelte'
+  import { FIELD_LABEL, FIELD_LABEL_INLINE, STAGE_LABEL } from './labels'
 
   /**
    * "Log a contact": you were in touch (today unless you say otherwise) and
@@ -66,11 +68,11 @@
     changes = plan.changes
     prefilled = [
       plan.filled.length > 0
-        ? `Filled in: ${plan.filled.map((f) => f.label).join(', ')}.`
+        ? m.contacts_prefill_filled({ fields: plan.filled.map((f) => FIELD_LABEL[f.key]()).join(', ') })
         : changes.length > 0
           ? ''
-          : 'Nothing new to fill in from that.',
-      'Nothing is logged until you press “Log it”.',
+          : m.contacts_prefill_nothing_new(),
+      m.contacts_log_prefill_check(),
     ]
       .filter(Boolean)
       .join(' ')
@@ -87,9 +89,9 @@
 
 <div class="grid gap-3 rounded-lg border border-border bg-muted/30 p-3">
   <DescribeThem
-    summary="Tell me how it went"
-    hint="Say or type it: when you were in touch, how it went and what comes next. The AI fills in the fields below — you check them and log it."
-    placeholder="e.g. Spoke yesterday, she wants the deck — I’ll send it by next Thursday."
+    summary={m.contacts_log_describe_summary()}
+    hint={m.contacts_log_describe_hint()}
+    placeholder={m.contacts_log_describe_placeholder()}
     testid={`log-describe-${contactId}`}
     {onread}
   />
@@ -99,31 +101,31 @@
   {#if changes.length > 0}
     <ul
       class="grid gap-1.5 text-sm"
-      aria-label="Changes from what you said"
+      aria-label={m.contacts_changes_aria()}
       data-testid="log-changes"
     >
       {#each changes as c (c.key)}
         <li class="flex flex-wrap items-center gap-2" data-testid="log-change">
-          <span class="text-muted-foreground">{c.label}</span>
+          <span class="text-muted-foreground">{FIELD_LABEL[c.key]()}</span>
           <span
             ><del class="text-muted-foreground">{c.from}</del><span aria-hidden="true">
               →
-            </span><span class="sr-only"> would become </span><ins class="no-underline">{c.to}</ins
+            </span><span class="sr-only"> {m.contacts_change_would_become()} </span><ins class="no-underline">{c.to}</ins
             ></span
           >
           <Button
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Use the new ${c.label.toLowerCase()}`}
-            onclick={() => accept(c)}>Use new</Button
+            aria-label={m.contacts_change_use_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
+            onclick={() => accept(c)}>{m.contacts_change_use()}</Button
           >
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            aria-label={`Keep the current ${c.label.toLowerCase()}`}
-            onclick={() => keep(c)}>Keep</Button
+            aria-label={m.contacts_change_keep_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
+            onclick={() => keep(c)}>{m.lightning_answer_keep()}</Button
           >
         </li>
       {/each}
@@ -133,7 +135,7 @@
     method="POST"
     {action}
     class="grid gap-3 sm:grid-cols-[auto_auto_1fr] sm:items-end"
-    aria-label={`Log a contact with ${name}`}
+    aria-label={m.contacts_log_form_aria({ name })}
     data-testid="log-contact-form"
     use:enhance={() =>
       async ({ result, update }) => {
@@ -143,7 +145,7 @@
   >
     <input type="hidden" name="id" value={contactId} />
     <div class="grid gap-1.5">
-      <Label for={`log-on-${contactId}`}>In touch on</Label>
+      <Label for={`log-on-${contactId}`}>{m.contacts_field_on()}</Label>
       <Input
         id={`log-on-${contactId}`}
         name="on"
@@ -154,18 +156,18 @@
       />
     </div>
     <div class="grid gap-1.5 sm:col-span-3">
-      <Label for={`log-note-${contactId}`}>How it went</Label>
+      <Label for={`log-note-${contactId}`}>{m.contacts_field_note()}</Label>
       <Textarea
         id={`log-note-${contactId}`}
         name="note"
         rows={2}
         maxlength={CONTACT_LIMITS.logNote}
-        placeholder="Optional: what you talked about, how it went"
+        placeholder={m.contacts_log_note_placeholder()}
         bind:value={fields.note}
       />
     </div>
     <div class="grid gap-1.5">
-      <Label for={`log-next-${contactId}`}>Next follow-up</Label>
+      <Label for={`log-next-${contactId}`}>{m.contacts_field_next_follow_up()}</Label>
       <Input
         id={`log-next-${contactId}`}
         name="nextFollowUpOn"
@@ -174,38 +176,38 @@
       />
     </div>
     <div class="grid gap-1.5">
-      <Label for={`log-step-${contactId}`}>Next step</Label>
+      <Label for={`log-step-${contactId}`}>{m.contacts_field_next_step()}</Label>
       <Input
         id={`log-step-${contactId}`}
         name="nextStep"
         maxlength={CONTACT_LIMITS.nextStep}
-        placeholder="Leave both empty if there is nothing next"
+        placeholder={m.contacts_log_step_placeholder()}
         bind:value={fields.nextStep}
       />
     </div>
     {#if askStage}
       <div class="grid gap-1.5 sm:col-span-3">
-        <Label for={`log-stage-${contactId}`}>Where they are now</Label>
+        <Label for={`log-stage-${contactId}`}>{m.contacts_log_stage_label()}</Label>
         <select
           id={`log-stage-${contactId}`}
           name="stage"
           class="border-input bg-card h-8 max-w-xs rounded-md border px-2 text-sm"
         >
-          <option value="">Leave as it is</option>
-          {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_INFO[s].label}</option>{/each}
+          <option value="">{m.contacts_log_stage_keep()}</option>
+          {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_LABEL[s].label()}</option>{/each}
         </select>
       </div>
     {/if}
     {#if error}<ErrorNotice
         {error}
         {agent}
-        attempted="Logging a contact"
+        attempted={m.contacts_attempted_log()}
         class="sm:col-span-3"
       />{/if}
     <div class="flex gap-2 sm:col-span-3">
-      <Button type="submit" size="sm" data-testid="log-contact-submit">Log it</Button>
+      <Button type="submit" size="sm" data-testid="log-contact-submit">{m.contacts_log_submit()}</Button>
       {#if oncancel}<Button type="button" size="sm" variant="ghost" onclick={oncancel}
-          >Cancel</Button
+          >{m.graph_cancel()}</Button
         >{/if}
     </div>
   </form>

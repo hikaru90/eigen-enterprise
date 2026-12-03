@@ -10,6 +10,7 @@
   import { EMPTY_REGISTRANT } from '$lib/domains/registrant-defaults'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -35,10 +36,13 @@
     if (f.reconcileError)
       return {
         kind: 'error' as const,
-        error: `${f.message ?? 'Saved.'} The server could not apply it yet: ${f.reconcileError}`,
+        error: m.domains_reconcile_failed({
+          message: f.message ?? m.coworkers_saved(),
+          error: f.reconcileError,
+        }),
         agent: null,
       }
-    return { kind: 'ok' as const, text: f.message ?? 'Done.' }
+    return { kind: 'ok' as const, text: f.message ?? m.domains_done() }
   })
 
   function onBought(detail: { name: string }): void {
@@ -54,14 +58,12 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Domains', 'Settings')}</title>
+  <title>{docTitle(m.domains_title(), m.wish_area_settings())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">Domains</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.domains_title()}</h2>
 <p class="mt-1 text-sm text-foreground/60">
-  The company’s addresses on the internet. Each address shows one thing — the console, the company
-  website, an app, calls, or nothing — and email rides along on the same names. This is the one
-  place to change them.
+  {m.domains_intro()}
 </p>
 
 {#if data.listError}
@@ -72,7 +74,7 @@
 {/each}
 {#if list && !list.managed && list.reason}
   <p class="mt-4 text-xs text-muted-foreground" data-testid="domains-unmanaged">
-    What each address shows is set on a server with ee, its deploy agent: {list.reason}
+    {m.domains_unmanaged({ reason: list.reason })}
   </p>
 {/if}
 
@@ -89,7 +91,7 @@
 <div data-testid="settings-domains">
   {#if list && list.domains.length === 0}
     <p class="mt-8 rounded-lg border border-border px-4 py-6 text-sm text-muted-foreground">
-      No domains yet.
+      {m.domains_none()}
     </p>
   {/if}
   {#each list?.domains ?? [] as d (d.name)}
@@ -113,18 +115,18 @@
     <Button
       variant={panel === 'buy' ? 'default' : 'outline'}
       onclick={() => (panel = panel === 'buy' ? null : 'buy')}
-      data-testid="domains-buy">Buy a domain</Button
+      data-testid="domains-buy">{m.domains_buy_domain()}</Button
     >
   {/if}
   <Button
     variant={panel === 'connect' ? 'default' : 'outline'}
     onclick={() => (panel = panel === 'connect' ? null : 'connect')}
-    data-testid="domains-connect">Connect one you have</Button
+    data-testid="domains-connect">{m.domains_connect_one()}</Button
   >
 </div>
 {#if !data.canBuy}
   <p class="mt-2 text-xs text-muted-foreground">
-    Buying a domain works on servers hosted by eigenEnterprise.
+    {m.domains_buy_hosted_only()}
   </p>
 {/if}
 
@@ -135,7 +137,7 @@
 {:else if panel === 'connect'}
   <div class="mt-6 rounded-lg border border-border p-4">
     <p class="mb-3 text-xs text-muted-foreground" data-testid="domains-connect-note">
-      Connecting a domain adds it for email; add hostnames below to use it for the website or apps.
+      {m.domains_connect_note()}
     </p>
     <DomainConnect onconnected={() => void invalidateAll()} />
   </div>

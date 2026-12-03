@@ -2,7 +2,9 @@
   import type { ContactVisibility } from '../types'
   import { untrack } from 'svelte'
   import { resolve } from '$app/paths'
-  import { CONTACT_VISIBILITIES, VISIBILITY_LABELS } from '../types'
+  import { m } from '$lib/paraglide/messages.js'
+  import { CONTACT_VISIBILITIES } from '../types'
+  import { VISIBILITY_LABEL } from './labels'
 
   /**
    * Who sees a new contact (or an import): Private or Whole team, starting at
@@ -26,24 +28,28 @@
 
   const hint = $derived(
     chosen === 'team'
-      ? `Everyone in the company, including people who join later, will see and update ${plural ? 'them' : 'it'}.`
-      : `Only you, the company owner and admins will see ${plural ? 'them' : 'it'}.`,
+      ? plural
+        ? m.contacts_visibility_hint_team_many()
+        : m.contacts_visibility_hint_team_one()
+      : plural
+        ? m.contacts_visibility_hint_private_many()
+        : m.contacts_visibility_hint_private_one(),
   )
 </script>
 
 <fieldset class="grid gap-1.5" data-testid={testid}>
-  <legend class="text-sm font-medium">Who sees {plural ? 'them' : 'it'}</legend>
+  <legend class="text-sm font-medium">{plural ? m.contacts_who_sees_many() : m.contacts_who_sees_one()}</legend>
   <div class="flex flex-wrap gap-4">
     {#each CONTACT_VISIBILITIES as v (v)}
       <label class="flex items-center gap-2 text-sm">
         <input type="radio" name="visibility" value={v} bind:group={chosen} data-testid={`${testid}-${v}`} />
-        {VISIBILITY_LABELS[v]}
-        {#if v === initial}<span class="text-xs text-muted-foreground">(your default)</span>{/if}
+        {VISIBILITY_LABEL[v]()}
+        {#if v === initial}<span class="text-xs text-muted-foreground">{m.contacts_your_default()}</span>{/if}
       </label>
     {/each}
   </div>
   <p class="text-xs text-muted-foreground">
     {hint}
-    <a class="underline hover:text-foreground" href={resolve('/m/email/people/settings')}>Change your default</a>
+    <a class="underline hover:text-foreground" href={resolve('/m/email/people/settings')}>{m.contacts_change_default()}</a>
   </p>
 </fieldset>

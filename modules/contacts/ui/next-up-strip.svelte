@@ -7,8 +7,10 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { loadNextUp, type LoadNextUp } from '../client'
-  import { NEXT_UP_KIND_LABELS, channelHref } from '../types'
+  import { channelHref } from '../types'
+  import { NEXT_UP_KIND_LABEL } from './labels'
   import LogContactForm from './log-contact-form.svelte'
 
   /**
@@ -99,10 +101,10 @@
       <span class="mark mark-yellow size-6 rounded-full" aria-hidden="true"
         ><Sparkles class="size-3.5" strokeWidth={2} /></span
       >
-      <h2 id="next-up-title" class="text-[15px] leading-snug font-medium">Next up</h2>
+      <h2 id="next-up-title" class="text-[15px] leading-snug font-medium">{m.contacts_next_up_title()}</h2>
       {#if view.status === 'ready'}
         <span class="text-xs text-muted-foreground" data-testid="next-up-when"
-          >Suggested by the assistant at {timeOf(view.nextUp.generatedAt)}</span
+          >{m.contacts_next_up_when({ time: timeOf(view.nextUp.generatedAt) })}</span
         >
       {/if}
     </div>
@@ -115,14 +117,14 @@
         data-testid="next-up-refresh"
       >
         <RefreshCw class={busy ? 'animate-spin' : ''} aria-hidden="true" />
-        Suggest again
+        {m.contacts_next_up_refresh()}
       </Button>
     {/if}
   </div>
 
   {#if view.status === 'loading'}
     <p class="mt-2 text-sm text-muted-foreground" data-testid="next-up-loading">
-      Finding who to write to next…
+      {m.contacts_next_up_loading()}
     </p>
   {:else if view.status === 'unavailable'}
     <p class="mt-2 text-sm text-muted-foreground" data-testid="next-up-unavailable">
@@ -132,19 +134,18 @@
     <ErrorNotice
       error={view.message}
       agent={view.agent}
-      attempted="Loading who to write to next (/api/contacts/next-up)"
+      attempted={m.contacts_attempted_next_up()}
       class="mt-2"
       testid="next-up-error"
     />
   {:else if view.nextUp.items.length === 0}
     <p class="mt-2 text-sm text-muted-foreground" data-testid="next-up-empty">
-      Nobody to write to right now. Add contacts or put them in your pipeline and the assistant
-      suggests who’s next.
+      {m.contacts_next_up_empty()}
     </p>
   {:else}
     <ol
       class="mt-3 flex snap-x gap-2 overflow-x-auto pb-1"
-      aria-label="Who to write to next"
+      aria-label={m.contacts_next_up_list_aria()}
       data-testid="next-up-items"
     >
       {#each view.nextUp.items as item (item.contact.id)}
@@ -170,28 +171,28 @@
                 variant="outline"
                 size="sm"
                 {href}
-                aria-label={`${NEXT_UP_KIND_LABELS[item.kind]}: ${item.contact.name}`}
+                aria-label={m.contacts_next_up_action_aria({ action: NEXT_UP_KIND_LABEL[item.kind](), name: item.contact.name })}
               >
-                {NEXT_UP_KIND_LABELS[item.kind]}
+                {NEXT_UP_KIND_LABEL[item.kind]()}
               </Button>
             {:else}
               <Button
                 variant="outline"
                 size="sm"
                 href={resolve(`/m/email/people/${item.contact.id}`)}
-                aria-label={`${NEXT_UP_KIND_LABELS[item.kind]}: open ${item.contact.name}`}
+                aria-label={m.contacts_next_up_open_aria({ action: NEXT_UP_KIND_LABEL[item.kind](), name: item.contact.name })}
               >
-                {NEXT_UP_KIND_LABELS[item.kind]}
+                {NEXT_UP_KIND_LABEL[item.kind]()}
               </Button>
             {/if}
             <Button
               variant="ghost"
               size="sm"
               aria-expanded={openId === item.contact.id}
-              aria-label={`Log contact with ${item.contact.name}`}
+              aria-label={m.contacts_next_up_log_aria({ name: item.contact.name })}
               onclick={() => (openId = openId === item.contact.id ? null : item.contact.id)}
             >
-              Log contact
+              {m.contacts_log_contact()}
             </Button>
           </div>
         </li>

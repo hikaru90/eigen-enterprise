@@ -6,36 +6,56 @@
  * headers and the {{ unsubscribe_url }} variable: modules/email/platform/flows/service.ts; the suppression list:
  * modules/email/platform/suppression.ts) or what the law asks of the sender.
  */
+import { m } from '$lib/paraglide/messages.js'
+
 export type MailKind = 'personal' | 'transactional' | 'marketing'
 
 export const MAIL_KIND_ORDER: readonly MailKind[] = ['personal', 'transactional', 'marketing']
 
+/**
+ * Getters, so every read is in the reader's language (Paraglide) while callers keep reading plain strings.
+ */
 export const MAIL_KINDS: Record<MailKind, { label: string; line: string; rules: readonly string[] }> = {
   personal: {
-    label: 'Personal mail',
-    line: 'Mail between people: your own inbox and the mailboxes you share, like info@.',
-    rules: [
-      'One person writes to another. It is confidential: only the mailbox’s owner — or, for a shared address, its group — can read it. Not even the company owner or admins can open someone else’s mailbox.',
-      'Writing to someone you have a reason to write to — a reply, an offer they asked for — is fine. Sending the same advertising to many people from your inbox is marketing mail, and its rules apply.',
-    ],
+    get label() {
+      return m.email_kind_personal_label()
+    },
+    get line() {
+      return m.email_kind_personal_line()
+    },
+    get rules() {
+      return [m.email_kind_personal_rule_1(), m.email_kind_personal_rule_2()]
+    },
   },
   transactional: {
-    label: 'Transactional mail',
-    line: 'Automatic mail the company sends because someone did something: sign-in codes, receipts, confirmations, notifications.',
-    rules: [
-      'The recipient caused it and needs it, so no consent is needed — a password reset or a receipt has to arrive.',
-      'It must contain no advertising. Add an offer or a newsletter teaser and it counts as marketing mail, which needs consent.',
-      'Addresses on the suppression list (hard bounces, spam complaints) still get nothing.',
-    ],
+    get label() {
+      return m.email_kind_transactional_label()
+    },
+    get line() {
+      return m.email_kind_transactional_line()
+    },
+    get rules() {
+      return [
+        m.email_kind_transactional_rule_1(),
+        m.email_kind_transactional_rule_2(),
+        m.email_kind_transactional_rule_3(),
+      ]
+    },
   },
   marketing: {
-    label: 'Marketing mail',
-    line: 'Newsletters and campaigns to your lists — only for people who agreed to get them.',
-    rules: [
-      'Only to people who agreed beforehand. In Germany and the EU that is the law (UWG §7, GDPR/DSGVO): without prior consent, advertising mail can cost a warning letter (Abmahnung) or a fine. Turn on double opt-in for a list so you can prove each consent.',
-      'Every mail lets people unsubscribe: mail from a flow carries a one-click unsubscribe that mail apps show as a button; put {{ unsubscribe_url }} in the template for a visible link too. Whoever unsubscribes gets no more mail from that list.',
-      'Addresses on the suppression list never get mail.',
-    ],
+    get label() {
+      return m.email_kind_marketing_label()
+    },
+    get line() {
+      return m.email_kind_marketing_line()
+    },
+    get rules() {
+      return [
+        m.email_kind_marketing_rule_1(),
+        m.email_kind_marketing_rule_2({ variable: '{{ unsubscribe_url }}' }),
+        m.email_kind_marketing_rule_3(),
+      ]
+    },
   },
 }
 

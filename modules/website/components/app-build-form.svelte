@@ -12,6 +12,7 @@
   import type { ContractSuggestion, SuggestedFields } from '../apps/suggest'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   type Fields = Omit<SuggestedFields, 'runtime'> & { runtime: string }
   type Target = { name: string; repo?: string; branch?: string }
@@ -51,7 +52,7 @@
   let result = $state<ContractSuggestion | null>(null)
   let failure = $state<ShownError>({ error: '', agent: null })
 
-  const FAILED = "The AI couldn't fill this in right now. Try again, or fill the form in yourself."
+  const FAILED = () => m.website_build_ai_failed()
 
   async function suggest() {
     if (!target) return
@@ -69,7 +70,7 @@
       } | null
       if (!res.ok || !body?.suggestion) {
         failure = shownErrorOf(body) ?? {
-          error: FAILED,
+          error: FAILED(),
           agent: null,
         }
         phase = 'failed'
@@ -77,7 +78,7 @@
       }
       apply(body.suggestion)
     } catch {
-      failure = { error: FAILED, agent: null }
+      failure = { error: FAILED(), agent: null }
       phase = 'failed'
     }
   }
@@ -122,16 +123,14 @@
           aria-hidden="true"
         ></span>
       {/if}
-      Let AI fill this out
+      {m.website_build_ai_fill()}
     </button>
     {#if phase === 'reading'}
-      <span class="text-xs text-foreground/60" role="status">Reading the repo…</span>
+      <span class="text-xs text-foreground/60" role="status">{m.website_build_ai_reading()}</span>
     {:else if !target}
-      <span class="text-xs text-muted-foreground">Pick a repo first.</span>
+      <span class="text-xs text-muted-foreground">{m.website_build_pick_repo_first()}</span>
     {:else if phase === 'done'}
-      <span class="text-xs text-foreground/60" role="status"
-        >Filled in from the repo — fields it set are outlined. Check them before deploying.</span
-      >
+      <span class="text-xs text-foreground/60" role="status">{m.website_build_ai_done()}</span>
     {/if}
   </div>
   {#if phase === 'failed'}
@@ -153,19 +152,21 @@
         <p class="text-amber-700 dark:text-amber-400">{w}</p>
       {/each}
       {#if result.filesRead.length > 0}
-        <p class="text-muted-foreground">Read: {result.filesRead.join(', ')}</p>
+        <p class="text-muted-foreground">
+          {m.website_build_files_read({ files: result.filesRead.join(', ') })}
+        </p>
       {/if}
     </div>
   {/if}
 
   <label class="flex items-center gap-2 text-sm">
     <input type="checkbox" name="useForm" bind:checked={useForm} />
-    This repo has no ee.json — tell Eigen how to build and start it
+    {m.website_build_use_form()}
   </label>
   {#if useForm}
     <div class="grid gap-3 sm:grid-cols-2">
       <label class="flex flex-col gap-1 text-sm">
-        Runtime
+        {m.website_build_runtime()}
         <select
           name="runtime"
           bind:value={fields.runtime}
@@ -174,13 +175,13 @@
           class={inputClass('runtime', false)}
         >
           {#each nodeVersions as v (v)}
-            <option value={`node@${v}`}>Node.js {v}</option>
+            <option value={`node@${v}`}>{m.website_build_node_version({ version: v })}</option>
           {/each}
-          <option value="static">Static files</option>
+          <option value="static">{m.website_build_static_files()}</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-sm">
-        Health check path
+        {m.website_build_health_path()}
         <input
           name="health"
           bind:value={fields.health}
@@ -190,7 +191,7 @@
         />
       </label>
       <label class="flex flex-col gap-1 text-sm">
-        Install command
+        {m.website_build_install()}
         <input
           name="install"
           bind:value={fields.install}
@@ -200,7 +201,7 @@
         />
       </label>
       <label class="flex flex-col gap-1 text-sm">
-        Build command (optional)
+        {m.website_build_build_optional()}
         <input
           name="build"
           placeholder="npm run build"
@@ -211,7 +212,7 @@
         />
       </label>
       <label class="flex flex-col gap-1 text-sm">
-        Start command
+        {m.website_build_start()}
         <input
           name="start"
           bind:value={fields.start}
@@ -221,10 +222,10 @@
         />
       </label>
       <label class="flex flex-col gap-1 text-sm">
-        Port variable (optional)
+        {m.website_build_port_optional()}
         <input
           name="portEnv"
-          placeholder="PORT is always set"
+          placeholder={m.website_build_port_placeholder()}
           bind:value={fields.portEnv}
           oninput={edited('portEnv')}
           data-ai-set={aiSet.portEnv ? 'true' : undefined}
@@ -232,7 +233,7 @@
         />
       </label>
       <label class="flex flex-col gap-1 text-sm sm:col-span-2">
-        Folder to serve (static sites only)
+        {m.website_build_static_dir()}
         <input
           name="staticDir"
           placeholder="dist"
@@ -244,7 +245,7 @@
       </label>
     </div>
     <p class="text-xs text-muted-foreground">
-      Commands run directly, not through a shell. The app must listen on the port in PORT.
+      {m.website_build_commands_hint()}
     </p>
   {/if}
 </fieldset>

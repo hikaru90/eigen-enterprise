@@ -1,6 +1,7 @@
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * eigenEnterprise Mail's account card (plan/managed-mail.md, D8): no keys,
@@ -24,35 +25,34 @@
   data-testid="email-managed-account"
 >
   <div class="px-4 py-2.5">
-    <dt class="sr-only">Provider</dt>
+    <dt class="sr-only">{m.email_managed_provider()}</dt>
     <dd class="font-medium">eigenEnterprise Mail</dd>
     <p class="mt-1 text-xs text-muted-foreground">
-      Mail goes out and comes in through eigenEnterprise. Add your domain and publish its DNS
-      records; there are no keys to manage.
+      {m.email_managed_hint()}
     </p>
   </div>
   <div class="flex justify-between gap-4 px-4 py-2.5">
-    <dt class="text-muted-foreground">Region</dt>
+    <dt class="text-muted-foreground">{m.email_region()}</dt>
     <dd>{region}</dd>
   </div>
   <div class="flex justify-between gap-4 px-4 py-2.5">
-    <dt class="text-muted-foreground">Default sender</dt>
-    <dd class="min-w-0 truncate">{sender || 'None yet'}</dd>
+    <dt class="text-muted-foreground">{m.email_default_sender()}</dt>
+    <dd class="min-w-0 truncate">{sender || m.email_managed_none_yet()}</dd>
   </div>
   <div class="px-4 py-2.5">
     <div class="flex justify-between gap-4">
-      <dt class="text-muted-foreground">Sending</dt>
-      <dd>{paused ? 'Paused' : 'On'}</dd>
+      <dt class="text-muted-foreground">{m.email_managed_sending()}</dt>
+      <dd>{paused ? m.coworkers_rhythm_paused() : m.email_on()}</dd>
     </div>
     {#if paused}
       <p class="mt-1.5 text-xs text-destructive" role="alert" data-testid="email-managed-paused">
-        Sending is paused because too many mails bounced or were marked as spam. Contact support.
+        {m.email_managed_paused()}
       </p>
     {/if}
     {#if error}<ErrorNotice
         {error}
         {agent}
-        attempted="Reading the eigenEnterprise Mail account"
+        attempted={m.email_managed_attempted()}
         class="mt-1.5 text-xs"
         testid="email-managed-error"
       />{/if}

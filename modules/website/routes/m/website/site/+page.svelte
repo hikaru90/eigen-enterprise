@@ -7,6 +7,7 @@
   import * as Alert from '$lib/components/ui/alert'
   import * as Card from '$lib/components/ui/card'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data }: PageProps<typeof load> = $props()
@@ -18,16 +19,18 @@
    */
 </script>
 
-<svelte:head><title>{docTitle('Company site', 'Website')}</title></svelte:head>
+<svelte:head
+  ><title>{docTitle(m.website_site_title(), m.wish_area_website())}</title></svelte:head
+>
 
 <div class="min-w-0">
-  <SectionHeader title="Company site" description="Your company's public address." />
+  <SectionHeader title={m.website_site_title()} description={m.website_site_description()} />
 
   <div class="mt-6 space-y-6">
     <Card.Root data-testid="site-address">
       <Card.Header>
-        <Card.Title>Your site</Card.Title>
-        <Card.Description>Where visitors find you.</Card.Description>
+        <Card.Title>{m.website_site_your_site()}</Card.Title>
+        <Card.Description>{m.website_site_your_site_description()}</Card.Description>
       </Card.Header>
       <Card.Content class="space-y-2">
         {#if data.siteUrl}
@@ -42,16 +45,16 @@
           </a>
           {#if data.managed && !data.publicHost}
             <p class="text-muted-foreground text-xs">
-              The site has no domain of its own yet; it lives at the console's address.
+              {m.website_site_no_own_domain()}
             </p>
           {/if}
         {:else if data.managed && data.publicHost}
           <p class="text-sm text-muted-foreground" data-testid="site-not-live">
-            {data.publicHost} isn't live yet. The Domain card below shows what's missing.
+            {m.website_site_not_live({ host: data.publicHost })}
           </p>
         {:else}
           <p class="text-sm text-muted-foreground">
-            No public address is reported by a deployment server.
+            {m.website_site_no_public_address()}
           </p>
         {/if}
       </Card.Content>
@@ -59,20 +62,19 @@
 
     <Card.Root data-testid="site-domain">
       <Card.Header>
-        <Card.Title>Domain</Card.Title>
+        <Card.Title>{m.website_domain()}</Card.Title>
         <Card.Description>
-          The addresses the site is served under. Domains are set for the whole company in Settings
-          › Domains.
+          {m.website_site_domain_description()}
         </Card.Description>
       </Card.Header>
       <Card.Content class="space-y-3">
         {#if !data.managed}
           <Alert.Root data-testid="site-unmanaged">
-            <Alert.Title>Connect a deployment server to give the site a domain</Alert.Title>
+            <Alert.Title>{m.website_site_unmanaged_title()}</Alert.Title>
             <Alert.Description>
-              Domains need ee on the server running this console.
+              {m.website_site_unmanaged_body()}
               <a class="underline" href={resolve('/m/website/settings')}
-                >View server connection details</a
+                >{m.website_site_view_connection_details()}</a
               >.
             </Alert.Description>
           </Alert.Root>
@@ -80,7 +82,7 @@
           <HostAddresses
             addresses={data.addresses}
             error={data.addressesError}
-            empty="No address shows the company website yet."
+            empty={m.website_site_addresses_empty()}
           />
         {/if}
       </Card.Content>

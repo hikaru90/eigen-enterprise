@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   export type DeployStage = 'fetching' | 'building' | 'starting' | 'health' | 'live' | 'failed'
 
   /** What the deploy-progress route returns (modules/website/apps/deploy-jobs.ts). */
@@ -28,21 +29,21 @@
     contractSource: 'repo' | 'form'
   }
 
-  const STEPS: Array<{ stage: DeployStage; label: string }> = [
-    { stage: 'fetching', label: 'Fetching' },
-    { stage: 'building', label: 'Building' },
-    { stage: 'starting', label: 'Starting' },
-    { stage: 'health', label: 'Health check' },
-    { stage: 'live', label: 'Live' },
+  const STEPS: Array<{ stage: DeployStage; label: () => string }> = [
+    { stage: 'fetching', label: () => m.website_deploy_stage_fetching() },
+    { stage: 'building', label: () => m.website_deploy_stage_building() },
+    { stage: 'starting', label: () => m.website_deploy_stage_starting() },
+    { stage: 'health', label: () => m.website_deploy_stage_health() },
+    { stage: 'live', label: () => m.website_deploy_stage_live() },
   ]
 
-  const CHANGE_LABELS: Record<keyof ContractChanges, string> = {
-    install: 'Install command',
-    build: 'Build command',
-    start: 'Start command',
-    health: 'Health path',
-    nodeVersion: 'Node.js version',
-    portEnv: 'Port variable',
+  const CHANGE_LABELS: Record<keyof ContractChanges, () => string> = {
+    install: () => m.website_build_install(),
+    build: () => m.website_deploy_change_build(),
+    start: () => m.website_build_start(),
+    health: () => m.website_deploy_change_health(),
+    nodeVersion: () => m.website_deploy_change_node(),
+    portEnv: () => m.website_deploy_change_port(),
   }
 
   export const POLL_MS = 1500
@@ -116,8 +117,7 @@
         if (progress.state === 'failed') return
       } catch {
         pollError = {
-          error:
-            'Lost contact with this server while following the deploy. Reload the page to see where it is.',
+          error: m.website_deploy_lost_contact_following(),
           agent: null,
         }
         return
@@ -138,7 +138,10 @@
       })
       const body = (await res.json()) as { jobId?: string; error?: string }
       if (!res.ok || !body.jobId) {
-        pollError = shownErrorOf(body) ?? { error: 'The deploy could not be started.', agent: null }
+        pollError = shownErrorOf(body) ?? {
+          error: m.website_deploy_not_started(),
+          agent: null,
+        }
         return
       }
       void follow(body.jobId, appName)
@@ -161,7 +164,7 @@
       if ('error' in body) diagnoseError = shownErrorOf(body)
       else diagnosis = body
     } catch {
-      diagnoseError = { error: 'Lost contact with this server. Try again.', agent: null }
+      diagnoseError = { error: m.website_deploy_lost_contact(), agent: null }
     } finally {
       diagnosing = false
     }
@@ -177,7 +180,7 @@
 {#if progress}
   <section
     class="flex flex-col gap-3 rounded-md border border-border p-4"
-    aria-label="Deploy progress"
+    aria-label={m.website_deploy_progress_label()}
     data-testid="deploy-progress"
     data-state={progress.state}
   >
@@ -186,17 +189,21 @@
         <span
           class="inline-block size-4 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground"
           role="status"
-          aria-label="Deploying"
+          aria-label={m.website_deploy_deploying()}
         ></span>
-        <span class="font-medium">Deploying {progress.name}…</span>
+        <span class="font-medium">{m.website_deploy_deploying_name({ name: progress.name })}</span>
       {:else if progress.state === 'live'}
-        <span class="font-medium text-green-700">{progress.name} is live.</span>
+        <span class="font-medium text-green-700"
+          >{m.website_deploy_is_live({ name: progress.name })}</span
+        >
       {:else}
-        <span class="font-medium text-red-600">The deploy of {progress.name} failed.</span>
+        <span class="font-medium text-red-600"
+          >{m.website_deploy_failed_name({ name: progress.name })}</span
+        >
       {/if}
     </div>
 
-    <ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Stages">
+    <ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label={m.website_deploy_stages_label()}>
       {#each STEPS as step (step.stage)}
         {@const current = progress.stage === step.stage && progress.state === 'running'}
         {@const failedHere = progress.failedStage === step.stage}
@@ -211,7 +218,9 @@
                 : 'text-muted-foreground'}
           aria-current={current ? 'step' : undefined}
         >
-          {step.label}{failedHere ? ' — failed' : ''}{at ? ` · ${when(at)}` : ''}
+          {step.label()}{failedHere ? m.website_deploy_stage_failed_suffix() : ''}{at
+            ? ` · ${when(at)}`
+            : ''}
         </li>
       {/each}
     </ol>
@@ -234,10 +243,10 @@
     {#if progress.lines.length > 0}
       <pre
         class="max-h-80 overflow-auto rounded-md border border-border bg-muted/40 p-3 text-xs whitespace-pre-wrap"
-        aria-label="Deploy log">{progress.lines.join('\n')}</pre>
+        aria-label={m.website_deploy_log_label()}>{progress.lines.join('\n')}</pre>
     {:else if progress.state === 'running'}
       <p class="text-xs text-muted-foreground">
-        The build and start output appears here as it happens.
+        {m.website_deploy_output_hint()}
       </p>
     {/if}
 
@@ -251,7 +260,7 @@
             onclick={() => askAi(deployId)}
             class="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60"
           >
-            {diagnosing ? 'Asking the AI…' : 'Ask AI what went wrong'}
+            {diagnosing ? m.website_deploy_asking_ai() : m.website_deploy_ask_ai()}
           </button>
         </div>
         {#if diagnoseError}
@@ -264,15 +273,18 @@
         {#if diagnosis}
           <div
             class="flex flex-col gap-2 rounded-md bg-muted/40 p-3 text-sm"
-            aria-label="AI diagnosis"
+            aria-label={m.website_deploy_diagnosis_label()}
           >
-            <p><span class="font-medium">What went wrong:</span> {diagnosis.cause}</p>
-            <p><span class="font-medium">How to fix it:</span> {diagnosis.fix}</p>
+            <p>
+              <span class="font-medium">{m.website_deploy_diagnosis_cause()}</span>
+              {diagnosis.cause}
+            </p>
+            <p><span class="font-medium">{m.website_deploy_diagnosis_fix()}</span> {diagnosis.fix}</p>
             {#if diagnosis.suggestedContractChanges && diagnosis.contractSource === 'form'}
               {@const changes = diagnosis.suggestedContractChanges}
               <ul class="flex flex-col gap-0.5 font-mono text-xs">
                 {#each changeEntries(changes) as key (key)}
-                  <li>{CHANGE_LABELS[key]}: {changes[key]}</li>
+                  <li>{CHANGE_LABELS[key]()}: {changes[key]}</li>
                 {/each}
               </ul>
               <div>
@@ -282,7 +294,7 @@
                   onclick={() => redeploy(changes)}
                   class="rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-60"
                 >
-                  {applying ? 'Starting…' : 'Apply and redeploy'}
+                  {applying ? m.website_starting() : m.website_deploy_apply_redeploy()}
                 </button>
               </div>
             {/if}

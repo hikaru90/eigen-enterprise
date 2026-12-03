@@ -14,8 +14,9 @@
   import { enhance } from '$app/forms'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { m } from '$lib/paraglide/messages.js'
   import { LABEL_COLORS } from '../types'
-  import { LABEL_COLOR_NAMES, labelDot } from './display'
+  import { FOLDER_NAMES, LABEL_COLOR_NAMES, labelDot } from './display'
 
   /**
    * The mailbox's places, as a sidebar: the folders with unread counts (Sent shows none: it is never
@@ -62,7 +63,7 @@
 </script>
 
 <div class="flex flex-col gap-5">
-  <nav aria-label="Folders" class="flex flex-col gap-0.5" data-testid="inbox-folders">
+  <nav aria-label={m.email_inbox_folders()} class="flex flex-col gap-0.5" data-testid="inbox-folders">
     {#each ORDER as folder (folder)}
       {@const f = byFolder.get(folder)}
       {#if f}
@@ -76,10 +77,10 @@
           class="{row} {here ? on : off}"
         >
           <Icon class="size-4 shrink-0" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate">{f.label}</span>
+          <span class="min-w-0 flex-1 truncate">{FOLDER_NAMES[folder]()}</span>
           {#if showUnread}
             <span class="text-xs font-semibold text-foreground tabular-nums" data-testid={`inbox-folder-${folder}-unread`}
-              >{f.unread}<span class="sr-only">&nbsp;unread</span></span
+              >{f.unread}<span class="sr-only">&nbsp;{m.email_inbox_unread_suffix()}</span></span
             >
           {/if}
         </a>
@@ -91,7 +92,7 @@
             class="{row} {current.kind === 'starred' ? on : off}"
           >
             <Star class="size-4 shrink-0" aria-hidden="true" />
-            <span class="min-w-0 flex-1 truncate">Starred</span>
+            <span class="min-w-0 flex-1 truncate">{m.email_inbox_starred()}</span>
           </a>
         {/if}
       {/if}
@@ -100,21 +101,21 @@
 
   <div class="flex flex-col gap-1">
     <div class="flex items-center justify-between px-2.5">
-      <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Labels</h3>
+      <h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{m.email_inbox_labels()}</h3>
       <button
         type="button"
         class="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
         aria-expanded={adding}
-        aria-label="New label"
+        aria-label={m.email_inbox_new_label()}
         data-testid="inbox-label-new"
         onclick={() => (adding = !adding)}><Plus class="size-3.5" aria-hidden="true" /></button
       >
     </div>
     {#if labels.length === 0 && !adding}
-      <p class="px-2.5 text-xs text-muted-foreground">No labels yet.</p>
+      <p class="px-2.5 text-xs text-muted-foreground">{m.email_inbox_no_labels()}</p>
     {/if}
     {#if labels.length > 0}
-      <nav aria-label="Labels" class="flex flex-col gap-0.5" data-testid="inbox-labels">
+      <nav aria-label={m.email_inbox_labels()} class="flex flex-col gap-0.5" data-testid="inbox-labels">
         {#each labels as l (l.id)}
           {@const here = current.kind === 'label' && current.labelId === l.id}
           <div class="group flex items-center">
@@ -132,7 +133,7 @@
               action="?/deleteLabel"
               class="hidden group-focus-within:block group-hover:block"
               use:enhance={(input) => {
-                if (!confirm(`Remove the label “${l.name}”? It comes off every mail; the mail stays.`)) return input.cancel()
+                if (!confirm(m.email_inbox_label_remove_confirm({ name: l.name }))) return input.cancel()
                 return submit(input)
               }}
             >
@@ -140,7 +141,7 @@
               <button
                 type="submit"
                 class="rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
-                aria-label={`Remove the label ${l.name}`}><X class="size-3.5" aria-hidden="true" /></button
+                aria-label={m.email_inbox_label_remove({ name: l.name })}><X class="size-3.5" aria-hidden="true" /></button
               >
             </form>
           </div>
@@ -162,24 +163,24 @@
         }}
       >
         <input type="hidden" name="mailboxId" value={mailboxId} />
-        <label class="sr-only" for="inbox-label-name">Label name</label>
-        <Input id="inbox-label-name" name="name" required maxlength={40} placeholder="Label name" class="h-8" autocomplete="off" />
+        <label class="sr-only" for="inbox-label-name">{m.email_inbox_label_name()}</label>
+        <Input id="inbox-label-name" name="name" required maxlength={40} placeholder={m.email_inbox_label_name()} class="h-8" autocomplete="off" />
         <fieldset class="flex flex-wrap gap-1.5">
-          <legend class="sr-only">Colour</legend>
+          <legend class="sr-only">{m.email_inbox_colour()}</legend>
           {#each LABEL_COLORS as c, i (c)}
             <label class="cursor-pointer">
-              <input type="radio" name="color" value={c} checked={i === 0} class="peer sr-only" aria-label={LABEL_COLOR_NAMES[c]} />
+              <input type="radio" name="color" value={c} checked={i === 0} class="peer sr-only" aria-label={LABEL_COLOR_NAMES[c]()} />
               <span
                 class="block size-5 rounded-full ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
                 style:background={labelDot(c)}
-                title={LABEL_COLOR_NAMES[c]}
+                title={LABEL_COLOR_NAMES[c]()}
               ></span>
             </label>
           {/each}
         </fieldset>
         <div class="flex gap-2">
-          <Button type="submit" size="sm">Create label</Button>
-          <Button type="button" size="sm" variant="ghost" onclick={() => (adding = false)}>Cancel</Button>
+          <Button type="submit" size="sm">{m.email_inbox_create_label()}</Button>
+          <Button type="button" size="sm" variant="ghost" onclick={() => (adding = false)}>{m.contribute_cancel()}</Button>
         </div>
       </form>
     {/if}
