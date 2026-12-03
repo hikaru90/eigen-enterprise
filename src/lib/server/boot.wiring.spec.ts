@@ -356,6 +356,10 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'search.quick',
   'org.chart',
   'org.set_position',
+  // W2: the company graph's reads, as the member (access keys before ranking).
+  'brain.search',
+  'brain.entity_list',
+  'brain.entity_get',
   'assistant.conversation_get',
   'assistant.conversation_list',
   'assistant.conversation_compact',
@@ -708,6 +712,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'agent.list',
   'brain.intake_backfill',
   'brain.intake_status',
+  'brain.entity_merge',
   'brand.corpus_get',
   'brand.corpus_list',
   'brand.corpus_similar',

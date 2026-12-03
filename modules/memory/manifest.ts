@@ -106,6 +106,9 @@ export const HANDOVER_TOOL_NAMES = [
 /** The brain intake's admin tools (brain-intake-tools.ts, plan/phase-brain-wiki.md W1): Memory owns the `brain` namespace. */
 export const BRAIN_INTAKE_TOOL_NAMES = ['brain.intake_backfill', 'brain.intake_status'] as const
 
+/** The company graph's tools (brain-graph-tools.ts, plan/phase-brain-wiki.md W2). */
+export const BRAIN_GRAPH_TOOL_NAMES = ['brain.search', 'brain.entity_list', 'brain.entity_get', 'brain.entity_merge'] as const
+
 /** Everything assigned to me in one list — Projects › Tasks (my-work-tools.ts, wish b3333130). */
 export const MY_WORK_TOOL_NAMES = ['memory.my_work'] as const
 
@@ -137,7 +140,7 @@ export const memoryManifest: ModuleManifest = {
   description:
     'Thought capture, hybrid retrieval, and GTD project/text-note tools over the eigen memory system.',
   toolNamespaces: [MEMORY_MODULE_ID, 'tasks', 'reminders', 'questions', 'handover', 'brain'],
-  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES],
+  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES, ...BRAIN_GRAPH_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
   // Company-visible documents and projects reach the company brain (brain-report.ts).
   brain: { kinds: ['document', 'project'] },

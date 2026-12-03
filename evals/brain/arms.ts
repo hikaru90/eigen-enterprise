@@ -18,10 +18,21 @@ export type Evidence = { rank: number; tool: string; sourceIds: string[] }
 
 export type Arm = { name: ArmName; retrieve(asker: MemberKey, question: string): Promise<Evidence[]> }
 
-const BUILT_BY: Record<Exclude<ArmName, 'a0'>, string> = { graph: 'W2', wiki: 'W4', hybrid: 'W2/W4' }
+const BUILT_BY: Record<Exclude<ArmName, 'a0' | 'graph'>, string> = { wiki: 'W4', hybrid: 'W2/W4' }
 
-export function assertArmBuilt(name: ArmName): void {
-  if (name !== 'a0') throw new Error(`arm ${name} not built yet (${BUILT_BY[name]})`)
+/** How the eval runs: the graph arm needs a real model (see graphArm). */
+export type ArmRunMode = { mode: 'static' | 'chat'; provider: 'platform' | 'mock' | null }
+
+export const GRAPH_ARM_NEEDS_MODEL =
+  'arm graph needs a real model: the company graph is compiled by gateway embeddings, LLM extraction and Jev (brain.entity_same), which the static mode does not call and the mock gateway does not answer in JSON. Run: npm run eval:brain -- --mode chat --provider platform --arm graph'
+
+export function assertArmBuilt(name: ArmName, run: ArmRunMode = { mode: 'static', provider: null }): void {
+  if (name === 'a0') return
+  if (name === 'graph') {
+    if (run.mode !== 'chat' || run.provider !== 'platform') throw new Error(GRAPH_ARM_NEEDS_MODEL)
+    return
+  }
+  throw new Error(`arm ${name} not built yet (${BUILT_BY[name]})`)
 }
 
 /**
@@ -42,8 +53,35 @@ export function a0Arm(f: CompanyFixture, crawls: Crawls): Arm {
   }
 }
 
-export function resolveArm(name: ArmName, ctx: { f: CompanyFixture; crawls: Crawls }): Arm {
-  assertArmBuilt(name)
+/** What the graph arm reads for one asker: the company graph's evidence (brain.search as that member). */
+export type GraphSearch = (asker: MemberKey, question: string) => Promise<Array<{ rank: number; text: string }>>
+
+/**
+ * The graph arm (W2): the company graph's retrieval for the asker — brain.search run as that member
+ * (access keys before ranking), best first. `sourceIds` are the fixture sources whose marker the
+ * evidence text carries (provenance, the same rule as a0). The graph is built before the first
+ * question (`build`: the intake backfill, then the compiler drained).
+ */
+export function graphArm(f: CompanyFixture, search: GraphSearch, build: () => Promise<void>): Arm {
+  const sources = listSources(f)
+  let built: Promise<void> | null = null
+  return {
+    name: 'graph',
+    retrieve: async (asker, question) => {
+      built ??= build()
+      await built
+      const evidence = await search(asker, question)
+      return evidence.map((e) => ({ rank: e.rank, tool: 'brain.search', sourceIds: sources.filter((s) => e.text.includes(s.marker)).map((s) => s.id).sort() }))
+    },
+  }
+}
+
+export function resolveArm(name: ArmName, ctx: { f: CompanyFixture; crawls: Crawls; run?: ArmRunMode; graph?: { search: GraphSearch; build: () => Promise<void> } }): Arm {
+  assertArmBuilt(name, ctx.run)
+  if (name === 'graph') {
+    if (!ctx.graph) throw new Error('arm graph: the eval company’s graph search was not wired')
+    return graphArm(ctx.f, ctx.graph.search, ctx.graph.build)
+  }
   return a0Arm(ctx.f, ctx.crawls)
 }
 

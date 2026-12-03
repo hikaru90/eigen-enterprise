@@ -15,7 +15,8 @@ import { dropEvalBrainDatabase, recreateEvalBrainDatabase } from './db'
  */
 
 /** Env that would send the eval's writes somewhere other than its own state dir. */
-const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR']
+// DATABASE_ADMIN_URL: the brain intake and the graph compiler write through the admin pool (W1/W2).
+const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR', 'DATABASE_ADMIN_URL']
 
 export type EvalCompany = {
   boot: AppBoot
