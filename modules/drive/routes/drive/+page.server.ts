@@ -1,8 +1,10 @@
 import type { PageServerLoad } from '$lib/module-kit/types'
+import { DRIVE_LISTING } from '../../invalidation'
 import { driveService, drivePage, requestActor } from '../../seam'
 
 /** Drive overview: all accessible top-level items across My drive, Shared with me, Messages and sources; ?q= searches by name, ?origin= selects an origin filter. */
 export const load = (async (event) => {
+  event.depends(DRIVE_LISTING)
   const actor = requestActor(event)
   const drive = await driveService()
   const q = event.url.searchParams.get('q')?.trim() ?? ''

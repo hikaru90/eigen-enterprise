@@ -1,8 +1,10 @@
 import type { PageServerLoad } from '$lib/module-kit/types'
+import { DRIVE_LISTING } from '../../../../invalidation'
 import { driveService, drivePage, requestActor } from '../../../../seam'
 
 /** A folder: its contents, the path to it, and what you may do there (access-checked; no view → 404). */
 export const load = (async (event) => {
+  event.depends(DRIVE_LISTING)
   const actor = requestActor(event)
   const drive = await driveService()
   const q = event.url.searchParams.get('q')?.trim() ?? ''
