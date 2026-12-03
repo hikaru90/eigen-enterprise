@@ -1488,8 +1488,6 @@
   "assistant_tools_used": "Used {count} tools",
   "assistant_tools_using": "Using {tool}…",
   "assistant_tools_failed": "{count} failed",
-  "assistant_chat_still_working": "Still working on this — you can leave and come back.",
-  "assistant_history_running": "Working…",
   "profile_take_photo": "Take a photo",
   "profile_camera_capture": "Capture",
   "profile_camera_cancel": "Cancel",

@@ -1486,8 +1486,6 @@
   "assistant_tools_used": "{count} Werkzeuge benutzt",
   "assistant_tools_using": "Nutzt {tool}…",
   "assistant_tools_failed": "{count} fehlgeschlagen",
-  "assistant_chat_still_working": "Arbeitet noch daran — du kannst gehen und später zurückkommen.",
-  "assistant_history_running": "Arbeitet…",
   "profile_take_photo": "Foto aufnehmen",
   "profile_camera_capture": "Auslösen",
   "profile_camera_cancel": "Abbrechen",

@@ -275,9 +275,7 @@
           data-testid="assistant-busy"
         >
           <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} />
-          <span class="min-w-0 truncate"
-            >{chat.background ? m.assistant_chat_still_working() : (chat.status ?? 'Working…')}</span
-          >
+          <span class="min-w-0 truncate">{chat.status ?? 'Working…'}</span>
         </div>
       {/if}
     </div>
