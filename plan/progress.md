@@ -2,6 +2,27 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Company brain: the wiki (Karpathy's LLM Wiki) next to the company graph, planned (owner: "start the implementation of using an LLM wiki … integrated in the company brain module")
+
+- **Plan:** `plan/phase-brain-wiki.md`, milestones W0–W6. No code changed.
+- **Owner decisions:**
+  - one company wiki, with no personal or group wikis;
+  - the wiki is for the brain, not for people to read. There is no app page; people reach it only through the assistant, to correct it;
+  - the brain writes the wiki and people correct it by telling the brain;
+  - Status pages (M3) stay separate, with no overlap;
+  - the wiki is built alongside the company graph (CB5), and the two are benchmarked.
+- **Clarified for the owner:**
+  - the EigenMesh graph is there and used in retrieval: AGE entities and relations, neighbours, Leiden communities, through community, entity and neighbour candidates, without live traversal, the same as EigenMesh;
+  - it is per person. CB5's company-scale graph and CB6's module reporting were never started, because the wish rounds took the capacity;
+  - EigenMesh's post-copy retrieval work (query expansion, relevance floor, thought ANN) isn't ported. It is now part of W2.
+- **Orchestrator decisions (owner may veto):**
+  - the wiki lives in Postgres at company scope (not in Drive, since it isn't for reading);
+  - it is fed only by content shared with the whole company, plus activity edges and corrections. Mail, calls, DMs and private content are graph-only;
+  - **owner:** the wiki tracks the work (projects, outcomes, stakeholders, thoughts, roles), not the people doing it. People appear only as owners and role holders. A person page holds stable profile facts only (job, skills, education, contact details), built by code and never with activity. Personal data goes on it only if the person made it company-visible in their profile;
+  - any member may correct; admins revert and rebuild;
+  - the tools sit under `brain.*` in the memory module.
+- **Next:** W0 (Overview suite + `--arm` flag + A0 baseline) and W1 (intake spine), on the owner's go.
+
 ## 2026-12-03 — Wishes round 12-03: 30 wishes from os.cerberusblue.com + ee-one, 12 low-effort streams (plan `plan/wishes-2026-12-03.md`; owner: "get the latest round of contributions … use sub agents … on low … commit, deploy and cut a release")
 
 Owner answers before leaving are in the plan (env-variable work ships; former members without name for GDPR; Memory → Projects as a GTD view; brain behind the Ask bar + Cmd-K; dashboard = the inbox with patterns + lightning questions from eigenMesh).
