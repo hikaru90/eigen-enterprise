@@ -1,6 +1,6 @@
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
-import { contentDateOf, parseExifDate, parsePdfDate } from './content-date'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { contentDateOf, parseExifDate, parsePdfDate, PDF_WINDOW } from './content-date'
 
 const blank = () => sharp({ create: { width: 4, height: 4, channels: 3, background: '#888' } })
 const latin1 = (s: string) => new Uint8Array(Buffer.from(s, 'latin1'))
@@ -111,6 +111,18 @@ describe('drive content date: the date formats', () => {
 
 describe('drive content date: a large PDF is read only where its dates are (upload speed)', () => {
   const MB = 1024 * 1024
+  /** The most bytes any one Buffer#toString turned into a string during the call (a whole-file scan converts 50 MB). */
+  let widest = 0
+  afterEach(() => vi.restoreAllMocks())
+  function watchStrings() {
+    widest = 0
+    const original = Buffer.prototype.toString
+    vi.spyOn(Buffer.prototype, 'toString').mockImplementation(function (this: Buffer, ...args: unknown[]) {
+      const [, start = 0, end = this.length] = args as [string?, number?, number?]
+      widest = Math.max(widest, Math.min(end, this.length) - Math.max(0, start))
+      return (original as (...a: unknown[]) => string).apply(this, args)
+    })
+  }
   /** `size` bytes of a PDF with `info` placed `at` (head, tail, or a byte offset reached via the xref). */
   function bigPdf(size: number, info: string, where: 'head' | 'tail' | 'middle'): Uint8Array {
     const buf = Buffer.alloc(size, 0x20)
@@ -127,29 +139,29 @@ describe('drive content date: a large PDF is read only where its dates are (uplo
 
   it('finds the creation date in the head of a 50 MB PDF fast', async () => {
     const bytes = bigPdf(50 * MB, '/CreationDate (D:20190314)', 'head')
-    const t = performance.now()
+    watchStrings()
     expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2019-03-14T00:00:00.000Z'), kind: 'created' })
-    expect(performance.now() - t).toBeLessThan(5)
+    expect(widest).toBeLessThanOrEqual(PDF_WINDOW)
   })
 
   it('finds the creation date in the tail of a 50 MB PDF fast', async () => {
     const bytes = bigPdf(50 * MB, '/CreationDate (D:20200101)', 'tail')
-    const t = performance.now()
+    watchStrings()
     expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2020-01-01T00:00:00.000Z'), kind: 'created' })
-    expect(performance.now() - t).toBeLessThan(5)
+    expect(widest).toBeLessThanOrEqual(PDF_WINDOW)
   })
 
   it('finds an Info dictionary in the middle through the trailer and xref, without scanning the file', async () => {
     const bytes = bigPdf(50 * MB, '/CreationDate (D:20210707)', 'middle')
-    const t = performance.now()
+    watchStrings()
     expect(await contentDateOf(bytes, 'application/pdf')).toEqual({ at: new Date('2021-07-07T00:00:00.000Z'), kind: 'created' })
-    expect(performance.now() - t).toBeLessThan(5)
+    expect(widest).toBeLessThanOrEqual(PDF_WINDOW)
   })
 
   it('a 50 MB PDF without any date is answered fast with null', async () => {
     const bytes = bigPdf(50 * MB, '/Title (x)', 'middle')
-    const t = performance.now()
+    watchStrings()
     expect(await contentDateOf(bytes, 'application/pdf')).toBeNull()
-    expect(performance.now() - t).toBeLessThan(5)
+    expect(widest).toBeLessThanOrEqual(PDF_WINDOW)
   })
 })

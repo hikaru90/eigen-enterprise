@@ -817,6 +817,8 @@ export function createDriveService(deps: DriveDeps) {
   ]
 
   const service = {
+    /** The largest file Drive takes (DRIVE_MAX_UPLOAD_BYTES); the upload endpoint refuses bigger bodies early. */
+    maxUploadBytes: deps.maxUploadBytes,
     /** A folder's contents (null = the actor's own top level), with the path to it and what the actor may do there. */
     async listFolder(actor: Actor, folderId: string | null) {
       if (folderId === null) {

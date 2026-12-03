@@ -9,7 +9,12 @@ import {
   type ItemView,
   type OnConflict,
   type UploadOutcome,
+  parseMultipart,
+  readBodyBounded,
 } from '../../../../seam'
+
+/** What a one-file multipart body carries besides the file: boundaries, part headers, the two fields. */
+const MULTIPART_ROOM = 64 * 1024
 
 /**
  * Upload one or more files (multipart: folderId, onConflict, file × n). Each
@@ -19,26 +24,28 @@ import {
  * when a file of that exact name is already in the folder; under `fail` each
  * clash comes back in `conflicts` with the file that is there, so the page
  * can ask and send that file again with replace or keep_both.
+ *
+ * The body is read once, into one buffer (each file is a view into it), and
+ * refused with 413 as soon as it is over the upload limit — by its
+ * Content-Length before reading, else while reading. The client sends one
+ * file per request, so the limit is one file's plus the form's own room.
  */
 export const POST: RequestHandler = (event) =>
   driveJson(event, async () => {
     const actor = requestActor(event)
-    let form: FormData
-    try {
-      form = await event.request.formData()
-    } catch {
-      throw new DriveError('invalid', 'Send the files as a multipart form.')
-    }
-    const folderId = form.get('folderId')?.toString() || null
-    const onConflict = form.get('onConflict')?.toString()
+    const drive = await driveService()
+    // One buffer for the body, refused early when over the limit (a little room for the form's own lines).
+    const body = await readBodyBounded(event.request, drive.maxUploadBytes + MULTIPART_ROOM, drive.maxUploadBytes)
+    const form = parseMultipart(body, event.request.headers.get('content-type'))
+    const folderId = form.field('folderId') || null
+    const onConflict = form.field('onConflict') ?? undefined
     if (!(ON_CONFLICT as readonly string[]).includes(onConflict ?? ''))
       throw new DriveError(
         'invalid',
         'Say what to do when a file of that name is already there: onConflict replace, keep_both or fail.',
       )
-    const files = form.getAll('file').filter((f): f is File => f instanceof File)
+    const files = form.files
     if (files.length === 0) throw new DriveError('invalid', 'Choose at least one file.')
-    const drive = await driveService()
     const uploaded: Array<ItemView & { outcome: UploadOutcome }> = []
     const errors: string[] = []
     const conflicts: Array<{ name: string; error: string; existing: ItemView }> = []
@@ -48,7 +55,7 @@ export const POST: RequestHandler = (event) =>
           await drive.upload(
             actor,
             folderId,
-            { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type },
+            { name: file.name, bytes: file.bytes, mime: file.type },
             onConflict as OnConflict,
           ),
         )
