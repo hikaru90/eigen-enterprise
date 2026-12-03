@@ -6236,7 +6236,7 @@
         "properties": {
           "status": {
             "default": "open",
-            "description": "\"open\" (default) = requested + in_progress; \"all\" = everything incl. shipped and declined",
+            "description": "\"open\" (default) = requested + in_progress. Shipped and declined never come back unless you name them: \"shipped\", \"declined\", or \"all\" (everything).",
             "enum": [
               "requested",
               "in_progress",

@@ -27,6 +27,22 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 
 **Still open:** throughput (about 10 items per pass; messages take hours on a first backfill). Duplicates already on production need `brain.entity_merge`.
 
+## 2026-12-04 — Wishes round 4: 18 open wishes + board defaults, translations by area (plan `plan/wishes-2026-12-03-round-4.md`; owner: "check both MCPs … then fix them and also don't expose the shipped contributions by default")
+
+- **Why it was needed:** every wish filed after round 3 (shipped in v0.5.56 at 01:26 on 12-03) had never been picked up. Nothing was lost in git; they simply weren't started.
+- **Merged (7 streams, worktrees):** S1 `314b088d`, S2 `d32c9cd6`, S3 `6d7e57ef`, S4 `824c7a6e`, S5 `9049a6e9`, S7 `d7be5cbc`, S6 (this merge), plus integration fixes `342d2617` and the regenerated surface/contract locks.
+  - **Drive (S1):** mobile list scrolls sideways with the name pinned (730c7a46); "Sort loose files" in royal blue (a8561995); the Drive layout makes 2 round trips instead of 6, and search starts alongside the listing (bb02dfb3).
+  - **Uploads (S2):** a busy server (408/429/5xx) no longer fails the whole batch; files wait and resend (2f1f8623). A folder listing that breaks off keeps what it read (a85fa3a4). Uploads stream to disk through `@fastify/busboy`, at most `DRIVE_UPLOAD_CONCURRENCY` (4) at once, otherwise 429 + Retry-After (6e912c6d; incident steps 6 + 7).
+  - **Navigation (S3):** AI Co-workers and Brand are tabs under Company; Company brain and Brand are out of Settings; old URLs still work (d432ec2c, 86953958, 8a2ddc1d).
+  - **Brain, messages, reminders (S4):** the Company brain page scrolls (f05239eb); reading on one device clears the badge and closes notifications on the others via a clear push + `pushed_at` (migration 0233) (0c009f9c); one Done ends every open occurrence and closes its notifications (562a9a75).
+  - **Recap (S5):** a daily recap per member in the bell + push without chat-gateway, from code-selected facts and one gateway call, on by default, `recap.settings_get/set` + `recap.run_now`, migration 0234 (b91e73fa).
+  - **Mail + board (S6):** managed-mode sends name the sender's domain identity (`FromEmailAddressIdentityArn`), so a stray address identity outside the tenant can't refuse mail (bbbecbe6). Every wish list (MCP, HTTP API, board, All installs) shows requested + in progress by default; shipped loads on demand (owner wish, in the board's approval queue).
+  - **Translations (all streams, 42cd9784):** about 4,100 new keys en + de ("du"); the locale switch after sign-in is fixed (`localeToAdopt`); an AST guard (`src/lib/i18n/hardcoded-text.spec.ts`, `TRANSLATED_SCOPES`) fails on new hard-coded text in covered files.
+- **Removed (announced):** the "All N done" button on reminders (Done does it now); the owner-only Telegram recap (never switchable). The `reminders.complete` default is now all occurrences. `chat-gateway.owner-messenger` has no user left.
+- **Decisions (owner may veto):** uploads stream to disk (reverses the 12-03 `formData()` decision); Brand lives under Company; the recap goes through notifications and needs a time zone (member's own, else a company zone, never a silent UTC); `listProposals` defaults to open only; the board API returns the board page's shape; the new `\u0000` split for sentences with an inline link (Drive).
+- **Not built:** 52436cb1 "delete brand material". Material saves nothing, so there's nothing to delete; probably means removing the Material tab, which needs an owner yes.
+- **Open:** a real send from o.yan@ after release (or delete the stray SES address identity `o.yan@cerberusblue.com` in eu-north-1); iPhone check of silent clear pushes; staging `.part` sweep for uploads; server-side tool sentences are still English; helpers outside the covered files (presence, date ranges, approvals labels) are still English.
+
 ## 2026-12-03 (late night) — v0.5.59 on os.cerberusblue.com: the update's watch failed on a slot race; finished by hand
 
 - **What happened:** the 23:02 update from Settings → Updates deployed 0.5.59 fine (health-gated, "Your company is running"). Then the 30-minute watch failed at once: "expected one live os slot after the cut-over, found 0". The automatic rollback refused to go below the downgrade floor (the database was left alone), and it pointed `/opt/ee/ee.mjs` back at the 0.5.56 ee. The site stayed up throughout. The safety-copy restore (ROLLBACK.txt) was **not** run: it would have thrown away everything written since 22:02.
