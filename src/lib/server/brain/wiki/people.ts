@@ -1,5 +1,5 @@
-import { renderPage, slugPart } from './markdown'
 import type { WikiSection } from './types'
+import { renderPage, slugPart } from './markdown'
 
 /**
  * Role and person pages, built by CODE ONLY (plan/phase-brain-wiki.md §3.1, owner 2026-12-03):

@@ -1,8 +1,8 @@
-import type { DecisionResult } from '$lib/server/decisions/decide'
-import type { OrgChartEntry } from '$lib/ports/coworkers'
 import type { WikiCompileDeps, WikiJev, WikiWriteRequest, WikiWriteResult } from './compile'
-import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
 import type { WikiOrgPerson } from './people'
+import type { OrgChartEntry } from '$lib/ports/coworkers'
+import type { DecisionResult } from '$lib/server/decisions/decide'
+import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from './decision-kinds'
 import { hintEntityResolver } from './resolver'
 
 /**

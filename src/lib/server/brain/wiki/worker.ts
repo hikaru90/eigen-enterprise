@@ -1,5 +1,5 @@
-import type { BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { CompileResult } from './compile'
+import type { BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intake/types'
 
 /**
  * The wiki's background pass (plan/phase-brain-wiki.md W3) on the global job-queue tick (./tick.ts):

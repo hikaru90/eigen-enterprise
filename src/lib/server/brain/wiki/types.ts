@@ -1,3 +1,5 @@
+import type { BrainQueueItem } from '$lib/server/brain/intake/types'
+
 /**
  * The company wiki's vocabulary (plan/phase-brain-wiki.md §3.2, W3). Closed sets in code: the
  * decision kinds that choose among them are frozen at definition, so the schema page
@@ -88,6 +90,6 @@ export type WikiRevisionView = {
 }
 
 /** Turns item → entity keys (`project:<id>` …). The graph lane (W2) brings the real resolver. */
-export interface WikiEntityResolver {
-  entityKeys(item: import('$lib/server/brain/intake/types').BrainQueueItem): Promise<string[]>
+export type WikiEntityResolver = {
+  entityKeys(item: BrainQueueItem): Promise<string[]>
 }

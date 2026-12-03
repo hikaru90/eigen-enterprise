@@ -1,8 +1,8 @@
-import type { AppDatabase } from '$lib/server/db/context'
+import type { WikiIndex, WikiLogLine, WikiPageView, WikiRevisionView } from './types'
 import { companyDb } from '$lib/server/db'
+import type { AppDatabase } from '$lib/server/db/context'
 import { renderIndex } from './index-view'
 import * as store from './store'
-import type { WikiIndex, WikiLogLine, WikiPageView, WikiRevisionView } from './types'
 
 /**
  * The wiki's reads (plan/phase-brain-wiki.md §4.2): what the brain puts in every turn (W4) and what

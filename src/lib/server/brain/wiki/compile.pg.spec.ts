@@ -1,18 +1,19 @@
-import { drizzle } from 'drizzle-orm/postgres-js'
 import { eq, sql as dsql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { markProcessed, nextItemsFor, reportToBrain } from '$lib/server/brain/intake/port'
+import { sealPlainBrainItems } from '$lib/server/brain/intake/store'
+import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
+import { brainWikiCitation, brainWikiPage, brainWikiRevision } from '$lib/server/db/company-wiki.schema'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
-import { brainWikiCitation, brainWikiPage, brainWikiRevision } from '$lib/server/db/company-wiki.schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
-import { markProcessed, nextItemsFor, reportToBrain } from '$lib/server/brain/intake/port'
-import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiJev, type WikiWriteRequest } from './compile'
 import { parsePage } from './markdown'
 import { buildPeoplePages, type WikiOrgPerson } from './people'
-import { hintEntityResolver } from './resolver'
 import { wikiHistory, wikiIndex, wikiLog, wikiRead } from './read'
+import { hintEntityResolver } from './resolver'
 import { rebuildWiki } from './store'
 
 /**
@@ -34,6 +35,8 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
     db = drizzle(sql, { schema }) as unknown as AppDatabase
+    // What the intake tick does first: rows other runs left plain (before sealing at rest) are sealed.
+    await sealPlainBrainItems(db)
   })
   afterAll(async () => {
     await sql.end()

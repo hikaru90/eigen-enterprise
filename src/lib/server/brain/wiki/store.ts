@@ -1,11 +1,12 @@
+import type { WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
+import { openBrainValue } from '$lib/server/brain/intake/seal'
+import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import { brainItem } from '$lib/server/db/brain-intake.schema'
 import { brainWikiCitation, brainWikiLog, brainWikiPage, brainWikiRevision, brainWikiSchema } from '$lib/server/db/company-wiki.schema'
-import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
+import type { AppDatabase } from '$lib/server/db/context'
 import { parsePage } from './markdown'
 import { DEFAULT_WIKI_SCHEMA } from './schema-default'
-import type { WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
 
 /**
  * The company wiki's storage (plan/phase-brain-wiki.md §3.2). Writes run on the admin pool (the
@@ -217,14 +218,35 @@ export async function deletePage(
 
 export type CitableItem = Pick<BrainItem, 'title' | 'text' | 'ref' | 'occurredAt'> & { id: string; version: number }
 
-/** Of these intake items, the ones still live and shared with the whole company. */
+/** Of these intake items, the ones still live and shared with the whole company, title and text opened (sealed at rest, W1b). */
 export async function citableItems(db: AppDatabase, ids: readonly string[]): Promise<Map<string, CitableItem>> {
   if (ids.length === 0) return new Map()
   const rows = await db
-    .select({ id: brainItem.id, version: brainItem.version, title: brainItem.title, text: brainItem.text, ref: brainItem.ref, occurredAt: brainItem.occurredAt })
+    .select({
+      id: brainItem.id,
+      version: brainItem.version,
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      sourceId: brainItem.sourceId,
+      title: brainItem.title,
+      text: brainItem.text,
+      ref: brainItem.ref,
+      occurredAt: brainItem.occurredAt,
+    })
     .from(brainItem)
     .where(and(inArray(brainItem.id, [...ids]), isNull(brainItem.deletedAt), sql`${brainItem.audience}->>'kind' = 'company'`))
-  return new Map(rows.map((r) => [r.id, r]))
+  const out = new Map<string, CitableItem>()
+  for (const r of rows) {
+    out.set(r.id, {
+      id: r.id,
+      version: r.version,
+      title: await openBrainValue(db, r, 'title', r.title),
+      text: await openBrainValue(db, r, 'text', r.text),
+      ref: r.ref,
+      occurredAt: r.occurredAt,
+    })
+  }
+  return out
 }
 
 export function isCitable(item: BrainQueueItem): boolean {

@@ -1,5 +1,5 @@
-import { bigint, boolean, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
+import { bigint, boolean, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import type { WikiLogOp, WikiPageKind, WikiRevisionCause } from '$lib/server/brain/wiki/types'
 import { brainItem } from './brain-intake.schema'
 

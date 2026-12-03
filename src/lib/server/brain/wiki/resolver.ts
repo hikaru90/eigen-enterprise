@@ -1,5 +1,5 @@
-import type { BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { WikiEntityResolver } from './types'
+import type { BrainQueueItem } from '$lib/server/brain/intake/types'
 
 /**
  * The stub entity resolver (plan/phase-brain-wiki.md W3): entity keys from the reporter's own
