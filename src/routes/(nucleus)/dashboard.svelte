@@ -123,7 +123,7 @@
   const remindersPage = resolve('/m/memory/reminders')
   /** The dashboard's snooze: later today (Memory › Reminders offers other lengths). */
   const DASHBOARD_SNOOZE_MINUTES = 180
-  const title = $derived(greetingName ? `Welcome back, ${greetingName}` : 'Welcome back')
+  const title = $derived(greetingName ? m.dashboard_title_named({ name: greetingName }) : m.dashboard_title())
 
   const moduleOn = (id: string) => overview.modules.some((mod) => mod.id === id && mod.active)
   /** Whether a section has a place on this dashboard at all: its module is on (Today: and something is on today). */
@@ -297,14 +297,14 @@
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
-          <span class="font-medium">Connect your AI provider.</span>
-          <span class="text-[#a3a3a3]">The assistant and agents work once a provider is connected.</span>
+          <span class="font-medium">{m.dashboard_provider_title()}</span>
+          <span class="text-[#a3a3a3]">{m.dashboard_provider_body()}</span>
         </span>
       </span>
       <a
         href={resolve('/settings/llm')}
         class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-black outline-none hover:bg-[#e8e8e8] focus-visible:ring-2 focus-visible:ring-white sm:ml-auto"
-        data-testid="dashboard-provider-connect">Connect provider</a
+        data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a
       >
     </div>
   {/if}
@@ -318,16 +318,16 @@
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
-          <span class="font-medium">Set up company email.</span>
+          <span class="font-medium">{m.dashboard_mail_title()}</span>
           <span class="text-[#a3a3a3]"
-            >Until then no email goes out — not even sign-in codes, so only passkeys get anyone back in.</span
+            >{m.dashboard_mail_body()}</span
           >
         </span>
       </span>
       <a
         href={resolve('/m/email/setup')}
         class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-black outline-none hover:bg-[#e8e8e8] focus-visible:ring-2 focus-visible:ring-white sm:ml-auto"
-        data-testid="dashboard-mail-setup">Set up email</a
+        data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a
       >
     </div>
   {/if}
@@ -436,8 +436,8 @@
 
 {#snippet needsYouBody()}
   <div id="needs-you" class="flex scroll-mt-6 flex-col gap-3" data-testid="overview-approvals">
-    <p class="on-soft text-sm">Approvals, tasks, reminders, questions and warnings, waiting on you</p>
-    <span class="sr-only">{needsYou} waiting on you</span>
+    <p class="on-soft text-sm">{m.dashboard_needs_you_hint()}</p>
+    <span class="sr-only">{m.dashboard_needs_you_count({ count: needsYou })}</span>
     {#if dashboard.backup}
       <div class={row} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
         <span class="flex min-w-0 items-center gap-3">
@@ -447,7 +447,7 @@
           >
           <span class="min-w-0 truncate">{dashboard.backup.text}</span>
         </span>
-        <a href={resolve('/settings/backups')} class={inkPill}>Open backups</a>
+        <a href={resolve('/settings/backups')} class={inkPill}>{m.dashboard_open_backups()}</a>
       </div>
     {/if}
     {#if dashboard.update}
@@ -459,7 +459,7 @@
           >
           <span class="min-w-0 truncate">{dashboard.update.text}</span>
         </span>
-        <a href={resolve('/settings/updates')} class={inkPill}>Open updates</a>
+        <a href={resolve('/settings/updates')} class={inkPill}>{m.dashboard_open_updates()}</a>
       </div>
     {/if}
     {#if taskCount > 0}
@@ -480,11 +480,11 @@
               </span>
             </span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>Open</a>
+              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
               <form method="POST" action="{tasksPage}?/complete" use:enhance>
                 <input type="hidden" name="task_id" value={task.id} />
                 <button type="submit" class={inkPill} data-testid="dashboard-task-done"
-                  >Done</button
+                  >{m.dashboard_task_done()}</button
                 >
               </form>
             </span>
@@ -503,11 +503,11 @@
               </span>
             </span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>Open</a>
+              <a href="{tasksPage}#assigned-{task.id}" class={softPill}>{m.dashboard_open()}</a>
               <form method="POST" action="{tasksPage}?/seen" use:enhance>
                 <input type="hidden" name="task_id" value={task.id} />
                 <button type="submit" class={inkPill} data-testid="dashboard-task-seen"
-                  >Got it</button
+                  >{m.dashboard_task_seen()}</button
                 >
               </form>
             </span>
@@ -528,15 +528,15 @@
               </span>
             </span>
             <span class="flex shrink-0 items-center gap-1.5">
-              <a href="{remindersPage}#reminder-{reminder.id}" class={softPill}>Open</a>
+              <a href="{remindersPage}#reminder-{reminder.id}" class={softPill}>{m.dashboard_open()}</a>
               <form method="POST" action="{remindersPage}?/snooze" use:enhance>
                 <input type="hidden" name="reminder_id" value={reminder.id} />
                 <input type="hidden" name="minutes" value={DASHBOARD_SNOOZE_MINUTES} />
                 <button
                   type="submit"
                   class={softPill}
-                  title="Snooze for 3 hours"
-                  data-testid="dashboard-reminder-snooze">Later</button
+                  title={m.dashboard_reminder_snooze_title()}
+                  data-testid="dashboard-reminder-snooze">{m.dashboard_reminder_later()}</button
                 >
               </form>
               {#if reminder.due && reminder.due.count > 1}
@@ -547,14 +547,14 @@
                     type="submit"
                     class={softPill}
                     data-testid="dashboard-reminder-done-all"
-                    >All {reminder.due.count} done</button
+                    >{m.dashboard_reminder_done_all({ count: reminder.due.count })}</button
                   >
                 </form>
               {/if}
               <form method="POST" action="{remindersPage}?/complete" use:enhance>
                 <input type="hidden" name="reminder_id" value={reminder.id} />
                 <button type="submit" class={inkPill} data-testid="dashboard-reminder-done"
-                  >Done</button
+                  >{m.dashboard_task_done()}</button
                 >
               </form>
             </span>
@@ -622,17 +622,17 @@
               <span class="flex min-w-0 flex-col">
                 <span class="truncate"
                   >{notice.kind === 'module_deploy_needs_admin'
-                    ? `${notice.name} is waiting for an admin to deploy ${notice.commit.slice(0, 12)}.`
+                    ? m.dashboard_module_deploy_waiting({ name: notice.name, commit: notice.commit.slice(0, 12) })
                     : notice.sentence}</span
                 >
               </span>
             </span>
             {#if notice.kind === 'module_sharing'}
               <form method="POST" action="{resolve('/settings/modules/company')}?/acceptSharing" use:enhance>
-                <button type="submit" class={inkPill} data-testid="dashboard-module-sharing-ok">OK</button>
+                <button type="submit" class={inkPill} data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</button>
               </form>
             {:else}
-              <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">Open</a>
+              <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">{m.dashboard_open()}</a>
             {/if}
           </li>
         {/each}
@@ -649,7 +649,7 @@
             class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
             aria-hidden="true"><span class="size-2 rounded-full bg-white"></span></span
           >
-          Nothing waiting on you.
+          {m.dashboard_nothing_waiting()}
         </span>
       </p>
     {:else if overview.approvals.length > 0}
@@ -669,7 +669,7 @@
                 type="button"
                 onclick={() => assistant.openPanel('chat')}
                 class={inkPill}
-                data-testid="overview-approval-review">Review</button
+                data-testid="overview-approval-review">{m.dashboard_approval_review()}</button
               >
             {/if}
           </li>
@@ -680,11 +680,11 @@
           class="text-sm text-muted-foreground"
           data-testid="overview-approvals-assistant-off"
         >
-          Your company brain is switched off: approvals are decided in its conversation.{#if canManagePlugins}
-            Switch it on in <a
+          {m.dashboard_approvals_brain_off()}{#if canManagePlugins}
+            {m.dashboard_approvals_switch_on()} <a
               href={resolve('/settings/modules')}
               class="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >Settings → Plugins</a
+              >{m.dashboard_settings_plugins()}</a
             >.{/if}
         </p>
       {/if}
