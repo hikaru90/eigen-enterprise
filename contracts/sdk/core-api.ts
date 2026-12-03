@@ -144,6 +144,13 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "brain.wiki_correct": {
+    input: {
+      "slug": string
+      "statement": string
+    }
+    output: unknown
+  }
   "brain.wiki_history": {
     input: {
       "slug": string
@@ -168,6 +175,13 @@ export type CoreApiTools = {
   }
   "brain.wiki_rebuild": {
     input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_revert": {
+    input: {
+      "slug": string
+      "version": number
+    }
     output: unknown
   }
   "brain.wiki_schema_get": {
@@ -6221,11 +6235,13 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_schedule",
   "brain.intake_backfill",
   "brain.intake_status",
+  "brain.wiki_correct",
   "brain.wiki_history",
   "brain.wiki_index",
   "brain.wiki_log",
   "brain.wiki_read",
   "brain.wiki_rebuild",
+  "brain.wiki_revert",
   "brain.wiki_schema_get",
   "brain.wiki_schema_set",
   "brand.corpus_get",

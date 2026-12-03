@@ -21,7 +21,8 @@ describe('memory → brain reports', () => {
   }
 
   it('the manifest declares the kinds it reports and owns the brain namespace', () => {
-    expect(memoryManifest.brain).toEqual({ kinds: [...MEMORY_BRAIN_KINDS] })
+    // …plus `correction`: brain.wiki_correct (Memory's tool, plan/phase-brain-wiki.md W5) reports a member's wiki correction.
+    expect(memoryManifest.brain).toEqual({ kinds: [...MEMORY_BRAIN_KINDS, 'correction'] })
     expect(memoryManifest.toolNamespaces).toContain('brain')
   })
 

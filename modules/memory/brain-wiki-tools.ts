@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { WikiIndex, WikiLogLine, WikiPageView, WikiRevisionView } from '$lib/server/brain/wiki/types'
+import { liveMemoryWriterOf, requireWriter, type MemoryWriter } from './assistant-writes'
 import { BRAIN_WIKI_TOOL_NAMES } from './manifest'
 
 /**
@@ -12,7 +13,9 @@ import { BRAIN_WIKI_TOOL_NAMES } from './manifest'
  *
  * - members: `brain.wiki_index` (every page's line, grouped by kind), `brain.wiki_read` (pages by
  *   slug), `brain.wiki_log` (`[date] op | subject`), `brain.wiki_history` (a page's revisions);
- * - admins: `brain.wiki_rebuild` (remove compiled pages, recompile every source),
+ * - members: `brain.wiki_correct` (W5): tell the brain a page is wrong; the correction becomes a
+ *   company source owned by the person, so it survives the next rewrite;
+ * - admins: `brain.wiki_revert` (W5: restore a revision as a new one), `brain.wiki_rebuild` (remove compiled pages, recompile every source),
  *   `brain.wiki_schema_get` / `brain.wiki_schema_set` (the conventions page, versioned).
  */
 
@@ -23,6 +26,9 @@ export type BrainWikiToolDeps = {
   read?: (slugs: readonly string[]) => Promise<WikiPageView[]>
   log?: (limit: number) => Promise<WikiLogLine[]>
   history?: (slug: string) => Promise<WikiRevisionView[] | null>
+  correct?: (input: { slug: string; statement: string; userId: string }) => Promise<{ slug: string; correctionId: string }>
+  revert?: (slug: string, version: number, requestedBy: string) => Promise<{ slug: string; version: number }>
+  writerOf?: (ctx: ToolContext) => Promise<MemoryWriter | null>
   rebuild?: (requestedBy: string) => Promise<{ removedPages: number; requeuedItems: number }>
   schemaGet?: () => Promise<{ version: number; body: string; setBy: string | null }>
   schemaSet?: (body: string, setBy: string) => Promise<number>
@@ -38,6 +44,13 @@ const live: Required<BrainWikiToolDeps> = {
   read: async (slugs) => (await read()).wikiRead(await memberDb(), slugs),
   log: async (limit) => (await read()).wikiLog(await memberDb(), limit),
   history: async (slug) => (await read()).wikiHistory(await memberDb(), slug),
+  // Corrections and reverts write through the admin pool, like the compiler (no member write policy).
+  correct: async (input) => (await import('$lib/server/brain/wiki/correct')).correctWiki(await adminDb(), input),
+  revert: async (slug, version, by) => {
+    const page = await (await wikiStore()).revertPage(await adminDb(), slug, version, by, randomUUID())
+    return { slug: page.slug, version: page.version }
+  },
+  writerOf: liveMemoryWriterOf,
   rebuild: async (by) => (await wikiStore()).rebuildWiki(await adminDb(), by, randomUUID()),
   // The admin pool: reading also seeds the default the first time.
   schemaGet: async () => (await wikiStore()).ensureSchema(await adminDb()),
@@ -49,6 +62,13 @@ const noInput = z.object({}).strict()
 const readInput = z.object({ slugs: z.array(z.string().min(1).max(200)).min(1).max(20) }).strict()
 const logInput = z.object({ limit: z.number().int().min(1).max(200).default(50) }).strict()
 const historyInput = z.object({ slug: z.string().min(1).max(200) }).strict()
+const correctInput = z
+  .object({
+    slug: z.string().min(1).max(200).describe('The page the correction is about (from brain.wiki_index / brain.wiki_read).'),
+    statement: z.string().trim().min(1).max(4000).describe('What is true, in the person’s words (e.g. "Acme pays 40 EUR per seat since December").'),
+  })
+  .strict()
+const revertInput = z.object({ slug: z.string().min(1).max(200), version: z.number().int().min(1) }).strict()
 const schemaSetInput = z.object({ body: z.string().trim().min(1).max(50_000) }).strict()
 
 export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDescriptor[] {
@@ -98,6 +118,45 @@ export function createBrainWikiTools(overrides: BrainWikiToolDeps = {}): ToolDes
         const revisions = await d.history(slug)
         if (!revisions) throw new KernelError('invalid_input', `No wiki page "${slug}".`)
         return { slug, revisions }
+      },
+    },
+    {
+      name: 'brain.wiki_correct',
+      module: 'memory',
+      summary:
+        'Correct the company wiki for the person you work for, on their word ("that’s wrong, Acme pays 40 EUR"): the statement becomes a company source owned by them, and the brain rewrites the page from it on its next pass — it survives later rewrites. Use the page’s slug from brain.wiki_index.',
+      permission: { roles: MEMBER },
+      auditClass: 'mutate',
+      inputSchema: correctInput,
+      activity: (input: z.infer<typeof correctInput>) => `Corrected the company wiki page ${input.slug}`,
+      handler: async (ctx, input) => {
+        const i = correctInput.parse(input)
+        const writer = requireWriter(await d.writerOf(ctx))
+        try {
+          return await d.correct({ slug: i.slug, statement: i.statement, userId: writer.userId })
+        } catch (err) {
+          if (err instanceof Error && err.name === 'WikiCorrectionError') throw new KernelError('invalid_input', err.message)
+          throw err
+        }
+      },
+    },
+    {
+      name: 'brain.wiki_revert',
+      module: 'memory',
+      summary:
+        'Restore an earlier revision of a company wiki page (version from brain.wiki_history) as a new revision. Refused when that revision cites a source withdrawn since (deleted or no longer shared with the company).',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      inputSchema: revertInput,
+      activity: (input: z.infer<typeof revertInput>) => `Restored version ${input.version} of the company wiki page ${input.slug}`,
+      handler: async (ctx, input) => {
+        const i = revertInput.parse(input)
+        try {
+          return await d.revert(i.slug, i.version, ctx.principal.id)
+        } catch (err) {
+          if (err instanceof Error && err.name === 'WikiRevertError') throw new KernelError('invalid_input', err.message)
+          throw err
+        }
       },
     },
     {

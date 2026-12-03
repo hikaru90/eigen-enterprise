@@ -112,6 +112,8 @@ export const BRAIN_WIKI_TOOL_NAMES = [
   'brain.wiki_read',
   'brain.wiki_log',
   'brain.wiki_history',
+  'brain.wiki_correct',
+  'brain.wiki_revert',
   'brain.wiki_rebuild',
   'brain.wiki_schema_get',
   'brain.wiki_schema_set',
@@ -150,6 +152,7 @@ export const memoryManifest: ModuleManifest = {
   toolNamespaces: [MEMORY_MODULE_ID, 'tasks', 'reminders', 'questions', 'handover', 'brain'],
   tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES, ...BRAIN_WIKI_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
-  // Company-visible documents and projects reach the company brain (brain-report.ts).
-  brain: { kinds: ['document', 'project'] },
+  // Company-visible documents and projects reach the company brain (brain-report.ts); a member's
+  // correction of the company wiki (brain.wiki_correct, W5) is reported as kind `correction`.
+  brain: { kinds: ['document', 'project', 'correction'] },
 }

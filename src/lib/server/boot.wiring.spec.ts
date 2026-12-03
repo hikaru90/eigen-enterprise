@@ -331,7 +331,9 @@ const NO_BRAIN_REACH = [
 
 /** What a member (no admin role) reaches through the brain — as themselves, under their own access checks. */
 const MEMBER_KEEPS_VIA_BRAIN = [
-  // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki.
+  // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki,
+  // and corrects it on the member's word (W5).
+  'brain.wiki_correct',
   'brain.wiki_history',
   'brain.wiki_index',
   'brain.wiki_log',
@@ -714,6 +716,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brain.intake_backfill',
   'brain.intake_status',
   'brain.wiki_rebuild',
+  'brain.wiki_revert',
   'brain.wiki_schema_get',
   'brain.wiki_schema_set',
   'brand.corpus_get',
