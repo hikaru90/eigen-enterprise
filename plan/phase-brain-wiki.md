@@ -190,7 +190,7 @@ Each milestone is test-first and ends committed and pushed. Lanes run in `.claud
   - the tables, migration and journal entry;
   - the seeded schema;
   - the ingest compiler of §4.1, with gateway call type `brain.wiki_compile`, cost per run, and a spend cap per company;
-  - Jev kinds `brain.wiki_touches`, `brain.wiki_new_page` in shadow, with the deterministic fallback "no change" while in shadow;
+  - Jev kinds `brain.wiki_touches`, `brain.wiki_new_page`, `brain.wiki_source_page` and `brain.wiki_contradicts`, status `shadow` (not yet reviewed). The compiler acts on their decisions anyway, because the wiki itself is in shadow: no turn reads it until W4 builds the tools and W6 decides the default. *(Changed 2026-12-03: a "no change" fallback while in shadow would leave nothing to benchmark.)*
   - role pages (role → holder) and person pages built by code from profile facts only, with no activity on them;
   - pages bound to W2's entity ids. Until W2 lands, a stub resolver keyed on the existing company-visible `canonical_entity`.
 - **Done when:** the fixture compiles to a wiki whose index covers every fixture customer and project, and every section cites a live source.
