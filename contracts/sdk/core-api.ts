@@ -136,12 +136,40 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.entity_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "brain.entity_list": {
+    input: {
+      "kind"?: "person" | "project" | "organisation" | "deal" | "artifact" | "decision" | "commitment" | "product" | "role"
+      "labelContains"?: string
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.entity_merge": {
+    input: {
+      "fromId": string
+      "intoId": string
+    }
+    output: unknown
+  }
   "brain.intake_backfill": {
     input: Record<string, never>
     output: unknown
   }
   "brain.intake_status": {
     input: Record<string, never>
+    output: unknown
+  }
+  "brain.search": {
+    input: {
+      "k"?: number
+      "query": string
+    }
     output: unknown
   }
   "brain.wiki_history": {
@@ -6219,8 +6247,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_cancel",
   "assistant.follow_up_list",
   "assistant.follow_up_schedule",
+  "brain.entity_get",
+  "brain.entity_list",
+  "brain.entity_merge",
   "brain.intake_backfill",
   "brain.intake_status",
+  "brain.search",
   "brain.wiki_history",
   "brain.wiki_index",
   "brain.wiki_log",

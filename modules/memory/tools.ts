@@ -11,6 +11,7 @@ import {
   requireWriter,
   type MemoryWriter,
 } from './assistant-writes'
+import { createBrainGraphTools, type BrainGraphToolDeps } from './brain-graph-tools'
 import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake-tools'
 import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
 import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
@@ -69,6 +70,7 @@ export type MemoryToolDeps = {
   /** memory.my_work — everything assigned to me (my-work-tools.ts). */
   myWork?: MyWorkToolDeps
   brainIntake?: BrainIntakeToolDeps
+  brainGraph?: BrainGraphToolDeps
   brainWiki?: BrainWikiToolDeps
 }
 
@@ -334,6 +336,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
     ...createMyWorkTools(opts.myWork),
     ...createBrainIntakeTools(opts.brainIntake),
+    ...createBrainGraphTools(opts.brainGraph),
     ...createBrainWikiTools(opts.brainWiki),
   ].map(refusingCoworkerWhereHumanOnly)
 }

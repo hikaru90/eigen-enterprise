@@ -7,6 +7,7 @@ import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from './memory/brain-report'
 import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
+import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
 import { memoryWorthKeeping } from './memory/proactive-capture'
@@ -68,6 +69,13 @@ describe('the decision kinds catalog', () => {
     expect(brainWikiNewPage.choices).toEqual(['project', 'outcome', 'stakeholder', 'topic', 'product', 'glossary', 'none'])
     expect(brainWikiTouches.batch).toBeDefined()
     expect(brainWikiContradicts.choices).toEqual(['consistent', 'supersedes', 'disputes'])
+  })
+
+  it('declares the company graph’s entity_same kind (W2): same | different, shadow (acted on: the graph is in shadow), never asks', () => {
+    expect(DECISION_KINDS.get('brain.entity_same')).toBe(brainEntitySame)
+    expect(brainEntitySame.status).toBe('shadow')
+    expect(brainEntitySame.choices).toEqual(['same', 'different'])
+    expect(brainEntitySame.lowConfidence).toBe(0)
   })
 
   it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module (or a tool namespace one owns)', async () => {

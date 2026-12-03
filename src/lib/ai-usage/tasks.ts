@@ -89,6 +89,7 @@ export const AI_TASKS = {
   'brain.entity_extraction': { product: 'brain', label: 'Graph entities' },
   'brain.relation_extraction': { product: 'brain', label: 'Graph relations' },
   'brain.entity_embedding': { product: 'brain', label: 'Entity embeddings' },
+  'brain.company_content_embedding': { product: 'brain', label: 'Company graph embeddings' },
   'brain.patterns_digest': { product: 'brain', label: "What's happening digests" },
   'brain.memory_patterns': { product: 'brain', label: 'Brain patterns' },
   'brain.lightning_deck': { product: 'brain', label: 'Lightning questions' },

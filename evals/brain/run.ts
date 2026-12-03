@@ -20,7 +20,7 @@ import { validateCoworkerSuite } from './suites/coworkers'
  *   npm run eval:brain                                   # static, no model
  *   npm run eval:brain -- --mode chat --provider mock      # chat path vs the mock gateway
  *   npm run eval:brain -- --mode chat --provider platform  # real model, per release
- *   … --arm a0|graph|wiki|hybrid                         # the retrieval arm (W0 of plan/phase-brain-wiki.md)
+ *   … --arm a0|graph|wiki|hybrid                         # the retrieval arm (W0 of plan/phase-brain-wiki.md); graph needs --mode chat --provider platform
  *   … --suite coworkers                                    # the AI co-workers suite alone (C8)
  *
  * The co-workers suite (C8) runs in every mode: Keeps from the crawl (no
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
   const problems = [...validateFixture(COMPANY), ...validateSuites(COMPANY, ALL_ITEMS), ...validateCoworkerSuite(COMPANY)]
   if (problems.length > 0) throw new Error(`the fixture or suites are invalid:\n${problems.join('\n')}`)
   // Before anything is set up: an arm that is not built yet fails here, loud (plan/phase-brain-wiki.md §5).
-  assertArmBuilt(args.arm)
+  assertArmBuilt(args.arm, args)
 
   const anchor = new Date()
   let mock: { origin: string; child: ChildProcess } | null = null
@@ -108,7 +108,8 @@ async function main(): Promise<void> {
     const { crawlCompany, staticResult, surfaceOf } = await import('./static')
     const crawls = await crawlCompany(company, COMPANY)
     const stat = staticResult(COMPANY, surfaceOf(company), crawls)
-    const arm = resolveArm(args.arm, { f: COMPANY, crawls })
+    const { buildEvalGraph, evalGraphSearch } = await import('./graph-build')
+    const arm = resolveArm(args.arm, { f: COMPANY, crawls, run: args, graph: { search: evalGraphSearch(company), build: () => buildEvalGraph(company, COMPANY) } })
     const recallFacts = factsFor(COMPANY, anchor)
     const recall = await staticRecall(arm, [...KNOWS, ...OVERVIEW], (i) => fillPlaceholders(i.prompt, recallFacts))
 

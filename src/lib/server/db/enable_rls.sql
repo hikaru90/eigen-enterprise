@@ -733,6 +733,56 @@ CREATE POLICY brain_item_audience_read ON brain_item
 ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;
 
+-- The company graph (drizzle/0228_company_graph.sql; keep identical): entities and aliases are
+-- readable by every signed-in member; content, mentions and activity only through their access
+-- keys (u:<user id>, '*'); the resolution log is the compiler's alone. Only the compiler writes.
+ALTER TABLE brain_entity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_entity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_entity_member_read ON brain_entity;
+CREATE POLICY brain_entity_member_read ON brain_entity
+  FOR SELECT
+  USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+ALTER TABLE brain_entity_alias ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_entity_alias FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_entity_alias_member_read ON brain_entity_alias;
+CREATE POLICY brain_entity_alias_member_read ON brain_entity_alias
+  FOR SELECT
+  USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+ALTER TABLE brain_resolution_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_resolution_log FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE brain_content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_content FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_content_access_read ON brain_content;
+CREATE POLICY brain_content_access_read ON brain_content
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
+ALTER TABLE brain_content_entity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_content_entity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_content_entity_access_read ON brain_content_entity;
+CREATE POLICY brain_content_entity_access_read ON brain_content_entity
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
+ALTER TABLE brain_activity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_activity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_activity_access_read ON brain_activity;
+CREATE POLICY brain_activity_access_read ON brain_activity
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
 -- The company wiki (drizzle/0229_company_wiki.sql; keep identical): every signed-in member reads;
 -- only the compiler and the admin tools write (admin pool).
 ALTER TABLE brain_wiki_page ENABLE ROW LEVEL SECURITY;

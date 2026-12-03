@@ -4,8 +4,9 @@ import type { BrainMetaLevel, BrainQueueItem } from './types'
  * The brain intake on the global job-queue tick (src/lib/server/job-queue/tick.ts; plan/phase-brain-wiki.md W1):
  * 1. Memory's projects are reconciled into the intake (modules/memory/brain-report.ts: ~30 write
  *    sites, so a diff by updated_at instead of a report at each);
- * 2. `brain.meta_level` (shadow) runs for company items whose current version has no decision yet.
  * 0. rows stored before the intake sealed at rest are sealed (./seal.ts; a no-op once done);
+ * 2. `brain.meta_level` (shadow) runs for company items whose current version has no decision yet;
+ * 3. the graph compiler drains the `graph` queue (src/lib/server/brain/graph/tick.ts, W2).
  * Each step's failure is logged loudly and never stops the rest of the tick.
  */
 export async function tickBrainIntake(): Promise<void> {
@@ -27,6 +28,12 @@ export async function tickBrainIntake(): Promise<void> {
     await runMetaLevelPass(await brainIntakeDb(), liveDecideMetaLevel)
   } catch (err) {
     console.error('[brain-intake] meta_level pass failed', { message: err instanceof Error ? err.message : String(err) })
+  }
+  try {
+    const { tickBrainGraph } = await import('../graph/tick')
+    await tickBrainGraph()
+  } catch (err) {
+    console.error('[brain-graph] compiler pass failed', { message: err instanceof Error ? err.message : String(err) })
   }
 }
 

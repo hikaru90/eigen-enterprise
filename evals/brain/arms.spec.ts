@@ -1,16 +1,19 @@
 import type { CrawlCall } from './crawl'
 import type { RecallableItem } from './types'
 import { describe, expect, it } from 'vitest'
-import { a0Arm, assertArmBuilt, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources } from './arms'
+import { a0Arm, assertArmBuilt, GRAPH_ARM_NEEDS_MODEL, graphArm, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources } from './arms'
 import { COMPANY } from './fixture/company'
 
 const call = (tool: string, output: string): CrawlCall => ({ tool, input: {}, ok: true, output })
 const item = (over: Partial<RecallableItem>): RecallableItem => ({ suite: 'knows', id: 'K', qtype: 'needle', layer: 'understand', concept: 'c', asker: 'jonas', prompt: '?', gold: '', sources: [], ...over }) as RecallableItem
 
 describe('arms', () => {
-  it('only a0 is built; the others fail loud with the milestone that builds them (no fallback)', () => {
+  it('a0 and graph are built; graph needs a real model; the others fail loud with the milestone that builds them (no fallback)', () => {
     expect(() => assertArmBuilt('a0')).not.toThrow()
-    expect(() => assertArmBuilt('graph')).toThrow('arm graph not built yet (W2)')
+    expect(() => assertArmBuilt('graph')).toThrow(GRAPH_ARM_NEEDS_MODEL)
+    expect(() => assertArmBuilt('graph', { mode: 'chat', provider: 'mock' })).toThrow(GRAPH_ARM_NEEDS_MODEL)
+    expect(() => assertArmBuilt('graph', { mode: 'chat', provider: 'platform' })).not.toThrow()
+    expect(() => resolveArm('graph', { f: COMPANY, crawls: {}, run: { mode: 'chat', provider: 'platform' } })).toThrow(/not wired/)
     expect(() => assertArmBuilt('wiki')).toThrow('arm wiki not built yet (W4)')
     expect(() => assertArmBuilt('hybrid')).toThrow('arm hybrid not built yet (W2/W4)')
     expect(() => resolveArm('wiki', { f: COMPANY, crawls: {} })).toThrow('arm wiki not built yet (W4)')
@@ -25,6 +28,28 @@ describe('arms', () => {
       { rank: 3, tool: 'calls.list', sourceIds: [] },
     ])
     await expect(arm.retrieve('priya', 'x')).rejects.toThrow('no crawl for priya')
+  })
+})
+
+describe('graph arm', () => {
+  it('builds once, then hands brain.search evidence with the fixture sources its text carries', async () => {
+    let builds = 0
+    const arm = graphArm(
+      COMPANY,
+      async () => [
+        { rank: 1, text: 'see rev HB-26Q4' },
+        { rank: 2, text: 'nothing' },
+      ],
+      async () => {
+        builds += 1
+      },
+    )
+    expect(await arm.retrieve('jonas', 'q')).toEqual([
+      { rank: 1, tool: 'brain.search', sourceIds: ['drive-handbook'] },
+      { rank: 2, tool: 'brain.search', sourceIds: [] },
+    ])
+    await arm.retrieve('priya', 'q')
+    expect(builds).toBe(1)
   })
 })
 
