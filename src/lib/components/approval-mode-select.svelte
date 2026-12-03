@@ -1,6 +1,7 @@
 <script lang="ts">
   import { APPROVAL_MODE_OPTIONS, type ApprovalMode } from '$lib/chat/approvals-client'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   type Props = {
     /** The stored mode, or null when it could not be loaded. */
@@ -29,7 +30,7 @@
       console.error('[nucleus] approval mode update failed', err)
       // No silent change: the selection stays on the stored mode.
       if (current) select.value = current
-      error = 'Could not change the approval mode. Please try again.'
+      error = m.ui_approval_mode_save_failed()
     } finally {
       saving = false
     }
@@ -38,7 +39,7 @@
 
 <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
   {#if current}
-    <label for="approval-mode" class="shrink-0">Approvals</label>
+    <label for="approval-mode" class="shrink-0">{m.ui_approval_mode_label()}</label>
     <select
       id="approval-mode"
       class="min-w-0 border border-black/30 bg-white px-1.5 py-0.5 text-xs text-black"
@@ -53,7 +54,7 @@
   {:else}
     <ErrorNotice
       class="text-xs"
-      error="Approval mode could not be loaded."
+      error={m.ui_approval_mode_load_failed()}
       attempted="Loading the chat approval mode (GET /api/approvals/mode)"
     />
   {/if}

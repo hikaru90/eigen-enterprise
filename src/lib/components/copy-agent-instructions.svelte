@@ -2,6 +2,7 @@
   import Check from '@lucide/svelte/icons/check'
   import Copy from '@lucide/svelte/icons/copy'
   import { agentInstructions, type AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { cn } from '$lib/utils'
 
   /**
@@ -57,25 +58,25 @@
   data-testid="copy-agent-instructions"
 >
   {#if copied}
-    <Check class="size-3" aria-hidden="true" /> Copied
+    <Check class="size-3" aria-hidden="true" /> {m.ui_copy_agent_copied()}
   {:else}
-    <Copy class="size-3" aria-hidden="true" /> Copy agent instructions
+    <Copy class="size-3" aria-hidden="true" /> {m.ui_copy_agent_button()}
   {/if}
 </button>
 <p id={hintId} class="text-xs text-muted-foreground" role="status" data-testid="copy-agent-instructions-hint">
   {#if copied}
-    Copied. Now paste it into the assistant (or your coding agent) and send it.
+    {m.ui_copy_agent_hint_copied()}
   {:else}
-    Copies a report of this error. Paste it into the assistant (or your coding agent) and send it to get it fixed.
+    {m.ui_copy_agent_hint()}
   {/if}
 </p>
 {#if manual !== null}
   <p class="text-xs text-muted-foreground">
-    The browser blocked copying. Select the instructions below and copy them.
+    {m.ui_copy_agent_blocked()}
   </p>
   <textarea
     readonly
     class="h-40 w-full rounded-md border border-border bg-muted/40 p-2 text-left font-mono text-xs"
-    aria-label="Agent instructions">{manual}</textarea
+    aria-label={m.ui_copy_agent_textarea_label()}>{manual}</textarea
   >
 {/if}

@@ -27,6 +27,7 @@
 
 <script lang="ts">
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { onDestroy, onMount } from 'svelte'
   import {
     deviceOptions,
@@ -69,7 +70,7 @@
       remembered = readRemembered(env.storage)
     } catch (err) {
       console.error('[devices] listing audio devices failed', err)
-      problem = `Could not list your devices: ${err instanceof Error ? err.message : String(err)}`
+      problem = m.ui_audio_list_failed({ reason: err instanceof Error ? err.message : String(err) })
     } finally {
       loaded = true
     }
@@ -98,8 +99,8 @@
       const name = err !== null && typeof err === 'object' && 'name' in err ? String(err.name) : ''
       problem =
         name === 'NotAllowedError'
-          ? 'Microphone permission denied. Allow it in your browser’s site settings to see your devices.'
-          : `Could not open the microphone: ${err instanceof Error ? err.message : String(err)}`
+          ? m.ui_audio_permission_denied()
+          : m.ui_audio_open_failed({ reason: err instanceof Error ? err.message : String(err) })
     } finally {
       asking = false
     }
@@ -113,7 +114,7 @@
       remembered = readRemembered(env.storage)
     } catch (err) {
       console.error('[devices] remembering the audio device failed', err)
-      problem = `Could not remember the device: ${err instanceof Error ? err.message : String(err)}`
+      problem = m.ui_audio_remember_failed({ reason: err instanceof Error ? err.message : String(err) })
     }
   }
 
@@ -126,8 +127,18 @@
   })
 
   const ROWS = [
-    { kind: 'audioinput', label: 'Microphone', noun: 'microphone' },
-    { kind: 'audiooutput', label: 'Speaker', noun: 'speaker' },
+    {
+      kind: 'audioinput',
+      label: () => m.ui_audio_microphone(),
+      missingOption: () => m.ui_audio_microphone_missing_option(),
+      missingNote: () => m.ui_audio_microphone_missing_note(),
+    },
+    {
+      kind: 'audiooutput',
+      label: () => m.ui_audio_speaker(),
+      missingOption: () => m.ui_audio_speaker_missing_option(),
+      missingNote: () => m.ui_audio_speaker_missing_note(),
+    },
   ] as const
 
   const selectClass =
@@ -138,17 +149,17 @@
 <div
   class="flex flex-col gap-2.5 px-2 pt-1 pb-1.5"
   role="group"
-  aria-label="Audio devices"
+  aria-label={m.ui_audio_devices_label()}
   data-testid="audio-devices"
 >
   {#if !env.media}
     <p class={noteClass} data-testid="audio-devices-unavailable">
-      This browser offers no device choice here.
+      {m.ui_audio_unavailable()}
     </p>
   {:else}
     {#if loaded && unlabelled}
       <div class="flex flex-col gap-1.5">
-        <p class={noteClass}>Your browser shows device names after you allow the microphone.</p>
+        <p class={noteClass}>{m.ui_audio_names_after_permission()}</p>
         <button
           type="button"
           class="border-border text-foreground hover:bg-white/25 dark:hover:bg-white/10 h-7 cursor-pointer rounded-sm border px-2 text-xs disabled:opacity-50"
@@ -156,19 +167,18 @@
           onclick={() => void allowMicrophone()}
           data-testid="audio-devices-allow"
         >
-          Allow microphone to see devices
+          {m.ui_audio_allow()}
         </button>
       </div>
     {/if}
     {#each ROWS as row (row.kind)}
       <div class="flex flex-col gap-1">
         <label for="audio-device-{row.kind}" class="text-muted-foreground text-xs font-medium"
-          >{row.label}</label
+          >{row.label()}</label
         >
         {#if row.kind === 'audiooutput' && !env.canChooseSpeaker}
           <p class={noteClass} data-testid="audio-speaker-unsupported">
-            This browser cannot choose the speaker. Sound plays on your device's current output;
-            change it in your system's sound settings.
+            {m.ui_audio_speaker_unsupported()}
           </p>
         {:else}
           <select
@@ -178,9 +188,9 @@
             onchange={(e) => choose(row.kind, e.currentTarget.value)}
             data-testid="audio-device-{row.kind}"
           >
-            <option value={DEFAULT}>System default</option>
+            <option value={DEFAULT}>{m.ui_audio_system_default()}</option>
             {#if missing[row.kind]}
-              <option value={remembered[row.kind]}>Chosen {row.noun} (not connected)</option>
+              <option value={remembered[row.kind]}>{row.missingOption()}</option>
             {/if}
             {#each lists[row.kind] as d (d.id)}
               <option value={d.id}>{d.label}</option>
@@ -188,7 +198,7 @@
           </select>
           {#if missing[row.kind]}
             <p class={noteClass} data-testid="audio-device-missing" data-kind={row.kind}>
-              Your chosen {row.noun} is not connected. Plug it in or choose another.
+              {row.missingNote()}
             </p>
           {/if}
         {/if}

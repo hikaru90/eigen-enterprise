@@ -204,7 +204,7 @@
           onclick={() => {
             setSearch('')
           }}
-          aria-label="Clear search filter"
+          aria-label={m.ui_clear_search_filter()}
         >
           <XIcon class="size-3" strokeWidth={2} aria-hidden="true" />
         </button>

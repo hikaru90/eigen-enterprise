@@ -3,6 +3,7 @@
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
+  import { m } from '$lib/paraglide/messages.js'
 
   let {
     byokUiEnabled = true,
@@ -94,7 +95,7 @@
         error?: string
       } | null
       if (!res.ok || !body?.providers) {
-        throw new Error(body?.error ?? `Provider catalog failed (${res.status})`)
+        throw new Error(body?.error ?? m.welcome_provider_catalog_failed({ status: res.status }))
       }
       catalog = body.providers
     } catch (e) {
@@ -158,7 +159,7 @@
         error?: string
       } | null
       if (!res.ok || !body?.chatModels) {
-        throw new Error(body?.error ?? `Model list failed (${res.status})`)
+        throw new Error(body?.error ?? m.welcome_provider_models_failed({ status: res.status }))
       }
       subChatModels = body.chatModels
       subEmbeddingModels = body.embeddingModels ?? []
@@ -171,7 +172,7 @@
 
   function confirmModels(): void {
     if (!chosenChatModel.trim()) {
-      error = 'Pick a chat model to continue.'
+      error = m.welcome_provider_pick_chat_model()
       return
     }
     if (subscriptionFlow === 'openrouter-signin') {
@@ -194,7 +195,7 @@
             error?: string
           } | null
           if (!res.ok || !body?.url) {
-            throw new Error(body?.error ?? `Sign-in could not start (${res.status})`)
+            throw new Error(body?.error ?? m.welcome_provider_signin_failed({ status: res.status }))
           }
           window.location.href = body.url
         } catch (e) {
@@ -224,7 +225,7 @@
         error?: string
       } | null
       if (!res.ok || !body?.deviceCode || !body.userCode || !body.verificationUri) {
-        throw new Error(body?.error ?? `Sign-in could not start (${res.status})`)
+        throw new Error(body?.error ?? m.welcome_provider_signin_failed({ status: res.status }))
       }
       deviceCode = body.deviceCode
       userCode = body.userCode
@@ -261,7 +262,7 @@
         step = 'connected'
         return
       }
-      error = body?.error ?? 'Copilot sign-in failed.'
+      error = body?.error ?? m.welcome_provider_copilot_failed()
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
       if (pollTimer) clearInterval(pollTimer)
@@ -277,7 +278,7 @@
     })
     const json = (await res.json().catch(() => null)) as { error?: string } | null
     if (!res.ok) {
-      throw new Error(json?.error ?? `Request failed (${res.status})`)
+      throw new Error(json?.error ?? m.welcome_provider_request_failed({ status: res.status }))
     }
     return json
   }
@@ -304,7 +305,7 @@
         error?: string
       }
       if (!test.ok) {
-        error = test.error ?? 'The provider did not respond.'
+        error = test.error ?? m.welcome_provider_no_response()
         phase = 'idle'
         return
       }
@@ -347,24 +348,21 @@
         ? 'text-center text-xl font-medium tracking-tight text-balance'
         : 'mt-8 text-center text-xl font-medium tracking-tight text-balance'}
     >
-      Connect your AI provider.
+      {m.welcome_provider_title()}
     </h1>
     <p class="text-muted-foreground mt-2 text-center text-sm leading-relaxed">
-      Your agent runs on credentials you own. Sign in with a subscription you already have, or bring
-      an API key.
+      {m.welcome_provider_intro()}
     </p>
 
     {#if !byokUiEnabled}
       <div class="mt-8 border border-black/15 p-4">
         <p class="text-sm leading-relaxed">
-          This deployment manages AI provider credentials centrally. The operator of this deployment
-          configures them on the server (provider environment variables) — once they do, the
-          workspace opens by itself.
+          {m.welcome_provider_managed()}
         </p>
       </div>
     {:else if step === 'connected'}
       <div class="mt-8 border-2 border-black p-4">
-        <p class="text-sm font-medium">Connected.</p>
+        <p class="text-sm font-medium">{m.welcome_provider_connected()}</p>
         {#if connectedSummary}
           <p class="text-muted-foreground mt-1 text-xs">{connectedSummary}</p>
         {/if}
@@ -376,7 +374,7 @@
             void invalidateAll()
           }}
         >
-          Enter the workspace →
+          {m.welcome_provider_enter()} →
         </button>
       </div>
     {:else if step === 'method'}
@@ -386,9 +384,9 @@
           class="border-2 px-4 py-4 text-left transition-colors hover:border-black"
           onclick={() => chooseMethod('subscription')}
         >
-          <span class="block text-sm font-medium">Use a subscription I have</span>
+          <span class="block text-sm font-medium">{m.welcome_provider_use_subscription()}</span>
           <span class="text-muted-foreground mt-0.5 block text-xs">
-            Sign in with an account you already pay for (GitHub Copilot)
+            {m.welcome_provider_use_subscription_hint()}
           </span>
         </button>
         <button
@@ -396,9 +394,9 @@
           class="border-2 px-4 py-4 text-left transition-colors hover:border-black"
           onclick={() => chooseMethod('api-key')}
         >
-          <span class="block text-sm font-medium">Use an API key</span>
+          <span class="block text-sm font-medium">{m.welcome_provider_use_api_key()}</span>
           <span class="text-muted-foreground mt-0.5 block text-xs">
-            EUrouter, OpenRouter, Groq, Mistral, OpenAI and dozens more
+            {m.welcome_provider_use_api_key_hint()}
           </span>
         </button>
       </div>
@@ -412,7 +410,7 @@
           >
             <span class="block text-sm font-medium">GitHub Copilot</span>
             <span class="text-muted-foreground mt-0.5 block text-xs">
-              Sign in with your GitHub account — no API key. Chat only.
+              {m.welcome_provider_copilot_hint()}
             </span>
           </button>
           {#if error}
@@ -431,15 +429,15 @@
           class="mt-8 w-full border-2 px-4 py-4 text-left transition-colors hover:border-black"
           onclick={() => chooseSubscription('openrouter-signin')}
         >
-          <span class="block text-sm font-medium">Sign in to OpenRouter to create a key</span>
+          <span class="block text-sm font-medium">{m.welcome_provider_openrouter_signin()}</span>
           <span class="text-muted-foreground mt-0.5 block text-xs">
-            No key yet? Sign in and OpenRouter creates one for this workspace.
+            {m.welcome_provider_openrouter_signin_hint()}
           </span>
         </button>
         {#if catalogLoading}
           <p class="text-muted-foreground mt-6 flex items-center gap-2 text-xs">
             <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
-            Loading providers…
+            {m.welcome_provider_loading()}
           </p>
         {:else if catalogError}
           <div class="mt-6">
@@ -453,14 +451,14 @@
               class="mt-3 h-9 border-2 border-black px-4 text-xs font-medium"
               onclick={() => void loadCatalog()}
             >
-              Retry
+              {m.welcome_provider_retry()}
             </button>
           </div>
         {:else}
           <div class="mt-6">
             <input
               type="search"
-              placeholder="Search providers…"
+              placeholder={m.welcome_provider_search()}
               bind:value={providerSearch}
               class="focus:border-black h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
             />
@@ -473,13 +471,14 @@
                 >
                   <span class="block text-sm font-medium">{entry.name}</span>
                   <span class="text-muted-foreground mt-0.5 block text-xs">
-                    {entry.chatModels.length} chat models{entry.embeddingModels.length
-                      ? ` · ${entry.embeddingModels.length} embedding models`
+                    {m.welcome_provider_chat_models({ count: entry.chatModels.length })}{entry
+                      .embeddingModels.length
+                      ? ` · ${m.welcome_provider_embedding_models({ count: entry.embeddingModels.length })}`
                       : ''}
                   </span>
                 </button>
               {:else}
-                <p class="text-muted-foreground text-xs">No provider matches that search.</p>
+                <p class="text-muted-foreground text-xs">{m.welcome_provider_no_match()}</p>
               {/each}
             </div>
             {#if error}
@@ -495,12 +494,12 @@
     {:else if step === 'models'}
       <div class="mt-8 space-y-3">
         <p class="text-muted-foreground text-xs leading-relaxed">
-          Pick the model your agent will use. This is explicit on purpose — no hidden default.
+          {m.welcome_provider_pick_model_hint()}
         </p>
         {#if subModelsLoading}
           <p class="text-muted-foreground flex items-center gap-2 text-xs">
             <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
-            Loading models…
+            {m.welcome_provider_loading_models()}
           </p>
         {:else if subModelsError}
           <ErrorNotice
@@ -513,7 +512,7 @@
             class="h-9 border-2 border-black px-4 text-xs font-medium"
             onclick={() => void loadSubscriptionModels(subscriptionFlow!)}
           >
-            Retry
+            {m.welcome_provider_retry()}
           </button>
         {:else}
           <div>
@@ -521,14 +520,14 @@
               for="sub-chat-model"
               class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
             >
-              Chat model
+              {m.welcome_provider_chat_model()}
             </label>
             <input
               id="sub-chat-model"
               required
               list="sub-chat-model-options"
               bind:value={chosenChatModel}
-              placeholder="Select or type a model id"
+              placeholder={m.welcome_provider_model_placeholder()}
               class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
             />
             <datalist id="sub-chat-model-options">
@@ -543,13 +542,13 @@
                 for="sub-embedding-model"
                 class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
               >
-                Embedding model
+                {m.welcome_provider_embedding_model()}
               </label>
               <input
                 id="sub-embedding-model"
                 list="sub-embedding-model-options"
                 bind:value={chosenEmbeddingModel}
-                placeholder="Select or type a model id"
+                placeholder={m.welcome_provider_model_placeholder()}
                 class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
               />
               <datalist id="sub-embedding-model-options">
@@ -557,12 +556,11 @@
                   <option value={model.id}>{model.name}</option>
                 {/each}
               </datalist>
-              <p class="text-muted-foreground mt-1 text-xs">Needed for memory features.</p>
+              <p class="text-muted-foreground mt-1 text-xs">{m.welcome_provider_embedding_needed()}</p>
             </div>
           {:else}
             <p class="text-muted-foreground text-xs leading-relaxed">
-              This provider has no embedding models. Memory features need one — add an
-              embedding-capable provider later under Settings → LLM.
+              {m.welcome_provider_no_embeddings()}
             </p>
           {/if}
           <button
@@ -571,7 +569,7 @@
             onclick={confirmModels}
             class="h-11 w-full bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            Continue
+            {m.member_welcome_continue()}
           </button>
           {#if error}
             <ErrorNotice
@@ -583,7 +581,7 @@
           {#if connecting && subscriptionFlow === 'openrouter-signin'}
             <p class="text-muted-foreground flex items-center gap-2 text-xs">
               <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
-              Redirecting to sign-in…
+              {m.welcome_provider_redirecting()}
             </p>
           {/if}
         {/if}
@@ -592,9 +590,9 @@
       <div class="mt-8 space-y-3">
         <p class="text-muted-foreground text-xs">
           {selectedProvider.name}
-          · {chosenChatModel.trim() || 'no model selected'}
+          · {chosenChatModel.trim() || m.welcome_provider_no_model()}
           {#if selectedProvider.envVar}
-            · env: {selectedProvider.envVar}
+            · {m.welcome_provider_env({ name: selectedProvider.envVar })}
           {/if}
         </p>
         <div>
@@ -602,7 +600,7 @@
             for="provider-base-url"
             class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
           >
-            Base URL
+            {m.welcome_provider_base_url()}
           </label>
           <input
             id="provider-base-url"
@@ -617,7 +615,7 @@
             for="provider-api-key"
             class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
           >
-            API key
+            {m.welcome_provider_api_key()}
           </label>
           <input
             id="provider-api-key"
@@ -634,13 +632,13 @@
               for="provider-rule-chat"
               class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
             >
-              Chat routing rule ID
+              {m.welcome_provider_rule_chat()}
             </label>
             <input
               id="provider-rule-chat"
               required
               bind:value={ruleChat}
-              placeholder="Rule UUID from your EUrouter dashboard"
+              placeholder={m.welcome_provider_rule_placeholder()}
               class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
             />
           </div>
@@ -649,13 +647,13 @@
               for="provider-rule-embedding"
               class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
             >
-              Embedding routing rule ID
+              {m.welcome_provider_rule_embedding()}
             </label>
             <input
               id="provider-rule-embedding"
               required
               bind:value={ruleEmbedding}
-              placeholder="Rule UUID from your EUrouter dashboard"
+              placeholder={m.welcome_provider_rule_placeholder()}
               class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
             />
           </div>
@@ -666,14 +664,14 @@
                 for="provider-model-chat"
                 class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
               >
-                Chat model
+                {m.welcome_provider_chat_model()}
               </label>
               <input
                 id="provider-model-chat"
                 required
                 list="provider-chat-model-options"
                 bind:value={modelChat}
-                placeholder="Select or type a model id"
+                placeholder={m.welcome_provider_model_placeholder()}
                 class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
               />
               <datalist id="provider-chat-model-options">
@@ -688,14 +686,14 @@
                   for="provider-model-embedding"
                   class="text-muted-foreground block text-xs font-medium tracking-wider uppercase"
                 >
-                  Embedding model
+                  {m.welcome_provider_embedding_model()}
                 </label>
                 <input
                   id="provider-model-embedding"
                   required
                   list="provider-embedding-model-options"
                   bind:value={modelEmbedding}
-                  placeholder="Select or type a model id"
+                  placeholder={m.welcome_provider_model_placeholder()}
                   class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
                 />
                 <datalist id="provider-embedding-model-options">
@@ -706,8 +704,7 @@
               </div>
             {:else}
               <p class="text-muted-foreground text-xs leading-relaxed">
-                This provider has no embedding models. Memory features need one — add an
-                embedding-capable provider later under Settings → LLM.
+                {m.welcome_provider_no_embeddings()}
               </p>
             {/if}
           </div>
@@ -727,22 +724,22 @@
         >
           {#if connecting}
             <LoaderCircle class="size-4 animate-spin" strokeWidth={1.75} />
-            <span class="ml-2">Connecting…</span>
+            <span class="ml-2">{m.welcome_provider_connecting()}</span>
           {:else}
-            Connect
+            {m.welcome_provider_connect()}
           {/if}
         </button>
         <p class="text-muted-foreground text-center text-xs leading-relaxed">
-          The connection is verified with one real request before anything is saved.
+          {m.welcome_provider_verified_hint()}
         </p>
       </div>
     {:else if step === 'credentials' && deviceFlow === 'github_copilot'}
       <div class="mt-8 space-y-3">
         <p class="text-muted-foreground text-xs">
-          Model: <span class="font-medium">{chosenChatModel}</span>
+          {m.welcome_provider_model_label()} <span class="font-medium">{chosenChatModel}</span>
         </p>
         <p class="text-sm leading-relaxed">
-          At
+          {m.welcome_provider_device_at()}
           {#if verificationUri}
             <button
               type="button"
@@ -754,7 +751,7 @@
               {verificationUri}
             </button>
           {/if}
-          enter this one-time code:
+          {m.welcome_provider_device_enter()}
         </p>
         <p class="border-2 border-black px-4 py-3 text-center text-lg font-medium tracking-[0.3em]">
           {userCode ?? '…'}
@@ -762,7 +759,7 @@
         {#if connecting}
           <p class="text-muted-foreground flex items-center gap-2 text-xs">
             <LoaderCircle class="size-3.5 animate-spin" strokeWidth={1.75} />
-            Waiting for you to authorize…
+            {m.welcome_provider_waiting()}
           </p>
         {/if}
         {#if error}
@@ -782,7 +779,7 @@
           class="text-muted-foreground text-xs underline underline-offset-2 hover:text-foreground"
           onclick={back}
         >
-          ← Back
+          ← {m.welcome_back()}
         </button>
       </div>
     {/if}

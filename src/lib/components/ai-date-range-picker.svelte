@@ -4,6 +4,7 @@
   import { Button } from '$lib/components/ui/button'
   import * as Popover from '$lib/components/ui/popover'
   import { parseNLDateRange, formatDateParam, formatDateRange } from '$lib/utils/date-utils'
+  import { m } from '$lib/paraglide/messages.js'
   import DictationField from '$lib/voice/dictation-field.svelte'
 
   let {
@@ -30,7 +31,7 @@
     if (!query.trim()) return
     const result = parseNLDateRange(query)
     if (!result) {
-      parseError = "Couldn't parse that. Try e.g. 'last monday to today'."
+      parseError = m.ui_date_range_parse_error()
       return
     }
     parseError = ''
@@ -46,7 +47,7 @@
 <Popover.Root bind:open>
   <Popover.Trigger
     class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1.5 text-xs transition-colors"
-    aria-label="Filter by date range"
+    aria-label={m.ui_date_range_filter_label()}
   >
     <span>{rangeLabel}</span>
     <CalendarDays class="size-3.5 shrink-0" />
@@ -59,8 +60,8 @@
             bind:this={queryEl}
             type="text"
             bind:value={query}
-            placeholder="e.g. last monday to today"
-            aria-label="Date range in your words"
+            placeholder={m.ui_date_range_placeholder()}
+            aria-label={m.ui_date_range_input_label()}
             class="w-full rounded border border-border bg-background py-1.5 pr-9 pl-2 text-xs outline-none focus:border-blue-500"
             onkeydown={(e) => {
               if (e.key === 'Enter') handleSubmit()
@@ -73,9 +74,9 @@
       </div>
 
       <div class="flex flex-wrap gap-1">
-        <Button size="xs" variant="outline" onclick={() => preset('last week')}>Last Week</Button>
-        <Button size="xs" variant="outline" onclick={() => preset('last month')}>Last Month</Button>
-        <Button size="xs" variant="outline" onclick={() => applyDates()}>Overall</Button>
+        <Button size="xs" variant="outline" onclick={() => preset('last week')}>{m.ui_date_range_last_week()}</Button>
+        <Button size="xs" variant="outline" onclick={() => preset('last month')}>{m.ui_date_range_last_month()}</Button>
+        <Button size="xs" variant="outline" onclick={() => applyDates()}>{m.ui_date_range_overall()}</Button>
       </div>
 
       {#if from || to}
@@ -85,13 +86,13 @@
           class="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs transition-colors"
         >
           <X class="size-3" />
-          Clear dates
+          {m.ui_date_range_clear()}
         </button>
       {/if}
 
       {#if rangeLabel !== 'All time'}
         <p class="text-muted-foreground border-t border-border pt-2 text-xs">
-          Current: {rangeLabel}
+          {m.ui_date_range_current({ range: rangeLabel })}
         </p>
       {/if}
     </div>

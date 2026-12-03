@@ -5,6 +5,7 @@
   import PublicFrame from '$lib/components/page/public-frame.svelte'
   import PasskeyStep from '$lib/components/passkey-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { docTitle } from '$lib/shell/title'
@@ -14,14 +15,17 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle(data.step === 'passkey' ? 'Create your passkey' : 'Sign in as the owner')}</title
+  <title
+    >{docTitle(data.step === 'passkey' ? m.auth_create_passkey() : m.auth_owner_title())}</title
   >
 </svelte:head>
 
 <PublicFrame
-  title={data.step === 'passkey' ? 'Create your passkey' : 'Sign in as the owner'}
+  title={data.step === 'passkey' ? m.auth_create_passkey() : m.auth_owner_title()}
   subtitle={data.step === 'passkey'
-    ? `You're back in. A passkey is how you sign in to ${data.companyName ?? 'your company'} from now on.`
+    ? data.companyName
+      ? m.auth_owner_passkey_subtitle({ company: data.companyName })
+      : m.auth_owner_passkey_subtitle_no_name()
     : null}
 >
   <Card.Root class="border border-border shadow-none">
@@ -29,19 +33,19 @@
       {#if data.step === 'passkey'}
         <PasskeyStep
           email={data.email ?? ''}
-          passkeyName="Passkey from the owner link"
+          passkeyName={m.auth_owner_passkey_name()}
           doneHref="/"
           testId="owner-link"
-          skipWarning="Without a passkey you need a new owner link (`ee owner-link` on the server) every time this session ends, until company email is set up."
+          skipWarning={m.auth_owner_skip_warning()}
         />
       {:else if data.ok}
         <form method="post" use:enhance class="space-y-4" data-testid="owner-link-form">
           <input type="hidden" name="token" value={data.token} />
           <p class="text-xs">
-            This link from the server signs in the company's owner, <strong>{data.email}</strong>.
-            It works once.
+            {m.auth_owner_link_before()} <strong>{data.email}</strong>.
+            {m.auth_owner_link_once()}
           </p>
-          <Button type="submit" class="w-full rounded-[4px]">Sign in as {data.email}</Button>
+          <Button type="submit" class="w-full rounded-[4px]">{m.auth_owner_sign_in_as({ email: data.email ?? '' })}</Button>
           {#if form?.message}
             <ErrorNotice
               class="text-xs"
@@ -56,7 +60,7 @@
         <p class="text-xs" data-testid="owner-link-unavailable">{data.message}</p>
         <a
           href={resolve('/login')}
-          class="inline-block text-xs font-medium underline underline-offset-4">Sign in</a
+          class="inline-block text-xs font-medium underline underline-offset-4">{m.auth_sign_in()}</a
         >
       {/if}
     </Card.Content>

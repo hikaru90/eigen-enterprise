@@ -8,6 +8,8 @@
   import Server from '@lucide/svelte/icons/server'
   import AppStatusDot from '$lib/components/app-status-dot.svelte'
   import { Badge } from '$lib/components/ui/badge'
+  import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime'
 
   /**
    * One card of the Apps overview: a deployed app, a connected repository, or
@@ -60,29 +62,33 @@
 
   const kindLabel = $derived(
     kind === 'web'
-      ? 'Web app'
+      ? m.modules_app_kind_web()
       : kind === 'backend'
-        ? 'Service'
+        ? m.modules_app_kind_backend()
         : kind === 'repository'
-          ? 'Repository'
-          : 'Site',
+          ? m.modules_app_kind_repository()
+          : m.modules_app_kind_site(),
   )
   const Icon = $derived(kind === 'repository' ? GitBranch : kind === 'backend' ? Server : Globe)
   const accessLabel = $derived(
     visibility
-      ? `${visibility === 'private' ? 'Private' : 'Public'}${authKind === 'deploy_key' ? ' · Deploy key' : authKind === 'github_app' ? ' · GitHub App' : ''}`
+      ? `${visibility === 'private' ? m.modules_app_private() : m.modules_app_public()}${authKind === 'deploy_key' ? ` · ${m.modules_app_deploy_key()}` : authKind === 'github_app' ? ' · GitHub App' : ''}`
       : null,
   )
 
   const deployLine = $derived.by(() => {
     if (!lastDeploy) return null
     const stage =
-      lastDeploy.stage === 'live' ? 'Live' : lastDeploy.stage === 'failed' ? 'Failed' : 'Deploying'
+      lastDeploy.stage === 'live'
+        ? m.modules_app_stage_live()
+        : lastDeploy.stage === 'failed'
+          ? m.modules_app_stage_failed()
+          : m.modules_app_stage_deploying()
     return `${stage} · ${relative(lastDeploy.endedAt ?? lastDeploy.startedAt)}`
   })
 
   function relative(iso: string): string {
-    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+    const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
     const diffSec = Math.round((Date.parse(iso) - Date.now()) / 1000)
     const diffMin = Math.round(diffSec / 60)
     const diffHr = Math.round(diffMin / 60)
@@ -95,7 +101,6 @@
 
   const domainHref = (domain: string, index: number) =>
     index === 0 && url ? url : `https://${domain}`
-  const countLine = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 </script>
 
 <div
@@ -135,7 +140,7 @@
       {/each}
     </div>
   {:else if kind === 'site'}
-    <span class="text-xs text-muted-foreground">No domain yet</span>
+    <span class="text-xs text-muted-foreground">{m.modules_app_no_domain()}</span>
   {/if}
 
   {#if repo}
@@ -146,23 +151,25 @@
   {#if accessLabel}<span class="text-xs text-muted-foreground">{accessLabel}</span>{/if}
   {#if kind === 'repository'}
     <span class="mt-auto border-t border-border pt-3 text-xs text-foreground/65"
-      >Ready to configure <span aria-hidden="true">→</span></span
+      >{m.modules_app_ready_to_configure()} <span aria-hidden="true">→</span></span
     >
   {:else if state}
     <div class="mt-auto border-t border-border pt-3">
       {#if managed}<AppStatusDot status={state} />
-      {:else}<span class="text-xs text-muted-foreground">Server not connected</span>{/if}
+      {:else}<span class="text-xs text-muted-foreground">{m.modules_app_server_not_connected()}</span>{/if}
     </div>
   {/if}
 
   {#if pages}
     <span class="text-xs text-muted-foreground">
-      {countLine(pages.published, 'page', 'pages')} published ·
-      {countLine(pages.drafts, 'draft', 'drafts')}
+      {pages.published === 1
+        ? m.modules_app_pages_published_one()
+        : m.modules_app_pages_published_other({ count: pages.published })} ·
+      {pages.drafts === 1 ? m.modules_app_drafts_one() : m.modules_app_drafts_other({ count: pages.drafts })}
     </span>
   {/if}
 
   {#if deployLine}
-    <span class="text-xs text-muted-foreground">Last deploy: {deployLine}</span>
+    <span class="text-xs text-muted-foreground">{m.modules_app_last_deploy({ line: deployLine })}</span>
   {/if}
 </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right'
+  import { m } from '$lib/paraglide/messages.js'
   import type { ModuleOverview } from '$lib/server/overview/overview'
 
   /** A module's results list (used on /m/[id]): state, results, and the note when results can't be shown. */
@@ -7,7 +8,7 @@
 </script>
 
 <section class="min-w-0" data-testid="overview-module">
-  <p class="sr-only" data-testid="overview-module-state">{module.active ? 'Active' : 'Inactive'}</p>
+  <p class="sr-only" data-testid="overview-module-state">{module.active ? m.modules_status_active() : m.modules_status_inactive()}</p>
   {#if module.active && (module.results.length > 0 || module.note)}
     <h2 class="text-[13px] font-medium text-foreground">{module.resultsTitle}</h2>
     {#if module.results.length > 0}
