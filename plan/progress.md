@@ -2,6 +2,21 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W4: the query path and eval arms (merge `2d1adaf8`, integrated onto W2 + W5)
+
+- **Turn context:** `wikiTurnContext(reader, 6000)` = the overview page + the index grouped by kind, as pure structure with no model. Past the budget it goes two-level: per-kind counts, the most recent lines, and `brain.wiki_index {kind}`.
+- **Turn context in production stays off:** `PRODUCTION_BRAIN_TURN_CONTEXT = 'none'` in `src/lib/server/boot.ts`, pinned by a test. The owner picks the default at W6; switching is one line. Eval runs set `brainTurnContext: 'wiki'` explicitly.
+- **`brain.wiki_search`:** lexical over title + index line + body (decrypt-then-rank, shared with W5's recall as `store.rankOpened`) + vector over page embeddings (`brain_wiki_page_embedding`, migration 0230, per page version) → RRF. No plaintext page text in any column; a spec pins it.
+- **Citations through pages:** `brain.wiki_read` returns per section the cited sources the reader may see (module/kind/id, version, ref, title).
+- **`brain.wiki_file_answer`:**
+  - every citation must be a live page or a company item, or it is refused before any model call;
+  - then Jev `brain.wiki_file_worthy` (shadow, acted on);
+  - then one write (`brain.wiki_file`) into a `topic/<title>` page.
+  - Nothing calls it on its own yet; the brain reaches it through `ee`.
+- **Eval arms:** `wiki` (backfill → compile, capped at $5 → embed → search), `graph` (W2), and `hybrid` (RRF of both). All three require `--mode chat --provider platform`.
+- **Pass order per tick:** compile → embed changed pages → nightly lint.
+- **Integration:** a separate agent merged the branch onto main and moved wiki_search to sealed text. 0230 is unreleased, so it was edited to drop its plaintext full-text index. `query.pg.spec` now takes the wiki pg-spec advisory lock, so the three wiki pg specs no longer deadlock in parallel.
+
 ## 2026-12-03 — Brain wiki W5: lint, corrections, revert; the wiki sealed at rest (merge `d7e6df52`)
 
 - **Sealing** (migration `0231`): page and revision title, index line and body are encrypted with the company key, bound to table, row and column. The tick seals older rows, and an unsealed value fails loud.
