@@ -20,6 +20,13 @@ export function memoryAccessStore(init: {
         .filter(([, members]) => members.includes(userId))
         .map(([id]) => id)
     },
+    async grantsTo(userId: string, groupIds: readonly string[], types: readonly string[]) {
+      return s.grants.filter(
+        (g) =>
+          types.includes(g.resourceType) &&
+          (g.subject.kind === 'company' || (g.subject.kind === 'user' && g.subject.userId === userId) || (g.subject.kind === 'group' && groupIds.includes(g.subject.groupId))),
+      )
+    },
     async grantsOn(targets: ReadonlyArray<{ resourceType: string; resourceId: string }>) {
       return s.grants.filter((g) => targets.some((t) => t.resourceType === g.resourceType && t.resourceId === g.resourceId))
     },

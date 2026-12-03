@@ -18,6 +18,8 @@ export type AccessStore = {
   userRole(userId: string): Promise<MemberRole | null>
   /** Ids of the groups the user belongs to. */
   groupIdsOf(userId: string): Promise<string[]>
+  /** Every grant to this user, any of these groups or the whole company, on resources of these types. */
+  grantsTo(userId: string, groupIds: readonly string[], resourceTypes: readonly ResourceType[]): Promise<Grant[]>
   /** Every grant on any of these resources. */
   grantsOn(targets: ReadonlyArray<{ resourceType: ResourceType; resourceId: string }>): Promise<Grant[]>
   /** Replace the full grant set of one resource (one transaction). */
@@ -231,6 +233,82 @@ export function createAccess(deps: AccessDeps) {
     return out
   }
 
+  /**
+   * The strongest level the user holds on each resource (keyed `type:id`;
+   * absent = none): for each exactly what `effectiveLevel` answers with that
+   * chain, with the role, groups, existence and grants read once for all.
+   */
+  async function effectiveLevels(
+    userId: string,
+    refs: ReadonlyArray<{ resourceType: ResourceType; resourceId: string; ancestors?: readonly string[] }>,
+  ): Promise<Map<string, AccessLevel>> {
+    const out = new Map<string, AccessLevel>()
+    const wanted = refs.filter((r) => r.resourceId && isType(r.resourceType))
+    if (!userId || wanted.length === 0) return out
+    const targets = wanted.map((r) => targetsOf(r.resourceType, r.resourceId, { ancestors: r.ancestors ?? [] }))
+    const role = await deps.store.userRole(userId)
+    if (!role) return out
+    const existing = new Set<string>()
+    const byType = new Map<ResourceType, string[]>()
+    for (const r of wanted) {
+      const ids = byType.get(r.resourceType) ?? []
+      ids.push(r.resourceId)
+      byType.set(r.resourceType, ids)
+    }
+    for (const [type, ids] of byType) for (const id of await existingResources(type, [...new Set(ids)])) existing.add(`${type}:${id}`)
+    const live = wanted.map((r, i) => ({ key: `${r.resourceType}:${r.resourceId}`, targets: targets[i]! })).filter((r) => existing.has(r.key))
+    if (role === 'owner' || role === 'admin') {
+      for (const r of live) out.set(r.key, 'manage')
+      return out
+    }
+    if (live.length === 0) return out
+    const unique = new Map<string, { resourceType: ResourceType; resourceId: string }>()
+    for (const r of live) for (const t of r.targets) unique.set(`${t.resourceType}:${t.resourceId}`, t)
+    const [groups, grants] = await Promise.all([deps.store.groupIdsOf(userId), deps.store.grantsOn([...unique.values()])])
+    const groupSet = new Set(groups)
+    const held = new Map<string, AccessLevel>()
+    for (const g of grants) {
+      const applies =
+        g.subject.kind === 'company' ||
+        (g.subject.kind === 'user' && g.subject.userId === userId) ||
+        (g.subject.kind === 'group' && groupSet.has(g.subject.groupId))
+      const key = `${g.resourceType}:${g.resourceId}`
+      const cur = held.get(key)
+      if (applies && (!cur || LEVEL_RANK[g.level] > LEVEL_RANK[cur])) held.set(key, g.level)
+    }
+    for (const r of live) {
+      let best: AccessLevel | null = null
+      for (const t of r.targets) {
+        const have = held.get(`${t.resourceType}:${t.resourceId}`)
+        if (have && (!best || LEVEL_RANK[have] > LEVEL_RANK[best])) best = have
+      }
+      if (best) out.set(r.key, best)
+    }
+    return out
+  }
+
+  /**
+   * The resources of these types a grant names the user on (directly, via one
+   * of their groups, or the whole company), or `everything` for the owner and
+   * admins (they hold manage on all). Unknown users get nothing.
+   */
+  async function grantedResources(
+    userId: string,
+    resourceTypes: readonly ResourceType[],
+  ): Promise<{ everything: boolean; resources: Array<{ resourceType: ResourceType; resourceId: string }> }> {
+    const none = { everything: false, resources: [] }
+    if (!userId) return none
+    const role = await deps.store.userRole(userId)
+    if (!role) return none
+    if (role === 'owner' || role === 'admin') return { everything: true, resources: [] }
+    const types = resourceTypes.filter(isType)
+    if (types.length === 0) return none
+    const grants = await deps.store.grantsTo(userId, await deps.store.groupIdsOf(userId), types)
+    const seen = new Map<string, { resourceType: ResourceType; resourceId: string }>()
+    for (const g of grants) seen.set(`${g.resourceType}:${g.resourceId}`, { resourceType: g.resourceType, resourceId: g.resourceId })
+    return { everything: false, resources: [...seen.values()] }
+  }
+
   async function listGrants(
     actorId: string,
     resourceType: ResourceType,
@@ -269,7 +347,7 @@ export function createAccess(deps: AccessDeps) {
     return next
   }
 
-  return { canAccess, canAccessMany, effectiveLevel, listGrants, setGrants, initializeGrants, registerResourceResolver }
+  return { canAccess, canAccessMany, effectiveLevel, effectiveLevels, grantedResources, listGrants, setGrants, initializeGrants, registerResourceResolver }
 }
 
 export type Access = ReturnType<typeof createAccess>

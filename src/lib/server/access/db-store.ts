@@ -7,6 +7,9 @@ import type { MemberRole } from '$lib/server/auth/user-role'
 import type { AccessStore } from './service'
 import type { Grant, Subject } from './types'
 
+/** Ids per IN (…) statement (Postgres binds at most 65,535 parameters). */
+const GRANT_IN_CHUNK = 5_000
+
 type GrantRow = typeof accessGrant.$inferSelect
 
 function toGrant(r: GrantRow): Grant {
@@ -29,13 +32,40 @@ export const dbAccessStore: AccessStore = {
     const rows = await authDb.select({ id: memberGroupMember.groupId }).from(memberGroupMember).where(eq(memberGroupMember.userId, userId))
     return rows.map((r) => r.id)
   },
-  async grantsOn(targets) {
-    if (targets.length === 0) return []
+  async grantsTo(userId, groupIds, types) {
+    if (types.length === 0) return []
+    const subject = or(
+      eq(accessGrant.subjectKind, 'company'),
+      and(eq(accessGrant.subjectKind, 'user'), eq(accessGrant.subjectUserId, userId)),
+      ...(groupIds.length > 0 ? [and(eq(accessGrant.subjectKind, 'group'), inArray(accessGrant.subjectGroupId, [...groupIds]))] : []),
+    )
     const rows = await authDb
       .select()
       .from(accessGrant)
-      .where(or(...targets.map((t) => and(eq(accessGrant.resourceType, t.resourceType), eq(accessGrant.resourceId, t.resourceId)))))
+      .where(and(inArray(accessGrant.resourceType, [...types]), subject))
     return rows.map(toGrant)
+  },
+  async grantsOn(targets) {
+    if (targets.length === 0) return []
+    // One IN (…) per resource type and chunk (not one OR per resource): a Drive listing asks for thousands.
+    const byType = new Map<Grant['resourceType'], string[]>()
+    for (const t of targets) {
+      const ids = byType.get(t.resourceType) ?? []
+      ids.push(t.resourceId)
+      byType.set(t.resourceType, ids)
+    }
+    const out: Grant[] = []
+    for (const [type, all] of byType) {
+      const ids = [...new Set(all)]
+      for (let i = 0; i < ids.length; i += GRANT_IN_CHUNK) {
+        const rows = await authDb
+          .select()
+          .from(accessGrant)
+          .where(and(eq(accessGrant.resourceType, type), inArray(accessGrant.resourceId, ids.slice(i, i + GRANT_IN_CHUNK))))
+        out.push(...rows.map(toGrant))
+      }
+    }
+    return out
   },
   async replaceGrants(resourceType, resourceId, grants, grantedBy) {
     await authDb.transaction(async (tx) => {

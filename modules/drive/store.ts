@@ -68,6 +68,8 @@ export type DriveStore = {
   getFolders(ids: string[]): Promise<DriveFolder[]>
   getFile(id: string): Promise<DriveFile | null>
   getFiles(ids: string[]): Promise<DriveFile[]>
+  /** These folders and every folder above them, in one read (missing ids are simply absent). */
+  foldersWithAncestors(ids: string[]): Promise<DriveFolder[]>
   /** Direct children of a folder (null = the top level), trashed ones included. */
   children(folderId: string | null): Promise<{ folders: DriveFolder[]; files: DriveFile[] }>
   /**
@@ -176,6 +178,18 @@ export function memoryDriveStore(): DriveStore {
     async getFiles(ids) {
       const wanted = new Set(ids)
       return [...files.values()].filter((row) => wanted.has(row.id)).map((row) => ({ ...row }))
+    },
+    async foldersWithAncestors(ids) {
+      const out = new Map<string, DriveFolder>()
+      const todo = [...ids]
+      while (todo.length > 0) {
+        const id = todo.pop()!
+        const f = folders.get(id)
+        if (!f || out.has(id)) continue
+        out.set(id, { ...f })
+        if (f.parentId) todo.push(f.parentId)
+      }
+      return [...out.values()]
     },
     async children(folderId) {
       return {

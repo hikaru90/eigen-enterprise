@@ -1,4 +1,4 @@
-import { assertCompanyOnly, levelCovers, LEVEL_RANK, type AccessLevel, type DriveAccessPort, type Grant } from './access-port'
+import { assertCompanyOnly, levelCovers, LEVEL_RANK, type AccessLevel, type DriveAccessPort, type DriveResourceRef, type Grant } from './access-port'
 
 /**
  * In-memory DriveAccessPort for tests: the same rules as the access contract
@@ -25,17 +25,43 @@ export function memoryDriveAccess(opts: MemoryAccessOptions): DriveAccessPort & 
     }
     return best
   }
+  const levelOn = (userId: string, ref: DriveResourceRef): AccessLevel | null => {
+    const user = opts.users[userId]
+    if (!user) return null
+    if (user.role === 'owner' || user.role === 'admin') return 'manage'
+    let best: AccessLevel | null = null
+    for (const [t, id] of [[ref.resourceType, ref.resourceId], ...ref.folderChain.map((f) => ['folder', f])] as Array<[string, string]>) {
+      const have = effective(userId, t, id)
+      if (have && (!best || LEVEL_RANK[have] > LEVEL_RANK[best])) best = have
+    }
+    return best
+  }
   return {
     grants,
     async canAccess(userId, ref, level) {
+      const have = levelOn(userId, ref)
+      return have !== null && levelCovers(have, level)
+    },
+    async levels(userId, refs) {
+      const out = new Map<string, AccessLevel>()
+      for (const r of refs) {
+        const have = levelOn(userId, r)
+        if (have) out.set(`${r.resourceType}:${r.resourceId}`, have)
+      }
+      return out
+    },
+    async grantedItems(userId) {
       const user = opts.users[userId]
-      if (!user) return false
-      if (user.role === 'owner' || user.role === 'admin') return true
-      const chain: Array<[string, string]> = [[ref.resourceType, ref.resourceId], ...ref.folderChain.map((f): [string, string] => ['folder', f])]
-      return chain.some(([t, id]) => {
-        const have = effective(userId, t, id)
-        return have !== null && levelCovers(have, level)
-      })
+      if (!user) return { everything: false, items: [] }
+      if (user.role === 'owner' || user.role === 'admin') return { everything: true, items: [] }
+      const items = new Map<string, { resourceType: 'folder' | 'file'; resourceId: string }>()
+      for (const g of grants)
+        if (g.resourceType !== 'channel' && effective(userId, g.resourceType, g.resourceId)) items.set(`${g.resourceType}:${g.resourceId}`, { resourceType: g.resourceType, resourceId: g.resourceId })
+      return { everything: false, items: [...items.values()] }
+    },
+    async listGrantsOn(resources) {
+      const wanted = new Set(resources.map((r) => `${r.resourceType}:${r.resourceId}`))
+      return grants.filter((g) => wanted.has(`${g.resourceType}:${g.resourceId}`))
     },
     async listGrants(type, id) {
       return grants.filter((g) => g.resourceType === type && g.resourceId === id)

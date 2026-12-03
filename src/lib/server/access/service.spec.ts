@@ -156,6 +156,70 @@ describe('canAccessMany (one check over many flat resources)', () => {
   })
 })
 
+describe('effectiveLevels (many resources with their folder chains, in one read)', () => {
+  const grants = [
+    g('folder', 'f-root', { kind: 'group', groupId: 'sales' }, 'view'),
+    g('folder', 'f-sub', { kind: 'user', userId: 'm' }, 'edit'),
+    g('file', 'doc', { kind: 'company' }, 'view'),
+    g('file', 'gone', { kind: 'company' }, 'manage'),
+    g('channel', 'doc', { kind: 'company' }, 'manage'),
+  ]
+  const refs = [
+    { resourceType: 'folder' as const, resourceId: 'f-root', ancestors: [] },
+    { resourceType: 'folder' as const, resourceId: 'f-sub', ancestors: ['f-root'] },
+    { resourceType: 'folder' as const, resourceId: 'f-leaf', ancestors: ['f-sub', 'f-root'] },
+    { resourceType: 'file' as const, resourceId: 'doc', ancestors: ['f-leaf', 'f-sub', 'f-root'] },
+    { resourceType: 'file' as const, resourceId: 'gone', ancestors: [] },
+    { resourceType: 'channel' as const, resourceId: 'secret', ancestors: [] },
+  ]
+
+  it('answers exactly as effectiveLevel for each resource: role, user, group, company, chain, unknown ids and users', async () => {
+    const { access } = setup(grants)
+    for (const user of ['o', 'a', 'm', 'n', 's', 'ghost', '']) {
+      const many = await access.effectiveLevels(user, refs)
+      for (const r of refs) {
+        const one = await access.effectiveLevel(user, r.resourceType, r.resourceId, { ancestors: r.ancestors })
+        expect(many.get(`${r.resourceType}:${r.resourceId}`) ?? null, `${user} ${r.resourceId}`).toBe(one)
+      }
+    }
+  })
+
+  it('reads the role, the groups and the grants once for all resources', async () => {
+    const { access, store } = setup(grants)
+    const role = vi.spyOn(store, 'userRole')
+    const groups = vi.spyOn(store, 'groupIdsOf')
+    const grantsOn = vi.spyOn(store, 'grantsOn')
+    await access.effectiveLevels('s', refs)
+    expect([role.mock.calls.length, groups.mock.calls.length, grantsOn.mock.calls.length]).toEqual([1, 1, 1])
+  })
+
+  it('throws for a chain on a channel, like effectiveLevel', async () => {
+    const { access } = setup(grants)
+    await expect(access.effectiveLevels('m', [{ resourceType: 'channel', resourceId: 'secret', ancestors: ['f-root'] }])).rejects.toThrow(/channels have no folder chain/)
+  })
+})
+
+describe('grantedResources (what a grant names the user on)', () => {
+  it('lists the resources of these types with a grant to the user, one of their groups or the company; owner/admin see everything', async () => {
+    const { access } = setup([
+      g('folder', 'f-root', { kind: 'group', groupId: 'sales' }, 'view'),
+      g('folder', 'f-sub', { kind: 'user', userId: 'm' }, 'edit'),
+      g('file', 'doc', { kind: 'company' }, 'view'),
+      g('channel', 'general', { kind: 'company' }, 'view'),
+      g('file', 'x', { kind: 'user', userId: 'n' }, 'view'),
+    ])
+    const ids = async (u: string) => {
+      const r = await access.grantedResources(u, ['folder', 'file'])
+      return { everything: r.everything, ids: r.resources.map((x) => `${x.resourceType}:${x.resourceId}`).sort() }
+    }
+    expect(await ids('s')).toEqual({ everything: false, ids: ['file:doc', 'folder:f-root'] })
+    expect(await ids('m')).toEqual({ everything: false, ids: ['file:doc', 'folder:f-sub'] })
+    expect((await ids('o')).everything).toBe(true)
+    expect((await ids('a')).everything).toBe(true)
+    expect(await ids('ghost')).toEqual({ everything: false, ids: [] })
+  })
+})
+
 describe('setGrants / listGrants', () => {
   it('manage-level only; replaces the set; audits before/after as a kernel event', async () => {
     const { access, audit } = setup([g('folder', 'f-root', { kind: 'user', userId: 'm' }, 'manage')])

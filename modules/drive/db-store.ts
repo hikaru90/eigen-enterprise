@@ -47,6 +47,18 @@ export function makeDbDriveStore(resolveDb: () => Promise<DriveDatabase> | Drive
       const db = await resolveDb()
       return perChunk(ids, async (chunk) => (await db.select().from(driveFolder).where(inArray(driveFolder.id, chunk))) as DriveFolder[])
     },
+    async foldersWithAncestors(ids) {
+      const db = await resolveDb()
+      // One recursive walk up per chunk; UNION (not ALL) stops at folders already reached, so a cycle ends too.
+      return perChunk([...new Set(ids)], async (chunk) => {
+        const up = sql`with recursive up(id, parent_id) as (
+            select id, parent_id from drive_folder where id in (${sql.join(chunk.map((id) => sql`${id}`), sql`, `)})
+            union
+            select f.id, f.parent_id from drive_folder f join up on f.id = up.parent_id
+          ) select id from up`
+        return (await db.select().from(driveFolder).where(sql`${driveFolder.id} in (${up})`)) as DriveFolder[]
+      })
+    },
     async getFile(id) {
       const [row] = await (await resolveDb()).select().from(driveFile).where(eq(driveFile.id, id)).limit(1)
       return (row as DriveFile | undefined) ?? null
@@ -189,12 +201,8 @@ export function makeDbDriveStore(resolveDb: () => Promise<DriveDatabase> | Drive
     },
     async storageBytes() {
       const db = await resolveDb()
-      const rows = await db.execute<{ total: string | null }>(sql`
-        select coalesce(sum(size), 0)::text as total from (
-          select sha256, max(size) as size from (
-            select sha256, size from drive_file union all select sha256, size from drive_revision
-          ) b group by sha256
-        ) d`)
+      // drive_blob_ref (migration 0227) holds one row per distinct blob, kept exact by triggers.
+      const rows = await db.execute<{ total: string | null }>(sql`select coalesce(sum(size), 0)::text as total from drive_blob_ref`)
       const list = Array.isArray(rows) ? rows : (rows as unknown as { rows: Array<{ total: string | null }> }).rows
       return Number(list[0]?.total ?? 0)
     },
