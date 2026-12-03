@@ -11,14 +11,13 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Graph items failed with "getDb() was called outside an active request"** whenever the company key's 5-minute cache had run out: the graph sealed `brain_content` through the request-only key path. Fix: `encryptCompanyValueVia` / `decryptCompanyValueVia(db, …)` in `crypto/tenant-encryption.ts` (same envelope and AAD), used by the graph's seal and search. Test: `tenant-encryption.spec.ts`.
 - **Failed items recorded only drizzle's query text** (Postgres's reason sits in `cause`, cut off at 2000 chars), so one failed `brain_content` insert can't be diagnosed. Fix: `brain/error-message.ts` puts the innermost cause first (with code/detail); graph and wiki failures use it. The failed items retry (up to 5 attempts), so the next try shows the reason.
 
-**Open (seen live, not fixed):**
-- Entity resolution: "eigenEnterprise" exists as both product and organisation; the person entities "Alex" and "Ony" aren't linked to their members (`memberUserId` null).
-- Filenames become artifact entities ("Drawing_final.dwg", "Anlage 1"): noise in the graph.
-- The wiki writes pages in English while the sources are German; ee-one's company language is unset (English). Decide: company language, or the sources' language.
-- The company overview repeats the GTM outcome page instead of summarising it and linking.
-- Extraction sometimes returns no content for a long file (retries).
-- Throughput: about 10 items per pass; messages (496 on ee-one) take hours to compile. Expected for a first backfill.
-- `brain.intake_status` gives counts only: there's no read tool for a failed item's error (parity gap).
+**Then fixed (same night, before the release):**
+- Wiki language: one language for the whole wiki, the company language (Settings → Members) when set, else the company owner's (`brain/wiki/language.ts`; prompt uses `outputLanguageInstruction`). Pages written before stay in their language until `brain.wiki_rebuild`.
+- The company page is an overview that links the detail pages, never a copy of them (writer instructions, `brain/wiki/write-system.ts`; code, not the stored conventions page, so existing installs get it).
+- New read tool `brain.intake_failures` (admin): failed items with source, ref, version, attempts, still retried or not, and the error; no titles or text. Closes the parity gap.
+- Graph entity quality (product/organisation duplicates, members linked to person mentions, file names as entities, empty extraction on long files): see the graph entry above.
+
+**Still open:** throughput (about 10 items per pass; messages take hours on a first backfill). Duplicates already on production need `brain.entity_merge`.
 
 ## 2026-12-03 (late night) — v0.5.59 on os.cerberusblue.com: the update's watch failed on a slot race; finished by hand
 
