@@ -28,6 +28,19 @@ export type BrainActivityVerb = (typeof BRAIN_ACTIVITY_VERBS)[number]
 export const BRAIN_RESOLUTION_METHODS = ['member', 'key', 'alias', 'jev_same', 'new', 'merge'] as const
 export type BrainResolutionMethod = (typeof BRAIN_RESOLUTION_METHODS)[number]
 
+/**
+ * Kinds one real thing can be extracted as (a company name read as its product, a product read as a
+ * project). Resolution asks Jev (brain.entity_same) about near candidates of these kinds too; the
+ * table is structure, the "same?" stays Jev's. Person and role never mix with anything.
+ */
+const COMPATIBLE_KIND_GROUPS: ReadonlyArray<readonly BrainEntityKind[]> = [['product', 'organisation', 'project']]
+
+/** The kinds whose entities are resolution candidates for a mention of `kind` (itself first). */
+export function compatibleKinds(kind: BrainEntityKind): BrainEntityKind[] {
+  const group = COMPATIBLE_KIND_GROUPS.find((g) => g.includes(kind))
+  return group ? [kind, ...group.filter((k) => k !== kind)] : [kind]
+}
+
 export function isBrainEntityKind(value: string): value is BrainEntityKind {
   return (BRAIN_ENTITY_KINDS as readonly string[]).includes(value)
 }

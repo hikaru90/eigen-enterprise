@@ -84,9 +84,11 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       removeContent: async (id) => void projected.push(`rm:${id}`),
       mergeEntity: async () => {},
     }
+    const store = pgResolverStore(tx)
     return {
       db: tx,
-      store: pgResolverStore(tx),
+      // The shared test DB holds thousands of other runs' users: only this run's members are candidates.
+      store: { ...store, membersWithoutEntity: async () => (await store.membersWithoutEntity()).filter((m) => [anna, ben, cara].includes(m.userId)) },
       payerOf: async (i) => i.ownerUserId ?? anna,
       embedContent: async (_p, text) => bagOfWordsVector(text),
       embedLabel: async (_p, label) => bagOfWordsVector(label),

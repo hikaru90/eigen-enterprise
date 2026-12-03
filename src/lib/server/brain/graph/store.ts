@@ -1,6 +1,6 @@
 import type { BrainActivityVerb } from './kinds'
 import type { GraphEntity, Member, ResolverStore } from './resolve'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { BrainAudience } from '$lib/server/brain/intake/types'
 import { brainActivity, brainContent, brainContentEntity, brainEntity, brainEntityAlias, brainResolutionLog } from '$lib/server/db/company-graph.schema'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -75,12 +75,28 @@ export function pgResolverStore(db: AppDatabase): ResolverStore {
         .limit(1)
       return liveEntity(db, (row as EntityRow | undefined) ?? null)
     },
-    nearestEntities: async (kind, embedding, limit, maxDistance) => {
+    membersWithoutEntity: async () => {
+      const rows = await db.execute<{ id: string; name: string; email: string }>(
+        sql`SELECT u.id, u.name, u.email FROM "user" u WHERE u.kind = 'human' AND NOT EXISTS (SELECT 1 FROM ${brainEntity} e WHERE e.member_user_id = u.id) ORDER BY u.id`,
+      )
+      return (rows as unknown as Array<{ id: string; name: string; email: string }>).map((r) => ({ userId: r.id, name: r.name, email: r.email.toLowerCase() }))
+    },
+    nearestMemberEntities: async (embedding, limit) => {
       const v = vectorLiteral(embedding)
       const rows = await db
         .select(entityCols)
         .from(brainEntity)
-        .where(and(eq(brainEntity.kind, kind), isNull(brainEntity.mergedInto), sql`${brainEntity.embedding} <=> ${v}::vector <= ${maxDistance}`))
+        .where(and(eq(brainEntity.kind, 'person'), isNotNull(brainEntity.memberUserId), isNull(brainEntity.mergedInto), isNotNull(brainEntity.embedding)))
+        .orderBy(sql`${brainEntity.embedding} <=> ${v}::vector`)
+        .limit(limit)
+      return rows.map(({ mergedInto: _m, ...e }) => e as GraphEntity)
+    },
+    nearestEntities: async (kinds, embedding, limit, maxDistance) => {
+      const v = vectorLiteral(embedding)
+      const rows = await db
+        .select(entityCols)
+        .from(brainEntity)
+        .where(and(inArray(brainEntity.kind, kinds), isNull(brainEntity.mergedInto), sql`${brainEntity.embedding} <=> ${v}::vector <= ${maxDistance}`))
         .orderBy(sql`${brainEntity.embedding} <=> ${v}::vector`)
         .limit(limit)
       return rows.map(({ mergedInto: _m, ...e }) => e as GraphEntity)
