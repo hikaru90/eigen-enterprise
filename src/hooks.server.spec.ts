@@ -8,11 +8,8 @@ const { PostHogCtor } = vi.hoisted(() => ({ PostHogCtor: vi.fn() }))
 vi.mock('posthog-node', () => ({ PostHog: PostHogCtor }))
 vi.mock('$lib/server/auth', () => ({ auth: { api: {} } }))
 vi.mock('$lib/server/db', () => ({
-  appSql: {},
-  appDbAsyncLocal: {},
-  createScopedDrizzle: vi.fn(),
-  activateTenantDbSession: vi.fn(),
-  deactivateTenantDbSession: vi.fn(),
+  PoolExhaustedError: class PoolExhaustedError extends Error {},
+  withRequestDb: vi.fn(),
 }))
 vi.mock('$lib/server/db/auth-db', () => ({ authSql: vi.fn() }))
 
