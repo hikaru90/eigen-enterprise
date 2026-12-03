@@ -251,6 +251,23 @@ export const appContractSchema = z
     /** static: directory (relative to the release) Caddy serves. */
     staticDir: z.string().regex(/^[a-zA-Z0-9._/-]+$/).optional(),
     health: z.string().startsWith('/').default('/'),
+    /**
+     * Optional liveness watchdog (watchdog.ts): ee GETs this path on the live slot every
+     * intervalSeconds and restarts the slot after 3 failures in a row (a hung process that
+     * systemd still sees as running). Opt-in: only an app whose path answers for real
+     * liveness (e.g. a DB pool check) declares one.
+     */
+    watchdog: z
+      .object({
+        path: z
+          .string()
+          .max(200)
+          .regex(/^\/[A-Za-z0-9._~/-]*$/, 'a plain absolute path: no query, no whitespace')
+          .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'no . or .. segments'),
+        intervalSeconds: z.number().int().min(5).max(3600).default(30),
+      })
+      .strict()
+      .optional(),
     /** node: an extra env name the app reads its port from (ee always sets PORT too). */
     portEnv: z.string().regex(ENV_KEY).optional(),
     services: z.array(z.string()).default([]),
@@ -269,6 +286,9 @@ export const appContractSchema = z
     }
     if (c.runtime === 'static' && !c.staticDir) {
       ctx.addIssue({ code: 'custom', message: 'runtime "static" requires "staticDir"' })
+    }
+    if (c.runtime === 'static' && c.watchdog) {
+      ctx.addIssue({ code: 'custom', path: ['watchdog'], message: 'runtime "static" has no process to watch: drop "watchdog"' })
     }
     if (c.runtime === 'binary') {
       const program = c.start?.[0]

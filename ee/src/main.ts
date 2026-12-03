@@ -26,6 +26,7 @@ import { boxTransactionDeps } from './box-tx.ts'
 import { callEe, refusal } from './control-client.ts'
 import { DEFAULT_WATCH } from './upgrade-watch.ts'
 import type { UpgradeOutcome } from './upgrade.ts'
+import { holdWatchdog, WATCHDOG_TICK_MS } from './watchdog.ts'
 import { parseContributeHubFlag } from './contribute-hub.ts'
 import { parseModuleHubFlag, parseModuleHubKeyFlags } from './hub-key.ts'
 
@@ -177,15 +178,18 @@ async function main(argv: string[]): Promise<void> {
         moduleHub,
       })
       console.log('→ first deploy (health-gated; migrations run now, this takes a minute)')
-      const ee = new Ee(sys, await SecretStore.open(sys))
-      await ee.load()
-      try {
-        await ee.reconcile()
-      } finally {
-        // Always pick up the new ee: one app's failed deploy must never keep
-        // the daemon on old code (its error is still reported after this).
-        await sys.run('systemctl', ['restart', 'ee.service'])
-      }
+      // This process switches slots beside the running daemon: its watchdog stays out of the way.
+      await holdWatchdog(sys, 'install', process.pid, async () => {
+        const ee = new Ee(sys, await SecretStore.open(sys))
+        await ee.load()
+        try {
+          await ee.reconcile()
+        } finally {
+          // Always pick up the new ee: one app's failed deploy must never keep
+          // the daemon on old code (its error is still reported after this).
+          await sys.run('systemctl', ['restart', 'ee.service'])
+        }
+      })
       if (claimIssuedElsewhere) {
         console.log(
           `\n✓ Your company is running: https://${consoleHost}\n\n  Its claim link was issued by whoever set up this server — ask them for it.\n`,
@@ -222,7 +226,8 @@ async function main(argv: string[]): Promise<void> {
           unrecorded = (err as Error).message
         }
       }
-      const result = await upgrade(
+      // The CLI update has no unit the daemon can see: it holds the watchdog for the install and the watch.
+      const result = await holdWatchdog(sys, 'upgrade', process.pid, () => upgrade(
         boxUpgradeDeps(sys, {
           runLive: (cmd, args) =>
             new Promise((resolve, reject) => {
@@ -239,7 +244,7 @@ async function main(argv: string[]): Promise<void> {
           ...(values.expect !== undefined ? { expect: values.expect } : {}),
           onOutcome: report,
         },
-      ).finally(() => {
+      )).finally(() => {
         if (unrecorded) console.error(`✗ the outcome could not be written to ee's journal: ${unrecorded}`)
       })
       if (unrecorded) process.exitCode = 1
@@ -314,6 +319,10 @@ async function main(argv: string[]): Promise<void> {
       }
       await tick()
       setInterval(tick, 60_000)
+      // The liveness watchdog (watchdog.ts): restarts a live slot that stopped answering its declared path.
+      setInterval(() => {
+        ee.watchdog.step().catch((err: unknown) => console.error(`watchdog: ${(err as Error).message}`))
+      }, WATCHDOG_TICK_MS)
       setInterval(() => {
         ee.previews.sweep().catch((err: unknown) => console.error(`preview idle stop: ${(err as Error).message}`))
       }, 60_000)

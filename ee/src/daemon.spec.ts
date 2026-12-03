@@ -721,3 +721,86 @@ describe('control API: domain claims on a managed box (plan/domains-one-claim.md
     expect(((await call('GET', '/v1/status')).data as { claims: unknown }).claims).toBeNull()
   })
 })
+
+describe('the watchdog in the daemon (watchdog.ts)', () => {
+  /** A box where nothing else runs (every `systemctl is-active` says inactive), with os live on slot b. */
+  async function box(contract: Record<string, unknown>) {
+    const sys = new FakeSystem()
+    const runs: string[][] = []
+    const run = sys.run.bind(sys)
+    sys.run = async (cmd: string, args: string[]) => {
+      runs.push([cmd, ...args])
+      if (cmd === 'systemctl' && args[0] === 'is-active') return { code: 3, stdout: 'inactive\n', stderr: '' }
+      return run(cmd, args)
+    }
+    sys.files.set(PATHS.masterKey, randomBytes(32).toString('base64'))
+    let t = Date.parse('2026-12-03T20:00:00Z')
+    const probes: string[] = []
+    const ee = new Ee(sys, await SecretStore.open(sys), {}, {}, {}, {}, {}, {
+      now: () => t,
+      probe: async (port, path) => {
+        probes.push(`${port}${path}`)
+        return { ok: false, reason: 'no answer within 5s' }
+      },
+      log: () => {},
+    })
+    ee.journal = emptyJournal()
+    ee.journal.workloads['os'] = {
+      basePort: 4100,
+      active: 'b',
+      slots: { b: { release: 'r1', fingerprint: 'f', port: 4101 } },
+      staticRoot: null,
+      lastError: null,
+      failedFingerprint: null,
+    }
+    sys.files.set(`${PATHS.workloads}/os/releases/r1/ee.json`, JSON.stringify({ runtime: 'node', node: '22', start: ['node', 'build/index.js'], ...contract }))
+    const advance = (ms: number) => void (t += ms)
+    return { sys, ee, runs, advance, probes }
+  }
+
+  it('restarts the live os slot after 3 failed probes of its declared path and journals it', async () => {
+    const { ee, runs, advance, sys, probes } = await box({ watchdog: { path: '/healthz' } })
+    for (let i = 0; i < 3; i++) {
+      await ee.watchdog.step()
+      advance(30_000)
+    }
+    expect(probes).toEqual(['4101/healthz', '4101/healthz', '4101/healthz'])
+    expect(runs.filter((r) => r[1] === 'restart')).toEqual([['systemctl', 'restart', 'ee-os-b.service']])
+    expect(ee.journal.events.find((x) => x.type === 'workload.watchdog_restarted')?.workload).toBe('os')
+    expect(JSON.parse(sys.files.get(PATHS.journal)!).events.some((x: { type: string }) => x.type === 'workload.watchdog_restarted')).toBe(true)
+  })
+
+  it('leaves a workload alone that declares no watchdog', async () => {
+    const { ee, probes, advance } = await box({})
+    for (let i = 0; i < 3; i++) {
+      await ee.watchdog.step()
+      advance(30_000)
+    }
+    expect(probes).toEqual([])
+  })
+
+  it('is busy while ee applies a change, and idle after', async () => {
+    const { ee } = await box({ watchdog: { path: '/healthz' } })
+    let release!: () => void
+    const work = ee.exclusive(() => new Promise<void>((r) => (release = r)))
+    expect(await ee.watchdogBusy()).toContain('applying a change')
+    await Promise.resolve()
+    release()
+    await work
+    expect(await ee.watchdogBusy()).toBeNull()
+  })
+
+  it('is busy while an update, a restore or an install in another process runs', async () => {
+    const { ee, sys } = await box({ watchdog: { path: '/healthz' } })
+    const run = sys.run
+    for (const unit of ['ee-upgrade.service', 'ee-fleet-upgrade.service', 'ee-restore.service']) {
+      sys.run = async (cmd: string, args: string[]) =>
+        cmd === 'systemctl' && args[0] === 'is-active' && args.includes(unit) ? { code: 0, stdout: '', stderr: '' } : run(cmd, args)
+      expect(await ee.watchdogBusy()).not.toBeNull()
+    }
+    sys.run = run
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: 123, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set('/proc/123', '')
+    expect(await ee.watchdogBusy()).toContain('install')
+  })
+})
