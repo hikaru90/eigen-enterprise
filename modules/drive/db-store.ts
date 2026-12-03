@@ -63,6 +63,20 @@ export function makeDbDriveStore(resolveDb: () => Promise<DriveDatabase> | Drive
       ])
       return { folders: folders as DriveFolder[], files: files as DriveFile[] }
     },
+    async liveFilesNamed(folderId, ownerId, name, prefix) {
+      const db = await resolveDb()
+      return (await db
+        .select()
+        .from(driveFile)
+        .where(
+          and(
+            folderId === null ? isNull(driveFile.folderId) : eq(driveFile.folderId, folderId),
+            isNull(driveFile.trashedAt),
+            ownerId === null ? undefined : eq(driveFile.ownerId, ownerId),
+            prefix === undefined ? eq(driveFile.name, name) : or(eq(driveFile.name, name), like(driveFile.name, `${escapeLike(prefix)}%`)),
+          ),
+        )) as DriveFile[]
+    },
     async childrenOfFolders(folderIds) {
       const db = await resolveDb()
       const folders = await perChunk(folderIds, async (chunk) => (await db.select().from(driveFolder).where(inArray(driveFolder.parentId, chunk))) as DriveFolder[])

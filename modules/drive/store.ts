@@ -70,6 +70,12 @@ export type DriveStore = {
   getFiles(ids: string[]): Promise<DriveFile[]>
   /** Direct children of a folder (null = the top level), trashed ones included. */
   children(folderId: string | null): Promise<{ folders: DriveFolder[]; files: DriveFile[] }>
+  /**
+   * The live (not trashed) files directly in a folder (null = the top level,
+   * then only `ownerId`'s when given) named `name`, or starting with `prefix`
+   * when given: an upload's name-clash lookup, never the whole folder.
+   */
+  liveFilesNamed(folderId: string | null, ownerId: string | null, name: string, prefix?: string): Promise<DriveFile[]>
   /** Direct children of many folders, for batched source removal. */
   childrenOfFolders(folderIds: string[]): Promise<{ folders: DriveFolder[]; files: DriveFile[] }>
   /** Every item whose name contains `query` (case-insensitive); everything when query is ''. */
@@ -176,6 +182,17 @@ export function memoryDriveStore(): DriveStore {
         folders: [...folders.values()].filter((f) => f.parentId === folderId),
         files: [...files.values()].filter((f) => f.folderId === folderId),
       }
+    },
+    async liveFilesNamed(folderId, ownerId, name, prefix) {
+      return [...files.values()]
+        .filter(
+          (f) =>
+            f.folderId === folderId &&
+            !f.trashedAt &&
+            (ownerId === null || f.ownerId === ownerId) &&
+            (f.name === name || (prefix !== undefined && f.name.startsWith(prefix))),
+        )
+        .map((row) => ({ ...row }))
     },
     async childrenOfFolders(folderIds) {
       const wanted = new Set(folderIds)

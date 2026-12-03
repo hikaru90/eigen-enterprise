@@ -3,6 +3,7 @@ import { liveDriveAccess } from './access-port'
 import { BLOB_GC_GRACE_MS, sweepUnreferencedBlobs } from './blob-gc'
 import { dbDriveStore, dbEditLockStore } from './db-store'
 import { createDriveService, resolveMaxUploadBytes, type DriveService } from './service'
+import { createMemoryReindexHook } from './memory-reindex'
 import { createDriveSourceWriter, type DriveSourceWriter } from './source-writer'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from '$lib/server/drive-files/storage'
 
@@ -27,10 +28,11 @@ export async function driveService(env: Record<string, string | undefined> = pro
     access: await liveDriveAccess(),
     maxUploadBytes: resolveMaxUploadBytes(env),
     locks: dbEditLockStore,
-    onContentSaved: async (file) => {
-      const { reindexMemoryDocument } = await import('$lib/server/text-files/service')
-      await reindexMemoryDocument(file.id, file.ownerId)
-    },
+    // Queued, not run: the save answers once its blob and rows are stored (memory-reindex.ts).
+    onContentSaved: createMemoryReindexHook({
+      linked: async (fileId, ownerId) => (await import('$lib/server/text-files/service')).isMemoryDocument(fileId, ownerId),
+      enqueue: async (input) => (await import('$lib/server/job-queue/enqueue')).enqueueUserJob(input),
+    }),
   })
   return live
 }

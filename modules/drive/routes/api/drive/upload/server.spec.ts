@@ -23,7 +23,7 @@ const file = (name: string) => new File(['hi'], name, { type: 'text/plain' })
 describe('POST /api/drive/upload: a name already in the folder (bug f45acdef)', () => {
   it('needs the decision: no onConflict (or an unknown one) is refused before anything lands', async () => {
     const upload = vi.fn()
-    holder.drive = { upload }
+    holder.drive = { upload, maxUploadBytes: 1 << 20 }
     for (const fields of [[['file', file('a.txt')]], [['file', file('a.txt')], ['onConflict', 'overwrite']]] as Array<Array<[string, string | File]>>) {
       const res = await post(fields)
       expect(res.status).toBe(400)
@@ -39,7 +39,7 @@ describe('POST /api/drive/upload: a name already in the folder (bug f45acdef)', 
       if (f.name === 'big.bin') throw new DriveError('too_large', '“big.bin” is too large.')
       return { type: 'file', id: 'f-2', name: f.name, outcome: 'created' }
     })
-    holder.drive = { upload }
+    holder.drive = { upload, maxUploadBytes: 1 << 20 }
     const res = await post([
       ['folderId', 'reports'],
       ['onConflict', 'fail'],
@@ -62,7 +62,7 @@ describe('POST /api/drive/upload: a name already in the folder (bug f45acdef)', 
 
   it('replace and keep_both go through as asked', async () => {
     const upload = vi.fn(async () => ({ type: 'file', id: 'f-1', name: 'a.txt', outcome: 'replaced' }))
-    holder.drive = { upload }
+    holder.drive = { upload, maxUploadBytes: 1 << 20 }
     const res = await post([
       ['onConflict', 'replace'],
       ['file', file('a.txt')],
@@ -70,5 +70,45 @@ describe('POST /api/drive/upload: a name already in the folder (bug f45acdef)', 
     expect(await res.json()).toMatchObject({ uploaded: [{ outcome: 'replaced' }], conflicts: [] })
     expect(upload.mock.calls[0]![1]).toBeNull()
     expect(upload.mock.calls[0]![3]).toBe('replace')
+  })
+})
+
+describe('POST /api/drive/upload: lean (upload speed)', () => {
+  const rawPost = (body: BodyInit, headers: Record<string, string>) =>
+    POST({
+      locals: { user: { id: 'alice' } },
+      url: new URL('http://localhost/api/drive/upload'),
+      request: new Request('http://localhost/api/drive/upload', { method: 'POST', body, headers, duplex: 'half' } as RequestInit),
+    } as never)
+
+  it('refuses a body over the upload limit by its Content-Length (413, the size sentence) before reading it', async () => {
+    const upload = vi.fn()
+    holder.drive = { upload, maxUploadBytes: 1000 }
+    let read = false
+    const body = new ReadableStream<Uint8Array>({ pull() { read = true } }, { highWaterMark: 0 })
+    const res = await rawPost(body, { 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(10 * 1024 * 1024) })
+    expect(res.status).toBe(413)
+    expect(await res.json()).toMatchObject({ code: 'too_large', error: expect.stringMatching(/at most 1000 B/) })
+    expect(read).toBe(false)
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('passes each file once as its bytes, contract unchanged', async () => {
+    const upload = vi.fn(async (_a: unknown, _f: unknown, f: { name: string; bytes: Uint8Array }) => ({ type: 'file', id: 'f-1', name: f.name, outcome: 'created', size: f.bytes.byteLength }))
+    holder.drive = { upload, maxUploadBytes: 1 << 20 }
+    const form = new FormData()
+    form.append('onConflict', 'fail')
+    form.append('file', new File([new Uint8Array(50_000).fill(7)], 'a.bin', { type: 'application/octet-stream' }))
+    const res = await rawPost(form, {})
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ uploaded: [{ type: 'file', id: 'f-1', name: 'a.bin', outcome: 'created', size: 50_000 }], errors: [], conflicts: [] })
+    expect(upload.mock.calls[0]![2]).toMatchObject({ name: 'a.bin', mime: 'application/octet-stream' })
+  })
+
+  it('a body that is not a multipart form is refused as before', async () => {
+    holder.drive = { upload: vi.fn(), maxUploadBytes: 1000 }
+    const res = await rawPost('{}', { 'content-type': 'application/json' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ code: 'invalid', error: 'Send the files as a multipart form.' })
   })
 })

@@ -128,7 +128,7 @@ export type DriveDeps = {
   lockTtlMs?: number
   now?: () => Date
   /** Told after a file's content was saved (Memory re-indexes its documents, src/lib/server/text-files). */
-  onContentSaved?: (file: { id: string; ownerId: string }) => Promise<void>
+  onContentSaved?: (file: { id: string; ownerId: string; sha256: string }) => Promise<void>
 }
 
 /** What an editor session learns about a file's edit lock. */
@@ -295,11 +295,26 @@ const NAME_MAX = 255
  * end of the base is counted on from, and the base is shortened so the name
  * stays within NAME_MAX.
  */
-export function keepBothName(name: string, taken: ReadonlySet<string>): string {
+/**
+ * What every keepBothName candidate for `name` starts with: its base,
+ * shortened as far as keepBothName may shorten it. Upload looks up only the
+ * names with this prefix.
+ */
+export function keepBothPrefixOf(name: string): string {
+  const { ext, base } = keepBothParts(name)
+  // keepBothName keeps at least NAME_MAX - " (n)ext".length characters; n below 10^9 is plenty.
+  return base.slice(0, Math.max(1, NAME_MAX - ` (999999999)${ext}`.length))
+}
+
+function keepBothParts(name: string): { base: string; ext: string } {
   const dot = name.lastIndexOf('.')
   const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
   const numbered = / \((\d+)\)$/.exec(stem)
-  const base = numbered ? stem.slice(0, numbered.index) : stem
+  return { base: numbered ? stem.slice(0, numbered.index) : stem, ext }
+}
+
+export function keepBothName(name: string, taken: ReadonlySet<string>): string {
+  const { base, ext } = keepBothParts(name)
   for (let n = 2; ; n++) {
     const tail = ` (${n})${ext}`
     const candidate = `${base.slice(0, Math.max(1, NAME_MAX - tail.length))}${tail}`
@@ -378,7 +393,8 @@ export function createDriveService(deps: DriveDeps) {
       })
       revision = { ...ongoing, sha256: blob.sha256, size: blob.size, createdAt: at }
     } else revision = await storeRevision(file.id, blob.sha256, blob.size, actor, at)
-    if (deps.onContentSaved) await deps.onContentSaved({ id: file.id, ownerId: file.ownerId })
+    // Only queues follow-up work (the live hook queues Memory's re-index): the save answers once blob and rows are stored.
+    if (deps.onContentSaved) await deps.onContentSaved({ id: file.id, ownerId: file.ownerId, sha256: blob.sha256 })
     return { file: await view('file', file.id), revision }
   }
 
@@ -616,14 +632,24 @@ export function createDriveService(deps: DriveDeps) {
     bytes: Uint8Array,
     mime: string | null,
   ): Promise<DriveFile> {
-    const name = cleanName(rawName)
+    await requireTarget(actor, folderId)
+    return insertNewFile(actor, folderId, cleanName(rawName), bytes, mime)
+  }
+
+  /** addFile once the caller has checked the target (requireTarget) and cleaned the name: upload checks it once, not twice. */
+  async function insertNewFile(
+    actor: Actor,
+    folderId: string | null,
+    name: string,
+    bytes: Uint8Array,
+    mime: string | null,
+  ): Promise<DriveFile> {
     if (bytes.byteLength > deps.maxUploadBytes) {
       throw new DriveError(
         'too_large',
         `“${name}” is ${formatBytes(bytes.byteLength)}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
       )
     }
-    await requireTarget(actor, folderId)
     const blob = await blobs.put(bytes)
     const at = now()
     const type = mimeFor(name, mime)
@@ -651,12 +677,6 @@ export function createDriveService(deps: DriveDeps) {
     if (isRevisioned(name) && blob.size > 0)
       await storeRevision(file.id, blob.sha256, blob.size, actor, at)
     return file
-  }
-
-  /** The live (not trashed) files directly in a folder; at the top level, the actor's own (each person's My drive). */
-  async function filesIn(actor: Actor, folderId: string | null): Promise<DriveFile[]> {
-    const files = (await store.children(folderId)).files.filter((f) => !f.trashedAt)
-    return folderId === null ? files.filter((f) => f.ownerId === ownerIdOf(actor)) : files
   }
 
   /** The person who creates an item manages it (the agent's items are managed by the owner and admins). */
@@ -797,6 +817,8 @@ export function createDriveService(deps: DriveDeps) {
   ]
 
   const service = {
+    /** The largest file Drive takes (DRIVE_MAX_UPLOAD_BYTES); the upload endpoint refuses bigger bodies early. */
+    maxUploadBytes: deps.maxUploadBytes,
     /** A folder's contents (null = the actor's own top level), with the path to it and what the actor may do there. */
     async listFolder(actor: Actor, folderId: string | null) {
       if (folderId === null) {
@@ -1050,18 +1072,21 @@ export function createDriveService(deps: DriveDeps) {
     ): Promise<ItemView & { outcome: UploadOutcome }> {
       const name = cleanName(file.name)
       await requireTarget(actor, folderId)
-      const siblings = await filesIn(actor, folderId)
-      const same = siblings.filter((f) => f.name === name)
+      // Only the files that could clash, looked up by name (keep_both: also every “base (n).ext”).
+      const owner = folderId === null ? ownerIdOf(actor) : null
+      const keepBothPrefix = onConflict === 'keep_both' ? keepBothPrefixOf(name) : undefined
+      const candidates = await store.liveFilesNamed(folderId, owner, name, keepBothPrefix)
+      const same = candidates.filter((f) => f.name === name)
       if (same.length === 0)
         return {
-          ...fileView(await addFile(actor, folderId, name, file.bytes, file.mime)),
+          ...fileView(await insertNewFile(actor, folderId, name, file.bytes, file.mime)),
           outcome: 'created',
         }
       const where = folderId === null ? MY_DRIVE.label : (await store.getFolder(folderId))!.name
       if (onConflict === 'keep_both') {
-        const free = keepBothName(name, new Set(siblings.map((f) => f.name)))
+        const free = keepBothName(name, new Set(candidates.map((f) => f.name)))
         return {
-          ...fileView(await addFile(actor, folderId, free, file.bytes, file.mime)),
+          ...fileView(await insertNewFile(actor, folderId, free, file.bytes, file.mime)),
           outcome: 'kept_both',
         }
       }

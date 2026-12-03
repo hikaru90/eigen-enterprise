@@ -2,7 +2,7 @@ import type { AccessLevel, GrantSubject } from './access-port'
 import { error, json, type RequestEvent } from '@sveltejs/kit'
 import { z } from 'zod'
 import { AppBusyError } from './app-preview'
-import { DriveError, UploadConflictError, type Actor, type ItemType } from './service'
+import { DriveError, formatBytes, UploadConflictError, type Actor, type ItemType } from './service'
 
 /**
  * The Drive HTTP seam: who is asking (signed-in person only — fail closed),
@@ -93,4 +93,18 @@ export async function parseBody<T>(request: Request, schema: z.ZodType<T>): Prom
   const parsed = schema.safeParse(raw)
   if (!parsed.success) throw new DriveError('invalid', parsed.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '))
   return parsed.data
+}
+
+/**
+ * Refuses a body whose Content-Length is over `limit` before a byte is read
+ * (413, too_large; the sentence names `fileLimit`, the size people know). A
+ * request without Content-Length is read as before: the adapter's body limit
+ * (BODY_SIZE_LIMIT) caps it.
+ */
+export function refuseOversizeBody(request: Request, limit: number, fileLimit = limit): void {
+  const declared = request.headers.get('content-length')
+  if (declared === null) return
+  const length = Number(declared)
+  if (Number.isSafeInteger(length) && length > limit)
+    throw new DriveError('too_large', `That upload is ${formatBytes(length)}; files can be at most ${formatBytes(fileLimit)}.`)
 }

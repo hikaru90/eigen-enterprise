@@ -6,7 +6,7 @@ vi.mock('../../../../../../seam', async (importOriginal) => {
   return { ...actual, driveService: async () => holder.drive }
 })
 
-const { GET } = await import('./+server')
+const { GET, PUT } = await import('./+server')
 
 describe('GET /api/drive/files/[id]/content', () => {
   it('downloads source bytes with their explicit binary MIME type', async () => {
@@ -26,5 +26,35 @@ describe('GET /api/drive/files/[id]/content', () => {
     expect(response.headers.get('content-type')).toBe('image/png')
     expect(response.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''pixel.png")
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
+  })
+})
+
+describe('PUT /api/drive/files/[id]/content: refused early when too large', () => {
+  const put = (body: BodyInit, headers: Record<string, string>) =>
+    PUT({
+      locals: { user: { id: 'alice' } },
+      params: { id: 'f-1' },
+      url: new URL('http://localhost/api/drive/files/f-1/content'),
+      request: new Request('http://localhost/api/drive/files/f-1/content', { method: 'PUT', body, headers, duplex: 'half' } as RequestInit),
+    } as never)
+
+  it('a Content-Length over the limit is 413 before the body is read', async () => {
+    const writeBytes = vi.fn()
+    holder.drive = { writeBytes, maxUploadBytes: 100 }
+    let read = false
+    const body = new ReadableStream<Uint8Array>({ pull() { read = true } }, { highWaterMark: 0 })
+    const res = await put(body, { 'content-length': '5000' })
+    expect(res.status).toBe(413)
+    expect(await res.json()).toMatchObject({ code: 'too_large' })
+    expect(read).toBe(false)
+    expect(writeBytes).not.toHaveBeenCalled()
+  })
+
+  it('the bytes within the limit reach the service as they came', async () => {
+    const writeBytes = vi.fn(async () => ({ ok: true }))
+    holder.drive = { writeBytes, maxUploadBytes: 100 }
+    const res = await put(Uint8Array.of(1, 2, 3), { 'content-length': '3' })
+    expect(res.status).toBe(200)
+    expect([...(writeBytes.mock.calls[0] as unknown as [unknown, unknown, Uint8Array])[2]]).toEqual([1, 2, 3])
   })
 })
