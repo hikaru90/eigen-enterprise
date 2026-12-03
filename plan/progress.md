@@ -2,6 +2,30 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W1a: the intake spine (branch `t3/brain-intake-spine`, not merged)
+
+- **Shipped (on the branch):**
+  - contract `src/lib/server/brain/intake/types.ts` (`BrainItem`, `BrainItemReport` upsert | delete, audience company | members | owner; only company items may feed the wiki);
+  - manifest `brain?: { kinds }` (kernel type + published schema); Memory declares `document`, `project`, Website `page`, `doc`;
+  - migration `0227_brain_intake` (idx 227): `brain_item` + `brain_item_consumer_state`, RLS read by audience, no write policy;
+  - door `src/lib/server/brain/intake/port.ts`: `reportToBrain`, `nextItemsFor`, `markProcessed`, `brainIntakeStatus`;
+  - reporters: Memory documents at their write sites, Memory projects by a reconcile on each tick, Website pages through a store wrapper;
+  - admin tools `brain.intake_backfill` + `brain.intake_status` (Memory owns the `brain` namespace);
+  - `brain.meta_level` (shared | abstract | private) in shadow, run per company item version on the tick.
+- **Decisions:**
+  - reports are applied synchronously by `reportToBrain` (a cheap idempotent upsert), with no job type and no enum migration. The slow part (`brain.meta_level`, the project reconcile) runs as `tickBrainIntake` on the global job-queue tick. `brain_item_consumer_state` is each compiler's queue;
+  - the intake writes through the admin pool (like the drain), so a member's request can report a narrowing they are no longer in the audience of;
+  - a deletion (or company → private) empties the stored title and text and keeps a tombstone until both compilers saw it. A later, higher version revives it. Reconcile deletes are versioned at the intake's version + 1;
+  - Memory projects have about 30 write sites over canonical_entity, so they are reconciled by `updated_at` on every tick instead of being reported at each site (a lag of up to one tick);
+  - a failed report fails the write loud (no silent gap); `brain.intake_backfill` repairs it;
+  - `brain_item` and its queue are excluded from the company export: they are derived and rebuilt by the backfill;
+  - the decision-kind catalog spec now accepts a kind whose module is a tool namespace a registered module owns (`brain` → Memory).
+- **Open:**
+  - W1b reporters (Drive, Messages public channels) are still to do;
+  - no cost-per-item roll-up yet: the per-decision cost is in decision_log;
+  - `reportToBrain` does not check the kind against the manifest's `brain.kinds` at runtime. Specs pin each reporter's kinds to its manifest instead.
+- **Pre-existing failures on main (not from this branch):** pg/integration specs fail against the shared test DB because it carries tables and columns from other branches (export rules, decisions, coworkers, memory-access, reminders, messages). Reproduced on a clean main checkout.
+
 ## 2026-12-03 — Company brain: the wiki (Karpathy's LLM Wiki) next to the company graph, planned (owner: "start the implementation of using an LLM wiki … integrated in the company brain module")
 
 - **Plan:** `plan/phase-brain-wiki.md`, milestones W0–W6. No code changed.

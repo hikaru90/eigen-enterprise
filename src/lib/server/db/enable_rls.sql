@@ -712,3 +712,23 @@ CREATE POLICY lightning_card_isolation ON lightning_card
   FOR ALL
   USING (user_id = current_setting('app.current_user_id', true))
   WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
+-- The brain's intake (drizzle/0227_brain_intake.sql; keep identical): a member reads an item only
+-- when its audience admits them; only the kernel's intake (admin pool) writes; the consumer queues
+-- are the compilers' alone.
+ALTER TABLE brain_item ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_item FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_item_audience_read ON brain_item;
+CREATE POLICY brain_item_audience_read ON brain_item
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND (
+      audience->>'kind' = 'company'
+      OR owner_user_id = current_setting('app.current_user_id', true)
+      OR (audience->>'kind' = 'members' AND (audience->'userIds') ? current_setting('app.current_user_id', true))
+    )
+  );
+
+ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;

@@ -1,0 +1,262 @@
+import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import type { AppDatabase } from '$lib/server/db/context'
+import { brainItem, brainItemConsumerState } from '$lib/server/db/brain-intake.schema'
+import {
+  BRAIN_CONSUMERS,
+  type BrainConsumer,
+  type BrainIngestOutcome,
+  type BrainIntakeStatusRow,
+  type BrainItem,
+  type BrainItemReport,
+  type BrainMetaLevel,
+  type BrainProcessResult,
+  type BrainQueueItem,
+} from './types'
+
+/**
+ * The intake's storage (plan/phase-brain-wiki.md W1) over brain_item + brain_item_consumer_state.
+ * Every function takes the database handle: live it is the admin pool (./port.ts, past RLS — only
+ * the kernel writes the intake); the pg specs pass a rolled-back transaction.
+ */
+
+/** A failed item is retried by its compiler until it failed this many times; then it waits for a new version. */
+export const BRAIN_MAX_ATTEMPTS = 5
+
+type Row = typeof brainItem.$inferSelect
+
+function toQueueItem(row: Row): BrainQueueItem {
+  return {
+    id: row.id,
+    sourceModule: row.sourceModule,
+    sourceKind: row.sourceKind,
+    sourceId: row.sourceId,
+    version: row.version,
+    ownerUserId: row.ownerUserId,
+    audience: row.audience,
+    title: row.title,
+    text: row.text,
+    occurredAt: row.occurredAt,
+    ref: row.ref,
+    ...(row.entityHints ? { entityHints: row.entityHints } : {}),
+    deleted: row.deletedAt !== null,
+  }
+}
+
+async function resetConsumers(db: AppDatabase, itemId: string): Promise<void> {
+  await db
+    .insert(brainItemConsumerState)
+    .values(BRAIN_CONSUMERS.map((consumer) => ({ itemId, consumer, status: 'pending' as const })))
+    .onConflictDoUpdate({
+      target: [brainItemConsumerState.itemId, brainItemConsumerState.consumer],
+      set: { status: 'pending', error: null, attempts: 0, updatedAt: sql`now()` },
+    })
+}
+
+function contentOf(item: BrainItem) {
+  return {
+    version: item.version,
+    ownerUserId: item.ownerUserId,
+    audience: item.audience,
+    title: item.title,
+    text: item.text,
+    occurredAt: item.occurredAt,
+    ref: item.ref,
+    entityHints: item.entityHints ?? null,
+  }
+}
+
+/**
+ * Applies one (already validated) report, idempotent per source version: the same version again is
+ * `unchanged`, an older one `stale`. A change or a deletion puts the item back on every compiler's
+ * queue. A deletion empties the stored title and text (a narrowed dial must not linger) and keeps
+ * the row as a tombstone so the compilers learn of it; a later upsert with a higher version revives it.
+ */
+export async function ingestReport(db: AppDatabase, report: BrainItemReport): Promise<BrainIngestOutcome> {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as AppDatabase
+    const key = report.op === 'upsert' ? report.item : report.key
+    const version = report.op === 'upsert' ? report.item.version : report.version
+
+    if (report.op === 'upsert') {
+      const inserted = await t
+        .insert(brainItem)
+        .values({ sourceModule: key.sourceModule, sourceKind: key.sourceKind, sourceId: key.sourceId, ...contentOf(report.item) })
+        .onConflictDoNothing({ target: [brainItem.sourceModule, brainItem.sourceKind, brainItem.sourceId] })
+        .returning({ id: brainItem.id })
+      if (inserted[0]) {
+        await resetConsumers(t, inserted[0].id)
+        return 'inserted'
+      }
+    }
+
+    const [current] = await t
+      .select({ id: brainItem.id, version: brainItem.version, deletedAt: brainItem.deletedAt })
+      .from(brainItem)
+      .where(
+        and(
+          eq(brainItem.sourceModule, key.sourceModule),
+          eq(brainItem.sourceKind, key.sourceKind),
+          eq(brainItem.sourceId, key.sourceId),
+        ),
+      )
+      .for('update')
+      .limit(1)
+    // A delete of an item the brain never took in: nothing to remove.
+    if (!current) return 'unchanged'
+
+    if (report.op === 'delete') {
+      if (version < current.version) return 'stale'
+      if (current.deletedAt) return 'unchanged'
+      await t
+        .update(brainItem)
+        .set({ version, deletedAt: sql`now()`, title: '', text: '', entityHints: null, updatedAt: sql`now()` })
+        .where(eq(brainItem.id, current.id))
+      await resetConsumers(t, current.id)
+      return 'deleted'
+    }
+
+    if (version < current.version) return 'stale'
+    // Same version: nothing new (and a deletion at this version stands).
+    if (version === current.version) return current.deletedAt ? 'stale' : 'unchanged'
+    await t
+      .update(brainItem)
+      .set({ ...contentOf(report.item), deletedAt: null, updatedAt: sql`now()` })
+      .where(eq(brainItem.id, current.id))
+    await resetConsumers(t, current.id)
+    return 'updated'
+  })
+}
+
+/**
+ * The next items `consumer` has to (re)build or remove, oldest change first: pending ones and failed
+ * ones still under BRAIN_MAX_ATTEMPTS. Each carries its current version for markProcessed.
+ */
+export async function nextItemsFor(db: AppDatabase, consumer: BrainConsumer, limit: number): Promise<BrainQueueItem[]> {
+  const rows = await db
+    .select({ item: brainItem })
+    .from(brainItemConsumerState)
+    .innerJoin(brainItem, eq(brainItem.id, brainItemConsumerState.itemId))
+    .where(
+      and(
+        eq(brainItemConsumerState.consumer, consumer),
+        or(
+          eq(brainItemConsumerState.status, 'pending'),
+          and(eq(brainItemConsumerState.status, 'failed'), lt(brainItemConsumerState.attempts, BRAIN_MAX_ATTEMPTS)),
+        ),
+      ),
+    )
+    .orderBy(asc(brainItemConsumerState.updatedAt), asc(brainItem.id))
+    .limit(Math.max(1, Math.min(limit, 500)))
+  return rows.map((r) => toQueueItem(r.item))
+}
+
+/**
+ * `consumer` finished (or failed) `itemId` at `version`. Returns false, and leaves the item queued,
+ * when the item changed since it was read (its version is no longer `version`).
+ */
+export async function markProcessed(
+  db: AppDatabase,
+  consumer: BrainConsumer,
+  itemId: string,
+  version: number,
+  result: BrainProcessResult,
+): Promise<boolean> {
+  const updated = await db
+    .update(brainItemConsumerState)
+    .set({
+      ...(result.ok
+        ? { status: 'processed' as const, processedVersion: version, error: null }
+        : { status: 'failed' as const, error: result.error.slice(0, 2000) }),
+      attempts: sql`${brainItemConsumerState.attempts} + 1`,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(brainItemConsumerState.itemId, itemId),
+        eq(brainItemConsumerState.consumer, consumer),
+        sql`exists (select 1 from ${brainItem} where ${brainItem.id} = ${itemId} and ${brainItem.version} = ${version})`,
+      ),
+    )
+    .returning({ itemId: brainItemConsumerState.itemId })
+  return updated.length > 0
+}
+
+/** Counts per module and kind: live and deleted items, and each consumer's queue. */
+export async function intakeStatus(db: AppDatabase): Promise<BrainIntakeStatusRow[]> {
+  const items = await db
+    .select({
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      items: sql<number>`count(*) filter (where ${brainItem.deletedAt} is null)::int`,
+      deleted: sql<number>`count(*) filter (where ${brainItem.deletedAt} is not null)::int`,
+    })
+    .from(brainItem)
+    .groupBy(brainItem.sourceModule, brainItem.sourceKind)
+  const states = await db
+    .select({
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      consumer: brainItemConsumerState.consumer,
+      status: brainItemConsumerState.status,
+      n: sql<number>`count(*)::int`,
+    })
+    .from(brainItemConsumerState)
+    .innerJoin(brainItem, eq(brainItem.id, brainItemConsumerState.itemId))
+    .groupBy(brainItem.sourceModule, brainItem.sourceKind, brainItemConsumerState.consumer, brainItemConsumerState.status)
+  const rows = new Map<string, BrainIntakeStatusRow>()
+  for (const r of items) {
+    rows.set(`${r.sourceModule}/${r.sourceKind}`, {
+      sourceModule: r.sourceModule,
+      sourceKind: r.sourceKind,
+      items: r.items,
+      deleted: r.deleted,
+      consumers: Object.fromEntries(
+        BRAIN_CONSUMERS.map((c) => [c, { pending: 0, processed: 0, failed: 0 }]),
+      ) as BrainIntakeStatusRow['consumers'],
+    })
+  }
+  for (const s of states) {
+    const row = rows.get(`${s.sourceModule}/${s.sourceKind}`)
+    if (row && (BRAIN_CONSUMERS as readonly string[]).includes(s.consumer)) row.consumers[s.consumer][s.status] = s.n
+  }
+  return [...rows.values()].sort((a, b) => `${a.sourceModule}/${a.sourceKind}`.localeCompare(`${b.sourceModule}/${b.sourceKind}`))
+}
+
+/** Live company items whose current version has no `brain.meta_level` decision yet. */
+export async function itemsAwaitingMetaLevel(db: AppDatabase, limit: number): Promise<BrainQueueItem[]> {
+  const rows = await db
+    .select()
+    .from(brainItem)
+    .where(
+      and(
+        isNull(brainItem.deletedAt),
+        sql`${brainItem.audience}->>'kind' = 'company'`,
+        or(isNull(brainItem.metaLevelVersion), lt(brainItem.metaLevelVersion, brainItem.version)),
+      ),
+    )
+    .orderBy(asc(brainItem.updatedAt))
+    .limit(Math.max(1, limit))
+  return rows.map(toQueueItem)
+}
+
+/** Records the shadow meta level for one item version (ignored when the item moved on meanwhile). */
+export async function recordMetaLevel(db: AppDatabase, itemId: string, version: number, level: BrainMetaLevel): Promise<void> {
+  await db
+    .update(brainItem)
+    .set({ metaLevel: level, metaLevelVersion: version })
+    .where(and(eq(brainItem.id, itemId), eq(brainItem.version, version)))
+}
+
+/** The live (not deleted) source ids of one module kind, with their versions (reconcilers diff against these). */
+export async function liveSourceVersions(
+  db: AppDatabase,
+  sourceModule: string,
+  sourceKind: string,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ sourceId: brainItem.sourceId, version: brainItem.version })
+    .from(brainItem)
+    .where(and(eq(brainItem.sourceModule, sourceModule), eq(brainItem.sourceKind, sourceKind), isNull(brainItem.deletedAt)))
+  return new Map(rows.map((r) => [r.sourceId, r.version]))
+}
+

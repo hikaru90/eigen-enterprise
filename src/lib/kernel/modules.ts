@@ -42,6 +42,11 @@ export type ModuleManifest = {
   permissions: {
     roles: string[]
   }
+  /**
+   * What this module reports to the company brain (plan/phase-brain-wiki.md W1): the source kinds of
+   * the items it sends through `reportToBrain` (src/lib/server/brain/intake). Omitted = it reports nothing.
+   */
+  brain?: { kinds: string[] }
   settingsSchema?: ZodType
   /**
    * Declarative agent types this module contributes (additive, optional).

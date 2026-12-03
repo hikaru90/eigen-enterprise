@@ -82,6 +82,12 @@ describe('manifestSchema', () => {
     )
   })
 
+  it('accepts the brain source kinds a module reports, and rejects an empty or malformed list', () => {
+    expect(manifestSchema.safeParse({ ...validManifest, brain: { kinds: ['document', 'project'] } }).success).toBe(true)
+    expect(manifestSchema.safeParse({ ...validManifest, brain: { kinds: [] } }).success).toBe(false)
+    expect(manifestSchema.safeParse({ ...validManifest, brain: { kinds: ['Bad-Kind'] } }).success).toBe(false)
+  })
+
   it('accepts manifests without the optional phase-1b fields (omit)', () => {
     const parsed = manifestSchema.safeParse(validManifest)
     expect(parsed.success).toBe(true)

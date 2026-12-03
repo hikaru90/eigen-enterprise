@@ -1,0 +1,73 @@
+import { drizzle } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
+import type { AppDatabase } from '$lib/server/db/context'
+import * as store from './store'
+import {
+  parseBrainItemReport,
+  type BrainConsumer,
+  type BrainIngestOutcome,
+  type BrainIntakeStatusRow,
+  type BrainItemReport,
+  type BrainProcessResult,
+  type BrainQueueItem,
+} from './types'
+
+/**
+ * The brain intake's door (plan/phase-brain-wiki.md W1) — what modules and the compilers call:
+ *
+ * - modules: `reportToBrain(report | reports)` after their own write committed;
+ * - compilers (graph W2, wiki W3): `nextItemsFor(consumer, limit)` then `markProcessed(…)` per item.
+ *
+ * The intake is the kernel's: it writes through the admin pool (past RLS, like the job queue's
+ * drain), so a member's request can report an item whose audience they are not in (a document they
+ * just made private). Members never read brain_item through this door; their reads go through
+ * RLS (enable_rls.sql: brain_item_audience_read).
+ */
+
+let adminDb: AppDatabase | undefined
+
+/** The intake's handle: one small admin pool, opened on first use. */
+export async function brainIntakeDb(): Promise<AppDatabase> {
+  if (adminDb) return adminDb
+  const { getAdminDatabaseUrl } = await import('$lib/server/job-queue/admin-db')
+  const schema = await import('$lib/server/db/schema')
+  adminDb = drizzle(postgres(getAdminDatabaseUrl(), { max: 2, idle_timeout: 30 }), { schema }) as unknown as AppDatabase
+  return adminDb
+}
+
+/**
+ * Reports what happened to one or more source items. Each report is validated first (a malformed
+ * one throws before anything is stored), then applied idempotently per source version. Throws on
+ * a storage failure — the caller's write already happened; `brain.intake_backfill` repairs a gap.
+ */
+export async function reportToBrain(
+  reports: BrainItemReport | readonly BrainItemReport[],
+  db?: AppDatabase,
+): Promise<BrainIngestOutcome[]> {
+  const list = (Array.isArray(reports) ? reports : [reports]).map(parseBrainItemReport)
+  const handle = db ?? (await brainIntakeDb())
+  const outcomes: BrainIngestOutcome[] = []
+  for (const report of list) outcomes.push(await store.ingestReport(handle, report))
+  return outcomes
+}
+
+/** The next items `consumer` has to build or (deleted: true) remove, oldest change first. */
+export async function nextItemsFor(consumer: BrainConsumer, limit: number, db?: AppDatabase): Promise<BrainQueueItem[]> {
+  return store.nextItemsFor(db ?? (await brainIntakeDb()), consumer, limit)
+}
+
+/** `consumer` finished or failed `itemId` at `version`; false = the item changed meanwhile and stays queued. */
+export async function markProcessed(
+  consumer: BrainConsumer,
+  itemId: string,
+  version: number,
+  result: BrainProcessResult,
+  db?: AppDatabase,
+): Promise<boolean> {
+  return store.markProcessed(db ?? (await brainIntakeDb()), consumer, itemId, version, result)
+}
+
+/** Counts per module, kind and consumer queue (brain.intake_status). */
+export async function brainIntakeStatus(db?: AppDatabase): Promise<BrainIntakeStatusRow[]> {
+  return store.intakeStatus(db ?? (await brainIntakeDb()))
+}
