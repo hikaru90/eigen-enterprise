@@ -5,6 +5,7 @@
 
 import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
 import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
+import { m as msg } from '$lib/paraglide/messages.js'
 
 /**
  * A refused /api/messages request, carrying what the page shows: the server's
@@ -140,7 +141,7 @@ export function quoteOf(m: MessageView): ReplyQuote {
     snippet: quoteSnippet(m.body),
     // the recording first, as the service stores it: a dictated message is quoted as a voice message
     attachment: attachmentMarker([
-      ...m.voice.map((v) => ({ name: 'Voice message', mime: v.mime })),
+      ...m.voice.map((v) => ({ name: msg.messages_voice_attachment(), mime: v.mime })),
       ...m.attachments,
     ]),
     call: m.call !== null,
@@ -163,8 +164,9 @@ export function reactionTitle(r: ReactionView): string {
   if (names.length <= 3)
     return names.length <= 1
       ? (names[0] ?? '')
-      : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-  return `${names.slice(0, 3).join(', ')} and ${names.length - 3} other${names.length - 3 === 1 ? '' : 's'}`
+      : msg.messages_names_two({ first: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' })
+  const others = { names: names.slice(0, 3).join(', '), count: names.length - 3 }
+  return names.length - 3 === 1 ? msg.messages_names_others_one(others) : msg.messages_names_others_many(others)
 }
 
 export function formatSize(n: number): string {
@@ -230,7 +232,7 @@ export function groupByDay(messages: readonly MessageView[], now: Date = new Dat
     const key = dayKey(at)
     let g = groups.at(-1)
     if (!g || g.key !== key) {
-      const label = key === today ? 'Today' : key === yesterday ? 'Yesterday' : fmt.format(at)
+      const label = key === today ? msg.messages_day_today() : key === yesterday ? msg.messages_day_yesterday() : fmt.format(at)
       groups.push((g = { key, label, messages: [] }))
     }
     g.messages.push(m)
@@ -266,12 +268,12 @@ export function messageRows(messages: readonly MessageView[]): MessageRow[] {
 export function relativeTime(iso: string, now: Date = new Date()): string {
   const at = new Date(iso)
   const s = Math.max(0, Math.round((now.getTime() - at.getTime()) / 1000))
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`
-  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`
+  if (s < 60) return msg.messages_time_just_now()
+  if (s < 3600) return msg.messages_time_minutes_ago({ count: Math.floor(s / 60) })
+  if (s < 86_400) return msg.messages_time_hours_ago({ count: Math.floor(s / 3600) })
   const days = Math.floor(s / 86_400)
-  if (days === 1) return 'yesterday'
-  if (days < 7) return `${days}d ago`
+  if (days === 1) return msg.messages_time_yesterday()
+  if (days < 7) return msg.messages_time_days_ago({ count: days })
   return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(at)
 }
 
@@ -280,8 +282,13 @@ export function threadSummary(
   m: Pick<MessageView, 'replyCount' | 'lastReplyAt'>,
   now: Date = new Date(),
 ): string {
-  const count = `${m.replyCount} ${m.replyCount === 1 ? 'reply' : 'replies'}`
-  return m.lastReplyAt ? `${count} · last reply ${relativeTime(m.lastReplyAt, now)}` : count
+  const count = replyCount(m.replyCount)
+  return m.lastReplyAt ? `${count} · ${msg.messages_thread_last_reply({ when: relativeTime(m.lastReplyAt, now) })}` : count
+}
+
+/** "1 reply", "3 replies". */
+export function replyCount(n: number): string {
+  return n === 1 ? msg.messages_thread_replies_one({ count: n }) : msg.messages_thread_replies_many({ count: n })
 }
 
 /** Inserts or replaces a conversation, channels first (by name), then DMs. */

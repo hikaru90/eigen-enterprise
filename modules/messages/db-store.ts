@@ -115,6 +115,20 @@ export function dbMessagesStore(db: AppDatabase): MessagesStore {
         .values({ conversationId: id, userId, lastReadAt: at })
         .onConflictDoUpdate({ target: [members.conversationId, members.userId], set: { lastReadAt: at } })
     },
+    async pushedAt(id, userId) {
+      const [row] = await db
+        .select({ at: members.pushedAt })
+        .from(members)
+        .where(and(eq(members.conversationId, id), eq(members.userId, userId)))
+        .limit(1)
+      return row?.at ?? null
+    },
+    async setPushed(id, userId, at) {
+      await db
+        .insert(members)
+        .values({ conversationId: id, userId, pushedAt: at })
+        .onConflictDoUpdate({ target: [members.conversationId, members.userId], set: { pushedAt: at } })
+    },
     async setViewing(userId, conversationId, at) {
       await db.transaction(async (tx) => {
         await tx

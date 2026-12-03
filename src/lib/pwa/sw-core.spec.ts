@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearNotifications,
   fetchStrategy,
   notificationFor,
   notificationTarget,
@@ -7,6 +8,7 @@ import {
   parsePushPayload,
   renewedSubscriptionBody,
   UNREADABLE_PUSH,
+  type ClearRegistration,
 } from './sw-core'
 
 const data = (raw: string) => ({ text: () => raw })
@@ -113,5 +115,59 @@ describe('renewedSubscriptionBody (pushsubscriptionchange)', () => {
 
   it('fails loud on a subscription without keys', () => {
     expect(() => renewedSubscriptionBody({ endpoint: 'https://push.example/new' }, null)).toThrow(/keys/)
+  })
+})
+
+describe('clear pushes (wishes 0c009f9c, 562a9a75): read or done on one device, gone on all', () => {
+  it('reads a clear push: the tag whose notifications go, and the badge', () => {
+    expect(parsePushPayload(data(JSON.stringify({ clear: 'messages-1', badge: 2 })))).toEqual({ clear: 'messages-1', badge: 2 })
+    expect(parsePushPayload(data(JSON.stringify({ clear: 'reminder-r1' })))).toEqual({ clear: 'reminder-r1' })
+    expect(parsePushPayload(data(JSON.stringify({ clear: '' })))).toEqual(UNREADABLE_PUSH)
+    expect(parsePushPayload(data(JSON.stringify({ clear: 'messages-1', badge: 1.5 })))).toEqual(UNREADABLE_PUSH)
+  })
+
+  function fakeRegistration(open: Array<{ title: string; body: string; tag: string }>) {
+    const shown: Array<{ title: string; options: NotificationOptions }> = []
+    const list = open.map((n) => ({ ...n, data: { url: '/messages' }, closed: false, close() { this.closed = true } }))
+    const reg: ClearRegistration = {
+      async getNotifications(filter) {
+        return list.filter((n) => !n.closed && (!filter?.tag || n.tag === filter.tag))
+      },
+      async showNotification(title, options) {
+        shown.push({ title, options: options ?? {} })
+        // Same tag: the browser replaces the open one.
+        const same = list.find((n) => !n.closed && n.tag === options?.tag)
+        if (same) Object.assign(same, { title, body: options?.body ?? '' })
+        else list.push({ title, body: options?.body ?? '', tag: options?.tag ?? '', data: { url: '/' }, closed: false, close() { this.closed = true } })
+      },
+    }
+    return { reg, list, shown }
+  }
+
+  it('closes every notification with that tag and leaves the others', async () => {
+    const { reg, list } = fakeRegistration([
+      { title: 'Bea', body: 'hi', tag: 'messages-1' },
+      { title: 'Carl', body: 'yo', tag: 'messages-2' },
+    ])
+    await clearNotifications(reg, 'messages-1')
+    expect(list.filter((n) => n.tag === 'messages-1').every((n) => n.closed)).toBe(true)
+    expect(list.find((n) => n.tag === 'messages-2')?.closed).toBe(false)
+  })
+
+  it('still shows a notification (silently, replacing the open one) so iOS keeps the subscription', async () => {
+    // WebKit counts a push that shows no notification against the subscription and revokes it after a few.
+    const { reg, shown } = fakeRegistration([{ title: 'Bea', body: 'hi', tag: 'messages-1' }])
+    await clearNotifications(reg, 'messages-1')
+    expect(shown).toHaveLength(1)
+    expect(shown[0].title).toBe('Bea')
+    expect(shown[0].options).toMatchObject({ tag: 'messages-1', body: 'hi', silent: true, renotify: false })
+  })
+
+  it('with nothing open for the tag (already swiped away) it shows and closes one silently', async () => {
+    const { reg, list, shown } = fakeRegistration([])
+    await clearNotifications(reg, 'reminder-r1')
+    expect(shown).toHaveLength(1)
+    expect(shown[0].options).toMatchObject({ tag: 'reminder-r1', silent: true })
+    expect(list.every((n) => n.closed)).toBe(true)
   })
 })

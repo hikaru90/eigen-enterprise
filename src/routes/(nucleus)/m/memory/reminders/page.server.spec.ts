@@ -48,6 +48,7 @@ function setup() {
     store: memoryReminderStore(),
     timeZoneOf: async () => 'Europe/Berlin',
     now: () => holder.now,
+    clearAlarm: async () => {},
   }
   holder.deps = deps
   executed.length = 0
@@ -112,19 +113,17 @@ describe('Memory › Reminders page', () => {
     await act('create', 'ony', { title: 'LinkedIn posts', weekdays: ['MO', 'TH'], time: '09:00' })
     const [r] = (await loaded('ony')).reminders
     holder.now = new Date('2026-11-27T10:00:00Z')
-    expect(await act('complete', 'ony', { reminder_id: r.id })).toEqual({
-      reminderId: r.id,
-      ok: true,
-    })
-    expect((await loaded('ony')).reminders[0].due?.count).toBe(1)
+    expect((await loaded('ony')).reminders[0].due?.count).toBe(2)
     expect(await act('snooze', 'ony', { reminder_id: r.id, minutes: '60' })).toEqual({
       reminderId: r.id,
       ok: true,
     })
-    expect(await act('complete', 'ony', { reminder_id: r.id, all: '1' })).toEqual({
+    // One Done ends both open occurrences (wish 562a9a75).
+    expect(await act('complete', 'ony', { reminder_id: r.id })).toEqual({
       reminderId: r.id,
       ok: true,
     })
+    expect((await loaded('ony')).reminders[0].due).toBeNull()
     const nothing = await act('complete', 'ony', { reminder_id: r.id })
     expect(nothing.status).toBe(409)
     expect(nothing.data?.error).toMatch(/Nothing is due/)

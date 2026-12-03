@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Your Brain knows 1,200 decisions" (board request): a quiet retention line
@@ -15,8 +16,10 @@
   const numberFormat = new Intl.NumberFormat()
   const text = $derived(
     count === 0
-      ? 'Your Brain knows no decisions yet'
-      : `Your Brain knows ${numberFormat.format(count)} ${count === 1 ? 'decision' : 'decisions'}`,
+      ? m.brain_knows_none()
+      : count === 1
+        ? m.brain_knows_one({ count: numberFormat.format(count) })
+        : m.brain_knows_many({ count: numberFormat.format(count) }),
   )
 </script>
 

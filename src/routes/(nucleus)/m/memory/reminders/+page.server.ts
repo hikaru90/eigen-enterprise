@@ -120,12 +120,9 @@ export const actions: Actions = {
     return run(signedIn(locals), id, 'reminders.delete', { reminder_id: id })
   },
   complete: async ({ locals, request }) => {
-    const form = await request.formData()
-    const id = idOf(form)
-    return run(signedIn(locals), id, 'reminders.complete', {
-      reminder_id: id,
-      ...(text(form, 'all') === '1' ? { all: true } : {}),
-    })
+    const id = idOf(await request.formData())
+    // One Done ends what is due, however many occurrences were missed (wish 562a9a75).
+    return run(signedIn(locals), id, 'reminders.complete', { reminder_id: id })
   },
   snooze: async ({ locals, request }) => {
     const form = await request.formData()

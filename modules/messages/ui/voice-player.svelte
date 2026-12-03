@@ -7,6 +7,7 @@
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { formatVoiceTimer } from '$lib/voice/voice-message'
 
   /**
@@ -106,15 +107,15 @@
   <div
     class="flex w-72 max-w-full min-w-0 items-center gap-2.5 rounded-full border border-border bg-foreground/[0.03] py-1 pr-3 pl-1"
     role="group"
-    aria-label="Voice message"
+    aria-label={m.messages_voice_message()}
     data-testid={testid}
     data-state={playerState}
   >
     <button
       type="button"
       class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
-      aria-label={playing ? 'Pause voice message' : 'Play voice message'}
-      title={playing ? 'Pause' : 'Play'}
+      aria-label={playing ? m.messages_voice_pause() : m.messages_voice_play()}
+      title={playing ? m.messages_voice_pause_short() : m.messages_voice_play_short()}
       data-testid="{testid}-toggle"
       onclick={toggle}
     >
@@ -131,9 +132,9 @@
       max={total}
       step="0.01"
       value={shown}
-      aria-label="Position in voice message"
+      aria-label={m.messages_voice_position()}
       aria-valuenow={Math.round(shown * 100) / 100}
-      aria-valuetext="{formatVoiceTimer(shown * 1000)} of {formatVoiceTimer(durationMs)}"
+      aria-valuetext={m.messages_voice_position_of({ at: formatVoiceTimer(shown * 1000), total: formatVoiceTimer(durationMs) })}
       data-testid="{testid}-seek"
       oninput={seek}
     />
@@ -157,7 +158,7 @@
     <ErrorNotice
       class="pl-3 text-xs"
       testid="{testid}-error"
-      error="Recording unavailable"
+      error={m.messages_voice_unavailable()}
       attempted="Playing a voice recording in Messages (the browser could not load the audio)"
     />
   {/if}

@@ -3,6 +3,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
+  import { m } from '$lib/paraglide/messages.js'
   import type { AssignedTaskView, TaskLists } from '$lib/server/memory/assigned-tasks/service'
   import DictationField from '$lib/voice/dictation-field.svelte'
 
@@ -34,8 +35,8 @@
   const stillOpen = (t: AssignedTaskView) => t.status !== 'done' || t.update !== null
   const groups = $derived(
     [
-      { id: 'to-me', label: 'Assigned to you', tasks: assigned.assignedToMe.filter(stillOpen) },
-      { id: 'by-me', label: 'Assigned by you', tasks: assigned.assignedByMe.filter(stillOpen) },
+      { id: 'to-me', label: m.memory_assigned_to_you(), tasks: assigned.assignedToMe.filter(stillOpen) },
+      { id: 'by-me', label: m.memory_assigned_by_you(), tasks: assigned.assignedByMe.filter(stillOpen) },
     ].filter((g) => g.tasks.length > 0),
   )
 
@@ -72,7 +73,7 @@
             <button
               type="submit"
               class="{pill} bg-muted text-foreground hover:bg-muted/70"
-              data-testid="assigned-task-seen">Got it</button
+              data-testid="assigned-task-seen">{m.memory_assigned_got_it()}</button
             >
           </form>
         {/if}
@@ -82,7 +83,7 @@
             <button
               type="submit"
               class="{pill} bg-primary text-primary-foreground hover:opacity-85"
-              data-testid="assigned-task-done">Done</button
+              data-testid="assigned-task-done">{m.memory_assigned_done()}</button
             >
           </form>
         {/if}
@@ -102,7 +103,7 @@
       </p>
     {/if}
     {#if task.comments.length > 0}
-      <ol class="flex flex-col gap-1.5 border-l border-border pl-3" aria-label="Comments">
+      <ol class="flex flex-col gap-1.5 border-l border-border pl-3" aria-label={m.memory_assigned_comments()}>
         {#each task.comments as comment (comment.id)}
           <li class="text-sm wrap-break-word" data-testid="assigned-task-comment">
             <span class="font-medium">{comment.author.name}</span>
@@ -121,7 +122,7 @@
       class="flex min-w-0 items-center gap-1.5"
     >
       <input type="hidden" name="task_id" value={task.id} />
-      <label class="sr-only" for="comment-{task.id}">Comment on {task.title}</label>
+      <label class="sr-only" for="comment-{task.id}">{m.memory_assigned_comment_on({ title: task.title })}</label>
       <DictationField
         field={commentEls[task.id] ?? null}
         kind="input"
@@ -134,12 +135,12 @@
           name="body"
           required
           maxlength="4000"
-          placeholder="Add a comment"
+          placeholder={m.memory_assigned_comment_placeholder()}
           class="h-8 w-full min-w-0 rounded-full border border-input bg-background pr-9 pl-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </DictationField>
       <button type="submit" class="{pill} bg-muted text-foreground hover:bg-muted/70"
-        >Comment</button
+        >{m.memory_assigned_comment()}</button
       >
     </form>
     {#if formError?.taskId === task.id}

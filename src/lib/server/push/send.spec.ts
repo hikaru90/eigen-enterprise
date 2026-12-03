@@ -73,6 +73,21 @@ describe('sendPushToUser', () => {
     expect(JSON.parse(sendNotificationMock.mock.calls[1][1] as string)).not.toHaveProperty('badge')
   })
 
+  it('sends a clear push (wishes 0c009f9c, 562a9a75): the tag to close everywhere, with the fresh badge', async () => {
+    listPushSubscriptionsForUserMock.mockResolvedValue([
+      { id: 's1', endpoint: 'https://a', p256dh: 'p', auth: 'a', userId: 'u1' },
+      { id: 's2', endpoint: 'https://b', p256dh: 'p2', auth: 'a2', userId: 'u1' },
+    ])
+    sendNotificationMock.mockResolvedValue(undefined)
+
+    const result = await sendPushToUser('u1', { clear: 'messages-1', badge: 0 })
+    expect(result.sent).toBe(2)
+    expect(JSON.parse(sendNotificationMock.mock.calls[0][1] as string)).toEqual({ clear: 'messages-1', badge: 0 })
+
+    await sendPushToUser('u1', { clear: 'reminder-r1' })
+    expect(JSON.parse(sendNotificationMock.mock.calls[2][1] as string)).toEqual({ clear: 'reminder-r1' })
+  })
+
   it('removes gone subscriptions', async () => {
     listPushSubscriptionsForUserMock.mockResolvedValue([
       { id: 'gone', endpoint: 'https://gone', p256dh: 'p', auth: 'a', userId: 'u1' },

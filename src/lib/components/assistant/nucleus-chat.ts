@@ -3,6 +3,7 @@ import { approvalActionLabel } from '$lib/chat/approval-copy'
 import { toolLabel } from '$lib/chat/chat-stream-types'
 import type { ChatProgressEvent } from '$lib/chat/consume-chat-ndjson'
 import type { PersistedChatMessage } from '$lib/chat/normalize-messages'
+import { m } from '$lib/paraglide/messages.js'
 import type { ToolStepStatus } from '$lib/tool-steps/summary'
 import { storedAttachmentMetas, type AssistantAttachmentMeta } from './attachments'
 
@@ -326,6 +327,6 @@ export function statusLabelForProgressEvent(event: ChatProgressEvent): string | 
     case 'tool_progress':
       return event.label || toolLabel(event.tool)
     case 'tool_result':
-      return 'Preparing your reply…'
+      return m.chat_preparing_reply()
   }
 }

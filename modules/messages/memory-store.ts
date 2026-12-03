@@ -1,6 +1,6 @@
 import { THREAD_REPLIERS, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Person, type Reaction, type ThreadStats } from './store'
 
-type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null }
+type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null; pushedAt?: Date | null }
 
 /** In-memory MessagesStore (tests). `onEvent` stands in for pg_notify. */
 export class MemoryMessagesStore implements MessagesStore {
@@ -71,6 +71,13 @@ export class MemoryMessagesStore implements MessagesStore {
   async setLastRead(id: string, userId: string, at: Date) {
     const rows = this.rows(id)
     rows.set(userId, { viewingAt: null, ...rows.get(userId), lastReadAt: at })
+  }
+  async pushedAt(id: string, userId: string) {
+    return this.rows(id).get(userId)?.pushedAt ?? null
+  }
+  async setPushed(id: string, userId: string, at: Date) {
+    const rows = this.rows(id)
+    rows.set(userId, { lastReadAt: null, viewingAt: null, ...rows.get(userId), pushedAt: at })
   }
   async setViewing(userId: string, conversationId: string | null, at: Date) {
     for (const [cid, rows] of this.members) {

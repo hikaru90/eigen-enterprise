@@ -181,7 +181,7 @@
   <button
     type="button"
     tabindex="-1"
-    aria-label="Close"
+    aria-label={m.chat_close()}
     class="spotlight-dim fixed inset-0 z-[55] cursor-default bg-overlay/40 backdrop-blur-[2px]"
     onmousedown={(event) => event.preventDefault()}
     onclick={() => close(true)}
@@ -201,7 +201,7 @@
       bind:this={dialogEl}
       role={active ? 'dialog' : undefined}
       aria-modal={active ? 'true' : undefined}
-      aria-label={active ? 'Ask the company brain' : undefined}
+      aria-label={active ? m.chat_bar_ask_label() : undefined}
       class={active
         ? 'spotlight-in fixed inset-x-4 top-[18vh] z-[56] mx-auto flex h-14 max-w-2xl'
         : 'flex h-full min-w-0 flex-1'}
@@ -225,8 +225,8 @@
           type="text"
           enterkeyhint="send"
           autocomplete="off"
-          placeholder="Ask the company brain…"
-          aria-label="Ask the company brain"
+          placeholder={m.chat_bar_placeholder()}
+          aria-label={m.chat_bar_ask_label()}
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
           data-testid="assistant-bar-input"
           onfocus={() => (cursorPlaced = true)}
@@ -277,7 +277,7 @@
           <button
             type="submit"
             class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            aria-label="Ask"
+            aria-label={m.chat_bar_ask()}
             disabled={!value.trim() || assistant.chat.busy || assistant.door.busy}
             data-testid="assistant-spotlight-submit"
           >
@@ -299,7 +299,7 @@
   <button
     type="button"
     class="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-    aria-label={assistant.open ? 'Close the assistant' : 'Open the assistant'}
+    aria-label={assistant.open ? m.chat_panel_close() : m.chat_panel_open()}
     aria-expanded={assistant.open}
     aria-controls="assistant-panel"
     onclick={() => assistant.toggle()}

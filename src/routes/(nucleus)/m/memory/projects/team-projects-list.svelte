@@ -52,7 +52,7 @@
             </div>
             {#if project.nextAction}
               <div class="flex items-start gap-x-[11px]">
-                <span class="shrink-0 text-xs leading-[1.2] text-foreground">Next</span>
+                <span class="shrink-0 text-xs leading-[1.2] text-foreground">{m.memory_timeline_next()}</span>
                 <span class="line-clamp-2 text-xs leading-[1.2] text-muted-foreground">
                   {project.nextAction.summary}
                 </span>

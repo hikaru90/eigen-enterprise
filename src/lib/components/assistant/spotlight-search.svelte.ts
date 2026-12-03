@@ -1,4 +1,5 @@
 import type { QuickSearchEntry } from '$lib/kernel/search-tools'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * The spotlight's quick search (wish b932e322): as the person types, search.quick
@@ -61,7 +62,7 @@ export class SpotlightSearch {
       const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
       const body = (await res.json()) as { results?: QuickSearchEntry[]; error?: string }
       if (ctrl.signal.aborted) return
-      if (!res.ok || !body.results) throw new Error(body.error ?? `Search failed (${res.status}).`)
+      if (!res.ok || !body.results) throw new Error(body.error ?? m.chat_search_failed({ status: res.status }))
       this.results = body.results
       this.selected = -1
       this.error = null

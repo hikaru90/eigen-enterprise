@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MemorySave } from './assistant-chat.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Saved to memory" (wish 390d1756): a quiet line under the Ask pill each time the chat saves
@@ -18,7 +19,7 @@
       data-testid="memory-toast"
       onanimationend={() => (dismissed = saved.id)}
     >
-      <span class="shrink-0 font-medium text-foreground">Saved to memory</span>
+      <span class="shrink-0 font-medium text-foreground">{m.brain_saved_to_memory()}</span>
       {#if saved.gist}
         <span class="min-w-0 truncate text-muted-foreground" data-testid="memory-toast-gist">{saved.gist}</span>
       {/if}

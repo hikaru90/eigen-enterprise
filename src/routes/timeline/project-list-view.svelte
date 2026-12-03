@@ -53,7 +53,7 @@
         {#if readOnly}
           <span
             class="mt-1 size-3.5 shrink-0 rounded-full border border-border {completed ? 'bg-muted-foreground/40' : ''}"
-            aria-label={completed ? 'Done' : 'Open'}
+            aria-label={completed ? m.graph_temporal_done() : m.graph_temporal_status_open()}
             role="img"
           ></span>
         {:else}

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  /* eslint-disable svelte/no-navigation-without-resolve -- the module filter is resolve() + a query string */
   import { onMount } from 'svelte'
+  /* eslint-disable svelte/no-navigation-without-resolve -- the module filter is resolve() + a query string */
   import { SvelteMap } from 'svelte/reactivity'
   import { resolve } from '$app/paths'
   import {
@@ -14,9 +13,11 @@
     type ActivitySpendBucket,
   } from '$lib/activity/spend-chart'
   import AiDateRangePicker from '$lib/components/ai-date-range-picker.svelte'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
+  import { m } from '$lib/paraglide/messages.js'
   import { formatActivityCredits } from '$lib/pricing/credits'
   import { docTitle } from '$lib/shell/title'
   import { nextSort, type SortState } from '$lib/table/sort'
@@ -231,32 +232,32 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Activity', 'Your company brain')}</title>
+  <title>{docTitle(m.chat_tab_activity(), m.chat_panel_label())}</title>
 </svelte:head>
 
 <SectionHeader
-  title="Activity"
-  description="What the assistant and the system did, newest first."
+  title={m.chat_tab_activity()}
+  description={m.chat_activity_line()}
 />
 
-<section class="mt-6" aria-label="Activity log" data-testid="activity-log">
+<section class="mt-6" aria-label={m.chat_activity_log()} data-testid="activity-log">
   {#if data.modules.length > 1}
     <nav
       class="mb-4 flex flex-wrap gap-1.5"
-      aria-label="Filter by module"
+      aria-label={m.chat_activity_filter()}
       data-testid="activity-filter"
     >
       <a
         href={resolve('/(nucleus)/assistant/activity')}
         aria-current={data.module === null ? 'page' : undefined}
-        class={chip(data.module === null)}>All</a
+        class={chip(data.module === null)}>{m.chat_activity_all()}</a
       >
-      {#each data.modules as m (m.id)}
+      {#each data.modules as mod (mod.id)}
         <a
-          href={`${resolve('/(nucleus)/assistant/activity')}?module=${encodeURIComponent(m.id)}`}
-          aria-current={data.module === m.id ? 'page' : undefined}
-          data-testid="activity-filter-{m.id}"
-          class={chip(data.module === m.id)}>{m.label}</a
+          href={`${resolve('/(nucleus)/assistant/activity')}?module=${encodeURIComponent(mod.id)}`}
+          aria-current={data.module === mod.id ? 'page' : undefined}
+          data-testid="activity-filter-{mod.id}"
+          class={chip(data.module === mod.id)}>{mod.label}</a
         >
       {/each}
     </nav>
@@ -267,7 +268,7 @@
       class="rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground"
       data-testid="activity-log-empty"
     >
-      Nothing has happened yet.
+      {m.chat_activity_empty()}
     </p>
   {:else}
     <div class="flex flex-col gap-6">
@@ -295,10 +296,10 @@
                     >
                     {#if entry.outcome === 'done'}
                       <span class="shrink-0 text-xs text-emerald-700 dark:text-emerald-400"
-                        >Done</span
+                        >{m.chat_step_done()}</span
                       >
                     {:else if entry.outcome === 'failed'}
-                      <span class="shrink-0 text-xs text-destructive">Didn't work</span>
+                      <span class="shrink-0 text-xs text-destructive">{m.chat_activity_didnt_work()}</span>
                     {/if}
                   </summary>
                   <ul
@@ -320,7 +321,7 @@
 </section>
 
 <div class="mt-10 flex items-center justify-between">
-  <h2 class="text-sm font-semibold">AI usage</h2>
+  <h2 class="text-sm font-semibold">{m.chat_activity_ai_usage()}</h2>
   <AiDateRangePicker
     from={fromDate ?? undefined}
     to={toDate ?? undefined}
@@ -333,7 +334,7 @@
 </div>
 
 {#if isLoading}
-  <p class="text-muted-foreground py-8 text-center text-xs">Loading activity…</p>
+  <p class="text-muted-foreground py-8 text-center text-xs">{m.chat_activity_loading()}</p>
 {:else if loadError}
   <ErrorNotice
     class="items-center py-8 text-center text-xs"
@@ -351,13 +352,12 @@
 
   <Card.Root class="mt-4 border border-border bg-card shadow-none ring-0">
     <Card.Header>
-      <Card.Title class="text-sm">Calls</Card.Title>
+      <Card.Title class="text-sm">{m.chat_activity_calls()}</Card.Title>
       <Card.Description class="text-muted-foreground text-xs">
-        All LLM gateway calls and agent tool operations.
+        {m.chat_activity_calls_line()}
         {#if sort}
           <span data-testid="activity-calls-sort-scope"
-            >Sorted across all {filteredCalls.length} loaded calls, one row per call; sort the column
-            a third time to group them again.</span
+            >{m.chat_activity_sorted({ count: filteredCalls.length })}</span
           >
         {/if}
       </Card.Description>
@@ -366,17 +366,17 @@
       <table class="w-full text-left text-xs">
         <thead class="bg-muted/50 border-b border-border">
           <tr>
-            <SortableHead label="When" sortKey="when" {sort} class="p-2" onsort={sortBy} />
-            <SortableHead label="Provider" sortKey="provider" {sort} class="p-2" onsort={sortBy} />
+            <SortableHead label={m.chat_activity_col_when()} sortKey="when" {sort} class="p-2" onsort={sortBy} />
+            <SortableHead label={m.chat_activity_col_provider()} sortKey="provider" {sort} class="p-2" onsort={sortBy} />
             <SortableHead
-              label="Operation"
+              label={m.chat_activity_col_operation()}
               sortKey="operation"
               {sort}
               class="p-2"
               onsort={sortBy}
             />
-            <SortableHead label="Duration" sortKey="duration" {sort} class="p-2" onsort={sortBy} />
-            <SortableHead label="Credits" sortKey="credits" {sort} class="p-2" onsort={sortBy} />
+            <SortableHead label={m.chat_activity_col_duration()} sortKey="duration" {sort} class="p-2" onsort={sortBy} />
+            <SortableHead label={m.chat_activity_col_credits()} sortKey="credits" {sort} class="p-2" onsort={sortBy} />
           </tr>
         </thead>
         <tbody>
@@ -420,7 +420,7 @@
                   >
                 {/if}
                 {#if hasMultipleCalls}
-                  <span class="text-xs text-muted-foreground">({group.calls.length} calls)</span>
+                  <span class="text-xs text-muted-foreground">{m.chat_activity_group_calls({ count: group.calls.length })}</span>
                 {/if}
               </td>
               <td class="p-2 font-mono text-xs text-muted-nowrap">{formatDuration(dur)}</td>
@@ -468,13 +468,13 @@
             {/if}
           {:else}
             <tr>
-              <td class="text-muted-foreground p-4 text-xs" colspan="5">No activity logged yet.</td>
+              <td class="text-muted-foreground p-4 text-xs" colspan="5">{m.chat_activity_none()}</td>
             </tr>
           {/each}
         </tbody>
         <tfoot class="border-t-2 border-border bg-muted/30">
           <tr>
-            <td class="p-2 text-right text-xs font-medium" colspan="4">Total (this page)</td>
+            <td class="p-2 text-right text-xs font-medium" colspan="4">{m.chat_activity_page_total()}</td>
             <td class="p-2 font-mono text-xs tabular-nums">{pageTotalCredits}</td>
           </tr>
         </tfoot>
@@ -490,13 +490,13 @@
             currentPage = currentPage - 1
           }}
         >
-          <Button variant="outline" size="xs">Previous</Button>
+          <Button variant="outline" size="xs">{m.chat_activity_previous()}</Button>
         </button>
       {/if}
       <span class="text-muted-foreground text-xs">
-        Page {currentPage} of {totalPages}
-        ({grouped.length}
-        {sort ? 'calls' : 'groups'})
+        {sort
+          ? m.chat_activity_page_calls({ page: currentPage, pages: totalPages, count: grouped.length })
+          : m.chat_activity_page_groups({ page: currentPage, pages: totalPages, count: grouped.length })}
       </span>
       {#if currentPage < totalPages}
         <button
@@ -504,7 +504,7 @@
             currentPage = currentPage + 1
           }}
         >
-          <Button variant="outline" size="xs">Next</Button>
+          <Button variant="outline" size="xs">{m.chat_activity_next()}</Button>
         </button>
       {/if}
     </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Brain from '@lucide/svelte/icons/brain'
   import ChevronRight from '@lucide/svelte/icons/chevron-right'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The model's reasoning before a reply (reasoning models such as DeepSeek return it):
@@ -19,7 +20,7 @@
     class="inline-flex min-h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-1 text-[13px] text-muted-foreground select-none hover:text-foreground [&::-webkit-details-marker]:hidden"
   >
     <Brain class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-    Reasoning
+    {m.chat_reasoning()}
     <ChevronRight
       class="size-3.5 shrink-0 transition-transform group-open/reasoning:rotate-90"
       aria-hidden="true"

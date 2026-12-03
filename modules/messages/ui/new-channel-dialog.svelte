@@ -7,6 +7,7 @@
   import UserAvatar from '$lib/components/user-avatar.svelte'
   import type { PresenceView } from '$lib/messages/presence'
   import PresenceDot from '$lib/messages/presence-dot.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { NEW_CONVERSATION_DIALOG_CLASS, NEW_CONVERSATION_DIALOG_STYLE, NEW_CONVERSATION_FORM_STYLE, personLabel, toggle, type PickPerson } from './new-conversation'
 
   /**
@@ -48,11 +49,11 @@
     <form {onsubmit} class="flex min-w-0 flex-col gap-4"
     style={NEW_CONVERSATION_FORM_STYLE} data-testid="messages-channel-form">
       <Dialog.Header>
-        <Dialog.Title>New channel</Dialog.Title>
-        <Dialog.Description>A place for a topic or a team.</Dialog.Description>
+        <Dialog.Title>{m.messages_channel_new()}</Dialog.Title>
+        <Dialog.Description>{m.messages_channel_new_line()}</Dialog.Description>
       </Dialog.Header>
       <div class="flex flex-col gap-1.5">
-        <Label for="channel-name">Name</Label>
+        <Label for="channel-name">{m.messages_channel_name()}</Label>
         <Input
           id="channel-name"
           bind:value={channelName}
@@ -62,11 +63,11 @@
         />
       </div>
       <div class="flex flex-col gap-1.5">
-        <Label for="channel-topic">Topic (optional)</Label>
-        <Input id="channel-topic" bind:value={channelTopic} placeholder="What it's about" />
+        <Label for="channel-topic">{m.messages_channel_topic()}</Label>
+        <Input id="channel-topic" bind:value={channelTopic} placeholder={m.messages_channel_topic_placeholder()} />
       </div>
       <fieldset class="flex flex-col gap-2">
-        <legend class="mb-1 text-sm font-medium">Who can see it</legend>
+        <legend class="mb-1 text-sm font-medium">{m.messages_channel_who()}</legend>
         <label class="flex items-start gap-2 text-sm">
           <input
             type="radio"
@@ -76,7 +77,7 @@
             data-testid="channel-public"
           />
           <span
-            ><span class="font-medium">Everyone</span> — anyone in the company can read and post.</span
+            ><span class="font-medium">{m.messages_channel_everyone()}</span> {m.messages_channel_everyone_line()}</span
           >
         </label>
         <label class="flex items-start gap-2 text-sm">
@@ -88,7 +89,7 @@
             data-testid="channel-private"
           />
           <span
-            ><span class="font-medium">Private</span> — only the people and groups you invite.</span
+            ><span class="font-medium">{m.messages_channel_private()}</span> {m.messages_channel_private_line()}</span
           >
         </label>
       </fieldset>
@@ -98,7 +99,7 @@
           data-testid="channel-invite"
         >
           {#if groups.length > 0}
-            <p class="text-xs font-medium text-muted-foreground">Groups</p>
+            <p class="text-xs font-medium text-muted-foreground">{m.messages_channel_groups()}</p>
             {#each groups as g (g.id)}
               <label class="flex min-w-0 items-center gap-2 text-sm">
                 <input
@@ -110,9 +111,9 @@
               </label>
             {/each}
           {/if}
-          <p class="text-xs font-medium text-muted-foreground">People</p>
+          <p class="text-xs font-medium text-muted-foreground">{m.messages_channel_people()}</p>
           {#if people.length === 0}<p class="text-xs text-muted-foreground">
-              No one else in the company yet.
+              {m.messages_channel_no_one()}
             </p>{/if}
           {#each people as p (p.id)}
             <label class="flex min-w-0 items-center gap-2 text-sm" data-testid="channel-invite-person">
@@ -137,9 +138,9 @@
       {/if}
       {@render error?.()}
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (open = false)}>Cancel</Button
+        <Button type="button" variant="outline" onclick={() => (open = false)}>{m.messages_cancel()}</Button
         >
-        <Button type="submit" data-testid="channel-create">Create channel</Button>
+        <Button type="submit" data-testid="channel-create">{m.messages_channel_create()}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

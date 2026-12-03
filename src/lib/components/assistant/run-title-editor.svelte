@@ -4,6 +4,7 @@
   import { RUN_TITLE_MAX, renameRunBody } from '$lib/agent-runs/rename'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Inline rename for one conversation (Contribute 495e40bb). The caller draws
@@ -69,7 +70,7 @@
       const body = (await res.json()) as { run: RunSummary } | Record<string, unknown>
       if (!res.ok || !('run' in body)) {
         problem = shownErrorOf(body) ?? {
-          error: `The name was not saved (HTTP ${res.status}).`,
+          error: m.chat_rename_failed_status({ status: res.status }),
           agent: null,
         }
         return
@@ -78,7 +79,7 @@
       onrenamed(body.run as RunSummary)
     } catch (err) {
       console.error('[assistant] rename failed', err)
-      problem = { error: 'The name was not saved.', agent: null }
+      problem = { error: m.chat_rename_failed(), agent: null }
     } finally {
       saving = false
     }
@@ -108,7 +109,7 @@
       type="text"
       bind:value={draft}
       maxlength={RUN_TITLE_MAX}
-      aria-label="Conversation name"
+      aria-label={m.chat_rename_input()}
       aria-invalid={problem ? 'true' : undefined}
       disabled={saving}
       class="w-full min-w-0 rounded-md border border-input bg-background px-2 py-1 text-sm font-medium outline-none focus-visible:ring-2 -ring {inputClass}"

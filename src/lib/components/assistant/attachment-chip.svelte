@@ -4,6 +4,7 @@
   import Image from '@lucide/svelte/icons/image'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import X from '@lucide/svelte/icons/x'
+  import { m } from '$lib/paraglide/messages.js'
   import { formatAttachmentSize } from './attachments'
 
   /**
@@ -41,7 +42,7 @@
   data-testid={testid}
 >
   {#if reading}
-    <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-label="Reading" />
+    <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} aria-label={m.chat_attachment_reading_label()} />
   {:else if kind === 'image'}
     <Image class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
   {:else}
@@ -49,14 +50,14 @@
   {/if}
   <span class="min-w-0 truncate" title={name}>{name}</span>
   <span class={tone === 'user' ? 'shrink-0 opacity-75' : 'shrink-0 text-muted-foreground'}>
-    {reading ? 'Reading…' : formatAttachmentSize(sizeBytes)}
+    {reading ? m.chat_attachment_reading() : formatAttachmentSize(sizeBytes)}
   </span>
   {#if onremove}
     <button
       type="button"
       class="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
-      aria-label={`Remove ${name}`}
-      title={`Remove ${name}`}
+      aria-label={m.chat_attachment_remove({ name })}
+      title={m.chat_attachment_remove({ name })}
       onclick={onremove}
     >
       <X class="size-3.5" strokeWidth={1.75} aria-hidden="true" />

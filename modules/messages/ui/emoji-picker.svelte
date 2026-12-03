@@ -2,6 +2,7 @@
   import Clock from '@lucide/svelte/icons/clock'
   import { onMount, tick } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     loadEmojiCatalog,
     searchEmoji,
@@ -50,11 +51,11 @@
   const results = $derived(catalog && searching ? searchEmoji(catalog, query) : [])
   const sections = $derived.by((): Section[] => {
     if (!catalog) return []
-    if (searching) return [{ key: 'results', label: 'Search results', emoji: results }]
+    if (searching) return [{ key: 'results', label: m.messages_emoji_results(), emoji: results }]
     const recentEmoji = recent.map((e) => byEmoji.get(e) ?? { emoji: e, label: e, tags: [] })
     return [
       ...(recentEmoji.length > 0
-        ? [{ key: RECENT_KEY, label: 'Recently used', emoji: recentEmoji }]
+        ? [{ key: RECENT_KEY, label: m.messages_emoji_recent(), emoji: recentEmoji }]
         : []),
       ...catalog.groups,
     ]
@@ -178,8 +179,8 @@
       bind:value={query}
       type="search"
       class="h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      placeholder="Search emoji"
-      aria-label="Search emoji"
+      placeholder={m.messages_emoji_search()}
+      aria-label={m.messages_emoji_search()}
       autocomplete="off"
       spellcheck="false"
       data-testid="emoji-picker-search"
@@ -191,18 +192,18 @@
   {#if loadError}
     <ErrorNotice
       class="items-center px-3 py-6 text-center"
-      error="Couldn’t load the emoji list: {loadError}"
+      error={m.messages_emoji_load_error({ error: loadError })}
       attempted="Loading the emoji list for the emoji picker"
     />
   {:else if !catalog}
-    <p class="px-3 py-6 text-center text-sm text-muted-foreground" role="status">Loading emoji…</p>
+    <p class="px-3 py-6 text-center text-sm text-muted-foreground" role="status">{m.messages_emoji_loading()}</p>
   {:else}
     <nav
       class="flex items-center gap-px border-b border-border px-1.5 pb-1"
-      aria-label="Emoji categories"
+      aria-label={m.messages_emoji_categories()}
     >
       {#if recent.length > 0}
-        {@render categoryButton(RECENT_KEY, 'Recently used', null)}
+        {@render categoryButton(RECENT_KEY, m.messages_emoji_recent(), null)}
       {/if}
       {#each catalog.groups as g (g.key)}
         {@render categoryButton(g.key, g.label, g.emoji[0]?.emoji ?? null)}
@@ -218,7 +219,7 @@
     >
       {#if searching && results.length === 0}
         <p class="px-2 py-6 text-center text-sm text-muted-foreground">
-          No emoji match “{query.trim()}”.
+          {m.messages_emoji_no_match({ query: query.trim() })}
         </p>
       {/if}
       {#each sections as s (s.key)}

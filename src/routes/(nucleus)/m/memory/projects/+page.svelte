@@ -23,7 +23,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle('Projects', m.projects_title())}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_projects(), m.projects_title())}</title></svelte:head>
 
 <div class="flex min-h-[70dvh] flex-1 flex-col overflow-hidden">
   <!-- The company's Roadmap, pinned first for everyone (P-4). -->

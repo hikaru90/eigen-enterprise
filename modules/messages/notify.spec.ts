@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { coworkerEmail } from '$lib/coworkers/handle'
-import { mentionedIds, notifyNewMessage, primaryHandle, type PushPort } from './notify'
-import { createChannel, openDm, postMessage, setViewing } from './service'
+import { clearReadNotifications, mentionedIds, notifyNewMessage, primaryHandle, type ClearPort, type PushPort } from './notify'
+import { createChannel, markRead, openDm, postMessage, setViewing } from './service'
 import { addCoworker, fixture } from './test-fixtures'
 
 const people = [
@@ -117,5 +117,39 @@ describe('notifyNewMessage', () => {
     const { port, sent } = pushFake(['bea', 'owner', 'carl'])
     expect(await notifyNewMessage(deps, port, conversation, message)).toEqual(['bea'])
     expect(sent[0].title).toBe('Carl Member replied to you in #general')
+  })
+})
+
+describe('read on one device, cleared on all (wish 0c009f9c)', () => {
+  it('a read clears the pushes only when something was pushed since the last read', async () => {
+    const { deps } = fixture()
+    const dm = await openDm(deps, 'bea', ['carl'])
+    const first = await postMessage(deps, 'bea', dm.id, 'hi')
+    const { port } = pushFake(['carl'])
+    await notifyNewMessage(deps, port, first.conversation, first.message)
+    expect(await markRead(deps, 'carl', dm.id)).toEqual({ clearPushes: true })
+    // Nothing pushed since: reading again sends nothing to the devices.
+    expect(await markRead(deps, 'carl', dm.id)).toEqual({ clearPushes: false })
+  })
+
+  it('unread that never reached a device (no push) needs no clear', async () => {
+    const { deps } = fixture()
+    const dm = await openDm(deps, 'bea', ['carl'])
+    await postMessage(deps, 'bea', dm.id, 'hi')
+    expect(await markRead(deps, 'carl', dm.id)).toEqual({ clearPushes: false })
+  })
+
+  it("sends the conversation's tag and the person's fresh total unread to their devices", async () => {
+    const { deps } = fixture()
+    const dm = await openDm(deps, 'bea', ['carl'])
+    await postMessage(deps, 'bea', dm.id, 'hi')
+    const pub = await createChannel(deps, 'owner', { name: 'general', private: false })
+    await postMessage(deps, 'owner', pub.id, 'chatter')
+    await markRead(deps, 'carl', dm.id)
+    const cleared: Array<{ userId: string; tag: string; badge: number }> = []
+    const port: ClearPort = { clear: async (userId, p) => void cleared.push({ userId, ...p }) }
+    await clearReadNotifications(deps, port, 'carl', dm.id)
+    // The DM is read; #general still has one unread.
+    expect(cleared).toEqual([{ userId: 'carl', tag: `messages-${dm.id}`, badge: 1 }])
   })
 })

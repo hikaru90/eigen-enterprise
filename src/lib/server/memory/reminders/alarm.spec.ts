@@ -23,6 +23,7 @@ describe('reminder alarms', () => {
       timeZoneOf: async () => 'Europe/Berlin',
       now: () => now,
       newId: () => `rem-${++n}`,
+      clearAlarm: async () => {},
       usersWithActiveReminders: async () => [ONY],
       hasPushDevice: async () => device,
       push,

@@ -26,27 +26,34 @@
   const columns: Array<{ status: Status; title: string; empty: string; dot: string }> = [
     {
       status: 'planned',
-      title: 'Planned',
-      empty: 'Nothing planned.',
+      title: m.memory_roadmap_planned(),
+      empty: m.memory_roadmap_planned_empty(),
       dot: 'bg-muted-foreground/40',
     },
     {
       status: 'in_progress',
-      title: 'In progress',
-      empty: 'Nothing in progress.',
+      title: m.memory_roadmap_in_progress(),
+      empty: m.memory_roadmap_in_progress_empty(),
       dot: 'bg-primary',
     },
-    { status: 'shipped', title: 'Shipped', empty: 'Nothing shipped yet.', dot: 'bg-foreground' },
+    {
+      status: 'shipped',
+      title: m.memory_roadmap_shipped(),
+      empty: m.memory_roadmap_shipped_empty(),
+      dot: 'bg-foreground',
+    },
   ]
   const moves: Record<Status, Array<{ to: Status; label: string }>> = {
-    planned: [{ to: 'in_progress', label: 'Start' }],
+    planned: [{ to: 'in_progress', label: m.memory_roadmap_move_start() }],
     in_progress: [
-      { to: 'planned', label: 'Back to planned' },
-      { to: 'shipped', label: 'Mark shipped' },
+      { to: 'planned', label: m.memory_roadmap_move_back() },
+      { to: 'shipped', label: m.memory_roadmap_move_ship() },
     ],
-    shipped: [{ to: 'in_progress', label: 'Reopen' }],
+    shipped: [{ to: 'in_progress', label: m.memory_roadmap_move_reopen() }],
   }
   const kinds = ['feature', 'fix', 'chore'] as const
+  const kindLabel = (k: string) =>
+    k === 'feature' ? m.memory_roadmap_kind_feature() : k === 'fix' ? m.memory_roadmap_kind_fix() : k === 'chore' ? m.memory_roadmap_kind_chore() : k
 
   let adding = $state(false)
   let editing = $state<string | null>(null)
@@ -58,7 +65,7 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Roadmap', m.projects_title())}</title>
+  <title>{docTitle(m.memory_roadmap_card_title(), m.projects_title())}</title>
 </svelte:head>
 
 <div
@@ -72,18 +79,17 @@
         class="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       >
         <ArrowLeftIcon class="size-3.5" aria-hidden="true" />
-        Projects
+        {m.projects_title()}
       </a>
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="text-base font-semibold">Roadmap</h2>
+        <h2 class="text-base font-semibold">{m.memory_roadmap_card_title()}</h2>
         <Badge variant="outline" class="gap-1" data-testid="roadmap-system-badge">
           <PinIcon class="size-3" aria-hidden="true" />
-          System project
+          {m.memory_roadmap_system_project()}
         </Badge>
       </div>
       <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-        The company's plan — what is planned, what is being built, what shipped. You and the agent
-        keep it; its items are this project's tasks.
+        {m.memory_roadmap_intro()}
       </p>
     </div>
     {#if data.canEdit && !adding}
@@ -94,11 +100,11 @@
         data-testid="roadmap-add-open"
       >
         <PlusIcon class="size-3.5" aria-hidden="true" />
-        Add item
+        {m.memory_roadmap_add_item()}
       </Button>
     {:else if !data.canEdit}
       <p class="text-xs text-muted-foreground" data-testid="roadmap-read-only">
-        Only the owner and admins change the roadmap.
+        {m.memory_roadmap_read_only()}
       </p>
     {/if}
   </header>
@@ -124,17 +130,27 @@
           if (result.type === 'success') adding = false
         }}
     >
-      <Input name="title" placeholder="What should be built?" aria-label="Title" required />
-      <Textarea name="detail" rows={2} placeholder="Details (optional)" aria-label="Details" />
+      <Input
+        name="title"
+        placeholder={m.memory_roadmap_title_placeholder()}
+        aria-label={m.memory_roadmap_field_title()}
+        required
+      />
+      <Textarea
+        name="detail"
+        rows={2}
+        placeholder={m.memory_roadmap_details_placeholder()}
+        aria-label={m.memory_roadmap_field_details()}
+      />
       <div class="flex flex-wrap items-center gap-2">
-        <select name="kind" aria-label="Kind" class={selectClass}>
-          {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
+        <select name="kind" aria-label={m.memory_roadmap_field_kind()} class={selectClass}>
+          {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
         </select>
         <div class="ml-auto flex gap-2">
           <Button type="button" variant="ghost" size="sm" onclick={() => (adding = false)}
-            >Cancel</Button
+            >{m.memory_roadmap_cancel()}</Button
           >
-          <Button type="submit" size="sm">Add to planned</Button>
+          <Button type="submit" size="sm">{m.memory_roadmap_add_to_planned()}</Button>
         </div>
       </div>
     </form>
@@ -172,30 +188,37 @@
                   }}
               >
                 <input type="hidden" name="id" value={item.id} />
-                <Input name="title" value={item.title} aria-label="Title" required />
-                <Textarea name="detail" rows={2} value={item.detail} aria-label="Details" />
+                <Input name="title" value={item.title} aria-label={m.memory_roadmap_field_title()} required />
+                <Textarea
+                  name="detail"
+                  rows={2}
+                  value={item.detail}
+                  aria-label={m.memory_roadmap_field_details()}
+                />
                 <div class="flex flex-wrap items-center gap-2">
-                  <select name="kind" aria-label="Kind" class={selectClass} value={item.kind}>
-                    {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
+                  <select name="kind" aria-label={m.memory_roadmap_field_kind()} class={selectClass} value={item.kind}>
+                    {#each kinds as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
                   </select>
                   <div class="ml-auto flex gap-1">
                     <Button type="button" variant="ghost" size="sm" onclick={() => (editing = null)}
-                      >Cancel</Button
+                      >{m.memory_roadmap_cancel()}</Button
                     >
-                    <Button type="submit" size="sm">Save</Button>
+                    <Button type="submit" size="sm">{m.memory_roadmap_save()}</Button>
                   </div>
                 </div>
               </form>
             {:else}
               <div class="flex items-start justify-between gap-2">
                 <p class="min-w-0 font-medium break-words">{item.title}</p>
-                <Badge variant="outline" class="shrink-0 capitalize">{item.kind}</Badge>
+                <Badge variant="outline" class="shrink-0 capitalize">{kindLabel(item.kind)}</Badge>
               </div>
               {#if item.detail}
                 <p class="text-xs text-foreground/60">{item.detail}</p>
               {/if}
               {#if item.status === 'shipped'}
-                <p class="text-xs text-muted-foreground">Shipped {shippedOn(item.shippedAt)}</p>
+                <p class="text-xs text-muted-foreground">
+                  {m.memory_roadmap_shipped_on({ date: shippedOn(item.shippedAt) })}
+                </p>
               {/if}
               {#if data.canEdit}
                 <div class="flex flex-wrap gap-1 pt-1">
@@ -206,7 +229,8 @@
                       <Button type="submit" variant="outline" size="sm">{move.label}</Button>
                     </form>
                   {/each}
-                  <Button variant="ghost" size="sm" onclick={() => (editing = item.id)}>Edit</Button
+                  <Button variant="ghost" size="sm" onclick={() => (editing = item.id)}
+                    >{m.memory_roadmap_edit()}</Button
                   >
                 </div>
               {/if}

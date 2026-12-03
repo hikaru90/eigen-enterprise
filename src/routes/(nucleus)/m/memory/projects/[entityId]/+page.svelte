@@ -2,8 +2,8 @@
   import type { TemporalEventListItem } from '../../../../../api/temporal-events/+server'
   import type { PageData } from './$types'
   import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left'
-  import FolderKanbanIcon from '@lucide/svelte/icons/folder-kanban'
   import FileTextIcon from '@lucide/svelte/icons/file-text'
+  import FolderKanbanIcon from '@lucide/svelte/icons/folder-kanban'
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
   import PencilLine from '@lucide/svelte/icons/pencil-line'
   import SparklesIcon from '@lucide/svelte/icons/sparkles'
@@ -254,7 +254,7 @@
       : 'rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground'
 </script>
 
-<svelte:head><title>{docTitle('Project', m.projects_title())}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_task_project(), m.projects_title())}</title></svelte:head>
 
 <div
   class="flex min-h-[70dvh] w-full flex-1 flex-col overflow-hidden px-4 pt-6 sm:px-8"

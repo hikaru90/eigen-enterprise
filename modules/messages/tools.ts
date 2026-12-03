@@ -139,6 +139,12 @@ async function liveCoworkers(): Promise<CoworkerPresencePort> {
   return (await import('./coworker-presence')).coworkerPresenceVia((await import('./typing')).typingBoard())
 }
 
+function liveReadElsewhere(d: MessagesDeps, userId: string, conversationId: string): void {
+  import('./live')
+    .then(({ pushReadElsewhere }) => pushReadElsewhere(d, userId, conversationId))
+    .catch((err) => console.error('[messages] clearing read notifications failed', { conversationId, err }))
+}
+
 function livePush(d: MessagesDeps, c: Conversation, m: MessageDto): void {
   import('./live')
     .then(({ pushNewMessage }) => pushNewMessage(d, c, m))
@@ -430,7 +436,9 @@ export function createMessagesTools(
       async (userId, d, i) => ({ message: await toggleReaction(d, userId, i.message_id, i.emoji) }),
     ),
     write('messages.mark_read', 'Mark a conversation read.', 'Marked a conversation read', conversationInput, async (userId, d, i) => {
-      await markRead(d, userId, i.conversation_id)
+      const { clearPushes } = await markRead(d, userId, i.conversation_id)
+      // Read here, gone on every device (wish 0c009f9c).
+      if (clearPushes) liveReadElsewhere(d, userId, i.conversation_id)
     }),
     write(
       'messages.set_do_not_disturb',

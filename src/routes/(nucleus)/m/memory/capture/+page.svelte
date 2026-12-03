@@ -381,10 +381,10 @@
 
 <svelte:head><title>{docTitle(m.memory_tab_knows(), m.brain_title())}</title></svelte:head>
 
-<div
-  class="flex min-h-[70dvh] w-full max-w-4xl flex-1 flex-col overflow-hidden pt-6 sm:px-3"
-  data-testid="brain-knows"
->
+<!-- One page scroll (wishes 7703e12c, f05239eb): the shell's content pane scrolls the whole
+     page. No fixed-height box with its own clipped scroller: with the Lightning card and
+     Patterns above it, that box left the list no room (on a phone, none at all). -->
+<div class="flex w-full max-w-4xl shrink-0 flex-col pt-6 pb-10 sm:px-3" data-testid="brain-knows">
   <div class="relative z-10 shrink-0 space-y-4 bg-background px-5">
     <TellTheBrain />
     <a
@@ -418,7 +418,7 @@
     {/if}
   </div>
 
-  <div class="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-6">
+  <div class="relative z-0 flex flex-col px-5 pt-6">
     {#if recentSyncError}
       <ErrorNotice
         class="mb-3"
@@ -433,7 +433,7 @@
         attempted="Opening, retrying or deleting a thought on Memory › What the brain knows (/m/memory/capture)"
       />
     {/if}
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div class="flex flex-col">
       <CaptureRecentThoughts
         thoughts={recentThoughts}
         {thoughtDetails}

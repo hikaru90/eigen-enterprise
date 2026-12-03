@@ -23,7 +23,7 @@
   import { renderMessageMarkdown, type MentionOptions } from './markdown'
   import MessageEdit from './message-edit.svelte'
   import ReplyQuote from './reply-quote.svelte'
-  import { formatSize, reactedBy, reactionTitle, relativeTime, threadSummary, voiceClipUrl, type MessageView } from './view'
+  import { formatSize, reactedBy, reactionTitle, relativeTime, replyCount, threadSummary, voiceClipUrl, type MessageView } from './view'
   import VoicePlayer from './voice-player.svelte'
 
   /**
@@ -189,7 +189,7 @@
 </script>
 
 {#snippet edited(at: string)}
-  <span class="ml-1 text-xs text-muted-foreground" title={fullFmt.format(new Date(at))} data-testid="messages-edited">(edited)</span>
+  <span class="ml-1 text-xs text-muted-foreground" title={fullFmt.format(new Date(at))} data-testid="messages-edited">{msg.messages_row_edited()}</span>
 {/snippet}
 
 <!-- A focusable row (ARIA feed pattern): Tab reaches its actions, the menu key opens its menu, R replies. -->
@@ -266,7 +266,7 @@
     {/if}
 
     {#if m.deleted}
-      <p class="text-sm leading-6 text-muted-foreground italic" data-testid="messages-deleted">Message deleted</p>
+      <p class="text-sm leading-6 text-muted-foreground italic" data-testid="messages-deleted">{msg.messages_row_deleted()}</p>
     {:else if m.call}
       {@const answered = m.call.outcome === 'ended'}
       <p
@@ -328,7 +328,7 @@
                 </span>
                 <span class="min-w-0">
                   <span class="block truncate text-sm font-semibold">{f.name}</span>
-                  <span class="block text-xs text-muted-foreground">{formatSize(f.size)} · Open in Drive</span>
+                  <span class="block text-xs text-muted-foreground">{formatSize(f.size)} · {msg.messages_row_open_in_drive()}</span>
                 </span>
               </a>
             {/if}
@@ -359,8 +359,8 @@
         <button
           type="button"
           class="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100"
-          aria-label="Add reaction"
-          title="Add reaction"
+          aria-label={msg.messages_row_add_reaction()}
+          title={msg.messages_row_add_reaction()}
           onclick={togglePicker}><SmilePlus class="size-3.5" /></button
         >
       </div>
@@ -383,8 +383,8 @@
           </span>
         {/if}
         <span class="truncate text-xs">
-          <span class="font-semibold text-primary">{m.replyCount} {m.replyCount === 1 ? 'reply' : 'replies'}</span>
-          {#if m.lastReplyAt}<span class="text-muted-foreground"> · last reply {relativeTime(m.lastReplyAt, now)}</span>{/if}
+          <span class="font-semibold text-primary">{replyCount(m.replyCount)}</span>
+          {#if m.lastReplyAt}<span class="text-muted-foreground"> · {msg.messages_thread_last_reply({ when: relativeTime(m.lastReplyAt, now) })}</span>{/if}
         </span>
       </button>
     {/if}
@@ -397,14 +397,14 @@
         pickerOpen ? 'flex' : 'hidden group-hover/row:flex group-focus-within/row:flex',
       ]}
       role="toolbar"
-      aria-label="Message actions"
+      aria-label={msg.messages_row_actions()}
       data-testid="messages-actions"
     >
       <button
         type="button"
         class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-        aria-label="Add reaction"
-        title="Add reaction"
+        aria-label={msg.messages_row_add_reaction()}
+        title={msg.messages_row_add_reaction()}
         data-testid="messages-react"
         bind:this={reactEl}
         onclick={togglePicker}><SmilePlus class="size-4" /></button
@@ -413,8 +413,8 @@
         <button
           type="button"
           class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Reply"
-          title="Reply (R)"
+          aria-label={msg.messages_row_reply()}
+          title={msg.messages_row_reply_title()}
           data-testid="messages-quote"
           onclick={() => onquote()}><Reply class="size-4" /></button
         >
@@ -423,8 +423,8 @@
         <button
           type="button"
           class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Reply in thread"
-          title="Reply in thread"
+          aria-label={msg.messages_row_reply_thread()}
+          title={msg.messages_row_reply_thread()}
           data-testid="messages-reply"
           onclick={() => onreply?.()}><MessageSquare class="size-4" /></button
         >
@@ -433,8 +433,8 @@
         <button
           type="button"
           class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Edit message"
-          title="Edit"
+          aria-label={msg.messages_edit_label()}
+          title={msg.messages_row_edit()}
           data-testid="messages-edit-start"
           onclick={() => onstartedit?.()}><Pencil class="size-4" /></button
         >
@@ -443,21 +443,21 @@
         <button
           type="button"
           class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          aria-label="Delete message"
-          title={m.authorId === me ? 'Delete' : 'Delete (moderation)'}
+          aria-label={msg.messages_row_delete_label()}
+          title={m.authorId === me ? msg.messages_row_delete() : msg.messages_row_delete_moderation()}
           data-testid="messages-delete"
           onclick={() => ondelete?.()}><Trash2 class="size-4" /></button
         >
       {/if}
       {#if pickerOpen && fullPicker}
         <div class="absolute top-full right-0 z-20 mt-1">
-          <EmojiPicker label="Pick a reaction" onpick={(emoji) => onreact(emoji)} onclose={closeFullPicker} />
+          <EmojiPicker label={msg.messages_row_pick_reaction()} onpick={(emoji) => onreact(emoji)} onclose={closeFullPicker} />
         </div>
       {:else if pickerOpen}
         <div
           class="absolute top-full right-0 z-20 mt-1 grid w-max grid-cols-6 gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
           role="menu"
-          aria-label="Pick a reaction"
+          aria-label={msg.messages_row_pick_reaction()}
           data-testid="messages-picker"
         >
           {#each reactionEmoji as emoji (emoji)}
@@ -465,7 +465,7 @@
               type="button"
               role="menuitem"
               class="grid size-8 place-items-center rounded-md text-lg hover:bg-foreground/[0.06]"
-              aria-label="React {emoji}"
+              aria-label={msg.messages_row_react({ emoji })}
               data-testid="messages-picker-emoji"
               data-emoji={emoji}
               onclick={() => onreact(emoji)}>{emoji}</button
@@ -475,8 +475,8 @@
             type="button"
             role="menuitem"
             class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-            aria-label="More emoji"
-            title="More emoji"
+            aria-label={msg.messages_composer_more_emoji()}
+            title={msg.messages_composer_more_emoji()}
             data-testid="messages-picker-more"
             onclick={() => (fullPicker = true)}><Plus class="size-4" /></button
           >
@@ -494,16 +494,16 @@
       style:width="{MENU_WIDTH}px"
       role="menu"
       tabindex="-1"
-      aria-label="Message actions"
+      aria-label={msg.messages_row_actions()}
       data-testid="messages-context-menu"
       onkeydown={onMenuKey}
       onfocusout={onMenuFocusOut}
     >
-      {#if onquote}{@render item('Reply', 'messages-menu-quote', Reply, onquote)}{/if}
-      {#if !inThread && onreply}{@render item('Reply in thread', 'messages-menu-thread', MessageSquare, onreply)}{/if}
-      {@render item('Add reaction', 'messages-menu-react', SmilePlus, togglePicker)}
-      {#if canEdit}{@render item('Edit', 'messages-menu-edit', Pencil, onstartedit)}{/if}
-      {#if canDelete}{@render item('Delete', 'messages-menu-delete', Trash2, ondelete, true)}{/if}
+      {#if onquote}{@render item(msg.messages_row_reply(), 'messages-menu-quote', Reply, onquote)}{/if}
+      {#if !inThread && onreply}{@render item(msg.messages_row_reply_thread(), 'messages-menu-thread', MessageSquare, onreply)}{/if}
+      {@render item(msg.messages_row_add_reaction(), 'messages-menu-react', SmilePlus, togglePicker)}
+      {#if canEdit}{@render item(msg.messages_row_edit(), 'messages-menu-edit', Pencil, onstartedit)}{/if}
+      {#if canDelete}{@render item(msg.messages_row_delete(), 'messages-menu-delete', Trash2, ondelete, true)}{/if}
     </div>
   {/if}
 </article>

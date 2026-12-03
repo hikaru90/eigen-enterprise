@@ -11,10 +11,11 @@
   import MemoryAuthorBadge from '$lib/components/memory-author-badge.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
+  import { m } from '$lib/paraglide/messages.js'
 
   let {
     thought,
-    title = 'Stored thought',
+    title = m.memory_stored_title(),
     showEdit = false,
     embedded = false,
     onToggleEdit,
@@ -53,7 +54,7 @@
     <div class="space-y-2">
       <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>
-          Category:
+          {m.memory_stored_category()}
           <span class="font-medium text-foreground">{thought.category}</span>
           {#if confidence}
             <span class="ml-1">({confidence})</span>
@@ -62,7 +63,7 @@
 
         {#if nearDuplicate}
           <span>
-            Near-duplicate:
+            {m.memory_stored_near_duplicate()}
             <span class="font-medium text-foreground">{nearDuplicate}</span>
           </span>
         {/if}
@@ -70,7 +71,7 @@
 
       {#if alternatives.length > 0}
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <span class="text-muted-foreground">Also considered:</span>
+          <span class="text-muted-foreground">{m.memory_stored_also_considered()}</span>
           {#each alternatives as alt (alt.key)}
             <span class="rounded-sm border border-border px-1.5 py-0.5 text-muted-foreground">
               {alt.key}
@@ -92,10 +93,10 @@
     {#if thought.gtdProjectLabel}
       <p class="text-xs text-muted-foreground">
         {#if thought.gtdIsNextAction}
-          Next action for project:
+          {m.memory_stored_next_action()}
           <span class="font-medium text-foreground">{thought.gtdProjectLabel}</span>
         {:else}
-          Linked to project:
+          {m.memory_stored_linked_project()}
           <span class="font-medium text-foreground">{thought.gtdProjectLabel}</span>
         {/if}
       </p>
@@ -103,7 +104,7 @@
 
     {#if thought.temporalEvents.length > 0}
       <div class="space-y-1.5">
-        <p class="text-xs font-medium text-foreground">Temporal</p>
+        <p class="text-xs font-medium text-foreground">{m.memory_stored_temporal()}</p>
         <ul class="space-y-1 text-xs text-muted-foreground">
           {#each thought.temporalEvents as event (event.id)}
             <li>
@@ -124,7 +125,7 @@
             cuesExpanded = !cuesExpanded
           }}
         >
-          Search cues ({thought.cues.length})
+          {m.memory_stored_cues({ count: thought.cues.length })}
           <span class="text-muted-foreground font-normal">{cuesExpanded ? '▾' : '▸'}</span>
         </button>
         {#if cuesExpanded}
@@ -171,7 +172,7 @@
               class="h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground"
               onclick={onToggleEdit}
             >
-              {showEdit ? 'Cancel edit' : 'Edit'}
+              {showEdit ? m.memory_stored_cancel_edit() : m.memory_stored_edit()}
             </Button>
           {/if}
           {#if onDelete}
@@ -182,7 +183,7 @@
               disabled={deleteBusy}
               onclick={onDelete}
             >
-              {deleteBusy ? 'Deleting…' : 'Delete'}
+              {deleteBusy ? m.memory_stored_deleting() : m.memory_stored_delete()}
             </Button>
           {/if}
         </div>

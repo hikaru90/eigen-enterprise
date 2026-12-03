@@ -74,6 +74,10 @@ export type MessagesStore = {
   lastReadAt(conversationId: string, userId: string): Promise<Date | null>
   /** Upserts the member row (public channels get one on first read). */
   setLastRead(conversationId: string, userId: string, at: Date): Promise<void>
+  /** When a new-message push last went to the person's devices for this conversation (null: never). */
+  pushedAt(conversationId: string, userId: string): Promise<Date | null>
+  /** Upserts the member row (a public channel's mentioned person may have none yet). */
+  setPushed(conversationId: string, userId: string, at: Date): Promise<void>
   /** Marks `conversationId` as being viewed by the user (null: viewing nothing). */
   setViewing(userId: string, conversationId: string | null, at: Date): Promise<void>
   viewersSince(conversationId: string, since: Date): Promise<string[]>

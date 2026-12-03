@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
+  import { m } from '$lib/paraglide/messages.js'
   import TemporalEventStatusButton from './temporal-event-status-button.svelte'
   import {
     completedEventSummaryClass,
@@ -21,7 +22,7 @@
   let { items, selectedItemId, updatingEventId = null, onSelect, onQuickAction }: Props = $props()
 </script>
 
-<ul class="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label="Temporal events list">
+<ul class="min-h-0 flex-1 overflow-y-auto" role="listbox" aria-label={m.memory_timeline_list_label()}>
   {#each items as item (item.id)}
     <li
       role="option"
@@ -59,14 +60,14 @@
               <span
                 class="text-muted-foreground shrink-0 rounded-sm border border-border px-1.5 py-0.5 font-mono text-xs uppercase"
               >
-                Done
+                {m.memory_timeline_list_done()}
               </span>
             {/if}
           </div>
           <p class="text-muted-foreground font-mono text-xs">
-            {item.startAt ? 'Due: ' + formatWhen(item) + ' · ' : ''}created {formatCreatedDate(
-              item,
-            )}
+            {item.startAt
+              ? m.memory_timeline_list_due_created({ when: formatWhen(item), created: formatCreatedDate(item) })
+              : m.memory_timeline_list_created({ created: formatCreatedDate(item) })}
           </p>
           <p class="text-muted-foreground line-clamp-1 text-xs">{item.thoughtText}</p>
         </div>
@@ -75,7 +76,7 @@
       {#if item.graphSyncStatus !== 'synced'}
         <span
           class="text-destructive shrink-0 font-mono text-xs"
-          title={item.graphSyncError ?? 'Graph sync pending'}
+          title={item.graphSyncError ?? m.memory_timeline_list_sync_pending()}
         >
           {item.graphSyncStatus}
         </span>

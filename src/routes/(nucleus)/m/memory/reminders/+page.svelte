@@ -15,7 +15,7 @@
   })
 </script>
 
-<svelte:head><title>{docTitle('Reminders', m.projects_title())}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_reminders(), m.projects_title())}</title></svelte:head>
 
 <div class="w-full min-w-0 px-4 pt-4 pb-10 sm:px-8">
   <Reminders reminders={data.reminders} timeZone={data.timeZone} {formError} />

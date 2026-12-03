@@ -4,7 +4,7 @@ import type { Conversation, Directory } from './store'
 import { liveAccessPort } from './access-port'
 import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL } from './db-store'
 import { MessagesHub } from './hub'
-import { notifyNewMessage, type PushPort } from './notify'
+import { clearReadNotifications, notifyNewMessage, type ClearPort, type PushPort } from './notify'
 
 /**
  * Live wiring: the DB store over the app pool (company-level tables, no RLS),
@@ -218,5 +218,19 @@ const livePush: PushPort = {
 export function pushNewMessage(deps: MessagesDeps, c: Conversation, m: MessageDto): void {
   notifyNewMessage(deps, livePush, c, m).catch((err) =>
     console.error('[messages] push dispatch failed', { conversationId: c.id, err }),
+  )
+}
+
+const liveClear: ClearPort = {
+  async clear(userId, { tag, badge }) {
+    const { pushToPerson } = await import('$lib/server/push/person')
+    await pushToPerson(userId, { clear: tag, badge })
+  },
+}
+
+/** Fire-and-log (wish 0c009f9c): read here, so the person's other devices close it and update the badge. */
+export function pushReadElsewhere(deps: MessagesDeps, userId: string, conversationId: string): void {
+  clearReadNotifications(deps, liveClear, userId, conversationId).catch((err) =>
+    console.error('[messages] clearing read notifications failed', { userId, conversationId, err }),
   )
 }
