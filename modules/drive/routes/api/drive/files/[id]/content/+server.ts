@@ -1,7 +1,7 @@
 import type { RequestHandler } from '$lib/module-kit/types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import { DriveError, driveJson, driveService, previewKind, readBodyBounded, requestActor } from '../../../../../../seam'
+import { DriveError, driveJson, driveService, previewKind, refuseOversizeBody, requestActor } from '../../../../../../seam'
 
 /**
  * GET the file's bytes; PUT new bytes into a PDF, Word, PowerPoint or Excel
@@ -82,8 +82,9 @@ export const PUT: RequestHandler = (event) =>
     if (base && !base.success)
       throw new DriveError('invalid', 'base: the SHA-256 of the content you started from, 64 lowercase hex characters.')
     const drive = await driveService()
-    // Read once and refused as soon as it is over the limit (by Content-Length before reading).
-    const bytes = await readBodyBounded(event.request, drive.maxUploadBytes)
+    // Refused by Content-Length before reading; without one the adapter's body limit caps it.
+    refuseOversizeBody(event.request, drive.maxUploadBytes)
+    const bytes = new Uint8Array(await event.request.arrayBuffer())
     return drive.writeBytes(actor, event.params.id, bytes, s?.data, {
       baseSha256: base?.data,
     })

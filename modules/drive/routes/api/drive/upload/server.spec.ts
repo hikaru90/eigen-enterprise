@@ -93,25 +93,16 @@ describe('POST /api/drive/upload: lean (upload speed)', () => {
     expect(upload).not.toHaveBeenCalled()
   })
 
-  it('hands the service each file’s bytes as a view into the one body buffer, not a second copy', async () => {
-    const seen: Uint8Array[] = []
-    const upload = vi.fn(async (_a: unknown, _f: unknown, f: { name: string; bytes: Uint8Array; mime: string }) => {
-      seen.push(f.bytes)
-      return { type: 'file', id: 'f-1', name: f.name, outcome: 'created' }
-    })
+  it('passes each file once as its bytes, contract unchanged', async () => {
+    const upload = vi.fn(async (_a: unknown, _f: unknown, f: { name: string; bytes: Uint8Array }) => ({ type: 'file', id: 'f-1', name: f.name, outcome: 'created', size: f.bytes.byteLength }))
     holder.drive = { upload, maxUploadBytes: 1 << 20 }
     const form = new FormData()
     form.append('onConflict', 'fail')
     form.append('file', new File([new Uint8Array(50_000).fill(7)], 'a.bin', { type: 'application/octet-stream' }))
-    const encoded = new Response(form)
-    const body = new Uint8Array(await encoded.arrayBuffer())
-    const res = await rawPost(body, { 'content-type': encoded.headers.get('content-type')!, 'content-length': String(body.byteLength) })
+    const res = await rawPost(form, {})
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ uploaded: [{ type: 'file', id: 'f-1', name: 'a.bin', outcome: 'created' }], errors: [], conflicts: [] })
+    expect(await res.json()).toEqual({ uploaded: [{ type: 'file', id: 'f-1', name: 'a.bin', outcome: 'created', size: 50_000 }], errors: [], conflicts: [] })
     expect(upload.mock.calls[0]![2]).toMatchObject({ name: 'a.bin', mime: 'application/octet-stream' })
-    expect(seen[0]!.byteLength).toBe(50_000)
-    // The view's backing store is the whole request body, not a buffer of just this file.
-    expect(seen[0]!.buffer.byteLength).toBe(body.byteLength)
   })
 
   it('a body that is not a multipart form is refused as before', async () => {
