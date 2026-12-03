@@ -2,6 +2,26 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W5: lint, corrections, revert; the wiki sealed at rest (merge `d7e6df52`)
+
+- **Sealing** (migration `0231`): page and revision title, index line and body are encrypted with the company key, bound to table, row and column. The tick seals older rows, and an unsealed value fails loud.
+  - Slugs, kinds and entity keys stay plain because they are keys. A slug carries title words.
+  - Lexical recall decrypts the live index lines and ranks them with Postgres full-text search, passing the text as a parameter. There is no stored tsvector, which would be plaintext at rest.
+- **Nightly lint:** once per company night, at the owner's consolidation time (default 02:00 UTC), with a $1 cap on model writes.
+  - **Structure checks, no model:** orphan pages and hubs are logged; links to a renamed person page are repointed (`brain_wiki_alias`); sections without a live source are removed or rewritten; a stale source count or index line is written again.
+  - **Jev, all shadow and acted on:**
+    - `brain.wiki_deserves_page`: a missing slug linked from 2 or more pages gets a page written;
+    - `brain.wiki_contradicts` runs across linked pages;
+    - `brain.wiki_gap` (owner / outcome / status / none) asks one fixed-wording question through `questions.ask` to the owner of the page's newest source. It is asked once per page and gap, ever, and never shows the wiki.
+- **Tools:**
+  - `brain.wiki_correct({slug, statement})` for members: the correction becomes an intake item (`brain`/`correction`, company audience, owned by the person) that supersedes the old claim and survives a rebuild;
+  - `brain.wiki_revert({slug, version})` for admins: it refuses a revision that would bring back a withdrawn source;
+  - rebuild re-queues items in the order they happened.
+- **Merge:** resolved the decision-kinds spec and the generated contracts. 254 brain/memory/job-queue/boot-wiring tests pass, `check` has 0 errors, migrations lint clean.
+- **Open:**
+  - the journal has 0231 after 0229, and 0230 is W4's (in flight);
+  - the new lint kinds need a log review before any is enforced.
+
 ## 2026-12-03 — Brain wiki W2: the company graph, CB5 (merge `6b55cf40`)
 
 - **Schema** (migration `0228_company_graph`):
