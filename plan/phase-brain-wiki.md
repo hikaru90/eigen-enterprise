@@ -237,3 +237,28 @@ then:    W4 → W5 → W6
 - **Mail and calls never feed the wiki.** Their audience isn't the whole company, so they reach answers only through the graph (arm A or C). This follows from decision §1.1.
 - **The company wiki is thin until company-shared content exists.** A company whose knowledge sits in DMs and mailboxes gets a short wiki. This shows up in the benchmark as the graph's share.
 - **Nothing is removed.** Today's per-person retrieval stays as arm A0 until W6 decides.
+
+## Appendix A · W2 design (from reading `~/+Code/eigen`, 2026-12-03)
+
+- **EigenMesh's graph hasn't changed structurally since our September copy** (195 commits, none to the graph model). So W2 is mostly new build at company scope. We port algorithms and prompts, not files.
+- Worth taking from the commits since the copy:
+  - JSON mode for every LLM call that parses JSON (9afd0b1c);
+  - zero entities is a valid result, while off-catalog types or invalid JSON throw (61e406ab);
+  - the strict temporal contract (a8ecbeeb, c6d32976);
+  - a mention of a project isn't membership (85194953).
+- **New tables, not a scope column on `thought` / `canonical_entity`.** A scope column would mean rewriting every unique index, every Cypher guard and every reader, and it would mix personal memory into company search. The personal brain stays as it is.
+  - `brain_entity`: kind from a closed set, `canonical_key` unique per kind, label, embedding, `member_user_id`, `merged_into`. An entity is visible to every member, because that it exists is a camera-level fact. Only content and edges carry access.
+  - `brain_entity_alias` and `brain_resolution_log`.
+  - `brain_content`, one per intake item: owner, audience, sealed text (company key), embedding, tsvector, occurred_at. Its `access_keys text[]` holds `u:<id>` for the owner and each audience member, `g:<gid>`, or `*` for everyone, with a GIN index.
+  - `brain_activity`: actor entity, verb from a closed vocabulary, object entity, content id, at, `access_keys` copied from the content. Also `brain_content_entity` for mentions.
+- **Access before ranking:** one function, `brainAccessCondition(reader)` (modelled on `reach.ts`), runs as `access_keys && $readerKeys`. It applies to vector, lexical and graph candidates alike, and a spec pins that every brain query goes through it. Filtered HNSW uses `hnsw.iterative_scan` or over-fetch with a check.
+- **AGE:** a separate graph, `company_brain`, which is a projection of Postgres. Every edge carries `access_keys`, and the Cypher guard requires `$reader_keys`.
+- **Entity resolution across people:**
+  - normalised key → alias → embedding candidates → Jev decides same / different / new;
+  - members resolve deterministically by email or id before any model runs;
+  - a merge is a registry action.
+- **Search:** ANN + lexical + RRF over `brain_content` with access filtered first, then Jev evidence relevance. Query expansion (role and project sub-queries) comes last, behind a Jev flag.
+- **Later, after W2 ships:**
+  - Leiden communities, with summaries keyed to the intersection of their sources' access keys;
+  - salience, prune and repair.
+- **Skip:** `relevance-floor.ts` (EigenMesh's eval tooling), and syncing the drifted shared retrieval files.
