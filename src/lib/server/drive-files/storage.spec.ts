@@ -239,6 +239,119 @@ describe('Drive blobs sealed at rest (wish e840c02c)', () => {
     expect(await sealPlainBlobs(dir, KEY)).toEqual({ sealed: 0, alreadySealed: 0, state: 'sealed' })
   })
 
+  async function store() {
+    const dir = await root()
+    return { dir, blobs: diskBlobStore(dir, KEY) }
+  }
+  /** `total` bytes in `chunk`-sized pieces, made as they are asked for (never all at once). */
+  async function* stream(total: number, chunk = 64 * 1024, fill = (i: number) => i % 251) {
+    for (let at = 0; at < total; at += chunk) {
+      const n = Math.min(chunk, total - at)
+      const b = new Uint8Array(n)
+      for (let i = 0; i < n; i++) b[i] = fill(at + i)
+      yield b
+    }
+  }
+  const whole = async (total: number) => {
+    const parts: Uint8Array[] = []
+    for await (const c of stream(total)) parts.push(c)
+    return Buffer.concat(parts)
+  }
+
+  it('stage: streams bytes in hashing as they go; nothing is stored until commit, which stores them sealed under their sha256', async () => {
+    const { dir, blobs } = await store()
+    const staged = await blobs.stage(stream(300_000))
+    const bytes = await whole(300_000)
+    expect(staged.sha256).toBe(sha256Hex(bytes))
+    expect(staged.size).toBe(300_000)
+    expect(await blobs.has(staged.sha256)).toBe(false)
+    // Staged bytes are never on disk in the clear (the store is sealed at rest).
+    const [part] = await readdir(join(dir, 'staging'))
+    const onDisk = await readFile(join(dir, 'staging', part!))
+    expect(onDisk.length).toBe(300_000)
+    expect(onDisk.equals(bytes)).toBe(false)
+    expect(Buffer.from(await staged.read()).equals(bytes)).toBe(true)
+    expect(await staged.commit()).toEqual({ created: true })
+    expect(isSealed(await readFile(blobPath(dir, staged.sha256)))).toBe(true)
+    expect(Buffer.from(await blobs.get(staged.sha256)).equals(bytes)).toBe(true)
+    expect(await readdir(join(dir, 'staging'))).toEqual([])
+    await expect(staged.commit()).rejects.toThrow(/already committed/)
+  })
+
+  it('stage: bytes already stored are stored once (commit refreshes the blob), an empty file stages too', async () => {
+    const { dir, blobs } = await store()
+    const put = await blobs.put(await whole(1000))
+    const old = new Date(Date.now() - 3 * 60 * 60 * 1000)
+    await utimes(blobPath(dir, put.sha256), old, old)
+    const again = await blobs.stage(stream(1000))
+    expect(again.sha256).toBe(put.sha256)
+    expect(await again.commit()).toEqual({ created: false })
+    expect((await stat(blobPath(dir, put.sha256))).mtime.getTime()).toBeGreaterThan(old.getTime())
+    const empty = await blobs.stage(stream(0))
+    expect(empty).toMatchObject({ sha256: sha256Hex(new Uint8Array(0)), size: 0 })
+    expect(await empty.commit()).toEqual({ created: true })
+    expect((await blobs.get(empty.sha256)).byteLength).toBe(0)
+    expect(await readdir(join(dir, 'staging'))).toEqual([])
+  })
+
+  it('stage: discard throws the staged bytes away; a source that fails leaves nothing behind', async () => {
+    const { dir, blobs } = await store()
+    const staged = await blobs.stage(stream(5000))
+    await staged.discard()
+    expect(await readdir(join(dir, 'staging'))).toEqual([])
+    expect(await blobs.has(staged.sha256)).toBe(false)
+    await expect(staged.commit()).rejects.toThrow(/already discarded/)
+    async function* broken() {
+      yield new Uint8Array(10)
+      throw new Error('the client went away')
+    }
+    await expect(blobs.stage(broken())).rejects.toThrow('the client went away')
+    expect(await readdir(join(dir, 'staging'))).toEqual([])
+  })
+
+  it('stage: staged bytes changed on disk before commit are refused, never stored under the wrong name', async () => {
+    const { dir, blobs } = await store()
+    const staged = await blobs.stage(stream(5000))
+    const [part] = await readdir(join(dir, 'staging'))
+    const raw = await readFile(join(dir, 'staging', part!))
+    raw[10] = raw[10]! ^ 0xff
+    await writeFile(join(dir, 'staging', part!), raw)
+    await expect(staged.commit()).rejects.toThrow(/changed on disk/)
+    expect(await blobs.has(staged.sha256)).toBe(false)
+  })
+
+  it('stage: memory stays flat while 50 MB go in: what was read from the source but is not on disk yet stays a few chunks', async () => {
+    const { dir, blobs } = await store()
+    const total = 50 * 1024 * 1024
+    let pulled = 0
+    let worst = 0
+    const staging = join(dir, 'staging')
+    await mkdir(staging, { recursive: true })
+    const { readdirSync, statSync } = await import('node:fs')
+    async function* watched() {
+      for await (const c of stream(total, 256 * 1024, () => 1)) {
+        const [part] = readdirSync(staging)
+        const written = part ? statSync(join(staging, part)).size : 0
+        worst = Math.max(worst, pulled - written)
+        pulled += c.byteLength
+        yield c
+      }
+    }
+    const staged = await blobs.stage(watched())
+    expect(staged.size).toBe(total)
+    expect(worst).toBeLessThan(4 * 1024 * 1024)
+    // The commit streams too: its peak never comes near a full-size copy (50 MB).
+    const before = process.memoryUsage().arrayBuffers
+    let peak = before
+    const sample = setInterval(() => (peak = Math.max(peak, process.memoryUsage().arrayBuffers)), 1)
+    try {
+      await staged.commit()
+    } finally {
+      clearInterval(sample)
+    }
+    expect(peak - before).toBeLessThan(total / 2)
+  })
+
   it('driveBlobKey derives a 32-byte key from TENANT_MASTER_KEY and fails loud without it', () => {
     const k = driveBlobKey({ TENANT_MASTER_KEY: 'master-1' })
     expect(k.length).toBe(32)

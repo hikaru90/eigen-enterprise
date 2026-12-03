@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { DriveApiError, formatSize, type DriveItem } from './api'
 
 /**
@@ -48,7 +49,7 @@ export function droppedSources(data: DataTransfer): DropSource[] {
     }
     const file = item.getAsFile()
     out.push(
-      file ? { kind: 'file', file } : { kind: 'unreadable', name: entry?.name ?? 'A dropped item' },
+      file ? { kind: 'file', file } : { kind: 'unreadable', name: entry?.name ?? m.upload_dropped_item() },
     )
   }
   return out
@@ -56,14 +57,22 @@ export function droppedSources(data: DataTransfer): DropSource[] {
 
 export const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-/** All of a directory's children (readEntries hands them out in batches until an empty one). */
-async function children(dir: FileSystemDirectoryEntry): Promise<FileSystemEntry[]> {
+/**
+ * All of a directory's children: readEntries hands them out in batches (Chrome: 100 at a time) until an
+ * empty one, so it is called until then. A batch that fails keeps what the batches before it handed out.
+ */
+async function children(dir: FileSystemDirectoryEntry): Promise<{ entries: FileSystemEntry[]; error: unknown }> {
   const reader = dir.createReader()
-  const all: FileSystemEntry[] = []
+  const entries: FileSystemEntry[] = []
   for (;;) {
-    const batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail))
-    if (batch.length === 0) return all
-    all.push(...batch)
+    let batch: FileSystemEntry[]
+    try {
+      batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail))
+    } catch (error) {
+      return { entries, error }
+    }
+    if (batch.length === 0) return { entries, error: null }
+    entries.push(...batch)
   }
 }
 
@@ -74,14 +83,10 @@ export async function collectDropped(sources: DropSource[]): Promise<UploadPlan>
   const failures: UploadFailure[] = []
   async function walk(dir: FileSystemDirectoryEntry, dirs: string[]) {
     folders.push(dirs)
-    let list: FileSystemEntry[]
-    try {
-      list = await children(dir)
-    } catch (err) {
-      failures.push({ path: joined(dirs), reason: `Couldn’t read this folder: ${message(err)}` })
-      return
-    }
-    for (const child of list) {
+    const { entries, error } = await children(dir)
+    // What could be read still goes up; the folder says the rest couldn't be read.
+    if (error !== null) failures.push({ path: joined(dirs), reason: m.upload_folder_unreadable({ why: message(error) }) })
+    for (const child of entries) {
       if (child.isDirectory) await walk(child as FileSystemDirectoryEntry, [...dirs, child.name])
       else {
         try {
@@ -92,7 +97,7 @@ export async function collectDropped(sources: DropSource[]): Promise<UploadPlan>
         } catch (err) {
           failures.push({
             path: joined(dirs, child.name),
-            reason: `Couldn’t read this file: ${message(err)}`,
+            reason: m.upload_file_unreadable({ why: message(err) }),
           })
         }
       }
@@ -101,7 +106,7 @@ export async function collectDropped(sources: DropSource[]): Promise<UploadPlan>
   for (const source of sources) {
     if (source.kind === 'file') files.push({ file: source.file, dirs: [] })
     else if (source.kind === 'dir') await walk(source.entry, [source.entry.name])
-    else failures.push({ path: source.name, reason: 'The browser didn’t hand over this item.' })
+    else failures.push({ path: source.name, reason: m.upload_item_not_handed_over() })
   }
   return planUpload(files, folders, failures)
 }
@@ -132,6 +137,6 @@ export const aboutTheItem = (err: unknown) =>
 /** Why this file was refused, in a sentence: the server's own, or for a bare 413 the request limit in front of it. */
 export function refusalReason(err: unknown, file: File): string {
   if (err instanceof DriveApiError && err.status === 413 && err.code === null)
-    return `“${file.name}” is ${formatSize(file.size)}, more than the server takes in one upload.`
+    return m.upload_too_large_for_server({ name: file.name, size: formatSize(file.size) })
   return message(err)
 }

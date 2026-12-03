@@ -1,5 +1,5 @@
 import type { AccessLevel, DriveAccessPort, Grant, GrantSubject } from './access-port'
-import type { BlobStore } from '$lib/server/drive-files/storage'
+import type { StagedBlob, StagingBlobStore } from '$lib/server/drive-files/storage'
 import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
 import {
@@ -12,7 +12,7 @@ import {
 import { extractOfficeText } from '$lib/office/text'
 import type { ConversionLoss } from '$lib/office/xlsx/convert'
 import { LEVEL_RANK } from './access-port'
-import { contentDateOf } from './content-date'
+import { contentDateOf, contentDateReadsBytes } from './content-date'
 import { holderOf, isLive, LOCK_TTL_MS, type EditLockStore, type LockHolder } from './locks'
 import { diffText, DiffTooLargeError, type TextDiff } from './revision-diff'
 import { isHtmlFile, isRevisioned, isTextDocument, isTextFile, mimeFor, officeKind } from './preview'
@@ -118,9 +118,19 @@ export class UploadConflictError extends DriveError {
   }
 }
 
+/**
+ * What drive.upload stores: the bytes, or bytes already streamed to disk
+ * (`staged`, the HTTP upload: memory stays flat whatever the file's size).
+ * A staged upload is always committed or discarded by the time upload returns.
+ */
+export type UploadFile = { name: string; mime: string | null } & ({ bytes: Uint8Array } | { staged: StagedBlob })
+/** A file's new content: its bytes, or bytes staged on disk. */
+type Content = Uint8Array | StagedBlob
+const sizeOf = (c: Content) => (c instanceof Uint8Array ? c.byteLength : c.size)
+
 export type DriveDeps = {
   store: DriveStore
-  blobs: BlobStore
+  blobs: StagingBlobStore
   access: DriveAccessPort
   maxUploadBytes: number
   /** Edit locks (W-6): one editor session per Markdown/CSV file. */
@@ -354,14 +364,14 @@ export function createDriveService(deps: DriveDeps) {
   async function saveContent(
     actor: Actor,
     file: DriveFile,
-    bytes: Uint8Array,
+    bytes: Content,
     sessionId: string | undefined,
   ): Promise<{ file: ItemView; revision: DriveRevision }> {
     await requireWriteTurn(actor, file.id, sessionId)
-    if (bytes.byteLength > deps.maxUploadBytes)
+    if (sizeOf(bytes) > deps.maxUploadBytes)
       throw new DriveError(
         'too_large',
-        `That is ${formatBytes(bytes.byteLength)}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
+        `That is ${formatBytes(sizeOf(bytes))}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
       )
     // Keeping revisions switched off (setKeepRevisions): the save replaces the newest revision.
     const off = await store.revisionsOff(file.id)
@@ -376,7 +386,7 @@ export function createDriveService(deps: DriveDeps) {
         createdAt: file.updatedAt,
       })
     }
-    const blob = await blobs.put(bytes)
+    const blob = await storeContent(bytes)
     const at = now()
     await store.updateFile(file.id, { sha256: blob.sha256, size: blob.size, updatedAt: at })
     const ongoing = off
@@ -716,19 +726,20 @@ export function createDriveService(deps: DriveDeps) {
     actor: Actor,
     folderId: string | null,
     name: string,
-    bytes: Uint8Array,
+    bytes: Content,
     mime: string | null,
   ): Promise<DriveFile> {
-    if (bytes.byteLength > deps.maxUploadBytes) {
+    if (sizeOf(bytes) > deps.maxUploadBytes) {
       throw new DriveError(
         'too_large',
-        `“${name}” is ${formatBytes(bytes.byteLength)}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
+        `“${name}” is ${formatBytes(sizeOf(bytes))}; files can be at most ${formatBytes(deps.maxUploadBytes)}.`,
       )
     }
-    const blob = await blobs.put(bytes)
-    const at = now()
     const type = mimeFor(name, mime)
-    const recorded = await contentDateOf(bytes, type)
+    // Read before storing: staged bytes are read from their staging file, which commit moves away.
+    const recorded = await recordedDate(bytes, type)
+    const blob = await storeContent(bytes)
+    const at = now()
     const file: DriveFile = {
       id: randomUUID(),
       folderId,
@@ -752,6 +763,69 @@ export function createDriveService(deps: DriveDeps) {
     if (isRevisioned(name) && blob.size > 0)
       await storeRevision(file.id, blob.sha256, blob.size, actor, at)
     return file
+  }
+
+  /** drive.upload once the content is known (bytes or staged). */
+  async function uploadContent(
+    actor: Actor,
+    folderId: string | null,
+    rawName: string,
+    bytes: Content,
+    mime: string | null,
+    onConflict: OnConflict,
+  ): Promise<ItemView & { outcome: UploadOutcome }> {
+    const name = cleanName(rawName)
+    await requireTarget(actor, folderId)
+    // Only the files that could clash, looked up by name (keep_both: also every “base (n).ext”).
+    const owner = folderId === null ? ownerIdOf(actor) : null
+    const keepBothPrefix = onConflict === 'keep_both' ? keepBothPrefixOf(name) : undefined
+    const candidates = await store.liveFilesNamed(folderId, owner, name, keepBothPrefix)
+    const same = candidates.filter((f) => f.name === name)
+    if (same.length === 0)
+      return {
+        ...fileView(await insertNewFile(actor, folderId, name, bytes, mime)),
+        outcome: 'created',
+      }
+    const where = folderId === null ? MY_DRIVE.label : (await store.getFolder(folderId))!.name
+    if (onConflict === 'keep_both') {
+      const free = keepBothName(name, new Set(candidates.map((f) => f.name)))
+      return {
+        ...fileView(await insertNewFile(actor, folderId, free, bytes, mime)),
+        outcome: 'kept_both',
+      }
+    }
+    if (same.length > 1)
+      throw new DriveError(
+        'invalid',
+        `There are ${same.length} files named “${name}” in ${where}; rename one so it is clear which to replace.`,
+      )
+    const existing = same[0]!
+    if (onConflict === 'fail')
+      throw new UploadConflictError(`“${name}” already exists in ${where}.`, fileView(existing))
+    const target = await requireFile(actor, existing.id, 'edit')
+    // The upload's own type and recorded date now describe the file (read before the bytes are stored, as above).
+    const type = mimeFor(name, mime)
+    const recorded = await recordedDate(bytes, type)
+    await saveContent(actor, target, bytes, undefined)
+    await store.updateFile(target.id, {
+      mime: type,
+      contentDate: recorded?.at ?? null,
+      contentDateKind: recorded?.kind ?? null,
+    })
+    return { ...(await view('file', target.id)), outcome: 'replaced' }
+  }
+
+  /** Stores new content: bytes are put, staged bytes committed (streamed, never all in memory). */
+  async function storeContent(content: Content): Promise<{ sha256: string; size: number }> {
+    if (content instanceof Uint8Array) return blobs.put(content)
+    await content.commit()
+    return { sha256: content.sha256, size: content.size }
+  }
+
+  /** The date the content records about itself; only photos and PDFs are read (a staged CAD file never is). */
+  async function recordedDate(content: Content, type: string) {
+    if (!contentDateReadsBytes(type)) return null
+    return contentDateOf(content instanceof Uint8Array ? content : await content.read(), type)
   }
 
   /** The person who creates an item manages it (the agent's items are managed by the owner and admins). */
@@ -1159,48 +1233,21 @@ export function createDriveService(deps: DriveDeps) {
     async upload(
       actor: Actor,
       folderId: string | null,
-      file: { name: string; bytes: Uint8Array; mime: string | null },
+      file: UploadFile,
       onConflict: OnConflict,
     ): Promise<ItemView & { outcome: UploadOutcome }> {
-      const name = cleanName(file.name)
-      await requireTarget(actor, folderId)
-      // Only the files that could clash, looked up by name (keep_both: also every “base (n).ext”).
-      const owner = folderId === null ? ownerIdOf(actor) : null
-      const keepBothPrefix = onConflict === 'keep_both' ? keepBothPrefixOf(name) : undefined
-      const candidates = await store.liveFilesNamed(folderId, owner, name, keepBothPrefix)
-      const same = candidates.filter((f) => f.name === name)
-      if (same.length === 0)
-        return {
-          ...fileView(await insertNewFile(actor, folderId, name, file.bytes, file.mime)),
-          outcome: 'created',
-        }
-      const where = folderId === null ? MY_DRIVE.label : (await store.getFolder(folderId))!.name
-      if (onConflict === 'keep_both') {
-        const free = keepBothName(name, new Set(candidates.map((f) => f.name)))
-        return {
-          ...fileView(await insertNewFile(actor, folderId, free, file.bytes, file.mime)),
-          outcome: 'kept_both',
-        }
+      if ('bytes' in file) return uploadContent(actor, folderId, file.name, file.bytes, file.mime, onConflict)
+      try {
+        return await uploadContent(actor, folderId, file.name, file.staged, file.mime, onConflict)
+      } finally {
+        // Refused (clash, size, access): the staged bytes go; stored: nothing is left to discard.
+        await file.staged.discard()
       }
-      if (same.length > 1)
-        throw new DriveError(
-          'invalid',
-          `There are ${same.length} files named “${name}” in ${where}; rename one so it is clear which to replace.`,
-        )
-      const existing = same[0]!
-      if (onConflict === 'fail')
-        throw new UploadConflictError(`“${name}” already exists in ${where}.`, fileView(existing))
-      const target = await requireFile(actor, existing.id, 'edit')
-      await saveContent(actor, target, file.bytes, undefined)
-      // The upload's own type and recorded date now describe the file.
-      const type = mimeFor(name, file.mime)
-      const recorded = await contentDateOf(file.bytes, type)
-      await store.updateFile(target.id, {
-        mime: type,
-        contentDate: recorded?.at ?? null,
-        contentDateKind: recorded?.kind ?? null,
-      })
-      return { ...(await view('file', target.id)), outcome: 'replaced' }
+    },
+
+    /** Streams bytes to disk for a later upload (the HTTP upload route); see UploadFile. No database call. */
+    stageUpload(source: AsyncIterable<Uint8Array>): Promise<StagedBlob> {
+      return blobs.stage(source)
     },
 
     /**

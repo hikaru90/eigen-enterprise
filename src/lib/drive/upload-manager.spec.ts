@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DriveApiError, type DriveItem, type OnConflict, type UploadResult } from './api'
 import { entriesFromPicked, planUpload } from './upload'
-import { createUploadManager, UploadCancelled, type SendFile, type UploadManager } from './upload-manager'
+import {
+  createUploadManager,
+  ServerBusyError,
+  UploadCancelled,
+  UploadConnectionLost,
+  type SendFile,
+  type UploadManager,
+} from './upload-manager'
 
 const file = (name: string, relative = '', size = 10) => {
   const f = new File([new Uint8Array(size)], name)
@@ -29,7 +36,7 @@ type Call = {
 }
 
 /** A server whose every upload waits until the test answers it. */
-function harness(opts: { concurrency?: number } = {}) {
+function harness(opts: { concurrency?: number; maxResends?: number; resendDelayMs?: (n: number) => number } = {}) {
   const calls: Call[] = []
   const send: SendFile = (folderId, file, onConflict, progress, signal) =>
     new Promise((ok, fail) => {
@@ -51,6 +58,8 @@ function harness(opts: { concurrency?: number } = {}) {
     idleRefreshMs: 0,
     busyRefreshMs: 60_000,
     win,
+    maxResends: opts.maxResends ?? 5,
+    resendDelayMs: opts.resendDelayMs ?? (() => 0),
   })
   const stop = manager.setRefresher(refresh)
   const landedOk = (c: Call, outcome: 'created' | 'replaced' | 'kept_both' = 'created', name = c.file.name) =>
@@ -59,6 +68,10 @@ function harness(opts: { concurrency?: number } = {}) {
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
+/** A few turns of the event loop: a resend waits for its own timer (never a tight loop). */
+const turns = async () => {
+  for (let i = 0; i < 3; i++) await flush()
+}
 const picked = (...files: File[]) => planUpload(entriesFromPicked(files))
 const statuses = (m: UploadManager) => m.snapshot().jobs.map((j) => `${j.name}:${j.status}`)
 
@@ -246,16 +259,161 @@ describe('upload manager: uploads in the background', () => {
     expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'c'])
   })
 
-  it('a lost connection fails the file with a sentence and Retry; the queue keeps going', async () => {
+  it('a lost connection is sent again by itself; once resends run out the file fails with a sentence and Retry, the queue keeps going', async () => {
+    const h = harness({ concurrency: 1, maxResends: 2 })
+    h.manager.add(picked(file('a'), file('b')), null)
+    await flush()
+    for (let i = 0; i < 3; i++) {
+      h.calls[i]!.fail(new UploadConnectionLost('The connection broke off before “a” was uploaded.'))
+      await turns()
+    }
+    const s = h.manager.snapshot()
+    expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'a', 'a', 'b'])
+    expect(s.jobs[0]!.error).toBe('The connection broke off before “a” was uploaded.')
+    expect(s.jobs[0]!.retryable).toBe(true)
+  })
+
+  it('an answer it can’t read fails that file at once (it may have landed: never sent blindly again)', async () => {
     const h = harness({ concurrency: 1 })
     h.manager.add(picked(file('a'), file('b')), null)
     await flush()
-    h.calls[0]!.fail(new Error('The connection broke off before “a” was uploaded.'))
+    h.calls[0]!.fail(new Error('The server’s answer to uploading “a” wasn’t readable.'))
     await flush()
-    const s = h.manager.snapshot()
-    expect(s.jobs[0]!.error).toBe('The connection broke off before “a” was uploaded.')
-    expect(s.jobs[0]!.retryable).toBe(true)
+    expect(h.manager.snapshot().jobs[0]!.error).toBe('The server’s answer to uploading “a” wasn’t readable.')
     expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'b'])
+  })
+})
+
+describe('upload manager: a big folder against a busy server (incident 2026-12-03, wishes 2f1f8623 and a85fa3a4)', () => {
+  const busy = (retryAfterMs: number | null, status = 429) =>
+    new ServerBusyError('Drive is taking in as many uploads as it can right now; send this file again in a few seconds.', status, 'busy', retryAfterMs)
+
+  it('429: the file goes back to its place, nothing new starts until Retry-After is over, then it is sent first', async () => {
+    vi.useFakeTimers()
+    try {
+      const h = harness({ concurrency: 2 })
+      h.manager.add(picked(file('a'), file('b'), file('c')), 'f1')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'b'])
+      h.calls[0]!.fail(busy(3000))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(statuses(h.manager)).toEqual(['a:queued', 'b:uploading', 'c:queued'])
+      // b finishing frees a slot, but the server asked to wait: nothing starts yet.
+      h.landedOk(h.calls[1]!)
+      await vi.advanceTimersByTimeAsync(2900)
+      expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'b'])
+      expect(h.manager.snapshot().jobs[0]!.error).toBeNull()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'b', 'a', 'c'])
+      h.landedOk(h.calls[2]!)
+      h.landedOk(h.calls[3]!)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(statuses(h.manager)).toEqual(['a:done', 'b:done', 'c:done'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('429 is waited out as often as it comes (the server queues on purpose); without Retry-After the wait grows', async () => {
+    const delays: number[] = []
+    const h = harness({ concurrency: 1, maxResends: 1, resendDelayMs: (n) => (delays.push(n), 0) })
+    h.manager.add(picked(file('a')), null)
+    await flush()
+    for (let i = 0; i < 6; i++) {
+      h.calls[i]!.fail(busy(null))
+      await turns()
+    }
+    expect(h.calls).toHaveLength(7)
+    expect(delays).toEqual([0, 1, 2, 3, 4, 5])
+    h.landedOk(h.calls[6]!)
+    await flush()
+    expect(statuses(h.manager)).toEqual(['a:done'])
+  })
+
+  it('503, 502, 504 and 408 are sent again up to maxResends, then only that file fails with the server’s sentence', async () => {
+    const h = harness({ concurrency: 1, maxResends: 2 })
+    h.manager.add(picked(file('a'), file('b')), null)
+    await flush()
+    h.calls[0]!.fail(busy(null, 503))
+    await turns()
+    h.calls[1]!.fail(new DriveApiError('Drive request failed (502).', 502, null, null))
+    await turns()
+    h.calls[2]!.fail(new DriveApiError('The upload stopped sending data for 30 seconds, so it was cancelled; try again.', 408, 'body_stalled', null))
+    await turns()
+    expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'a', 'a', 'b'])
+    expect(h.manager.snapshot().jobs.map((j) => [j.name, j.status, j.error])).toEqual([
+      ['a', 'failed', 'The upload stopped sending data for 30 seconds, so it was cancelled; try again.'],
+      ['b', 'uploading', null],
+    ])
+  })
+
+  it('a server error (500) fails that one file; the rest of the folder still goes up (it used to stop the whole upload)', async () => {
+    const h = harness({ concurrency: 1 })
+    h.manager.add(picked(file('a', 'CAD/a'), file('b', 'CAD/b'), file('c', 'CAD/c')), null)
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    h.calls[0]!.fail(new DriveApiError('Something went wrong on the server.', 500, null, null))
+    await flush()
+    h.landedOk(h.calls[1]!)
+    await flush()
+    h.landedOk(h.calls[2]!)
+    await flush()
+    expect(h.manager.snapshot().jobs.map((j) => [j.path, j.status])).toEqual([
+      ['CAD/a', 'failed'],
+      ['CAD/b', 'done'],
+      ['CAD/c', 'done'],
+    ])
+  })
+
+  it('creating the folders waits out a busy server too, instead of failing everything inside them', async () => {
+    const h = harness()
+    let tries = 0
+    h.createFolder.mockImplementation(async (_p: string | null, name: string) => {
+      if (name === 'CAD' && tries++ < 2) throw new DriveApiError('The server is busy right now; try again in a moment.', 503, 'overloaded', null)
+      return item(`d-${name}`, name, 'folder')
+    })
+    h.manager.add(picked(file('a', 'CAD/a')), null)
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    expect(h.calls[0]!.folderId).toBe('d-CAD')
+    expect(tries).toBe(3)
+  })
+
+  it('107 files in nested folders against a server that is busy (429, 503) and drops connections now and then: every file lands', async () => {
+    const files: File[] = []
+    for (let i = 0; i < 107; i++) files.push(file(`part-${i}.step`, `Machine/${i % 3 === 0 ? 'frame' : i % 3 === 1 ? 'frame/bolts' : 'drive'}/part-${i}.step`, i % 10 === 0 ? 0 : 10))
+    let n = 0
+    let inFlight = 0
+    const landed = new Set<string>()
+    const send: SendFile = async (_folderId, f) => {
+      // A server taking 2 bodies at once (a third is turned away before its body is read),
+      // overloaded every 7th request, and losing a connection every 11th.
+      if (inFlight >= 2) throw busy(0)
+      inFlight++
+      try {
+        await new Promise((r) => setTimeout(r, 0))
+        n++
+        if (n % 7 === 0) throw busy(null, 503)
+        if (n % 11 === 0) throw new UploadConnectionLost(`The connection broke off before “${f.name}” was uploaded.`)
+        landed.add(f.name)
+        return { uploaded: [{ ...item(`u-${f.name}`, f.name), outcome: 'created' }], errors: [], conflicts: [] }
+      } finally {
+        inFlight--
+      }
+    }
+    let folders = 0
+    const manager = createUploadManager({
+      send,
+      createFolder: async (_p, name) => item(`d${++folders}`, name, 'folder'),
+      concurrency: 3,
+      idleRefreshMs: 0,
+      busyRefreshMs: 60_000,
+      win: null,
+      resendDelayMs: () => 0,
+    })
+    manager.add(planUpload(entriesFromPicked(files)), null)
+    await vi.waitFor(() => expect(manager.snapshot().summary.active).toBe(0), { timeout: 5000 })
+    expect(manager.snapshot().summary).toMatchObject({ total: 107, done: 107, failed: 0 })
+    expect(landed.size).toBe(107)
+    expect(folders).toBe(4)
   })
 })
 
