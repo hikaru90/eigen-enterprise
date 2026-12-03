@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DriveApiError } from './api'
-import { UploadCancelled } from './upload-manager'
-import { xhrUpload } from './upload-xhr'
+import { ServerBusyError, UploadCancelled, UploadConnectionLost } from './upload-manager'
+import { retryAfterMs, xhrUpload } from './upload-xhr'
 
 /** The last XMLHttpRequest the code made, answered by the test. */
 class FakeXhr {
@@ -11,6 +11,10 @@ class FakeXhr {
   sent: FormData | null = null
   status = 0
   responseText = ''
+  headers: Record<string, string> = {}
+  getResponseHeader(name: string) {
+    return this.headers[name.toLowerCase()] ?? null
+  }
   aborted = false
   upload: { onprogress: ((e: { loaded: number; total: number; lengthComputable: boolean }) => void) | null } = {
     onprogress: null,
@@ -32,7 +36,8 @@ class FakeXhr {
     this.aborted = true
     this.onabort?.()
   }
-  answer(status: number, body: unknown) {
+  answer(status: number, body: unknown, headers: Record<string, string> = {}) {
+    this.headers = headers
     this.status = status
     this.responseText = JSON.stringify(body)
     this.onload?.()
@@ -81,9 +86,36 @@ describe('xhrUpload', () => {
     await expect(done).rejects.toBeInstanceOf(UploadCancelled)
   })
 
-  it('a broken connection says so', async () => {
+  it('a broken connection says so (as UploadConnectionLost, so the manager sends it again)', async () => {
     const done = xhrUpload('f1', file, 'fail', () => {}, new AbortController().signal)
     FakeXhr.last.onerror!()
-    await expect(done).rejects.toThrow('The connection broke off before “a.txt” was uploaded.')
+    const err = await done.catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(UploadConnectionLost)
+    expect(err).toMatchObject({ message: 'The connection broke off before “a.txt” was uploaded.' })
+  })
+
+  it('“not now” (429 with Retry-After, 503 …) throws ServerBusyError with the wait the server asked for', async () => {
+    const busy = xhrUpload('f1', file, 'fail', () => {}, new AbortController().signal)
+    FakeXhr.last.answer(429, { error: 'Drive is taking in as many uploads as it can right now; send this file again in a few seconds.', code: 'busy' }, { 'retry-after': '3' })
+    const err = await busy.catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ServerBusyError)
+    expect(err).toBeInstanceOf(DriveApiError)
+    expect(err).toMatchObject({ status: 429, code: 'busy', retryAfterMs: 3000 })
+    for (const status of [408, 502, 503, 504]) {
+      const later = xhrUpload('f1', file, 'fail', () => {}, new AbortController().signal)
+      FakeXhr.last.answer(status, null)
+      expect(await later.catch((e: unknown) => e)).toMatchObject({ status, retryAfterMs: null })
+    }
+  })
+})
+
+describe('retryAfterMs', () => {
+  it('reads whole seconds or an HTTP date; nothing readable is null', () => {
+    const now = Date.parse('2026-12-03T22:00:00Z')
+    expect(retryAfterMs('5', now)).toBe(5000)
+    expect(retryAfterMs('Thu, 03 Dec 2026 22:00:10 GMT', now)).toBe(10_000)
+    expect(retryAfterMs('Thu, 03 Dec 2026 21:00:00 GMT', now)).toBe(0)
+    expect(retryAfterMs(null, now)).toBeNull()
+    expect(retryAfterMs('soon', now)).toBeNull()
   })
 })

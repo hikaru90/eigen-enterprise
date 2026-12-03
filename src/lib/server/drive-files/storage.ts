@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { link, mkdir, open, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 /**
@@ -113,6 +113,32 @@ export type BlobStore = {
   removeIfOlderThan(sha256: string, before: Date): Promise<boolean>
 }
 
+/**
+ * Bytes on their way into the store (an upload streamed from its request):
+ * hashed as they arrive and kept in <root>/staging, sealed under a one-off key
+ * that lives only in this object, so they are never on disk in the clear.
+ * Nothing is in the store until `commit`; whoever stages must commit or
+ * discard (a process that dies leaves a .part file behind, unreadable).
+ */
+export type StagedBlob = {
+  /** The SHA-256 of the plaintext: the name it is stored under. */
+  readonly sha256: string
+  readonly size: number
+  /** Moves the bytes into the store, sealed under the Drive key, streamed (bytes already stored: refreshes that blob). Once. */
+  commit(): Promise<{ created: boolean }>
+  /** Every plaintext byte at once, for the few readers that need them all (a photo's recorded date). */
+  read(): Promise<Uint8Array>
+  /** Throws the staged bytes away; after commit there is nothing left to throw away. */
+  discard(): Promise<void>
+}
+
+/** A blob store that also takes bytes as a stream (Drive uploads: memory stays flat whatever the file's size). */
+export type StagingBlobStore = BlobStore & {
+  stage(source: AsyncIterable<Uint8Array>): Promise<StagedBlob>
+}
+
+export const STAGING_DIR = 'staging'
+
 const isMissing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
 
 /** Where a blob lives under a store root (the layout above); refuses anything but a sha256. */
@@ -152,7 +178,7 @@ async function legacyPlain(root: string, sha: string, bytes: Uint8Array): Promis
   return bytes
 }
 
-export function diskBlobStore(root: string, key: Buffer): BlobStore {
+export function diskBlobStore(root: string, key: Buffer): StagingBlobStore {
   if (key.length !== 32) throw new Error('the Drive blob key must be 32 bytes')
   const pathOf = (sha: string) => blobPath(root, sha)
   const has = async (sha: string) => {
@@ -207,6 +233,9 @@ export function diskBlobStore(root: string, key: Buffer): BlobStore {
     stream(sha) {
       return streamBlob(root, key, sha)
     },
+    stage(source) {
+      return stageBlob(root, key, source)
+    },
     has,
     async remove(sha) {
       await rm(pathOf(sha), { force: true })
@@ -250,6 +279,109 @@ export function diskBlobStore(root: string, key: Buffer): BlobStore {
       }
       await unlink(aside)
       return true
+    },
+  }
+}
+
+/** Staged bytes are sealed under a one-off AES-256-CTR key (the sha256 checked at commit is their integrity). */
+const STAGE_CIPHER = 'aes-256-ctr'
+
+async function stageBlob(root: string, key: Buffer, source: AsyncIterable<Uint8Array>): Promise<StagedBlob> {
+  const dir = join(root, STAGING_DIR)
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, `${randomUUID()}.part`)
+  const oneOff = randomBytes(32)
+  const iv = randomBytes(16)
+  const hash = createHash('sha256')
+  let size = 0
+  const cipher = createCipheriv(STAGE_CIPHER, oneOff, iv)
+  const out = createWriteStream(path, { flags: 'wx', mode: 0o600 })
+  try {
+    await pipeline(
+      source,
+      async function* (src: AsyncIterable<Uint8Array>) {
+        for await (const chunk of src) {
+          hash.update(chunk)
+          size += chunk.byteLength
+          yield cipher.update(chunk)
+        }
+        const last = cipher.final()
+        if (last.length) yield last
+      },
+      out,
+    )
+  } catch (err) {
+    // The file may still be opening when the source fails: remove it once it is closed.
+    if (!out.closed) await new Promise<void>((done) => out.once('close', () => done()))
+    await rm(path, { force: true })
+    throw err
+  }
+  const sha = hash.digest('hex')
+  let state: 'staged' | 'committed' | 'discarded' = 'staged'
+  const decrypted = () => [createReadStream(path), createDecipheriv(STAGE_CIPHER, oneOff, iv)] as const
+  const stillStaged = () => {
+    if (state !== 'staged') throw new Error(`the staged blob ${sha} was already ${state}`)
+  }
+  return {
+    sha256: sha,
+    size,
+    async commit() {
+      stillStaged()
+      const target = blobPath(root, sha)
+      try {
+        // Stored already: refresh its time, as put does, so the blob sweep's grace period covers this writer.
+        const at = new Date()
+        await utimes(target, at, at)
+        state = 'committed'
+        await rm(path, { force: true })
+        return { created: false }
+      } catch (err) {
+        if (!isMissing(err)) throw err
+      }
+      await mkdir(dirname(target), { recursive: true })
+      const tmp = `${target}.${randomUUID()}.tmp`
+      const sealIv = randomBytes(IV_BYTES)
+      const seal = createCipheriv('aes-256-gcm', key, sealIv)
+      seal.setAAD(aadOf(sha))
+      const check = createHash('sha256')
+      try {
+        await pipeline(
+          ...decrypted(),
+          async function* (src: AsyncIterable<Buffer>) {
+            yield Buffer.concat([SEAL_MAGIC, sealIv])
+            for await (const chunk of src) {
+              check.update(chunk)
+              yield seal.update(chunk)
+            }
+            yield seal.final()
+            yield seal.getAuthTag()
+          },
+          createWriteStream(tmp, { flags: 'wx', mode: 0o600 }),
+        )
+        if (check.digest('hex') !== sha)
+          throw new Error(`the staged bytes for ${sha} changed on disk before they were stored; nothing was stored`)
+        // Write-then-rename: a crash never leaves a half blob under its final name.
+        await rename(tmp, target)
+      } catch (err) {
+        await rm(tmp, { force: true })
+        throw err
+      }
+      state = 'committed'
+      await rm(path, { force: true })
+      return { created: true }
+    },
+    async read() {
+      stillStaged()
+      const parts: Buffer[] = []
+      await pipeline(...decrypted(), async (src: AsyncIterable<Buffer>) => {
+        for await (const chunk of src) parts.push(chunk)
+      })
+      return new Uint8Array(Buffer.concat(parts))
+    },
+    async discard() {
+      if (state === 'committed') return
+      state = 'discarded'
+      await rm(path, { force: true })
     },
   }
 }

@@ -187,9 +187,14 @@ function pdfCreatedAt(bytes: Uint8Array): Date | null {
   return infoText ? dateIn(infoText) : null
 }
 
+/** Whether contentDateOf reads anything for this type (photos and PDFs); for every other file it never looks at a byte. */
+export const contentDateReadsBytes = (mime: string): boolean =>
+  (mime.startsWith('image/') && mime !== 'image/svg+xml') || mime === 'application/pdf'
+
 /** The date the file records about itself, or null (see the module comment). */
 export async function contentDateOf(bytes: Uint8Array, mime: string): Promise<ContentDate | null> {
-  if (mime.startsWith('image/') && mime !== 'image/svg+xml') {
+  if (!contentDateReadsBytes(mime)) return null
+  if (mime.startsWith('image/')) {
     const at = await imageTakenAt(bytes)
     return at ? { at, kind: 'taken' } : null
   }

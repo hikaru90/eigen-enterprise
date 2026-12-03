@@ -1,4 +1,5 @@
-import type { DriveItem, OnConflict, UploadResult } from './api'
+import { m } from '$lib/paraglide/messages.js'
+import { DriveApiError, type DriveItem, type OnConflict, type UploadResult } from './api'
 import {
   aboutTheItem,
   joined,
@@ -21,9 +22,16 @@ import {
  *   all” answers that upload's other clashes the same way.
  * - Every file that doesn't land says why (`error`); Retry sends it again,
  *   Cancel aborts it (running) or takes it out of the queue.
- * - A refusal about one file (bad name, too large) fails that file; any other
- *   refusal (no access, server down) also stops the rest of that upload, each
- *   named and retryable.
+ * - "Not now" from the server (429 with Retry-After when every upload slot is
+ *   taken, 503 overloaded, 502/504, 408 a stalled body) or a broken
+ *   connection is not a refusal: the file goes back to its place in the queue
+ *   and nothing new starts until the wait is over (the server's Retry-After,
+ *   else a growing wait). A big folder queues instead of failing (incident
+ *   2026-12-03). 429 is waited out as often as it comes; the rest are sent
+ *   again up to `maxResends` times, then that file fails with why.
+ * - A refusal about one file (bad name, too large, a server error) fails that
+ *   file; only a refusal about the whole upload (signed out, no access, the
+ *   folder is gone) also stops the rest of it, each named and retryable.
  * - What landed (files and created folders) is offered as `landed`, keyed by
  *   the folder it landed in, so a listing shows it at once; the listing is
  *   then refreshed through the registered refresher — once when the queue goes
@@ -48,9 +56,32 @@ export type SendFile = (
 /** Thrown by a `SendFile` whose request was aborted (Cancel). */
 export class UploadCancelled extends Error {
   constructor() {
-    super('The upload was cancelled.')
+    super(m.upload_cancelled())
   }
 }
+
+/** Thrown by a `SendFile` whose connection broke before the server answered: the file is sent again. */
+export class UploadConnectionLost extends Error {}
+
+/**
+ * The server said "not now" (one of RESEND_STATUSES), with how long to wait
+ * when it said (Retry-After); `SendFile` throws it so the file is sent again.
+ */
+export class ServerBusyError extends DriveApiError {
+  constructor(
+    message: string,
+    status: number,
+    code: string | null,
+    readonly retryAfterMs: number | null,
+  ) {
+    super(message, status, code, null)
+  }
+}
+
+/** "Not now": every upload slot taken (429), overloaded (503), a gateway gave up (502, 504), the body stalled (408). */
+export const RESEND_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504])
+/** The longest a "not now" is waited out at once, whatever Retry-After says. */
+export const MAX_RESEND_WAIT_MS = 60_000
 
 export type UploadJobStatus =
   | 'queued'
@@ -117,10 +148,17 @@ export type UploadManagerDeps = {
   busyRefreshMs?: number
   /** Where the leave-page warning goes (null: nowhere, e.g. tests). */
   win: Win | null
+  /** How often a file is sent again after a "not now" other than 429, or a broken connection (429 has no limit). */
+  maxResends?: number
+  /** The wait before the n-th resend (0-based) when the server named none. */
+  resendDelayMs?: (n: number) => number
 }
 
 type Job = UploadJob & {
   file: File | null
+  /** Resends after a "not now" other than 429 (capped by maxResends), and every wait so far (the growing wait's step). */
+  resends: number
+  waits: number
   /** The folder path it goes in ('' = the upload's target). */
   dir: string
   mode: OnConflict
@@ -146,6 +184,12 @@ export function createUploadManager(deps: UploadManagerDeps) {
   const concurrency = deps.concurrency ?? 3
   const idleRefreshMs = deps.idleRefreshMs ?? 250
   const busyRefreshMs = deps.busyRefreshMs ?? 5000
+  const maxResends = deps.maxResends ?? 5
+  const resendDelayMs = deps.resendDelayMs ?? ((n: number) => Math.min(1000 * 2 ** n, 30_000))
+  /** Nothing new starts before this (a "not now" is being waited out). */
+  let holdUntil = 0
+  let held = false
+  let holdTimer: ReturnType<typeof setTimeout> | null = null
   let jobs: Job[] = []
   const batches = new Map<string, Batch>()
   let landed: Array<LandedItem & { seq: number }> = []
@@ -250,7 +294,7 @@ export function createUploadManager(deps: UploadManagerDeps) {
       if (refresher) await refresher()
       refreshError = null
     } catch (err) {
-      refreshError = `Couldn’t refresh the list: ${message(err)}`
+      refreshError = m.upload_refresh_failed({ why: message(err) })
     }
     // No page to refresh: the next Drive page loads fresh anyway.
     landed = landed.filter((l) => l.seq > upTo)
@@ -263,7 +307,22 @@ export function createUploadManager(deps: UploadManagerDeps) {
   }
 
   // ── the queue ──
+  /** Nothing new starts for `ms` (even 0 waits for the next turn of the event loop: never a tight resend loop). */
+  function hold(ms: number) {
+    holdUntil = Math.max(holdUntil, Date.now() + ms)
+    held = true
+  }
   function pump() {
+    if (held) {
+      if (!holdTimer)
+        holdTimer = setTimeout(() => {
+          holdTimer = null
+          if (Date.now() >= holdUntil) held = false
+          pump()
+        }, Math.max(0, holdUntil - Date.now()))
+      armRefresh()
+      return
+    }
     while (running < concurrency) {
       const next = jobs.find(
         (j) => j.status === 'queued' && batches.get(j.batchId)!.ready,
@@ -284,7 +343,17 @@ export function createUploadManager(deps: UploadManagerDeps) {
   function stopBatch(batchId: string, why: string) {
     for (const j of jobs)
       if (j.batchId === batchId && j.status === 'queued')
-        settle(j, 'failed', `not uploaded: the upload stopped (${why})`)
+        settle(j, 'failed', m.upload_not_uploaded_stopped({ why }))
+  }
+
+  /** How long to wait before sending `job` again after `err`, or null when `err` is a refusal (or resends ran out). */
+  function resendAfter(err: unknown, job: Pick<Job, 'resends' | 'waits'>): number | null {
+    const busy = err instanceof DriveApiError && RESEND_STATUSES.has(err.status)
+    if (!busy && !(err instanceof UploadConnectionLost)) return null
+    const unlimited = busy && err.status === 429
+    if (!unlimited && job.resends >= maxResends) return null
+    const asked = err instanceof ServerBusyError ? err.retryAfterMs : null
+    return Math.min(asked ?? resendDelayMs(job.waits), MAX_RESEND_WAIT_MS)
   }
 
   async function start(job: Job) {
@@ -335,20 +404,45 @@ export function createUploadManager(deps: UploadManagerDeps) {
           job.existing = clash.existing
           job.clashMessage = clash.error
         }
-      } else settle(job, 'failed', 'The server answered without saying what happened to this file.')
+      } else settle(job, 'failed', m.upload_no_answer())
     } catch (err) {
       if (job.abort !== abort) return
+      const later = err instanceof UploadCancelled || abort.signal.aborted ? null : resendAfter(err, job)
       if (err instanceof UploadCancelled || abort.signal.aborted) settle(job, 'cancelled')
-      else if (aboutTheItem(err)) settle(job, 'failed', refusalReason(err, job.file!))
+      else if (later !== null) {
+        // Back to its place in the queue; nothing new starts until the wait is over.
+        if (!(err instanceof DriveApiError && err.status === 429)) job.resends++
+        job.waits++
+        job.status = 'queued'
+        job.loaded = 0
+        job.abort = null
+        hold(later)
+      } else if (aboutTheItem(err)) settle(job, 'failed', refusalReason(err, job.file!))
       else {
         settle(job, 'failed', message(err))
-        // A connection that broke is about this request; anything the server refused stops the rest.
-        if (isServerRefusal(err)) stopBatch(job.batchId, message(err))
+        // Only a refusal about the whole upload (signed out, no access, folder gone) stops the rest.
+        if (stopsTheUpload(err)) stopBatch(job.batchId, message(err))
       }
     } finally {
       running--
       changed()
       pump()
+    }
+  }
+
+  /** Runs `fn`, waiting out a "not now" (as files do) before trying again. */
+  async function withResends<T>(fn: () => Promise<T>): Promise<T> {
+    const tries = { resends: 0, waits: 0 }
+    for (;;) {
+      try {
+        return await fn()
+      } catch (err) {
+        const later = resendAfter(err, tries)
+        if (later === null) throw err
+        if (!(err instanceof DriveApiError && err.status === 429)) tries.resends++
+        tries.waits++
+        await new Promise((done) => setTimeout(done, later))
+      }
     }
   }
 
@@ -363,25 +457,26 @@ export function createUploadManager(deps: UploadManagerDeps) {
         continue
       }
       try {
-        const folder = await deps.createFolder(batch.ids.get(parent)!, dirs[dirs.length - 1]!)
+        const folder = await withResends(() => deps.createFolder(batch.ids.get(parent)!, dirs[dirs.length - 1]!))
         batch.ids.set(path, folder.id)
         batch.folders++
         land(batch.ids.get(parent)!, folder)
       } catch (err) {
         const job = folderJobs.get(path)!
         job.status = 'failed'
-        job.error = `Couldn’t create this folder: ${message(err)}`
+        job.error = m.upload_folder_failed({ why: message(err) })
         // In the tray, a failed folder sits right before what was to go in it.
         const at = jobs.findIndex(
           (j) => j.batchId === batch.id && (j.dir === path || j.dir.startsWith(`${path}/`)),
         )
         jobs.splice(at === -1 ? jobs.length : at, 0, job)
-        missing.set(path, `not uploaded: its folder “${path}” couldn’t be created`)
-        if (!aboutTheItem(err)) {
-          missing.set(path, `not uploaded: the upload stopped (${message(err)})`)
+        missing.set(path, m.upload_not_uploaded_folder({ path }))
+        if (stopsTheUpload(err)) {
+          const why = m.upload_not_uploaded_stopped({ why: message(err) })
+          missing.set(path, why)
           for (const rest of plan.folders) {
             const p = joined(rest)
-            if (!batch.ids.has(p) && !missing.has(p)) missing.set(p, `not uploaded: the upload stopped (${message(err)})`)
+            if (!batch.ids.has(p) && !missing.has(p)) missing.set(p, why)
           }
         }
       }
@@ -435,6 +530,8 @@ export function createUploadManager(deps: UploadManagerDeps) {
         retryable: kind === 'file' && file !== null,
         outcome: null,
         file,
+        resends: 0,
+        waits: 0,
         dir,
         mode: 'fail',
         abort: null,
@@ -472,6 +569,8 @@ export function createUploadManager(deps: UploadManagerDeps) {
       job.error = null
       job.loaded = 0
       job.mode = 'fail'
+      job.resends = 0
+      job.waits = 0
       changed()
       pump()
     },
@@ -508,6 +607,6 @@ export function createUploadManager(deps: UploadManagerDeps) {
   }
 }
 
-/** Not a broken connection: the server answered with a refusal (it has a status). */
-const isServerRefusal = (err: unknown) =>
-  typeof err === 'object' && err !== null && typeof (err as { status?: unknown }).status === 'number'
+/** A refusal about the whole upload, not one file: signed out (401), no access (403), the folder is gone (404). */
+const stopsTheUpload = (err: unknown) =>
+  err instanceof DriveApiError && (err.status === 401 || err.status === 403 || err.status === 404)
