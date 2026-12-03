@@ -3,7 +3,7 @@
 **Status:** resolved by restart 21:27 CET; root cause open (fix plan below).
 **Impact:** os.cerberusblue.com fully unresponsive (every page, API, MCP, background jobs) for roughly **19:15 → 21:27 CET (~2 h 10 min)**. No data loss found. Uploads in flight at the time failed.
 **Detection:** a person at Cerberus Blue noticed and told the owner. No alert fired.
-**Version:** v0.5.58 on slot b (started 13:59 CET the same day). It carries the new Drive upload manager (3 parallel uploads per tab, uploads keep running in the background).
+**Version:** v0.5.56 on slot b (started 13:59 CET the same day; v0.5.57/58 were never installed there). It carries the new Drive upload manager (3 parallel uploads per tab, uploads keep running in the background).
 
 ## What people saw
 
@@ -14,7 +14,7 @@ The site didn't load. Requests through Caddy hung until the browser gave up. The
 | Time | Event |
 |---|---|
 | 09:39 | Earlier version: an upload of a large folder reports "107 items weren't uploaded" (wish `2f1f8623`). |
-| 13:59 | v0.5.58 starts on `ee-os-b`. |
+| 13:59 | v0.5.56 starts on `ee-os-b`. |
 | 18:19 | "36 items weren't uploaded" reported from `/drive/folder/22e8d6a8…` (triaged as a duplicate of `2f1f8623`). |
 | 18:30–18:50 | Caddy logs a cluster of aborted proxy responses on Drive routes from one client IP (repeated upload/download attempts). |
 | 18:44–19:14 | 11 pooled DB connections run their last query (drive listings, `set_config('app.current_user_id')`, the layout's `brand_visual_sets` read) and are **never used again**. |
