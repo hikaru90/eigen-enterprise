@@ -3,7 +3,7 @@
 **Status:** resolved by restart 21:27 CET; root cause open (fix plan below).
 **Impact:** os.cerberusblue.com fully unresponsive (every page, API, MCP, background jobs) for roughly **19:15 → 21:27 CET (~2 h 10 min)**. No data loss found. Uploads in flight at the time failed.
 **Detection:** a person at Cerberus Blue noticed and told the owner. No alert fired.
-**Version:** v0.5.56 on slot b (started 13:59 CET the same day; v0.5.57/58 were never installed there). It carries the new Drive upload manager (3 parallel uploads per tab, uploads keep running in the background).
+**Version:** v0.5.56 on slot b (started 13:59 CET the same day; v0.5.57/58 were never installed there). The Drive upload manager (3 parallel uploads) was not on the box yet; it arrived with 0.5.59.
 
 ## What people saw
 
@@ -38,7 +38,7 @@ The site didn't load. Requests through Caddy hung until the browser gave up. The
 
 - `src/hooks.server.ts:209` calls `appSql.reserve()` before `resolve()` and releases in `finally`, after the handler returns.
 - `modules/drive/routes/api/drive/upload/+server.ts` awaits `event.request.formData()` (a body of up to 110 MB) inside that window, then copies each file twice more (`file.arrayBuffer()` → `Buffer.from`).
-- **Trigger:** repeated large folder uploads. Since v0.5.58 each tab runs 3 uploads in parallel and keeps going in the background. Bodies that stall (a flaky client, an aborted XHR the server never sees closed, or a process starved by memory pressure) never finish, so their connections never come back.
+- **Trigger:** repeated large folder uploads on v0.5.56 (before the parallel upload manager). **0.5.59 now brings that manager (3 uploads in parallel per tab, kept running in the background), which raises upload concurrency: the P0 deadlines are in the same release, and the P1 upload cap matters more now.** Bodies that stall (a flaky client, an aborted XHR the server never sees closed, or a process starved by memory pressure) never finish, so their connections never come back.
 - **Amplifier:** each in-flight 100 MB upload costs ~2–3× its size in heap. A few in parallel push the 2 GB cgroup to its limit (632 hits), which slows everything, so more requests are in flight longer and hold more connections.
 
 **Not yet proven:** which await each of the 11 held connections was stuck in. Their last queries say "request started, did its DB reads, then waited on something that isn't the DB": the upload body (most likely) or memory-starved rendering. Reproducing it (fix plan step 1) settles this before the fix lands.
