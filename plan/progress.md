@@ -2,6 +2,36 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W3: the company wiki, store + compiler (merge `b96fbf06`)
+
+- **Schema** (migration `0229_company_wiki`):
+  - `brain_wiki_page` has a slug, kind, index_line, body, entity_key and `deleted_at`, so a slug can come back;
+  - `brain_wiki_revision` is append-only (cause, item, run, cost);
+  - also `brain_wiki_citation`, `brain_wiki_log` and `brain_wiki_schema`, with the default seeded by code;
+  - RLS: members read, only the admin pool writes. All five tables are in the company export, because a rebuild costs model calls and loses history.
+- **Compile** (`src/lib/server/brain/wiki/compile.ts`):
+  - candidates come from entity keys, pages already citing the item, the top 8 lexical matches on index lines, and the overview;
+  - Jev decides through `brain.wiki_touches`, `brain.wiki_new_page`, `brain.wiki_source_page` and `brain.wiki_contradicts`. All four are shadow and acted on, because the wiki itself is in shadow;
+  - one gateway write per page (`brain.wiki_compile`). Code renders and validates; a bad link or citation stores nothing;
+  - a non-company or deleted item is forgotten. Each section citing it is rewritten from its remaining live sources, and a section without one is removed;
+  - it runs on the job-queue tick, at most 10 items and $0.50 per tick.
+- **People:**
+  - `person/<name>` holds name, position and reports-to;
+  - `role/<title>` holds the holders and the accountabilities;
+  - both are built by code from the org chart (`org.chart`), with no model and no activity.
+- **Tools:**
+  - members: `brain.wiki_index`, `brain.wiki_read`, `brain.wiki_log`, `brain.wiki_history`;
+  - admins: `brain.wiki_rebuild`, `brain.wiki_schema_get`, `brain.wiki_schema_set`;
+  - no UI.
+- **Decisions (owner may veto):**
+  - the wiki's Jev and model calls are paid by the company owner;
+  - page kinds are fixed in code; the schema page describes them but doesn't add new ones.
+- **Open:**
+  - the profile has no skills, education or contact fields, so person pages use only name, title, accountabilities and reports-to. **The owner wanted those stable facts, so the fields need to exist in the profile first.**
+  - The wiki text isn't sealed yet (it goes into W5).
+  - The spend cap counts only reported cost.
+  - Next: W4 (query path + eval arms) and W5 (lint, corrections, sealing), running in parallel. W2 (graph) is still running.
+
 ## 2026-12-03 — Brain wiki W1b: Drive + Messages report into the brain; intake text sealed (merge `6ff0e11c`)
 
 - **Drive** (`modules/drive/brain-report.ts`, kind `file`):
