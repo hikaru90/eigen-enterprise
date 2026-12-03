@@ -107,12 +107,12 @@
     query = '',
     results = null,
     describe = {},
-    emptyText = 'Nothing here yet.',
+    emptyText = m.drive_browser_empty(),
     emptyHint = null,
     note = null,
     trashView = false,
     showToolbar = true,
-    root = { label: 'My drive', href: '/drive' },
+    root = { label: m.drive_browser_my_drive(), href: '/drive' },
   }: {
     folderId: string | null
     /** The live presence feed (the nucleus layout's); null while it is off or for a view nobody can have open (Trash). */
@@ -153,9 +153,9 @@
   }
   type KindFilter = 'all' | 'folder' | 'file'
   const KIND_FILTERS: ReadonlyArray<{ id: KindFilter; label: string }> = [
-    { id: 'all', label: 'All' },
-    { id: 'folder', label: 'Folders' },
-    { id: 'file', label: 'Files' },
+    { id: 'all', label: m.drive_browser_kind_all() },
+    { id: 'folder', label: m.drive_browser_kind_folders() },
+    { id: 'file', label: m.drive_browser_kind_files() },
   ]
   /** The type a Drive row's drag carries (moves within Drive, never an upload). */
   const ITEM_DRAG = 'application/x-ee-drive-item'
@@ -211,7 +211,7 @@
       extra.push({
         ...l.item,
         canEdit: true,
-        ...(folderId === null ? { origin: 'mine' as const, originLabel: 'My drive' } : {}),
+        ...(folderId === null ? { origin: 'mine' as const, originLabel: m.drive_browser_my_drive() } : {}),
       })
     }
     return extra.length > 0 ? [...items, ...extra] : items
@@ -258,24 +258,24 @@
       count: number
       testid: string
     }> = [
-      { key: 'all', label: 'All', kind: 'all', count: listed.length, testid: 'drive-filter-all' },
+      { key: 'all', label: m.drive_browser_origin_all(), kind: 'all', count: listed.length, testid: 'drive-filter-all' },
       {
         key: 'mine',
-        label: 'My drive',
+        label: m.drive_browser_my_drive(),
         kind: 'mine',
         count: countFor('mine'),
         testid: 'drive-filter-mine',
       },
       {
         key: 'shared',
-        label: 'Shared with me',
+        label: m.drive_browser_shared_with_me(),
         kind: 'shared',
         count: countFor('shared'),
         testid: 'drive-filter-shared',
       },
       {
         key: 'messages',
-        label: 'Messages',
+        label: m.drive_browser_messages(),
         kind: 'messages',
         count: countFor('messages'),
         testid: 'drive-filter-messages',
@@ -333,7 +333,7 @@
       : path.length > 0
         ? path[path.length - 1]!.name
         : hasOverviewOrigins || root.label === 'Overview'
-          ? 'My drive'
+          ? m.drive_browser_my_drive()
           : root.label,
   )
   /** A folder row that takes drops: one the person may edit, never the item being dragged itself. */
@@ -486,7 +486,7 @@
    * at once: the uploads run in the background, nothing here waits or is disabled.
    */
   function upload(plan: UploadPlan, target: Listed | null) {
-    if (!uploads) throw new Error('Drive isn’t ready to upload yet: the page is still starting.')
+    if (!uploads) throw new Error(m.drive_browser_not_ready())
     uploads.add(plan, target ? target.id : folderId, target ? target.name : null)
   }
 
@@ -561,7 +561,7 @@
     if (moved) {
       draggedItem = null
       if (target)
-        void run(() => driveApi.move(moved, target.id), `Moved “${moved.name}” to ${target.name}.`)
+        void run(() => driveApi.move(moved, target.id), m.drive_browser_moved_to({ name: moved.name, folder: target.name }))
       return
     }
     if (!event.dataTransfer || !carriesFiles(event)) return
@@ -577,7 +577,7 @@
       },
       (err: unknown) =>
         (error = {
-          error: `Couldn’t read what was dropped: ${err instanceof Error ? err.message : String(err)}`,
+          error: m.drive_browser_drop_unreadable({ reason: err instanceof Error ? err.message : String(err) }),
           agent: null,
         }),
     )
@@ -597,16 +597,16 @@
   function newFolder() {
     newMenuOpen = false
     nameDialog = {
-      title: 'New folder',
-      label: 'Folder name',
+      title: m.drive_browser_new_folder(),
+      label: m.drive_browser_folder_name(),
       initial: '',
       submit: (name) =>
-        run(() => driveApi.createFolder(folderId, name), `Created folder “${name}”.`),
+        run(() => driveApi.createFolder(folderId, name), m.drive_browser_folder_created({ name })),
     }
   }
   const NEW_DOCUMENT = {
-    md: { title: 'New document', label: 'Document name (.md)', initial: 'Untitled document' },
-    csv: { title: 'New table', label: 'Table name (.csv)', initial: 'Untitled table' },
+    md: { title: m.drive_browser_new_document_title(), label: m.drive_browser_new_document_label(), initial: m.drive_browser_new_document_default() },
+    csv: { title: m.drive_browser_new_table_title(), label: m.drive_browser_new_table_label(), initial: m.drive_browser_new_table_default() },
     xlsx: {
       title: m.drive_new_spreadsheet_title(),
       label: m.drive_new_spreadsheet_label(),
@@ -679,7 +679,7 @@
       pillActive: 'border-primary bg-primary text-primary-foreground',
       dot: 'bg-primary',
       icon: HardDriveIcon,
-      fallbackLabel: 'My drive',
+      fallbackLabel: m.drive_browser_my_drive(),
     },
     shared: {
       badge:
@@ -690,7 +690,7 @@
         'border-[#0062E6]/45 bg-[#A3D8F4]/55 text-[#0B4F71] dark:border-[#A3D8F4]/50 dark:bg-[#A3D8F4]/25 dark:text-[#A3D8F4]',
       dot: 'bg-[#0062E6] dark:bg-[#A3D8F4]',
       icon: UsersIcon,
-      fallbackLabel: 'Shared with me',
+      fallbackLabel: m.drive_browser_shared_with_me(),
     },
     messages: {
       badge:
@@ -701,7 +701,7 @@
         'border-[#007E33]/45 bg-[#B8E9D0]/70 text-[#005A24] dark:border-[#B8E9D0]/50 dark:bg-[#B8E9D0]/25 dark:text-[#B8E9D0]',
       dot: 'bg-[#007E33] dark:bg-[#B8E9D0]',
       icon: MessageSquareIcon,
-      fallbackLabel: 'Messages',
+      fallbackLabel: m.drive_browser_messages(),
     },
     source: {
       badge:
@@ -712,7 +712,7 @@
         'border-[#FF4632]/45 bg-[#FFC107]/35 text-[#7A3200] dark:border-[#FF4632]/50 dark:bg-[#FFC107]/25 dark:text-[#FFD65C]',
       dot: 'bg-[#FF4632] dark:bg-[#FFD65C]',
       icon: FolderLockIcon,
-      fallbackLabel: 'Source',
+      fallbackLabel: m.drive_browser_source(),
     },
   }
   function tileClass(item: Listed, kind: DriveItemKind): string {
@@ -721,15 +721,15 @@
     return kind === 'folder' ? style.tile : `${TILE[kind]} ${style.tileRing}`
   }
   const KIND_LABEL: Record<DriveItemKind, string> = {
-    folder: 'Folder',
-    document: 'Document',
-    table: 'Table',
-    image: 'Image',
-    pdf: 'PDF',
-    word: 'Word',
-    slides: 'Slides',
-    sheet: 'Spreadsheet',
-    file: 'File',
+    folder: m.drive_browser_kind_folder(),
+    document: m.drive_browser_kind_document(),
+    table: m.drive_browser_kind_table(),
+    image: m.drive_browser_kind_image(),
+    pdf: m.drive_browser_kind_pdf(),
+    word: m.drive_browser_kind_word(),
+    slides: m.drive_browser_kind_slides(),
+    sheet: m.drive_browser_kind_spreadsheet(),
+    file: m.drive_browser_kind_file(),
   }
 
   const descOf = (item: DriveItem): ItemDescription | undefined =>
@@ -757,7 +757,7 @@
   <span
     class="inline-flex shrink-0 items-center rounded-full bg-primary px-1.5 py-px text-xs font-medium text-primary-foreground"
     data-testid="drive-drop-target"
-    data-name={item.name}>{draggedItem ? 'Move here' : 'Upload here'}</span
+    data-name={item.name}>{draggedItem ? m.drive_browser_move_here() : m.drive_browser_upload_here()}</span
   >
 {/snippet}
 
@@ -768,11 +768,12 @@
     {@const label = item.originLabel ?? style.fallbackLabel}
     <span
       class="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-px text-xs font-medium {style.badge}"
+      title={label}
       data-testid="drive-origin-badge"
       data-origin={item.origin}
     >
       <OriginIcon class="size-3 shrink-0" aria-hidden="true" />
-      {label}
+      <span class="drive-badge-label">{label}</span>
     </span>
   {/if}
 {/snippet}
@@ -785,7 +786,7 @@
   ondragleave={onDragLeave}
   ondrop={onDrop}
   bind:this={listEl}
-  aria-label="Files"
+  aria-label={m.drive_browser_region()}
 >
   <header
     class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 sm:px-6"
@@ -793,8 +794,8 @@
   >
     {#if !trashView}
       <nav
-        aria-label="Folder path"
-        class="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-base"
+        aria-label={m.drive_browser_path_label()}
+        class="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-1 text-base sm:basis-auto"
         data-testid="drive-path"
       >
         <a
@@ -815,20 +816,20 @@
         {/each}
       </nav>
     {:else}
-      <h2 class="min-w-0 flex-1 text-base font-semibold">Trash</h2>
+      <h2 class="min-w-0 flex-1 basis-full text-base font-semibold sm:basis-auto">{m.drive_browser_trash()}</h2>
     {/if}
 
     {#if showToolbar}
-      <form class="relative" onsubmit={submitSearch} role="search">
+      <form class="relative basis-full sm:basis-auto" onsubmit={submitSearch} role="search">
         <SearchIcon
           class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <input
-          class="h-8 w-44 rounded-md border border-input bg-background pr-2 pl-8 text-sm outline-none focus-visible:ring-2 -ring sm:w-60"
-          placeholder="Search by name"
+          class="h-8 w-full rounded-md border border-input bg-background pr-2 pl-8 text-sm outline-none focus-visible:ring-2 -ring sm:w-60"
+          placeholder={m.drive_browser_search_placeholder()}
           bind:value={search}
-          aria-label="Search Drive by name"
+          aria-label={m.drive_browser_search_label()}
           data-testid="drive-search"
         />
       </form>
@@ -840,7 +841,7 @@
           data-testid="drive-new-folder-button"
         >
           <FolderPlusIcon class="size-4" aria-hidden="true" />
-          <span class="hidden lg:inline">New folder</span>
+          <span class="hidden lg:inline">{m.drive_browser_new_folder()}</span>
         </button>
         <!-- Upload: the button itself picks files (several at once); ▾ also offers a whole folder. -->
         <div class="relative flex" role="group" aria-label={m.drive_upload()} data-testid="drive-upload-group">
@@ -904,7 +905,7 @@
             aria-haspopup="menu"
             data-testid="drive-new"
           >
-            <PlusIcon class="size-4" aria-hidden="true" /> New
+            <PlusIcon class="size-4" aria-hidden="true" /> {m.drive_browser_new()}
           </Button>
           {#if newMenuOpen}
             <div
@@ -918,7 +919,7 @@
                 onclick={newFolder}
                 data-testid="drive-new-folder"
               >
-                <FolderIcon class="size-4 text-muted-foreground" aria-hidden="true" /> Folder
+                <FolderIcon class="size-4 text-muted-foreground" aria-hidden="true" /> {m.drive_browser_new_menu_folder()}
               </button>
               <button
                 class="flex items-center gap-2 rounded px-3 py-2 text-left hover:bg-muted"
@@ -926,7 +927,7 @@
                 onclick={() => newDocument('md')}
                 data-testid="drive-new-document"
               >
-                <FileTextIcon class="size-4 text-muted-foreground" aria-hidden="true" /> Document (.md)
+                <FileTextIcon class="size-4 text-muted-foreground" aria-hidden="true" /> {m.drive_browser_new_menu_document()}
               </button>
               <button
                 class="flex items-center gap-2 rounded px-3 py-2 text-left hover:bg-muted"
@@ -934,7 +935,7 @@
                 onclick={() => newDocument('csv')}
                 data-testid="drive-new-table"
               >
-                <SheetIcon class="size-4 text-muted-foreground" aria-hidden="true" /> Table (.csv)
+                <SheetIcon class="size-4 text-muted-foreground" aria-hidden="true" /> {m.drive_browser_new_menu_table()}
               </button>
               <button
                 class="flex items-center gap-2 rounded px-3 py-2 text-left hover:bg-muted"
@@ -953,7 +954,7 @@
     <div
       class="flex items-center rounded-md border border-border p-0.5"
       role="group"
-      aria-label="View"
+      aria-label={m.drive_browser_view()}
     >
       <button
         type="button"
@@ -961,8 +962,8 @@
           ? 'bg-muted text-foreground'
           : 'text-muted-foreground hover:text-foreground'}"
         aria-pressed={view === 'list'}
-        aria-label="List view"
-        title="List view"
+        aria-label={m.drive_browser_view_list()}
+        title={m.drive_browser_view_list()}
         onclick={() => setView('list')}
         data-testid="drive-view-list"
       >
@@ -974,8 +975,8 @@
           ? 'bg-muted text-foreground'
           : 'text-muted-foreground hover:text-foreground'}"
         aria-pressed={view === 'grid'}
-        aria-label="Grid view"
-        title="Grid view"
+        aria-label={m.drive_browser_view_grid()}
+        title={m.drive_browser_view_grid()}
         onclick={() => setView('grid')}
         data-testid="drive-view-grid"
       >
@@ -992,7 +993,7 @@
       <div
         class="flex flex-wrap items-center gap-1.5"
         role="group"
-        aria-label="Filter by origin"
+        aria-label={m.drive_browser_filter_origin()}
         data-testid="drive-origin-filters"
       >
         {#each originPills as pill (pill.key)}
@@ -1026,7 +1027,7 @@
         <div
           class="flex items-center rounded-full border border-border bg-background p-0.5"
           role="group"
-          aria-label="Filter by type"
+          aria-label={m.drive_browser_filter_type()}
           data-testid="drive-type-filter"
         >
           {#each KIND_FILTERS as kindOpt (kindOpt.id)}
@@ -1045,11 +1046,13 @@
           {/each}
         </div>
         <span class="text-xs text-muted-foreground tabular-nums" data-testid="drive-visible-count">
-          {isFiltered ? `${shown.length} of ${listed.length}` : shown.length} item{(isFiltered
-            ? listed.length
-            : shown.length) === 1
-            ? ''
-            : 's'}
+          {isFiltered
+            ? listed.length === 1
+              ? m.drive_browser_count_filtered_one({ shown: shown.length, total: listed.length })
+              : m.drive_browser_count_filtered_many({ shown: shown.length, total: listed.length })
+            : shown.length === 1
+              ? m.drive_browser_count_one({ count: shown.length })
+              : m.drive_browser_count_many({ count: shown.length })}
         </span>
       </div>
     </div>
@@ -1065,7 +1068,7 @@
         testid="drive-error"
         error={error.error}
         agent={error.agent}
-        attempted={`Working in Drive (${folderId ? `folder ${folderId}` : 'the top of the drive'})`}
+        attempted={folderId ? m.drive_browser_attempted_folder({ folder: folderId }) : m.drive_browser_attempted_top()}
       />
     {/if}
     {#if bulkFailed?.failed}
@@ -1100,8 +1103,10 @@
     {/if}
     {#if results}
       <p class="text-sm text-muted-foreground" data-testid="drive-search-summary">
-        {results.length} result{results.length === 1 ? '' : 's'} for “{query}” ·
-        <a href={hereHref()} class="underline-offset-2 hover:underline">clear</a>
+        {results.length === 1
+          ? m.drive_browser_results_one({ count: results.length, query })
+          : m.drive_browser_results_many({ count: results.length, query })} ·
+        <a href={hereHref()} class="underline-offset-2 hover:underline">{m.drive_browser_results_clear()}</a>
       </p>
     {/if}
   </div>
@@ -1120,7 +1125,7 @@
     </div>
   {/if}
 
-  <div class="min-h-0 flex-1 overflow-auto px-2 pb-10 sm:px-4" data-testid="drive-dropzone">
+  <div class="drive-scroll min-h-0 flex-1 pb-10" data-testid="drive-dropzone">
     {#if shown.length === 0}
       <div
         class="flex flex-col items-center gap-3 px-4 py-20 text-center"
@@ -1137,11 +1142,11 @@
         </div>
         <p class="text-sm font-medium">
           {#if results}
-            No file or folder by that name.
+            {m.drive_browser_no_match_name()}
           {:else if isFiltered && listed.length > 0}
             {activeOrigin === 'mine' && kindFilter === 'all'
-              ? 'Nothing in My drive yet.'
-              : 'No items match this filter.'}
+              ? m.drive_browser_my_drive_empty()
+              : m.drive_browser_no_match_filter()}
           {:else}
             {emptyText}
           {/if}
@@ -1153,13 +1158,13 @@
             onclick={resetFilters}
             data-testid="drive-filter-reset"
           >
-            Show all
+            {m.drive_browser_show_all()}
           </Button>
         {:else if !results && emptyHint}
           <p class="max-w-sm text-sm text-muted-foreground">{emptyHint}</p>
         {/if}
         {#if !results && dropEnabled && (!isFiltered || activeOrigin === 'mine')}
-          <p class="text-sm text-muted-foreground">Drop files or folders here, or</p>
+          <p class="text-sm text-muted-foreground">{m.drive_browser_drop_or()}</p>
           <div class="flex gap-2">
             <Button
               size="sm"
@@ -1167,7 +1172,7 @@
               onclick={newFolder}
               data-testid="drive-empty-new-folder"
             >
-              <FolderPlusIcon class="size-4" aria-hidden="true" /> New folder
+              <FolderPlusIcon class="size-4" aria-hidden="true" /> {m.drive_browser_new_folder()}
             </Button>
             <Button
               size="sm"
@@ -1183,7 +1188,7 @@
               title={m.drive_upload_folder_hint()}
               data-testid="drive-empty-upload-folder"
             >
-              <FolderUpIcon class="size-4" aria-hidden="true" /> Upload folder
+              <FolderUpIcon class="size-4" aria-hidden="true" /> {m.drive_browser_upload_folder()}
             </Button>
           </div>
         {/if}
@@ -1192,11 +1197,14 @@
       <!-- Optional columns follow the list's own width (container queries), not the window's:
            beside the nav and the Drive sections a 1280px window leaves ~800px, and fixed
            columns sized for the window squeezed the name to nothing. The name keeps ≥ ~14rem. -->
-      <div class="@container">
-        <table class="w-full table-fixed text-sm" data-testid="drive-list">
+      <!-- Phones and narrow panes (wish 730c7a46): a normal table that scrolls sideways inside this
+           listing (the drop zone scrolls), never squeezing the name; the checkbox and the name stay
+           put while it scrolls (scoped styles below). -->
+      <div class="drive-list-frame px-2 @container sm:px-4">
+        <table class="drive-table w-full table-fixed text-sm" data-testid="drive-list">
           <thead class="sticky top-0 z-10 bg-background text-left text-xs text-muted-foreground">
             <tr class="border-b border-border">
-              <th scope="col" class="w-10 py-2 pr-1 pl-3">
+              <th scope="col" class="drive-sticky drive-sticky-check w-10 py-2 pr-1 pl-3">
                 <input
                   type="checkbox"
                   class="size-4 align-middle accent-primary"
@@ -1207,36 +1215,36 @@
                   onclick={onToggleAll}
                 />
               </th>
-              <SortableHead label="Name" sortKey="name" {sort} class="px-3 py-2" onsort={sortBy} />
+              <SortableHead label={m.drive_browser_col_name()} sortKey="name" {sort} class="drive-sticky drive-sticky-name px-3 py-2" onsort={sortBy} />
               <SortableHead
-                label="Owner"
+                label={m.drive_browser_col_owner()}
                 sortKey="owner"
                 {sort}
                 class="hidden w-48 px-3 py-2 @5xl:table-cell"
                 onsort={sortBy}
               />
               <SortableHead
-                label={trashView ? 'Trashed' : 'Modified'}
+                label={trashView ? m.drive_browser_col_trashed() : m.drive_browser_col_modified()}
                 sortKey="when"
                 {sort}
-                class="hidden w-32 px-3 py-2 @xl:table-cell"
+                class="w-32 px-3 py-2"
                 onsort={sortBy}
               />
               <SortableHead
-                label="From"
+                label={m.drive_browser_col_from()}
                 sortKey="from"
                 {sort}
                 class="hidden w-36 px-3 py-2 @4xl:table-cell"
                 onsort={sortBy}
               />
               <SortableHead
-                label="Size"
+                label={m.drive_browser_col_size()}
                 sortKey="size"
                 {sort}
-                class="hidden w-24 px-3 py-2 @2xl:table-cell"
+                class="w-24 px-3 py-2"
                 onsort={sortBy}
               />
-              <th class="w-52 px-3 py-2"><span class="sr-only">Actions</span></th>
+              <th class="w-52 px-3 py-2"><span class="sr-only">{m.drive_browser_col_actions()}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -1263,7 +1271,7 @@
                 ondragstart={(e) => draggable(item) && onRowDragStart(e, item)}
                 ondragend={onRowDragEnd}
               >
-                <td class="py-2 pr-1 pl-3">
+                <td class="drive-sticky drive-sticky-check py-2 pr-1 pl-3">
                   <input
                     type="checkbox"
                     class="size-4 align-middle accent-primary"
@@ -1273,7 +1281,7 @@
                     onclick={(e) => onCheck(e, item)}
                   />
                 </td>
-                <td class="px-3 py-2">
+                <td class="drive-sticky drive-sticky-name px-3 py-2">
                   <span class="flex min-w-0 items-center gap-2.5">
                     <span
                       class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md {thumb
@@ -1311,37 +1319,41 @@
                     {#if desc?.readOnlyFrom}
                       <span
                         class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-px text-xs text-muted-foreground"
-                        title={`Comes from ${desc.readOnlyFrom}; change it there`}
+                        title={m.drive_browser_readonly_hint({ source: desc.readOnlyFrom })}
                         data-testid="drive-readonly-badge"
                       >
                         <LockIcon class="size-3" aria-hidden="true" />
-                        {item.origin === 'source' && item.originLabel === desc.readOnlyFrom
-                          ? 'Read-only'
-                          : `${desc.readOnlyFrom} · read-only`}
+                        <span class="drive-badge-label"
+                          >{item.origin === 'source' && item.originLabel === desc.readOnlyFrom
+                            ? m.drive_browser_readonly()
+                            : m.drive_browser_readonly_from({ source: desc.readOnlyFrom })}</span
+                        >
                       </span>
                     {/if}
                     {#if desc?.shared}
                       <span
                         class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-px text-xs text-muted-foreground"
-                        title="Shared with others"
+                        title={m.drive_browser_shared_hint()}
                         data-testid="drive-shared-badge"
                       >
-                        <UsersIcon class="size-3" aria-hidden="true" /> Shared
+                        <UsersIcon class="size-3" aria-hidden="true" />
+                        <span class="drive-badge-label">{m.drive_browser_shared()}</span>
                       </span>
                     {/if}
                     {#if archivedMark(item)}
                       <span
                         class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-px text-xs text-muted-foreground"
-                        title={item.archivedAt ? 'Archived' : 'In an archived folder'}
+                        title={item.archivedAt ? m.drive_browser_archived() : m.drive_browser_in_archived_folder()}
                         data-testid="drive-archived-badge"
                       >
-                        <ArchiveIcon class="size-3" aria-hidden="true" /> Archived
+                        <ArchiveIcon class="size-3" aria-hidden="true" />
+                        <span class="drive-badge-label">{m.drive_browser_archived()}</span>
                       </span>
                     {/if}
                     {#if here.length > 0}
                       <PresenceStack
                         people={here}
-                        title="Open now"
+                        title={m.drive_browser_open_now()}
                         onItem
                         side="bottom"
                         class="ml-auto"
@@ -1363,7 +1375,7 @@
                     <span class="text-muted-foreground">—</span>
                   {/if}
                 </td>
-                <td class="hidden px-3 py-2 text-muted-foreground @xl:table-cell">
+                <td class="px-3 py-2 text-muted-foreground">
                   <time
                     datetime={new Date(whenOf(item)).toISOString()}
                     title={fullWhen(whenOf(item))}>{shortWhen(whenOf(item))}</time
@@ -1376,7 +1388,7 @@
                     —
                   {/if}
                 </td>
-                <td class="hidden px-3 py-2 text-muted-foreground tabular-nums @2xl:table-cell"
+                <td class="px-3 py-2 text-muted-foreground tabular-nums"
                   >{item.type === 'file' ? formatSize(item.size) : '—'}</td
                 >
                 <td class="px-3 py-1.5 text-right">
@@ -1393,7 +1405,7 @@
       </div>
     {:else}
       <ul
-        class="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+        class="grid grid-cols-2 gap-3 px-2 pt-3 sm:grid-cols-3 sm:px-4 lg:grid-cols-4 xl:grid-cols-6"
         data-testid="drive-grid"
       >
         {#each visible as item (item.type + item.id)}
@@ -1465,28 +1477,28 @@
               {#if desc?.readOnlyFrom}
                 <LockIcon
                   class="size-3.5 shrink-0 text-muted-foreground"
-                  aria-label={`${desc.readOnlyFrom} · read-only`}
+                  aria-label={m.drive_browser_readonly_from({ source: desc.readOnlyFrom })}
                   data-testid="drive-readonly-badge"
                 />
               {/if}
               {#if desc?.shared}
                 <UsersIcon
                   class="size-3.5 shrink-0 text-muted-foreground"
-                  aria-label="Shared with others"
+                  aria-label={m.drive_browser_shared_hint()}
                   data-testid="drive-shared-badge"
                 />
               {/if}
               {#if archivedMark(item)}
                 <ArchiveIcon
                   class="size-3.5 shrink-0 text-muted-foreground"
-                  aria-label="Archived"
+                  aria-label={m.drive_browser_archived()}
                   data-testid="drive-archived-badge"
                 />
               {/if}
               {#if here.length > 0}
                 <PresenceStack
                   people={here}
-                  title="Open now"
+                  title={m.drive_browser_open_now()}
                   onItem
                   max={2}
                   side="bottom"
@@ -1541,7 +1553,7 @@
   {#if pageCount > 1}
     <nav
       class="flex flex-wrap items-center justify-center gap-3 border-t border-border px-4 py-2 text-sm"
-      aria-label="Drive listing pages"
+      aria-label={m.drive_browser_pages_label()}
       data-testid="drive-pages"
     >
       <button
@@ -1549,20 +1561,21 @@
         class="rounded-md border border-border px-2.5 py-1 hover:bg-muted disabled:opacity-50"
         disabled={currentPage === 1}
         onclick={previousPage}
-        data-testid="drive-page-previous">Previous</button
+        data-testid="drive-page-previous">{m.drive_browser_previous()}</button
       >
       <span class="text-muted-foreground tabular-nums" data-testid="drive-page-summary"
-        >{(firstShown + 1).toLocaleString('en-US')}–{Math.min(
-          firstShown + PAGE_SIZE,
-          shown.length,
-        ).toLocaleString('en-US')} of {shown.length.toLocaleString('en-US')}</span
+        >{m.drive_browser_page_summary({
+          from: (firstShown + 1).toLocaleString('en-US'),
+          to: Math.min(firstShown + PAGE_SIZE, shown.length).toLocaleString('en-US'),
+          total: shown.length.toLocaleString('en-US'),
+        })}</span
       >
       <button
         type="button"
         class="rounded-md border border-border px-2.5 py-1 hover:bg-muted disabled:opacity-50"
         disabled={currentPage === pageCount}
         onclick={nextPage}
-        data-testid="drive-page-next">Next</button
+        data-testid="drive-page-next">{m.drive_browser_next()}</button
       >
     </nav>
   {/if}
@@ -1617,3 +1630,55 @@
 {#if nameDialog}
   <NameDialog {...nameDialog} onclose={() => (nameDialog = null)} />
 {/if}
+
+<style>
+  /*
+   * The list as a normal table on phones and in narrow panes (wish 730c7a46): it keeps a width
+   * where the name has room (the drop zone around it scrolls sideways), and while it is wider than
+   * the listing the checkbox and the name stay at the left edge and the badges show as icons.
+   * Sticky cells need a background of their own: the row's tints mixed onto the page's.
+   */
+  /* The listing's one scroller, both ways: the shell's side-swipe leaves a swipe it can still scroll to it. */
+  .drive-scroll {
+    overflow: auto;
+  }
+  .drive-list-frame {
+    container: drive-list / inline-size;
+  }
+  .drive-table {
+    min-width: 44rem;
+  }
+  /* :global: the Name header is the shared SortableHead's own <th>. */
+  @container drive-list (max-width: 44rem) {
+    .drive-table :global(.drive-sticky) {
+      position: sticky;
+      z-index: 1;
+      background-color: var(--background);
+    }
+    .drive-table :global(.drive-sticky-check) {
+      left: 0;
+    }
+    .drive-table :global(.drive-sticky-name) {
+      left: 2.5rem;
+    }
+    /* The name keeps 14rem; what is right of it scrolls past. */
+    .drive-table :global(th.drive-sticky-name) {
+      width: 14rem;
+    }
+    /* Badges shrink to their icon (and colour): the label stays for screen readers. */
+    .drive-badge-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .drive-table :global(tr:hover > .drive-sticky) {
+      background-color: color-mix(in oklab, var(--muted) 50%, var(--background));
+    }
+    .drive-table :global(tr[data-selected] > .drive-sticky) {
+      background-color: color-mix(in oklab, var(--primary) 5%, var(--background));
+    }
+  }
+</style>

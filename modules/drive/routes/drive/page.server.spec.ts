@@ -129,6 +129,27 @@ describe('/drive +page.server load (overview)', () => {
     expect(data.items.map((i) => i.origin).sort()).toEqual(['messages', 'mine', 'shared', 'source'])
   })
 
+  it('starts the search without waiting for the listing (one round trip, wish bb02dfb3)', async () => {
+    const order: string[] = []
+    const listOverview = drive.listOverview.bind(drive)
+    const search = drive.search.bind(drive)
+    holder.service = {
+      ...drive,
+      listOverview: async (a: Actor) => {
+        order.push('listing:start')
+        const out = await listOverview(a)
+        order.push('listing:end')
+        return out
+      },
+      search: async (a: Actor, q: string) => {
+        order.push('search:start')
+        return search(a, q)
+      },
+    } as DriveService
+    await load({ locals: { user: { id: 'alice' } }, url: new URL('http://x/drive?q=plan'), depends: vi.fn() } as never)
+    expect(order.indexOf('search:start')).toBeLessThan(order.indexOf('listing:end'))
+  })
+
   it('runs search when ?q= is present and describes the search results', async () => {
     const data = (await load({
       locals: { user: { id: 'alice' } },

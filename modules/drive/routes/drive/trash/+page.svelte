@@ -3,11 +3,12 @@
   import type { load } from './+page.server'
   import DriveBrowser from '../../../components/drive-browser.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps<typeof load> = $props()
 </script>
 
-<svelte:head><title>{docTitle('Trash', 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_trash_title(), 'Drive')}</title></svelte:head>
 
 <!-- Nobody works on a trashed item: no one-has-this-open avatars here. -->
 <DriveBrowser
@@ -18,6 +19,6 @@
   canEdit={false}
   showToolbar={false}
   trashView
-  note="Restore puts an item back where it was. Delete forever can’t be undone."
-  emptyText="The trash is empty."
+  note={m.drive_page_trash_note()}
+  emptyText={m.drive_page_trash_empty()}
 />

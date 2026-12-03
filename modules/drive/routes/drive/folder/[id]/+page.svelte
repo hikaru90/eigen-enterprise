@@ -11,6 +11,7 @@
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps<typeof load> = $props()
   /**
@@ -66,6 +67,6 @@
     query={data.query}
     results={data.results}
     describe={data.describe}
-    emptyText="This folder is empty."
+    emptyText={m.drive_page_folder_empty()}
   />
 {/key}

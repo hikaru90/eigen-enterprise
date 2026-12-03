@@ -7,6 +7,7 @@
   import { driveApi, type Crumb, type DriveItem } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * On an opened file or folder: says when it is archived (or sits inside an
@@ -41,6 +42,14 @@
       busy = false
     }
   }
+
+  /** The "inside an archived folder" sentence, split around where the folder link goes. */
+  const LINK = '\u0000'
+  const insideParts = () =>
+    (item.type === 'folder'
+      ? m.drive_archive_banner_inside_folder({ folder: LINK })
+      : m.drive_archive_banner_inside_file({ folder: LINK })
+    ).split(LINK)
 </script>
 
 {#if item.archivedAt || archivedIn}
@@ -52,7 +61,7 @@
     <ArchiveIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
     {#if item.archivedAt}
       <span class="min-w-0 flex-1"
-        >Archived on {when(item.archivedAt)}. It opens as usual but stays out of the everyday view.</span
+        >{m.drive_archive_banner_archived_on({ date: when(item.archivedAt) })}</span
       >
       {#if canEdit}
         <Button
@@ -61,16 +70,16 @@
           class="h-7"
           onclick={unarchive}
           disabled={busy}
-          data-testid="drive-banner-unarchive">Unarchive</Button
+          data-testid="drive-banner-unarchive">{m.drive_archive_banner_unarchive()}</Button
         >
       {/if}
     {:else if archivedIn}
       <span class="min-w-0 flex-1"
-        >This {item.type} is inside
-        <a
+        >{insideParts()[0]}<a
           class="underline-offset-2 hover:underline"
-          href={resolve(`/drive/folder/${archivedIn.id}`)}>“{archivedIn.name}”</a
-        >, which is archived.</span
+          href={resolve(`/drive/folder/${archivedIn.id}`)}
+          >{m.drive_archive_banner_folder_quoted({ name: archivedIn.name })}</a
+        >{insideParts()[1]}</span
       >
     {/if}
     {#if error}
@@ -78,7 +87,9 @@
         class="w-full"
         error={error.error}
         agent={error.agent}
-        attempted={`Unarchiving the ${item.type} ${item.name}`}
+        attempted={item.type === 'folder'
+          ? m.drive_archive_banner_attempted_folder({ name: item.name })
+          : m.drive_archive_banner_attempted_file({ name: item.name })}
       />
     {/if}
   </div>

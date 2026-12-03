@@ -67,16 +67,16 @@
     <Dialog.Header>
       <Dialog.Title
         >{moving.length === 1
-          ? `Move “${moving[0]!.name}”`
+          ? m.drive_move_one_title({ name: moving[0]!.name })
           : m.drive_move_many_title({ count: moving.length })}</Dialog.Title
       >
       <Dialog.Description
-        >Choose the folder to move {moving.length === 1 ? 'it' : 'them'} into.</Dialog.Description
+        >{moving.length === 1 ? m.drive_move_choose_one() : m.drive_move_choose_many()}</Dialog.Description
       >
     </Dialog.Header>
-    <nav class="flex flex-wrap gap-1 text-sm" aria-label="Target folder path">
+    <nav class="flex flex-wrap gap-1 text-sm" aria-label={m.drive_move_path_label()}>
       <button class="text-muted-foreground hover:text-foreground" onclick={() => go(null)}
-        >My drive</button
+        >{m.drive_move_my_drive()}</button
       >
       {#each path as c (c.id)}
         <span class="text-muted-foreground">/</span>
@@ -95,23 +95,23 @@
           </button>
         </li>
       {:else}
-        <li class="px-3 py-4 text-muted-foreground">No folders here.</li>
+        <li class="px-3 py-4 text-muted-foreground">{m.drive_move_no_folders()}</li>
       {/each}
     </ul>
     {#if error}<ErrorNotice
         error={error.error}
         agent={error.agent}
-        attempted="Moving a Drive item to another folder"
+        attempted={m.drive_move_attempted()}
       />{/if}
     <Dialog.Footer>
-      <Button variant="outline" onclick={close}>Cancel</Button>
+      <Button variant="outline" onclick={close}>{m.drive_dialog_cancel()}</Button>
       <Button
         disabled={!canEdit}
         data-testid="drive-move-here"
         onclick={async () => {
           await submit(at)
           close()
-        }}>Move here</Button
+        }}>{m.drive_move_here()}</Button
       >
     </Dialog.Footer>
   </Dialog.Content>

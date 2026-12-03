@@ -33,6 +33,7 @@
   import { OFFICE_VIEWERS } from '$lib/office/viewers'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Open a file, full width (P-3): the path and the file's name across the
@@ -68,24 +69,24 @@
     })),
   )
   const KIND_LABEL = {
-    folder: 'Folder',
-    document: 'Document',
-    table: 'Table',
-    image: 'Image',
-    pdf: 'PDF',
-    word: 'Word',
-    slides: 'Slides',
-    sheet: 'Spreadsheet',
-    file: 'File',
+    folder: m.drive_file_kind_folder,
+    document: m.drive_file_kind_document,
+    table: m.drive_file_kind_table,
+    image: m.drive_file_kind_image,
+    pdf: m.drive_file_kind_pdf,
+    word: m.drive_file_kind_word,
+    slides: m.drive_file_kind_slides,
+    sheet: m.drive_file_kind_sheet,
+    file: m.drive_file_kind_file,
   } as const
-  const kindLabel = $derived(KIND_LABEL[driveItemKind(data.file)])
+  const kindLabel = $derived(KIND_LABEL[driveItemKind(data.file)]())
   const dated = $derived(data.file.dated ? datedLabel(data.file.dated) : null)
   let sharing = $state(false)
   /** HTML files: the rendered page or its source text (view state only). */
   let htmlView = $state<'page' | 'source'>('page')
   const HTML_VIEWS = [
-    ['page', 'Page'],
-    ['source', 'Source'],
+    ['page', m.drive_file_html_view_page],
+    ['source', m.drive_file_html_view_source],
   ] as const
 
   /** Closing the viewer returns to Messages when opened from there, else the folder the file is in (or the path's root). */
@@ -200,26 +201,26 @@
     <FileIcon class="size-10" />
     <p>{message}</p>
     <Button variant="outline" href={`${contentUrl}?download=1`} download
-      ><DownloadIcon class="size-4" /> Download</Button
+      ><DownloadIcon class="size-4" /> {m.drive_file_download()}</Button
     >
   </div>
 {/snippet}
 
 {#snippet details()}
   <section class="flex flex-col gap-3" data-testid="drive-file-details">
-    <h2 class="text-base font-semibold">Details</h2>
+    <h2 class="text-base font-semibold">{m.drive_file_details()}</h2>
     <dl class="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-      <dt class="text-muted-foreground">Type</dt>
+      <dt class="text-muted-foreground">{m.drive_file_detail_type()}</dt>
       <dd>{kindLabel}{data.file.mime ? ` · ${data.file.mime}` : ''}</dd>
-      <dt class="text-muted-foreground">Size</dt>
+      <dt class="text-muted-foreground">{m.drive_file_detail_size()}</dt>
       <dd class="tabular-nums">{formatSize(meta.size)}</dd>
       {#if dated}
-        <dt class="text-muted-foreground">From</dt>
+        <dt class="text-muted-foreground">{m.drive_file_detail_from()}</dt>
         <dd data-testid="drive-file-dated-detail">{dated.full}</dd>
       {/if}
-      <dt class="text-muted-foreground">Changed</dt>
+      <dt class="text-muted-foreground">{m.drive_file_detail_changed()}</dt>
       <dd>{fmt(meta.updatedAt)}</dd>
-      <dt class="text-muted-foreground">Owner</dt>
+      <dt class="text-muted-foreground">{m.drive_file_detail_owner()}</dt>
       <dd>
         {#if data.described.ownerName}
           <span class="flex min-w-0 items-center gap-2">
@@ -233,22 +234,28 @@
           —
         {/if}
       </dd>
-      <dt class="text-muted-foreground">Your access</dt>
-      <dd>{data.canManage ? 'Can manage' : data.canEdit ? 'Can edit' : 'Can view'}</dd>
+      <dt class="text-muted-foreground">{m.drive_file_detail_access()}</dt>
+      <dd>
+        {data.canManage
+          ? m.drive_share_level_manage()
+          : data.canEdit
+            ? m.drive_share_level_edit()
+            : m.drive_share_level_view()}
+      </dd>
     </dl>
   </section>
   <section class="flex flex-col gap-2" data-testid="drive-file-sharing">
-    <h2 class="text-base font-semibold">Sharing</h2>
+    <h2 class="text-base font-semibold">{m.drive_file_sharing()}</h2>
     {#if data.described.shared === null}
-      <p class="text-sm text-muted-foreground">Whoever manages this file decides who can see it.</p>
+      <p class="text-sm text-muted-foreground">{m.drive_file_sharing_unknown()}</p>
     {:else}
       <p class="flex items-center gap-2 text-sm text-muted-foreground">
         <UsersIcon class="size-4" aria-hidden="true" />
         {data.described.readOnlyFrom
-          ? `Comes from ${data.described.readOnlyFrom}: the whole company can open it unless sharing was narrowed.`
+          ? m.drive_file_sharing_from_source({ source: data.described.readOnlyFrom })
           : data.described.shared
-            ? 'Shared with others.'
-            : 'Only you (and admins) can open it.'}
+            ? m.drive_file_sharing_shared()
+            : m.drive_file_sharing_private()}
       </p>
       <Button
         variant="outline"
@@ -257,7 +264,7 @@
         onclick={() => (sharing = true)}
         data-testid="drive-file-share"
       >
-        <Share2Icon class="size-4" aria-hidden="true" /> Share…
+        <Share2Icon class="size-4" aria-hidden="true" /> {m.drive_file_share()}
       </Button>
     {/if}
   </section>
@@ -277,15 +284,15 @@
       <a
         href={back.href}
         class="-ml-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        aria-label={`Close and go back to ${back.label}`}
-        title={`Close (Esc) — back to ${back.label}`}
+        aria-label={m.drive_file_close_label({ place: back.label })}
+        title={m.drive_file_close_title({ place: back.label })}
         data-testid="drive-file-close"
       >
         <XIcon class="size-5" aria-hidden="true" />
       </a>
       <div class="min-w-0">
         <nav
-          aria-label="Folder path"
+          aria-label={m.drive_file_path_label()}
           class="flex flex-wrap items-center gap-1 text-sm"
           data-testid="drive-path"
         >
@@ -307,11 +314,11 @@
           {#if data.described.readOnlyFrom}
             <span
               class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-px text-xs font-normal text-muted-foreground"
-              title={`Comes from ${data.described.readOnlyFrom}; change it there`}
+              title={m.drive_file_readonly_title({ source: data.described.readOnlyFrom })}
               data-testid="drive-readonly-badge"
             >
               <LockIcon class="size-3" aria-hidden="true" />
-              {data.described.readOnlyFrom} · read-only
+              {m.drive_file_readonly_badge({ source: data.described.readOnlyFrom })}
             </span>
           {/if}
         </h2>
@@ -319,7 +326,12 @@
           {#if dated}<span title={dated.full} data-testid="drive-file-dated"
               >{dated.month} <span class="text-xs">{dated.kind}</span></span
             > ·
-          {/if}{`${formatSize(meta.size)} · changed ${fmt(meta.updatedAt)}${data.canEdit ? '' : ' · view only'}`}
+          {/if}{data.canEdit
+            ? m.drive_file_meta({ size: formatSize(meta.size), changed: fmt(meta.updatedAt) })
+            : m.drive_file_meta_view_only({
+                size: formatSize(meta.size),
+                changed: fmt(meta.updatedAt),
+              })}
         </p>
       </div>
     </div>
@@ -329,16 +341,16 @@
           class="text-xs text-muted-foreground"
           role="status"
           data-testid="drive-file-full-view-note"
-          >Full screen is not available here — maximised in the window. Esc leaves it.</span
+          >{m.drive_file_full_view_fallback()}</span
         >
       {/if}
       <Button
         variant="outline"
         size="icon"
         onclick={toggleFullView}
-        aria-label={fullView === 'off' ? 'Full view' : 'Exit full view'}
+        aria-label={fullView === 'off' ? m.drive_file_full_view() : m.drive_file_exit_full_view()}
         aria-pressed={fullView !== 'off'}
-        title={fullView === 'off' ? 'Full view' : 'Exit full view (Esc)'}
+        title={fullView === 'off' ? m.drive_file_full_view() : m.drive_file_exit_full_view_title()}
         data-testid="drive-file-full-view"
       >
         {#if fullView === 'off'}
@@ -352,10 +364,10 @@
           variant="outline"
           size="icon"
           onclick={toggleSide}
-          aria-label={sideOpen ? 'Hide details' : 'Show details'}
+          aria-label={sideOpen ? m.drive_file_hide_details() : m.drive_file_show_details()}
           aria-expanded={sideOpen}
           aria-controls="drive-file-side"
-          title={sideOpen ? 'Hide details' : 'Show details'}
+          title={sideOpen ? m.drive_file_hide_details() : m.drive_file_show_details()}
           data-testid="drive-file-side-toggle"
         >
           {#if sideOpen}
@@ -370,15 +382,17 @@
           variant="outline"
           onclick={archive}
           disabled={archiving}
-          title="Hide it from the everyday view; it stays here, opens and shows up in search"
-          data-testid="drive-file-archive"><ArchiveIcon class="size-4" /> Archive</Button
+          title={m.drive_file_archive_hint()}
+          data-testid="drive-file-archive"
+          ><ArchiveIcon class="size-4" /> {m.drive_bulk_archive()}</Button
         >
       {/if}
       <Button
         variant="outline"
         href={`${contentUrl}?download=1`}
         download
-        data-testid="drive-file-download"><DownloadIcon class="size-4" /> Download</Button
+        data-testid="drive-file-download"
+        ><DownloadIcon class="size-4" /> {m.drive_file_download()}</Button
       >
     </div>
   </header>
@@ -387,7 +401,7 @@
       class="border-b border-destructive/40 bg-destructive/10 px-4 py-2 sm:px-6"
       error={archiveError.error}
       agent={archiveError.agent}
-      attempted={`Archiving the file ${data.file.name}`}
+      attempted={m.drive_file_archive_attempted({ name: data.file.name })}
     />
   {/if}
   <ArchiveBanner item={data.file} archivedIn={data.archivedIn} canEdit={data.canEdit} />
@@ -427,11 +441,11 @@
                 {@html data.html}
               </article>
             {:else}
-              <p class="px-6 py-8 text-sm text-muted-foreground">This document is empty.</p>
+              <p class="px-6 py-8 text-sm text-muted-foreground">{m.drive_file_document_empty()}</p>
             {/if}
           {:else if data.kind === 'csv' && data.table}
             {#if data.table.rows.length === 0}
-              <p class="px-6 py-8 text-sm text-muted-foreground">This table is empty.</p>
+              <p class="px-6 py-8 text-sm text-muted-foreground">{m.drive_file_table_empty()}</p>
             {:else}
               <div class="overflow-auto">
                 <table class="w-full text-sm" data-testid="drive-csv">
@@ -452,7 +466,7 @@
                 </table>
               </div>
               {#if data.table.truncated}<p class="px-3 py-2 text-xs text-muted-foreground">
-                  Showing the first rows; download for the whole table.
+                  {m.drive_file_table_truncated()}
                 </p>{/if}
             {/if}
           {:else if data.kind === 'html'}
@@ -460,7 +474,7 @@
               <div
                 class="inline-flex rounded-md border p-0.5 text-sm"
                 role="group"
-                aria-label="Show as"
+                aria-label={m.drive_file_html_show_as()}
               >
                 {#each HTML_VIEWS as [value, label] (value)}
                   <button
@@ -469,7 +483,7 @@
                       ? 'bg-muted font-medium text-foreground'
                       : 'text-muted-foreground hover:text-foreground'}"
                     aria-pressed={htmlView === value}
-                    onclick={() => (htmlView = value)}>{label}</button
+                    onclick={() => (htmlView = value)}>{label()}</button
                   >
                 {/each}
               </div>
@@ -480,7 +494,7 @@
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                   data-testid="drive-html-open"
-                  ><ExternalLinkIcon class="size-4" aria-hidden="true" /> Open in new tab</a
+                  ><ExternalLinkIcon class="size-4" aria-hidden="true" /> {m.drive_file_open_new_tab()}</a
                 >
               {/if}
             </div>
@@ -543,9 +557,9 @@
               data-testid="drive-no-preview"
             >
               <FileIcon class="size-10" />
-              <p>No preview for this kind of file.</p>
+              <p>{m.drive_file_no_preview()}</p>
               <Button variant="outline" href={`${contentUrl}?download=1`} download
-                ><DownloadIcon class="size-4" /> Download</Button
+                ><DownloadIcon class="size-4" /> {m.drive_file_download()}</Button
               >
             </div>
           {/if}
@@ -554,7 +568,7 @@
           id="drive-file-side"
           class="flex min-w-0 flex-col gap-6"
           hidden={!sideShown}
-          aria-label="Details"
+          aria-label={m.drive_file_details()}
           data-testid="drive-file-side"
         >
           {@render details()}

@@ -15,6 +15,7 @@
   } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * A web app folder on its folder page (plan/phase-drive-app-preview.md):
@@ -45,12 +46,16 @@
   const shown = $derived((canRun && status?.webApp != null) || active)
 
   const STATE_LABEL: Record<PreviewState, string> = {
-    installing: 'Installing dependencies…',
-    starting: 'Starting the dev server…',
-    running: 'Running',
-    failed: 'Failed',
-    stopped: 'Stopped',
+    installing: m.drive_app_state_installing(),
+    starting: m.drive_app_state_starting(),
+    running: m.drive_app_state_running(),
+    failed: m.drive_app_state_failed(),
+    stopped: m.drive_app_state_stopped(),
   }
+
+  /** The "Runs npm run … on this server" sentence, split around where the command goes. */
+  const COMMAND = '\u0000'
+  const runsParts = () => m.drive_app_runs_command({ command: COMMAND }).split(COMMAND)
 
   function clearTimer() {
     if (timer) clearTimeout(timer)
@@ -134,27 +139,27 @@
     testid="drive-app-load-error"
     error={loadError.error}
     agent={loadError.agent}
-    attempted="Reading the state of this folder’s app preview"
+    attempted={m.drive_app_attempted_status()}
   />
 {/if}
 
 {#if status && shown}
   <section
     class="mx-4 mt-4 rounded-lg border border-border md:mx-6"
-    aria-label="Web app"
+    aria-label={m.drive_app_title()}
     data-testid="drive-app"
   >
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <div class="min-w-0 flex-1">
-        <h2 class="text-sm font-medium">Web app</h2>
+        <h2 class="text-sm font-medium">{m.drive_app_title()}</h2>
         <p class="text-xs text-muted-foreground">
           {#if active && preview}
             <span data-testid="drive-app-state" data-state={preview.state}
               >{STATE_LABEL[preview.state]}</span
             >
           {:else if status.webApp}
-            Runs <code class="font-mono">npm run {status.webApp.script}</code> on this server, in its
-            own sandbox.
+            {runsParts()[0]}<code class="font-mono">npm run {status.webApp.script}</code
+            >{runsParts()[1]}
           {/if}
         </p>
       </div>
@@ -168,7 +173,7 @@
             size="sm"
             data-testid="drive-app-open"
           >
-            <ExternalLinkIcon class="size-4" aria-hidden="true" /> Open in new tab
+            <ExternalLinkIcon class="size-4" aria-hidden="true" /> {m.drive_app_open_new_tab()}
           </Button>
         {/if}
         {#if canRun}
@@ -179,7 +184,7 @@
             disabled={acting}
             data-testid="drive-app-restart"
           >
-            <RotateCwIcon class="size-4" aria-hidden="true" /> Restart
+            <RotateCwIcon class="size-4" aria-hidden="true" /> {m.drive_app_restart()}
           </Button>
           <Button
             variant="outline"
@@ -188,12 +193,12 @@
             disabled={acting}
             data-testid="drive-app-stop"
           >
-            <SquareIcon class="size-4" aria-hidden="true" /> Stop
+            <SquareIcon class="size-4" aria-hidden="true" /> {m.drive_app_stop()}
           </Button>
         {/if}
       {:else if canRun && status.webApp}
         <Button size="sm" onclick={runApp} disabled={acting} data-testid="drive-app-run">
-          <PlayIcon class="size-4" aria-hidden="true" /> Run app
+          <PlayIcon class="size-4" aria-hidden="true" /> {m.drive_app_run()}
         </Button>
       {/if}
     </div>
@@ -204,8 +209,7 @@
           class="border-t border-border px-4 py-2 text-xs text-muted-foreground"
           data-testid="drive-app-no-lockfile"
         >
-          There is no lockfile (package-lock.json, pnpm-lock.yaml or yarn.lock) next to
-          package.json, so Run will fail until one is added.
+          {m.drive_app_no_lockfile()}
         </p>
       {/if}
       {#if !status.managed && status.reason}
@@ -221,7 +225,7 @@
           class="border-t border-border px-4 py-2 text-xs text-muted-foreground"
           data-testid="drive-app-stopped"
         >
-          Stopped: {preview.error}
+          {m.drive_app_stopped_reason({ error: preview.error })}
         </p>
       {/if}
     {/if}
@@ -232,7 +236,7 @@
         role="status"
         data-testid="drive-app-busy"
       >
-        <span class="min-w-0 flex-1">Another app is running: {busyWith.folderName}</span>
+        <span class="min-w-0 flex-1">{m.drive_app_busy({ name: busyWith.folderName })}</span>
         {#if canRun}
           <Button
             variant="outline"
@@ -240,7 +244,7 @@
             class="h-7"
             onclick={stopOther}
             disabled={acting}
-            data-testid="drive-app-stop-other">Stop it</Button
+            data-testid="drive-app-stop-other">{m.drive_app_stop_other()}</Button
           >
         {/if}
       </div>
@@ -252,7 +256,7 @@
         testid="drive-app-error"
         error={actionError.error}
         agent={actionError.agent}
-        attempted="Running or stopping this folder’s app preview"
+        attempted={m.drive_app_attempted_action()}
       />
     {/if}
 
@@ -262,7 +266,7 @@
           class="border-t border-border px-4 py-2"
           testid="drive-app-failed"
           error={preview.error}
-          attempted={`Running ${preview.folderName} as an app preview (the dev server failed; the log is below)`}
+          attempted={m.drive_app_attempted_failed({ name: preview.folderName })}
         />
       {/if}
       {#if preview.log.length > 0}
@@ -273,7 +277,7 @@
       {/if}
       {#if preview.state === 'running'}
         <iframe
-          title="App preview: {preview.folderName}"
+          title={m.drive_app_frame_title({ name: preview.folderName })}
           src={preview.url}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           class="block h-[70vh] w-full rounded-b-lg border-t border-border bg-white"

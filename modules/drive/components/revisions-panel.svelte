@@ -6,6 +6,7 @@
   import { driveApi, formatSize, type Revision, type RevisionDiff } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import CsvEditor from './csv-editor.svelte'
   import MarkdownEditor from './markdown-editor.svelte'
 
@@ -82,7 +83,7 @@
     summarizing = true
     try {
       const r = await driveApi.summarizeRevisionDiff(fileId, changes.previousId, changes.revision.id)
-      summary = r.summary ?? 'Nothing changed between these versions.'
+      summary = r.summary ?? m.drive_revisions_nothing_changed()
     } catch (err) {
       error = driveShownError(err)
     } finally {
@@ -93,7 +94,8 @@
   const fmt = (d: string | Date) =>
     new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
   const author = (id: string) =>
-    authors[id] ?? (id.startsWith('agent') ? 'the agent' : 'a former member')
+    authors[id] ??
+    (id.startsWith('agent') ? m.drive_revisions_author_agent() : m.drive_revisions_author_former())
 
   async function view(rev: Revision, index: number) {
     error = null
@@ -122,7 +124,7 @@
 
 <section class="flex flex-col gap-2" data-testid="drive-revisions">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-base font-semibold">Revisions</h2>
+    <h2 class="text-base font-semibold">{m.drive_revisions_title()}</h2>
     {#if canRestore && keep !== null}
       <label class="flex items-center gap-2 text-sm text-muted-foreground">
         <input
@@ -131,22 +133,22 @@
           data-testid="drive-revisions-keep"
           onchange={(e) => setKeep(e.currentTarget.checked)}
         />
-        Keep revisions
+        {m.drive_revisions_keep()}
       </label>
     {/if}
   </div>
   {#if keep === false}
     <p class="text-xs text-muted-foreground" data-testid="drive-revisions-off">
-      Revisions are off: saves replace the newest version. Earlier ones stay.
+      {m.drive_revisions_off()}
     </p>
   {/if}
   {#if error}<ErrorNotice
       error={error.error}
       agent={error.agent}
-      attempted="Listing or restoring this file’s earlier versions"
+      attempted={m.drive_revisions_attempted()}
     />{/if}
   {#if revisions.length === 0}
-    <p class="text-sm text-muted-foreground">No revisions yet.</p>
+    <p class="text-sm text-muted-foreground">{m.drive_revisions_empty()}</p>
   {:else}
     <ul class="max-h-80 divide-y overflow-y-auto rounded-lg border text-sm">
       {#each revisions as rev, i (rev.id)}
@@ -156,14 +158,15 @@
             <span class="text-muted-foreground">
               · {fmt(rev.createdAt)} · {formatSize(rev.size)}</span
             >
-            {#if i === 0}<span class="ml-1 rounded-full border px-2 py-0.5 text-xs">current</span
+            {#if i === 0}<span class="ml-1 rounded-full border px-2 py-0.5 text-xs">{m.drive_revisions_current()}</span
               >{/if}
             {#if rev.restoredFrom}<span
                 class="block text-xs text-muted-foreground"
                 data-testid="drive-revision-restored-from"
-                >Restored from {author(rev.restoredFrom.authorId)}, {fmt(
-                  rev.restoredFrom.createdAt,
-                )}</span
+                >{m.drive_revisions_restored_from({
+                  author: author(rev.restoredFrom.authorId),
+                  when: fmt(rev.restoredFrom.createdAt),
+                })}</span
               >{/if}
           </span>
           {#if kind === 'office'}
@@ -172,21 +175,21 @@
               variant="ghost"
               href={`/api/drive/files/${fileId}/content?revision=${encodeURIComponent(rev.id)}`}
               download
-              data-testid="drive-revision-download">Download</Button
+              data-testid="drive-revision-download">{m.drive_revisions_download()}</Button
             >
           {:else}
             <Button
               size="sm"
               variant="ghost"
               onclick={() => view(rev, i)}
-              data-testid="drive-revision-view">View</Button
+              data-testid="drive-revision-view">{m.drive_revisions_view()}</Button
             >
             {#if revisions[i + 1]}
               <Button
                 size="sm"
                 variant="ghost"
                 onclick={() => showChanges(rev, revisions[i + 1]!)}
-                data-testid="drive-revision-changes">Changes</Button
+                data-testid="drive-revision-changes">{m.drive_revisions_changes()}</Button
               >
             {/if}
           {/if}
@@ -196,7 +199,7 @@
               variant="outline"
               disabled={busy !== null}
               onclick={() => restore(rev.id)}
-              data-testid="drive-revision-restore">Restore</Button
+              data-testid="drive-revision-restore">{m.drive_revisions_restore()}</Button
             >
           {/if}
         </li>
@@ -212,7 +215,9 @@
   >
     {#if viewing}
       <Dialog.Header>
-        <Dialog.Title>{viewing.index === 0 ? 'Current version' : 'Earlier version'}</Dialog.Title>
+        <Dialog.Title>{viewing.index === 0
+            ? m.drive_revisions_current_version()
+            : m.drive_revisions_earlier_version()}</Dialog.Title>
         <Dialog.Description
           >{author(viewing.revision.authorId)} · {fmt(
             viewing.revision.createdAt,
@@ -233,7 +238,7 @@
           <Button
             disabled={busy !== null}
             onclick={() => viewing && restore(viewing.revision.id)}
-            data-testid="drive-revision-dialog-restore">Restore this version</Button
+            data-testid="drive-revision-dialog-restore">{m.drive_revisions_restore_this()}</Button
           >
         </Dialog.Footer>
       {/if}
@@ -248,7 +253,7 @@
   >
     {#if changes}
       <Dialog.Header>
-        <Dialog.Title>What changed</Dialog.Title>
+        <Dialog.Title>{m.drive_revisions_what_changed()}</Dialog.Title>
         <Dialog.Description
           >{author(changes.revision.authorId)} · {fmt(changes.revision.createdAt)} · +{changes.diff
             .added} −{changes.diff.removed}</Dialog.Description
@@ -267,13 +272,13 @@
             disabled={summarizing}
             onclick={summarize}
             data-testid="drive-revision-summarize"
-            >{summarizing ? 'Summarising…' : 'Summarise with AI'}</Button
+            >{summarizing ? m.drive_revisions_summarizing() : m.drive_revisions_summarize()}</Button
           >
         {/if}
         <div class="overflow-x-auto rounded-lg border font-mono text-xs leading-5" data-testid="drive-revision-diff">
           {#each changes.diff.parts as part, k (k)}
             {#if part.op === 'skip'}
-              <div class="px-3 text-muted-foreground">… {part.skipped} unchanged</div>
+              <div class="px-3 text-muted-foreground">{m.drive_revisions_skipped({ count: part.skipped })}</div>
             {:else}
               <div
                 class="px-3 whitespace-pre {part.op === 'add'

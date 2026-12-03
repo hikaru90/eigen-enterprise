@@ -3,6 +3,7 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
 
   /** Asks for one name (new folder, new document, rename). */
   let {
@@ -46,8 +47,8 @@
         <Input id="drive-name" bind:value={name} autocomplete="off" data-testid="drive-name-input" />
       </div>
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => ((open = false), onclose())}>Cancel</Button>
-        <Button type="submit" disabled={saving || !name.trim()} data-testid="drive-name-save">Save</Button>
+        <Button type="button" variant="outline" onclick={() => ((open = false), onclose())}>{m.drive_dialog_cancel()}</Button>
+        <Button type="submit" disabled={saving || !name.trim()} data-testid="drive-name-save">{m.drive_dialog_save()}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

@@ -18,6 +18,7 @@
   import { createAutosave, LockLostError, type AutosaveState } from '$lib/drive/autosave'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import CsvEditor from './csv-editor.svelte'
   import MarkdownEditor from './markdown-editor.svelte'
   import RevisionsPanel from './revisions-panel.svelte'
@@ -160,7 +161,7 @@
     if (!startingUp && mode.kind !== 'editing') return
     if (!startingUp && autosave.unsaved() === null && save.status !== 'saving') return
     if (save.status === 'error') {
-      if (!confirm('Your latest changes could not be saved. Leave anyway and lose them?'))
+      if (!confirm(m.drive_sheet_leave_unsaved()))
         nav.cancel()
       return
     }
@@ -182,7 +183,7 @@
         try {
           if (
             save.status === 'error' &&
-            !confirm('Your latest changes could not be saved. Leave anyway and lose them?')
+            !confirm(m.drive_sheet_leave_unsaved())
           )
             return
           // The navigation the person already started (an app URL SvelteKit resolved);
@@ -387,11 +388,18 @@
     }
   }
   const fmtTime = (d: Date) => d.toLocaleTimeString(undefined, { timeStyle: 'short' })
+  /** Stands in for the name in a whole-sentence message, so the name can be set in bold where the language puts it. */
+  const NAME_SLOT = '\u0000'
+  function aroundName(message: string): [string, string] {
+    const at = message.indexOf(NAME_SLOT)
+    return [message.slice(0, at), message.slice(at + NAME_SLOT.length)]
+  }
 </script>
 
 <div class="grid min-h-0 flex-1 gap-6 {sideShown ? 'lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}">
   <div class="flex min-w-0 flex-col gap-4">
     {#if mode.kind === 'watching'}
+      {@const [before, after] = aroundName(m.drive_doc_lock_editing({ name: NAME_SLOT }))}
       <div
         class="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm"
         role="status"
@@ -399,17 +407,17 @@
       >
         <LockIcon class="size-4 text-muted-foreground" />
         <span class="flex-1"
-          ><strong data-testid="drive-lock-holder">{mode.holder.name}</strong> is editing. You see their
-          last saved version, read-only.</span
+          >{before}<strong data-testid="drive-lock-holder">{mode.holder.name}</strong>{after}</span
         >
         <Button
           size="sm"
           variant="outline"
           onclick={() => startEditing(true)}
-          data-testid="drive-takeover">Take over</Button
+          data-testid="drive-takeover">{m.drive_sheet_take_over()}</Button
         >
       </div>
     {:else if mode.kind === 'lost'}
+      {@const [before, after] = aroundName(m.drive_doc_lost_taken_over({ name: NAME_SLOT }))}
       <div
         class="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
         role="alert"
@@ -418,20 +426,18 @@
         <div class="flex flex-wrap items-center gap-3">
           <CircleAlertIcon class="size-4 text-destructive" />
           <span class="flex-1"
-            ><strong>{mode.holder?.name ?? 'Someone'}</strong> took over editing. This copy is read-only
-            now.</span
+            >{before}<strong>{mode.holder?.name ?? m.drive_doc_someone()}</strong>{after}</span
           >
           <Button
             size="sm"
             variant="outline"
             onclick={() => startEditing(true)}
-            data-testid="drive-takeover">Take it back</Button
+            data-testid="drive-takeover">{m.drive_doc_take_back()}</Button
           >
         </div>
         {#if mode.draft}
           <p>
-            Your last changes were not saved. They are kept here (and in this browser) so you can
-            copy them:
+            {m.drive_doc_lost_draft_intro()}
           </p>
           <Textarea
             class="h-32 font-mono text-xs"
@@ -444,7 +450,7 @@
               size="sm"
               variant="outline"
               onclick={() => copyDraft(mode.kind === 'lost' ? mode.draft : '')}
-              >Copy my changes</Button
+              >{m.drive_doc_copy_draft()}</Button
             >
           </div>
         {/if}
@@ -454,7 +460,7 @@
         testid="drive-lock-error"
         error={lockError.error}
         agent={lockError.agent}
-        attempted="Taking, keeping or releasing the edit lock on this document"
+        attempted={m.drive_doc_lock_attempted()}
       />{/if}
 
     <div
@@ -468,14 +474,14 @@
       >
         <span class="flex-1" data-testid="drive-editor-mode" data-mode={mode.kind}
           >{mode.kind === 'editing'
-            ? 'Editing'
+            ? m.drive_doc_mode_editing()
             : mode.kind === 'opening'
-              ? 'Opening…'
+              ? m.drive_doc_mode_opening()
               : mode.kind === 'starting'
-                ? 'Starting to edit…'
+                ? m.drive_doc_mode_starting()
                 : mode.kind === 'reading'
-                  ? 'Viewing — start typing to edit'
-                  : 'Read-only'}</span
+                  ? m.drive_doc_mode_reading()
+                  : m.drive_doc_mode_read_only()}</span
         >
         {#if mode.kind === 'reading'}
           <Button
@@ -483,7 +489,7 @@
             variant="outline"
             class="h-6 px-2 text-xs"
             onclick={() => startEditing(false)}
-            data-testid="drive-start-editing">Edit</Button
+            data-testid="drive-start-editing">{m.drive_doc_edit()}</Button
           >
         {:else if mode.kind === 'editing'}
           <Button
@@ -491,7 +497,7 @@
             variant="ghost"
             class="h-6 px-2 text-xs"
             onclick={() => stopEditing()}
-            data-testid="drive-stop-editing">Done</Button
+            data-testid="drive-stop-editing">{m.drive_doc_done()}</Button
           >
         {/if}
         {#if mode.kind === 'editing' || mode.kind === 'lost'}
@@ -502,25 +508,28 @@
             aria-live="polite"
           >
             {#if save.status === 'saving'}
-              <LoaderIcon class="size-3.5 animate-spin" /> Saving…
+              <LoaderIcon class="size-3.5 animate-spin" /> {m.drive_sheet_saving()}
             {:else if save.status === 'dirty'}
-              Unsaved changes
+              {m.drive_sheet_unsaved()}
             {:else if save.status === 'error'}
               <CircleAlertIcon class="size-3.5 text-destructive" /><span
                 class="text-destructive"
-                title={save.error ?? ''}>Couldn’t save</span
+                title={save.error ?? ''}>{m.drive_doc_save_failed()}</span
               >
               <Button
                 size="sm"
                 variant="outline"
                 class="h-6 px-2 text-xs"
                 onclick={() => autosave.retry()}
-                data-testid="drive-save-retry">Retry</Button
+                data-testid="drive-save-retry">{m.drive_sheet_retry()}</Button
               >
             {:else if save.status === 'lost'}
-              Not saved — taken over
+              {m.drive_doc_save_lost()}
             {:else}
-              <CheckIcon class="size-3.5" /> Saved{save.savedAt ? ` ${fmtTime(save.savedAt)}` : ''}
+              <CheckIcon class="size-3.5" />
+              {save.savedAt
+                ? m.drive_doc_saved_at({ time: fmtTime(save.savedAt) })
+                : m.drive_sheet_saved()}
             {/if}
           </span>
         {/if}
@@ -536,7 +545,7 @@
     id="drive-file-side"
     class="flex min-w-0 flex-col gap-6"
     hidden={!sideShown}
-    aria-label="Details"
+    aria-label={m.drive_doc_details()}
     data-testid="drive-file-side"
   >
     {@render side?.()}
