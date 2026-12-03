@@ -257,10 +257,12 @@ export async function deletePage(
 
 // ─── items the wiki may cite ─────────────────────────────────────────────────
 
-export type CitableItem = Pick<BrainItem, 'title' | 'text' | 'ref' | 'occurredAt'> & { id: string; version: number }
+export type CitableItem = Pick<BrainItem, 'sourceModule' | 'sourceKind' | 'sourceId' | 'ownerUserId' | 'title' | 'text' | 'ref' | 'occurredAt'> & { id: string; version: number }
 
 /** Of these intake items, the ones still live and shared with the whole company, title and text opened (sealed at rest, W1b). */
-export async function citableItems(db: AppDatabase, ids: readonly string[]): Promise<Map<string, CitableItem>> {
+export async function citableItems(db: AppDatabase, all: readonly string[]): Promise<Map<string, CitableItem>> {
+  // Code-built pages cite `profile:<id>` / `org-chart`, never an intake item.
+  const ids = all.filter((id) => UUID.test(id))
   if (ids.length === 0) return new Map()
   const rows = await db
     .select({
@@ -269,6 +271,7 @@ export async function citableItems(db: AppDatabase, ids: readonly string[]): Pro
       sourceModule: brainItem.sourceModule,
       sourceKind: brainItem.sourceKind,
       sourceId: brainItem.sourceId,
+      ownerUserId: brainItem.ownerUserId,
       title: brainItem.title,
       text: brainItem.text,
       ref: brainItem.ref,
@@ -281,6 +284,10 @@ export async function citableItems(db: AppDatabase, ids: readonly string[]): Pro
     out.set(r.id, {
       id: r.id,
       version: r.version,
+      sourceModule: r.sourceModule,
+      sourceKind: r.sourceKind,
+      sourceId: r.sourceId,
+      ownerUserId: r.ownerUserId,
       title: await openBrainValue(db, r, 'title', r.title),
       text: await openBrainValue(db, r, 'text', r.text),
       ref: r.ref,

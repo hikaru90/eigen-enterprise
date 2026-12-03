@@ -45,6 +45,8 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
   async function inRolledBackTx(fn: (tx: AppDatabase) => Promise<void>): Promise<void> {
     try {
       await db.transaction(async (tx) => {
+        // The wiki is company-wide: wiki pg specs (compile, lint) take turns, never interleave.
+        await tx.execute(dsql`select pg_advisory_xact_lock(hashtext('brain-wiki-pg-spec'))`)
         // Pages are company-wide: start from an empty wiki inside the rolled-back transaction.
         await tx.execute(dsql`delete from brain_wiki_citation`)
         await tx.execute(dsql`delete from brain_wiki_revision`)

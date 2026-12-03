@@ -15,13 +15,21 @@ export async function wikiIndex(db: AppDatabase = companyDb()): Promise<WikiInde
   return renderIndex(await store.indexEntries(db))
 }
 
-/** The live pages among `slugs`, in the order asked (unknown slugs are left out). */
+/**
+ * The live pages among `slugs`, in the order asked (unknown slugs are left out). An old slug of a
+ * renamed page (brain_wiki_alias, W5) reads the page under its current slug.
+ */
 export async function wikiRead(db: AppDatabase, slugs: readonly string[]): Promise<WikiPageView[]> {
-  const pages = await store.livePages(db, { slugs: [...new Set(slugs)] })
+  const asked = [...new Set(slugs)]
+  const aliases = await store.liveAliases(db)
+  const wanted = [...new Set(asked.map((s) => aliases.get(s) ?? s))]
+  const pages = await store.livePages(db, { slugs: [...new Set([...asked, ...wanted])] })
   const bySlug = new Map(pages.map((p) => [p.slug, p]))
-  return [...new Set(slugs)].flatMap((s) => {
-    const p = bySlug.get(s)
-    if (!p) return []
+  const seen = new Set<string>()
+  return asked.flatMap((s) => {
+    const p = bySlug.get(s) ?? bySlug.get(aliases.get(s) ?? s)
+    if (!p || seen.has(p.slug)) return []
+    seen.add(p.slug)
     const { id: _id, deletedAt: _d, ...view } = p
     return [view]
   })

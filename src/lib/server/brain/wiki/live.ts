@@ -71,6 +71,9 @@ Return ONE JSON object:
 - mode "ingest": fold the new source into the page. For each entry of "contradictions", rewrite that
   section: "supersedes" → state the new fact and keep the old one marked *superseded*; "disputes" → keep
   both versions, marked *disputed*.
+- mode "lint": write exactly the sections in "rewrite" (for a new page, page.slug is null: the whole page)
+  from "sources" only. For each entry of "contradictions", rewrite that section as in mode "ingest". Drop
+  any [[link]] whose slug is not in "slugs" (write the plain words instead). Touch no other section.
 - mode "forget": rewrite exactly the sections in "rewrite" from "sources" only (a source was withdrawn);
   write nothing that only the withdrawn source said; touch no other section.
 - People appear only as owners or role holders. Never write what a person did, how much, or how well.`

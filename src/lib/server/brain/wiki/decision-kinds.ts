@@ -107,7 +107,7 @@ export const brainWikiContradicts = defineDecisionKind<WikiClaimInput, WikiContr
   module: 'brain',
   title: 'Does this company source contradict a claim on a wiki page?',
   instructions:
-    'A source shared with the whole company has just come in. Below is one section of a company wiki page. Does the source contradict what the section claims?',
+    'A source shared with the whole company has come in (or, in the nightly lint, a source cited on a linked page that is newer than the section). Below is one section of a company wiki page. Does the source contradict what the section claims? A source from "brain.correction" is a colleague telling the brain what is true now: where it conflicts with the section, it supersedes it.',
   choices: ['consistent', 'supersedes', 'disputes'],
   criteria: {
     consistent: 'The source agrees with the section, adds to it, or says nothing that conflicts with it.',
@@ -124,4 +124,51 @@ export const brainWikiContradicts = defineDecisionKind<WikiClaimInput, WikiContr
   logInput: (i) => ({ ...itemLog(i.item), page: i.slug, section: i.anchor }),
 })
 
-export const WIKI_DECISION_KINDS = [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts] as const
+// ─── the nightly lint's kinds (plan §4.3, W5; shadow and acted on, as above) ──
+
+const sectionsState = (sections: { slug: string; heading: string; text: string }[]) =>
+  sections.map((s) => `[[${s.slug}]] "${s.heading}": ${s.text.length > 2_000 ? `${s.text.slice(0, 2_000)}…` : s.text}`)
+
+export type WikiDeservesPageInput = { slug: string; mentions: { slug: string; heading: string; text: string }[] }
+
+export const brainWikiDeservesPage = defineDecisionKind<WikiDeservesPageInput, 'yes' | 'no'>({
+  id: 'brain.wiki_deserves_page',
+  module: 'brain',
+  title: 'Does this subject linked from several wiki pages deserve its own page?',
+  instructions:
+    'Several company wiki pages link [[slug]] below, but there is no page with that slug. The sections that link it are listed. Is the subject something the company works with lastingly enough — a project, an outcome, a customer or partner, a topic, a product or a company term — to deserve its own page, written from the sources of those sections? The wiki tracks the work — never a page about what one person does.',
+  choices: ['yes', 'no'],
+  criteria: {
+    yes: 'The sections say enough about a lasting subject of the company’s work that a page of its own would help the brain know the company.',
+    no: 'The subject is passing, only named in passing, about one person, or the sections say too little about it to write a page.',
+  },
+  status: 'shadow',
+  lowConfidence: 0,
+  state: (i) => JSON.stringify({ slug: i.slug, linkedFrom: sectionsState(i.mentions) }),
+  logInput: (i) => ({ slug: i.slug, from: [...new Set(i.mentions.map((m) => m.slug))] }),
+})
+
+export const WIKI_GAPS = ['owner', 'outcome', 'status', 'none'] as const
+export type WikiGap = (typeof WIKI_GAPS)[number]
+export type WikiGapInput = { slug: string; kind: WikiPageKind; title: string; sections: { heading: string; text: string }[] }
+
+export const brainWikiGap = defineDecisionKind<WikiGapInput, WikiGap>({
+  id: 'brain.wiki_gap',
+  module: 'brain',
+  title: 'Does this wiki page lack something the company would know?',
+  instructions:
+    'Below is a page of the company wiki (a project, outcome, product or customer/partner). Does it lack something a colleague could simply tell — and if so, which one thing matters most?',
+  choices: WIKI_GAPS,
+  criteria: {
+    owner: 'The page does not say who owns or leads this work, and it is work someone must own.',
+    outcome: 'The page describes something that was decided, tried or delivered, but not what came of it.',
+    status: 'The page does not say where this stands now (planned, running, paused, done), and it is ongoing work.',
+    none: 'The page already says who owns it, where it stands and what came of it — or none of these apply to it.',
+  },
+  status: 'shadow',
+  lowConfidence: 0,
+  state: (i) => JSON.stringify({ page: `[[${i.slug}]] (${i.kind}) ${i.title}`, sections: i.sections.map((s) => `${s.heading}: ${s.text.length > 2_000 ? `${s.text.slice(0, 2_000)}…` : s.text}`) }),
+  logInput: (i) => ({ page: i.slug }),
+})
+
+export const WIKI_DECISION_KINDS = [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts, brainWikiDeservesPage, brainWikiGap] as const
