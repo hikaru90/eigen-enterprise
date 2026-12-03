@@ -2,6 +2,27 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W0: benchmark first (merge `a7f47129`; owner: "go start building it … sub agents on low … you're on your own")
+
+- **Shipped** (`65a1fdf0`, `80056e0e`):
+  - the Overview suite (O01–O10): whole-company questions answered only from company-shared fixture content. The fixture gains `drive-projects`, `drive-customers` and `msg-general-pricing`, and existing gold is unchanged;
+  - `--arm a0|graph|wiki|hybrid` (`evals/brain/arms.ts`). An unbuilt arm fails loud, with no fallback;
+  - static recall@10 per suite and per question type (overview / multi-hop / needle / asker-only), with the ratchet in `A0_FULL_RECALL_AT_10`.
+- **A0 baseline** (static, no model):
+
+  | Suite | Mean recall@10 | All gold in top 10 | Recall over all evidence |
+  |---|---|---|---|
+  | Knows | 47% | 9/22 | 88% |
+  | Overview | 38% | 3/10 | 92% |
+
+  - By question type: overview 44%, multi-hop 63%, needle 45%, asker-only 38%.
+  - A0's order is the crawl order, not ranked by the question, so this is a floor. The arms rank by the question.
+- **What broke and was fixed:**
+  - Since progressive disclosure (`9955e381`), the member crawl saw only the brain's 17 pinned tools. It never called through `ee`, so Knows reach read 6/22.
+  - The crawl now uses `listAgentReach`: everything the brain reaches for the person. The existing ratchet holds exactly again: 18/22 reachable, the 5 known admin-override leaks, no new ones.
+  - The fix is the measurement, not the ratchet.
+- **Open:** `evals/brain/*.pg.spec.ts` fails under vitest on main ("Co-workers module is not loaded": the official module bundle isn't loaded in the vitest boot). This was already the case before W0. `npm run eval:brain` runs the same checks standalone and passes.
+
 ## 2026-12-03 — Company brain: the wiki (Karpathy's LLM Wiki) next to the company graph, planned (owner: "start the implementation of using an LLM wiki … integrated in the company brain module")
 
 - **Plan:** `plan/phase-brain-wiki.md`, milestones W0–W6. No code changed.
