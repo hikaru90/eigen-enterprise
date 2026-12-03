@@ -145,8 +145,8 @@
     {m.memory_knows_empty()}
   </p>
 {:else}
-  <div class="flex h-full min-h-0 flex-col overflow-hidden">
-    <div class="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-background pb-2">
+  <div class="flex flex-col">
+    <div class="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-background pb-2">
       <h2 class="text-sm font-medium text-muted-foreground">{m.memory_knows_list_label()}</h2>
       {#if categories.length > 1 || categoryFilter !== 'all'}
         <Select.Root
@@ -166,10 +166,9 @@
         </Select.Root>
       {/if}
     </div>
-    <div class="relative min-h-0 flex-1">
-      <div
-        class="absolute inset-0 z-0 overflow-y-auto pb-28 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-      >
+    <!-- In the page's flow: the shell's content pane scrolls the list with the page (wish f05239eb). -->
+    <div class="relative pb-28">
+      <div>
         <ul class="flex flex-col gap-2" aria-label={m.memory_knows_list_label()}>
           {#each thoughts as snippet (snippet.id)}
             {@const detail = thoughtDetails[snippet.id]}
