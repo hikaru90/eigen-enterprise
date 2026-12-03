@@ -1,5 +1,10 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
+import {
+  readBodyWithIdleDeadline,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 import { avatarUrl } from '$lib/profile/profile'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { refusalReport } from '$lib/server/errors/report'
@@ -37,7 +42,13 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       contentLength: declared,
     })
   }
-  const bytes = new Uint8Array(await request.arrayBuffer())
+  let bytes: Uint8Array
+  try {
+    bytes = new Uint8Array(await readBodyWithIdleDeadline(request, (r) => r.arrayBuffer()))
+  } catch (err) {
+    if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
+    throw err
+  }
   const staged = await stageCoworkerAvatar(bytes, request.headers.get('content-type'), avatarBlobs())
   if (!staged.ok) {
     return refuse(staged.error, staged.status, {

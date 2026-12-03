@@ -2670,18 +2670,26 @@
       "isForbiddenCrossSiteForm"
     ],
     "$lib/server/db": [
+      "POOL_EXHAUSTED_SENTENCE",
+      "PoolExhaustedError",
+      "RequestDbEndedError",
       "activateTenantDbSession",
       "appDbAsyncLocal",
       "appDbRole",
       "appReservedSqlAsyncLocal",
       "appSql",
+      "backgroundPoolGate",
       "closeAppDbPool",
       "companyDb",
       "createScopedDrizzle",
       "deactivateTenantDbSession",
       "getDb",
+      "inActiveRequest",
+      "probeRequestPool",
+      "requestPoolGate",
       "withBillingUserDbRead",
-      "withDbUser"
+      "withDbUser",
+      "withRequestDb"
     ],
     "$lib/server/db/auth-db": ["authDb", "authSql", "closeAuthDbPool"],
     "$lib/server/db/auth.schema": [
@@ -2752,7 +2760,14 @@
       "contactShares",
       "contacts"
     ],
-    "$lib/server/db/context": ["appDbAsyncLocal", "appReservedSqlAsyncLocal", "getDb"],
+    "$lib/server/db/context": [
+      "appDbAsyncLocal",
+      "appReservedSqlAsyncLocal",
+      "endScopedDb",
+      "getDb",
+      "inActiveRequest",
+      "requestScopeAsyncLocal"
+    ],
     "$lib/server/db/contribute.schema": [
       "contributeOutbox",
       "contributeShareSettings",
@@ -3156,6 +3171,13 @@
       "rootKeyFromRecoveryCode"
     ],
     "$lib/server/http/api-error": ["isApiErrorBody", "jsonError"],
+    "$lib/server/http/body-deadline": [
+      "REQUEST_BODY_IDLE_TIMEOUT_MS",
+      "REQUEST_BODY_STALLED_SENTENCE",
+      "RequestBodyStalledError",
+      "readBodyWithIdleDeadline",
+      "requestBodyStalledResponse"
+    ],
     "$lib/server/job-queue/constants": [
       "CALENDAR_MAIL_PROPOSAL_JOB",
       "COMPANY_EXPORT_JOB",

@@ -1,7 +1,18 @@
 import type { RequestHandler } from '$lib/module-kit/types'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import { DriveError, driveJson, driveService, previewKind, refuseOversizeBody, requestActor } from '../../../../../../seam'
+import {
+  DriveError,
+  driveJson,
+  driveService,
+  previewKind,
+  readBodyWithIdleDeadline,
+  refuseOversizeBody,
+  REQUEST_BODY_IDLE_TIMEOUT_MS,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+  requestActor,
+} from '../../../../../../seam'
 
 /**
  * GET the file's bytes; PUT new bytes into a PDF, Word, PowerPoint or Excel
@@ -70,7 +81,17 @@ function versionFileName(name: string, at: Date): string {
 const session = z.string().min(8).max(100)
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 
-export const PUT: RequestHandler = (event) =>
+export const PUT: RequestHandler = async (event) => {
+  try {
+    return await put(event)
+  } catch (err) {
+    // The body stopped sending for 30 s (incident 2026-12-03): aborted, 408 with the sentence.
+    if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
+    throw err
+  }
+}
+
+const put = (event: Parameters<RequestHandler>[0]) =>
   driveJson(event, async () => {
     const actor = requestActor(event)
     const raw = event.url.searchParams.get('session')
@@ -84,7 +105,9 @@ export const PUT: RequestHandler = (event) =>
     const drive = await driveService()
     // Refused by Content-Length before reading; without one the adapter's body limit caps it.
     refuseOversizeBody(event.request, drive.maxUploadBytes)
-    const bytes = new Uint8Array(await event.request.arrayBuffer())
+    const bytes = new Uint8Array(
+      await readBodyWithIdleDeadline(event.request, (r) => r.arrayBuffer(), { idleMs: REQUEST_BODY_IDLE_TIMEOUT_MS }),
+    )
     return drive.writeBytes(actor, event.params.id, bytes, s?.data, {
       baseSha256: base?.data,
     })

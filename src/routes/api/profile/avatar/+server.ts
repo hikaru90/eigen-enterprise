@@ -1,5 +1,10 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
+import {
+  readBodyWithIdleDeadline,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 import { checkAvatar, MAX_AVATAR_BYTES } from '$lib/server/profile/avatar'
 import { getProfile, saveAvatar } from '$lib/server/profile/service'
 import { refusalReport } from '$lib/server/errors/report'
@@ -32,7 +37,13 @@ export const POST: RequestHandler = async ({ locals, request }) => {
       contentLength: declared,
     })
   }
-  const bytes = new Uint8Array(await request.arrayBuffer())
+  let bytes: Uint8Array
+  try {
+    bytes = new Uint8Array(await readBodyWithIdleDeadline(request, (r) => r.arrayBuffer()))
+  } catch (err) {
+    if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
+    throw err
+  }
   const check = checkAvatar(bytes, request.headers.get('content-type'))
   if (!check.ok) {
     return refuse(check.error, check.status, {

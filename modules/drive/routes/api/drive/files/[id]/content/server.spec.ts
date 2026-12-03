@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 const { holder } = vi.hoisted(() => ({ holder: { drive: null as unknown } }))
 vi.mock('../../../../../../seam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../../../seam')>()
-  return { ...actual, driveService: async () => holder.drive }
+  // A 50 ms body idle deadline instead of 30 s, so the stall case runs fast.
+  return { ...actual, driveService: async () => holder.drive, REQUEST_BODY_IDLE_TIMEOUT_MS: 50 }
 })
 
 const { GET, PUT } = await import('./+server')
@@ -56,5 +57,19 @@ describe('PUT /api/drive/files/[id]/content: refused early when too large', () =
     const res = await put(Uint8Array.of(1, 2, 3), { 'content-length': '3' })
     expect(res.status).toBe(200)
     expect([...(writeBytes.mock.calls[0] as unknown as [unknown, unknown, Uint8Array])[2]]).toEqual([1, 2, 3])
+  })
+
+  it('a body that stops sending is aborted with 408 and the plain sentence (incident 2026-12-03)', async () => {
+    const writeBytes = vi.fn()
+    holder.drive = { writeBytes, maxUploadBytes: 100 }
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(Uint8Array.of(1, 2))
+      },
+    })
+    const res = await put(body, {})
+    expect(res.status).toBe(408)
+    expect(await res.json()).toMatchObject({ code: 'body_stalled' })
+    expect(writeBytes).not.toHaveBeenCalled()
   })
 })

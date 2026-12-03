@@ -9,7 +9,11 @@ import {
   type ItemView,
   type OnConflict,
   type UploadOutcome,
+  readBodyWithIdleDeadline,
   refuseOversizeBody,
+  REQUEST_BODY_IDLE_TIMEOUT_MS,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
 } from '../../../../seam'
 
 /** What a one-file multipart body carries besides the file: boundaries, part headers, the two fields. */
@@ -26,9 +30,20 @@ const MULTIPART_ROOM = 64 * 1024
  *
  * A body whose Content-Length is over the upload limit is refused with 413
  * before it is read. The client sends one file per request, so the limit is
- * one file's plus the form's own room.
+ * one file's plus the form's own room. A body that stops sending for 30 s is
+ * aborted with 408 (incident 2026-12-03). The body is read and checked before
+ * the first database call, so no pooled connection waits on the upload.
  */
-export const POST: RequestHandler = (event) =>
+export const POST: RequestHandler = async (event) => {
+  try {
+    return await upload(event)
+  } catch (err) {
+    if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
+    throw err
+  }
+}
+
+const upload = (event: Parameters<RequestHandler>[0]) =>
   driveJson(event, async () => {
     const actor = requestActor(event)
     const drive = await driveService()
@@ -37,8 +52,11 @@ export const POST: RequestHandler = (event) =>
     refuseOversizeBody(event.request, drive.maxUploadBytes + MULTIPART_ROOM, drive.maxUploadBytes)
     let form: FormData
     try {
-      form = await event.request.formData()
-    } catch {
+      form = await readBodyWithIdleDeadline(event.request, (r) => r.formData(), {
+        idleMs: REQUEST_BODY_IDLE_TIMEOUT_MS,
+      })
+    } catch (err) {
+      if (err instanceof RequestBodyStalledError) throw err
       throw new DriveError('invalid', 'Send the files as a multipart form.')
     }
     const folderId = form.get('folderId')?.toString() || null
