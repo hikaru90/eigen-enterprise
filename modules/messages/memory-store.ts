@@ -39,6 +39,14 @@ export class MemoryMessagesStore implements MessagesStore {
   async listChannels() {
     return [...this.conversations.values()].filter((c) => c.kind === 'channel')
   }
+  async listConversations() {
+    return [...this.conversations.values()]
+  }
+  async brainSources() {
+    return [...this.messages.values()]
+      .filter((m) => m.deletedAt === null && m.body !== '')
+      .map((m) => ({ id: m.id, conversationId: m.conversationId, authorId: m.authorId, version: (m.editedAt ?? m.createdAt).getTime() }))
+  }
   async listDmsFor(userId: string) {
     return [...this.conversations.values()].filter((c) => c.kind === 'dm' && this.rows(c.id).has(userId))
   }

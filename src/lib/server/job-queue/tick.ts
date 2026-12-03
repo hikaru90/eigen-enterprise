@@ -57,6 +57,9 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   await moduleTick('coworkers')?.()
   // What's happening on the dashboard: the brain's daily digest of observable activity (wish 75a4e570).
   await tickPatterns()
+  // Messages reconciles its messages into the company brain's intake (modules/messages/brain-report.ts),
+  // provided as its module tick from start(); it throttles itself to once a minute and logs its own failures.
+  await moduleTick('messages')?.()
   // The company brain's intake (plan/phase-brain-wiki.md W1): project reconcile + brain.meta_level in shadow.
   await tickBrainIntake()
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0
