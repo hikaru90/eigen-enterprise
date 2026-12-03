@@ -7,6 +7,7 @@
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
   import { saveSections } from '$lib/dashboard/save-sections'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import Dashboard from './dashboard.svelte'
 
@@ -49,7 +50,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(data.dashboard ? 'Dashboard' : 'Welcome')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.dashboard ? m.dashboard_doc_title() : m.dashboard_doc_title_welcome())}</title></svelte:head>
 
 {#if data.memberFirstRun}
   <!-- The member first-run: a person who joined, on their first arrival. -->

@@ -1583,6 +1583,13 @@
       "when": 1795200000233,
       "tag": "0233_message_pushed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1795200000234,
+      "tag": "0234_daily_recap",
+      "breakpoints": true
     }
   ]
 }

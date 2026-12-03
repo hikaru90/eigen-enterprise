@@ -14,10 +14,11 @@
  * the tool's `items` keep their kinds, so the contract only grows. Both count
  * in `unread` and mark read the same way. Due reminders (`reminders`, kind
  * reminder) and a new platform release for the owner/admins (`releases`, kind
- * release) are their own lists for the same reason.
+ * release) are their own lists for the same reason. The person's daily recap (kind recap, wish
+ * b91e73fa) is one of `items`: the bell lists every item the same way.
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap'
 
 export type InboxItem = {
   key: string

@@ -131,7 +131,8 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
   assistant: { page: '/assistant', api: ['/api/assistant', '/api/chat'] },
   // Booted only when switched on (no page or API of their own beyond /m/<id>).
   'chat-gateway': { page: moduleHref('chat-gateway'), api: [] },
-  recap: { page: moduleHref('recap'), api: [] },
+  // The daily recap's settings card (Settings → Account) reads and writes through /api/recap.
+  recap: { page: moduleHref('recap'), api: ['/api/recap'] },
 }
 
 /**

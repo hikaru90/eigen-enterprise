@@ -5086,7 +5086,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
         "title": string
         "unread": boolean
       }>
@@ -5130,7 +5130,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
         "title": string
         "unread": boolean
       }>
@@ -5306,7 +5306,59 @@ export type CoreApiTools = {
   }
   "recap.run_now": {
     input: Record<string, never>
-    output: unknown
+    output: ({
+      "status": "off"
+    }) | ({
+      "status": "no_time_zone"
+    }) | ({
+      "status": "not_due"
+    }) | ({
+      "day": string
+      "status": "already"
+    }) | ({
+      "day": string
+      "status": "empty"
+    }) | ({
+      "day": string
+      "push": "sent" | "no_device" | "failed"
+      "status": "sent"
+      "text": string
+    })
+  }
+  "recap.settings_get": {
+    input: Record<string, never>
+    output: {
+      "canSetCompanyTimeZone": boolean
+      "companyTimeZone": string | null
+      "enabled": boolean
+      "last": ({
+        "day": string
+        "error": string | null
+        "status": "pending" | "sent" | "empty" | "failed"
+      }) | null
+      "sendsFrom": string
+      "timeZone": string | null
+      "timeZoneFrom": ("you" | "company") | null
+    }
+  }
+  "recap.settings_set": {
+    input: {
+      "companyTimeZone"?: string
+      "enabled"?: boolean
+    }
+    output: {
+      "canSetCompanyTimeZone": boolean
+      "companyTimeZone": string | null
+      "enabled": boolean
+      "last": ({
+        "day": string
+        "error": string | null
+        "status": "pending" | "sent" | "empty" | "failed"
+      }) | null
+      "sendsFrom": string
+      "timeZone": string | null
+      "timeZoneFrom": ("you" | "company") | null
+    }
   }
   "reminders.complete": {
     input: {
@@ -5512,7 +5564,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -5527,7 +5579,7 @@ export type CoreApiTools = {
         "calls": number
         "completionTokens": number
         "costUsd": number
-        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
         "invoicedEur"?: number
         "label": string
         "promptTokens": number
@@ -5692,7 +5744,7 @@ export type CoreApiTools = {
             "calls": number
             "completionTokens": number
             "costUsd": number
-            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
             "invoicedEur"?: number
             "label": string
             "promptTokens": number
@@ -5707,7 +5759,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -6772,6 +6824,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "questions.list",
   "questions.tags",
   "recap.run_now",
+  "recap.settings_get",
+  "recap.settings_set",
   "reminders.complete",
   "reminders.create",
   "reminders.delete",

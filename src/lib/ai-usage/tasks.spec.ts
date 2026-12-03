@@ -10,6 +10,7 @@ describe('AI task catalog', () => {
       'brain',
       'decisions',
       'calls',
+      'recap',
       'contacts',
       'calendar',
       'handover',

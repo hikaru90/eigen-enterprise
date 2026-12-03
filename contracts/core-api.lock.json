@@ -29728,7 +29728,8 @@
                     "question",
                     "task",
                     "task_update",
-                    "coworker"
+                    "coworker",
+                    "recap"
                   ],
                   "type": "string"
                 },
@@ -29944,7 +29945,8 @@
                     "question",
                     "task",
                     "task_update",
-                    "coworker"
+                    "coworker",
+                    "recap"
                   ],
                   "type": "string"
                 },
@@ -30922,7 +30924,7 @@
       "approval": {
         "always": false,
         "gated": false,
-        "risk": null
+        "risk": "internal"
       },
       "auditClass": "mutate",
       "input": {
@@ -30932,11 +30934,342 @@
       },
       "module": "recap",
       "name": "recap.run_now",
-      "output": null,
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "no_time_zone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "not_due",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "status": {
+                "const": "already",
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "status": {
+                "const": "empty",
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "push": {
+                "enum": [
+                  "sent",
+                  "no_device",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "const": "sent",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "push",
+              "status",
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "permission": {
         "roles": [
           "admin",
+          "member",
           "owner"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "recap",
+      "name": "recap.settings_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "canSetCompanyTimeZone": {
+            "type": "boolean"
+          },
+          "companyTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "sent",
+                      "empty",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "day",
+                  "error",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendsFrom": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeZoneFrom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "you",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSetCompanyTimeZone",
+          "companyTimeZone",
+          "enabled",
+          "last",
+          "sendsFrom",
+          "timeZone",
+          "timeZoneFrom"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "companyTimeZone": {
+            "description": "Owner/admin: the IANA time zone (e.g. Europe/Berlin) the recap uses for members who set none of their own.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Your own daily recap on (true) or off (false).",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "recap",
+      "name": "recap.settings_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "canSetCompanyTimeZone": {
+            "type": "boolean"
+          },
+          "companyTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "sent",
+                      "empty",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "day",
+                  "error",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendsFrom": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeZoneFrom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "you",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSetCompanyTimeZone",
+          "companyTimeZone",
+          "enabled",
+          "last",
+          "sendsFrom",
+          "timeZone",
+          "timeZoneFrom"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },
@@ -32059,6 +32392,7 @@
                           "brain",
                           "decisions",
                           "calls",
+                          "recap",
                           "contacts",
                           "calendar",
                           "handover",
@@ -32163,6 +32497,7 @@
                     "brain",
                     "decisions",
                     "calls",
+                    "recap",
                     "contacts",
                     "calendar",
                     "handover",
@@ -33097,6 +33432,7 @@
                               "brain",
                               "decisions",
                               "calls",
+                              "recap",
                               "contacts",
                               "calendar",
                               "handover",
@@ -33201,6 +33537,7 @@
                         "brain",
                         "decisions",
                         "calls",
+                        "recap",
                         "contacts",
                         "calendar",
                         "handover",
