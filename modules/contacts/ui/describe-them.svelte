@@ -3,6 +3,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import { ContactsRequestError } from '../client'
@@ -90,12 +91,12 @@
       data-testid="{testid}-text"></textarea>
     {#if tooLong}
       <p class="text-xs text-destructive">
-        At most {DESCRIBE_TEXT_MAX} characters ({trimmed.length} now).
+        {m.wish_composer_too_long({ max: DESCRIBE_TEXT_MAX, count: trimmed.length })}
       </p>
     {/if}
     {#if error}<ErrorNotice
         {...error}
-        attempted="Reading a free description into the form with AI"
+        attempted={m.contacts_attempted_describe()}
         class="text-xs leading-relaxed"
         testid="{testid}-error"
       />{/if}
@@ -117,9 +118,9 @@
         >
           {#if working}
             <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
-            Reading…
+            {m.contacts_reading()}
           {:else}
-            Fill in the form
+            {m.contacts_fill_form()}
           {/if}
         </Button>
       {/if}

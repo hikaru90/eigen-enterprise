@@ -1,4 +1,5 @@
 import type { RepoAuthKind } from '../../../../../github/repos-store'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * The app page's one sentence on when this app deploys (decision D-3):
@@ -7,10 +8,10 @@ import type { RepoAuthKind } from '../../../../../github/repos-store'
  * the page says so plainly.
  */
 export function deployModeText(app: { autoDeploy: boolean; authKind: RepoAuthKind }): string {
-  if (app.autoDeploy) return 'Deploys on every push to this branch, and by hand here.'
+  if (app.autoDeploy) return m.website_deploy_mode_auto()
   const why =
     app.authKind === 'github_app'
-      ? 'Push-to-deploy is off for this app.'
-      : 'Repos read by public link or deploy key send no push events.'
-  return `Pushing to GitHub does not deploy this app — press Redeploy after you push. ${why}`
+      ? m.website_deploy_mode_why_app_off()
+      : m.website_deploy_mode_why_no_events()
+  return m.website_deploy_mode_manual({ why })
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
+  import { m } from '$lib/paraglide/messages.js'
 
   /** The {{ brand.* }} tokens layouts and templates can use, with their current values. */
   let {
@@ -8,18 +9,18 @@
 </script>
 
 <section class="rounded-lg border border-border px-4 py-3 text-sm" data-testid="brand-tokens" data-source={brand.source}>
-  <h3 class="font-medium">Your brand in email</h3>
+  <h3 class="font-medium">{m.email_brand_heading()}</h3>
   <p class="mt-1 text-muted-foreground">
     {#if brand.source === 'visual_set'}
-      From your active brand style. Change it in <a class="underline underline-offset-4" href={resolve('/brand')}>Brand</a> and every layout follows.
+      {m.email_brand_from_set()} <a class="underline underline-offset-4" href={resolve('/brand')}>{m.email_brand_link()}</a> {m.email_brand_from_set_after()}
     {:else}
-      No brand style is active, so email uses the app's own style. Pick one in <a class="underline underline-offset-4" href={resolve('/brand')}>Brand</a>.
+      {m.email_brand_default()} <a class="underline underline-offset-4" href={resolve('/brand')}>{m.email_brand_link()}</a>.
     {/if}
   </p>
   <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
     <div class="flex items-center justify-between gap-3">
       <dt><code class="font-mono text-xs">{'{{ brand.companyName }}'}</code></dt>
-      <dd class="truncate text-xs text-muted-foreground">{brand.companyName ?? 'not named yet'}</dd>
+      <dd class="truncate text-xs text-muted-foreground">{brand.companyName ?? m.email_brand_not_named()}</dd>
     </div>
     {#each Object.entries(brand.tokens) as [k, v] (k)}
       <div class="flex items-center justify-between gap-3">

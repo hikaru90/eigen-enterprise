@@ -89,6 +89,58 @@ describe('OwleryService in managed mode (eigenEnterprise Mail)', () => {
     expect(ses.calls.filter((c) => PROVISIONING.includes(c))).toEqual([])
   })
 
+  it('every send names the domain identity the control plane associated with the tenant, never an address identity (bbbecbe6)', async () => {
+    // An address identity (o.yan@…) in the same account wins over the domain at Amazon unless the send
+    // pins the identity; it is not associated with the tenant, so SES refused the mail.
+    const { service, ses, log } = setup()
+    await service.setDefaultSender('hello@kindred.test', 'u1')
+    log.senders.set('hello@kindred.test', { ok: true, displayName: null, tracking: false })
+    log.senders.set('o.yan@kindred.test', { ok: true, displayName: 'O Yan', tracking: false })
+    await service.send({ to: 'x@y.test', subject: 's', html: 'h', text: 't', from: 'o.yan@kindred.test' })
+    expect(ses.sent[0]).toMatchObject({ fromIdentityArn: 'arn:aws:ses:eu-central-1:111111111111:identity/kindred.test' })
+    await service.sendMailboxMail({
+      fromAddress: 'O.Yan@Kindred.test',
+      recipients: { to: ['x@y.test'], cc: [], bcc: [] },
+      raw: new Uint8Array([1]),
+    })
+    expect(ses.rawSent[0]).toMatchObject({
+      from: 'o.yan@kindred.test',
+      fromIdentityArn: 'arn:aws:ses:eu-central-1:111111111111:identity/kindred.test',
+    })
+  })
+
+  it('a scheduled managed send pins the domain identity too', async () => {
+    const now = Date.parse('2026-12-03T08:00:00Z')
+    const ses = new FakeSes()
+    const log = new InMemoryMailLog()
+    const service = new OwleryService({
+      store: new InMemoryOwleryStore(), key: () => key, ses: ses.factory, sns: new FakeSns().factory, log, managed: () => MANAGED, now: () => now,
+    })
+    log.senders.set('o.yan@kindred.test', { ok: true, displayName: null, tracking: false })
+    await service.setDefaultSender('hello@kindred.test', 'u1')
+    const r = await service.send({
+      to: 'x@y.test', subject: 's', html: 'h', text: 't', from: 'o.yan@kindred.test', source: 'api', scheduledAt: new Date(now + 60_000),
+    })
+    await service.sendScheduled(r.id)
+    expect(ses.sent[0]).toMatchObject({ fromIdentityArn: 'arn:aws:ses:eu-central-1:111111111111:identity/kindred.test' })
+  })
+
+  it('a managed config whose topic ARN names no account fails loud (no identity to pin)', async () => {
+    const { service } = setup({ ...MANAGED, eventsTopicArn: 'not-an-arn' })
+    await expect(service.settings()).rejects.toThrow(/EE_MAIL_EVENTS_TOPIC_ARN/)
+  })
+
+  it('own SES never pins an identity (Amazon picks the address or its domain as before)', async () => {
+    const { service, ses, log } = setup(null)
+    ses.verify('own@kindred.test')
+    await service.saveVerified({
+      region: 'us-east-1', accessKeyId: 'AKIAOWN', secretAccessKey: 'own', emailFrom: 'own@kindred.test', testRecipient: 'o@kindred.test', updatedBy: 'u1',
+    })
+    log.senders.set('own@kindred.test', { ok: true, displayName: null, tracking: false })
+    await service.send({ to: 'x@y.test', subject: 's', html: 'h', text: 't' })
+    expect(ses.sent.at(-1)!.fromIdentityArn).toBeUndefined()
+  })
+
   it('refuses the default-sender shortcut: a managed sender must pass the sender check', async () => {
     const { service, ses } = setup()
     await service.setDefaultSender('hello@kindred.test', 'u1')

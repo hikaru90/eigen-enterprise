@@ -2,22 +2,23 @@
   import type { PageProps } from './$types'
   import MailPublicFrame from '$lib/components/email/mail-public-frame.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const status = $derived(form?.status ?? data.status)
 </script>
 
-<svelte:head><title>Confirm your subscription</title><meta name="robots" content="noindex" /></svelte:head>
+<svelte:head><title>{m.email_public_confirm_title()}</title><meta name="robots" content="noindex" /></svelte:head>
 
-<MailPublicFrame title={status === 'subscribed' ? 'You are subscribed' : status === 'unsubscribed' ? 'Unsubscribed' : 'Confirm your subscription'}>
+<MailPublicFrame title={status === 'subscribed' ? m.email_public_subscribed_title() : status === 'unsubscribed' ? m.email_public_unsubscribed_short() : m.email_public_confirm_title()}>
   {#if status === 'subscribed'}
-    <p data-testid="confirmed">Thanks — {data.email} now gets mail from “{data.list}”.</p>
+    <p data-testid="confirmed">{m.email_public_confirmed({ email: data.email, list: data.list })}</p>
   {:else if status === 'unsubscribed'}
-    <p>{data.email} unsubscribed from “{data.list}” and gets no mail from it.</p>
+    <p>{m.email_public_confirm_unsubscribed({ email: data.email, list: data.list })}</p>
   {:else}
-    <p>Send mail from “{data.list}” to {data.email}?</p>
+    <p>{m.email_public_confirm_question({ email: data.email, list: data.list })}</p>
     <form method="POST" class="mt-6">
-      <Button type="submit" data-testid="confirm-subscription">Yes, subscribe me</Button>
+      <Button type="submit" data-testid="confirm-subscription">{m.email_public_yes_subscribe()}</Button>
     </form>
   {/if}
 </MailPublicFrame>

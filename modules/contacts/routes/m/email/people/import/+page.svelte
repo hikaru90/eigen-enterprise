@@ -5,6 +5,7 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import ImportFile from '../../../../../ui/import-file.svelte'
   import ImportPreview from '../../../../../ui/import-preview.svelte'
@@ -27,15 +28,17 @@
   )
 </script>
 
-<svelte:head><title>{docTitle('Import contacts', 'Contacts')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.contacts_import_title(), m.contacts_title())}</title></svelte:head>
 
 <a class="text-sm text-muted-foreground hover:text-foreground" href={resolve('/m/email/people')}
-  >← All contacts</a
+  >{m.contacts_back_to_all()}</a
 >
 <div class="mt-3">
   <SectionHeader
-    title="Import contacts"
-    description={`From a vCard (.vcf) or a CSV table. You check who is new first; people you already have (same email) are never changed. New ones will be ${data.visibility === 'team' ? 'shared with the whole team' : 'private'} (your default) unless you choose otherwise.`}
+    title={m.contacts_import_title()}
+    description={data.visibility === 'team'
+      ? m.contacts_import_description_team()
+      : m.contacts_import_description_private()}
     testid="import-header"
   />
 </div>
@@ -44,15 +47,17 @@
   {#if done}
     <div class="grid max-w-2xl gap-3" role="status" data-testid="import-done">
       <p class="text-sm">
-        Imported {done.imported.length}
-        {done.imported.length === 1 ? 'contact' : 'contacts'}.{#if done.skipped > 0}
-          {done.skipped} already in your contacts {done.skipped === 1 ? 'was' : 'were'} skipped and left
-          as {done.skipped === 1 ? 'it was' : 'they were'}.{/if}
+        {done.imported.length === 1
+          ? m.contacts_import_done_one({ count: done.imported.length })
+          : m.contacts_import_done_other({ count: done.imported.length })}{#if done.skipped > 0}
+          {done.skipped === 1
+            ? m.contacts_import_skipped_one({ count: done.skipped })
+            : m.contacts_import_skipped_other({ count: done.skipped })}{/if}
       </p>
       <div class="flex flex-wrap gap-2">
-        <Button href={resolve('/m/email/people')}>See your contacts</Button>
+        <Button href={resolve('/m/email/people')}>{m.contacts_import_see_contacts()}</Button>
         <Button variant="outline" href={resolve('/m/email/people/import')}
-          >Import another file</Button
+          >{m.contacts_import_another()}</Button
         >
       </div>
     </div>

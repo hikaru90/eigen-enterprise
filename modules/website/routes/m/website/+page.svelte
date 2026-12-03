@@ -6,6 +6,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import WebsiteActivityPanel from '../../../components/website-activity-panel.svelte'
 
@@ -22,8 +23,14 @@
   )
   const summary = $derived(
     [
-      data.apps ? `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}` : 'App status unavailable',
-      `${repositories.length} connected ${repositories.length === 1 ? 'repository' : 'repositories'}`,
+      data.apps
+        ? apps.length === 1
+          ? m.website_apps_count_one({ count: apps.length })
+          : m.website_apps_count_other({ count: apps.length })
+        : m.website_app_status_unavailable(),
+      repositories.length === 1
+        ? m.website_repos_connected_count_one({ count: repositories.length })
+        : m.website_repos_connected_count_other({ count: repositories.length }),
     ].join(' · '),
   )
   const repositoryFor = (repo: string, branch: string) =>
@@ -32,12 +39,11 @@
     `${resolve('/m/website/apps/new')}?${new URLSearchParams({ repo, branch })}`
 </script>
 
-<svelte:head><title>{docTitle('Apps & repositories', 'Website')}</title></svelte:head>
+<svelte:head
+  ><title>{docTitle(m.website_apps_title(), m.wish_area_website())}</title></svelte:head
+>
 
-<SectionHeader
-  title="Apps & repositories"
-  description="Build something new, connect your code, and manage where it runs."
-/>
+<SectionHeader title={m.website_apps_title()} description={m.website_apps_description()} />
 {#if data.apps || (data.appsError && !data.repositoriesError)}
   <div class="mt-2 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
     <span>{summary}</span>
@@ -54,9 +60,9 @@
       ></span>
       {data.apps
         ? data.apps.managed
-          ? 'Deployment server connected'
-          : 'Connect a server to deploy'
-        : 'Review deployment server'}
+          ? m.website_server_connected()
+          : m.website_server_connect_to_deploy()
+        : m.website_server_review()}
       <span aria-hidden="true">→</span>
     </a>
   </div>
@@ -69,22 +75,21 @@
 {#if data.repositoriesError}
   <ErrorNotice
     class="mt-3 rounded-lg border border-red-500/25 p-4"
-    title="Repositories could not be loaded."
+    title={m.website_repos_load_failed()}
     {...data.repositoriesError}
   />
 {/if}
 
 <div class="mt-6 grid min-w-0 grid-cols-1 gap-10 xl:grid-cols-[minmax(0,1fr)_280px]">
-  <section class="min-w-0" aria-label="Apps and repositories">
+  <section class="min-w-0" aria-label={m.website_apps_section_label()}>
     {#if data.apps && apps.length === 0 && unconfigured.length === 0}
       <div
         class="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border p-8 text-center"
       >
         <GitBranch class="mb-4 size-8 text-muted-foreground" strokeWidth={1.25} />
-        <h2 class="text-base font-medium">Your next app starts here</h2>
+        <h2 class="text-base font-medium">{m.website_apps_empty_title()}</h2>
         <p class="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-          Choose Add to build an app or website with chat, or connect a public or private GitHub
-          repository.
+          {m.website_apps_empty_body()}
         </p>
       </div>
     {:else}
@@ -126,7 +131,7 @@
 
   <section
     class="min-w-0 border-t border-border pt-6 xl:border-t-0 xl:pt-0"
-    aria-label="Recent activity"
+    aria-label={m.website_activity_title()}
   >
     <WebsiteActivityPanel activity={data.activity} error={data.activityError} />
   </section>

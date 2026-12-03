@@ -9,6 +9,7 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf, type ErrorReport } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const d = $derived(data.domain)
@@ -17,7 +18,7 @@
   const when = (iso: string | null) =>
     iso
       ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-      : 'not yet'
+      : m.email_domain_not_yet()
   const feedback = (action: string) =>
     form && form.action === action
       ? (form as {
@@ -42,12 +43,12 @@
   }
 </script>
 
-<svelte:head><title>{docTitle('Domains', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_setup_domains_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
   <a
     class="text-[13px] text-muted-foreground hover:text-foreground"
-    href={resolve('/m/email/setup')}>← Back to setup</a
+    href={resolve('/m/email/setup')}>{m.email_domain_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
     <h2 class="text-base font-semibold tracking-tight" data-testid="domain-name">{d.name}</h2>
@@ -55,18 +56,17 @@
   </div>
   <p class="mt-1 text-sm text-muted-foreground" data-testid="domain-summary">
     {#if d.sendable}
-      Verified — you can send from any address at {d.name}.
-      {#if d.isVerifying}Amazon is still confirming some records; sending already works.{/if}
+      {m.email_domain_verified({ domain: d.name })}
+      {#if d.isVerifying}{m.email_domain_still_confirming()}{/if}
     {:else}
-      Add these records at your DNS provider (where you bought {d.name}, or Cloudflare, Route 53 …).
-      ee re-checks automatically{d.isVerifying ? ' every few minutes' : ''}; DNS changes can take a
-      few hours to appear.
+      {d.isVerifying
+        ? m.email_domain_add_records_verifying({ domain: d.name })
+        : m.email_domain_add_records({ domain: d.name })}
     {/if}
   </p>
   {#if d.adopted}
     <p class="mt-1 text-sm text-muted-foreground" data-testid="domain-adopted">
-      This domain was already in your Amazon SES account, so ee uses it as it is set up there. If
-      these records are already at your DNS provider, there is nothing to add.
+      {m.email_domain_adopted()}
     </p>
   {/if}
   {#if data.domainError}<ErrorNotice
@@ -80,7 +80,7 @@
   <DnsRecordsTable domain={d.name} records={d.records} />
 </div>
 
-<p class="mt-2 text-xs text-muted-foreground">Last checked {when(d.lastCheckedAt)}.</p>
+<p class="mt-2 text-xs text-muted-foreground">{m.email_domain_last_checked({ when: when(d.lastCheckedAt) })}</p>
 
 {#if data.email.isAdmin}
   <div class="mt-6 flex max-w-3xl flex-col gap-6">
@@ -91,7 +91,7 @@
         disabled={busy === 'recheck'}
         data-testid="domain-recheck"
       >
-        <RefreshCw class="size-4 {busy === 'recheck' ? 'animate-spin' : ''}" /> Re-check now
+        <RefreshCw class="size-4 {busy === 'recheck' ? 'animate-spin' : ''}" /> {m.email_domain_recheck()}
       </Button>
       {#if recheckError}<ErrorNotice {...recheckError} class="mt-2" />{/if}
     </form>
@@ -112,10 +112,9 @@
           data-testid="domain-tracking"
         />
         <span>
-          <span class="font-medium">Track opens and clicks</span>
+          <span class="font-medium">{m.email_domain_tracking()}</span>
           <span class="block text-muted-foreground"
-            >Amazon adds an invisible image and rewrites links so Logs shows when mail is opened and
-            clicked. Off by default.</span
+            >{m.email_domain_tracking_hint()}</span
           >
         </span>
       </label>
@@ -131,8 +130,8 @@
             box.checked &&
             !confirm(
               receiving.currentMx.length > 0
-                ? `Move all mail for ${d.name} to eigenEnterprise? Today it goes to ${mxList}. Once you change the MX record, that provider gets no more mail for ${d.name}.`
-                : `Receive mail for ${d.name} in eigenEnterprise?`,
+                ? m.email_domain_receiving_move_confirm({ domain: d.name, mx: mxList })
+                : m.email_domain_receiving_confirm({ domain: d.name }),
             )
           ) {
             box.checked = false
@@ -154,10 +153,9 @@
             data-testid="domain-receiving-switch"
           />
           <span>
-            <span class="font-medium">Receive mail on this domain</span>
+            <span class="font-medium">{m.email_domain_receiving()}</span>
             <span class="block text-muted-foreground"
-              >Mail to the addresses under Setup › Mailboxes arrives in eigenEnterprise. You then
-              add the receiving MX record above at your DNS provider.</span
+              >{m.email_domain_receiving_hint()}</span
             >
           </span>
         </label>
@@ -170,8 +168,8 @@
               role="note"
               data-testid="domain-receiving-warning"
             >
-              <p class="font-medium">{d.name} already receives mail elsewhere.</p>
-              <p class="mt-1 text-muted-foreground">Its MX records point to:</p>
+              <p class="font-medium">{m.email_domain_elsewhere({ domain: d.name })}</p>
+              <p class="mt-1 text-muted-foreground">{m.email_domain_mx_point_to()}</p>
               <ul class="mt-1 font-mono text-xs">
                 {#each receiving.currentMx as r (r.exchange)}<li>
                     {r.priority}
@@ -179,26 +177,25 @@
                   </li>{/each}
               </ul>
               <p class="mt-1 text-muted-foreground">
-                Switching the MX record moves <strong>all</strong> mail for {d.name} to eigenEnterprise
-                — that provider (Google Workspace, Microsoft 365 …) then gets none. Note these records
-                down; you need them to switch back.
+                {m.email_domain_switch_before()} <strong>{m.email_domain_switch_all()}</strong>
+                {m.email_domain_switch_after({ domain: d.name })}
               </p>
             </div>
           {:else}
             <p class="mt-2 text-xs text-muted-foreground">
-              {d.name} has no MX records today, so no mail reaches it yet.
+              {m.email_domain_no_mx({ domain: d.name })}
             </p>
           {/if}
         {/if}
         {#if receivingFormError}<ErrorNotice {...receivingFormError} class="mt-2" />{/if}
         {#if receivingSetupError}<ErrorNotice
-            error={`Receiving is switched on, but Amazon refused part of the setup: ${receivingSetupError.error}`}
+            error={m.email_domain_receiving_setup_error({ error: receivingSetupError.error })}
             agent={receivingSetupError.agent}
             class="mt-2"
             testid="domain-receiving-error"
           >
             <a class="underline underline-offset-4" href={resolve('/m/email/setup')}
-              >Retry under Setup › Account</a
+              >{m.email_domain_retry_setup()}</a
             >
           </ErrorNotice>{/if}
         {#if feedback('receiving')?.ok && feedback('receiving')?.receiving === false}<p
@@ -206,10 +203,7 @@
             role="status"
             data-testid="domain-receiving-off"
           >
-            Receiving is off: Amazon no longer accepts mail for these addresses. Point the MX record
-            of
-            {d.name} back to your previous mail provider (and remove the inbound-smtp record), so mail
-            reaches it again.
+            {m.email_domain_receiving_off({ domain: d.name })}
           </p>{/if}
       </form>
     {/if}
@@ -221,8 +215,8 @@
         if (
           !confirm(
             d.adopted
-              ? `Remove ${d.name} from ee? Its senders here are removed; the domain stays in your Amazon SES account.`
-              : `Remove ${d.name}? Mail can no longer be sent from it, and its senders are removed.`,
+              ? m.email_domain_remove_adopted_confirm({ domain: d.name })
+              : m.email_domain_remove_confirm({ domain: d.name }),
           )
         )
           return cancel()
@@ -230,7 +224,7 @@
       }}
     >
       <Button type="submit" variant="outline" class="text-destructive" disabled={busy === 'delete'}
-        >Remove domain</Button
+        >{m.email_domain_remove()}</Button
       >
       {#if deleteError}<ErrorNotice {...deleteError} class="mt-2" />{/if}
     </form>

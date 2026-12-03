@@ -3,6 +3,7 @@
   import MessageStatus from '$lib/components/email/message-status.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import { SOURCE_LABEL } from '../../../../modules/email/platform/status'
 
   type Row = {
@@ -36,21 +37,21 @@
     <p class="mt-3 text-sm text-muted-foreground" data-testid={`${testid}-empty`}>{empty}</p>
   {:else}
     <ul class="mt-3 divide-y divide-border rounded-lg border border-border" data-testid={testid}>
-      {#each rows as m (m.id)}
+      {#each rows as row (row.id)}
         <li>
           <a
             class="flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50"
-            href={resolve(`/m/email/logs/${m.id}`)}
+            href={resolve(`/m/email/logs/${row.id}`)}
           >
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm">{m.subject}</span>
+              <span class="block truncate text-sm">{row.subject}</span>
               <span class="block truncate text-xs text-muted-foreground"
-                >To {m.to} · {SOURCE_LABEL[m.source] ?? m.source} · {isPending && m.scheduledAt
-                  ? `for ${when(m.scheduledAt)}`
-                  : when(m.createdAt)}</span
+                >{m.email_inbox_outbox_to({ to: row.to })} · {SOURCE_LABEL[row.source] ?? row.source} · {isPending && row.scheduledAt
+                  ? m.email_inbox_outbox_for({ when: when(row.scheduledAt) })
+                  : when(row.createdAt)}</span
               >
             </span>
-            <MessageStatus status={m.status} />
+            <MessageStatus status={row.status} />
           </a>
         </li>
       {/each}
@@ -60,25 +61,25 @@
 
 {#if !connected}
   <div class="rounded-lg border border-border px-4 py-4 text-sm" data-testid="email-not-connected">
-    <p>No mail yet: Amazon SES is not connected.</p>
-    <Button class="mt-3" size="sm" href="/m/email/setup" data-testid="email-go-setup">Set up email</Button>
+    <p>{m.email_inbox_outbox_not_connected()}</p>
+    <Button class="mt-3" size="sm" href="/m/email/setup" data-testid="email-go-setup">{m.email_inbox_outbox_set_up()}</Button>
   </div>
 {:else}
   <div class="flex flex-col gap-8">
     <section>
       <SectionHeader
-        title="Pending"
-        description="Scheduled or queued, not sent yet."
+        title={m.email_inbox_outbox_pending()}
+        description={m.email_inbox_outbox_pending_line()}
         testid="email-pending-header"
       />
       {@render list(pending, pendingEmpty, 'email-pending', true)}
     </section>
     <section>
-      <SectionHeader title="Sent" testid="email-sent-header">
+      <SectionHeader title={m.email_inbox_folder_sent()} testid="email-sent-header">
         {#snippet actions()}
           <a
             class="text-[13px] text-muted-foreground underline-offset-4 hover:underline"
-            href={resolve('/m/email/logs')}>All mail</a
+            href={resolve('/m/email/logs')}>{m.email_inbox_outbox_all_mail()}</a
           >
         {/snippet}
       </SectionHeader>

@@ -30,6 +30,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as Card from '$lib/components/ui/card'
   import type { ErrorReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { usage, usageError }: { usage: AppUsageView | null; usageError: ErrorReport | null } =
     $props()
@@ -37,10 +38,10 @@
   const rows = $derived(
     usage
       ? [
-          { label: 'Memory now', metric: usage.memory.current },
-          { label: 'Memory peak', metric: usage.memory.peak },
-          { label: 'Traffic in', metric: usage.network.ingress },
-          { label: 'Traffic out', metric: usage.network.egress },
+          { label: m.website_usage_memory_now(), metric: usage.memory.current },
+          { label: m.website_usage_memory_peak(), metric: usage.memory.peak },
+          { label: m.website_usage_traffic_in(), metric: usage.network.ingress },
+          { label: m.website_usage_traffic_out(), metric: usage.network.egress },
         ]
       : [],
   )
@@ -48,11 +49,9 @@
 
 <Card.Root class="mt-6" data-testid="app-usage">
   <Card.Header>
-    <Card.Title>Usage</Card.Title>
+    <Card.Title>{m.website_usage_title()}</Card.Title>
     {#if usage?.since}
-      <Card.Description
-        >Traffic counts since the live version started ({usage.since}).</Card.Description
-      >
+      <Card.Description>{m.website_usage_since({ since: usage.since })}</Card.Description>
     {/if}
   </Card.Header>
   <Card.Content>
@@ -69,7 +68,7 @@
               </dd>
             {:else}
               <dd class="mt-1 text-sm">
-                Not available
+                {m.website_usage_not_available()}
                 <span class="block text-xs text-muted-foreground">{row.metric.reason}</span>
               </dd>
             {/if}

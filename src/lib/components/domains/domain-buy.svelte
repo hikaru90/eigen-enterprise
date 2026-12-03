@@ -11,6 +11,7 @@
   import { countries } from '$lib/domains/countries'
   import type { RegistrantDefaults } from '$lib/domains/registrant-defaults'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Buying a domain (plan/managed-domains.md, the Domain act a): search a name
@@ -60,9 +61,12 @@
   const price = $derived(chosen?.priceCents != null ? formatEur(chosen.priceCents) : '')
 
   /** The server's { error, agent }, or what the page saw when it sent none. */
-  async function readError(res: Response, fallback: string): Promise<ShownError> {
+  async function readError(
+    res: Response,
+    fallback: (params: { status: number }) => string,
+  ): Promise<ShownError> {
     const body: unknown = await res.json().catch(() => null)
-    return shownErrorOf(body) ?? { error: `${fallback} (HTTP ${res.status}).`, agent: null }
+    return shownErrorOf(body) ?? { error: fallback({ status: res.status }), agent: null }
   }
 
   /** A failure the browser itself saw (no server report). */
@@ -80,11 +84,11 @@
       const res = await fetch(`/api/domains/search?q=${encodeURIComponent(query.trim())}`)
       if (!res.ok) {
         results = null
-        error = await readError(res, 'The search failed')
+        error = await readError(res, m.domains_search_failed)
         return
       }
       const body = (await res.json()) as { results?: DomainSearchResult[] }
-      if (!Array.isArray(body.results)) throw new Error('The search answered without results.')
+      if (!Array.isArray(body.results)) throw new Error(m.domains_search_no_results())
       results = body.results
     } catch (err) {
       results = null
@@ -142,11 +146,14 @@
           // Ask again at the new price: the confirmation now names it.
           chosen = { ...chosen, priceCents: conflict.priceCents }
           stage = 'confirm'
-          priceNotice = `The price of ${chosen.name} changed to ${formatEur(conflict.priceCents)} a year. Buy it at the new price?`
+          priceNotice = m.domains_price_changed({
+            name: chosen.name,
+            price: formatEur(conflict.priceCents),
+          })
           return
         }
         const refused = shownErrorOf(raw) ?? {
-          error: 'The domain could not be bought (HTTP 409).',
+          error: m.domains_buy_conflict(),
           agent: null,
         }
         if (conflict?.reason !== 'taken') {
@@ -161,7 +168,7 @@
         return
       }
       if (res.status !== 202) {
-        error = await readError(res, 'Buying the domain failed')
+        error = await readError(res, m.domains_buy_failed)
         return
       }
       const body = (await res.json()) as PurchaseResponse
@@ -190,7 +197,7 @@
       }}
     >
       <label class="flex-1 text-xs text-muted-foreground">
-        The name you want
+        {m.domains_name_you_want()}
         <input
           bind:value={query}
           type="text"
@@ -206,13 +213,13 @@
         {#if searching}<LoaderCircle
             class="mx-auto size-4 animate-spin"
             strokeWidth={1.75}
-          />{:else}Search{/if}
+          />{:else}{m.domains_search()}{/if}
       </button>
     </form>
     {#if results}
       {#if results.length === 0}
         <p class="mt-6 text-sm text-muted-foreground" role="status">
-          No endings are offered for that name. Try another one.
+          {m.domains_no_endings()}
         </p>
       {:else}
         <ul class="mt-6 divide-y divide-border border-y border-border" data-testid="domain-results">
@@ -222,20 +229,20 @@
               {#if r.available && r.priceCents != null}
                 <span class="flex items-center gap-4">
                   <span class="text-sm tabular-nums text-muted-foreground"
-                    >{formatEur(r.priceCents)} / year</span
+                    >{m.domains_per_year({ price: formatEur(r.priceCents) })}</span
                   >
                   <button
                     type="button"
                     class="text-sm font-medium underline-offset-4 hover:underline"
-                    aria-label={`Choose ${r.name}`}
+                    aria-label={m.domains_choose_name({ name: r.name })}
                     onclick={() => choose(r)}
                   >
-                    Choose
+                    {m.domains_choose()}
                   </button>
                 </span>
               {:else}
                 <span class="text-sm text-muted-foreground"
-                  >{r.available ? 'Not offered' : 'Taken'}</span
+                  >{r.available ? m.domains_not_offered() : m.domains_taken()}</span
                 >
               {/if}
             </li>
@@ -245,8 +252,8 @@
     {/if}
   {:else if stage === 'registrant' && chosen}
     <p class="text-sm">
-      <span class="font-medium">{chosen.name}</span> is registered to the company. Registries need a contact
-      for it; privacy protection keeps these details out of public lookups.
+      <span class="font-medium">{chosen.name}</span>
+      {m.domains_registrant_intro()}
     </p>
     <form
       class="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2"
@@ -257,23 +264,23 @@
       }}
     >
       <label class="text-xs text-muted-foreground">
-        First name
+        {m.domains_first_name()}
         <input bind:value={firstName} required autocomplete="given-name" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
-        Last name
+        {m.domains_last_name()}
         <input bind:value={lastName} required autocomplete="family-name" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
-        Company
+        {m.domains_company()}
         <input bind:value={organization} required autocomplete="organization" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
-        Email
+        {m.wish_area_email()}
         <input bind:value={email} type="email" required autocomplete="email" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
-        Phone country code
+        {m.domains_phone_country_code()}
         <input
           bind:value={callingCode}
           required
@@ -284,7 +291,7 @@
         />
       </label>
       <label class="text-xs text-muted-foreground">
-        Phone number
+        {m.domains_phone_number()}
         <input
           bind:value={phone}
           type="tel"
@@ -295,54 +302,52 @@
         />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
-        Street and number
+        {m.domains_street()}
         <input bind:value={addressLine1} required autocomplete="address-line1" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground sm:col-span-2">
-        Address line 2 (optional)
+        {m.domains_address_line2()}
         <input bind:value={addressLine2} autocomplete="address-line2" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
-        Postal code
+        {m.domains_postal_code()}
         <input bind:value={postalCode} required autocomplete="postal-code" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
-        City
+        {m.domains_city()}
         <input bind:value={city} required autocomplete="address-level2" class={inputClass} />
       </label>
       <label class="text-xs text-muted-foreground">
-        Country
+        {m.domains_country()}
         <select bind:value={countryCode} required class={inputClass}>
-          <option value="" disabled>Choose…</option>
+          <option value="" disabled>{m.domains_choose_placeholder()}</option>
           {#each COUNTRIES as c (c.code)}
             <option value={c.code}>{c.name}</option>
           {/each}
         </select>
       </label>
       <label class="text-xs text-muted-foreground">
-        State or region (optional)
+        {m.domains_region()}
         <input bind:value={region} autocomplete="address-level1" class={inputClass} />
       </label>
       <div class="flex items-center justify-between gap-4 sm:col-span-2">
         <button type="button" class={quiet} onclick={() => (stage = 'search')}
-          >← Another name</button
+          >{m.domains_another_name()}</button
         >
-        <button type="submit" class={primary}>Continue</button>
+        <button type="submit" class={primary}>{m.member_welcome_continue()}</button>
       </div>
     </form>
   {:else if stage === 'confirm' && chosen}
     <div data-testid="domain-confirm">
       <p class="text-base">
-        <span class="font-medium">{chosen.name}</span> costs {price} a year.
+        <span class="font-medium">{chosen.name}</span>
+        {m.domains_costs_per_year({ price })}
       </p>
       <ul class="mt-4 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-        <li>{price} is charged now to the company’s card.</li>
-        <li>It renews every year at {price}, charged to the same card.</li>
-        <li>
-          A registration can’t be refunded. If the registration itself fails, the charge is refunded
-          in full.
-        </li>
-        <li>It is registered to {organization.trim()}; the company owns it.</li>
+        <li>{m.domains_charged_now({ price })}</li>
+        <li>{m.domains_renews_yearly({ price })}</li>
+        <li>{m.domains_no_refund()}</li>
+        <li>{m.domains_registered_to({ organization: organization.trim() })}</li>
       </ul>
       <div class="mt-8 flex items-center justify-between gap-4">
         <button
@@ -351,13 +356,13 @@
           disabled={buying}
           onclick={() => (stage = 'registrant')}
         >
-          ← Change details
+          {m.domains_change_details()}
         </button>
         <button type="button" class={primary} disabled={buying} onclick={() => void buy()}>
           {#if buying}<LoaderCircle
               class="mx-auto size-4 animate-spin"
               strokeWidth={1.75}
-            />{:else}Buy for {price} / year{/if}
+            />{:else}{m.domains_buy_for({ price })}{/if}
         </button>
       </div>
     </div>
@@ -373,8 +378,8 @@
       error={error.error}
       agent={error.agent}
       attempted={stage === 'search'
-        ? 'Searching for a domain to buy'
-        : `Buying the domain ${chosen?.name ?? ''}`}
+        ? m.domains_attempted_search()
+        : m.domains_attempted_buy({ name: chosen?.name ?? '' })}
     />
   {/if}
 </div>

@@ -7,6 +7,7 @@
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import { currentAreaTab, WEBSITE_TABS } from '$lib/shell/area-nav'
   import { ownerModuleBlurb } from '$lib/shell/module-copy'
 
@@ -18,12 +19,15 @@
 
 <PageFrame>
   <PageHeader
-    title="Website"
+    title={m.wish_area_website()}
     part="website"
-    status={{ label: data.website.active ? 'Active' : 'Not active', on: data.website.active }}
+    status={{
+      label: data.website.active ? m.graph_timeline_project_status_active() : m.website_status_not_active(),
+      on: data.website.active,
+    }}
     tabs={WEBSITE_TABS}
     {current}
-    navLabel="Website sections"
+    navLabel={m.website_nav_label()}
     navTestId="website-nav"
     tabTestId={(id) => `website-tab-${id}`}
   >
@@ -33,7 +37,7 @@
     {#snippet actions()}
       {#if page.url.pathname === '/m/website'}
         <Button data-testid="add-app" onclick={() => (addOpen = true)}>
-          <Plus class="size-4" strokeWidth={1.75} /> Add
+          <Plus class="size-4" strokeWidth={1.75} /> {m.website_add()}
         </Button>
       {/if}
     {/snippet}

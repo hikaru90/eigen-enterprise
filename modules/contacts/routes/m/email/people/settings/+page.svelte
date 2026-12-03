@@ -7,8 +7,9 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import { VISIBILITY_LABELS } from '../../../../../types'
+  import { VISIBILITY_LABEL } from '../../../../../ui/labels'
 
   /**
    * Contacts settings: who sees a new contact by default. Your own choice wins
@@ -17,7 +18,7 @@
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
 
   const d = $derived(data.defaults)
-  const companyLabel = $derived(VISIBILITY_LABELS[d.company ?? 'private'])
+  const companyLabel = $derived(VISIBILITY_LABEL[d.company ?? 'private']())
   const mineError = $derived(
     form && 'action' in form && form.action === 'mine' ? shownErrorOf(form) : null,
   )
@@ -27,15 +28,15 @@
   const savedFor = (action: string) => form && 'saved' in form && form.action === action
 </script>
 
-<svelte:head><title>{docTitle('Contacts settings', 'Contacts')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.contacts_settings_title(), m.contacts_title())}</title></svelte:head>
 
 <a class="text-sm text-muted-foreground hover:text-foreground" href={resolve('/m/email/people')}
-  >← All contacts</a
+  >{m.contacts_back_to_all()}</a
 >
 <div class="mt-3">
   <SectionHeader
-    title="Contacts settings"
-    description="Who sees a contact when it is added — by hand, by import or by the assistant. You can still change it for each contact, or for many at once in the list."
+    title={m.contacts_settings_title()}
+    description={m.contacts_settings_description()}
     testid="contacts-settings-header"
   />
 </div>
@@ -49,11 +50,11 @@
     data-testid="contacts-default-mine"
   >
     <fieldset class="grid gap-2">
-      <legend class="text-sm font-medium">Your new contacts</legend>
+      <legend class="text-sm font-medium">{m.contacts_settings_mine_legend()}</legend>
       <label class="flex items-start gap-2 text-sm">
         <input type="radio" name="visibility" value="" class="mt-1" checked={d.person === null} />
         <span
-          >Follow the company default <span class="text-muted-foreground">({companyLabel})</span
+          >{m.contacts_settings_follow_company()} <span class="text-muted-foreground">({companyLabel})</span
           ></span
         >
       </label>
@@ -66,8 +67,8 @@
           checked={d.person === 'private'}
         />
         <span
-          >Private <span class="block text-xs text-muted-foreground"
-            >Only you, the company owner and admins.</span
+          >{m.memory_private_label()} <span class="block text-xs text-muted-foreground"
+            >{m.contacts_settings_private_hint()}</span
           ></span
         >
       </label>
@@ -80,21 +81,21 @@
           checked={d.person === 'team'}
         />
         <span
-          >Whole team <span class="block text-xs text-muted-foreground"
-            >Everyone in the company, including people who join later.</span
+          >{m.contacts_visibility_team()} <span class="block text-xs text-muted-foreground"
+            >{m.contacts_team_hint()}</span
           ></span
         >
       </label>
     </fieldset>
     <p class="text-xs text-muted-foreground" data-testid="contacts-default-effective">
-      New contacts you add start as: <span class="font-medium text-foreground"
-        >{VISIBILITY_LABELS[d.effective]}</span
+      {m.contacts_settings_effective()} <span class="font-medium text-foreground"
+        >{VISIBILITY_LABEL[d.effective]()}</span
       >.
     </p>
     {#if mineError}<ErrorNotice {...mineError} />{/if}
     <div class="flex items-center gap-3">
-      <Button type="submit" data-testid="contacts-default-mine-save">Save</Button>
-      {#if savedFor('mine')}<span class="text-xs text-muted-foreground" role="status">Saved.</span
+      <Button type="submit" data-testid="contacts-default-mine-save">{m.graph_save()}</Button>
+      {#if savedFor('mine')}<span class="text-xs text-muted-foreground" role="status">{m.notes_saved()}</span
         >{/if}
     </div>
   </form>
@@ -108,27 +109,26 @@
       data-testid="contacts-default-company"
     >
       <fieldset class="grid gap-2">
-        <legend class="text-sm font-medium">Company default</legend>
+        <legend class="text-sm font-medium">{m.contacts_settings_company_legend()}</legend>
         <p class="text-xs text-muted-foreground">
-          For everyone who hasn’t chosen their own, and for contacts the assistant adds on its own.
-          Owner and admins only.
+          {m.contacts_settings_company_hint()}
         </p>
         <label class="flex items-center gap-2 text-sm">
           <input type="radio" name="visibility" value="private" checked={d.company !== 'team'} />
-          Private
+          {m.memory_private_label()}
         </label>
         <label class="flex items-center gap-2 text-sm">
           <input type="radio" name="visibility" value="team" checked={d.company === 'team'} />
-          Whole team
+          {m.contacts_visibility_team()}
         </label>
       </fieldset>
       {#if companyError}<ErrorNotice {...companyError} />{/if}
       <div class="flex items-center gap-3">
         <Button type="submit" variant="outline" data-testid="contacts-default-company-save"
-          >Save company default</Button
+          >{m.contacts_settings_save_company()}</Button
         >
         {#if savedFor('company')}<span class="text-xs text-muted-foreground" role="status"
-            >Saved.</span
+            >{m.notes_saved()}</span
           >{/if}
       </div>
     </form>

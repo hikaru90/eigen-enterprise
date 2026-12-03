@@ -9,21 +9,22 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const createError = $derived(form?.action === 'create' ? shownErrorOf(form) : null)
 </script>
 
-<svelte:head><title>{docTitle('Lists', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_lists_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Lists"
-  description="The people who agreed to get your marketing mail — a newsletter, product news. Everyone can unsubscribe with one click; flows start when someone joins a list."
+  title={m.email_lists_title()}
+  description={m.email_lists_description()}
 />
 <p class="mt-2 text-sm text-muted-foreground" data-testid="lists-contacts-pointer">
-  Keeping track of the people you know — where you met, why they matter, when to follow up? That's
+  {m.email_lists_contacts_pointer()}
   <a class="underline underline-offset-2 hover:text-foreground" href={resolve('/m/email/people')}
-    >Contacts</a
+    >{m.email_contacts()}</a
   >.
 </p>
 
@@ -36,20 +37,19 @@
     data-testid="list-create"
   >
     <div class="grid min-w-56 flex-1 gap-1.5">
-      <Label for="list-name">New list</Label>
-      <Input id="list-name" name="name" required placeholder="e.g. Newsletter" />
+      <Label for="list-name">{m.email_lists_new()}</Label>
+      <Input id="list-name" name="name" required placeholder={m.email_lists_name_placeholder()} />
     </div>
     <label class="flex h-9 items-center gap-2 text-sm">
-      <input type="checkbox" name="doubleOptIn" data-testid="list-doi" /> Ask new contacts to confirm
-      (double opt-in)
+      <input type="checkbox" name="doubleOptIn" data-testid="list-doi" /> {m.email_lists_doi_label()}
     </label>
-    <Button type="submit">Create list</Button>
+    <Button type="submit">{m.email_lists_create()}</Button>
     {#if createError}<ErrorNotice {...createError} class="w-full" />{/if}
   </form>
 {/if}
 
 {#if data.lists.length === 0}
-  <p class="mt-6 text-sm text-muted-foreground" data-testid="lists-empty">No lists yet.</p>
+  <p class="mt-6 text-sm text-muted-foreground" data-testid="lists-empty">{m.email_lists_empty()}</p>
 {:else}
   <ul class="mt-6 divide-y divide-border rounded-lg border border-border" data-testid="lists">
     {#each data.lists as l (l.id)}
@@ -61,11 +61,11 @@
         >
           <span class="min-w-0 flex-1 truncate text-sm font-medium">{l.name}</span>
           <span class="text-xs text-muted-foreground">
-            {l.subscribed} subscribed{l.pending
-              ? ` · ${l.pending} waiting to confirm`
-              : ''}{l.unsubscribed ? ` · ${l.unsubscribed} unsubscribed` : ''}{l.doubleOptIn
-              ? ' · double opt-in'
-              : ''}
+            {m.email_lists_subscribed({ count: l.subscribed })}{l.pending
+              ? ` · ${m.email_lists_pending({ count: l.pending })}`
+              : ''}{l.unsubscribed
+              ? ` · ${m.email_lists_unsubscribed({ count: l.unsubscribed })}`
+              : ''}{l.doubleOptIn ? ` · ${m.email_lists_doi()}` : ''}
           </span>
         </a>
       </li>

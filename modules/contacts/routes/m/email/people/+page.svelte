@@ -9,6 +9,7 @@
   import { Input } from '$lib/components/ui/input'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import { changeSharing } from '../../../../client'
   import ContactList from '../../../../ui/contact-list.svelte'
@@ -42,29 +43,29 @@
   }
 </script>
 
-<svelte:head><title>{docTitle('Contacts', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.contacts_title(), m.dashboard_section_email())}</title></svelte:head>
 
-<SectionHeader title="Contacts" testid="contacts-header">
+<SectionHeader title={m.contacts_title()} testid="contacts-header">
   {#snippet info()}<ContactsPrivacyNote />{/snippet}
   {#snippet actions()}
     <Button variant="ghost" href="/m/email/people/settings" data-testid="contact-settings"
-      >Settings</Button
+      >{m.wish_area_settings()}</Button
     >
     <Button variant="outline" href="/m/email/people/pipeline" data-testid="contact-pipeline"
-      >Pipeline</Button
+      >{m.contacts_pipeline()}</Button
     >
     <Button variant="outline" href="/m/email/people/import" data-testid="contact-import"
-      >Import</Button
+      >{m.contacts_import()}</Button
     >
-    <Button href="/m/email/people/new" data-testid="contact-add">Add a contact</Button>
+    <Button href="/m/email/people/new" data-testid="contact-add">{m.contacts_add_a_contact()}</Button>
   {/snippet}
 </SectionHeader>
 
 <div class="mt-4"><NextUpStrip today={data.today} {logError} /></div>
 
 <SectionHeader
-  title="Everyone"
-  description="Your contacts and the ones shared with the whole team or with you, by name. Select some to share them or make them private."
+  title={m.contacts_everyone_title()}
+  description={m.contacts_everyone_description()}
   testid="contacts-section"
 />
 <div class="mt-3 grid gap-3">
@@ -80,19 +81,19 @@
       class="min-w-56 flex-1"
       type="search"
       name="q"
-      aria-label="Search names and organisations"
-      placeholder="Search names and organisations"
+      aria-label={m.contacts_search_placeholder()}
+      placeholder={m.contacts_search_placeholder()}
       value={data.filter.q}
     />
-    <Button type="submit" variant="outline">Search</Button>
+    <Button type="submit" variant="outline">{m.contacts_search()}</Button>
   </form>
-  <nav class="flex flex-wrap gap-1.5" aria-label="Filter by tag" data-testid="contacts-tags">
+  <nav class="flex flex-wrap gap-1.5" aria-label={m.questions_filter_tags_label()} data-testid="contacts-tags">
     <a
       href={tagHref(null)}
       aria-current={data.filter.tag === '' ? 'page' : undefined}
       class="rounded-full border px-3 py-1 text-xs {data.filter.tag === ''
         ? 'border-foreground bg-muted font-medium'
-        : 'border-border text-muted-foreground hover:text-foreground'}">All</a
+        : 'border-border text-muted-foreground hover:text-foreground'}">{m.questions_filter_all()}</a
     >
     {#each data.tags as tag (tag)}
       <a
@@ -106,7 +107,7 @@
   </nav>
   {#if deleteError}<ErrorNotice {...deleteError} />{/if}
   {#if deleted}<p class="text-sm text-muted-foreground" role="status" data-testid="contact-deleted">
-      Deleted.
+      {m.contacts_deleted()}
     </p>{/if}
   <ContactList
     contacts={data.contacts}
@@ -114,7 +115,7 @@
     sharing={{ choices: data.choices, change: changeSharing, onchanged: () => invalidateAll() }}
     deletable
     empty={filtered
-      ? 'Nobody matches. Try another tag or search.'
-      : 'No contacts yet. Add the people you know — where you met, why they matter, when to follow up.'}
+      ? m.contacts_empty_filtered()
+      : m.contacts_empty()}
   />
 </div>

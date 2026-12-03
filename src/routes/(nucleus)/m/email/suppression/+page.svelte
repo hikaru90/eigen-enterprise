@@ -9,7 +9,7 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
-  import { SUPPRESSION_REASON_LABEL } from '../../../../../../modules/email/platform/suppression'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const feedback = (action: string) =>
@@ -20,13 +20,19 @@
   const removeError = $derived(shownErrorOf(feedback('remove')))
   const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
   const base = resolve('/m/email/suppression')
+  /** Why an address is on the list, in the reader's language. */
+  const REASON_LABEL: Record<string, () => string> = {
+    HARD_BOUNCE: m.email_suppression_reason_hard_bounce,
+    COMPLAINT: m.email_suppression_reason_complaint,
+    MANUAL: m.email_suppression_reason_manual,
+  }
 </script>
 
-<svelte:head><title>{docTitle('Suppression', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_suppression_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Suppression"
-  description="Nobody on this list gets mail from your company. Addresses that bounce permanently or mark your mail as spam are added automatically — this protects your sending reputation."
+  title={m.email_suppression_title()}
+  description={m.email_suppression_description()}
 />
 
 {#if data.email.isAdmin}
@@ -38,16 +44,16 @@
     data-testid="suppression-add"
   >
     <div class="grid min-w-60 flex-1 gap-1.5">
-      <Label for="suppress-email">Add an address</Label>
+      <Label for="suppress-email">{m.email_suppression_add_label()}</Label>
       <Input
         id="suppress-email"
         name="email"
         type="email"
         required
-        placeholder="someone@example.com"
+        placeholder={m.email_suppression_placeholder()}
       />
     </div>
-    <Button type="submit" variant="outline">Suppress</Button>
+    <Button type="submit" variant="outline">{m.email_suppression_suppress()}</Button>
     {#if addError}<ErrorNotice {...addError} class="w-full" />{/if}
   </form>
 {/if}
@@ -58,15 +64,15 @@
     dictation={false}
     name="q"
     value={data.q}
-    placeholder="Search addresses"
+    placeholder={m.email_suppression_search_placeholder()}
     class="h-9 w-64"
   />
-  <Button type="submit" size="sm" variant="ghost">Search</Button>
+  <Button type="submit" size="sm" variant="ghost">{m.email_search()}</Button>
 </form>
 
 {#if data.suppressions.length === 0}
   <p class="mt-4 text-sm text-muted-foreground" data-testid="suppression-empty">
-    {data.q ? 'No address matches.' : 'Nobody is suppressed.'}
+    {data.q ? m.email_suppression_no_match() : m.email_suppression_empty()}
   </p>
 {:else}
   <ul
@@ -80,12 +86,12 @@
       >
         <span class="min-w-0 flex-1 truncate text-sm">{s.email}</span>
         <span class="text-xs text-muted-foreground"
-          >{SUPPRESSION_REASON_LABEL[s.reason] ?? s.reason} · {when(s.createdAt)}</span
+          >{REASON_LABEL[s.reason]?.() ?? s.reason} · {when(s.createdAt)}</span
         >
         {#if data.email.isAdmin}
           <form method="POST" action="?/remove" use:enhance>
             <input type="hidden" name="email" value={s.email} />
-            <Button type="submit" size="sm" variant="ghost">Remove</Button>
+            <Button type="submit" size="sm" variant="ghost">{m.coworkers_remove()}</Button>
           </form>
         {/if}
       </li>
