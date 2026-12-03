@@ -161,6 +161,13 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "brain.intake_failures": {
+    input: {
+      "consumer"?: "graph" | "wiki"
+      "limit"?: number
+    }
+    output: unknown
+  }
   "brain.intake_status": {
     input: Record<string, never>
     output: unknown
@@ -6338,6 +6345,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brain.entity_list",
   "brain.entity_merge",
   "brain.intake_backfill",
+  "brain.intake_failures",
   "brain.intake_status",
   "brain.search",
   "brain.wiki_correct",

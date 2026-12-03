@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
-import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus } from './port'
+import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus, brainFailedItems } from './port'
 import { eq } from 'drizzle-orm'
 import { isSealed } from './seal'
 import { itemsAwaitingMetaLevel, recordMetaLevel, sealPlainBrainItems, sourceStates } from './store'
@@ -73,6 +73,21 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
         expect(queue).toHaveLength(1)
         expect(queue[0]).toMatchObject({ title: 'Pricing notes', version: 10, audience: { kind: 'company' }, deleted: false })
       }
+    })
+  })
+
+  // brain.intake_failures (live, 2026-12-03: the reason was only in the server logs).
+  it('lists a failed item with its reason and attempts, for its compiler only, never its title or text', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item() }, tx)
+      const [queued] = (await nextItemsFor('graph', 500, tx)).filter((q) => q.sourceId === key.sourceId)
+      expect(await markProcessed('graph', queued!.id, queued!.version, { ok: false, error: 'value too long (code 22001)' }, tx)).toBe(true)
+      const graph = (await brainFailedItems({ consumer: 'graph', limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)
+      expect(graph).toEqual([
+        expect.objectContaining({ consumer: 'graph', sourceModule: 'memory', sourceKind: 'document', ref: item().ref, version: 10, attempts: 1, retrying: true, error: 'value too long (code 22001)' }),
+      ])
+      expect(JSON.stringify(graph)).not.toContain('Pricing notes')
+      expect((await brainFailedItems({ consumer: 'wiki', limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)).toEqual([])
     })
   })
 

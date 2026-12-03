@@ -11,6 +11,9 @@ describe('brain intake tools', () => {
     status: async () => [
       { sourceModule: 'memory', sourceKind: 'document', items: 2, deleted: 0, consumers: { graph: { pending: 2, processed: 0, failed: 0 }, wiki: { pending: 2, processed: 0, failed: 0 } } },
     ],
+    failures: async (opts) => [
+      { consumer: opts.consumer ?? 'graph', sourceModule: 'drive', sourceKind: 'file', sourceId: 'f1', ref: '/drive/file/f1', version: 3, attempts: 1, retrying: true, error: `limit ${opts.limit}`, failedAt: '2026-12-03T22:10:44.000Z' },
+    ],
   })
   const byName = new Map(tools.map((t) => [t.name, t]))
 
@@ -23,6 +26,16 @@ describe('brain intake tools', () => {
     }
     expect(byName.get('brain.intake_backfill')!.auditClass).toBe('mutate')
     expect(byName.get('brain.intake_status')!.auditClass).toBe('read')
+    expect(byName.get('brain.intake_failures')!.auditClass).toBe('read')
+  })
+
+  // Live, 2026-12-03: failures were only counts; their reason was only in the server logs.
+  it('failures lists the failed items with their reason, one compiler or both, 50 by default', async () => {
+    const tool = byName.get('brain.intake_failures')!
+    expect(await tool.handler(ctx, {})).toMatchObject({ items: [{ consumer: 'graph', ref: '/drive/file/f1', error: 'limit 50', retrying: true }] })
+    expect(await tool.handler(ctx, { consumer: 'wiki', limit: 5 })).toMatchObject({ items: [{ consumer: 'wiki', error: 'limit 5' }] })
+    await expect(tool.handler(ctx, { consumer: 'other' })).rejects.toThrow()
+    await expect(tool.handler(ctx, { limit: 0 })).rejects.toThrow()
   })
 
   it('backfill returns what each module reported; status the counts per module, kind and consumer', async () => {

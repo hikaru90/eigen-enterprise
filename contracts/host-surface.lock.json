@@ -5241,6 +5241,7 @@
     "$lib/server/boot": ["PRODUCTION_BRAIN_TURN_CONTEXT", "appKernel", "bootApp"],
     "$lib/server/brain/intake/backfill": ["brainBackfills", "provideBrainBackfill"],
     "$lib/server/brain/intake/port": [
+      "brainFailedItems",
       "brainIntakeDb",
       "brainIntakeStatus",
       "markProcessed",
@@ -5254,6 +5255,7 @@
     ],
     "$lib/server/brain/intake/store": [
       "BRAIN_MAX_ATTEMPTS",
+      "failedItems",
       "ingestReport",
       "intakeStatus",
       "itemsAwaitingMetaLevel",

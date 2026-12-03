@@ -5,6 +5,7 @@ import * as store from './store'
 import {
   parseBrainItemReport,
   type BrainConsumer,
+  type BrainFailedItem,
   type BrainIngestOutcome,
   type BrainIntakeStatusRow,
   type BrainItemReport,
@@ -70,4 +71,9 @@ export async function markProcessed(
 /** Counts per module, kind and consumer queue (brain.intake_status). */
 export async function brainIntakeStatus(db?: AppDatabase): Promise<BrainIntakeStatusRow[]> {
   return store.intakeStatus(db ?? (await brainIntakeDb()))
+}
+
+/** Items a compiler failed on, newest first, with the reason (brain.intake_failures). */
+export async function brainFailedItems(opts: { consumer?: BrainConsumer; limit: number }, db?: AppDatabase): Promise<BrainFailedItem[]> {
+  return store.failedItems(db ?? (await brainIntakeDb()), opts)
 }

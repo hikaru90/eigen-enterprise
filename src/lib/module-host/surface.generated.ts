@@ -558,4 +558,4 @@ export const HOST_SURFACE: HostSurface = {
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'e913908ba894d77fc6f08d1988e5e21179ed58c9553b5e5c51fd985f0141f2cc'
+  'e8eb78606ae53b39a87af3fa2946c2112c7b559c59716a9c8ee48c2ce24ca104'

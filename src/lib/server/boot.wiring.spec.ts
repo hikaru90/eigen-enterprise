@@ -730,6 +730,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'agent.list',
   'brain.intake_backfill',
   'brain.intake_status',
+  'brain.intake_failures',
   'brain.entity_merge',
   'brain.wiki_rebuild',
   'brain.wiki_revert',

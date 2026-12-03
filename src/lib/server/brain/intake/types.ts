@@ -146,3 +146,18 @@ export function audienceAdmits(audience: BrainAudience, ownerUserId: string | nu
   if (audience.kind === 'members') return audience.userIds.includes(userId) || ownerUserId === userId
   return ownerUserId === userId
 }
+
+/** One item a compiler failed on (brain.intake_failures): where it comes from and why, never its title or text. */
+export type BrainFailedItem = {
+  consumer: BrainConsumer
+  sourceModule: string
+  sourceKind: string
+  sourceId: string
+  ref: string
+  version: number
+  attempts: number
+  /** Whether the compiler still retries it (attempts under the limit); else it waits for a new version. */
+  retrying: boolean
+  error: string | null
+  failedAt: string
+}

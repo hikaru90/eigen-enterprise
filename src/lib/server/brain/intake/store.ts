@@ -1,9 +1,10 @@
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
 import { brainItem, brainItemConsumerState } from '$lib/server/db/brain-intake.schema'
 import {
   BRAIN_CONSUMERS,
   type BrainConsumer,
+  type BrainFailedItem,
   type BrainIngestOutcome,
   type BrainIntakeStatusRow,
   type BrainItem,
@@ -316,4 +317,26 @@ export async function sealPlainBrainItems(db: AppDatabase, batch = 200): Promise
     sealed += rows.length
     if (rows.length < batch) return sealed
   }
+}
+
+/** Items a compiler failed on, newest failure first (brain.intake_failures); one consumer or both. */
+export async function failedItems(db: AppDatabase, opts: { consumer?: BrainConsumer; limit: number }): Promise<BrainFailedItem[]> {
+  const rows = await db
+    .select({
+      consumer: brainItemConsumerState.consumer,
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      sourceId: brainItem.sourceId,
+      ref: brainItem.ref,
+      version: brainItem.version,
+      attempts: brainItemConsumerState.attempts,
+      error: brainItemConsumerState.error,
+      failedAt: brainItemConsumerState.updatedAt,
+    })
+    .from(brainItemConsumerState)
+    .innerJoin(brainItem, eq(brainItem.id, brainItemConsumerState.itemId))
+    .where(and(eq(brainItemConsumerState.status, 'failed'), opts.consumer ? eq(brainItemConsumerState.consumer, opts.consumer) : undefined))
+    .orderBy(desc(brainItemConsumerState.updatedAt), asc(brainItem.id))
+    .limit(Math.max(1, Math.min(opts.limit, 200)))
+  return rows.map((r) => ({ ...r, retrying: r.attempts < BRAIN_MAX_ATTEMPTS, failedAt: r.failedAt.toISOString() }))
 }

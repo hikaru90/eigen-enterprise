@@ -22,7 +22,7 @@
   let busy = $state(false)
   let error = $state<ShownError | null>(null)
   let notice = $state<string | null>(null)
-  let attempted = $state(m.drive_suggest_attempted_load())
+  let attempted = $state<string>(m.drive_suggest_attempted_load())
 
   async function run(what: string, work: () => Promise<void>) {
     error = null

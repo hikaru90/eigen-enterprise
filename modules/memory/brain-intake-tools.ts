@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
-import type { BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
+import { BRAIN_CONSUMERS, type BrainConsumer, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
 import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
 
 /**
@@ -12,6 +12,9 @@ import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
  * - `brain.intake_status`: counts per module and kind (live and deleted items) and each compiler
  *   queue's pending / processed / failed. Counts only, never titles or text, so it is safe for an
  *   admin to read across audiences.
+ * - `brain.intake_failures`: the items a compiler failed on, with the reason, attempts and whether it
+ *   is still retried (live, 2026-12-03: failures were only counts, their reason only in server logs).
+ *   Source, ref and error only, never titles or text, for the same reason.
  */
 
 export { BRAIN_INTAKE_TOOL_NAMES }
@@ -21,6 +24,7 @@ export type BackfillResult = { modules: Record<string, Record<string, number>> }
 export type BrainIntakeToolDeps = {
   backfill?: () => Promise<BackfillResult>
   status?: () => Promise<BrainIntakeStatusRow[]>
+  failures?: (opts: { consumer?: BrainConsumer; limit: number }) => Promise<BrainFailedItem[]>
 }
 
 async function liveBackfill(): Promise<BackfillResult> {
@@ -37,11 +41,17 @@ async function liveStatus(): Promise<BrainIntakeStatusRow[]> {
   return (await import('$lib/server/brain/intake/port')).brainIntakeStatus()
 }
 
+async function liveFailures(opts: { consumer?: BrainConsumer; limit: number }): Promise<BrainFailedItem[]> {
+  return (await import('$lib/server/brain/intake/port')).brainFailedItems(opts)
+}
+
 const noInput = z.object({}).strict()
+const failuresInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional(), limit: z.number().int().min(1).max(200).optional() }).strict()
 
 export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDescriptor[] {
   const backfill = deps.backfill ?? liveBackfill
   const status = deps.status ?? liveStatus
+  const failures = deps.failures ?? liveFailures
   return [
     {
       name: 'brain.intake_backfill',
@@ -68,6 +78,19 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       handler: async (_ctx, input) => {
         noInput.parse(input ?? {})
         return { rows: await status() }
+      },
+    },
+    {
+      name: 'brain.intake_failures',
+      module: 'memory',
+      summary:
+        'The items the company brain’s compilers (graph, wiki) failed on, newest first: source module, kind, id and link, version, attempts, whether it is still retried, and the error. Pass {"consumer": "graph"|"wiki"} for one compiler, {"limit"} (default 50). No titles or text.',
+      permission: { roles: ['admin'] },
+      auditClass: 'read',
+      inputSchema: failuresInput,
+      handler: async (_ctx, input) => {
+        const parsed = failuresInput.parse(input ?? {})
+        return { items: await failures({ consumer: parsed.consumer, limit: parsed.limit ?? 50 }) }
       },
     },
   ]

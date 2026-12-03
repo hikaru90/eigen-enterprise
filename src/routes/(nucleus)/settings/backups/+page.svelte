@@ -266,7 +266,7 @@
         <p class="text-xs text-foreground/60">
           {m.settings_backups_schedule({
             time: `${pad(status.schedule.hour)}:${pad(status.schedule.minute)}`,
-            days: status.retentionDays,
+            days: status.retentionDays ?? '',
           })}
         </p>
       {/if}
