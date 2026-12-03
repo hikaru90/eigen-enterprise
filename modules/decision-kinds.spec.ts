@@ -6,6 +6,7 @@ import { driveFolderFit } from './drive/decision-kinds'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from './memory/brain-report'
+import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
 import { memoryWorthKeeping } from './memory/proactive-capture'
@@ -56,6 +57,13 @@ describe('the decision kinds catalog', () => {
     expect(brainMetaLevel.status).toBe('shadow')
     expect(brainMetaLevel.choices).toEqual(['shared', 'abstract', 'private'])
     expect(brainMetaLevel.lowConfidence).toBe(0)
+  })
+
+  it('declares the company graph’s entity_same kind (W2): same | different, enforced, never asks', () => {
+    expect(DECISION_KINDS.get('brain.entity_same')).toBe(brainEntitySame)
+    expect(brainEntitySame.status).toBe('enforced')
+    expect(brainEntitySame.choices).toEqual(['same', 'different'])
+    expect(brainEntitySame.lowConfidence).toBe(0)
   })
 
   it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module (or a tool namespace one owns)', async () => {
