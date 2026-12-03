@@ -102,6 +102,27 @@ describe.skipIf(!url)('drive store (Postgres): archive state', () => {
     const got = (await store.filesChangedBefore(at('2021-01-01T00:00:00Z'))).map((r) => r.id).filter((id) => files.includes(id))
     expect(got).toEqual([older.id, old.id])
   })
+
+  it('liveFilesNamed: by exact name or a literal prefix, live only, scoped to an owner at the top level', async () => {
+    const { dbDriveStore: store } = await import('./db-store')
+    const f = folder()
+    await store.insertFolder(f)
+    const named = (name: string, ownerId = 'pg-spec', folderId: string | null = f.id) => ({ ...file(folderId, '2024-01-01T00:00:00Z'), name, ownerId })
+    const a = named('a_1.txt')
+    const a2 = named('a_1 (2).txt')
+    const other = named('ab1 (2).txt')
+    const gone = named('a_1.txt')
+    for (const r of [a, a2, other, gone]) await store.insertFile(r)
+    await store.updateFile(gone.id, { trashedAt: new Date() })
+    expect((await store.liveFilesNamed(f.id, null, 'a_1.txt')).map((r) => r.id)).toEqual([a.id])
+    // "_" is literal in the prefix, not LIKE's any-character.
+    expect((await store.liveFilesNamed(f.id, null, 'a_1.txt', 'a_1')).map((r) => r.id).sort()).toEqual([a.id, a2.id].sort())
+    const mine = named(`pg-top-${randomUUID()}.txt`, 'pg-spec', null)
+    const theirs = { ...named(mine.name, 'pg-other', null) }
+    await store.insertFile(mine)
+    await store.insertFile(theirs)
+    expect((await store.liveFilesNamed(null, 'pg-spec', mine.name)).map((r) => r.id)).toEqual([mine.id])
+  })
 })
 
 describe.skipIf(!url)('drive store (Postgres): source folders (0133)', () => {
