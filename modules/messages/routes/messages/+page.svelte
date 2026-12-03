@@ -22,14 +22,15 @@
   import { callsClient } from '$lib/calls/client'
   import { getLiveCalls } from '$lib/calls/live-calls.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import ShareInChatDialog from '$lib/components/share-in-chat-dialog.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import UserAvatar from '$lib/components/user-avatar.svelte'
-  import { formerMemberLabel } from '$lib/members/former-member'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
   import { mentionNamesOf } from '$lib/coworkers/handle'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { formerMemberLabel } from '$lib/members/former-member'
   import {
     applyPresence,
     presenceLabel,
@@ -53,10 +54,10 @@
   import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
   import ConversationRow from '../../ui/conversation-row.svelte'
   import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
-  import { nearTop } from '../../ui/near-top'
   import { createDrafts } from '../../ui/drafts'
   import MessageComposer from '../../ui/message-composer.svelte'
   import MessageRow, { type RowPerson } from '../../ui/message-row.svelte'
+  import { nearTop } from '../../ui/near-top'
   import NewChannelDialog from '../../ui/new-channel-dialog.svelte'
   import NewDmDialog from '../../ui/new-dm-dialog.svelte'
   import { clipboardFiles, matchUploadedAttachments } from '../../ui/paste'
@@ -206,6 +207,8 @@
 
   // Quoted replies (Contribute 2a58bcc8): what the composer (or the thread's) is replying to, and the jump target.
   let replyingTo = $state<MessageView | null>(null)
+  /** The "Share a Drive file as a link" dialog for the open conversation (wish 80e2808a). */
+  let sharingFile = $state(false)
   let threadReplyingTo = $state<MessageView | null>(null)
   let threadComposerEl = $state<HTMLTextAreaElement | null>(null)
   let highlightId = $state<string | null>(null)
@@ -1576,6 +1579,7 @@
         }}
         onattach={() => fileInput?.click()}
         driveFolders
+        onsharefile={() => (sharingFile = true)}
         onpaste={onPaste}
         ondragover={onDragOver}
         ondragleave={() => (dragging = false)}
@@ -1611,6 +1615,9 @@
           {@render pendingList(pendingFiles, 'log')}
         {/snippet}
       </MessageComposer>
+      {#if sharingFile}
+        <ShareInChatDialog conversationId={selected.id} onclose={() => (sharingFile = false)} />
+      {/if}
     {:else}
       <div class="grid flex-1 place-items-center p-8 text-center">
         <div>

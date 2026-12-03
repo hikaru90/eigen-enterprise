@@ -1,7 +1,6 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- the path root is a server-given app path ('/drive', '/drive/shared', '/messages') */
   /* eslint-disable svelte/no-at-html-tags -- data.html is sanitized server side (renderDriveMarkdown: marked + DOMPurify) */
-  import type { PageProps } from '$lib/module-kit/types'
   import type { load } from './+page.server'
   import ArchiveIcon from '@lucide/svelte/icons/archive'
   import DownloadIcon from '@lucide/svelte/icons/download'
@@ -9,6 +8,7 @@
   import FileIcon from '@lucide/svelte/icons/file'
   import LockIcon from '@lucide/svelte/icons/lock'
   import Maximize2Icon from '@lucide/svelte/icons/maximize-2'
+  import MessageSquareShareIcon from '@lucide/svelte/icons/message-square-share'
   import Minimize2Icon from '@lucide/svelte/icons/minimize-2'
   import PanelRightCloseIcon from '@lucide/svelte/icons/panel-right-close'
   import PanelRightOpenIcon from '@lucide/svelte/icons/panel-right-open'
@@ -18,21 +18,24 @@
   import { onMount } from 'svelte'
   import { goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import ArchiveBanner from '../../../../components/archive-banner.svelte'
-  import DocEditor from '../../../../components/doc-editor.svelte'
-  import RevisionsPanel from '../../../../components/revisions-panel.svelte'
-  import ShareDialog from '../../../../components/share-dialog.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import ShareInChatDialog from '$lib/components/share-in-chat-dialog.svelte'
   import { Button } from '$lib/components/ui/button'
   import { driveApi, formatSize } from '$lib/drive/api'
   import { datedLabel, driveItemKind, initialsOf } from '$lib/drive/display'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import OfficeViewerLoader from '$lib/office/office-viewer-loader.svelte'
+  import type { PageProps } from '$lib/module-kit/types'
   import { isOfficeKind } from '$lib/office/kinds'
+  import OfficeViewerLoader from '$lib/office/office-viewer-loader.svelte'
   import { OFFICE_VIEWERS } from '$lib/office/viewers'
+  import { m } from '$lib/paraglide/messages.js'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'
+  import ArchiveBanner from '../../../../components/archive-banner.svelte'
+  import DocEditor from '../../../../components/doc-editor.svelte'
+  import RevisionsPanel from '../../../../components/revisions-panel.svelte'
+  import ShareDialog from '../../../../components/share-dialog.svelte'
 
   /**
    * Open a file, full width (P-3): the path and the file's name across the
@@ -81,6 +84,7 @@
   const kindLabel = $derived(KIND_LABEL[driveItemKind(data.file)])
   const dated = $derived(data.file.dated ? datedLabel(data.file.dated) : null)
   let sharing = $state(false)
+  let sharingInChat = $state(false)
   /** HTML files: the rendered page or its source text (view state only). */
   let htmlView = $state<'page' | 'source'>('page')
   const HTML_VIEWS = [
@@ -380,8 +384,17 @@
         download
         data-testid="drive-file-download"><DownloadIcon class="size-4" /> Download</Button
       >
+      <Button
+        variant="outline"
+        onclick={() => (sharingInChat = true)}
+        data-testid="drive-file-share-in-chat"
+        ><MessageSquareShareIcon class="size-4" /> {m.share_in_chat_menu()}</Button
+      >
     </div>
   </header>
+  {#if sharingInChat}
+    <ShareInChatDialog file={{ id: data.file.id, name: data.file.name }} onclose={() => (sharingInChat = false)} />
+  {/if}
   {#if archiveError}
     <ErrorNotice
       class="border-b border-destructive/40 bg-destructive/10 px-4 py-2 sm:px-6"

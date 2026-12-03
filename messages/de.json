@@ -1569,5 +1569,21 @@
   "my_work_source_reminder": "Erinnerung",
   "my_work_unavailable": "{source}: Das Plugin ist aus, darum steht nichts davon hier.",
   "my_work_manage_reminders": "Erinnerungen verwalten",
-  "my_work_from": "von {from}"
+  "my_work_from": "von {from}",
+  "share_in_chat_title": "Eine Drive-Datei in diesem Chat teilen",
+  "share_in_chat_title_file": "„{name}“ in einem Chat teilen",
+  "share_in_chat_description": "Postet eine Nachricht mit einem Link zur Datei. Wer sie öffnen kann, regelt das Drive.",
+  "share_in_chat_conversation": "Chat",
+  "share_in_chat_conversation_pick": "Kanal oder Direktnachricht wählen",
+  "share_in_chat_file_search": "Drive-Dateien suchen",
+  "share_in_chat_files": "Drive-Dateien",
+  "share_in_chat_no_files": "Keine Drive-Dateien gefunden.",
+  "share_in_chat_text": "Nachricht (optional)",
+  "share_in_chat_missing": "{names} kann „{name}“ nicht öffnen. Mit ihnen teilen (Lesezugriff) oder den Link ohne Freigabe posten?",
+  "share_in_chat_cancel": "Abbrechen",
+  "share_in_chat_post": "Link posten",
+  "share_in_chat_post_anyway": "Ohne Freigabe posten",
+  "share_in_chat_share_and_post": "Teilen und posten",
+  "share_in_chat_menu": "Im Chat teilen",
+  "share_in_chat_composer": "Eine Drive-Datei als Link teilen"
 }

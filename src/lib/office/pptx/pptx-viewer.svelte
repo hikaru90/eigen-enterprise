@@ -1427,7 +1427,8 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={rootEl}
-  class="flex min-h-0 flex-1 flex-col outline-none"
+  class="pptx-root flex min-h-0 flex-1 flex-col outline-none"
+  class:pptx-reading={!editing}
   tabindex="-1"
   role="region"
   aria-label={`Slides of ${name}`}
@@ -1660,7 +1661,7 @@
       </div>
     {/if}
 
-    <div class="flex min-h-0 flex-1">
+    <div class="pptx-body flex min-h-0 flex-1" data-testid="pptx-body">
       <div class="hidden w-44 shrink-0 flex-col border-r sm:flex">
         <ol
           bind:this={railEl}
@@ -1979,3 +1980,27 @@
     </div>
   {/if}
 </div>
+
+<style>
+  /* Phones (a narrow viewer, not a narrow window): while reading, the slide, its notes and
+     the comments stack and scroll instead of squeezing side by side (wish c55abde6). Editing
+     keeps the side-by-side layout its tools are built for. */
+  .pptx-root {
+    container-type: inline-size;
+  }
+  @container (max-width: 40rem) {
+    .pptx-reading .pptx-body {
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pptx-reading .pptx-body > :global(*) {
+      flex-shrink: 0;
+    }
+    .pptx-reading .pptx-body > :global(aside) {
+      width: auto;
+      border-left-width: 0;
+      border-top-width: 1px;
+    }
+  }
+</style>

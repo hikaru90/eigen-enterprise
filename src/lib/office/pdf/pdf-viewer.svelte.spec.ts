@@ -315,3 +315,22 @@ describe('PDF viewer inside the file page’s frame', () => {
     expect(shown.top).toBeLessThan(frame.bottom)
   })
 })
+
+// Wishes dd630b61 / c55abde6 root cause: Safari does not treat a stretched flex item's height as
+// definite, so a flex:1 page scroller inside it grew to the whole document (no scrolling, and a
+// thumbnail jump that sets scrollTop did nothing). The scroller is pinned to its frame instead.
+describe('PDF viewer: the page scroller does not depend on flex height resolution', () => {
+  it('pins the scroller to the main area (absolute, inset 0) and keeps its height below the pages', async () => {
+    readBytes.mockResolvedValue(await makePdf(pages(8)))
+    render(PdfViewer, { target: host, props: { fileId: 'f1', name: 'report.pdf', canEdit: false, heartbeatMs: 10_000 } })
+    await ready()
+    const el = scroller()
+    const style = getComputedStyle(el)
+    expect(style.position).toBe('absolute')
+    expect(style.top).toBe('0px')
+    expect(style.bottom).toBe('0px')
+    const main = el.parentElement!
+    expect(el.getBoundingClientRect().height).toBeCloseTo(main.getBoundingClientRect().height, 0)
+    expect(el.scrollHeight).toBeGreaterThan(el.clientHeight)
+  })
+})

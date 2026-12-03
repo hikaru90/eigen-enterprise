@@ -198,6 +198,8 @@ export type DriveFilesPort = {
   readText(actor: DriveActor, fileId: string): Promise<{ content: string }>
   writeText(actor: DriveActor, fileId: string, content: string): Promise<unknown>
   rename(actor: DriveActor, type: 'folder' | 'file', id: string, name: string): Promise<DriveItemSummary>
+  /** The item's direct grants (needs manage access, like drive.get_sharing). */
+  getGrants(actor: DriveActor, type: 'folder' | 'file', id: string): Promise<DriveGrantEntry[]>
   setGrants(
     actor: DriveActor,
     type: 'folder' | 'file',
