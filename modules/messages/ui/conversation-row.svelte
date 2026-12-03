@@ -7,6 +7,7 @@
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import type { PresenceView } from '$lib/messages/presence'
   import PresenceDot from '$lib/messages/presence-dot.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
   import PresenceStack, { stackWidth } from '$lib/presence/presence-stack.svelte'
 
@@ -62,7 +63,7 @@
     {#if c.kind === 'channel'}
       <span class="grid w-5 shrink-0 place-items-center">
         {#if c.private}
-          <Lock class="size-3.5 opacity-70" aria-label="Private channel" />
+          <Lock class="size-3.5 opacity-70" aria-label={m.messages_private_channel()} />
         {:else}
           <Hash class="size-4 opacity-70" aria-hidden="true" />
         {/if}
@@ -90,14 +91,14 @@
           current ? 'bg-primary-foreground text-primary' : 'bg-primary text-primary-foreground',
         ]}
         data-testid="messages-unread"
-        aria-label="{c.unread} unread">{c.unread > 99 ? '99+' : c.unread}</span
+        aria-label={m.messages_unread_count({ count: c.unread })}>{c.unread > 99 ? '99+' : c.unread}</span
       >
     {/if}
   </button>
   {#if here.length > 0}
     <PresenceStack
       people={here}
-      title="Open now"
+      title={m.messages_open_now()}
       onItem
       max={MAX}
       class="absolute top-1/2 right-2 -translate-y-1/2"

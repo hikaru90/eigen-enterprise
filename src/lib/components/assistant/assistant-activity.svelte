@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The Activity tab: the readable log of what the assistant and the system
@@ -57,11 +58,11 @@
 
 <div class="flex min-h-0 flex-1 flex-col" data-testid="assistant-activity">
   <div class="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
-    <p class="text-xs text-muted-foreground">What the assistant and the system did.</p>
+    <p class="text-xs text-muted-foreground">{m.chat_activity_tab_line()}</p>
     <a
       href={resolve('/assistant/activity')}
       class="text-xs font-medium text-foreground/70 hover:text-foreground hover:underline"
-      data-testid="assistant-activity-all">Open as page</a
+      data-testid="assistant-activity-all">{m.chat_activity_open_page()}</a
     >
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
@@ -69,16 +70,16 @@
       <div
         class="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
       >
-        <span class="text-foreground/70">The activity did not load.</span>
-        <Button size="sm" variant="outline" onclick={() => void load()}>Try again</Button>
+        <span class="text-foreground/70">{m.chat_activity_load_failed()}</span>
+        <Button size="sm" variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
       </div>
     {:else if log === null}
       <div class="flex justify-center py-6">
-        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
       </div>
     {:else if log.length === 0}
       <p class="rounded-md border border-border px-3 py-3 text-sm text-foreground/60">
-        Nothing has happened yet.
+        {m.chat_activity_empty()}
       </p>
     {:else}
       <div class="flex flex-col gap-5">
@@ -99,7 +100,7 @@
                     <span class="font-medium">{entry.actor}</span>
                     <span class="text-foreground/80">· {entry.text}</span>
                     {#if entry.outcome === 'failed'}<span class="text-xs text-destructive">
-                        · didn't work</span
+                        {m.chat_activity_failed_suffix()}</span
                       >{/if}
                   </p>
                   <p class="text-xs text-muted-foreground">

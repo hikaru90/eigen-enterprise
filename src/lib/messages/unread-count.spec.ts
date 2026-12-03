@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import type { StreamSource } from './resumable-stream'
+import { describe, expect, it } from 'vitest'
 import { applyUnreadFrame, MessagesUnread, unreadTotal } from './unread-count.svelte'
 
 describe('the sidebar Messages counter (wish f397009a)', () => {

@@ -4,6 +4,7 @@
   import VolumeX from '@lucide/svelte/icons/volume-x'
   import { onMount } from 'svelte'
   import * as Popover from '$lib/components/ui/popover'
+  import { m } from '$lib/paraglide/messages.js'
   import { isVoiceEnabled, onVoiceEnabledChange, setVoiceEnabled } from '$lib/speech/tts'
   import VoicePlaybackControls from '$lib/speech/voice-playback-controls.svelte'
 
@@ -34,8 +35,8 @@
     class="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-xs text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
     aria-checked={on}
     title={on
-      ? 'Replies are read aloud as they arrive. Click to stop reading them aloud.'
-      : 'Replies are not read aloud. Click to have them read aloud.'}
+      ? m.chat_voice_on_title()
+      : m.chat_voice_off_title()}
     data-testid="assistant-voice-toggle"
     onclick={toggle}
   >
@@ -44,13 +45,13 @@
     {:else}
       <VolumeX class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
     {/if}
-    <span>Read replies aloud: {on ? 'On' : 'Off'}</span>
+    <span>{on ? m.chat_voice_on() : m.chat_voice_off()}</span>
   </button>
   <Popover.Root>
     <Popover.Trigger
       class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-      aria-label="Voice speed and volume"
-      title="Voice speed and volume"
+      aria-label={m.chat_voice_playback()}
+      title={m.chat_voice_playback()}
       data-testid="assistant-voice-playback"
     >
       <SlidersHorizontal

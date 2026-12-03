@@ -26,11 +26,11 @@
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import UserAvatar from '$lib/components/user-avatar.svelte'
-  import { formerMemberLabel } from '$lib/members/former-member'
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
   import { mentionNamesOf } from '$lib/coworkers/handle'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { formerMemberLabel } from '$lib/members/former-member'
   import {
     applyPresence,
     presenceLabel,
@@ -79,6 +79,7 @@
     shownFailure,
     messageRows,
     quoteOf,
+    replyCount,
     setUnread,
     upsertConversation,
     type AttachmentView,
@@ -562,7 +563,7 @@
     errorText = null
     const key = ++nextKey
     const voiceMs = Math.max(1, Math.round(recording.durationMs))
-    pendingFiles = [...pendingFiles, { key, name: 'Voice message', status: 'uploading', voiceMs }]
+    pendingFiles = [...pendingFiles, { key, name: msg.messages_voice_attachment(), status: 'uploading', voiceMs }]
     try {
       const file = await uploadVoiceRecording(id, recording.clip)
       if (selectedId !== id) return
@@ -574,7 +575,7 @@
       const shown = failure(err, 'Keeping a dictated recording as a voice message in Messages')
       errorText = {
         ...shown,
-        error: `The recording could not be kept (the text is in the box): ${shown.error}`,
+        error: msg.messages_page_recording_not_kept({ error: shown.error }),
       }
     }
   }
@@ -752,7 +753,7 @@
       await tick()
       const el = threadListEl?.querySelector<HTMLElement>(rowSelector('thread-item', q.id))
       if (el) highlight(el, q.id)
-      else notice = 'The original message is no longer in its thread.'
+      else notice = msg.messages_page_quote_gone_thread()
       return
     }
     const id = selectedId
@@ -770,7 +771,7 @@
     await tick()
     const el = listEl?.querySelector<HTMLElement>(rowSelector('messages-item', q.id))
     if (el) highlight(el, q.id)
-    else notice = 'That message is too far back to show here. Use "Load earlier" to go further.'
+    else notice = msg.messages_page_quote_too_far()
   }
 
   // ── reactions, edit, delete ─────────────────────────────────────────────
@@ -1093,16 +1094,17 @@
   }
 
   const personLabel = (p: { name: string; email: string }) => p.name.trim() || p.email
+  const membersLabel = (n: number) => (n === 1 ? msg.messages_page_members_one({ count: n }) : msg.messages_page_members_many({ count: n }))
   const placeholder = $derived(
     selected
       ? selected.kind === 'channel'
-        ? `Message #${selected.title}`
-        : `Message ${selected.title}`
+        ? msg.messages_page_placeholder_channel({ name: selected.title })
+        : msg.messages_page_placeholder_dm({ name: selected.title })
       : '',
   )
 </script>
 
-<svelte:head><title>{docTitle('Messages')}</title></svelte:head>
+<svelte:head><title>{docTitle(msg.messages_page_title())}</title></svelte:head>
 <svelte:window onkeydown={onWindowKey} />
 
 <!-- "<name> is typing…" above a composer; the live region stays in place so screen readers hear it start. -->
@@ -1170,16 +1172,16 @@
       'min-h-0 w-full shrink-0 flex-col border-border bg-foreground/[0.025] md:flex md:w-[260px] md:border-r',
       selectedId ? 'hidden' : 'flex',
     ]}
-    aria-label="Conversations"
+    aria-label={msg.messages_page_conversations()}
     data-testid="messages-list"
   >
     <div class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-      <h1 class="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">Messages</h1>
+      <h1 class="min-w-0 flex-1 truncate text-lg font-bold tracking-tight">{msg.messages_page_title()}</h1>
       <span
         class="flex items-center gap-1.5 text-xs text-muted-foreground"
         data-testid="messages-live"
         data-state={live}
-        title="Live updates"
+        title={msg.messages_page_live_title()}
       >
         <span
           class={[
@@ -1188,13 +1190,13 @@
           ]}
           aria-hidden="true"
         ></span>
-        {live === 'live' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Reconnecting…'}
+        {live === 'live' ? msg.messages_page_live() : live === 'connecting' ? msg.messages_page_connecting() : msg.messages_page_reconnecting()}
       </span>
       <button
         type="button"
         class="grid size-8 place-items-center rounded-md border border-border bg-background text-foreground/70 hover:text-foreground"
-        aria-label="New message"
-        title="New message"
+        aria-label={msg.messages_dm_new()}
+        title={msg.messages_dm_new()}
         data-testid="messages-compose"
         onclick={openNewDm}><SquarePen class="size-4" /></button
       >
@@ -1204,10 +1206,10 @@
 
     <div class="min-h-0 flex-1 overflow-y-auto px-2 py-3">
       {@render sectionHeader(
-        'Channels',
+        msg.messages_page_channels(),
         channelsOpen,
         () => (channelsOpen = !channelsOpen),
-        'Add channel',
+        msg.messages_page_add_channel(),
         'messages-new-channel',
         openNewChannel,
       )}
@@ -1224,7 +1226,7 @@
               <span class="grid size-5 place-items-center rounded-md bg-foreground/[0.08]"
                 ><Plus class="size-3.5" aria-hidden="true" /></span
               >
-              Add channel
+              {msg.messages_page_add_channel()}
             </button>
           </li>
         </ul>
@@ -1232,10 +1234,10 @@
 
       <div class="mt-4">
         {@render sectionHeader(
-          'Direct messages',
+          msg.messages_page_direct_messages(),
           dmsOpen,
           () => (dmsOpen = !dmsOpen),
-          'New message',
+          msg.messages_dm_new(),
           'messages-new-dm',
           openNewDm,
         )}
@@ -1244,7 +1246,7 @@
         <ul class="mt-0.5 flex flex-col gap-px" data-testid="messages-dms">
           {#each dms as c (c.id)}{@render conversationRow(c)}{/each}
           {#if dms.length === 0}
-            <li class="px-2 py-1 text-xs text-muted-foreground">No direct messages yet.</li>
+            <li class="px-2 py-1 text-xs text-muted-foreground">{msg.messages_page_no_dms()}</li>
           {/if}
         </ul>
       {/if}
@@ -1281,7 +1283,7 @@
       'min-h-0 min-w-0 flex-1 flex-col',
       thread ? 'hidden xl:flex' : selectedId ? 'flex' : 'hidden md:flex',
     ]}
-    aria-label="Conversation"
+    aria-label={msg.messages_page_conversation()}
     data-testid="messages-conversation-view"
   >
     {#if selected}
@@ -1290,7 +1292,7 @@
         <button
           type="button"
           class="-ml-1 grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] md:hidden"
-          aria-label="Back to conversations"
+          aria-label={msg.messages_page_back()}
           data-testid="messages-back"
           onclick={closeConversation}><ArrowLeft class="size-4" /></button
         >
@@ -1313,7 +1315,7 @@
             {#if selected.kind === 'channel'}
               {#if selected.private}<Lock
                   class="size-4 shrink-0"
-                  aria-label="Private"
+                  aria-label={msg.messages_channel_private()}
                 />{:else}<Hash class="size-4 shrink-0" aria-hidden="true" />{/if}
             {/if}
             {#if renaming && renaming.id === selected.id}
@@ -1321,8 +1323,8 @@
                 <!-- svelte-ignore a11y_autofocus -->
                 <input
                   class="h-7 min-w-0 rounded-md border border-border bg-background px-2 text-sm font-normal"
-                  aria-label="Group chat name"
-                  placeholder="Name this group chat"
+                  aria-label={msg.messages_page_rename_label()}
+                  placeholder={msg.messages_page_rename()}
                   maxlength="80"
                   autofocus
                   bind:value={renaming.name}
@@ -1332,7 +1334,7 @@
                   data-testid="messages-rename-input"
                 />
                 <button type="submit" class="h-7 rounded-md border border-border px-2 text-xs font-semibold" disabled={renameSaving}
-                  >Save</button
+                  >{msg.messages_save()}</button
                 >
               </form>
             {:else}
@@ -1341,8 +1343,8 @@
                 <button
                   type="button"
                   class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06]"
-                  aria-label="Name this group chat"
-                  title="Name this group chat"
+                  aria-label={msg.messages_page_rename()}
+                  title={msg.messages_page_rename()}
                   data-testid="messages-rename"
                   onclick={() => (renaming = { id: selected!.id, name: selected!.named ? selected!.title : '' })}
                   ><Pencil class="size-3.5" /></button
@@ -1389,7 +1391,7 @@
             <button
               type="button"
               class="flex h-8 items-center gap-1.5 rounded-md border border-border px-1.5 pr-2 text-xs font-semibold hover:bg-foreground/[0.04]"
-              aria-label="{members.length} {members.length === 1 ? 'member' : 'members'}"
+              aria-label={membersLabel(members.length)}
               aria-expanded={membersOpen}
               data-testid="messages-members"
               data-count={members.length}
@@ -1414,8 +1416,7 @@
                 data-testid="messages-members-list"
               >
                 <p class="px-2 pt-1.5 pb-1 text-xs font-semibold text-muted-foreground">
-                  {members.length}
-                  {members.length === 1 ? 'member' : 'members'}
+                  {membersLabel(members.length)}
                 </p>
                 <ul class="max-h-72 overflow-y-auto">
                   {#each members as p (p.id)}
@@ -1448,7 +1449,7 @@
                           >{presenceLabel(status, now)}</span
                         >
                       </span>
-                      {#if p.id === data.me}<span class="text-xs text-muted-foreground">you</span
+                      {#if p.id === data.me}<span class="text-xs text-muted-foreground">{msg.messages_page_you()}</span
                         >{/if}
                     </li>
                   {/each}
@@ -1461,7 +1462,7 @@
               <ErrorNotice
                 class="text-xs"
                 testid="messages-members-error"
-                error="Members unavailable"
+                error={msg.messages_page_members_unavailable()}
                 agent={membersError.agent}
                 attempted={membersError.attempted}
               />
@@ -1475,9 +1476,7 @@
         bind:this={listEl}
         data-testid="messages-log"
         role="log"
-        aria-label="Messages in {selected.kind === 'channel'
-          ? `#${selected.title}`
-          : selected.title}"
+        aria-label={msg.messages_page_log({ name: selected.kind === 'channel' ? `#${selected.title}` : selected.title })}
       >
         {#if hasMore}
           <div
@@ -1491,7 +1490,7 @@
               disabled={loadingEarlier}
               onclick={loadEarlier}
               data-testid="messages-load-earlier"
-              >{loadingEarlier ? 'Loading…' : 'Load earlier'}</Button
+              >{loadingEarlier ? msg.messages_page_loading() : msg.messages_page_load_earlier()}</Button
             >
           </div>
         {:else if messages.length > 0}
@@ -1501,17 +1500,17 @@
             </p>
             <p class="text-sm text-muted-foreground">
               {selected.kind === 'channel'
-                ? `This is the very beginning of #${selected.title}.${selected.topic ? ` ${selected.topic}` : ''}`
-                : 'This is the very beginning of your direct message history.'}
+                ? `${msg.messages_page_beginning_channel({ name: selected.title })}${selected.topic ? ` ${selected.topic}` : ''}`
+                : msg.messages_page_beginning_dm()}
             </p>
           </div>
         {/if}
         {#if messages.length === 0}
           <div class="grid h-full place-items-center p-8 text-center" data-testid="messages-empty">
             <div>
-              <p class="text-base font-semibold">No messages yet</p>
+              <p class="text-base font-semibold">{msg.messages_page_empty()}</p>
               <p class="mt-1 text-sm text-muted-foreground">
-                Say hello — everything you write here stays in this conversation.
+                {msg.messages_page_empty_line()}
               </p>
             </div>
           </div>
@@ -1576,7 +1575,7 @@
         bind:value={draft}
         bind:textarea={composerEl}
         {placeholder}
-        label="Message"
+        label={msg.messages_page_composer_label()}
         {canSend}
         emoji={data.reactionEmoji}
         inputTestid="messages-composer"
@@ -1631,9 +1630,9 @@
     {:else}
       <div class="grid flex-1 place-items-center p-8 text-center">
         <div>
-          <p class="text-base font-semibold">Pick a conversation</p>
+          <p class="text-base font-semibold">{msg.messages_page_pick()}</p>
           <p class="mt-1 text-sm text-muted-foreground">
-            Or start one with “Add channel” or “New message”.
+            {msg.messages_page_pick_line()}
           </p>
         </div>
       </div>
@@ -1644,12 +1643,12 @@
   {#if thread && selected}
     <aside
       class="flex min-h-0 w-full min-w-0 flex-col border-border bg-background md:border-l xl:w-[400px] xl:shrink-0"
-      aria-label="Thread"
+      aria-label={msg.messages_page_thread()}
       data-testid="messages-thread"
     >
       <header class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
         <div class="min-w-0 flex-1">
-          <h2 class="text-base font-bold">Thread</h2>
+          <h2 class="text-base font-bold">{msg.messages_page_thread()}</h2>
           <p class="truncate text-xs text-muted-foreground">
             {selected.kind === 'channel' ? `#${selected.title}` : selected.title}
           </p>
@@ -1657,7 +1656,7 @@
         <button
           type="button"
           class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Close thread"
+          aria-label={msg.messages_page_close_thread()}
           data-testid="messages-thread-close"
           onclick={closeThread}><X class="size-4" /></button
         >
@@ -1671,8 +1670,8 @@
         <div class="my-2 flex items-center gap-3 px-5">
           <span class="text-xs font-medium text-muted-foreground" data-testid="thread-count"
             >{thread.replies.length === 0
-              ? 'No replies yet'
-              : `${thread.replies.length} ${thread.replies.length === 1 ? 'reply' : 'replies'}`}</span
+              ? msg.messages_page_no_replies()
+              : replyCount(thread.replies.length)}</span
           >
           <span class="h-px flex-1 bg-border"></span>
         </div>
@@ -1700,8 +1699,8 @@
       <MessageComposer
         bind:value={threadDraft}
         bind:textarea={threadComposerEl}
-        placeholder="Reply…"
-        label="Reply"
+        placeholder={msg.messages_page_reply_placeholder()}
+        label={msg.messages_row_reply()}
         canSend={canSendReply}
         emoji={data.reactionEmoji}
         inputTestid="thread-composer"
@@ -1784,7 +1783,7 @@
               {#if p.status === 'uploading'}
                 <span
                   class="absolute inset-0 grid place-items-center bg-background/60"
-                  aria-label="Uploading"
+                  aria-label={msg.messages_page_uploading()}
                 >
                   <LoaderCircle class="size-4 animate-spin text-foreground" aria-hidden="true" />
                 </span>
@@ -1793,7 +1792,7 @@
           {:else if p.status === 'uploading'}
             <LoaderCircle
               class="size-4 shrink-0 animate-spin text-muted-foreground"
-              aria-label="Uploading"
+              aria-label={msg.messages_page_uploading()}
             />
           {:else if p.voiceMs !== undefined}
             <Mic class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1803,7 +1802,7 @@
           <span class="min-w-0">
             <span class="block truncate font-medium">{p.name}</span>
             {#if p.voiceMs !== undefined}<span class="block text-xs text-muted-foreground"
-                >{formatVoiceTimer(p.voiceMs)} · plays with the text</span
+                >{formatVoiceTimer(p.voiceMs)} · {msg.messages_page_voice_plays_with_text()}</span
               >{:else if p.file}<span class="block text-xs text-muted-foreground"
                 >{formatSize(p.file.size)}</span
               >{/if}
@@ -1811,7 +1810,7 @@
           <button
             type="button"
             class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-            aria-label="Remove {p.name}"
+            aria-label={msg.messages_page_remove_file({ name: p.name })}
             onclick={() => removePending(p.key, target)}><X class="size-3.5" /></button
           >
         </li>
@@ -1858,13 +1857,12 @@
 >
   <Dialog.Content class="max-w-sm">
     <Dialog.Header>
-      <Dialog.Title>Delete message?</Dialog.Title>
+      <Dialog.Title>{msg.messages_page_delete_title()}</Dialog.Title>
       <Dialog.Description>
         {#if deleteTarget && deleteTarget.authorId !== data.me}
-          You’re deleting {deleteTarget.authorName}’s message as a moderator. Everyone will see
-          “Message deleted”, and the deletion is recorded in the audit log.
+          {msg.messages_page_delete_moderator({ name: deleteTarget.authorName })}
         {:else}
-          Everyone will see “Message deleted” in its place. This can’t be undone.
+          {msg.messages_page_delete_own()}
         {/if}
       </Dialog.Description>
     </Dialog.Header>
@@ -1876,9 +1874,9 @@
       />
     {/if}
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (deleteTarget = null)}>Cancel</Button>
+      <Button variant="outline" onclick={() => (deleteTarget = null)}>{msg.messages_cancel()}</Button>
       <Button variant="destructive" onclick={confirmDelete} data-testid="messages-delete-confirm"
-        >Delete</Button
+        >{msg.messages_row_delete()}</Button
       >
     </Dialog.Footer>
   </Dialog.Content>

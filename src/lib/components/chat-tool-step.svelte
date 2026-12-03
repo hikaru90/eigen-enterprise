@@ -5,6 +5,7 @@
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
   import Wrench from '@lucide/svelte/icons/wrench'
   import XIcon from '@lucide/svelte/icons/x'
+  import { m } from '$lib/paraglide/messages.js'
   import { toolStepLabel, type ToolStepStatus } from '$lib/tool-steps/summary'
 
   /**
@@ -35,11 +36,11 @@
   }: Props = $props()
 
   const label = $derived(toolStepLabel(tool))
-  const stateText: Record<ToolStepStatus, string> = {
-    running: 'Running',
-    done: 'Done',
-    failed: 'Failed',
-    stopped: 'Stopped before it finished',
+  const stateText: Record<ToolStepStatus, () => string> = {
+    running: () => m.chat_step_running(),
+    done: () => m.chat_step_done(),
+    failed: () => m.chat_step_failed(),
+    stopped: () => m.chat_step_stopped_long(),
   }
 </script>
 
@@ -78,9 +79,9 @@
     {#if status}
       <span
         class={['shrink-0', status === 'failed' ? 'text-destructive' : 'text-muted-foreground']}
-        data-testid="{testid}-state">{status === 'stopped' ? 'Stopped' : stateText[status]}</span
+        data-testid="{testid}-state">{status === 'stopped' ? m.chat_step_stopped() : stateText[status]()}</span
       >
-      <span class="sr-only">{stateText[status]}</span>
+      <span class="sr-only">{stateText[status]()}</span>
     {/if}
     <ChevronRight
       class="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/step:rotate-90"
@@ -91,26 +92,26 @@
     class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-[13px]"
     data-testid="{testid}-details"
   >
-    <dt class="text-muted-foreground">Tool</dt>
+    <dt class="text-muted-foreground">{m.chat_step_tool()}</dt>
     <dd class="min-w-0 font-mono break-all text-foreground">{tool}</dd>
-    <dt class="text-muted-foreground">Input</dt>
-    <dd class="min-w-0 wrap-break-word text-foreground">{inputSummary ?? 'None'}</dd>
+    <dt class="text-muted-foreground">{m.chat_step_input()}</dt>
+    <dd class="min-w-0 wrap-break-word text-foreground">{inputSummary ?? m.chat_step_none()}</dd>
     {#if showResult}
-    <dt class="text-muted-foreground">Result</dt>
+    <dt class="text-muted-foreground">{m.chat_step_result()}</dt>
     <dd
       class={['min-w-0 wrap-break-word', status === 'failed' ? 'text-destructive' : 'text-foreground']}
       data-testid="{testid}-result"
     >
       {#if status === 'running'}
-        Still running…
+        {m.chat_step_still_running()}
       {:else if resultSummary}
         {resultSummary}
       {:else if status === 'stopped'}
-        The reply ended before this tool did.
+        {m.chat_step_reply_ended()}
       {:else if status === null}
-        Not recorded.
+        {m.chat_step_not_recorded()}
       {:else}
-        Nothing came back.
+        {m.chat_step_nothing()}
       {/if}
     </dd>
     {/if}

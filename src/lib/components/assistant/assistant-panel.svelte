@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths'
   import AiUsageMeter from '$lib/components/ai-usage-meter.svelte'
   import { panelSlide } from '$lib/gestures/panel-slide'
+  import { m } from '$lib/paraglide/messages.js'
   import ArtifactPanel from './artifact-panel.svelte'
   import AssistantActivity from './assistant-activity.svelte'
   import AssistantChatView from './assistant-chat-view.svelte'
@@ -20,10 +21,10 @@
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
-  const tabs: Array<{ id: AssistantTab; label: string }> = [
-    { id: 'chat', label: 'Chat' },
-    { id: 'history', label: 'History' },
-    { id: 'activity', label: 'Activity' },
+  const tabs: Array<{ id: AssistantTab; label: () => string }> = [
+    { id: 'chat', label: () => m.chat_tab_chat() },
+    { id: 'history', label: () => m.chat_tab_history() },
+    { id: 'activity', label: () => m.chat_tab_activity() },
   ]
   /** One arrow-key press on the resize edge. */
   const KEY_STEP = 24
@@ -115,7 +116,7 @@
   <ArtifactPanel panel={assistant.chat.artifact} />
   <aside
     id="assistant-panel"
-    aria-label="Your company brain"
+    aria-label={m.chat_panel_label()}
     data-testid="assistant-panel"
     data-dragging={dragging ? 'true' : undefined}
     style="--assistant-panel-w: {assistant.width}px{isDesktop() ? '' : `; ${MOBILE_SHEET_STYLE}`}"
@@ -134,7 +135,7 @@
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the assistant"
+      aria-label={m.chat_panel_resize()}
       aria-valuemin={PANEL_MIN_WIDTH}
       aria-valuemax={maxWidth}
       aria-valuenow={assistant.width}
@@ -151,7 +152,7 @@
       <div
         class="flex min-w-0 flex-1 items-center gap-0.5"
         role="tablist"
-        aria-label="Assistant sections"
+        aria-label={m.chat_panel_sections()}
       >
         {#each tabs as tab, i (tab.id)}
           {@const selected = assistant.tab === tab.id}
@@ -170,7 +171,7 @@
               ? 'bg-primary/[0.08] font-medium text-foreground'
               : 'text-foreground/60 hover:bg-primary/[0.05] hover:text-foreground'}"
           >
-            {tab.label}
+            {tab.label()}
           </button>
         {/each}
       </div>
@@ -189,16 +190,16 @@
         class="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] text-foreground/70 outline-none hover:bg-primary/[0.06] hover:text-foreground focus-visible:ring-2 -ring"
         onclick={() => assistant.newConversation()}
         data-testid="assistant-new-conversation"
-        title="New conversation"
+        title={m.chat_new_conversation()}
       >
         <SquarePen class="size-4" aria-hidden="true" strokeWidth={1.75} />
-        <span class="hidden lg:inline">New conversation</span>
-        <span class="sr-only lg:hidden">New conversation</span>
+        <span class="hidden lg:inline">{m.chat_new_conversation()}</span>
+        <span class="sr-only lg:hidden">{m.chat_new_conversation()}</span>
       </button>
       <button
         type="button"
         class="flex size-7 shrink-0 items-center justify-center rounded-md text-foreground/60 outline-none hover:bg-primary/[0.06] hover:text-foreground focus-visible:ring-2 -ring"
-        aria-label="Close the assistant"
+        aria-label={m.chat_panel_close()}
         onclick={() => assistant.close()}
         data-testid="assistant-close"
       >

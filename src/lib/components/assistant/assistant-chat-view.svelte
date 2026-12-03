@@ -24,7 +24,7 @@
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import AssistantToolGroup from './assistant-tool-group.svelte'
   import AttachmentChip from './attachment-chip.svelte'
-  import { ASSISTANT_ATTACHMENT_ACCEPT, ASSISTANT_ATTACHMENT_LIMITS_TEXT } from './attachments'
+  import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
   import { transcriptGroups } from './transcript-groups'
   import VoiceOutputToggle from './voice-output-toggle.svelte'
 
@@ -114,16 +114,16 @@
     >
       <p class="flex items-center gap-2 font-medium">
         <KeyRound class="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
-        No AI provider is set up yet
+        {m.chat_provider_missing_title()}
       </p>
       <p class="text-xs text-foreground/60">
-        The assistant needs one to think with. Connect it once and it answers right here.
+        {m.chat_provider_missing_body()}
       </p>
       <Button
         href={resolve('/settings/llm')}
         size="sm"
         class="self-start"
-        data-testid="assistant-provider-setup">Set up the AI provider</Button
+        data-testid="assistant-provider-setup">{m.chat_provider_setup()}</Button
       >
     </div>
   {/if}
@@ -132,17 +132,17 @@
     <ErrorNotice
       class="mx-3 mt-3 rounded-2xl border border-destructive/40 px-4 py-2.5"
       testid="assistant-load-failed"
-      error="The conversation did not load."
+      error={m.chat_load_failed()}
       attempted="Loading the assistant conversation"
     >
-      <Button size="sm" variant="outline" onclick={() => void chat.reload()}>Try again</Button>
+      <Button size="sm" variant="outline" onclick={() => void chat.reload()}>{m.chat_try_again()}</Button>
     </ErrorNotice>
   {/if}
 
   {#if chat.entries.length === 0 && !chat.busy}
     <div class="flex flex-1 flex-col items-center justify-center gap-1.5 px-6 text-center">
       {#if chat.load === 'loading'}
-        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
       {:else}
         <span
           class="mb-2 grid size-10 place-items-center rounded-full bg-primary text-primary-foreground"
@@ -150,9 +150,9 @@
         >
           <Sparkles class="size-4" strokeWidth={1.75} />
         </span>
-        <p class="text-base font-medium tracking-tight text-foreground">What do you need?</p>
+        <p class="text-base font-medium tracking-tight text-foreground">{m.chat_empty_title()}</p>
         <p class="text-xs text-muted-foreground">
-          Ask about anything in the company, or ask it to do the work.
+          {m.chat_empty_line()}
         </p>
       {/if}
     </div>
@@ -161,7 +161,7 @@
       bind:this={transcriptEl}
       class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-4 pb-4"
       role="log"
-      aria-label="Conversation"
+      aria-label={m.chat_transcript_label()}
       data-testid="nucleus-transcript"
     >
       {#each groups as group (group.key)}
@@ -178,7 +178,7 @@
               ]}
             >
               {#if entry.attachments?.length}
-                <ul class="flex flex-wrap gap-1.5" aria-label="Attached files">
+                <ul class="flex flex-wrap gap-1.5" aria-label={m.chat_attached_files()}>
                   {#each entry.attachments as file, i (i)}
                     <AttachmentChip
                       name={file.name}
@@ -198,13 +198,13 @@
               <button
                 type="button"
                 class="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Edit message"
-                title="Edit and send again"
+                aria-label={m.chat_edit_label()}
+                title={m.chat_edit_title()}
                 data-testid="assistant-message-edit"
                 onclick={() => assistant.startEdit(entry.key)}
               >
                 <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                Edit
+                {m.chat_edit()}
               </button>
             {/if}
           </div>
@@ -220,7 +220,7 @@
                   href={resolve('/settings/llm')}
                   class="text-xs text-destructive underline underline-offset-2"
                 >
-                  Set up your AI provider →
+                  {m.chat_provider_setup_link()}
                 </a>
               {/if}
             </ErrorNotice>
@@ -230,12 +230,12 @@
               {#if entry.usage && entry.usage.modelCalls > 0}
                 <p
                   class="mt-1.5 text-xs text-muted-foreground tabular-nums"
-                  title="What this reply cost: {entry.usage.modelCalls} model {entry.usage.modelCalls === 1
-                    ? 'call'
-                    : 'calls'}, from the AI provider's cost log"
+                  title={entry.usage.modelCalls === 1
+                    ? m.chat_reply_cost_title_one({ count: entry.usage.modelCalls })
+                    : m.chat_reply_cost_title_many({ count: entry.usage.modelCalls })}
                   data-testid="assistant-reply-cost"
                 >
-                  <span class="sr-only">This reply cost </span>{replyCostLine(entry.usage)}
+                  <span class="sr-only">{m.chat_reply_cost_sr()} </span>{replyCostLine(entry.usage)}
                 </p>
               {/if}
             </div>
@@ -275,7 +275,7 @@
           data-testid="assistant-busy"
         >
           <LoaderCircle class="size-3.5 shrink-0 animate-spin" strokeWidth={1.75} />
-          <span class="min-w-0 truncate">{chat.status ?? 'Working…'}</span>
+          <span class="min-w-0 truncate">{chat.status ?? m.chat_working()}</span>
         </div>
       {/if}
     </div>
@@ -290,27 +290,27 @@
         <div class="flex items-center justify-between gap-2">
           <span class="flex items-center gap-1.5">
             <Pencil class="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            Editing your message — sending replaces it and the reply after it.
+            {m.chat_editing_line()}
           </span>
           <button
             type="button"
             class="cursor-pointer rounded-full px-2 py-0.5 text-foreground hover:bg-background"
-            aria-label="Cancel editing"
-            onclick={() => assistant.cancelEdit()}>Cancel</button
+            aria-label={m.chat_cancel_editing()}
+            onclick={() => assistant.cancelEdit()}>{m.chat_cancel()}</button
           >
         </div>
         {#if assistant.editing.missingFiles.length > 0}
           {@const files = assistant.editing.missingFiles}
           <p>
-            Attach {files.join(', ')} again if the edited message still needs {files.length === 1
-              ? 'it'
-              : 'them'}.
+            {files.length === 1
+              ? m.chat_reattach_one({ files: files.join(', ') })
+              : m.chat_reattach_many({ files: files.join(', ') })}
           </p>
         {/if}
       </div>
     {/if}
     {#if attachments.items.length > 0}
-      <ul class="mb-1.5 flex flex-wrap gap-1.5 px-0.5" aria-label="Files to send">
+      <ul class="mb-1.5 flex flex-wrap gap-1.5 px-0.5" aria-label={m.chat_files_to_send()}>
         {#each attachments.items as item (item.key)}
           <AttachmentChip
             name={item.name}
@@ -344,8 +344,8 @@
           'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
           voiceActive && 'hidden',
         ]}
-        aria-label="Attach files"
-        title={`Attach files: ${ASSISTANT_ATTACHMENT_LIMITS_TEXT}`}
+        aria-label={m.chat_attach_files()}
+        title={m.chat_attach_files_title({ limits: assistantAttachmentLimitsText() })}
         data-testid="assistant-attach"
         disabled={chat.busy}
         onclick={() => fileInputEl?.click()}
@@ -356,8 +356,8 @@
         bind:this={inputEl}
         bind:value={assistant.draft}
         onkeydown={handleKeydown}
-        placeholder="What do you need?"
-        aria-label="Message"
+        placeholder={m.chat_empty_title()}
+        aria-label={m.chat_message_label()}
         data-testid="assistant-composer-input"
         class={[
           'h-9 min-w-0 flex-1 border-0 bg-transparent px-1.5 text-sm text-foreground shadow-none outline-none placeholder:text-muted-foreground',
@@ -382,8 +382,8 @@
         type="button"
         onclick={chat.busy ? () => chat.stop() : send}
         disabled={chat.background || (!chat.busy && !canSend)}
-        aria-label={chat.busy ? 'Stop' : 'Send'}
-        title={chat.background ? 'This reply runs on the server; it shows here when it is done.' : undefined}
+        aria-label={chat.busy ? m.chat_stop() : m.chat_send()}
+        title={chat.background ? m.chat_background_title() : undefined}
         data-testid="assistant-send"
         class={[
           'size-9 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary/85',
@@ -436,7 +436,7 @@
         </a>
       {:else if chat.usageFailed}
         <p class="text-xs text-muted-foreground" data-testid="assistant-usage-failed">
-          Your AI use today could not be read.
+          {m.chat_usage_failed()}
         </p>
       {/if}
     </div>

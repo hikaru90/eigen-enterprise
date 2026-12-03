@@ -41,21 +41,21 @@
     <form {onsubmit} class="flex min-w-0 flex-col gap-4"
     style={NEW_CONVERSATION_FORM_STYLE} data-testid="messages-dm-form">
       <Dialog.Header>
-        <Dialog.Title>New message</Dialog.Title>
-        <Dialog.Description>Pick one person, or a few for a small group.</Dialog.Description>
+        <Dialog.Title>{msg.messages_dm_new()}</Dialog.Title>
+        <Dialog.Description>{msg.messages_dm_new_line()}</Dialog.Description>
       </Dialog.Header>
       <Input
         dictation={false}
         bind:value={dmFilter}
-        placeholder="Search people"
-        aria-label="Search people"
+        placeholder={msg.messages_dm_search()}
+        aria-label={msg.messages_dm_search()}
       />
       <div
         class="flex max-h-60 flex-col gap-0.5 overflow-y-auto rounded-md border border-border p-1.5"
         data-testid="dm-people"
       >
         {#if candidates.length === 0}<p class="p-1 text-xs text-muted-foreground">
-            No one found.
+            {msg.messages_dm_none()}
           </p>{/if}
         {#each candidates as p (p.id)}
           <label
@@ -95,8 +95,8 @@
       </div>
       {@render error?.()}
       <Dialog.Footer>
-        <Button type="button" variant="outline" onclick={() => (open = false)}>Cancel</Button>
-        <Button type="submit" disabled={dmPeople.length === 0} data-testid="dm-start">Start</Button>
+        <Button type="button" variant="outline" onclick={() => (open = false)}>{msg.messages_cancel()}</Button>
+        <Button type="submit" disabled={dmPeople.length === 0} data-testid="dm-start">{msg.messages_dm_start()}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

@@ -24,7 +24,7 @@
   )
 </script>
 
-<svelte:head><title>{docTitle('Tasks', m.projects_title())}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_tasks(), m.projects_title())}</title></svelte:head>
 
 <!-- Everything assigned to me first (wish b3333130): the overview, each row linking to where it lives. -->
 <div class="w-full shrink-0 px-4 pt-4 sm:px-8">

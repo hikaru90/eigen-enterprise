@@ -4,6 +4,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { dueLine, nextLine, rhythmLine, WEEKDAY_LABELS } from '$lib/memory/reminder-format'
+  import { m } from '$lib/paraglide/messages.js'
   import type { ReminderView } from '$lib/server/memory/reminders/service'
   import DictationField from '$lib/voice/dictation-field.svelte'
 
@@ -28,10 +29,10 @@
 
   const weekdays = Object.entries(WEEKDAY_LABELS) as Array<[keyof typeof WEEKDAY_LABELS, string]>
   const snoozeOptions = [
-    { minutes: 60, label: '1 hour' },
-    { minutes: 180, label: '3 hours' },
-    { minutes: 1440, label: '1 day' },
-    { minutes: 10080, label: '1 week' },
+    { minutes: 60, label: m.reminders_snooze_1h() },
+    { minutes: 180, label: m.reminders_snooze_3h() },
+    { minutes: 1440, label: m.reminders_snooze_1d() },
+    { minutes: 10080, label: m.reminders_snooze_1w() },
   ]
 
   /** The reminder whose edit form is open (view state only). */
@@ -60,7 +61,7 @@
 
 {#snippet dayPicker(selected: readonly string[], prefix: string)}
   <fieldset class="flex flex-wrap gap-1.5">
-    <legend class="sr-only">Weekdays</legend>
+    <legend class="sr-only">{m.reminders_weekdays()}</legend>
     {#each weekdays as [code, label] (code)}
       <label class="cursor-pointer">
         <input
@@ -99,12 +100,12 @@
     data-testid="reminder-new"
   >
     <div class="flex min-w-0 flex-col gap-0.5">
-      <h2 class="text-[15px] leading-snug font-medium">New reminder</h2>
+      <h2 class="text-[15px] leading-snug font-medium">{m.reminders_new_title()}</h2>
       <p class="text-sm text-muted-foreground">
-        Comes back every week and waits under Needs you until you tick it off. Times are in {timeZone}.
+        {m.reminders_new_line({ timeZone })}
       </p>
     </div>
-    <label class="sr-only" for="reminder-title">Title</label>
+    <label class="sr-only" for="reminder-title">{m.reminders_field_title()}</label>
     <DictationField field={newTitleEl} kind="input" testid="reminder-title-voice">
       <input
         bind:this={newTitleEl}
@@ -112,24 +113,24 @@
         name="title"
         required
         maxlength="200"
-        placeholder="Prepare, check or send LinkedIn posts"
+        placeholder={m.reminders_title_placeholder()}
         class={textField}
       />
     </DictationField>
-    <label class="sr-only" for="reminder-note">Note</label>
+    <label class="sr-only" for="reminder-note">{m.reminders_field_note()}</label>
     <DictationField field={newNoteEl} kind="input" testid="reminder-note-voice">
       <input
         bind:this={newNoteEl}
         id="reminder-note"
         name="note"
         maxlength="2000"
-        placeholder="Note (optional)"
+        placeholder={m.reminders_note_placeholder()}
         class={textField}
       />
     </DictationField>
     <div class="flex min-w-0 flex-wrap items-center gap-3">
       {@render dayPicker([], 'new')}
-      <label class="sr-only" for="reminder-time">Time</label>
+      <label class="sr-only" for="reminder-time">{m.reminders_field_time()}</label>
       <input
         id="reminder-time"
         name="time"
@@ -138,18 +139,17 @@
         value="09:00"
         class="{field} w-28"
       />
-      <button type="submit" class={ink} data-testid="reminder-create">Add reminder</button>
+      <button type="submit" class={ink} data-testid="reminder-create">{m.reminders_add()}</button>
     </div>
     {@render message('new')}
   </form>
 
   {#if reminders.length === 0}
     <p class="text-sm text-muted-foreground" data-testid="reminders-empty">
-      No reminders yet. You can also ask the assistant: “Remind me every Monday and Thursday at 9 to
-      prepare my LinkedIn posts.”
+      {m.reminders_empty()}
     </p>
   {:else}
-    <ul class="flex flex-col gap-2" aria-label="Your reminders">
+    <ul class="flex flex-col gap-2" aria-label={m.reminders_list_label()}>
       {#each reminders as r (r.id)}
         <li
           class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4"
@@ -166,7 +166,7 @@
               data-testid="reminder-edit"
             >
               <input type="hidden" name="reminder_id" value={r.id} />
-              <label class="sr-only" for="title-{r.id}">Title</label>
+              <label class="sr-only" for="title-{r.id}">{m.reminders_field_title()}</label>
               <DictationField field={editTitleEl} kind="input" testid="title-{r.id}-voice">
                 <input
                   bind:this={editTitleEl}
@@ -178,7 +178,7 @@
                   class={textField}
                 />
               </DictationField>
-              <label class="sr-only" for="note-{r.id}">Note</label>
+              <label class="sr-only" for="note-{r.id}">{m.reminders_field_note()}</label>
               <DictationField field={editNoteEl} kind="input" testid="note-{r.id}-voice">
                 <input
                   bind:this={editNoteEl}
@@ -186,13 +186,13 @@
                   name="note"
                   maxlength="2000"
                   value={r.note}
-                  placeholder="Note (optional)"
+                  placeholder={m.reminders_note_placeholder()}
                   class={textField}
                 />
               </DictationField>
               <div class="flex min-w-0 flex-wrap items-center gap-3">
                 {@render dayPicker(r.weekdays, `edit-${r.id}`)}
-                <label class="sr-only" for="time-{r.id}">Time</label>
+                <label class="sr-only" for="time-{r.id}">{m.reminders_field_time()}</label>
                 <input
                   id="time-{r.id}"
                   name="time"
@@ -203,8 +203,8 @@
                 />
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="submit" class={ink} data-testid="reminder-save">Save</button>
-                <button type="button" class={soft} onclick={() => (editing = null)}>Cancel</button>
+                <button type="submit" class={ink} data-testid="reminder-save">{m.reminders_save()}</button>
+                <button type="button" class={soft} onclick={() => (editing = null)}>{m.reminders_cancel()}</button>
               </div>
             </form>
           {:else}
@@ -229,7 +229,7 @@
                   type="button"
                   class={soft}
                   onclick={() => (editing = r.id)}
-                  data-testid="reminder-edit-open">Edit</button
+                  data-testid="reminder-edit-open">{m.reminders_edit()}</button
                 >
                 <form
                   method="POST"
@@ -241,7 +241,7 @@
                     type="submit"
                     class={soft}
                     data-testid="reminder-{r.status === 'paused' ? 'resume' : 'pause'}"
-                    >{r.status === 'paused' ? 'Resume' : 'Pause'}</button
+                    >{r.status === 'paused' ? m.reminders_resume() : m.reminders_pause()}</button
                   >
                 </form>
                 <form method="POST" action="?/delete" use:enhance>
@@ -249,7 +249,7 @@
                   <button
                     type="submit"
                     class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                    data-testid="reminder-delete">Delete</button
+                    data-testid="reminder-delete">{m.reminders_delete()}</button
                   >
                 </form>
               </div>
@@ -273,17 +273,17 @@
                     class="flex items-center gap-1.5"
                   >
                     <input type="hidden" name="reminder_id" value={r.id} />
-                    <label class="sr-only" for="snooze-{r.id}">Snooze for</label>
+                    <label class="sr-only" for="snooze-{r.id}">{m.reminders_snooze_for()}</label>
                     <select id="snooze-{r.id}" name="minutes" class="{field} pr-2">
                       {#each snoozeOptions as o (o.minutes)}<option value={o.minutes}
                           >{o.label}</option
                         >{/each}
                     </select>
-                    <button type="submit" class={soft} data-testid="reminder-snooze">Snooze</button>
+                    <button type="submit" class={soft} data-testid="reminder-snooze">{m.reminders_snooze()}</button>
                   </form>
                   <form method="POST" action="?/complete" use:enhance>
                     <input type="hidden" name="reminder_id" value={r.id} />
-                    <button type="submit" class={ink} data-testid="reminder-done">Done</button>
+                    <button type="submit" class={ink} data-testid="reminder-done">{m.reminders_done()}</button>
                   </form>
                 </div>
               </div>

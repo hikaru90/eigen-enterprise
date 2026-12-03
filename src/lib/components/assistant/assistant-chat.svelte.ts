@@ -1,6 +1,5 @@
 import type { AssistantAttachment } from './attachments'
 import type { ApprovalModeState, AssistantConversation } from './types'
-import { ArtifactPanel } from './artifact-panel-state.svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { AiUsageToday } from '$lib/ai-usage/usage'
 import {
@@ -14,6 +13,8 @@ import {
   consumeChatNdjsonStream,
   ChatStreamError,
 } from '$lib/chat/consume-chat-ndjson'
+import { m } from '$lib/paraglide/messages.js'
+import { ArtifactPanel } from './artifact-panel-state.svelte'
 import {
   assistantTurnFromResponse,
   failedTurn,
@@ -50,7 +51,7 @@ type ChatRequestBody =
 export const BACKGROUND_POLL_MS = 1000
 
 /** What the chat says while a turn runs on the server that this page no longer streams. */
-export const BACKGROUND_STATUS = 'Working in the background…'
+export const backgroundStatus = (): string => m.chat_background_status()
 
 export type ConversationLoad = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -267,7 +268,7 @@ export class AssistantChat {
     if (running && this.#abort === null) {
       this.background = true
       this.busy = true
-      this.status = BACKGROUND_STATUS
+      this.status = backgroundStatus()
       const seq = this.#loadSeq
       this.#pollTimer = setTimeout(() => {
         this.#pollTimer = null
@@ -441,8 +442,8 @@ export class AssistantChat {
         ...this.approvalErrors,
         [approvalId]:
           err instanceof ApprovalRequestFailed && err.status === 409
-            ? 'This request was already decided.'
-            : 'That did not go through. Please try again.',
+            ? m.chat_approval_already_decided()
+            : m.chat_approval_failed(),
       }
       return
     } finally {
@@ -525,7 +526,7 @@ export class AssistantChat {
     } catch (err) {
       if (generation !== this.generation) return 'failed'
       if ((err as Error)?.name === 'AbortError') {
-        this.#append(failedTurn('Stopped.'))
+        this.#append(failedTurn(m.chat_stopped()))
       } else {
         console.error('[assistant] chat stream failed', err)
         // No raw error text reaches the user (code <-> harness <-> user).

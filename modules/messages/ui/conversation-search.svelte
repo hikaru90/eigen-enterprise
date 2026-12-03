@@ -9,6 +9,7 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Search inside the open conversation (wish a689d1b9): words and meaning (messages.search).
@@ -74,7 +75,7 @@
   <button
     type="button"
     class="flex size-8 items-center justify-center rounded-md border border-border hover:bg-foreground/[0.04]"
-    aria-label="Search in {label}"
+    aria-label={m.messages_search_in({ label })}
     aria-expanded={open}
     data-testid="messages-search-toggle"
     onclick={toggle}
@@ -86,7 +87,7 @@
       class="absolute top-full right-0 z-30 mt-1 w-80 rounded-lg border border-border bg-popover p-2 shadow-lg"
       data-testid="messages-search"
       role="dialog"
-      aria-label="Search in {label}"
+      aria-label={m.messages_search_in({ label })}
       tabindex="-1"
       {onkeydown}
     >
@@ -96,20 +97,20 @@
           bind:value={query}
           type="search"
           maxlength="200"
-          placeholder="Search words or meaning"
-          aria-label="Search in {label}"
+          placeholder={m.messages_search_placeholder()}
+          aria-label={m.messages_search_in({ label })}
           class="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           data-testid="messages-search-input"
         />
         <button
           type="button"
           class="flex size-8 items-center justify-center rounded-md hover:bg-foreground/[0.04]"
-          aria-label="Close search"
+          aria-label={m.messages_search_close()}
           onclick={() => (open = false)}><X class="size-4" aria-hidden="true" /></button
         >
       </form>
       {#if busy}
-        <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-busy">Searching…</p>
+        <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-busy">{m.messages_search_busy()}</p>
       {:else if failure}
         <p class="px-1 pt-2 text-xs text-destructive" role="alert" data-testid="messages-search-error">
           {failure}
@@ -117,7 +118,7 @@
       {:else if result}
         {#if result.hits.length === 0}
           <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-empty">
-            Nothing found.
+            {m.messages_search_empty()}
           </p>
         {:else}
           <ul class="mt-2 max-h-80 overflow-y-auto" data-testid="messages-search-hits">
@@ -137,7 +138,7 @@
                   </span>
                   <span class="line-clamp-2 text-sm">{hit.message.body}</span>
                   {#if hit.match === 'semantic'}
-                    <span class="text-xs text-muted-foreground">Similar in meaning</span>
+                    <span class="text-xs text-muted-foreground">{m.messages_search_similar()}</span>
                   {/if}
                 </button>
               </li>
@@ -146,7 +147,7 @@
         {/if}
         {#if result.partial}
           <p class="px-1 pt-2 text-xs text-muted-foreground" data-testid="messages-search-partial">
-            Older messages are still being indexed; search again to include more of them.
+            {m.messages_search_partial()}
           </p>
         {/if}
       {/if}

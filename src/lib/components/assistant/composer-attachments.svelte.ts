@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { ASSISTANT_ATTACHMENT_LIMITS, type AssistantAttachment } from './attachments'
 
 export type ComposerAttachmentItem =
@@ -42,7 +43,7 @@ export class ComposerAttachments {
     const accepted = files.slice(0, Math.max(room, 0))
     if (accepted.length < files.length) {
       this.errors = [
-        `A message can carry at most ${ASSISTANT_ATTACHMENT_LIMITS.maxFiles} files; ${files.length - accepted.length} not attached.`,
+        m.chat_attach_too_many({ max: ASSISTANT_ATTACHMENT_LIMITS.maxFiles, count: files.length - accepted.length }),
       ]
     }
     return Promise.all(accepted.map((file) => this.#read(file))).then(() => undefined)
@@ -103,7 +104,7 @@ export class ComposerAttachments {
       }
     } catch (err) {
       console.error('[assistant] attachment failed', err)
-      outcome = { refusal: `“${file.name}” could not be attached. Please try again.` }
+      outcome = { refusal: m.chat_attach_failed({ name: file.name }) }
     }
     // Removed (or a new conversation) while reading: nothing to put back.
     if (!this.items.some((item) => item.key === key)) return

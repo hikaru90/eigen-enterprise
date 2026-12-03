@@ -3,6 +3,7 @@
   import { page } from '$app/state'
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { ASSISTANT_TABS, currentAreaTab } from '$lib/shell/area-nav'
 
   /**
@@ -23,16 +24,16 @@
 
 <PageFrame>
   <PageHeader
-    title="Your company brain"
+    title={m.chat_panel_label()}
     part="assistant"
     {tabs}
     {current}
-    navLabel="Your company brain sections"
+    navLabel={m.chat_area_sections()}
     navTestId="assistant-area-nav"
     tabTestId={(id) => `assistant-nav-${id}`}
   >
     {#snippet info()}
-      <p>Everything your company brain talked about and did, live as it happens.</p>
+      <p>{m.chat_area_info()}</p>
     {/snippet}
   </PageHeader>
   {@render children()}

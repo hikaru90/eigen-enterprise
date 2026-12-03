@@ -54,7 +54,7 @@
     aria-labelledby="timeline-options-trigger"
   >
     <div class="space-y-1.5">
-      <Label class="text-xs">Sort</Label>
+      <Label class="text-xs">{m.memory_timeline_sort()}</Label>
       <div class="flex items-center gap-1">
         <Select.Root
           type="single"
@@ -64,11 +64,11 @@
           }}
         >
           <Select.Trigger class="h-8 min-w-0 flex-1 font-mono text-xs">
-            {orderBy === 'ingest' ? 'Ingest order' : 'Todo order'}
+            {orderBy === 'ingest' ? m.memory_timeline_order_ingest() : m.memory_timeline_order_todo()}
           </Select.Trigger>
           <Select.Content class="{GRAPH_FILTER_GLASS_SELECT} shadow-xl shadow-black/5">
-            <Select.Item value="ingest">Ingest order</Select.Item>
-            <Select.Item value="todo">Todo order</Select.Item>
+            <Select.Item value="ingest">{m.memory_timeline_order_ingest()}</Select.Item>
+            <Select.Item value="todo">{m.memory_timeline_order_todo()}</Select.Item>
           </Select.Content>
         </Select.Root>
         <Button
@@ -76,7 +76,7 @@
           variant="outline"
           size="icon"
           class="size-8 shrink-0"
-          title={sortDirection === 'asc' ? 'Ascending' : 'Descending'}
+          title={sortDirection === 'asc' ? m.memory_timeline_sort_asc() : m.memory_timeline_sort_desc()}
           onclick={onSortDirectionToggle}
         >
           {#if sortDirection === 'asc'}

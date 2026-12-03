@@ -7,6 +7,7 @@
   import { resolve } from '$app/paths'
   import type { RunSummary } from '$lib/agent-runs/feed'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import RunTitleEditor from './run-title-editor.svelte'
 
   /**
@@ -31,14 +32,14 @@
         headers: { accept: 'application/json' },
       })
       if (res.status === 403) {
-        failed = 'Only members of the company can see its conversations.'
+        failed = m.chat_history_members_only()
         return
       }
       if (!res.ok) throw new Error(`runs load failed: HTTP ${res.status}`)
       runs = ((await res.json()) as { runs: RunSummary[] }).runs
     } catch (err) {
       console.error('[assistant] history load failed', err)
-      failed = 'The conversations did not load.'
+      failed = m.chat_history_load_failed()
     }
   }
 
@@ -54,11 +55,11 @@
 
 <div class="flex min-h-0 flex-1 flex-col" data-testid="assistant-history">
   <div class="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
-    <p class="text-xs text-muted-foreground">Every conversation, newest first.</p>
+    <p class="text-xs text-muted-foreground">{m.chat_history_line()}</p>
     <a
       href={resolve('/assistant')}
       class="text-xs font-medium text-foreground/70 hover:text-foreground hover:underline"
-      data-testid="assistant-history-all">Open as page</a
+      data-testid="assistant-history-all">{m.chat_activity_open_page()}</a
     >
   </div>
   <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
@@ -67,19 +68,19 @@
         class="mx-2 flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
       >
         <span class="text-foreground/70">{failed}</span>
-        <Button size="sm" variant="outline" onclick={() => void load()}>Try again</Button>
+        <Button size="sm" variant="outline" onclick={() => void load()}>{m.chat_try_again()}</Button>
       </div>
     {:else if runs === null}
       <div class="flex justify-center py-6">
-        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        <LoaderCircle class="size-4 animate-spin text-muted-foreground" aria-label={m.chat_loading()} />
       </div>
     {:else if runs.length === 0}
       <div
         class="mx-2 flex flex-col items-start gap-2 rounded-md border border-border px-3 py-3 text-sm"
       >
-        <p class="text-foreground/60">No conversations yet.</p>
+        <p class="text-foreground/60">{m.chat_history_empty()}</p>
         <Button size="sm" variant="outline" onclick={() => assistant.newConversation()}
-          >Start one</Button
+          >{m.chat_history_start()}</Button
         >
       </div>
     {:else}
@@ -111,7 +112,7 @@
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
                         {#if run.running}
                           <span class="text-foreground/70" data-testid="assistant-history-running"
-                            >· Working…</span
+                            >{m.chat_history_working()}</span
                           >
                         {/if}
                       </span>
@@ -136,7 +137,7 @@
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
                         {#if run.running}
                           <span class="text-foreground/70" data-testid="assistant-history-running"
-                            >· Working…</span
+                            >{m.chat_history_working()}</span
                           >
                         {/if}
                       </span>
@@ -152,8 +153,8 @@
                     size="icon"
                     variant="ghost"
                     class="size-7 shrink-0 text-muted-foreground hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/run:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100"
-                    aria-label="Rename conversation"
-                    title="Rename"
+                    aria-label={m.chat_history_rename_label()}
+                    title={m.chat_rename()}
                     data-testid="assistant-history-rename"
                     onclick={start}
                   >

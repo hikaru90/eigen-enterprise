@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
+  import { m } from '$lib/paraglide/messages.js'
   import TemporalEventStatusButton from './temporal-event-status-button.svelte'
   import {
     completedEventSummaryClass,
@@ -35,15 +36,15 @@
 <div
   class="flex min-h-0 flex-1 gap-2 overflow-x-auto overflow-y-hidden p-2"
   role="region"
-  aria-label="Temporal events kanban by kind"
+  aria-label={m.memory_timeline_kanban_label()}
 >
   {#if columns.length === 0}
-    <p class="text-muted-foreground m-auto text-sm">No events in this filter.</p>
+    <p class="text-muted-foreground m-auto text-sm">{m.memory_timeline_kanban_empty()}</p>
   {:else}
     {#each columns as col (col.kind)}
       <section
         class="border-border bg-muted/10 flex w-[min(100%,16rem)] shrink-0 flex-col rounded-md border"
-        aria-label="{col.label} column"
+        aria-label={m.memory_timeline_kanban_column({ label: col.label })}
       >
         <header
           class="border-border flex items-center gap-2 border-b px-2 py-2"

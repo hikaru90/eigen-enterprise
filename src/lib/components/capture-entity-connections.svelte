@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatEntityConnection, formatEntityDecision } from '$lib/capture/capture-result-display'
   import type { CaptureLinkedEntity, CaptureLinkedThought } from '$lib/capture/capture-result-types'
+  import { m } from '$lib/paraglide/messages.js'
 
   let {
     entities = [],
@@ -21,7 +22,7 @@
   <div class="space-y-2 {compact ? 'text-xs' : 'text-sm'}">
     {#if hasEntityLinks}
       <div class="space-y-1.5">
-        <p class="text-xs font-medium text-foreground">Extracted entities</p>
+        <p class="text-xs font-medium text-foreground">{m.memory_connections_entities()}</p>
         <ul class="space-y-1.5">
           {#each entities as entity (entity.entityId + ':' + entity.mentionSurface)}
             <li class="rounded-sm border border-border bg-muted/30 px-2.5 py-2">
@@ -37,7 +38,7 @@
 
     {#if hasThoughtLinks}
       <div class="space-y-1.5">
-        <p class="text-xs font-medium text-foreground">Connected thought nodes</p>
+        <p class="text-xs font-medium text-foreground">{m.memory_connections_thoughts()}</p>
         <ul class="space-y-1.5">
           {#each linkedThoughts as link (link.thoughtId + ':' + link.relationType)}
             <li
@@ -53,6 +54,6 @@
   </div>
 {:else if !compact}
   <p class="text-xs text-muted-foreground">
-    No entities linked — mention a name or topic in Edit if this should connect to your graph.
+    {m.memory_connections_none()}
   </p>
 {/if}

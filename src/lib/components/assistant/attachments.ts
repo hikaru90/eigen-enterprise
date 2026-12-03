@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * Files attached to an assistant message (Contribute: "Allow users to attach documents in the
@@ -68,7 +69,15 @@ export const ASSISTANT_ATTACHMENT_ACCEPT = [
   '.htm',
 ].join(',')
 
-export const ASSISTANT_ATTACHMENT_LIMITS_TEXT = `PDFs and Word files up to ${ASSISTANT_ATTACHMENT_LIMITS.maxBytes.pdf / MB} MB, PowerPoint decks up to ${ASSISTANT_ATTACHMENT_LIMITS.maxBytes.pptx / MB} MB, images (PNG, JPEG, WebP) up to ${ASSISTANT_ATTACHMENT_LIMITS.maxBytes.image / MB} MB, text files (like .txt, .md, .csv) up to ${ASSISTANT_ATTACHMENT_LIMITS.maxBytes.text / MB} MB — at most ${ASSISTANT_ATTACHMENT_LIMITS.maxFiles} files per message.`
+/** What the composer takes, for the person (in their language). */
+export const assistantAttachmentLimitsText = (): string =>
+  m.chat_attach_limits({
+    pdf: ASSISTANT_ATTACHMENT_LIMITS.maxBytes.pdf / MB,
+    pptx: ASSISTANT_ATTACHMENT_LIMITS.maxBytes.pptx / MB,
+    image: ASSISTANT_ATTACHMENT_LIMITS.maxBytes.image / MB,
+    text: ASSISTANT_ATTACHMENT_LIMITS.maxBytes.text / MB,
+    files: ASSISTANT_ATTACHMENT_LIMITS.maxFiles,
+  })
 
 export const ASSISTANT_ATTACHMENT_KIND_LABEL: Record<AssistantAttachmentKind, string> = {
   pdf: 'PDF',

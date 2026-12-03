@@ -1,5 +1,6 @@
 <script lang="ts">
   import { citationDisplayLabel } from '$lib/chat/citation-tokens'
+  import { m } from '$lib/paraglide/messages.js'
 
   type Props = {
     id?: string
@@ -14,8 +15,8 @@
   {#if id}
     <span
       class="chat-citation chat-citation--block w-fit"
-      title="Source {id}"
-      aria-label="Memory id"
+      title={m.chat_memory_source({ id })}
+      aria-label={m.chat_memory_id()}
     >
       {citationDisplayLabel(id)}
     </span>

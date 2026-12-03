@@ -17,12 +17,12 @@
   const title = $derived(
     isAgent
       ? authorLabel
-        ? `Captured by agent · ${authorLabel}`
-        : 'Captured by an agent'
+        ? m.memory_author_captured_by_named({ name: authorLabel })
+        : m.memory_author_captured_by_agent()
       : m.graph_timeline_projects_filter_human(),
   )
   const label = $derived(
-    isAgent ? authorLabel?.trim() || 'Agent' : m.graph_timeline_projects_filter_human(),
+    isAgent ? authorLabel?.trim() || m.memory_author_agent() : m.graph_timeline_projects_filter_human(),
   )
   const chipClass = $derived(authorChipClassFor(isAgent ? 'agent' : 'user', size))
 </script>

@@ -32,7 +32,7 @@
           part: 'memory',
           tabs: projectTabs,
           current: activeMemorySurfaceTab(page.url.pathname),
-          navLabel: 'Projects sections',
+          navLabel: m.memory_nav_projects_sections(),
         }
       : section === 'brain'
         ? {
@@ -40,7 +40,7 @@
             part: 'brain',
             tabs: brainTabs,
             current: activeBrainLink(page.url.pathname),
-            navLabel: 'Company brain pages',
+            navLabel: m.brain_nav_pages(),
           }
         : {
             title: section === 'questions' ? m.memory_tab_questions() : m.memory_tab_reminders(),
@@ -77,7 +77,7 @@
     <PageHeader
       title={header.title}
       part={header.part}
-      status={{ label: data.memory.active ? 'Active' : 'Not active', on: data.memory.active }}
+      status={{ label: data.memory.active ? m.memory_status_active() : m.memory_status_inactive(), on: data.memory.active }}
       tabs={header.tabs}
       current={header.current}
       navLabel={header.navLabel}
