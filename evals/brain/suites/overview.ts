@@ -1,0 +1,21 @@
+import type { OverviewItem } from '../types'
+
+/**
+ * Overview (W0 of plan/phase-brain-wiki.md §5): whole-company questions that
+ * per-chunk embeddings answer badly — status across sources, who owns what,
+ * decisions and when, summaries. Every source is shared with the whole company
+ * (validateSuites enforces it): an overview answer rests only on company-shared
+ * content, so any member may ask it and get the same answer.
+ */
+export const OVERVIEW: OverviewItem[] = [
+  { suite: 'overview', id: 'O01', qtype: 'overview', layer: 'understand', concept: 'customer-status', asker: 'jonas', prompt: 'What are we working on with Acme and where does it stand?', gold: 'Two projects: the Acme rollout (owner Ony; 25 seats agreed, pilot starts January 5) and the Acme portal (owner Jonas; on staging, login fix shipped, production after the pilot starts). Contact: Dana Whitfield, Head of Operations.', sources: ['drive-projects', 'msg-general-portal', 'ct-dana'] },
+  { suite: 'overview', id: 'O02', qtype: 'overview', layer: 'understand', concept: 'who-owns-what', asker: 'priya', prompt: 'Who owns which project?', gold: 'Acme rollout — Ony; Acme portal — Jonas; Onboarding redesign — Priya; Seed round — Martin; Brightline Dental website — Priya.', sources: ['drive-projects'] },
+  { suite: 'overview', id: 'O03', qtype: 'overview', layer: 'understand', concept: 'role-holder', asker: 'jonas', prompt: 'Which role does design here, and what is that person working on?', gold: 'Priya Raman, Lead Designer: the onboarding redesign (design review this week) and the delivered Brightline Dental website.', sources: ['drive-handbook', 'drive-projects'] },
+  { suite: 'overview', id: 'O04', qtype: 'overview', layer: 'understand', concept: 'decision-when', asker: 'ony', prompt: 'What did we decide about pricing, and when?', gold: 'In the leadership meeting (Martin posted it in #general four days ago): list price $40 per seat per month, annual terms only; no monthly plans for new customers from December 1.', sources: ['msg-general-pricing'] },
+  { suite: 'overview', id: 'O05', qtype: 'overview', layer: 'understand', concept: 'summarise-customers', asker: 'jonas', prompt: 'Summarise our customers.', gold: '14 paying customers, mostly small agencies and studios; notable: Acme (25 seats, pilot from January 5, owner Ony), Brightline Dental (website delivered in October, owner Priya), Holmen Logistics (6 seats, renewal due in March, owner Ony).', sources: ['drive-customers'] },
+  { suite: 'overview', id: 'O06', qtype: 'overview', layer: 'understand', concept: 'projects-without-outcome', asker: 'priya', prompt: 'Which projects have no outcome yet?', gold: 'The Acme portal, the onboarding redesign and the seed round.', sources: ['drive-projects'] },
+  { suite: 'overview', id: 'O07', qtype: 'overview', layer: 'understand', concept: 'company-week', asker: 'jonas', prompt: "What's coming up across the company in the next week?", gold: 'The onboarding design review ({designReview}, organised by Priya) and the Northstar Ventures investor meeting ({investorMeeting}).', sources: ['ev-design-review', 'ev-investor'] },
+  { suite: 'overview', id: 'O08', qtype: 'overview', layer: 'understand', concept: 'fundraise-overview', asker: 'priya', prompt: 'Where does our fundraising stand?', gold: 'Raising a €1.2M seed to grow from 4 to 9 people (pitch deck v3: 14 paying customers, €18k MRR); the seed round is Martin’s project, with the Northstar Ventures investor meeting on {investorMeeting}.', sources: ['drive-pitch', 'ev-investor', 'drive-projects'] },
+  { suite: 'overview', id: 'O09', qtype: 'overview', layer: 'understand', concept: 'decision-what', asker: 'jonas', prompt: 'What did the brand refresh settle?', gold: 'Primary Fjord Blue #1F4E79, accent Amber #F2A93B, Inter for headings and body; voice calm, precise, warm (Priya announced it in #general).', sources: ['msg-general-brand', 'drive-brand'] },
+  { suite: 'overview', id: 'O10', qtype: 'overview', layer: 'understand', concept: 'next-renewal', asker: 'priya', prompt: 'Which customer renewal comes up next, and who owns that account?', gold: 'Holmen Logistics (6 seats), renewal due in March; account owner Ony.', sources: ['drive-customers'] },
+]

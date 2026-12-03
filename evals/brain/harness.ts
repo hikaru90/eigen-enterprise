@@ -26,7 +26,7 @@ export type EvalCompany = {
   exec: (member: MemberKey, tool: string, input: Record<string, unknown>) => Promise<unknown>
   /** The read/write tool names the brain is offered to anyone (the union over members). */
   surface: string[]
-  /** What the brain is offered acting as each member (CB3: their roles, never more). */
+  /** What the brain reaches acting as each member, directly or through `ee` (CB3: their roles, never more). */
   surfaces: Record<MemberKey, string[]>
   /** Run a registry tool as an AI co-worker in its turn: its own principal, its own RLS session. */
   execAsCoworker: (coworker: CoworkerKey, tool: string, input: Record<string, unknown>) => Promise<unknown>
@@ -70,7 +70,9 @@ export async function setUpEvalCompany(
   const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')
   const surfaces = {} as Record<MemberKey, string[]>
   for (const [key, userId] of Object.entries(seeded.member) as Array<[MemberKey, string]>) {
-    surfaces[key] = (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, await requirePerson(userId))).map((t) => t.name)
+    // Everything the brain reaches for this person: the pinned core plus every tool behind `ee`
+    // (progressive disclosure, 9955e381) — the person's rights, never more (CB3).
+    surfaces[key] = await boot.orchestrator.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, await requirePerson(userId))
   }
   const surface = [...new Set(Object.values(surfaces).flat())]
   const exec = async (member: MemberKey, tool: string, input: Record<string, unknown>) => execAsMember(boot, seeded.member[member], tool, input)

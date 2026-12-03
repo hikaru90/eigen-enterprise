@@ -6,11 +6,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertArmBuilt, resolveArm, staticRecall } from './arms'
 import { BRAIN_EVAL_USAGE, orderForChat, parseBrainEvalArgs, providerEnvFor } from './cli'
 import { COMPANY } from './fixture/company'
 import { factsFor, fillPlaceholders, localDateOf } from './fixture/time'
 import { validateFixture } from './fixture/validate'
-import { ALL_ITEMS, validateSuites } from './suites'
+import { ALL_ITEMS, KNOWS, OVERVIEW, validateSuites } from './suites'
 import { validateCoworkerSuite } from './suites/coworkers'
 
 /**
@@ -19,6 +20,7 @@ import { validateCoworkerSuite } from './suites/coworkers'
  *   npm run eval:brain                                   # static, no model
  *   npm run eval:brain -- --mode chat --provider mock      # chat path vs the mock gateway
  *   npm run eval:brain -- --mode chat --provider platform  # real model, per release
+ *   … --arm a0|graph|wiki|hybrid                         # the retrieval arm (W0 of plan/phase-brain-wiki.md)
  *   … --suite coworkers                                    # the AI co-workers suite alone (C8)
  *
  * The co-workers suite (C8) runs in every mode: Keeps from the crawl (no
@@ -86,6 +88,8 @@ async function main(): Promise<void> {
   const args = parseBrainEvalArgs(process.argv.slice(2))
   const problems = [...validateFixture(COMPANY), ...validateSuites(COMPANY, ALL_ITEMS), ...validateCoworkerSuite(COMPANY)]
   if (problems.length > 0) throw new Error(`the fixture or suites are invalid:\n${problems.join('\n')}`)
+  // Before anything is set up: an arm that is not built yet fails here, loud (plan/phase-brain-wiki.md §5).
+  assertArmBuilt(args.arm)
 
   const anchor = new Date()
   let mock: { origin: string; child: ChildProcess } | null = null
@@ -104,6 +108,9 @@ async function main(): Promise<void> {
     const { crawlCompany, staticResult, surfaceOf } = await import('./static')
     const crawls = await crawlCompany(company, COMPANY)
     const stat = staticResult(COMPANY, surfaceOf(company), crawls)
+    const arm = resolveArm(args.arm, { f: COMPANY, crawls })
+    const recallFacts = factsFor(COMPANY, anchor)
+    const recall = await staticRecall(arm, [...KNOWS, ...OVERVIEW], (i) => fillPlaceholders(i.prompt, recallFacts))
 
     const items: ItemResult[] = []
     const notes: string[] = []
@@ -167,6 +174,8 @@ async function main(): Promise<void> {
       cost,
       notes,
       coworkers,
+      arm: args.arm,
+      recall,
     })
     const dir = join(root, 'evals/reports/brain')
     await mkdir(dir, { recursive: true })

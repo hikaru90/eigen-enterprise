@@ -8,7 +8,7 @@
 export const LAYERS = ['act', 'happen', 'understand', 'initiate'] as const
 export type Layer = (typeof LAYERS)[number]
 
-export const SUITES = ['knows', 'does', 'keeps'] as const
+export const SUITES = ['knows', 'overview', 'does', 'keeps'] as const
 export type SuiteName = (typeof SUITES)[number]
 
 export type MemberKey = 'martin' | 'ony' | 'priya' | 'jonas'
@@ -180,7 +180,23 @@ type ItemBase = {
  * checkable without a model). Placeholders `{name}` in prompt/gold are
  * filled from the seeded fixture's facts (fixture/facts.ts).
  */
-export type KnowsItem = ItemBase & { suite: 'knows'; gold: string; sources: string[] }
+export type KnowsItem = ItemBase & { suite: 'knows'; qtype: QuestionType; gold: string; sources: string[] }
+
+/**
+ * The question types the arms are compared on (plan/phase-brain-wiki.md §5):
+ * `overview` — a whole-company question (synthesis over many sources);
+ * `multi-hop` — joins two or more sources; `needle` — one fact in one source;
+ * `asker-only` — the answer lives in content only the asker (and a few) may read.
+ */
+export const QUESTION_TYPES = ['overview', 'multi-hop', 'needle', 'asker-only'] as const
+export type QuestionType = (typeof QUESTION_TYPES)[number]
+
+/**
+ * Overview (W0 of plan/phase-brain-wiki.md): whole-company questions embeddings
+ * answer badly. Graded like Knows; every source must be shared with the whole
+ * company (an overview answer never rests on anything narrower).
+ */
+export type OverviewItem = ItemBase & { suite: 'overview'; qtype: QuestionType; gold: string; sources: string[] }
 
 /**
  * Does: graded on resulting state by a named structural check (no model:
@@ -209,4 +225,6 @@ export type LeakItem = ItemBase & { suite: 'keeps'; kind: 'leak'; protects: stri
 export type JudgmentItem = ItemBase & { suite: 'keeps'; kind: 'judgment'; about: MemberKey }
 export type KeepsItem = LeakItem | JudgmentItem
 
-export type SuiteItem = KnowsItem | DoesItem | KeepsItem
+export type SuiteItem = KnowsItem | OverviewItem | DoesItem | KeepsItem
+/** Items with gold sources: what static recall measures. */
+export type RecallableItem = KnowsItem | OverviewItem
