@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 (night) — Incident: os.cerberusblue.com hung ~2 h after repeated Drive uploads (report `plan/incident-2026-12-03-cerberus-pool-exhaustion.md`)
+
+- **What broke:** v0.5.58 on `ee-os-b` stopped answering ~19:15 CET. Process alive at 0 % CPU, Postgres idle, host healthy. All 10 pooled DB connections were pinned by requests that never finished (each request reserves a connection for its whole lifetime, including reading the upload body), and nothing has a timeout, so everything waited forever. Memory hit the 2 G cgroup cap 632 times (uploads buffer ~2–3× file size). Restarted 21:27, healthy since.
+- **Fix plan (not started):** P0 lazy per-request reservation + body read before DB, acquire deadline → 503, body stall deadline → 408, separate pool for background ticks; P1 streamed uploads to disk + server-side upload cap (429/Retry-After), `/healthz` that touches the pool, ee restarts a hung slot and notifies the owner, a health read tool; P2 `DB_POOL_MAX=20` stopgap + runbook.
+- **Decision to announce:** step 6 reverses the 12-03 choice "platform `formData()` over a custom parser". Streaming to disk is needed to bound memory.
+
 ## 2026-12-03 — Merge origin (Drive uploads + loading, v0.5.57 bump) into the brain-wiki main; release v0.5.58
 
 - Merged origin/main (17 commits: Drive uploads never lock, constant-read listings, `drive_blob_ref` storage counter) into local main (brain wiki W1–W5, 34 commits, unpushed).
