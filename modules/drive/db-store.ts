@@ -187,12 +187,8 @@ export function makeDbDriveStore(resolveDb: () => Promise<DriveDatabase> | Drive
     },
     async storageBytes() {
       const db = await resolveDb()
-      const rows = await db.execute<{ total: string | null }>(sql`
-        select coalesce(sum(size), 0)::text as total from (
-          select sha256, max(size) as size from (
-            select sha256, size from drive_file union all select sha256, size from drive_revision
-          ) b group by sha256
-        ) d`)
+      // drive_blob_ref (migration 0227) holds one row per distinct blob, kept exact by triggers.
+      const rows = await db.execute<{ total: string | null }>(sql`select coalesce(sum(size), 0)::text as total from drive_blob_ref`)
       const list = Array.isArray(rows) ? rows : (rows as unknown as { rows: Array<{ total: string | null }> }).rows
       return Number(list[0]?.total ?? 0)
     },

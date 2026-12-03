@@ -70,6 +70,54 @@ describe.skipIf(!url)('drive store (Postgres): archive state', () => {
     await expect(store.insertFile(half)).rejects.toThrow()
   })
 
+  it('storageBytes stays equal to the sum over distinct blobs through file and revision inserts, updates and deletes (0227 triggers)', async () => {
+    const { dbDriveStore: store } = await import('./db-store')
+    const truth = async () => {
+      const [row] = await sql<Array<{ total: string }>>`
+        select coalesce(sum(size), 0)::text as total from (
+          select sha256, max(size) as size from (
+            select sha256, size from drive_file union all select sha256, size from drive_revision
+          ) b group by sha256
+        ) d`
+      return Number(row!.total)
+    }
+    const check = async () => expect(await store.storageBytes()).toBe(await truth())
+    await check()
+    const f = folder()
+    await store.insertFolder(f)
+    const shaA = randomUUID().replace(/-/g, '').padEnd(64, 'a')
+    const shaB = randomUUID().replace(/-/g, '').padEnd(64, 'b')
+    const x = { ...file(f.id, '2024-02-01T00:00:00Z'), sha256: shaA, size: 1000 }
+    const y = { ...file(f.id, '2024-02-01T00:00:00Z'), sha256: shaA, size: 1000 }
+    await store.insertFiles([x, y])
+    await check()
+    await store.insertRevision({ id: randomUUID(), fileId: x.id, sha256: shaB, size: 70, authorId: 'pg-spec', createdAt: at('2024-02-02T00:00:00Z') })
+    await check()
+    await store.updateFile(y.id, { sha256: shaB, size: 70 })
+    await check()
+    await store.updateFile(y.id, { name: 'renamed.md' })
+    await check()
+    await store.deleteFile(x.id)
+    await check()
+    await store.deleteFiles([y.id])
+    await check()
+    const [left] = await sql<Array<{ n: number }>>`select count(*)::int as n from drive_blob_ref where sha256 in (${shaA}, ${shaB})`
+    expect(left!.n).toBe(0)
+  })
+
+  it('foldersWithAncestors reads a set of folders and everything above them in one query', async () => {
+    const { dbDriveStore: store } = await import('./db-store')
+    const top = folder()
+    const mid = folder({ parentId: top.id })
+    const leaf = folder({ parentId: mid.id })
+    const other = folder()
+    await store.insertFolders([top, mid, leaf, other])
+    const got = await store.foldersWithAncestors([leaf.id, mid.id, 'missing'])
+    expect(got.map((r) => r.id).sort()).toEqual([top.id, mid.id, leaf.id].sort())
+    expect(got.find((r) => r.id === leaf.id)).toMatchObject({ parentId: mid.id, trashedAt: null, source: null })
+    expect(await store.foldersWithAncestors([])).toEqual([])
+  })
+
   it('archivedAt/archivedBy are stored and cleared on files and folders', async () => {
     const { dbDriveStore: store } = await import('./db-store')
     const f = folder()
