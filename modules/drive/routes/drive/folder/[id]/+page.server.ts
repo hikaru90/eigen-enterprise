@@ -9,8 +9,8 @@ export const load = (async (event) => {
   const drive = await driveService()
   const q = event.url.searchParams.get('q')?.trim() ?? ''
   return drivePage(async () => {
-    const listing = await drive.listFolder(actor, event.params.id)
-    const results = q ? await drive.search(actor, q) : null
+    // The listing and a search don't depend on each other: one round trip, not two.
+    const [listing, results] = await Promise.all([drive.listFolder(actor, event.params.id), q ? drive.search(actor, q) : null])
     return {
       listing,
       root: listing.root,

@@ -10,8 +10,8 @@ export const load = (async (event) => {
   const q = event.url.searchParams.get('q')?.trim() ?? ''
   const origin = event.url.searchParams.get('origin')?.trim() || null
   return drivePage(async () => {
-    const items = await drive.listOverview(actor)
-    const results = q ? await drive.search(actor, q) : null
+    // The listing and a search don't depend on each other: one round trip, not two.
+    const [items, results] = await Promise.all([drive.listOverview(actor), q ? drive.search(actor, q) : null])
     return {
       items,
       canEdit: true,
