@@ -1,4 +1,4 @@
-import type { DurableConversationIndex } from './conversation-index'
+import type { DurableConversationIndex, DurableConversationRow } from './conversation-index'
 import { mkdirSync, openSync, readFileSync, unlinkSync, writeSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
@@ -18,7 +18,6 @@ import { DurableRunError } from '$lib/kernel/engines/durable'
 import { KernelError } from '$lib/kernel/errors'
 import { EmptyReplyError, emptyReplyCause, type FinalMessageStop } from '$lib/server/llm/empty-reply'
 import { assertPoolModel } from '$lib/server/llm/model-pool'
-import { chatCompactionPolicy } from './compaction-policy'
 import { compactionExtension } from './compaction-summary'
 import { dbScopedGatewayComplete } from './db-scoped-complete'
 import {
@@ -32,7 +31,6 @@ import {
 import {
   createGatewayModelCatalog,
   GATEWAY_MODEL_ID,
-  gatewayModelDescriptor,
   GATEWAY_PROVIDER_ID,
   type GatewayCompleteFn,
 } from './gateway-model'
@@ -204,15 +202,25 @@ export type DurableHarnessDeps = {
    */
   mirrorResumedChatTurn: (turn: ResumedChatTurn) => Promise<void>
   /**
-   * Wish e4b3ffab: a conversation's older turns were summarized for the model; the host
-   * writes the quiet "Earlier messages summarized" marker into that chat. A failed write
-   * is reported (onReport), never fails the compaction itself.
+   * Wish 7cab338c: a CHAT turn settled done and the chat has no name yet (neither the
+   * person's nor the model's) — name it from this exchange. Started after the turn, never
+   * awaited by it; a failure is reported (onReport) and the next exchange tries again.
    */
-  markCompacted?: (conversation: CompactedConversation) => Promise<void>
+  onChatExchange: (exchange: { row: DurableConversationRow; person: string; reply: string }) => Promise<void>
+  /**
+   * Wishes e4b3ffab / 7cab338c: a CHAT conversation's compaction summary was written — mark
+   * the place in the chat transcript and name the chat again from the summary. Never holds
+   * up or fails the compaction; a failure is reported (onReport).
+   */
+  onChatCompacted: (compacted: { row: DurableConversationRow; summary: string }) => Promise<void>
 }
 
-/** The conversation a compaction summary was written for (wish e4b3ffab). */
-export type CompactedConversation = { conversationKey: string; agentId: string; llmUserId: string }
+/** A manual compaction's outcome (assistant.conversation_compact). */
+export type CompactOutcome =
+  /** Older turns are summarized; the summary heads the model's context from now on. */
+  | 'compacted'
+  /** The conversation is still short: nothing older than the recent turns to summarize. */
+  | 'nothing_to_compact'
 
 /** A chat turn that settled after a restart, with nobody waiting for it (D9). */
 export type ResumedChatTurn = {
@@ -239,10 +247,17 @@ export type DurableHarnessBox = {
   readonly engineHarness: DurableEngineHarness
   /** Wait for one submission (e.g. a background run's prompt) to settle. */
   waitForSubmission(submissionId: string): Promise<SettledDurableTurn>
+  /**
+   * Compact one conversation now (e4b3ffab: the "Compact" action): older turns become a
+   * summary in the model's context; storage and the chat transcript keep everything. Waits
+   * until the summary is written (it takes effect at once when idle, else at the next turn
+   * boundary). A failed summary throws.
+   */
+  compact(piConversationId: string, instructions?: string): Promise<CompactOutcome>
 }
 
 /** Production: the person's preferred language, read inside their own RLS session (no request is in scope). */
-async function defaultOutputLanguage(userId: string): Promise<string> {
+export async function defaultOutputLanguage(userId: string): Promise<string> {
   const { withDbUser } = await import('$lib/server/db')
   const { userOutputLanguage } = await import('$lib/server/llm/user-language')
   return withDbUser(userId, () => userOutputLanguage(userId))
@@ -292,16 +307,14 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       complete,
       conversation: (piConversationId) => index.resolveByPiConversationId(piConversationId),
       language: deps.outputLanguage ?? defaultOutputLanguage,
-      onSummarized: async (piConversationId) => {
-        const mark = deps.markCompacted
-        if (!mark) return
-        try {
-          const row = await index.resolveByPiConversationId(piConversationId)
-          if (!row) throw new Error(`compacted durable conversation ${piConversationId} is not indexed — no chat to mark`)
-          await mark({ conversationKey: row.conversationKey, agentId: row.agentId, llmUserId: row.llmUserId })
-        } catch (error) {
-          report(error)
-        }
+      onSummary: ({ conversationId, summary }) => {
+        void (async () => {
+          const row = await index.resolveByPiConversationId(conversationId)
+          if (!row || row.runPrincipalId !== null) return // background runs have no chat to mark or name
+          await deps.onChatCompacted({ row, summary })
+        })().catch((err: unknown) => {
+          report(new Error(`could not mark or rename compacted conversation ${conversationId}`, { cause: err }))
+        })
       },
     }),
   )
@@ -310,9 +323,11 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     {
       models,
       registry,
-      // Wish e4b3ffab: the compaction thresholds, named (compaction-policy.ts).
-      settings: { compaction: chatCompactionPolicy(gatewayModelDescriptor()) },
-      onReport: report,
+      onReport:
+        deps.onReport ??
+        ((error: unknown) => {
+          console.error('[durable] report:', error)
+        }),
     },
     BACKGROUND_CONTEXT,
   )
@@ -710,7 +725,21 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       if (settled.status !== 'done' || settled.type !== 'input') {
         throw new DurableRunError(`submission settled in an unexpected state: ${settled.status}/${settled.type}`)
       }
-      return { status: 'done', ...(await answerOf(conversation, settled.answer)) }
+      const answer = await answerOf(conversation, settled.answer)
+      nameAfterExchange(input.ownerText ?? content, answer.reply)
+      return { status: 'done', ...answer }
+    }
+
+    /** Wish 7cab338c: a chat with no name yet is named from this exchange (not awaited). */
+    function nameAfterExchange(person: string, reply: string): void {
+      void (async () => {
+        const row = await index.resolveByPiConversationId(key)
+        if (!row || row.runPrincipalId !== null) return
+        if (row.userTitle !== null || row.aiTitle !== null) return
+        await deps.onChatExchange({ row, person, reply })
+      })().catch((err: unknown) => {
+        report(new Error(`could not name durable conversation ${key}`, { cause: err }))
+      })
     }
 
     /**
@@ -869,6 +898,25 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     })
   }
 
+  async function compact(piConversationId: string, instructions?: string): Promise<CompactOutcome> {
+    const conversation = await harness.conversation(asConversationId(piConversationId), BACKGROUND_CONTEXT)
+    if (!conversation) throw new Error(`durable conversation ${piConversationId} is missing from storage`)
+    const taskId = await conversation.compact(instructions, BACKGROUND_CONTEXT)
+    const settled = await harness.waitForTask(taskId, BACKGROUND_CONTEXT)
+    const outcome = settled.state.outcome
+    if (outcome.status !== 'completed') {
+      throw new Error(`the compaction of durable conversation ${piConversationId} did not complete: ${outcome.status}`, {
+        cause: outcome,
+      })
+    }
+    // A written summary is placed at once when the conversation is idle, else at the next turn
+    // boundary. Not awaited: the agent itself may call this mid-turn, and that boundary comes
+    // only after its call returns.
+    return outcome.result.submissionId !== undefined || outcome.result.entryId !== undefined
+      ? 'compacted'
+      : 'nothing_to_compact'
+  }
+
   harness.resume()
 
   return {
@@ -879,6 +927,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       watchEvents(harness, asConversationId(conversationId), BACKGROUND_CONTEXT),
     engineHarness: { conversation, startBackgroundRun },
     waitForSubmission,
+    compact,
   }
 }
 

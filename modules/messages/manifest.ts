@@ -13,7 +13,6 @@ export const MESSAGES_WRITE_TOOLS = [
   'messages.rename_conversation',
   'messages.upload_attachments',
   'messages.post',
-  'messages.share_file',
   'messages.edit',
   'messages.delete',
   'messages.react',
@@ -28,6 +27,7 @@ export const MESSAGES_TOOL_NAMES = [
   'messages.thread',
   'messages.search',
   'messages.members',
+  'messages.file_access',
   'messages.presence',
   ...MESSAGES_WRITE_TOOLS,
 ] as const

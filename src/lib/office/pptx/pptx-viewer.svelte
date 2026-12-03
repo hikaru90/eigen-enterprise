@@ -655,7 +655,8 @@
             io.disconnect()
           }
         },
-        { rootMargin: '300px' },
+        // The rail is the scroll root: the margin reaches along it, down on desktop and sideways in the phone strip.
+        { root: railEl, rootMargin: '300px' },
       )
       io.observe(node)
       return () => io.disconnect()
@@ -1427,8 +1428,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={rootEl}
-  class="pptx-root flex min-h-0 flex-1 flex-col outline-none"
-  class:pptx-reading={!editing}
+  class="pptx-viewer outline-none"
   tabindex="-1"
   role="region"
   aria-label={`Slides of ${name}`}
@@ -1661,17 +1661,17 @@
       </div>
     {/if}
 
-    <div class="pptx-body flex min-h-0 flex-1" data-testid="pptx-body">
-      <div class="hidden w-44 shrink-0 flex-col border-r sm:flex">
+    <div class="pptx-body">
+      <div class="pptx-rail-wrap">
         <ol
           bind:this={railEl}
-          class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+          class="pptx-rail gap-3 p-3"
           aria-label="Slides"
           data-testid="pptx-rail"
         >
           {#each deck!.slides as s, i (s.part)}
             <li
-              class="relative flex items-start gap-2"
+              class="pptx-rail-item relative flex items-start gap-2"
               data-thumb={i}
               ondragover={(e) => onDragOver(e, i)}
               ondrop={(e) => void onDrop(e)}
@@ -1829,8 +1829,8 @@
         {/if}
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col">
-        <div class="flex min-h-0 flex-1 items-center justify-center bg-muted/30 p-4">
+      <div class="pptx-main">
+        <div class="pptx-stage bg-muted/30 p-4">
           <!-- Slide links are reached by keyboard through the viewer's Enter handling. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div
@@ -1982,25 +1982,87 @@
 </div>
 
 <style>
-  /* Phones (a narrow viewer, not a narrow window): while reading, the slide, its notes and
-     the comments stack and scroll instead of squeezing side by side (wish c55abde6). Editing
-     keeps the side-by-side layout its tools are built for. */
-  .pptx-root {
-    container-type: inline-size;
+  /* Structure (also without Tailwind, e.g. in component tests). A bounded
+     height like the PDF viewer's: in the Drive's preview box (a flex column
+     with only a minimum height) `flex: 1` alone let the viewer grow to the
+     whole thumbnail rail, so the rail never scrolled and the slide sat far
+     below the thumbnail clicked (wish c55abde6). */
+  .pptx-viewer {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    height: 78vh;
+    min-height: 24rem;
   }
-  @container (max-width: 40rem) {
-    .pptx-reading .pptx-body {
+  .pptx-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    /* Phones: what does not fit (the comments below the slide) scrolls; the slide keeps its size. */
+    overflow-y: auto;
+  }
+  /* Phones: the slide first, the thumbnails as a horizontal strip below it. */
+  .pptx-rail-wrap {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border, #e5e7eb);
+  }
+  .pptx-rail {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+  }
+  .pptx-rail-item {
+    width: 8rem;
+    flex-shrink: 0;
+  }
+  .pptx-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-width: 0;
+  }
+  .pptx-stage {
+    display: flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+  }
+  @media (min-width: 640px) {
+    .pptx-body {
+      flex-direction: row;
+      overflow-y: visible;
+    }
+    .pptx-main {
+      flex: 1;
+      min-height: 0;
+    }
+    .pptx-stage {
+      flex: 1;
+      min-height: 0;
+    }
+    .pptx-rail-wrap {
+      order: 0;
+      width: 11rem;
+      min-height: 0;
+      border-top: 0;
+      border-right: 1px solid var(--border, #e5e7eb);
+    }
+    .pptx-rail {
+      flex: 1;
+      min-height: 0;
       flex-direction: column;
+      overflow-x: hidden;
       overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
     }
-    .pptx-reading .pptx-body > :global(*) {
-      flex-shrink: 0;
-    }
-    .pptx-reading .pptx-body > :global(aside) {
+    .pptx-rail-item {
       width: auto;
-      border-left-width: 0;
-      border-top-width: 1px;
     }
   }
 </style>

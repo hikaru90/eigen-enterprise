@@ -53,6 +53,15 @@ describe('createAgentRunsSource', () => {
     expect(typeof runs[0].createdAt).toBe('string')
   })
 
+  it('marks a chat whose turn still runs on the server (wish 7cab338c)', async () => {
+    const { markTurnRunning } = await import('$lib/server/chat/running-turns')
+    const source = createAgentRunsSource({ index: await seeded(), harness: vi.fn() })
+    const release = markTurnRunning('b')
+    const running = Object.fromEntries((await source.list('viewer')).map((r) => [r.conversationKey, r.running]))
+    release()
+    expect(running).toEqual({ 'orchestrator:a': false, 'orchestrator:b': true })
+  })
+
   it('titles a chat after its first message when there is one', async () => {
     const index = await seeded()
     const chatTopics = vi.fn(async () => new Map([['b', 'Build me a bakery site']]))
@@ -71,23 +80,11 @@ describe('createAgentRunsSource', () => {
     })
   })
 
-  it('marks the viewer’s own chats that are answering right now as running (wish 7cab338c)', async () => {
-    const index = await seeded()
-    const runningSessions = vi.fn((viewer: string) => new Set(viewer === 'user-b' ? ['b'] : []))
-    const source = createAgentRunsSource({ index, harness: vi.fn(), runningSessions })
-    const runs = await source.list('user-b')
-    expect(Object.fromEntries(runs.map((r) => [r.conversationKey, r.running]))).toEqual({
-      'orchestrator:a': false,
-      'orchestrator:b': true,
-    })
-    expect(runningSessions).toHaveBeenCalledWith('user-b')
-  })
-
   it('watches a run through the harness box with its pi conversation id', async () => {
     const index = await seeded()
     const fake = fakeEventStream()
     const events = vi.fn(async () => fake.stream)
-    const source = createAgentRunsSource({ index, harness: async () => ({ events }) })
+    const source = createAgentRunsSource({ index, harness: async () => ({ events, compact: vi.fn() }) })
     expect(await source.watch(2)).toBe(fake.stream)
     expect(events).toHaveBeenCalledWith(42)
   })
@@ -104,6 +101,27 @@ describe('createAgentRunsSource', () => {
     const source = createAgentRunsSource({ index, harness: vi.fn() })
     const runs = await source.list('user-b')
     expect(Object.fromEntries(runs.map((r) => [r.id, r.renamable]))).toEqual({ 1: false, 2: true })
+  })
+
+  it('wish 7cab338c: the model-written name replaces the first-message title; the member’s own name beats it', async () => {
+    const index = await seeded()
+    const chatTopics = vi.fn(async () => new Map([['b', 'Build me a bakery site']]))
+    const source = createAgentRunsSource({ index, harness: vi.fn(), chatTopics })
+    await index.setAiTitle(2, 'Bakery website launch')
+    expect((await source.list('user-b')).find((r) => r.id === 2)!.title).toBe('Bakery website launch')
+    await source.rename('user-b', 2, 'My bakery')
+    expect((await source.list('user-b')).find((r) => r.id === 2)!.title).toBe('My bakery')
+  })
+
+  it("wish e4b3ffab: compacts the viewer's own chat by its session id; someone else's or an unknown one is refused", async () => {
+    const index = await seeded()
+    const compact = vi.fn(async () => 'compacted' as const)
+    const source = createAgentRunsSource({ index, harness: async () => ({ events: vi.fn(), compact }) })
+    expect(await source.compact('user-b', 'b')).toEqual({ ok: true, outcome: 'compacted' })
+    expect(compact).toHaveBeenCalledWith('42')
+    expect(await source.compact('user-a', 'b')).toMatchObject({ ok: false, status: 403 })
+    expect(await source.compact('user-b', 'zzz')).toMatchObject({ ok: false, status: 404 })
+    expect(compact).toHaveBeenCalledTimes(1)
   })
 
   it("renames the owner's conversation; the name wins over every derived title", async () => {

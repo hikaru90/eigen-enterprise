@@ -1,8 +1,8 @@
-import type { GatewayCompleteFn } from './gateway-model'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { assertOutputScript, outputLanguageInstruction } from '$lib/server/llm/output-language'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
+import type { GatewayCompleteFn } from './gateway-model'
 import { CompactionTask, defineExtension, hook, type Extension, type PiMessage } from './pi-durable'
 
 /**
@@ -66,10 +66,10 @@ export type CompactionSummaryDeps = {
   /** The language that person reads in. */
   language: (userId: string) => Promise<string>
   /**
-   * A summary was written for this conversation (wish e4b3ffab): the host shows the person a
-   * quiet "Earlier messages summarized" marker in that chat. Optional — not every host has a chat.
+   * Each summary once written (wishes e4b3ffab / 7cab338c: the chat's quiet marker and its new
+   * name). Synchronous hand-off: what it starts must not hold up or fail the compaction.
    */
-  onSummarized?: (piConversationId: string) => Promise<void>
+  onSummary: (written: { conversationId: string; summary: string }) => void
 }
 
 function textOf(content: unknown): string {
@@ -139,7 +139,7 @@ export function compactionExtension(deps: CompactionSummaryDeps): Extension {
             messages: compaction.messages,
             ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
           })
-          await deps.onSummarized?.(conversationId)
+          deps.onSummary({ conversationId, summary })
           return { summary }
         },
       }),

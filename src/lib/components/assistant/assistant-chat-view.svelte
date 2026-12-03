@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AssistantController } from './assistant-controller.svelte'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import FoldVertical from '@lucide/svelte/icons/fold-vertical'
   import KeyRound from '@lucide/svelte/icons/key-round'
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import Paperclip from '@lucide/svelte/icons/paperclip'
@@ -239,10 +240,16 @@
               {/if}
             </div>
           {/if}
-        {:else if entry.role === 'notice'}
-          <p class="py-1 text-center text-xs text-muted-foreground" data-testid="chat-compacted-marker">
-            {m.chat_earlier_messages_summarized()}
-          </p>
+        {:else if entry.role === 'compaction'}
+          <div
+            class="flex items-center gap-2 py-2 text-[13px] text-muted-foreground"
+            role="note"
+            data-testid="assistant-compaction-marker"
+          >
+            <span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+            <span>{m.assistant_compaction_marker()}</span>
+            <span class="h-px flex-1 bg-border" aria-hidden="true"></span>
+          </div>
         {:else if entry.role === 'reasoning'}
           <ChatReasoningStep content={entry.content} />
         {:else if entry.role === 'approval'}
@@ -376,8 +383,9 @@
       <Button
         type="button"
         onclick={chat.busy ? () => chat.stop() : send}
-        disabled={!chat.busy && !canSend}
+        disabled={chat.background || (!chat.busy && !canSend)}
         aria-label={chat.busy ? 'Stop' : 'Send'}
+        title={chat.background ? 'This reply runs on the server; it shows here when it is done.' : undefined}
         data-testid="assistant-send"
         class={[
           'size-9 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary/85',
@@ -401,6 +409,24 @@
     {/each}
     <div class="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
       <VoiceOutputToggle />
+      {#if chat.sessionId && chat.entries.length > 0}
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-full text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          title={m.assistant_compact_hint()}
+          disabled={chat.busy || chat.compacting}
+          onclick={() => void chat.compact()}
+          data-testid="assistant-compact"
+        >
+          {#if chat.compacting}
+            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />
+            {m.assistant_compacting()}
+          {:else}
+            <FoldVertical class="size-3" aria-hidden="true" strokeWidth={1.75} />
+            {m.assistant_compact()}
+          {/if}
+        </button>
+      {/if}
       {#if chat.usage}
         <!-- In a narrow panel the header has no room: the meter sits here instead. -->
         <a
@@ -416,6 +442,18 @@
         </p>
       {/if}
     </div>
+    {#if chat.compactResult === 'nothing_to_compact'}
+      <p class="mt-1 px-1 text-xs text-muted-foreground" data-testid="assistant-compact-nothing">
+        {m.assistant_compact_nothing()}
+      </p>
+    {:else if chat.compactResult === 'failed'}
+      <ErrorNotice
+        class="mt-1 px-1 text-xs"
+        testid="assistant-compact-failed"
+        error={m.assistant_compact_failed()}
+        attempted="Compacting the assistant conversation"
+      />
+    {/if}
     {#if chat.isAdmin && chat.approvalMode}
       <div class="mt-2 px-1">
         <ApprovalModeSelect

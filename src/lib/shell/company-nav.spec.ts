@@ -9,7 +9,7 @@ const owner = caps(CAPABILITIES)
 const member = caps([])
 
 describe('company sub-navigation (Contribute 0e10c045: out of Settings into its own entry)', () => {
-  it('holds Company, Members & invites and Org chart, at their existing addresses (Co-workers left: 32b03bf4, it has its own main-menu entry)', () => {
+  it('holds Company, Members & invites and Org chart, at their existing addresses (Co-workers left: 32b03bf4, the main menu has AI Co-workers)', () => {
     expect(COMPANY_SECTIONS.map((s) => [s.name, s.href])).toEqual([
       ['Company', '/settings/company'],
       ['Members & invites', '/settings/members'],

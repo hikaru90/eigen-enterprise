@@ -93,6 +93,8 @@ export type BrainClient = {
   shareBrainAnswer(id: string, answerId: string): Promise<CallDto>
   /** After the call: a recap, generated now, for whoever switched it on. */
   brainRecap(id: string): Promise<string>
+  /** After the call: a summary of its whole transcript, for someone who was in it and did not switch the Brain on. */
+  transcriptSummary(id: string): Promise<string>
 }
 
 export function brainClient(): BrainClient {
@@ -111,6 +113,8 @@ export function brainClient(): BrainClient {
       call(`${at(id)}/brain/answers/${encodeURIComponent(answerId)}/share`, { method: 'POST' }),
     brainRecap: async (id) =>
       (await request<{ recap: string }>(`${at(id)}/brain/recap`, { method: 'POST' })).recap,
+    transcriptSummary: async (id) =>
+      (await request<{ summary: string }>(`${at(id)}/transcript/summary`, { method: 'POST' })).summary,
   }
 }
 

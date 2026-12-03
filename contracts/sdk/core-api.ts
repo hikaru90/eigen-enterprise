@@ -94,10 +94,15 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "assistant.conversation_compact": {
+    input: {
+      "session_id": string
+    }
+    output: unknown
+  }
   "assistant.conversation_get": {
     input: {
-      "run_id"?: number
-      "session_id"?: string
+      "run_id": number
     }
     output: unknown
   }
@@ -719,6 +724,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "calls.transcript_delete": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.transcript_summary": {
     input: {
       "call_id": string
     }
@@ -4707,6 +4718,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "messages.file_access": {
+    input: {
+      "message_id": string
+    }
+    output: unknown
+  }
   "messages.list_channels": {
     input: Record<string, never>
     output: unknown
@@ -4734,6 +4751,7 @@ export type CoreApiTools = {
       "attachment_ids"?: Array<string>
       "body": string
       "conversation_id": string
+      "file_link_id"?: string
       "parent_id"?: string
       "reply_to_id"?: string
       "voice_clips"?: Array<{
@@ -4789,15 +4807,6 @@ export type CoreApiTools = {
   "messages.set_share_where": {
     input: {
       "share_where": boolean
-    }
-    output: unknown
-  }
-  "messages.share_file": {
-    input: {
-      "conversation_id": string
-      "file_id": string
-      "share_with_missing"?: boolean
-      "text"?: string
     }
     output: unknown
   }
@@ -6159,6 +6168,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "artifacts.export_pptx",
   "artifacts.read",
   "artifacts.update",
+  "assistant.conversation_compact",
   "assistant.conversation_get",
   "assistant.conversation_list",
   "assistant.conversation_rename",
@@ -6232,6 +6242,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.schedule",
   "calls.start",
   "calls.transcript_delete",
+  "calls.transcript_summary",
   "calls.transcription_set",
   "chat-gateway.allowlist_add",
   "chat-gateway.allowlist_list",
@@ -6586,6 +6597,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.create_channel",
   "messages.delete",
   "messages.edit",
+  "messages.file_access",
   "messages.list_channels",
   "messages.mark_read",
   "messages.members",
@@ -6598,7 +6610,6 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.search",
   "messages.set_do_not_disturb",
   "messages.set_share_where",
-  "messages.share_file",
   "messages.thread",
   "messages.upload_attachments",
   "module_hub.file",

@@ -22,7 +22,6 @@ export type {
   AgentChange,
   AgentEvent,
   AgentEventStream,
-  CompactionPolicy,
   Conversation,
   ConversationCreateOptions,
   ConversationId,

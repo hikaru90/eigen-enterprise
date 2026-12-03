@@ -28,6 +28,7 @@ const theirs: RunSummary = {
   conversationKey: 'orchestrator:s-2',
   title: 'Chat with Ada Park',
   renamable: false,
+  running: true,
 }
 
 type Patch = { url: string; body: unknown }
@@ -63,6 +64,14 @@ describe('assistant-history.svelte rename', () => {
     render(AssistantHistory, { assistant: controller() })
     await expect.element(titles().nth(1)).toHaveTextContent('Chat with Ada Park')
     expect(page.getByTestId('assistant-history-rename').elements()).toHaveLength(1)
+  })
+
+  it('marks a chat whose turn still runs on the server as working (wish 7cab338c)', async () => {
+    render(AssistantHistory, { assistant: controller() })
+    await expect.element(titles().nth(1)).toHaveTextContent('Chat with Ada Park')
+    const marks = page.getByTestId('assistant-history-running')
+    expect(marks.elements()).toHaveLength(1)
+    await expect.element(marks).toHaveTextContent('Working…')
   })
 
   it('pencil → field with the current name, Enter saves the trimmed name', async () => {

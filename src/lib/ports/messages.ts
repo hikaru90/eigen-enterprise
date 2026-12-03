@@ -73,7 +73,15 @@ export type Person = {
 export type AccessLevel = 'view' | 'edit'
 
 export type ReactionDto = { emoji: string; userIds: string[]; names: string[] }
-export type AttachmentDto = { fileId: string; name: string; mime: string; size: number; image: boolean }
+export type AttachmentDto = {
+  fileId: string
+  name: string
+  mime: string
+  size: number
+  image: boolean
+  /** A Drive file shared as a link (Contribute 80e2808a): shown as a card; who may open it is the Drive's. */
+  link: boolean
+}
 /** A voice message's recording (served by /api/messages/messages/[id]/voice/[fileId]). */
 export type VoiceClipDto = { fileId: string; mime: string; size: number; durationMs: number }
 

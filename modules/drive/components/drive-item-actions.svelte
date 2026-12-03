@@ -4,15 +4,12 @@
   import ArchiveRestoreIcon from '@lucide/svelte/icons/archive-restore'
   import DownloadIcon from '@lucide/svelte/icons/download'
   import FolderInputIcon from '@lucide/svelte/icons/folder-input'
-  import MessageSquareShareIcon from '@lucide/svelte/icons/message-square-share'
   import PencilIcon from '@lucide/svelte/icons/pencil'
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw'
   import Share2Icon from '@lucide/svelte/icons/share-2'
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
-  import ShareInChatDialog from '$lib/components/share-in-chat-dialog.svelte'
   import { driveApi, type DriveItem, type Unarchived } from '$lib/drive/api'
-  import { m } from '$lib/paraglide/messages.js'
   import MoveDialog from './move-dialog.svelte'
   import NameDialog from './name-dialog.svelte'
   import ShareDialog from './share-dialog.svelte'
@@ -40,7 +37,6 @@
   let renaming = $state(false)
   let moving = $state(false)
   let sharing = $state(false)
-  let sharingInChat = $state(false)
   const btn = 'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground'
 </script>
 
@@ -67,9 +63,6 @@
       <a class={btn} title="Download" aria-label={`Download ${item.name}`} href={`/api/drive/files/${item.id}/content?download=1`} data-testid="drive-download" download>
         <DownloadIcon class="size-4" />
       </a>
-      <button class={btn} title={m.share_in_chat_menu()} aria-label={`${m.share_in_chat_menu()}: ${item.name}`} data-testid="drive-share-in-chat" onclick={() => (sharingInChat = true)}>
-        <MessageSquareShareIcon class="size-4" />
-      </button>
     {/if}
     {#if item.canEdit}
       <button class={btn} title="Rename" aria-label={`Rename ${item.name}`} data-testid="drive-rename" onclick={() => (renaming = true)}>
@@ -121,7 +114,4 @@
 {/if}
 {#if sharing}
   <ShareDialog {item} onclose={() => (sharing = false)} />
-{/if}
-{#if sharingInChat}
-  <ShareInChatDialog file={{ id: item.id, name: item.name }} onclose={() => (sharingInChat = false)} />
 {/if}

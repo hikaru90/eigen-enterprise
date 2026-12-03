@@ -215,6 +215,7 @@ describe('Settings → Plugins (owner and admins)', () => {
         'assistant.conversation_list',
         'assistant.conversation_get',
         'assistant.conversation_rename',
+        'assistant.conversation_compact',
         'assistant.follow_up_schedule',
         'assistant.follow_up_list',
         'assistant.follow_up_cancel',

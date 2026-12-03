@@ -68,18 +68,22 @@ export type NucleusApprovalTurn = {
   action: string
 }
 
-/** A quiet line in the transcript, not a reply: the model now works from a summary of the earlier messages (wish e4b3ffab). */
-export type NucleusNoticeTurn = {
-  role: 'notice'
-  kind: 'context_compacted'
+/**
+ * Where the agent's context was compacted (wish e4b3ffab): older turns became a summary for
+ * the model. The transcript keeps every message; this is only a quiet marker line.
+ */
+export type NucleusCompactionTurn = { role: 'compaction' }
+
+export function compactionTurn(): NucleusCompactionTurn {
+  return { role: 'compaction' }
 }
 
 export type NucleusTurn =
-  | NucleusNoticeTurn
   | NucleusConversationTurn
   | NucleusReasoningTurn
   | NucleusToolPreviewTurn
   | NucleusApprovalTurn
+  | NucleusCompactionTurn
 
 export type NucleusChatEntry = NucleusTurn & { key: string }
 
@@ -263,11 +267,11 @@ export function nucleusTurnsFromPersisted(
     if (m.role !== 'assistant') continue
     const variant = m.metadata?.variant
     const tool = typeof m.metadata?.tool === 'string' ? m.metadata.tool : null
-    if (variant === undefined || variant === null) {
+    if (variant === 'compaction') {
+      out.push(compactionTurn())
+    } else if (variant === undefined || variant === null) {
       const turn = assistantTurnFromResponse(m.content, storedReplyCost(m))
       if (turn) out.push(turn)
-    } else if (variant === 'context_compacted') {
-      out.push({ role: 'notice', kind: 'context_compacted' })
     } else if (variant === 'thinking') {
       const turn = reasoningTurn(m.content)
       if (turn) out.push(turn)

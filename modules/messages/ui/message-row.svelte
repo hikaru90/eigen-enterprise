@@ -19,6 +19,7 @@
   import AiMark from '$lib/coworkers/ai-mark.svelte'
   import { m as msg } from '$lib/paraglide/messages.js'
   import EmojiPicker from './emoji-picker.svelte'
+  import FileLinkCard from './file-link-card.svelte'
   import { renderMessageMarkdown, type MentionOptions } from './markdown'
   import MessageEdit from './message-edit.svelte'
   import ReplyQuote from './reply-quote.svelte'
@@ -298,7 +299,9 @@
       {#if m.attachments.length > 0}
         <div class="mt-1.5 flex flex-wrap gap-2" data-testid="messages-attachments">
           {#each m.attachments as f (f.fileId)}
-            {#if f.image}
+            {#if f.link}
+              <FileLinkCard file={f} messageId={m.id} authorName={m.authorName} href={fileHref(f.fileId)} />
+            {:else if f.image}
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- fileHref() calls resolve() plus an optional ?from= query string -->
               <a href={fileHref(f.fileId)}
                 class="block overflow-hidden rounded-lg border border-border bg-foreground/[0.02] hover:border-foreground/25"

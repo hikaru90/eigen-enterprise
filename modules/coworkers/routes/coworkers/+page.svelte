@@ -13,6 +13,7 @@
   import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
   import type { PageProps } from '$lib/module-kit/types'
   import { m } from '$lib/paraglide/messages.js'
+  import { onMount, tick } from 'svelte'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -24,6 +25,25 @@
 
   let activeTab = $state<'org' | 'manage'>('org')
   let createOpen = $state(false)
+
+  /**
+   * A link to one co-worker (`/coworkers#coworker-<id>`: its profile's "Manage" link, the
+   * profile panel) opens the list where its card is, and scrolls to that card.
+   */
+  async function showLinkedCoworker(): Promise<void> {
+    const hash = window.location.hash
+    if (!data.me.canManage || !hash.startsWith('#coworker-')) return
+    activeTab = 'manage'
+    await tick()
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'center' })
+  }
+
+  onMount(() => {
+    void showLinkedCoworker()
+    const onHash = () => void showLinkedCoworker()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
 
   const createFeedback = $derived(feedbackFor(form, 'create'))
 </script>

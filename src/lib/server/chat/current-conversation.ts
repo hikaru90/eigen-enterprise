@@ -33,20 +33,6 @@ export async function loadCurrentConversation(
   return loadConversationOfSession(db, userId, session.id)
 }
 
-/** Whether a chat session is this person's own (reopening it by its id, wish d7d763fb). */
-export async function ownsChatSession(
-  db: ReturnType<typeof getDb>,
-  userId: string,
-  sessionId: string,
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: chatSession.id })
-    .from(chatSession)
-    .where(and(eq(chatSession.id, sessionId), eq(chatSession.userId, userId)))
-    .limit(1)
-  return row !== undefined
-}
-
 /**
  * One of the person's own chat sessions, as the chat shows it (opening a past
  * conversation from History, wish b1790492). Only rows the person owns are read.

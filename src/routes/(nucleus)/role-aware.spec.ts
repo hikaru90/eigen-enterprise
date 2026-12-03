@@ -63,7 +63,6 @@ vi.mock('../../../modules/domains/live', () => ({
 
 import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
-import { _coworkersDeps, load as coworkers } from '../../../modules/coworkers/routes/settings/coworkers/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
@@ -81,7 +80,6 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/company': { path: '/settings/company', load: company as Load },
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
   '/settings/members': { path: '/settings/members', load: members as Load },
-  '/settings/coworkers': { path: '/settings/coworkers', load: coworkers as Load },
   '/settings/backups': { path: '/settings/backups', load: backups as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
@@ -129,9 +127,6 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
         },
       }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
-    // Settings → Co-workers reads coworkers.* / org.chart past its guard.
-    _coworkersDeps.run = (async (_user: unknown, tool: string) =>
-      tool === 'coworkers.list' ? { coworkers: [] } : tool === 'coworkers.templates' ? { templates: [] } : { people: [] }) as never
     _updatesDeps.client = () =>
       ({
         upgrade: async () => {

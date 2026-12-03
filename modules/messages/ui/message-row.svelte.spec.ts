@@ -108,10 +108,17 @@ describe('message-row.svelte', () => {
     expect(page.getByTestId('messages-author-ai').elements()).toHaveLength(0)
   })
 
+  it('a Drive file shared as a link is a link card (80e2808a), not an attachment chip', async () => {
+    const attachments = [{ fileId: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', size: 3, image: false, link: true }]
+    render(MessageRow, props({ message: { ...base, attachments } }))
+    await expect.element(page.getByTestId('file-link-card')).toHaveAttribute('data-file-id', 'f-plan')
+    expect(page.getByTestId('messages-attachment-file').elements()).toHaveLength(0)
+  })
+
   it('appends ?from= to Drive attachment links when returnHref is provided, and leaves plain links otherwise', async () => {
     const attachments = [
-      { fileId: 'img-1', name: 'snap.png', mime: 'image/png', size: 1024, image: true },
-      { fileId: 'doc-1', name: 'notes.md', mime: 'text/markdown', size: 512, image: false },
+      { fileId: 'img-1', name: 'snap.png', mime: 'image/png', size: 1024, image: true, link: false },
+      { fileId: 'doc-1', name: 'notes.md', mime: 'text/markdown', size: 512, image: false, link: false },
     ]
     const r = render(MessageRow, props({ message: { ...base, attachments }, returnHref: '/messages?c=c1&t=m1' }))
     await expect

@@ -7,7 +7,6 @@
   import { resolve } from '$app/paths'
   import type { RunSummary } from '$lib/agent-runs/feed'
   import { Button } from '$lib/components/ui/button'
-  import { m } from '$lib/paraglide/messages.js'
   import RunTitleEditor from './run-title-editor.svelte'
 
   /**
@@ -101,6 +100,7 @@
                     type="button"
                     class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
                     data-testid="assistant-history-item"
+                    data-run-id={run.id}
                     onclick={() => assistant.openConversation(run.id)}
                   >
                     <span class="flex min-w-0 flex-1 flex-col">
@@ -108,16 +108,11 @@
                         >{run.title}</span
                       >
                       <span class="truncate text-xs text-muted-foreground">
+                        <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
                         {#if run.running}
-                          <span
-                            class="inline-flex items-center gap-1 text-foreground/70"
-                            data-testid="assistant-history-running"
+                          <span class="text-foreground/70" data-testid="assistant-history-running"
+                            >· Working…</span
                           >
-                            <LoaderCircle class="size-3 animate-spin" aria-hidden="true" />
-                            {m.assistant_history_running()}
-                          </span>
-                        {:else}
-                          <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
                         {/if}
                       </span>
                     </span>
@@ -131,6 +126,7 @@
                     href={resolve('/(nucleus)/assistant/[id]', { id: String(run.id) })}
                     class="group flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-sm outline-none hover:bg-primary/[0.05] focus-visible:ring-2 -ring"
                     data-testid="assistant-history-item"
+                    data-run-id={run.id}
                   >
                     <span class="flex min-w-0 flex-1 flex-col">
                       <span class="truncate font-medium" data-testid="assistant-history-title"
@@ -138,6 +134,11 @@
                       >
                       <span class="truncate text-xs text-muted-foreground">
                         <time datetime={run.updatedAt}>{when(run.updatedAt)}</time>
+                        {#if run.running}
+                          <span class="text-foreground/70" data-testid="assistant-history-running"
+                            >· Working…</span
+                          >
+                        {/if}
                       </span>
                     </span>
                     <ChevronRight

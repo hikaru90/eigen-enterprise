@@ -88,21 +88,6 @@ async function liveAttachmentPort(): Promise<AttachmentPort> {
         throw err
       }
     },
-    async grantView(actorId, fileId, userIds) {
-      const port = await drive.get()
-      const actor = { kind: 'user', userId: actorId } as const
-      let grants
-      try {
-        grants = await port.getGrants(actor, 'file', fileId)
-      } catch (err) {
-        if (port.errorCode(err) === 'forbidden') return false
-        throw err
-      }
-      const has = new Set(grants.flatMap((g) => (g.subject.kind === 'user' ? [g.subject.userId] : [])))
-      const added = userIds.filter((id) => !has.has(id)).map((userId) => ({ subject: { kind: 'user' as const, userId }, level: 'view' as const }))
-      if (added.length > 0) await port.setGrants(actor, 'file', fileId, [...grants, ...added])
-      return true
-    },
     async read(actorId, fileId) {
       const port = await drive.get()
       try {

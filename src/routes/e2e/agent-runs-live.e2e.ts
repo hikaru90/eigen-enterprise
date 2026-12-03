@@ -1,5 +1,6 @@
 import { expect, test, type Page } from './e2e-test'
 import { becomeCompanyOwner, type CompanyOwnerSwap } from './company-owner'
+import { MOCK_ANSWER } from '../../../scripts/mock-gateway-chat.mjs'
 import { registerUser, waitForHydration } from './test-helpers'
 
 /**
@@ -10,6 +11,10 @@ import { registerUser, waitForHydration } from './test-helpers'
  * the runs are the assistant's conversations: listed at /assistant and in the
  * assistant panel's History tab, each one a page at /assistant/[id].
  */
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
 
 const GATEWAY_BASE_URL = `http://127.0.0.1:${process.env.MOCK_GATEWAY_PORT ?? 5199}/v1`
 
@@ -66,6 +71,23 @@ test.describe('agent runs live view', () => {
     expect(Object.keys(run!)).not.toContain('providerSessionId')
     expect(Object.keys(run!)).not.toContain('llmUserId')
 
+    // After the first exchange the model names the chat (conversation-title.ts); the mock
+    // gateway answers that call with its plain answer. Wait for the name so the UI below
+    // shows a settled title: the model-written one, not the first message.
+    const aiTitle = MOCK_ANSWER.replace(/[.!?]+$/, '')
+    await expect
+      .poll(async () => {
+        const res = await page.request.get('/api/agent/runs')
+        const body = (await res.json()) as { runs: Array<{ id: number; title: string }> }
+        return body.runs.find((r) => r.id === run!.id)?.title
+      })
+      .toMatch(new RegExp(`^${escapeRegExp(aiTitle)}\\.?$`))
+    const named = (
+      (await (await page.request.get('/api/agent/runs')).json()) as {
+        runs: Array<{ id: number; title: string }>
+      }
+    ).runs.find((r) => r.id === run!.id)!.title
+
     // Browser A: the assistant panel's History tab lists the conversation and,
     // since it is my own chat, opens it back as the real chat (wish b1790492).
     await page.goto('/m/website')
@@ -73,9 +95,12 @@ test.describe('agent runs live view', () => {
     await page.waitForFunction(() => document.body.dataset.eigenHydrated === 'true')
     await page.getByTestId('assistant-toggle').click()
     await page.getByTestId('assistant-tab-history').click()
-    // A human title: what the conversation is about (its first message).
-    const historyRow = page.getByTestId('assistant-history-item').filter({ hasText: marker })
+    // Found by its run id (the title is the model-written name, not the first message).
+    const historyRow = page.locator(
+      `[data-testid="assistant-history-item"][data-run-id="${run!.id}"]`,
+    )
     await expect(historyRow).toBeVisible()
+    await expect(historyRow.getByTestId('assistant-history-title')).toHaveText(named)
     await historyRow.click()
     await expect(page.getByTestId('assistant-tab-chat')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('assistant-panel').getByText(marker).first()).toBeVisible()
@@ -88,12 +113,14 @@ test.describe('agent runs live view', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Conversations' })).toBeVisible()
     // A readable title, not the agent id and its raw conversation key.
     const row = page.locator(`a[href="/assistant/${run!.id}"]`)
-    await expect(row.getByTestId('runs-item-title')).toHaveText(marker)
+    await expect(row.getByTestId('runs-item-title')).toHaveText(named)
     await expect(row).not.toContainText(run!.conversationKey)
     await row.click()
     await expect(page).toHaveURL(new RegExp(`/assistant/${run!.id}$`))
-    await expect(page.getByTestId('run-title')).toHaveText(marker)
-    await expect(page).toHaveTitle(new RegExp(`^${marker} · Your company brain · eigenEnterprise$`))
+    await expect(page.getByTestId('run-title')).toHaveText(named)
+    await expect(page).toHaveTitle(
+      new RegExp(`^${escapeRegExp(named)} · Your company brain · eigenEnterprise$`),
+    )
 
     // Browser B: a second company member in a separate context.
     const otherContext = await browser.newContext()

@@ -114,6 +114,7 @@ describe('buildKernel wires the owner-chosen approval mode', () => {
     )
     expect(declared).toEqual({
       'assistant.conversation_rename': 'internal',
+      'assistant.conversation_compact': 'internal',
       'brand.set_activate': 'public',
       'brand.social_post_delete': 'destructive',
       'brand.visual_set_activate': 'public',
@@ -436,6 +437,7 @@ describe('buildKernel (in-memory fakes, no DB)', () => {
       'artifacts.export_pdf',
       'artifacts.export_pptx',
       'artifacts.update',
+      'assistant.conversation_compact',
       'assistant.conversation_rename',
       'brand.set_activate',
       'brand.social_post_delete',

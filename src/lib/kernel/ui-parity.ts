@@ -379,7 +379,6 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/messages/conversations/[id]/messages POST': tool('messages.post'),
   '/api/messages/conversations/[id]/name PUT': tool('messages.rename_conversation'),
   '/api/messages/conversations/[id]/read POST': tool('messages.mark_read'),
-  '/api/messages/conversations/[id]/share-file POST': tool('messages.share_file'),
   '/api/messages/dms POST': tool('messages.open_dm'),
   '/api/messages/messages/[id] DELETE': tool('messages.delete'),
   '/api/messages/messages/[id] PATCH': tool('messages.edit'),
@@ -396,6 +395,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/brain/answers/[answerId]/share POST': tool('calls.brain_share_answer'),
   '/api/calls/[id]/brain/ask POST': transport(CHAT),
   '/api/calls/[id]/brain/recap POST': tool('calls.brain_recap'),
+  '/api/calls/[id]/transcript/summary POST': tool('calls.transcript_summary'),
   '/api/calls/[id]/call-transcription POST': tool('calls.transcription_set'),
   '/api/calls/[id]/chat POST': tool('calls.chat_post'),
   '/api/calls/[id]/chat/images POST': tool('calls.chat_post_image'),
@@ -439,6 +439,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/assistant/attachments POST': transport(CHAT),
   '/api/assistant/route POST': tool('memory.route_input'),
   '/api/agent/runs/[id] PATCH': tool('assistant.conversation_rename'),
+  '/api/assistant/conversation/compact POST': tool('assistant.conversation_compact'),
   '/api/tts POST': transport(SPEECH),
   '/api/voice/transcribe POST': transport(SPEECH),
 
@@ -455,20 +456,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/coworkers ?/setPosition': tool('org.set_position'),
   '/(nucleus)/coworkers ?/update': tool('coworkers.update'),
   // Settings → Co-workers and the org chart (plan/phase-ai-coworkers.md C5): clients of coworkers.* / org.*.
-  '/(nucleus)/settings/coworkers ?/create': tool('coworkers.create'),
-  '/(nucleus)/settings/coworkers ?/disable': tool('coworkers.disable'),
-  '/(nucleus)/settings/coworkers ?/enable': tool('coworkers.enable'),
-  '/(nucleus)/settings/coworkers ?/remove': tool('coworkers.remove'),
   // C6: rhythms (Settings → Co-workers) and the Needs-you Got it (posted from the dashboard to the profile).
-  '/(nucleus)/settings/coworkers ?/rhythmCreate': tool('coworkers.rhythm_create'),
-  '/(nucleus)/settings/coworkers ?/rhythmDelete': tool('coworkers.rhythm_delete'),
-  '/(nucleus)/settings/coworkers ?/rhythmRunNow': tool('coworkers.rhythm_run_now'),
-  '/(nucleus)/settings/coworkers ?/rhythmUpdate': tool('coworkers.rhythm_update'),
   '/(nucleus)/settings/org/[id] ?/noticeSeen': tool('coworkers.notice_seen'),
   // C7: "Would pick up" on a co-worker's profile — which events it notices, and a person's mark on a shadow decision.
   '/(nucleus)/settings/org/[id] ?/eventSubscriptions': tool('coworkers.event_subscriptions_set'),
   '/(nucleus)/settings/org/[id] ?/labelDecision': tool('decisions.label'),
-  '/(nucleus)/settings/coworkers ?/update': tool('coworkers.update'),
   '/(nucleus)/settings/org ?/setPosition': tool('org.set_position'),
   // CB2: a decision question's answer buttons in the dashboard's Needs you.
   '/(nucleus) ?/decisionAnswer': tool('decisions.answer'),

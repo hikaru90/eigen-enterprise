@@ -1,3 +1,4 @@
+import { isTurnRunning } from '$lib/server/chat/running-turns'
 import type { RunSummary } from '$lib/agent-runs/feed'
 import { runTitle } from '$lib/agent-runs/titles'
 import { sessionIdOfConversationKey } from '$lib/kernel/engines/durable'
@@ -5,9 +6,12 @@ import {
   DbDurableConversationIndex,
   type DurableConversationIndex,
 } from '$lib/server/agent/conversation-index'
-import { openedDurableHarness, type DurableHarnessBox } from '$lib/server/agent/durable-harness'
+import {
+  openedDurableHarness,
+  type CompactOutcome,
+  type DurableHarnessBox,
+} from '$lib/server/agent/durable-harness'
 import type { AgentEventStream } from '$lib/server/agent/pi-durable'
-import { runningChatTurns } from '$lib/server/assistant/running-turns'
 
 /** A rename's outcome: the renamed run, or why not (403: not the owner). */
 export type RenameRunResult =
@@ -35,7 +39,16 @@ export type AgentRunsSource = {
   chatSessionOf(viewerUserId: string, runId: number): Promise<ChatSessionResult>
   /** The run's live event stream, or null when the index has no such run. */
   watch(runId: number): Promise<AgentEventStream | null>
+  /**
+   * Compact one of the viewer's own chats now (wish e4b3ffab), by its chat session id: older
+   * turns become a summary in the agent's context; the transcript keeps every message.
+   */
+  compact(viewerUserId: string, sessionId: string): Promise<CompactChatResult>
 }
+
+/** A manual compaction's outcome, or why not (404: no such chat of the viewer's yet). */
+export type CompactChatResult =
+  { ok: true; outcome: CompactOutcome } | { ok: false; status: 403 | 404; error: string }
 
 /** The chat session id of a run, or why not (403: not the viewer's own chat). */
 export type ChatSessionResult =
@@ -43,13 +56,11 @@ export type ChatSessionResult =
 
 export function createAgentRunsSource(deps: {
   index: DurableConversationIndex
-  harness: () => Promise<Pick<DurableHarnessBox, 'events'>>
+  harness: () => Promise<Pick<DurableHarnessBox, 'events' | 'compact'>>
   /** Display names for the chatting members' user ids (missing ids are unknown). */
   memberNames?: (userIds: string[]) => Promise<ReadonlyMap<string, string>>
-  /** A chat's name per chat session id: its session title, else its first message (missing ids have none yet). */
+  /** A chat's first message per chat session id (missing ids have none yet). */
   chatTopics?: (sessionIds: string[]) => Promise<ReadonlyMap<string, string>>
-  /** The viewer's chat sessions whose turn is running right now (running-turns.ts). */
-  runningSessions?: (viewerUserId: string) => ReadonlySet<string>
 }): AgentRunsSource {
   const list = async (viewerUserId: string): Promise<RunSummary[]> => {
     const rows = await deps.index.listConversations()
@@ -64,16 +75,17 @@ export function createAgentRunsSource(deps: {
       deps.chatTopics && chats.length > 0
         ? await deps.chatTopics(chats.map(sessionOf))
         : new Map<string, string>()
-    const running = deps.runningSessions?.(viewerUserId) ?? new Set<string>()
     return rows
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.id - a.id)
       .map((row) => ({
         id: row.id,
         conversationKey: row.conversationKey,
         agentId: row.agentId,
-        // A member's own name always wins; derived titles are read-time only.
+        // A member's own name always wins, then the model-written name (wish 7cab338c);
+        // the derived title is read-time only.
         title:
           row.userTitle ??
+          row.aiTitle ??
           runTitle({
             conversationKey: row.conversationKey,
             background: row.runPrincipalId !== null,
@@ -82,10 +94,7 @@ export function createAgentRunsSource(deps: {
           }),
         renamable: row.llmUserId === viewerUserId,
         chat: row.runPrincipalId === null,
-        running:
-          row.runPrincipalId === null &&
-          row.llmUserId === viewerUserId &&
-          running.has(sessionOf(row)),
+        running: row.runPrincipalId === null && isTurnRunning(sessionOf(row)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))
@@ -123,6 +132,19 @@ export function createAgentRunsSource(deps: {
         }
       }
       return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey) }
+    },
+    async compact(viewerUserId, sessionId) {
+      const row = (await deps.index.listConversations()).find(
+        (r) => r.runPrincipalId === null && sessionIdOfConversationKey(r.agentId, r.conversationKey) === sessionId,
+      )
+      if (!row) {
+        return { ok: false, status: 404, error: `no conversation with the agent for chat ${sessionId} yet` }
+      }
+      if (row.llmUserId !== viewerUserId) {
+        return { ok: false, status: 403, error: 'Only the member who had this conversation can compact it.' }
+      }
+      const box = await deps.harness()
+      return { ok: true, outcome: await box.compact(row.piConversationId) }
     },
     async watch(runId) {
       const row = (await deps.index.listConversations()).find((r) => r.id === runId)
@@ -163,24 +185,13 @@ async function defaultMemberNames(userIds: string[]): Promise<ReadonlyMap<string
 /** Chat session ids are uuids; anything else cannot name a chat_session row. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/**
- * Each chat session's name: the title written on the session (the model's
- * name for what it holds, wish 7cab338c), else its oldest member message.
- */
+/** Each chat session's first member message: what the conversation is about. */
 async function defaultChatTopics(sessionIds: string[]): Promise<ReadonlyMap<string, string>> {
   const ids = sessionIds.filter((id) => UUID.test(id))
   if (ids.length === 0) return new Map()
   const { getDb } = await import('$lib/server/db')
-  const { chatMessage, chatSession } = await import('$lib/server/db/brain.schema')
+  const { chatMessage } = await import('$lib/server/db/brain.schema')
   const { and, asc, eq, inArray } = await import('drizzle-orm')
-  const titled = await getDb()
-    .select({ id: chatSession.id, title: chatSession.title })
-    .from(chatSession)
-    .where(inArray(chatSession.id, ids))
-  const out = new Map<string, string>()
-  for (const r of titled) if (r.title?.trim()) out.set(r.id, r.title)
-  const untitled = ids.filter((id) => !out.has(id))
-  if (untitled.length === 0) return out
   // One row per session: its oldest user message.
   const rows = await getDb()
     .selectDistinctOn([chatMessage.sessionId], {
@@ -188,10 +199,9 @@ async function defaultChatTopics(sessionIds: string[]): Promise<ReadonlyMap<stri
       content: chatMessage.content,
     })
     .from(chatMessage)
-    .where(and(inArray(chatMessage.sessionId, untitled), eq(chatMessage.role, 'user')))
+    .where(and(inArray(chatMessage.sessionId, ids), eq(chatMessage.role, 'user')))
     .orderBy(chatMessage.sessionId, asc(chatMessage.createdAt))
-  for (const r of rows) out.set(r.sessionId, r.content)
-  return out
+  return new Map(rows.map((r) => [r.sessionId, r.content]))
 }
 
 /**
@@ -204,6 +214,5 @@ export function agentRunsSource(): AgentRunsSource {
     harness: () => openedDurableHarness(),
     memberNames: defaultMemberNames,
     chatTopics: defaultChatTopics,
-    runningSessions: (viewer) => runningChatTurns.runningSessions(viewer),
   })
 }

@@ -81,7 +81,6 @@ export default defineConfig({
     include: [
       'src/lib/components/smoke.svelte.spec.ts',
       'src/lib/office/pdf/pdf-viewer.svelte.spec.ts',
-      'src/lib/components/share-in-chat-dialog.svelte.spec.ts',
       'src/lib/office/pptx/pptx-comments.svelte.spec.ts',
       'src/lib/components/dashboard/brain-slot.svelte.spec.ts',
       'src/lib/components/memory/lightning-card.svelte.spec.ts',
@@ -121,6 +120,7 @@ export default defineConfig({
       'src/lib/components/overview-module.svelte.spec.ts',
       'src/lib/components/app-shell.svelte.spec.ts',
       'src/lib/components/assistant/assistant-panel.svelte.spec.ts',
+      'src/lib/components/assistant/assistant-compact.svelte.spec.ts',
       'src/lib/components/assistant/assistant-history.svelte.spec.ts',
       // Quick search in the ⌘K spotlight (wish b932e322).
       'src/lib/components/assistant/spotlight-search.svelte.spec.ts',
@@ -149,6 +149,8 @@ export default defineConfig({
       'modules/messages/ui/message-edit.svelte.spec.ts',
       'modules/messages/ui/message-composer.svelte.spec.ts',
       'modules/messages/ui/drive-folder-picker.svelte.spec.ts',
+      'modules/messages/ui/drive-file-picker.svelte.spec.ts',
+      'modules/messages/ui/file-link-card.svelte.spec.ts',
       'modules/messages/ui/emoji-picker.svelte.spec.ts',
       'modules/messages/ui/reply-quote.svelte.spec.ts',
       'modules/messages/ui/voice-player.svelte.spec.ts',

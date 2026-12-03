@@ -5,6 +5,7 @@ import {
   failedTurn,
   nucleusTurnForProgressEvent,
   nucleusTurnsFromPersisted,
+  compactionTurn,
   approvalActionLabel,
   persistedApprovalIds,
   withApprovalStatus,
@@ -242,16 +243,21 @@ describe('nucleus-chat harness turns', () => {
 })
 
 describe('nucleusTurnsFromPersisted', () => {
-  it('the compaction marker becomes a quiet notice turn, in place (wish e4b3ffab)', () => {
+  it('wish e4b3ffab: a stored compaction marker comes back as the quiet marker, between the turns it sits between', () => {
     expect(
       nucleusTurnsFromPersisted(
         [
           { role: 'user', content: 'hello', metadata: null },
-          { role: 'assistant', content: 'Earlier messages summarized', metadata: { variant: 'context_compacted' } },
+          { role: 'assistant', content: '', metadata: { variant: 'compaction' } },
+          { role: 'assistant', content: 'hi', metadata: null },
         ],
         {},
       ),
-    ).toEqual([{ role: 'user', content: 'hello' }, { role: 'notice', kind: 'context_compacted' }])
+    ).toEqual([
+      { role: 'user', content: 'hello' },
+      compactionTurn(),
+      { role: 'assistant', content: 'hi' },
+    ])
   })
 
   it('a saved user turn carries its message id (the Edit action names it)', () => {

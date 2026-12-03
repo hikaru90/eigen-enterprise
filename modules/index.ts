@@ -213,8 +213,9 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'members.set_my_backup_email',
   'members.verify_my_backup_email',
   'members.remove_my_backup_email',
-  // Assistant: naming one's own conversation (internal).
+  // Assistant: naming and compacting one's own conversation (internal).
   'assistant.conversation_rename',
+  'assistant.conversation_compact',
   // Drive (writes, documents, archive, files, sheets, artifacts) is an official module now, gated by
   // its manifest's approvalGated (registerModuleTools).
   // Calls: ringing, booking meetings / inviting guests (external mail), removing a guest and

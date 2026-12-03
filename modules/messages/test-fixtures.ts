@@ -53,8 +53,6 @@ type FakeFolder ={ id: string; parentId: string | null; name: string; grants: Gr
 export class FakeDrive implements AttachmentPort {
   folders: FakeFolder[] = []
   files: DriveFileInfo[] = []
-  /** Direct grants on files (drive.set_sharing on a file), by file id. */
-  fileGrants = new Map<string, GrantInput[]>()
   /** Each uploaded file's bytes, by file id. */
   bytes = new Map<string, Uint8Array>()
   private n = 0
@@ -63,13 +61,12 @@ export class FakeDrive implements AttachmentPort {
     readonly maxBytes = 1000,
   ) {}
 
-  private allowed(userId: string, folderId: string | null, level: AccessLevel, fileId?: string): boolean {
+  private allowed(userId: string, folderId: string | null, level: AccessLevel): boolean {
     const role = this.access.roles.get(userId)
     if (!role) return false
     if (role === 'owner' || role === 'admin') return true
     const f = this.folders.find((x) => x.id === folderId)
-    const grants = [...(f?.grants ?? []), ...(fileId ? (this.fileGrants.get(fileId) ?? []) : [])]
-    return grants.some((g) => {
+    return (f?.grants ?? []).some((g) => {
       const s = g.subject
       const applies =
         s.kind === 'company' ||
@@ -109,20 +106,7 @@ export class FakeDrive implements AttachmentPort {
   }
   async fileInfo(actorId: string, fileId: string) {
     const f = this.files.find((x) => x.id === fileId)
-    return f && this.allowed(actorId, f.folderId, 'view', f.id) ? f : null
-  }
-  async grantView(actorId: string, fileId: string, userIds: string[]) {
-    const f = this.files.find((x) => x.id === fileId)
-    if (!f) return false
-    if (f.ownerId !== actorId && !this.allowed(actorId, f.folderId, 'manage', f.id)) return false
-    const grants = [...(this.fileGrants.get(fileId) ?? [])]
-    for (const userId of userIds) {
-      if (!grants.some((g) => g.subject.kind === 'user' && g.subject.userId === userId)) {
-        grants.push({ subject: { kind: 'user', userId }, level: 'view' })
-      }
-    }
-    this.fileGrants.set(fileId, grants)
-    return true
+    return f && this.allowed(actorId, f.folderId, 'view') ? f : null
   }
   async read(actorId: string, fileId: string) {
     const f = await this.fileInfo(actorId, fileId)

@@ -1,7 +1,7 @@
 /**
  * The Company area (Contribute 0e10c045, 2026-12-01): Settings had grown too
  * much, so who the company is and who works in it — its name and logo, members
- * and invites, the org chart, the AI co-workers — is its own sidebar entry with
+ * and invites, the org chart — is its own sidebar entry with
  * its own tabs. The pages keep their addresses (nothing moved, nothing to
  * redirect); only the navigation that leads to them changed. Which sections
  * someone sees comes from their capability set, so no tab leads to a 403.
@@ -23,8 +23,8 @@ export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // Who reports to whom, people and AI co-workers (plan/phase-ai-coworkers.md C5) — every member;
   // a seat's profile is below it (/settings/org/[id]).
   { id: 'org', name: 'Org chart', href: '/settings/org' },
-  // AI co-workers left this area (32b03bf4, 2026-12-03): they have their own main-menu entry
-  // (/coworkers, a superset of /settings/coworkers, which stays reachable by its address).
+  // No Co-workers section (Contribute 32b03bf4, 2026-12-02): the main menu's AI Co-workers
+  // (/coworkers) is the one place; /settings/coworkers redirects there.
 ]
 
 export function companySections(capabilities: Capabilities): CompanySection[] {

@@ -837,6 +837,37 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.conversation_compact",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -848,13 +879,11 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
             "type": "integer"
-          },
-          "session_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
           }
         },
+        "required": [
+          "run_id"
+        ],
         "type": "object"
       },
       "module": "assistant",
@@ -4302,6 +4331,37 @@
       },
       "module": "calls",
       "name": "calls.transcript_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.transcript_summary",
       "output": null,
       "permission": {
         "roles": [
@@ -27736,6 +27796,37 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.file_access",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -27867,6 +27958,10 @@
           "conversation_id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "file_link_id": {
+            "minLength": 1,
             "type": "string"
           },
           "parent_id": {
@@ -28148,48 +28243,6 @@
       },
       "module": "messages",
       "name": "messages.set_share_where",
-      "output": null,
-      "permission": {
-        "roles": [
-          "admin",
-          "member"
-        ]
-      }
-    },
-    {
-      "approval": {
-        "always": false,
-        "gated": false,
-        "risk": null
-      },
-      "auditClass": "mutate",
-      "input": {
-        "additionalProperties": false,
-        "properties": {
-          "conversation_id": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "file_id": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "share_with_missing": {
-            "type": "boolean"
-          },
-          "text": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "conversation_id",
-          "file_id"
-        ],
-        "type": "object"
-      },
-      "module": "messages",
-      "name": "messages.share_file",
       "output": null,
       "permission": {
         "roles": [

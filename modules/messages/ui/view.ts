@@ -34,6 +34,8 @@ export type AttachmentView = {
   mime: string
   size: number
   image: boolean
+  /** A Drive file shared as a link (Contribute 80e2808a): shown as a card. */
+  link: boolean
 }
 /** A voice message's kept recording (played above its transcript). */
 export type VoiceClipView = { fileId: string; mime: string; size: number; durationMs: number }

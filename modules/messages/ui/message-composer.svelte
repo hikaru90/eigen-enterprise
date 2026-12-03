@@ -19,7 +19,8 @@
   import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import type { VoiceRecording } from '$lib/voice/voice-message'
-  import { applyFormat, formatDriveFolderLink, insertAt, type DriveFolderOption, type Edit, type Format } from './composer'
+  import { applyFormat, formatDriveFolderLink, insertAt, type DriveFileOption, type DriveFolderOption, type Edit, type Format } from './composer'
+  import DriveFilePicker from './drive-file-picker.svelte'
   import DriveFolderPicker from './drive-folder-picker.svelte'
   import EmojiPicker from './emoji-picker.svelte'
   import { insertMention, matchMentions, mentionAt, type Mentionable } from './mention'
@@ -54,7 +55,8 @@
     driveFolders = false,
     driveFolderTestid = 'composer-drive-folder',
     loadDriveFolders,
-    onsharefile,
+    onfilelink,
+    loadDriveFiles,
     onpaste,
     ondragover,
     ondragleave,
@@ -85,8 +87,9 @@
     driveFolders?: boolean
     driveFolderTestid?: string
     loadDriveFolders?: (query: string, signal?: AbortSignal) => Promise<DriveFolderOption[]>
-    /** Shows "Share a Drive file as a link" (wish 80e2808a); the page opens the share dialog. */
-    onsharefile?: () => void
+    /** Shows "Share a Drive file as a link" (80e2808a): the picked file goes to the page, which sends it with the message. */
+    onfilelink?: (file: DriveFileOption) => void
+    loadDriveFiles?: (query: string, signal?: AbortSignal) => Promise<DriveFileOption[]>
     onpaste?: (e: ClipboardEvent) => void
     ondragover?: (e: DragEvent) => void
     ondragleave?: (e: DragEvent) => void
@@ -163,6 +166,7 @@
   /** The full picker instead of the quick row ("More emoji"). */
   let emojiFull = $state(false)
   let folderOpen = $state(false)
+  let fileOpen = $state(false)
   let voiceActive = $state(false)
 
   async function addTranscript(text: string, recording: VoiceRecording) {
@@ -189,6 +193,7 @@
 
   function toggleEmoji() {
     folderOpen = false
+    fileOpen = false
     emojiFull = false
     emojiOpen = !emojiOpen
   }
@@ -209,7 +214,26 @@
   function toggleFolder() {
     emojiOpen = false
     emojiFull = false
+    fileOpen = false
     folderOpen = !folderOpen
+  }
+
+  function toggleFile() {
+    emojiOpen = false
+    emojiFull = false
+    folderOpen = false
+    fileOpen = !fileOpen
+  }
+
+  function closeFile() {
+    fileOpen = false
+    textarea?.focus()
+  }
+
+  function pickFile(file: DriveFileOption) {
+    fileOpen = false
+    onfilelink?.(file)
+    textarea?.focus()
   }
 
   function closeFolder() {
@@ -373,14 +397,15 @@
           onclick={toggleFolder}><Folder class="size-4" /></button
         >
       {/if}
-      {#if onsharefile}
+      {#if onfilelink}
         <button
           type="button"
           class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label={m.share_in_chat_composer()}
-          title={m.share_in_chat_composer()}
-          data-testid="composer-share-file"
-          onclick={onsharefile}><FileSymlink class="size-4" /></button
+          aria-label={m.messages_file_link_button()}
+          title={m.messages_file_link_button()}
+          aria-expanded={fileOpen}
+          data-testid="composer-drive-file"
+          onclick={toggleFile}><FileSymlink class="size-4" /></button
         >
       {/if}
       <button
@@ -399,6 +424,11 @@
             onpick={addDriveFolder}
             onclose={closeFolder}
           />
+        </div>
+      {/if}
+      {#if fileOpen}
+        <div class="absolute bottom-full left-1.5 z-20 mb-1">
+          <DriveFilePicker load={loadDriveFiles} onpick={pickFile} onclose={closeFile} />
         </div>
       {/if}
       {#if emojiOpen && emojiFull}

@@ -104,6 +104,8 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
       mirrorResumedChatTurn: async () => {
         throw new Error('no chat mirror here')
       },
+      onChatExchange: async () => {},
+      onChatCompacted: async () => {},
     }
     const engine = new DurableLoopEngine({
       harness: {

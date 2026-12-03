@@ -18,7 +18,7 @@ export type RunSummary = {
   renamable: boolean
   /** A member's chat (not a background task): the owner can open it again as the chat itself. */
   chat: boolean
-  /** The viewer's own chat is answering right now (it runs on without the browser, wish 7cab338c). */
+  /** A chat whose turn is still running on the server (wish 7cab338c): History marks it working. */
   running: boolean
   createdAt: string
   updatedAt: string

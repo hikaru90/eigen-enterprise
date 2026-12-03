@@ -51,7 +51,6 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   // The company's domains belong with its name: the same people manage them.
   { prefix: '/settings/domains', capability: 'company.manage' },
   { prefix: '/settings/members', capability: 'members.manage' },
-  { prefix: '/settings/coworkers', capability: 'coworkers.manage' },
   // No /settings/ai-usage guard (f869112e): every member opens it — the owner and admins see the
   // company's usage (ai_usage.view), a member their own (settings.my_ai_usage).
   // No /settings/approvals guard (owner, 2026-11-27, Contribute a8494cc2): the
