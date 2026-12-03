@@ -5,9 +5,17 @@ import type { BrainMetaLevel, BrainQueueItem } from './types'
  * 1. Memory's projects are reconciled into the intake (modules/memory/brain-report.ts: ~30 write
  *    sites, so a diff by updated_at instead of a report at each);
  * 2. `brain.meta_level` (shadow) runs for company items whose current version has no decision yet.
+ * 0. rows stored before the intake sealed at rest are sealed (./seal.ts; a no-op once done);
  * Each step's failure is logged loudly and never stops the rest of the tick.
  */
 export async function tickBrainIntake(): Promise<void> {
+  try {
+    const [{ sealPlainBrainItems }, { brainIntakeDb }] = await Promise.all([import('./store'), import('./port')])
+    const sealed = await sealPlainBrainItems(await brainIntakeDb())
+    if (sealed > 0) console.info('[brain-intake] sealed plain items at rest', { sealed })
+  } catch (err) {
+    console.error('[brain-intake] sealing plain items failed', { message: err instanceof Error ? err.message : String(err) })
+  }
   try {
     const { reconcileMemoryProjects } = await import('../../../../../modules/memory/brain-report')
     await reconcileMemoryProjects()

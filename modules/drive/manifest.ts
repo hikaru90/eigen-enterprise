@@ -230,6 +230,8 @@ export const driveManifest: ModuleManifest = {
   toolNamespaces: ['drive', 'artifacts'],
   tools: [...DRIVE_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Files whose text can be read reach the company brain with their audience (brain-report.ts).
+  brain: { kinds: ['file'] },
   // Wait on the approval mode (registerModuleTools): an agent's writes, document creation, archive,
   // file management, spreadsheet writes and copies, co-edit batches, and artifact writes/exports.
   approvalGated: [

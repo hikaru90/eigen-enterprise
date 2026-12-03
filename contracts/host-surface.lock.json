@@ -2579,6 +2579,11 @@
       "nextItemsFor",
       "reportToBrain"
     ],
+    "$lib/server/brain/intake/reconcile": [
+      "canonicalAudience",
+      "planReconcile",
+      "reconcileSources"
+    ],
     "$lib/server/brain/intake/store": [
       "BRAIN_MAX_ATTEMPTS",
       "ingestReport",
@@ -2587,7 +2592,9 @@
       "liveSourceVersions",
       "markProcessed",
       "nextItemsFor",
-      "recordMetaLevel"
+      "recordMetaLevel",
+      "sealPlainBrainItems",
+      "sourceStates"
     ],
     "$lib/server/brand-theme/active-visual-set": ["findActiveVisualTokens"],
     "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],

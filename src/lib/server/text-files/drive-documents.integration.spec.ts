@@ -247,8 +247,16 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   })
 
   it('the company brain takes in what is shared with the company: edits, a private switch and a delete reach its queues', async () => {
-    const brainRow = async (id: string) =>
-      (await operator`select title, text, deleted_at, version from brain_item where source_module = 'memory' and source_kind = 'document' and source_id = ${id}`)[0]
+    // Title and text are sealed at rest (brain/intake/seal.ts): opened here as the compilers see them.
+    const { openBrainValue } = await import('$lib/server/brain/intake/seal')
+    const { brainIntakeDb } = await import('$lib/server/brain/intake/port')
+    const brainRow = async (id: string) => {
+      const row = (await operator`select title, text, deleted_at, version from brain_item where source_module = 'memory' and source_kind = 'document' and source_id = ${id}`)[0]
+      if (!row) return row
+      const key = { sourceModule: 'memory', sourceKind: 'document', sourceId: id }
+      const db = await brainIntakeDb()
+      return { ...row, title: await openBrainValue(db, key, 'title', row.title), text: await openBrainValue(db, key, 'text', row.text) }
+    }
     const doc = await as(ana, () => svc.createTextFile(ana, { title: 'Pricing', body: 'Per seat.' }))
     expect(await brainRow(doc.id)).toMatchObject({ title: 'Pricing', text: 'Per seat.', deleted_at: null })
     await as(ana, () => svc.updateTextFile(ana, doc.id, { body: 'Per seat, yearly.' }))

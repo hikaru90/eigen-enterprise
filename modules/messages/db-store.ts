@@ -66,6 +66,16 @@ export function dbMessagesStore(db: AppDatabase): MessagesStore {
     async listChannels() {
       return (await db.select().from(conversations).where(eq(conversations.kind, 'channel'))) as Conversation[]
     },
+    async listConversations() {
+      return (await db.select().from(conversations)) as Conversation[]
+    },
+    async brainSources() {
+      const rows = await db
+        .select({ id: messages.id, conversationId: messages.conversationId, authorId: messages.authorId, createdAt: messages.createdAt, editedAt: messages.editedAt })
+        .from(messages)
+        .where(and(isNull(messages.deletedAt), ne(messages.body, '')))
+      return rows.map((r) => ({ id: r.id, conversationId: r.conversationId, authorId: r.authorId, version: (r.editedAt ?? r.createdAt).getTime() }))
+    },
     async listDmsFor(userId) {
       const rows = await db
         .select({ c: conversations })

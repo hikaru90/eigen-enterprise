@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock, brainIntakeTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock } = vi.hoisted(() => ({
   patternsTickMock: vi.fn(async () => {}),
   brainIntakeTickMock: vi.fn(async () => {}),
   calendarTickMock: vi.fn(async () => {}),
   domainsTickMock: vi.fn(async () => {}),
   rhythmsTickMock: vi.fn(async () => {}),
+  messagesBrainTickMock: vi.fn(async () => {}),
   shareTickMock: vi.fn(async () => {}),
   tracesTickMock: vi.fn(async () => {}),
   recoverMock: vi.fn(),
@@ -42,7 +43,7 @@ vi.mock('./calendar-reminders-tick', () => ({
 }))
 // AI co-workers (an official module) provide their rhythms' pass as their module tick from start().
 vi.mock('./module-ticks', () => ({
-  moduleTick: (id: string) => (id === 'coworkers' ? rhythmsTickMock : null),
+  moduleTick: (id: string) => (id === 'coworkers' ? rhythmsTickMock : id === 'messages' ? messagesBrainTickMock : null),
 }))
 vi.mock('./patterns-tick', () => ({
   tickPatterns: patternsTickMock,
@@ -121,6 +122,8 @@ describe('tickGlobalJobQueue', () => {
     expect(patternsTickMock).toHaveBeenCalledOnce()
     // The company brain's intake (plan/phase-brain-wiki.md W1) runs on every tick.
     expect(brainIntakeTickMock).toHaveBeenCalledOnce()
+    // Messages' brain reconcile (its module tick) runs on every tick; it throttles itself.
+    expect(messagesBrainTickMock).toHaveBeenCalledOnce()
     expect(pluginOnMock).not.toHaveBeenCalledWith('coworkers', expect.anything())
     expect(pluginOnMock).toHaveBeenCalledWith('memory', 'overnight consolidation')
     expect(pluginOnMock).toHaveBeenCalledWith('email', 'email background work (DNS checks, scheduled sends, flows)')

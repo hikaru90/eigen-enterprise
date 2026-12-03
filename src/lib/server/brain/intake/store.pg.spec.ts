@@ -5,7 +5,9 @@ import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
 import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus } from './port'
-import { itemsAwaitingMetaLevel, recordMetaLevel } from './store'
+import { eq } from 'drizzle-orm'
+import { isSealed } from './seal'
+import { itemsAwaitingMetaLevel, recordMetaLevel, sealPlainBrainItems, sourceStates } from './store'
 import { runMetaLevelPass } from './worker'
 import type { BrainItem } from './types'
 
@@ -29,6 +31,8 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
     db = drizzle(sql, { schema }) as unknown as AppDatabase
+    // What the intake tick does first: rows other runs left plain (before sealing at rest) are sealed.
+    await sealPlainBrainItems(db)
   })
 
   afterAll(async () => {
@@ -218,7 +222,36 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       await tx.execute(postgresSet(anna))
       await expect(tx.execute(`update brain_item set title = 'x' where source_id = 'co_${tag}'`)).resolves.toBeDefined()
       const after = (await tx.execute(`select title from brain_item where source_id = 'co_${tag}'`)) as unknown as Array<{ title: string }>
-      expect(after[0]!.title).toBe('Pricing notes')
+      // Unchanged: still the sealed title, not the member's 'x'.
+      expect(isSealed(after[0]!.title)).toBe(true)
+    })
+  })
+  it('title and text are sealed at rest and opened for the compilers; a plain row from before is sealed by the tick', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item() }, tx)
+      const [raw] = await tx.select().from(schema.brainItem).where(eq(schema.brainItem.sourceId, key.sourceId))
+      expect(raw!.title).not.toContain('Pricing')
+      expect(raw!.text).not.toContain('per seat')
+      expect(isSealed(raw!.text)).toBe(true)
+      expect((await nextItemsFor('wiki', 500, tx)).find((q) => q.sourceId === key.sourceId)).toMatchObject({ title: 'Pricing notes', text: 'We charge per seat.' })
+
+      // A row stored plain (W1a) is sealed in place, and then reads as before.
+      await tx.update(schema.brainItem).set({ title: 'Old plain', text: 'old text' }).where(eq(schema.brainItem.sourceId, key.sourceId))
+      expect(await sealPlainBrainItems(tx)).toBeGreaterThanOrEqual(1)
+      const [after] = await tx.select().from(schema.brainItem).where(eq(schema.brainItem.sourceId, key.sourceId))
+      expect(isSealed(after!.title) && isSealed(after!.text)).toBe(true)
+      expect((await nextItemsFor('wiki', 500, tx)).find((q) => q.sourceId === key.sourceId)).toMatchObject({ title: 'Old plain', text: 'old text' })
+      expect(await sealPlainBrainItems(tx)).toBe(0)
+    })
+  })
+
+  it('sourceStates lists live items and tombstones with version, audience and owner', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain([{ op: 'upsert', item: item() }, { op: 'upsert', item: item({ sourceId: `gone_${tag}`, audience: { kind: 'owner' } }) }], tx)
+      await reportToBrain({ op: 'delete', key: { ...key, sourceId: `gone_${tag}` }, version: 11 }, tx)
+      const states = await sourceStates(tx, 'memory', 'document')
+      expect(states.get(key.sourceId)).toEqual({ version: 10, deleted: false, audience: { kind: 'company' }, ownerUserId: anna })
+      expect(states.get(`gone_${tag}`)).toMatchObject({ version: 11, deleted: true })
     })
   })
 })

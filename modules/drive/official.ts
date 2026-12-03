@@ -5,15 +5,19 @@
 // /drive/github renders inside it. Its tables stay in the core schema. It gives ports
 // drive.files (Memory's documents, Messages' attachments, the Drive header), drive.source-writer
 // (GitHub repos) and drive.side-files (Brand › Social); start() seals plain blobs at rest and
-// provides the hourly unreferenced-blob sweep as its module tick.
+// provides the hourly unreferenced-blob sweep and the brain reconcile (brain-report.ts, files → the
+// company brain, plan/phase-brain-wiki.md W1) as its module tick, and the brain backfill.
+import { provideBrainBackfill } from '$lib/server/brain/intake/backfill'
 import { provideModuleTick } from '$lib/server/job-queue/module-ticks'
 import { tickDriveBlobs } from './blobs-tick'
+import { tickDriveBrain } from './brain-report'
 import { sealDriveBlobsAtStartup } from './index'
 import { DRIVE_MODULE_ID, driveManifest } from './manifest'
 import { driveFilesPort, driveSideFilesPort, driveSourceWriterPort } from './ports'
 import { createDriveTools } from './tools'
 
 let undoTick: (() => void) | null = null
+let undoBackfill: (() => void) | null = null
 
 export default {
   manifest: driveManifest,
@@ -29,10 +33,21 @@ export default {
       console.error('[drive-seal] startup sealing pass failed', err),
     )
     undoTick?.()
-    undoTick = provideModuleTick(DRIVE_MODULE_ID, () => tickDriveBlobs())
+    undoTick = provideModuleTick(DRIVE_MODULE_ID, async () => {
+      await tickDriveBlobs()
+      await tickDriveBrain()
+    })
+    undoBackfill?.()
+    undoBackfill = provideBrainBackfill(DRIVE_MODULE_ID, async () => {
+      const { reconcileDriveBrain, liveDriveBrainDeps } = await import('./brain-report')
+      const r = await reconcileDriveBrain(await liveDriveBrainDeps())
+      return { file: r.upserts + r.deletes }
+    })
   },
   stop: () => {
     undoTick?.()
     undoTick = null
+    undoBackfill?.()
+    undoBackfill = null
   },
 }

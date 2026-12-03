@@ -12,6 +12,8 @@ import {
   type BrainProcessResult,
   type BrainQueueItem,
 } from './types'
+import { isSealed, openBrainValue, sealBrainValue } from './seal'
+import type { BrainAudience } from './types'
 
 /**
  * The intake's storage (plan/phase-brain-wiki.md W1) over brain_item + brain_item_consumer_state.
@@ -24,7 +26,7 @@ export const BRAIN_MAX_ATTEMPTS = 5
 
 type Row = typeof brainItem.$inferSelect
 
-function toQueueItem(row: Row): BrainQueueItem {
+async function toQueueItem(db: AppDatabase, row: Row): Promise<BrainQueueItem> {
   return {
     id: row.id,
     sourceModule: row.sourceModule,
@@ -33,8 +35,8 @@ function toQueueItem(row: Row): BrainQueueItem {
     version: row.version,
     ownerUserId: row.ownerUserId,
     audience: row.audience,
-    title: row.title,
-    text: row.text,
+    title: await openBrainValue(db, row, 'title', row.title),
+    text: await openBrainValue(db, row, 'text', row.text),
     occurredAt: row.occurredAt,
     ref: row.ref,
     ...(row.entityHints ? { entityHints: row.entityHints } : {}),
@@ -52,13 +54,14 @@ async function resetConsumers(db: AppDatabase, itemId: string): Promise<void> {
     })
 }
 
-function contentOf(item: BrainItem) {
+/** The stored content of an item: title and text sealed at rest (./seal.ts). */
+async function contentOf(db: AppDatabase, item: BrainItem) {
   return {
     version: item.version,
     ownerUserId: item.ownerUserId,
     audience: item.audience,
-    title: item.title,
-    text: item.text,
+    title: await sealBrainValue(db, item, 'title', item.title),
+    text: await sealBrainValue(db, item, 'text', item.text),
     occurredAt: item.occurredAt,
     ref: item.ref,
     entityHints: item.entityHints ?? null,
@@ -80,7 +83,7 @@ export async function ingestReport(db: AppDatabase, report: BrainItemReport): Pr
     if (report.op === 'upsert') {
       const inserted = await t
         .insert(brainItem)
-        .values({ sourceModule: key.sourceModule, sourceKind: key.sourceKind, sourceId: key.sourceId, ...contentOf(report.item) })
+        .values({ sourceModule: key.sourceModule, sourceKind: key.sourceKind, sourceId: key.sourceId, ...(await contentOf(t, report.item)) })
         .onConflictDoNothing({ target: [brainItem.sourceModule, brainItem.sourceKind, brainItem.sourceId] })
         .returning({ id: brainItem.id })
       if (inserted[0]) {
@@ -120,7 +123,7 @@ export async function ingestReport(db: AppDatabase, report: BrainItemReport): Pr
     if (version === current.version) return current.deletedAt ? 'stale' : 'unchanged'
     await t
       .update(brainItem)
-      .set({ ...contentOf(report.item), deletedAt: null, updatedAt: sql`now()` })
+      .set({ ...(await contentOf(t, report.item)), deletedAt: null, updatedAt: sql`now()` })
       .where(eq(brainItem.id, current.id))
     await resetConsumers(t, current.id)
     return 'updated'
@@ -147,7 +150,7 @@ export async function nextItemsFor(db: AppDatabase, consumer: BrainConsumer, lim
     )
     .orderBy(asc(brainItemConsumerState.updatedAt), asc(brainItem.id))
     .limit(Math.max(1, Math.min(limit, 500)))
-  return rows.map((r) => toQueueItem(r.item))
+  return Promise.all(rows.map((r) => toQueueItem(db, r.item)))
 }
 
 /**
@@ -236,7 +239,7 @@ export async function itemsAwaitingMetaLevel(db: AppDatabase, limit: number): Pr
     )
     .orderBy(asc(brainItem.updatedAt))
     .limit(Math.max(1, limit))
-  return rows.map(toQueueItem)
+  return Promise.all(rows.map((row) => toQueueItem(db, row)))
 }
 
 /** Records the shadow meta level for one item version (ignored when the item moved on meanwhile). */
@@ -260,3 +263,57 @@ export async function liveSourceVersions(
   return new Map(rows.map((r) => [r.sourceId, r.version]))
 }
 
+
+/** What the intake holds of one source item, tombstones included (reconcilers diff against these, ./reconcile.ts). */
+export type BrainSourceState = { version: number; deleted: boolean; audience: BrainAudience; ownerUserId: string | null }
+
+/** Every source id of one module kind the intake holds, deleted ones included, with version, audience and owner. */
+export async function sourceStates(db: AppDatabase, sourceModule: string, sourceKind: string): Promise<Map<string, BrainSourceState>> {
+  const rows = await db
+    .select({
+      sourceId: brainItem.sourceId,
+      version: brainItem.version,
+      deletedAt: brainItem.deletedAt,
+      audience: brainItem.audience,
+      ownerUserId: brainItem.ownerUserId,
+    })
+    .from(brainItem)
+    .where(and(eq(brainItem.sourceModule, sourceModule), eq(brainItem.sourceKind, sourceKind)))
+  return new Map(
+    rows.map((r) => [r.sourceId, { version: r.version, deleted: r.deletedAt !== null, audience: r.audience, ownerUserId: r.ownerUserId }]),
+  )
+}
+
+/**
+ * Seals the title and text of rows stored before the intake sealed at rest (W1a stored them plain).
+ * Idempotent; runs on the intake tick. Returns how many rows it sealed.
+ */
+const SEALED_PREFIX = '{"v":1,"'
+
+export async function sealPlainBrainItems(db: AppDatabase, batch = 200): Promise<number> {
+  let sealed = 0
+  for (;;) {
+    const rows = await db
+      .select({ id: brainItem.id, sourceModule: brainItem.sourceModule, sourceKind: brainItem.sourceKind, sourceId: brainItem.sourceId, title: brainItem.title, text: brainItem.text })
+      .from(brainItem)
+      .where(
+        or(
+          // A sealed envelope always starts with this (crypto/envelope.ts writes v first, then iv).
+          and(sql`${brainItem.title} <> ''`, sql`left(${brainItem.title}, 8) <> ${SEALED_PREFIX}`),
+          and(sql`${brainItem.text} <> ''`, sql`left(${brainItem.text}, 8) <> ${SEALED_PREFIX}`),
+        ),
+      )
+      .limit(batch)
+    for (const r of rows) {
+      await db
+        .update(brainItem)
+        .set({
+          title: isSealed(r.title) ? r.title : await sealBrainValue(db, r, 'title', r.title),
+          text: isSealed(r.text) ? r.text : await sealBrainValue(db, r, 'text', r.text),
+        })
+        .where(eq(brainItem.id, r.id))
+    }
+    sealed += rows.length
+    if (rows.length < batch) return sealed
+  }
+}
