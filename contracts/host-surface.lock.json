@@ -194,7 +194,7 @@
     ],
     "$lib/domains/registrant-defaults": ["EMPTY_REGISTRANT"],
     "$lib/domains/rows": ["mailNote"],
-    "$lib/drive/api": ["DriveApiError", "driveApi", "formatSize"],
+    "$lib/drive/api": ["DriveApiError", "driveApi", "driveApiErrorOf", "formatSize"],
     "$lib/drive/autosave": ["LockLostError", "createAutosave"],
     "$lib/drive/bulk": ["BULK_LABEL", "bulkOutcome", "confirmDeleteText", "runBulk"],
     "$lib/drive/csv-grid": [
@@ -222,6 +222,7 @@
       "shortWhen",
       "textPreviewOf"
     ],
+    "$lib/drive/drive-uploads": ["DRIVE_UPLOADS_KEY", "driveUploads"],
     "$lib/drive/markdown-editor": ["createMarkdownEditor"],
     "$lib/drive/return-to": ["safeReturnTo"],
     "$lib/drive/sections": [
@@ -243,12 +244,17 @@
     ],
     "$lib/drive/shown-error": ["driveShownError"],
     "$lib/drive/upload": [
+      "aboutTheItem",
       "collectDropped",
       "droppedSources",
       "entriesFromPicked",
+      "joined",
+      "message",
       "planUpload",
-      "runUpload"
+      "refusalReason"
     ],
+    "$lib/drive/upload-manager": ["NO_UPLOADS", "UploadCancelled", "createUploadManager"],
+    "$lib/drive/upload-notes": ["batchNote", "jobStatusText"],
     "$lib/errors/agent-report": ["agentInstructions", "redact", "shownErrorOf"],
     "$lib/files/signature": ["SIGNATURE_MIMES", "detectSignatureMime"],
     "$lib/gestures/swipe-action": ["swipe"],
@@ -2739,6 +2745,7 @@
       "orgPositionReport"
     ],
     "$lib/server/db/drive.schema": [
+      "driveBlobRef",
       "driveEditLock",
       "driveFile",
       "driveFolder",
@@ -3117,6 +3124,7 @@
       "DEFAULT_OVERNIGHT_HOUR",
       "DEFAULT_OVERNIGHT_MINUTE",
       "DEFAULT_OVERNIGHT_TIMEZONE",
+      "DRIVE_MEMORY_REINDEX_JOB",
       "JOB_QUEUE_BATCH_LIMIT",
       "JOB_QUEUE_TICK_MS",
       "MODULE_HUB_SUMMARY_JOB",
@@ -3404,6 +3412,7 @@
       "deleteTextFile",
       "driveNameForTitle",
       "getTextFile",
+      "isMemoryDocument",
       "linkTextFileToThought",
       "listProjectDocuments",
       "listTextFiles",

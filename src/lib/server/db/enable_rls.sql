@@ -713,7 +713,7 @@ CREATE POLICY lightning_card_isolation ON lightning_card
   USING (user_id = current_setting('app.current_user_id', true))
   WITH CHECK (user_id = current_setting('app.current_user_id', true));
 
--- The brain's intake (drizzle/0227_brain_intake.sql; keep identical): a member reads an item only
+-- The brain's intake (drizzle/0228_brain_intake.sql; keep identical): a member reads an item only
 -- when its audience admits them; only the kernel's intake (admin pool) writes; the consumer queues
 -- are the compilers' alone.
 ALTER TABLE brain_item ENABLE ROW LEVEL SECURITY;
@@ -733,7 +733,7 @@ CREATE POLICY brain_item_audience_read ON brain_item
 ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;
 
--- The company graph (drizzle/0228_company_graph.sql; keep identical): entities and aliases are
+-- The company graph (drizzle/0229_company_graph.sql; keep identical): entities and aliases are
 -- readable by every signed-in member; content, mentions and activity only through their access
 -- keys (u:<user id>, '*'); the resolution log is the compiler's alone. Only the compiler writes.
 ALTER TABLE brain_entity ENABLE ROW LEVEL SECURITY;
@@ -783,7 +783,7 @@ CREATE POLICY brain_activity_access_read ON brain_activity
     AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
   );
 
--- The company wiki (drizzle/0229_company_wiki.sql; keep identical): every signed-in member reads;
+-- The company wiki (drizzle/0230_company_wiki.sql; keep identical): every signed-in member reads;
 -- only the compiler and the admin tools write (admin pool).
 ALTER TABLE brain_wiki_page ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_wiki_page FORCE ROW LEVEL SECURITY;
@@ -810,7 +810,7 @@ ALTER TABLE brain_wiki_page_embedding FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding;
 CREATE POLICY brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
 
--- The company wiki's aliases and lint marks (drizzle/0231_wiki_lint.sql; keep identical).
+-- The company wiki's aliases and lint marks (drizzle/0232_wiki_lint.sql; keep identical).
 ALTER TABLE brain_wiki_alias ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_wiki_alias FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS brain_wiki_alias_member_read ON brain_wiki_alias;

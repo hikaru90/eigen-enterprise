@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Merge origin (Drive uploads + loading, v0.5.57 bump) into the brain-wiki main; release v0.5.58
+
+- Merged origin/main (17 commits: Drive uploads never lock, constant-read listings, `drive_blob_ref` storage counter) into local main (brain wiki W1–W5, 34 commits, unpushed).
+- **Decision: migration renumber.** Both sides used idx 227. The pushed `0227_drive_blob_ref` keeps 227; the unreleased brain-wiki migrations move up one: `0228_brain_intake`, `0229_company_graph`, `0230_company_wiki`, `0231_wiki_search`, `0232_wiki_lint` (files, journal, `enable_rls.sql` comments). Safe because none of them had shipped anywhere.
+- `modules/drive/official.ts` keeps both: the tick runs blob sweep + brain reconcile, plus the brain backfill and the `drive_memory_reindex` job handler. Host surface regenerated.
+- Origin's `[release] v0.5.57` bump was never tagged; this merge ships as **v0.5.58**.
+
 ## 2026-12-03 — Brain wiki W6: benchmark blocked on a model key (main @ local, 33 commits ahead of origin, not pushed)
 
 - **Ready:** `npm run eval:brain` static passes on main after `npm run module:build -- --all`, matching the ratchet: 18/22 reachable and the 5 known leaks.
@@ -179,6 +186,16 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - any member may correct; admins revert and rebuild;
   - the tools sit under `brain.*` in the memory module.
 - **Next:** W0 (Overview suite + `--arm` flag + A0 baseline) and W1 (intake spine), on the owner's go.
+## 2026-12-03 — Drive: uploads never lock, files upload at every width, listings load in constant reads (owner: "it only allows uploads of folders … locking the UI while the file uploads is absolutely terrible … make sensible decisions and fix everything"; branch `drive-fixes`, 3 low-effort streams)
+
+- **Folder-only report:** probed in Chromium with the real CSS at 390/768/1023/1280 px: below 1024 px the files button had no name at all (icon only, no aria-label, no tooltip) while the folder button explained itself; inputs and refs were correct, nothing overlapped, iOS ignores `webkitdirectory`. Fixed by one primary **Upload** (files, labelled at every width, tooltip "Upload files") with **▾ Files… / Folder…**, drops anywhere on the Drive view; component specs click it at 390/768/1280 px and assert a multi-file, non-directory picker; `drive.e2e.ts` checks the file chooser.
+- **Never locks (`75094061`, `7acf3086`, `699972d1`):** `src/lib/drive/upload-manager.ts` (one per tab on `globalThis`, because every Drive page is its own island bundle): uploads return at once, 3 in parallel, per-byte progress over XHR, Cancel/Retry, a name clash holds only that file; non-modal tray; each row appears when its file lands; only `drive:listing` / `drive:storage` reload (one per batch, at most every 5 s) — no `invalidateAll()` anywhere in the browser's actions; leave-page warning only while uploads run; uploads survive changing folders and leaving Drive.
+- **Listings in constant reads (`965cbad7`, `090479de`, `4899bd92`, migration 0227):** visibility and rights decided in batch (`effectiveLevels`, `grantedResources`, `foldersWithAncestors` recursive CTE, one grants read for `describeItems`); `sharedWithMe` reads only granted items instead of scanning the whole company. Reads per load (member overview + row details): 2,276 at 20 items / 220,076 at 2,000 → 47 at either. Equivalence spec runs the old per-item algorithm as the oracle.
+- **Storage used:** `drive_blob_ref(sha256, size, refs)` kept exact by statement-level AFTER triggers on `drive_file` / `drive_revision` (backfilled once); `storageBytes` sums that table instead of grouping both tables on every navigation.
+- **Lean upload request (`d5d52617`, `250b80e7`, `6d507f7b`, `922fc21d`):** one access walk for the target, name clash by a targeted lookup, PDF content date reads head + tail (+ the Info object the trailer names) instead of stringifying the whole file, Memory re-index after a save runs on the job queue (`drive_memory_reindex`, deduplicated, 5 attempts), 413 early by Content-Length; platform multipart parser kept (a hand-written one was built and dropped: correctness over ~1× file size of memory).
+- **Behaviour changes (announced):** uploads disable nothing; the progress strip and failure list became the tray; files upload 3 at a time; "Upload folder" moved into Upload ▾; create/move/archive/bulk reload only the listing and storage figure; a saved Memory document's search text updates on the next queue tick (up to ~60 s) instead of inside the save.
+- **Decisions (owner may veto):** (1) **first database triggers in the repo** — the storage counter must be exact for every writer (uploads, source writer, cascades) without touching each path; (2) the upload manager lives on a versioned `globalThis` key so it outlives island bundles; (3) platform `formData()` over a custom parser (~2× file size peak memory at the 100 MB limit).
+- **Open:** the clash dialog is still modal (only that file waits); `trash()` and the Archived view still scan per item (off the main loads); a request carrying many files in one body is capped at one file's limit; S3 storage and encryption format v2 are evaluated (per-file keys, chunked AES-GCM, HMAC object names, BlobStore S3 backend with local cache) and wait for the owner's four decisions (operator access, search text encryption, self-hosted scope, lost keys).
 
 ## 2026-12-03 — Wishes round 12-03: 30 wishes from os.cerberusblue.com + ee-one, 12 low-effort streams (plan `plan/wishes-2026-12-03.md`; owner: "get the latest round of contributions … use sub agents … on low … commit, deploy and cut a release")
 

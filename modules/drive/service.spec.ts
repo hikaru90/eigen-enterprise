@@ -1168,3 +1168,73 @@ describe('drive: unified overview (listOverview)', () => {
     expect(described[`folder:${active.id}`]).toBeDefined()
   })
 })
+
+describe('drive: an upload does only the work it needs (upload speed)', () => {
+  it('checks the target folder once: one access walk, not one in upload and another in addFile', async () => {
+    const { drive, access } = await setup()
+    const folder = await drive.createFolder(alice, null, 'F')
+    const calls: string[] = []
+    const canAccess = access.canAccess.bind(access)
+    access.canAccess = async (userId, ref, level) => {
+      calls.push(`${ref.resourceType}:${level}`)
+      return canAccess(userId, ref, level)
+    }
+    await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('a'), mime: 'text/plain' }, 'fail')
+    expect(calls).toEqual(['folder:view', 'folder:edit'])
+  })
+
+  it('finds a name clash with a lookup by name, never by loading every file in the folder', async () => {
+    const { drive, store } = await setup()
+    const folder = await drive.createFolder(alice, null, 'F')
+    for (const n of ['a.txt', 'b.txt', 'c.txt'])
+      await drive.upload(alice, folder.id, { name: n, bytes: text(n), mime: 'text/plain' }, 'fail')
+    store.children = async () => {
+      throw new Error('upload must not list the folder')
+    }
+    const named: Array<[string | null, string | null, string, string | undefined]> = []
+    const lookup = store.liveFilesNamed.bind(store)
+    store.liveFilesNamed = async (folderId, ownerId, name, prefix) => {
+      named.push([folderId, ownerId, name, prefix])
+      return lookup(folderId, ownerId, name, prefix)
+    }
+    await drive.upload(alice, folder.id, { name: 'd.txt', bytes: text('d'), mime: 'text/plain' }, 'fail')
+    await expect(
+      drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('x'), mime: 'text/plain' }, 'fail'),
+    ).rejects.toMatchObject({ code: 'conflict' })
+    expect(await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('y'), mime: 'text/plain' }, 'keep_both')).toMatchObject({ name: 'a (2).txt' })
+    expect(await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('z'), mime: 'text/plain' }, 'replace')).toMatchObject({ name: 'a.txt', outcome: 'replaced' })
+    expect(named.map((n) => n[2])).toEqual(['d.txt', 'a.txt', 'a.txt', 'a.txt'])
+    expect(named.every(([f, o]) => f === folder.id && o === null)).toBe(true)
+  })
+
+  it('at the top level the lookup is scoped to the actor’s own My drive', async () => {
+    const { drive, store } = await setup()
+    await drive.upload(bob, null, { name: 'a.txt', bytes: text('bob'), mime: 'text/plain' }, 'fail')
+    const named: Array<string | null> = []
+    const lookup = store.liveFilesNamed.bind(store)
+    store.liveFilesNamed = async (folderId, ownerId, name, prefix) => {
+      named.push(ownerId)
+      return lookup(folderId, ownerId, name, prefix)
+    }
+    expect(await drive.upload(alice, null, { name: 'a.txt', bytes: text('alice'), mime: 'text/plain' }, 'fail')).toMatchObject({ outcome: 'created' })
+    expect(named).toEqual(['alice'])
+  })
+
+  it('still tells onContentSaved once when an upload replaces a file', async () => {
+    const { store, blobs, access } = await setup()
+    const saved: string[] = []
+    const drive = createDriveService({
+      store,
+      blobs,
+      access,
+      maxUploadBytes: 1024,
+      locks: memoryEditLockStore(),
+      onContentSaved: async (f) => {
+        saved.push(f.id)
+      },
+    })
+    const f = await drive.upload(alice, null, { name: 'n.md', bytes: text('# a'), mime: 'text/markdown' }, 'fail')
+    await drive.upload(alice, null, { name: 'n.md', bytes: text('# b'), mime: 'text/markdown' }, 'replace')
+    expect(saved).toEqual([f.id])
+  })
+})

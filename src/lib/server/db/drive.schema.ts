@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, doublePrecision, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, check, doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * Drive metadata (migration 0109, plan/phase-workspace.md D1 + W-5). Bytes
@@ -146,4 +146,19 @@ export const driveFolderSuggestion = pgTable(
     uniqueIndex('drive_folder_suggestion_pending_uq').on(t.ownerId, t.fileId).where(sql`${t.status} = 'pending'`),
     check('drive_folder_suggestion_status_check', sql`${t.status} in ('pending', 'accepted', 'dismissed')`),
   ],
+)
+
+/**
+ * One row per blob a Drive file or revision points at (migration 0227): its
+ * size and how many rows point at it. Kept exact by triggers on drive_file and
+ * drive_revision (same transaction, cascades included); storageBytes() sums it.
+ */
+export const driveBlobRef = pgTable(
+  'drive_blob_ref',
+  {
+    sha256: text('sha256').primaryKey(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    refs: integer('refs').notNull(),
+  },
+  (t) => [check('drive_blob_ref_refs_check', sql`${t.refs} >= 0`)],
 )

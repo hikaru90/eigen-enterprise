@@ -54,6 +54,7 @@ import { createAdminSql } from './admin-db'
 import {
   CALENDAR_MAIL_PROPOSAL_JOB,
   COMPANY_EXPORT_JOB,
+  DRIVE_MEMORY_REINDEX_JOB,
   JOB_QUEUE_BATCH_LIMIT,
   MODULE_HUB_SUMMARY_JOB,
   ONBOARDING_GROUNDING_PUSH_JOB,
@@ -201,8 +202,9 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       await processCompanyExportJob(job)
       return
     }
+    case DRIVE_MEMORY_REINDEX_JOB:
     case MODULE_HUB_SUMMARY_JOB: {
-      // The module hub is loaded from its bundle; its start() provides this handler.
+      // Loaded from their bundles (Drive, the module hub); each one's start() provides its handler.
       const { runModuleJob } = await import('./module-jobs')
       await runModuleJob(job)
       return

@@ -1,6 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- every href is built with resolve() or comes from the server's path root */
   import ArchiveIcon from '@lucide/svelte/icons/archive'
+  import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import FileIcon from '@lucide/svelte/icons/file'
   import FileTextIcon from '@lucide/svelte/icons/file-text'
   import FolderIcon from '@lucide/svelte/icons/folder'
@@ -20,7 +21,7 @@
   import UploadIcon from '@lucide/svelte/icons/upload'
   import UsersIcon from '@lucide/svelte/icons/users'
   import { onMount } from 'svelte'
-  import { afterNavigate, goto, invalidateAll } from '$app/navigation'
+  import { afterNavigate, goto, invalidate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -31,6 +32,7 @@
     type DriveOrigin,
     type ItemDescription,
   } from '$lib/drive/api'
+  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '$lib/drive/bulk'
   import {
     datedLabel,
     driveItemKind,
@@ -40,7 +42,7 @@
     shortWhen,
     type DriveItemKind,
   } from '$lib/drive/display'
-  import { bulkOutcome, runBulk, type BulkOutcome, type BulkRequest } from '$lib/drive/bulk'
+  import { driveUploads } from '$lib/drive/drive-uploads'
   import {
     bulkActions,
     clickSelect,
@@ -51,39 +53,36 @@
     type Selection,
   } from '$lib/drive/selection'
   import { driveShownError } from '$lib/drive/shown-error'
-  import {
-    collectDropped,
-    droppedSources,
-    entriesFromPicked,
-    planUpload,
-    runUpload,
-    type ConflictDecision,
-    type UploadConflict,
-    type UploadFailure,
-    type UploadPlan,
-    type UploadProgress,
-  } from '$lib/drive/upload'
+  import { collectDropped, droppedSources, entriesFromPicked, planUpload, type UploadPlan } from '$lib/drive/upload'
+  import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '$lib/drive/upload-manager'
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
   import PresenceStack from '$lib/presence/presence-stack.svelte'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
+  import { DRIVE_LISTING, DRIVE_STORAGE } from '../invalidation'
   import DriveItemActions from './drive-item-actions.svelte'
   import DriveTextPreview from './drive-text-preview.svelte'
   import NameDialog from './name-dialog.svelte'
   import SelectionBar from './selection-bar.svelte'
   import UploadConflictDialog from './upload-conflict-dialog.svelte'
+  import UploadTray from './upload-tray.svelte'
 
   /**
    * One Drive listing as a full-width app pane (P-3): a toolbar (path, search,
-   * New folder, New ▸ Folder / Document / Table, Upload, list ⇄ grid), then
+   * New folder, Upload (files; ▾ Files… / Folder…), New ▸ Folder / Document /
+   * Table, list ⇄ grid), then
    * the items — a list (icon, name, owner, modified, size, sharing; actions on
    * hover) or a grid (image previews, type icons). Files and folders dropped
    * from the desktop upload here — or into the folder row they are dropped on
-   * — with an overlay saying where; "Upload folder" picks a whole folder. A
-   * folder's tree is recreated, then its files go up one by one with
-   * progress, and every file that didn't land is listed with why. Items the
+   * — with an overlay saying where; Upload ▾ Folder… picks a whole folder.
+   * Uploads run in the background (the tab's upload manager, see
+   * $lib/drive/upload-manager): nothing here is disabled or waits while they
+   * run; the tray at the bottom corner shows each file's progress, failures
+   * (Retry) and Cancel; each file shows up in its listing as soon as it
+   * landed, and the listing alone is refreshed (`invalidate(DRIVE_LISTING)`,
+   * one refresh per batch), never the whole page. Items the
    * person may edit can be dragged onto a folder row to move them there.
    * Rows can be selected (a checkbox each, the header's for the page,
    * shift-click for a range, Space on a row, Escape clears): a bar then
@@ -163,9 +162,14 @@
 
   let error = $state<ShownError | null>(null)
   let notice = $state<string | null>(null)
+  /** A non-upload act (create, move, archive…) on its way; uploads never set it. */
   let busy = $state(false)
   let dragDepth = $state(0)
   let newMenuOpen = $state(false)
+  let uploadMenuOpen = $state(false)
+  /** The tab's upload manager (browser only: set on mount) and what it holds now. */
+  let uploads = $state.raw<UploadManager | null>(null)
+  let ups = $state.raw<UploadSnapshot>(NO_UPLOADS)
   let nameDialog = $state<{
     title: string
     label: string
@@ -179,12 +183,6 @@
   let draggedItem = $state<Listed | null>(null)
   /** The folder row under the current drag, when it takes the drop. */
   let dropFolder = $state<Listed | null>(null)
-  let progress = $state<UploadProgress | null>(null)
-  /** An upload's name clash waiting for the person's answer (the upload pauses until then). */
-  let clash = $state<{ conflict: UploadConflict; answer: (d: ConflictDecision) => void } | null>(
-    null,
-  )
-  let failures = $state<UploadFailure[]>([])
   let search = $state(query)
   let view = $state<View>('list')
   /** The page asked for, and the listing it was asked for in: new results (or a new folder) start at page 1. */
@@ -196,13 +194,35 @@
   /** The last bulk act's failures (each item and why) and a call that failed as a whole. */
   let bulkFailed = $state.raw<BulkOutcome | null>(null)
 
+  /**
+   * The listing with what the uploads landed here since it was last loaded (each file shows up
+   * the moment it is in; the background refresh then brings the server's own row). Search
+   * results and Trash are the server's alone. At the top (`folderId` null) uploads go to My
+   * drive, which only the overview lists.
+   */
+  const listed = $derived.by((): Listed[] => {
+    const here = folderId !== null || root.href === '/drive'
+    if (results || trashView || !here || ups.landed.length === 0) return items
+    const known = items.map(selKey)
+    const extra: Listed[] = []
+    for (const l of ups.landed) {
+      if (l.folderId !== folderId || known.includes(selKey(l.item))) continue
+      known.push(selKey(l.item))
+      extra.push({
+        ...l.item,
+        canEdit: true,
+        ...(folderId === null ? { origin: 'mine' as const, originLabel: 'My drive' } : {}),
+      })
+    }
+    return extra.length > 0 ? [...items, ...extra] : items
+  })
   const hasOverviewOrigins = $derived(
-    !trashView && !results && items.some((i) => i.origin !== undefined),
+    !trashView && !results && listed.some((i) => i.origin !== undefined),
   )
   const sourceLabels = $derived(
     [
       ...new Set(
-        items.filter((i) => i.origin === 'source' && i.originLabel).map((i) => i.originLabel!),
+        listed.filter((i) => i.origin === 'source' && i.originLabel).map((i) => i.originLabel!),
       ),
     ].sort((a, b) => a.localeCompare(b)),
   )
@@ -230,7 +250,7 @@
       .replace(/^-|-$/g, '') || 'item'
   const originPills = $derived.by(() => {
     if (!hasOverviewOrigins) return []
-    const countFor = (key: string) => items.filter((i) => matchesOrigin(i, key)).length
+    const countFor = (key: string) => listed.filter((i) => matchesOrigin(i, key)).length
     const pills: Array<{
       key: string
       label: string
@@ -238,7 +258,7 @@
       count: number
       testid: string
     }> = [
-      { key: 'all', label: 'All', kind: 'all', count: items.length, testid: 'drive-filter-all' },
+      { key: 'all', label: 'All', kind: 'all', count: listed.length, testid: 'drive-filter-all' },
       {
         key: 'mine',
         label: 'My drive',
@@ -273,8 +293,8 @@
     return pills
   })
   const filteredItems = $derived.by(() => {
-    if (!hasOverviewOrigins) return items
-    return items.filter(
+    if (!hasOverviewOrigins) return listed
+    return listed.filter(
       (item) =>
         matchesOrigin(item, activeOrigin) && (kindFilter === 'all' || item.type === kindFilter),
     )
@@ -324,7 +344,18 @@
   // A new place (folder, search, another list) starts with nothing selected.
   afterNavigate(() => clearSelection())
 
+  /** The listing and the storage figure, reloaded alone (not the whole page): after an act or uploads. */
+  async function refreshListing() {
+    await Promise.all([invalidate(DRIVE_LISTING), invalidate(DRIVE_STORAGE)])
+  }
+
   onMount(() => {
+    // Uploads outlive this page (the tab's manager): follow them, and refresh this listing for them.
+    const manager = driveUploads()
+    uploads = manager
+    ups = manager.snapshot()
+    const stopFollowing = manager.subscribe(() => (ups = manager.snapshot()))
+    const stopRefreshing = manager.setRefresher(refreshListing)
     // Keyboard selection is the list's, delegated from its rows (Space on a row, Escape anywhere in it).
     listEl?.addEventListener('keydown', onListKeydown)
     try {
@@ -332,6 +363,10 @@
       if (stored === 'grid' || stored === 'list') view = stored
     } catch {
       // Storage blocked (private window): the list view stays.
+    }
+    return () => {
+      stopFollowing()
+      stopRefreshing()
     }
   })
 
@@ -404,7 +439,6 @@
     const names = new Map(items.map((i) => [selKey(i), i.name]))
     error = null
     notice = null
-    failures = []
     bulkFailed = null
     busy = true
     try {
@@ -416,7 +450,7 @@
       notice = out.notice
       bulkFailed = out.failed ? out : null
       selection = { keys: out.stopped ? new Set(names.keys()) : out.failedKeys, anchor: null }
-      await invalidateAll()
+      await refreshListing()
     } catch (err) {
       error = driveShownError(err)
     } finally {
@@ -434,13 +468,12 @@
   async function run<T>(act: () => Promise<T>, ok?: string | ((out: T) => string)) {
     error = null
     notice = null
-    failures = []
     bulkFailed = null
     busy = true
     try {
       const out = await act()
       if (ok) notice = typeof ok === 'function' ? ok(out) : ok
-      await invalidateAll()
+      await refreshListing()
     } catch (err) {
       error = driveShownError(err)
     } finally {
@@ -448,69 +481,32 @@
     }
   }
 
-  /** Asks about one name clash; the upload waits for the answer. */
-  function askConflict(conflict: UploadConflict): Promise<ConflictDecision> {
-    return new Promise((done) => {
-      clash = {
-        conflict,
-        answer: (d) => {
-          clash = null
-          done(d)
-        },
-      }
-    })
-  }
-
-  /** Uploads a plan into `target` (null: the current view), then says what landed and lists what didn't. */
-  async function upload(plan: UploadPlan, target: Listed | null) {
-    if (plan.files.length === 0 && plan.folders.length === 0 && plan.failures.length === 0) return
-    error = null
-    notice = null
-    failures = []
-    busy = true
-    progress = { done: 0, total: plan.files.length, current: '' }
-    try {
-      const out = await runUpload(
-        plan,
-        target ? target.id : folderId,
-        driveApi,
-        askConflict,
-        (p) => (progress = p),
-      )
-      failures = out.failures
-      if (out.stopped) error = { error: `The upload stopped: ${out.stopped}`, agent: null }
-      const landed: string[] = []
-      if (out.uploaded > 0) landed.push(`${out.uploaded} file${out.uploaded === 1 ? '' : 's'}`)
-      if (out.folders > 0)
-        landed.push(
-          `${out.uploaded > 0 ? 'in ' : ''}${out.folders} folder${out.folders === 1 ? '' : 's'}`,
-        )
-      const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
-      const said: string[] = []
-      if (landed.length > 0)
-        said.push(`Uploaded ${landed.join(' ')}${target ? ` to ${target.name}` : ''}.`)
-      if (out.replaced > 0)
-        said.push(
-          `Replaced ${files(out.replaced)} with a new version (the old one stays in its history).`,
-        )
-      if (out.skipped.length > 0)
-        said.push(
-          `Left out ${files(out.skipped.length)} that ${out.skipped.length === 1 ? 'is' : 'are'} already there.`,
-        )
-      if (said.length > 0) notice = said.join(' ')
-      await invalidateAll()
-    } catch (err) {
-      error = driveShownError(err)
-    } finally {
-      busy = false
-      progress = null
-    }
+  /**
+   * Hands a plan to the tab's upload manager for `target` (null: this view's folder) and returns
+   * at once: the uploads run in the background, nothing here waits or is disabled.
+   */
+  function upload(plan: UploadPlan, target: Listed | null) {
+    if (!uploads) throw new Error('Drive isn’t ready to upload yet: the page is still starting.')
+    uploads.add(plan, target ? target.id : folderId, target ? target.name : null)
   }
 
   function uploadPicked(input: HTMLInputElement) {
     const plan = planUpload(entriesFromPicked([...(input.files ?? [])]))
     input.value = ''
-    void upload(plan, null)
+    try {
+      upload(plan, null)
+    } catch (err) {
+      error = driveShownError(err)
+    }
+  }
+
+  function pickFiles() {
+    uploadMenuOpen = false
+    fileInput?.click()
+  }
+  function pickFolder() {
+    uploadMenuOpen = false
+    folderInput?.click()
   }
 
   const carriesFiles = (event: DragEvent) =>
@@ -569,14 +565,16 @@
       return
     }
     if (!event.dataTransfer || !carriesFiles(event)) return
-    if (busy) {
-      error = { error: 'Wait for the current upload to finish, then drop again.', agent: null }
-      return
-    }
     // Read the items now: the browser empties them once this handler returns.
     const sources = droppedSources(event.dataTransfer)
     void collectDropped(sources).then(
-      (plan) => upload(plan, target),
+      (plan) => {
+        try {
+          upload(plan, target)
+        } catch (err) {
+          error = driveShownError(err)
+        }
+      },
       (err: unknown) =>
         (error = {
           error: `Couldn’t read what was dropped: ${err instanceof Error ? err.message : String(err)}`,
@@ -844,43 +842,59 @@
           <FolderPlusIcon class="size-4" aria-hidden="true" />
           <span class="hidden lg:inline">New folder</span>
         </button>
-        <button
-          type="button"
-          class={toolbarBtn}
-          onclick={() => fileInput?.click()}
-          disabled={busy}
-          data-testid="drive-upload"
-        >
-          <UploadIcon class="size-4" aria-hidden="true" />
-          <span class="hidden lg:inline">Upload</span>
-        </button>
-        <input
-          bind:this={fileInput}
-          type="file"
-          multiple
-          class="hidden"
-          data-testid="drive-upload-input"
-          onchange={(e) => uploadPicked(e.currentTarget)}
-        />
-        <button
-          type="button"
-          class={toolbarBtn}
-          onclick={() => folderInput?.click()}
-          disabled={busy}
-          title="Upload a folder with everything in it"
-          data-testid="drive-upload-folder"
-        >
-          <FolderUpIcon class="size-4" aria-hidden="true" />
-          <span class="sr-only lg:not-sr-only">Upload folder</span>
-        </button>
-        <input
-          bind:this={folderInput}
-          type="file"
-          webkitdirectory
-          class="hidden"
-          data-testid="drive-upload-folder-input"
-          onchange={(e) => uploadPicked(e.currentTarget)}
-        />
+        <!-- Upload: the button itself picks files (several at once); ▾ also offers a whole folder. -->
+        <div class="relative flex" role="group" aria-label={m.drive_upload()} data-testid="drive-upload-group">
+          <button
+            type="button"
+            class="{toolbarBtn} rounded-r-none"
+            onclick={pickFiles}
+            aria-label={m.drive_upload_files()}
+            title={m.drive_upload_files()}
+            data-testid="drive-upload"
+          >
+            <UploadIcon class="size-4" aria-hidden="true" />
+            <span>{m.drive_upload()}</span>
+          </button>
+          <button
+            type="button"
+            class="{toolbarBtn} -ml-px rounded-l-none px-1.5"
+            onclick={() => (uploadMenuOpen = !uploadMenuOpen)}
+            aria-expanded={uploadMenuOpen}
+            aria-haspopup="menu"
+            aria-label={m.drive_upload_more()}
+            title={m.drive_upload_more()}
+            data-testid="drive-upload-more"
+          >
+            <ChevronDownIcon class="size-4" aria-hidden="true" />
+          </button>
+          {#if uploadMenuOpen}
+            <div
+              class="absolute top-full right-0 z-20 mt-1 flex w-56 flex-col rounded-md border bg-popover p-1 text-sm shadow-md"
+              role="menu"
+              data-testid="drive-upload-menu"
+            >
+              <button
+                class="flex items-center gap-2 rounded px-3 py-2 text-left hover:bg-muted"
+                role="menuitem"
+                onclick={pickFiles}
+                data-testid="drive-upload-files"
+              >
+                <UploadIcon class="size-4 text-muted-foreground" aria-hidden="true" />
+                {m.drive_upload_menu_files()}
+              </button>
+              <button
+                class="flex items-center gap-2 rounded px-3 py-2 text-left hover:bg-muted"
+                role="menuitem"
+                onclick={pickFolder}
+                title={m.drive_upload_folder_hint()}
+                data-testid="drive-upload-folder"
+              >
+                <FolderUpIcon class="size-4 text-muted-foreground" aria-hidden="true" />
+                {m.drive_upload_menu_folder()}
+              </button>
+            </div>
+          {/if}
+        </div>
         <div class="relative">
           <Button
             size="sm"
@@ -1031,8 +1045,8 @@
           {/each}
         </div>
         <span class="text-xs text-muted-foreground tabular-nums" data-testid="drive-visible-count">
-          {isFiltered ? `${shown.length} of ${items.length}` : shown.length} item{(isFiltered
-            ? items.length
+          {isFiltered ? `${shown.length} of ${listed.length}` : shown.length} item{(isFiltered
+            ? listed.length
             : shown.length) === 1
             ? ''
             : 's'}
@@ -1053,43 +1067,6 @@
         agent={error.agent}
         attempted={`Working in Drive (${folderId ? `folder ${folderId}` : 'the top of the drive'})`}
       />
-    {/if}
-    {#if progress}
-      <div
-        class="flex flex-col gap-1.5 rounded-md border px-3 py-2 text-sm"
-        role="status"
-        data-testid="drive-upload-progress"
-      >
-        <p class="truncate">
-          Uploading {Math.min(progress.done + 1, progress.total)} of {progress.total} file{progress.total ===
-          1
-            ? ''
-            : 's'}{progress.current ? ` · ${progress.current}` : ''}
-        </p>
-        <progress
-          class="h-1.5 w-full accent-primary"
-          max={Math.max(progress.total, 1)}
-          value={progress.done}
-        >
-          {progress.done} of {progress.total}
-        </progress>
-      </div>
-    {/if}
-    {#if failures.length > 0}
-      <ErrorNotice
-        class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2"
-        testid="drive-upload-failures"
-        error={`${failures.length === 1 ? '1 item wasn’t' : `${failures.length} items weren’t`} uploaded:`}
-        attempted={`Uploading files to Drive (${folderId ? `folder ${folderId}` : 'the top of the drive'}); each item below says why it was refused`}
-      >
-        <ul class="max-h-48 list-disc overflow-y-auto pl-5 text-red-600">
-          {#each failures as failure, i (i)}
-            <li data-testid="drive-upload-failure">
-              <span class="font-medium">{failure.path}</span> — {failure.reason}
-            </li>
-          {/each}
-        </ul>
-      </ErrorNotice>
     {/if}
     {#if bulkFailed?.failed}
       <ErrorNotice
@@ -1161,7 +1138,7 @@
         <p class="text-sm font-medium">
           {#if results}
             No file or folder by that name.
-          {:else if isFiltered && items.length > 0}
+          {:else if isFiltered && listed.length > 0}
             {activeOrigin === 'mine' && kindFilter === 'all'
               ? 'Nothing in My drive yet.'
               : 'No items match this filter.'}
@@ -1169,7 +1146,7 @@
             {emptyText}
           {/if}
         </p>
-        {#if !results && isFiltered && items.length > 0}
+        {#if !results && isFiltered && listed.length > 0}
           <Button
             size="sm"
             variant="outline"
@@ -1194,17 +1171,16 @@
             </Button>
             <Button
               size="sm"
-              onclick={() => fileInput?.click()}
-              disabled={busy}
+              onclick={pickFiles}
               data-testid="drive-empty-upload"
             >
-              <UploadIcon class="size-4" aria-hidden="true" /> Upload files
+              <UploadIcon class="size-4" aria-hidden="true" /> {m.drive_upload_files()}
             </Button>
             <Button
               size="sm"
               variant="outline"
-              onclick={() => folderInput?.click()}
-              disabled={busy}
+              onclick={pickFolder}
+              title={m.drive_upload_folder_hint()}
               data-testid="drive-empty-upload-folder"
             >
               <FolderUpIcon class="size-4" aria-hidden="true" /> Upload folder
@@ -1597,14 +1573,44 @@
       data-testid="drive-drop-overlay"
     >
       <UploadIcon class="size-8 text-primary" aria-hidden="true" />
-      <p class="text-sm font-medium">Drop to upload to {dropDestination}</p>
+      <p class="text-sm font-medium">{m.drive_drop_to({ place: dropDestination })}</p>
+      <p class="text-[13px] text-muted-foreground">{m.drive_drop_hint()}</p>
     </div>
+  {/if}
+  {#if canEdit && !trashView}
+    <!-- The pickers behind Upload (files, several at once) and Upload ▾ Folder… (a whole folder). -->
+    <input
+      bind:this={fileInput}
+      type="file"
+      multiple
+      class="hidden"
+      tabindex="-1"
+      aria-hidden="true"
+      data-testid="drive-upload-input"
+      onchange={(e) => uploadPicked(e.currentTarget)}
+    />
+    <input
+      bind:this={folderInput}
+      type="file"
+      webkitdirectory
+      class="hidden"
+      tabindex="-1"
+      aria-hidden="true"
+      data-testid="drive-upload-folder-input"
+      onchange={(e) => uploadPicked(e.currentTarget)}
+    />
   {/if}
 </section>
 
-{#if clash}
-  {#key clash.conflict}
-    <UploadConflictDialog conflict={clash.conflict} onanswer={clash.answer} />
+{#if uploads}
+  <UploadTray snapshot={ups} manager={uploads} />
+{/if}
+
+{#if ups.question && uploads}
+  {@const q = ups.question}
+  {@const manager = uploads}
+  {#key q.jobId}
+    <UploadConflictDialog conflict={q} onanswer={(d) => manager.answer(q.jobId, d)} />
   {/key}
 {/if}
 

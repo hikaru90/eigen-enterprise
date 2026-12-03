@@ -68,8 +68,16 @@ export type DriveStore = {
   getFolders(ids: string[]): Promise<DriveFolder[]>
   getFile(id: string): Promise<DriveFile | null>
   getFiles(ids: string[]): Promise<DriveFile[]>
+  /** These folders and every folder above them, in one read (missing ids are simply absent). */
+  foldersWithAncestors(ids: string[]): Promise<DriveFolder[]>
   /** Direct children of a folder (null = the top level), trashed ones included. */
   children(folderId: string | null): Promise<{ folders: DriveFolder[]; files: DriveFile[] }>
+  /**
+   * The live (not trashed) files directly in a folder (null = the top level,
+   * then only `ownerId`'s when given) named `name`, or starting with `prefix`
+   * when given: an upload's name-clash lookup, never the whole folder.
+   */
+  liveFilesNamed(folderId: string | null, ownerId: string | null, name: string, prefix?: string): Promise<DriveFile[]>
   /** Direct children of many folders, for batched source removal. */
   childrenOfFolders(folderIds: string[]): Promise<{ folders: DriveFolder[]; files: DriveFile[] }>
   /** Every item whose name contains `query` (case-insensitive); everything when query is ''. */
@@ -171,11 +179,34 @@ export function memoryDriveStore(): DriveStore {
       const wanted = new Set(ids)
       return [...files.values()].filter((row) => wanted.has(row.id)).map((row) => ({ ...row }))
     },
+    async foldersWithAncestors(ids) {
+      const out = new Map<string, DriveFolder>()
+      const todo = [...ids]
+      while (todo.length > 0) {
+        const id = todo.pop()!
+        const f = folders.get(id)
+        if (!f || out.has(id)) continue
+        out.set(id, { ...f })
+        if (f.parentId) todo.push(f.parentId)
+      }
+      return [...out.values()]
+    },
     async children(folderId) {
       return {
         folders: [...folders.values()].filter((f) => f.parentId === folderId),
         files: [...files.values()].filter((f) => f.folderId === folderId),
       }
+    },
+    async liveFilesNamed(folderId, ownerId, name, prefix) {
+      return [...files.values()]
+        .filter(
+          (f) =>
+            f.folderId === folderId &&
+            !f.trashedAt &&
+            (ownerId === null || f.ownerId === ownerId) &&
+            (f.name === name || (prefix !== undefined && f.name.startsWith(prefix))),
+        )
+        .map((row) => ({ ...row }))
     },
     async childrenOfFolders(folderIds) {
       const wanted = new Set(folderIds)

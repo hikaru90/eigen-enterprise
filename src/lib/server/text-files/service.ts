@@ -682,6 +682,19 @@ export async function listThoughtsForTextFile(
   }))
 }
 
+/** Whether this Drive file is one of its owner's Memory documents (as the owner, their RLS session). */
+export async function isMemoryDocument(fileId: string, ownerId: string): Promise<boolean> {
+  const { withDbUser } = await import('$lib/server/db')
+  return withDbUser(ownerId, async (scoped) => {
+    const [row] = await scoped
+      .select({ id: memoryDocument.driveFileId })
+      .from(memoryDocument)
+      .where(and(eq(memoryDocument.driveFileId, fileId), eq(memoryDocument.userId, ownerId)))
+      .limit(1)
+    return row !== undefined
+  })
+}
+
 /**
  * Re-reads a document's text after it changed in Drive (its editor, an
  * upload over it) so the brain searches what it says now. Runs as the
