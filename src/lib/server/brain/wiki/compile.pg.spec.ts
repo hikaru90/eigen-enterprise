@@ -14,7 +14,7 @@ import { parsePage } from './markdown'
 import { buildPeoplePages, type WikiOrgPerson } from './people'
 import { wikiHistory, wikiIndex, wikiLog, wikiRead } from './read'
 import { hintEntityResolver } from './resolver'
-import { rebuildWiki } from './store'
+import { livePages, rebuildWiki, sealPlainWiki } from './store'
 
 /**
  * The wiki compiler on the test database (plan/phase-brain-wiki.md W3), with Jev and the model
@@ -137,7 +137,7 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
 
   /** Every live page's every section cites at least one live company item, and nothing else. */
   async function assertEverySectionCitesALiveItem(tx: AppDatabase) {
-    const pages = await tx.select().from(brainWikiPage).where(dsql`${brainWikiPage.deletedAt} is null and ${brainWikiPage.kind} not in ('person','role')`)
+    const pages = (await livePages(tx)).filter((p) => p.kind !== 'person' && p.kind !== 'role')
     for (const p of pages) {
       const { sections } = parsePage(p.body)
       expect(sections.length, p.slug).toBeGreaterThan(0)
@@ -308,6 +308,31 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
       expect((await wikiHistory(tx, 'company'))![0]).toMatchObject({ cause: 'rebuild', deleted: true })
       await compileAll(tx, f)
       expect((await wikiIndex(tx)).groups.flatMap((g) => g.entries.map((e) => e.slug)).sort()).toEqual(before)
+    })
+  })
+
+  it('sealed at rest: page and revision text is stored sealed and read back plain; old plain rows are sealed; an unsealed value fails loud', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain(fixture.map((i) => ({ op: 'upsert' as const, item: i })), tx)
+      await compileAll(tx, fakes())
+      const raw = await tx.select().from(brainWikiPage).where(eq(brainWikiPage.slug, 'stakeholder/acme-partnership'))
+      expect(raw[0]!.body).not.toContain('Acme Corp')
+      expect(raw[0]!.title).not.toContain('Acme')
+      expect(raw[0]!.indexLine).not.toContain('Acme')
+      const revs = await tx.select().from(brainWikiRevision).where(eq(brainWikiRevision.pageId, raw[0]!.id))
+      for (const r of revs) expect(r.body).not.toContain('Acme Corp')
+      const [acme] = await wikiRead(tx, ['stakeholder/acme-partnership'])
+      expect(acme!.body).toContain('Acme Corp')
+      expect((await wikiHistory(tx, 'stakeholder/acme-partnership'))![0]!.body).toContain('Acme Corp')
+      // Lexical recall still finds pages by their (sealed) index lines.
+      const { lexicalCandidates } = await import('./store')
+      expect((await lexicalCandidates(tx, 'acme partnership seats', 8)).map((p) => p.slug)).toContain('stakeholder/acme-partnership')
+      // A row written plain (before W5): unreadable until sealed, then read back as it was.
+      await tx.update(brainWikiPage).set({ title: 'Plain', indexLine: 'plain line', body: '# Plain\n' }).where(eq(brainWikiPage.id, raw[0]!.id))
+      await expect(wikiRead(tx, ['stakeholder/acme-partnership'])).rejects.toThrow('is not sealed')
+      expect(await sealPlainWiki(tx)).toBe(1)
+      expect(await sealPlainWiki(tx)).toBe(0)
+      expect((await wikiRead(tx, ['stakeholder/acme-partnership']))[0]!.title).toBe('Plain')
     })
   })
 
