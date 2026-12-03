@@ -4792,6 +4792,15 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "messages.share_file": {
+    input: {
+      "conversation_id": string
+      "file_id": string
+      "share_with_missing"?: boolean
+      "text"?: string
+    }
+    output: unknown
+  }
   "messages.thread": {
     input: {
       "message_id": string
@@ -6589,6 +6598,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.search",
   "messages.set_do_not_disturb",
   "messages.set_share_where",
+  "messages.share_file",
   "messages.thread",
   "messages.upload_attachments",
   "module_hub.file",
