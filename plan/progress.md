@@ -2,6 +2,29 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W2: the company graph, CB5 (merge `6b55cf40`)
+
+- **Schema** (migration `0228_company_graph`):
+  - `brain_entity`: 9 closed kinds in `src/lib/server/brain/graph/kinds.ts`. One Acme for the whole company, readable by every member;
+  - `brain_entity_alias` and `brain_resolution_log`;
+  - `brain_content`: one row per intake item, text sealed with the company key, embedding, tsvector, and `access_keys` (`u:<id>` / `*`, GIN);
+  - `brain_activity` (13 closed verbs, observations only) and `brain_content_entity`;
+  - RLS: content, mentions and activity are read only through access keys;
+  - AGE graph `company_brain` as a projection, with `$reader_keys` required on every read;
+  - excluded from the company export, because it is rebuilt from `brain_item`.
+- **Pipeline:**
+  - **Resolution:** members first by id or email, with no model; then key → alias → up to 3 embedding candidates → Jev `brain.entity_same` per candidate (all `different` → a new entity).
+  - **Extraction:** one gateway call in JSON mode with the closed kinds and verbs. Off-catalog values throw; empty is valid.
+  - **Compiler:** a third step of `tickBrainIntake`, at most 10 items and 120 model calls per tick.
+- **Search:** `companyBrainSearch` runs vector (iterative scan) + lexical + entity-seeded candidates, fused by RRF, then the existing reranker. Access is filtered before ranking (`brainAccessCondition`), and a spec pins every read to it.
+- **Tools:** `brain.search`, `brain.entity_list`, `brain.entity_get` (members); `brain.entity_merge` (admin, refuses to merge two members).
+- **Eval arm `graph`:** backfill, then compile until the queue is empty, then `brain.search` per member. It runs only with `--mode chat --provider platform`, since extraction needs a real model. **Not run yet** (the W6 run).
+- **Orchestrator changes at merge:**
+  - `brain.entity_same` was declared `enforced` with no reviewed log. Set to `shadow` and acted on through Jev's observed choice, the same as the wiki kinds, because the graph is in shadow too.
+  - Conflicts with W3 resolved: journal 228 → 229, tools, kinds, RLS, export rules, schema index; contracts regenerated.
+  - Gate: brain/job-queue/boot-wiring specs pass (113), `check` has 0 errors, migrations lint clean.
+- **Skipped for now (as planned):** Leiden communities, salience, prune and repair, query expansion. Co-mention edges are capped at 12 entities per item.
+
 ## 2026-12-03 — Brain wiki W3: the company wiki, store + compiler (merge `b96fbf06`)
 
 - **Schema** (migration `0229_company_wiki`):
