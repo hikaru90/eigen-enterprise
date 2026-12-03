@@ -29,6 +29,13 @@ export type PushPort = {
   send(userId: string, payload: { title: string; body: string; url: string; tag: string; badge: number }): Promise<void>
 }
 
+/** Closes a tag's notifications on all of a person's devices and sets the badge (src/lib/pwa/sw-core.ts ClearPush). */
+export type ClearPort = {
+  clear(userId: string, payload: { tag: string; badge: number }): Promise<void>
+}
+
+const tagOf = (conversationId: string) => `messages-${conversationId}`
+
 const snippet = (body: string, max = 140) => {
   const flat = body.replace(/\s+/g, ' ').trim()
   return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`
@@ -72,12 +79,24 @@ export async function notifyNewMessage(
         title: titleFor(userId),
         body,
         url: `/messages?c=${encodeURIComponent(c.id)}${m.parentId ? `&t=${encodeURIComponent(m.parentId)}` : ''}`,
-        tag: `messages-${c.id}`,
+        tag: tagOf(c.id),
         badge,
       })
+      // A read after this clears the notification on every device (clearReadNotifications).
+      await d.store.setPushed(c.id, userId, d.now ? d.now() : new Date())
     } catch (err) {
       console.error('[messages] push failed', { userId, conversationId: c.id, err })
     }
   }
   return recipients
+}
+
+/**
+ * Read on one device, gone on all (wish 0c009f9c): after markRead said a push had reached the
+ * person's devices since their last read, every device closes that conversation's
+ * notifications and sets the app-icon badge to the person's fresh total unread.
+ */
+export async function clearReadNotifications(d: MessagesDeps, push: ClearPort, userId: string, conversationId: string): Promise<void> {
+  const badge = (await listConversations(d, userId)).reduce((sum, c) => sum + c.unread, 0)
+  await push.clear(userId, { tag: tagOf(conversationId), badge })
 }

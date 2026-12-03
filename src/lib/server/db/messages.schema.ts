@@ -30,6 +30,8 @@ export const messageConversationMembers = pgTable(
     lastReadAt: timestamp('last_read_at', { withTimezone: true }),
     /** Last heartbeat while the person had this conversation open (push suppression). */
     viewingAt: timestamp('viewing_at', { withTimezone: true }),
+    /** Last new-message push to the person's devices (migration 0233): a later read clears them all (wish 0c009f9c). */
+    pushedAt: timestamp('pushed_at', { withTimezone: true }),
     joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.conversationId, t.userId], name: 'message_conversation_members_pk' })],

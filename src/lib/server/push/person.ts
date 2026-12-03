@@ -1,5 +1,5 @@
 import { withDbUser } from '$lib/server/db'
-import { sendPushToUser, type PushNotificationPayload, type SendPushResult } from './send'
+import { sendPushToUser, type PushClearPayload, type PushNotificationPayload, type SendPushResult } from './send'
 import { listPushSubscriptionsForUser } from './subscription'
 
 /**
@@ -14,7 +14,7 @@ import { listPushSubscriptionsForUser } from './subscription'
  */
 export async function pushToPerson(
   userId: string,
-  payload: PushNotificationPayload,
+  payload: PushNotificationPayload | PushClearPayload,
 ): Promise<SendPushResult | null> {
   return withDbUser(userId, async () => {
     if ((await listPushSubscriptionsForUser(userId)).length === 0) return null

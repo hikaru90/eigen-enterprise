@@ -193,4 +193,15 @@ describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', (
       { messageId: m.id, fileId: 'plain-file', position: 1, name: 'notes.md', mime: 'text/markdown', size: 4, voiceDurationMs: null },
     ])
   })
+
+  it('pushed_at (0233): when a push last reached a member, upserted next to the read mark (wish 0c009f9c)', async () => {
+    const store = dbMessagesStore(db)
+    const userId = `pg-spec-${randomUUID().slice(0, 8)}`
+    expect(await store.pushedAt(conversationId, userId)).toBeNull()
+    const at = new Date('2026-12-03T10:00:00.000Z')
+    await store.setPushed(conversationId, userId, at)
+    expect(await store.pushedAt(conversationId, userId)).toEqual(at)
+    await store.setLastRead(conversationId, userId, new Date('2026-12-03T10:01:00.000Z'))
+    expect(await store.pushedAt(conversationId, userId)).toEqual(at)
+  })
 })

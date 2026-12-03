@@ -1,3 +1,4 @@
+import { syncAppBadge } from '$lib/pwa/badge'
 import { ResumableStream, type StreamSource } from './resumable-stream'
 
 /**
@@ -5,6 +6,8 @@ import { ResumableStream, type StreamSource } from './resumable-stream'
  * person's unread count per conversation, seeded by the layout load at an
  * event id and kept current by the messages stream from that id on (every
  * frame carries the conversation's fresh count, so nothing is recounted here).
+ * The app-icon badge follows it on every page (wish 0c009f9c): a conversation read
+ * on another device arrives as a read frame and clears the badge here too.
  */
 export type UnreadSeed = { cursor: number; byConversation: Record<string, number> }
 
@@ -31,7 +34,10 @@ export class MessagesUnread {
   #counts = $state<Record<string, number>>({})
   #stream: ResumableStream | null = null
 
-  constructor(private readonly seed: UnreadSeed) {
+  constructor(
+    private readonly seed: UnreadSeed,
+    private readonly badge: (total: number) => void = (n) => void syncAppBadge(n),
+  ) {
     this.#counts = { ...seed.byConversation }
   }
 
@@ -40,13 +46,16 @@ export class MessagesUnread {
   }
 
   connect(create?: (url: string) => StreamSource): void {
+    this.badge(this.total)
     this.#stream = new ResumableStream({
       url: (after) => `/api/messages/stream?after=${after}`,
       initialCursor: this.seed.cursor,
       events: ['message', 'conversation', 'read'],
       onStatus: () => {},
       onEvent: (type, payload) => {
+        const before = this.total
         this.#counts = applyUnreadFrame(this.#counts, type, payload)
+        if (this.total !== before) this.badge(this.total)
       },
       ...(create ? { create } : {}),
     })

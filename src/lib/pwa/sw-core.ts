@@ -6,6 +6,13 @@
 export type PushPayload = { title: string; body: string; url: string; tag: string; badge?: number }
 
 /**
+ * A clear push (wishes 0c009f9c, 562a9a75): what a notification said was dealt with on some
+ * device — a conversation read, a reminder done — so every device closes the notifications
+ * with this tag and sets the app-icon badge (when given) to the fresh count.
+ */
+export type ClearPush = { clear: string; badge?: number }
+
+/**
  * What a push that cannot be read shows. A push must always show a
  * notification (iOS revokes subscriptions that stay silent), so a broken
  * payload is shown as broken rather than dropped or dressed up.
@@ -19,8 +26,10 @@ export const UNREADABLE_PUSH: PushPayload = {
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 
+const validBadge = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= 0)
+
 /** The server's payload (src/lib/server/push/send.ts), validated; anything else is UNREADABLE_PUSH. */
-export function parsePushPayload(data: { text(): string } | null): PushPayload {
+export function parsePushPayload(data: { text(): string } | null): PushPayload | ClearPush {
   if (!data) return UNREADABLE_PUSH
   let json: unknown
   try {
@@ -30,8 +39,12 @@ export function parsePushPayload(data: { text(): string } | null): PushPayload {
   }
   if (!json || typeof json !== 'object') return UNREADABLE_PUSH
   const p = json as Record<string, unknown>
+  if (p.clear !== undefined) {
+    if (!nonEmpty(p.clear) || !validBadge(p.badge)) return UNREADABLE_PUSH
+    return p.badge !== undefined ? { clear: p.clear, badge: p.badge as number } : { clear: p.clear }
+  }
   if (!nonEmpty(p.title) || !nonEmpty(p.body) || !nonEmpty(p.url) || !nonEmpty(p.tag)) return UNREADABLE_PUSH
-  if (p.badge !== undefined && !(Number.isInteger(p.badge) && (p.badge as number) >= 0)) return UNREADABLE_PUSH
+  if (!validBadge(p.badge)) return UNREADABLE_PUSH
   const out: PushPayload = { title: p.title, body: p.body, url: p.url, tag: p.tag }
   if (p.badge !== undefined) out.badge = p.badge as number
   return out
@@ -53,6 +66,33 @@ export function notificationFor(p: PushPayload): { title: string; options: Notif
       badge: '/notification-badge.png',
     },
   }
+}
+
+/** What clearNotifications needs of the worker's registration (a fake in tests). */
+export type ClearRegistration = {
+  getNotifications(filter?: { tag?: string }): Promise<Array<{ title: string; body: string; data: unknown; close(): void }>>
+  showNotification(title: string, options?: NotificationOptions & { renotify?: boolean }): Promise<void>
+}
+
+/**
+ * A clear push closes every notification with its tag. A push must still show one: WebKit
+ * counts a push that shows nothing against the subscription and revokes it after a few
+ * (Chrome falls back to its own "updated in the background" line). So the open one is
+ * replaced silently (same tag, no alert) and then closed; with nothing open for the tag
+ * (swiped away already) a silent one is shown and closed at once.
+ */
+export async function clearNotifications(reg: ClearRegistration, tag: string): Promise<void> {
+  const [open] = await reg.getNotifications({ tag })
+  await reg.showNotification(open?.title ?? 'eigenEnterprise', {
+    body: open?.body ?? 'Seen on another device.',
+    tag,
+    silent: true,
+    renotify: false,
+    data: open?.data ?? { url: '/' },
+    icon: '/app-icon/any-192.png',
+    badge: '/notification-badge.png',
+  })
+  for (const n of await reg.getNotifications({ tag })) n.close()
 }
 
 /** Where a tapped notification opens — always inside the app's own origin. */

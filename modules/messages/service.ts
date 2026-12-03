@@ -742,10 +742,17 @@ export async function conversationMembers(
   return out
 }
 
-export async function markRead(d: MessagesDeps, actorId: string, conversationId: string): Promise<void> {
+/**
+ * Marks the conversation read. `clearPushes`: a new-message push reached the person's devices
+ * since their last read, so the caller tells every device to close it and update the badge
+ * (wish 0c009f9c: read on one device, gone on all — notify.ts clearReadNotifications).
+ */
+export async function markRead(d: MessagesDeps, actorId: string, conversationId: string): Promise<{ clearPushes: boolean }> {
   const c = await visible(d, actorId, conversationId)
+  const [lastRead, pushed] = await Promise.all([d.store.lastReadAt(c.id, actorId), d.store.pushedAt(c.id, actorId)])
   await d.store.setLastRead(c.id, actorId, now(d))
   await d.store.appendEvent({ kind: 'conversation.read', conversationId: c.id, messageId: null, userId: actorId })
+  return { clearPushes: pushed !== null && (lastRead === null || pushed.getTime() > lastRead.getTime()) }
 }
 
 export async function setViewing(d: MessagesDeps, actorId: string, conversationId: string | null): Promise<void> {
