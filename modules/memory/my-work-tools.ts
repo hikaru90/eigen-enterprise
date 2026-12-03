@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
+import { HandoverError } from '$lib/server/memory/handover/service'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { MY_WORK_TOOL_NAMES } from './manifest'
 
@@ -95,12 +96,18 @@ export function createMyWorkTools(opts: MyWorkToolDeps = {}): ToolDescriptor[] {
 
 async function collectMyWork(ctx: ToolContext, run: RunTool): Promise<MyWorkResult> {
   const unavailable: MyWorkResult['unavailable'] = []
-  /** A source's read; a switched-off plugin is reported, everything else throws. */
+  /**
+   * A source's read. Reported in `unavailable` (with the source's own words): a switched-off
+   * plugin, or a source that refuses this person (handovers are for the company's members only).
+   * Everything else throws.
+   */
   const read = async <T>(source: MyWorkSource, name: string, input: unknown = {}): Promise<T | null> => {
     try {
       return (await run(ctx, name, input)) as T
     } catch (err) {
-      if (err instanceof KernelError && err.code === 'module_inactive') {
+      const off = err instanceof KernelError && err.code === 'module_inactive'
+      const refused = (err instanceof HandoverError && err.code === 'forbidden') || (err instanceof KernelError && err.code === 'permission_denied')
+      if (off || refused) {
         if (!unavailable.some((u) => u.source === source)) unavailable.push({ source, reason: err.message })
         return null
       }

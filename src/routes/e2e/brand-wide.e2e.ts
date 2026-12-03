@@ -131,11 +131,10 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   await page.setViewportSize({ width: 1280, height: 800 })
   await newOwner(context, page)
 
-  // Brand is a system module: listed, never "Off"; /brand opens straight on the picker.
-  await page.goto('/')
-  const brandNav = page.getByTestId('shell-nav-brand')
-  await expect(brandNav).toBeVisible()
-  await expect(brandNav).not.toContainText('Off')
+  // Brand is a system module, reached from Settings (it left the sidebar: wish 95027aca);
+  // /brand opens straight on the picker.
+  await page.goto('/settings')
+  await expect(page.getByTestId('shell-nav-brand')).toHaveCount(0)
   await page.goto('/brand')
   await expect(page.getByRole('heading', { name: 'Pick a direction' })).toBeVisible()
   await expect(page.getByText('The branding module is inactive')).toHaveCount(0)

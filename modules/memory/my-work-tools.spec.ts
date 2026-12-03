@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { KernelError } from '$lib/kernel/errors'
+import { HandoverError } from '$lib/server/memory/handover/service'
 import type { ToolContext } from '$lib/kernel/types'
 import { MY_WORK_TOOL_NAMES } from './manifest'
 import { createMyWorkTools, type MyWorkResult } from './my-work-tools'
@@ -90,6 +91,16 @@ describe('memory.my_work', () => {
     const out = await myWork(runner({ 'contacts.follow_ups': off }))
     expect(out.unavailable).toEqual([{ source: 'follow_up', reason: 'Contacts is off' }])
     expect(out.items.some((i) => i.source === 'follow_up')).toBe(false)
+  })
+
+  it('names a source that refuses this person (not a member of it) instead of failing the whole list', async () => {
+    const refused = () => {
+      throw new HandoverError('forbidden', 'Handovers are for the members of this company.')
+    }
+    const out = await myWork(runner({ 'handover.list': refused }))
+    expect(out.unavailable).toEqual([{ source: 'handover', reason: 'Handovers are for the members of this company.' }])
+    expect(out.items.some((i) => i.source === 'handover')).toBe(false)
+    expect(out.items.length).toBeGreaterThan(0)
   })
 
   it('fails loud on any other error', async () => {

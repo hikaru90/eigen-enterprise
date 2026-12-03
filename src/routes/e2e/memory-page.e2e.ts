@@ -95,6 +95,9 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     await expect(page.getByTestId('memory-settings').getByLabel('Minutes before')).toHaveValue('25')
   })
 
+  // The Company brain's pages carry their own tabs: back to Projects through the sidebar.
+  await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
+  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
   for (const [tab, path, title] of [
     ['tasks', '/m/memory/tasks', /^Tasks · Projects · eigenEnterprise$/],
     ['projects', '/m/memory/projects', /^Projects · Projects · eigenEnterprise$/],
@@ -111,6 +114,8 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
   }
 
   await page.goto('/m/memory/capture')
+  // A tap before hydration does nothing (the Ask bar is focused by a handler).
+  await waitForHydration(page)
   const stamp = Date.now()
   const raw = `TODO: call the printer about the flyer order ${stamp}`
 

@@ -80,6 +80,9 @@
 
   function onFocusIn(event: FocusEvent): void {
     if (active) return
+    // The brain mark is a link to the Company brain (wish b3333130): focusing it on the way to a
+    // click must not open the spotlight, whose layout jump would swallow the click.
+    if (event.target instanceof HTMLAnchorElement) return
     const from = event.relatedTarget
     returnTo = from instanceof HTMLElement && !inside(from) ? from : null
     active = true

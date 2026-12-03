@@ -153,4 +153,12 @@ describe('quick search in the spotlight (wish b932e322)', () => {
     await vi.waitFor(() => expect(calls).toContain('/api/search?q=zzz'))
     await expect.element(results()).not.toBeInTheDocument()
   })
+
+  it('focusing the brain mark (a link to the Company brain) does not open the spotlight (wish b3333130)', async () => {
+    renderShell()
+    const link = page.getByTestId('assistant-bar-brain-link')
+    await expect.element(link).toHaveAttribute('href', '/m/memory/capture')
+    ;(link.element() as HTMLElement).focus()
+    await expect.element(page.getByTestId('assistant-spotlight')).not.toHaveAttribute('role', 'dialog')
+  })
 })
