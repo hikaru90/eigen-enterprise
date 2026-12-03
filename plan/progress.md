@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-03 — Brain wiki W6: benchmark blocked on a model key (main @ local, 33 commits ahead of origin, not pushed)
+
+- **Ready:** `npm run eval:brain` static passes on main after `npm run module:build -- --all`, matching the ratchet: 18/22 reachable and the 5 known leaks.
+- **Blocked:** the real-model runs need `PLATFORM_LLM_*`. `.env` has `OPENROUTER_API_KEY=` empty, and the shell has no key, so all four arms stopped before measuring anything.
+- **To run** (owner): set a key, then `/private/tmp/…/scratchpad/w6.sh` or, per arm:
+  `PLATFORM_LLM_PROVIDER=openrouter PLATFORM_LLM_BASE_URL=$OPENROUTER_BASE_URL PLATFORM_LLM_API_KEY=<key> PLATFORM_LLM_MODEL_CHAT='~deepseek/deepseek-flash-latest' PLATFORM_LLM_MODEL_EMBEDDING='qwen/qwen3-embedding-8b' npm run eval:brain -- --mode chat --provider platform --arm a0|graph|wiki|hybrid --only K01,…,K22,O01,…,O10`
+- **Not pushed:** `npm run push` runs the gate including e2e, and e2e runs only on the owner's "commit push and release".
+- **Then:** the owner picks the production turn context (`PRODUCTION_BRAIN_TURN_CONTEXT` in `src/lib/server/boot.ts`) from the numbers, and the shadow kinds get their log review.
+
 ## 2026-12-03 — Brain wiki W4: the query path and eval arms (merge `2d1adaf8`, integrated onto W2 + W5)
 
 - **Turn context:** `wikiTurnContext(reader, 6000)` = the overview page + the index grouped by kind, as pure structure with no model. Past the budget it goes two-level: per-kind counts, the most recent lines, and `brain.wiki_index {kind}`.
