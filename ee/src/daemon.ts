@@ -32,6 +32,8 @@ import { boxRollbackDeps, lastUpgradeOutcome } from './rollback-box.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
 import { usageRoute, usageTarget } from './usage.ts'
+import { RESTORE_UNIT } from './backup/restore.ts'
+import { httpProbe, Watchdog, watchdogHeld, watchdogTargets, type ContractCache, type WatchdogDeps } from './watchdog.ts'
 
 /**
  * The control API (§3.1): typed verbs over a unix socket, readable only by root
@@ -41,6 +43,8 @@ import { usageRoute, usageTarget } from './usage.ts'
 
 export class Ee {
   private queue: Promise<unknown> = Promise.resolve()
+  /** Work in the queue (running or waiting): the watchdog stays out of the way while it is not 0. */
+  private queued = 0
   readonly repo: CompanyRepo
   journal!: Journal
   lastReconcileError: string | null = null
@@ -54,6 +58,8 @@ export class Ee {
   readonly previews: PreviewService
   /** Module workloads (modules.ts, plan/phase-upgrades-u2.md §5). */
   readonly modules: ModuleService
+  /** Restarts a hung live slot (watchdog.ts); the daemon runs its steps. */
+  readonly watchdog: Watchdog
   /** The edge as the last reconcile rendered it from desired state (previews are added on load). */
   private edgeBase: CaddyInput | null = null
   private edgeQueue: Promise<unknown> = Promise.resolve()
@@ -66,6 +72,7 @@ export class Ee {
     upgradeDeps: Partial<UpgradeServiceDeps> = {},
     previewDeps: Partial<PreviewDeps> = {},
     moduleDeps: Partial<ModuleServiceDeps> = {},
+    watchdogDeps: Partial<WatchdogDeps> = {},
   ) {
     this.repo = new CompanyRepo(sys, PATHS.company)
     this.backups = new BackupService({
@@ -173,6 +180,36 @@ export class Ee {
       exclusive: (fn) => this.exclusive(fn),
       ...moduleDeps,
     })
+    const contracts: ContractCache = new Map()
+    this.watchdog = new Watchdog({
+      now: () => sys.now().getTime(),
+      targets: () => watchdogTargets(sys, this.journal, contracts),
+      probe: httpProbe,
+      run: (cmd, args) => sys.run(cmd, args),
+      busy: () => this.watchdogBusy(),
+      exclusive: (fn) => this.exclusive(fn),
+      record: async (type, workload, message, data) => {
+        emit(this.journal, sys, type, workload, message, data)
+        await saveJournal(sys, this.journal)
+      },
+      log: (line) => console.error(line),
+      ...watchdogDeps,
+    })
+  }
+
+  /**
+   * Why the watchdog must not probe or restart now: ee is applying a change (a deploy may be
+   * switching slots), an update or restore runs, or an install/upgrade in another process holds it.
+   */
+  async watchdogBusy(): Promise<string | null> {
+    if (this.queued > 0) return 'ee is applying a change (a deploy may be switching slots)'
+    const held = await watchdogHeld(this.sys, (line) => console.error(line))
+    if (held) return held
+    const active = async (unit: string) => (await this.sys.run('systemctl', ['is-active', '--quiet', unit])).code === 0
+    if (await active(UPGRADE_UNIT)) return 'an update from Settings → Updates is running'
+    if (await active(`${FLEET_UPGRADE_UNIT}.service`)) return 'the hosting provider is updating this server'
+    if (await active(RESTORE_UNIT)) return 'a restore is running'
+    return this.restore.busyNow()
   }
 
   /**
@@ -209,7 +246,8 @@ export class Ee {
 
   /** Serialize every mutation and reconcile; ee never runs two at once. */
   exclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn, fn)
+    this.queued++
+    const next = this.queue.then(fn, fn).finally(() => void this.queued--)
     this.queue = next.catch(() => undefined)
     return next
   }
