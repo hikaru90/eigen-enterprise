@@ -741,3 +741,97 @@ describe('drive-browser: unified overview origins and filter pills', () => {
     expect(page.getByTestId('drive-origin-badge').elements()).toHaveLength(0)
   })
 })
+
+describe('drive-browser on a phone (wish 730c7a46)', () => {
+  const long = (i: number): DriveItem & { canEdit: boolean; canManage: boolean; origin: DriveOrigin; originLabel: string } => ({
+    ...image,
+    id: `cad-${i}`,
+    name: `Angebot-CAD-Zeichnung-${i}-final.dwg`,
+    mime: 'application/octet-stream',
+    canEdit: true,
+    canManage: true,
+    origin: 'mine',
+    originLabel: 'My drive',
+  })
+  /** A one-finger flick across `el` (touch events, as a phone sends them). */
+  const flick = (el: Element, from: number, to: number) => {
+    const at = (x: number) => new Touch({ identifier: 3, target: el, clientX: x, clientY: 200 })
+    for (const [type, x] of [
+      ['touchstart', from],
+      ['touchmove', (from + to) / 2],
+      ['touchend', to],
+    ] as const) {
+      const t = at(x)
+      el.dispatchEvent(
+        new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+      )
+    }
+  }
+  const overview = (items: DriveItem[]) => ({
+    props: { company: null, folderId: null, root: { label: 'Overview', href: '/drive' }, items, canEdit: true },
+  })
+
+  beforeEach(async () => {
+    localStorage.clear()
+    vi.resetAllMocks()
+    delete (globalThis as Record<symbol, unknown>)[DRIVE_UPLOADS_KEY]
+    await page.viewport(390, 800)
+  })
+
+  it('the list scrolls sideways inside itself and the file name stays in view', async () => {
+    render(DriveBrowser, overview([long(1), long(2)]))
+    const scroller = page.getByTestId('drive-dropzone').element() as HTMLElement
+    const name = page.getByRole('link', { name: 'Angebot-CAD-Zeichnung-1-final.dwg', exact: true }).element()
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth)
+    // The name gets room of its own instead of being squeezed to nothing beside the badges and actions.
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(100)
+    scroller.scrollLeft = scroller.scrollWidth
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0)
+    const box = scroller.getBoundingClientRect()
+    const shown = name.getBoundingClientRect()
+    // Scrolled all the way to the actions, the checkbox and the name are still there (sticky).
+    expect(shown.left).toBeGreaterThanOrEqual(box.left)
+    expect(shown.left).toBeLessThan(box.left + 120)
+  })
+
+  it('a sideways swipe on the list scrolls it; the shell only gets it when there is nothing left to scroll that way', async () => {
+    const { container } = render(DriveBrowser, overview([long(1)]))
+    // The shell's side-swipe (app-shell.svelte) on the page around the listing.
+    const onswipe = vi.fn()
+    const { sideSwipe } = await import('$lib/gestures/side-swipe-action')
+    const handle = sideSwipe(container as HTMLElement, { onswipe })
+    try {
+      const scroller = page.getByTestId('drive-dropzone').element() as HTMLElement
+      const row = page.getByTestId('drive-row').element()
+      // At its start: a swipe left scrolls the list on, so it is the list's.
+      flick(row, 300, 60)
+      expect(onswipe).not.toHaveBeenCalled()
+      // Nothing to scroll back: a swipe right is the shell's (it opens the drawer).
+      flick(row, 60, 300)
+      expect(onswipe).toHaveBeenCalledWith('right')
+      onswipe.mockClear()
+      scroller.scrollLeft = scroller.scrollWidth
+      await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0)
+      flick(row, 60, 300)
+      expect(onswipe).not.toHaveBeenCalled()
+      flick(row, 300, 60)
+      expect(onswipe).toHaveBeenCalledWith('left')
+    } finally {
+      if (handle) handle.destroy?.()
+    }
+  })
+
+  it('"Sort loose files" stands out in royal blue (the website’s blue accent, wish a8561995)', async () => {
+    const { default: FolderSuggestions } = await import('./folder-suggestions.svelte')
+    render(FolderSuggestions)
+    const sort = page.getByTestId('drive-folder-suggestions-refresh')
+    await expect.element(sort).toHaveClass(/(^|\s)bg-\(--tone-blue\)(\s|$)/)
+    await expect.element(sort).toHaveClass(/(^|\s)text-white(\s|$)/)
+  })
+
+  it('the path (the listing’s title) takes its own line above the search and buttons', async () => {
+    render(DriveBrowser, overview([long(1)]))
+    await expect.element(page.getByTestId('drive-path')).toHaveClass(/(^|\s)basis-full(\s|$)/)
+    await expect.element(page.getByTestId('drive-path')).toHaveClass(/(^|\s)sm:basis-auto(\s|$)/)
+  })
+})

@@ -78,7 +78,7 @@
   }
 </script>
 
-<section class="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3" aria-label="Suggested folders" data-testid="drive-folder-suggestions">
+<section class="mx-4 mt-3 flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3 sm:mx-6" aria-label="Suggested folders" data-testid="drive-folder-suggestions">
   <div class="flex flex-wrap items-center gap-2 text-sm">
     <FolderInputIcon class="size-4 text-primary" aria-hidden="true" />
     <button type="button" class="font-medium" onclick={() => (open = !open)} aria-expanded={open} data-testid="drive-folder-suggestions-toggle">
@@ -88,7 +88,8 @@
     {#if open && suggestions.length > 1}
       <Button size="sm" onclick={() => accept(suggestions.map((s) => s.id))} disabled={busy} data-testid="drive-folder-suggestions-accept-all">Accept all</Button>
     {/if}
-    <Button size="sm" variant="outline" onclick={refresh} disabled={busy} data-testid="drive-folder-suggestions-refresh">
+    <!-- Royal blue (the website's blue accent, --tone-blue): the feature is easy to miss otherwise (wish a8561995). -->
+    <Button size="sm" class="bg-(--tone-blue) text-white hover:bg-(--tone-blue)/90" onclick={refresh} disabled={busy} data-testid="drive-folder-suggestions-refresh">
       {busy ? 'Working…' : 'Sort loose files'}
     </Button>
   </div>

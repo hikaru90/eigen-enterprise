@@ -768,11 +768,12 @@
     {@const label = item.originLabel ?? style.fallbackLabel}
     <span
       class="inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-px text-xs font-medium {style.badge}"
+      title={label}
       data-testid="drive-origin-badge"
       data-origin={item.origin}
     >
       <OriginIcon class="size-3 shrink-0" aria-hidden="true" />
-      {label}
+      <span class="drive-badge-label">{label}</span>
     </span>
   {/if}
 {/snippet}
@@ -794,7 +795,7 @@
     {#if !trashView}
       <nav
         aria-label="Folder path"
-        class="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-base"
+        class="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-1 text-base sm:basis-auto"
         data-testid="drive-path"
       >
         <a
@@ -815,17 +816,17 @@
         {/each}
       </nav>
     {:else}
-      <h2 class="min-w-0 flex-1 text-base font-semibold">Trash</h2>
+      <h2 class="min-w-0 flex-1 basis-full text-base font-semibold sm:basis-auto">Trash</h2>
     {/if}
 
     {#if showToolbar}
-      <form class="relative" onsubmit={submitSearch} role="search">
+      <form class="relative basis-full sm:basis-auto" onsubmit={submitSearch} role="search">
         <SearchIcon
           class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <input
-          class="h-8 w-44 rounded-md border border-input bg-background pr-2 pl-8 text-sm outline-none focus-visible:ring-2 -ring sm:w-60"
+          class="h-8 w-full rounded-md border border-input bg-background pr-2 pl-8 text-sm outline-none focus-visible:ring-2 -ring sm:w-60"
           placeholder="Search by name"
           bind:value={search}
           aria-label="Search Drive by name"
@@ -1120,7 +1121,7 @@
     </div>
   {/if}
 
-  <div class="min-h-0 flex-1 overflow-auto px-2 pb-10 sm:px-4" data-testid="drive-dropzone">
+  <div class="drive-scroll min-h-0 flex-1 pb-10" data-testid="drive-dropzone">
     {#if shown.length === 0}
       <div
         class="flex flex-col items-center gap-3 px-4 py-20 text-center"
@@ -1192,11 +1193,14 @@
       <!-- Optional columns follow the list's own width (container queries), not the window's:
            beside the nav and the Drive sections a 1280px window leaves ~800px, and fixed
            columns sized for the window squeezed the name to nothing. The name keeps ≥ ~14rem. -->
-      <div class="@container">
-        <table class="w-full table-fixed text-sm" data-testid="drive-list">
+      <!-- Phones and narrow panes (wish 730c7a46): a normal table that scrolls sideways inside this
+           listing (the drop zone scrolls), never squeezing the name; the checkbox and the name stay
+           put while it scrolls (scoped styles below). -->
+      <div class="drive-list-frame px-2 @container sm:px-4">
+        <table class="drive-table w-full table-fixed text-sm" data-testid="drive-list">
           <thead class="sticky top-0 z-10 bg-background text-left text-xs text-muted-foreground">
             <tr class="border-b border-border">
-              <th scope="col" class="w-10 py-2 pr-1 pl-3">
+              <th scope="col" class="drive-sticky drive-sticky-check w-10 py-2 pr-1 pl-3">
                 <input
                   type="checkbox"
                   class="size-4 align-middle accent-primary"
@@ -1207,7 +1211,7 @@
                   onclick={onToggleAll}
                 />
               </th>
-              <SortableHead label="Name" sortKey="name" {sort} class="px-3 py-2" onsort={sortBy} />
+              <SortableHead label="Name" sortKey="name" {sort} class="drive-sticky drive-sticky-name px-3 py-2" onsort={sortBy} />
               <SortableHead
                 label="Owner"
                 sortKey="owner"
@@ -1219,7 +1223,7 @@
                 label={trashView ? 'Trashed' : 'Modified'}
                 sortKey="when"
                 {sort}
-                class="hidden w-32 px-3 py-2 @xl:table-cell"
+                class="w-32 px-3 py-2"
                 onsort={sortBy}
               />
               <SortableHead
@@ -1233,7 +1237,7 @@
                 label="Size"
                 sortKey="size"
                 {sort}
-                class="hidden w-24 px-3 py-2 @2xl:table-cell"
+                class="w-24 px-3 py-2"
                 onsort={sortBy}
               />
               <th class="w-52 px-3 py-2"><span class="sr-only">Actions</span></th>
@@ -1263,7 +1267,7 @@
                 ondragstart={(e) => draggable(item) && onRowDragStart(e, item)}
                 ondragend={onRowDragEnd}
               >
-                <td class="py-2 pr-1 pl-3">
+                <td class="drive-sticky drive-sticky-check py-2 pr-1 pl-3">
                   <input
                     type="checkbox"
                     class="size-4 align-middle accent-primary"
@@ -1273,7 +1277,7 @@
                     onclick={(e) => onCheck(e, item)}
                   />
                 </td>
-                <td class="px-3 py-2">
+                <td class="drive-sticky drive-sticky-name px-3 py-2">
                   <span class="flex min-w-0 items-center gap-2.5">
                     <span
                       class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md {thumb
@@ -1315,9 +1319,11 @@
                         data-testid="drive-readonly-badge"
                       >
                         <LockIcon class="size-3" aria-hidden="true" />
-                        {item.origin === 'source' && item.originLabel === desc.readOnlyFrom
-                          ? 'Read-only'
-                          : `${desc.readOnlyFrom} · read-only`}
+                        <span class="drive-badge-label"
+                          >{item.origin === 'source' && item.originLabel === desc.readOnlyFrom
+                            ? 'Read-only'
+                            : `${desc.readOnlyFrom} · read-only`}</span
+                        >
                       </span>
                     {/if}
                     {#if desc?.shared}
@@ -1326,7 +1332,8 @@
                         title="Shared with others"
                         data-testid="drive-shared-badge"
                       >
-                        <UsersIcon class="size-3" aria-hidden="true" /> Shared
+                        <UsersIcon class="size-3" aria-hidden="true" />
+                        <span class="drive-badge-label">Shared</span>
                       </span>
                     {/if}
                     {#if archivedMark(item)}
@@ -1335,7 +1342,8 @@
                         title={item.archivedAt ? 'Archived' : 'In an archived folder'}
                         data-testid="drive-archived-badge"
                       >
-                        <ArchiveIcon class="size-3" aria-hidden="true" /> Archived
+                        <ArchiveIcon class="size-3" aria-hidden="true" />
+                        <span class="drive-badge-label">Archived</span>
                       </span>
                     {/if}
                     {#if here.length > 0}
@@ -1363,7 +1371,7 @@
                     <span class="text-muted-foreground">—</span>
                   {/if}
                 </td>
-                <td class="hidden px-3 py-2 text-muted-foreground @xl:table-cell">
+                <td class="px-3 py-2 text-muted-foreground">
                   <time
                     datetime={new Date(whenOf(item)).toISOString()}
                     title={fullWhen(whenOf(item))}>{shortWhen(whenOf(item))}</time
@@ -1376,7 +1384,7 @@
                     —
                   {/if}
                 </td>
-                <td class="hidden px-3 py-2 text-muted-foreground tabular-nums @2xl:table-cell"
+                <td class="px-3 py-2 text-muted-foreground tabular-nums"
                   >{item.type === 'file' ? formatSize(item.size) : '—'}</td
                 >
                 <td class="px-3 py-1.5 text-right">
@@ -1393,7 +1401,7 @@
       </div>
     {:else}
       <ul
-        class="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
+        class="grid grid-cols-2 gap-3 px-2 pt-3 sm:grid-cols-3 sm:px-4 lg:grid-cols-4 xl:grid-cols-6"
         data-testid="drive-grid"
       >
         {#each visible as item (item.type + item.id)}
@@ -1617,3 +1625,55 @@
 {#if nameDialog}
   <NameDialog {...nameDialog} onclose={() => (nameDialog = null)} />
 {/if}
+
+<style>
+  /*
+   * The list as a normal table on phones and in narrow panes (wish 730c7a46): it keeps a width
+   * where the name has room (the drop zone around it scrolls sideways), and while it is wider than
+   * the listing the checkbox and the name stay at the left edge and the badges show as icons.
+   * Sticky cells need a background of their own: the row's tints mixed onto the page's.
+   */
+  /* The listing's one scroller, both ways: the shell's side-swipe leaves a swipe it can still scroll to it. */
+  .drive-scroll {
+    overflow: auto;
+  }
+  .drive-list-frame {
+    container: drive-list / inline-size;
+  }
+  .drive-table {
+    min-width: 44rem;
+  }
+  /* :global: the Name header is the shared SortableHead's own <th>. */
+  @container drive-list (max-width: 44rem) {
+    .drive-table :global(.drive-sticky) {
+      position: sticky;
+      z-index: 1;
+      background-color: var(--background);
+    }
+    .drive-table :global(.drive-sticky-check) {
+      left: 0;
+    }
+    .drive-table :global(.drive-sticky-name) {
+      left: 2.5rem;
+    }
+    /* The name keeps 14rem; what is right of it scrolls past. */
+    .drive-table :global(th.drive-sticky-name) {
+      width: 14rem;
+    }
+    /* Badges shrink to their icon (and colour): the label stays for screen readers. */
+    .drive-badge-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .drive-table :global(tr:hover > .drive-sticky) {
+      background-color: color-mix(in oklab, var(--muted) 50%, var(--background));
+    }
+    .drive-table :global(tr[data-selected] > .drive-sticky) {
+      background-color: color-mix(in oklab, var(--primary) 5%, var(--background));
+    }
+  }
+</style>
