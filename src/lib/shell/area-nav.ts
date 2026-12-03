@@ -1,5 +1,6 @@
 import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
+import { m } from '$lib/paraglide/messages.js'
 
 /**
  * Sub-navigation tabs for the shell's areas (one page frame, C3b): every
@@ -38,10 +39,36 @@ export const WEBSITE_TABS: readonly AreaTab[] = [
 export const BRAND_TABS: readonly AreaTab[] = [
   // The design system view (/brand/system) belongs to Style: its own tab only
   // sent you back to Style while no style was chosen (Contribute polish).
-  { id: 'style', label: 'Style', href: '/brand', match: ['/brand/system'] },
-  { id: 'material', label: 'Material', href: '/brand/material' },
-  { id: 'social', label: 'Social', href: '/brand/social' },
-  { id: 'extract', label: 'Extract', href: '/brand/extract' },
+  // Labels are read in the current locale each time (Paraglide getters), not frozen at import.
+  {
+    id: 'style',
+    get label() {
+      return m.brand_tab_style()
+    },
+    href: '/brand',
+    match: ['/brand/system'],
+  },
+  {
+    id: 'material',
+    get label() {
+      return m.brand_tab_material()
+    },
+    href: '/brand/material',
+  },
+  {
+    id: 'social',
+    get label() {
+      return m.brand_tab_social()
+    },
+    href: '/brand/social',
+  },
+  {
+    id: 'extract',
+    get label() {
+      return m.brand_tab_extract()
+    },
+    href: '/brand/extract',
+  },
 ]
 
 /** Drive (D1): your own files, what others shared with you, and the trash. */

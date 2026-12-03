@@ -176,6 +176,7 @@ export default defineConfig({
       'modules/website/components/app-detail-settings.svelte.spec.ts',
       'src/lib/components/agent-run-feed.svelte.spec.ts',
       'src/lib/components/page/page-header.svelte.spec.ts',
+      'src/lib/components/page/company-header.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',
       'src/lib/components/page/status-pill.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',

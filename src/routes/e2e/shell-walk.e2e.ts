@@ -140,6 +140,15 @@ test('every navigation entry and settings section renders inside the one shell',
   await expect(page.getByRole('heading', { level: 2, name: 'Members & invites' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/company-members.png`, fullPage: true })
 
+  // AI Co-workers is a Company tab, not a sidebar entry (Contribute d432ec2c): same address.
+  await expect(sidebar(page).getByTestId('shell-nav-coworkers')).toHaveCount(0)
+  await expect(page.getByTestId('company-nav-coworkers')).toHaveText('AI Co-workers')
+  await page.getByTestId('company-nav-coworkers').click()
+  await expect(page).toHaveURL(/\/coworkers$/)
+  await expectInShell(page, 'company', /AI Co-workers/)
+  await expect(page.getByTestId('company-nav-coworkers')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
+
   const sections: Array<[string, RegExp, string]> = [
     ['llm',/\/settings\/llm$/, 'AI provider'],
     ['ai-usage', /\/settings\/ai-usage$/, 'AI usage'],
