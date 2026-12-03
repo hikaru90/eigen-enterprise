@@ -96,6 +96,16 @@ export type UploadSnapshot = {
   refreshError: string | null
 }
 
+/** What there is before any upload (and during a server render, which never uploads). */
+export const NO_UPLOADS: UploadSnapshot = {
+  jobs: [],
+  batches: [],
+  question: null,
+  landed: [],
+  summary: { total: 0, done: 0, failed: 0, active: 0, loaded: 0, size: 0 },
+  refreshError: null,
+}
+
 type Win = Pick<Window, 'addEventListener' | 'removeEventListener'>
 export type UploadManagerDeps = {
   send: SendFile

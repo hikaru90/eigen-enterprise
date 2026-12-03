@@ -16,7 +16,7 @@ export const xhrUpload: SendFile = (folderId, file, onConflict: OnConflict, onPr
     xhr.open('POST', '/api/drive/upload')
     xhr.upload.onprogress = (e) => onProgress(e.loaded, e.lengthComputable ? e.total : file.size)
     xhr.onload = () => {
-      let body: unknown = null
+      let body: unknown
       try {
         body = xhr.responseText ? JSON.parse(xhr.responseText) : null
       } catch {
