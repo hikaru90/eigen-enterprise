@@ -277,6 +277,13 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
   brain_item: excluded('derived from the modules’ own tables (the brain’s intake copy); rebuilt by brain.intake_backfill'),
   brain_item_consumer_state: excluded('the compilers’ work queue over brain_item; rebuilt with it'),
+  // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
+  brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_resolution_log: excluded('the company graph’s resolution log; rebuilt by the graph compiler'),
+  brain_content: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_content_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_activity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
   thought_neighbor: excluded('derived from Memory (nearest neighbours); rebuilt from thought'),
   entity_top_thoughts: excluded('derived from Memory (ranking cache)'),
   entity_resolution_log: excluded('derived from Memory (how mentions were matched)'),
