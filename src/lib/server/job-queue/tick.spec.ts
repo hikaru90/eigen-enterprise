@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
   patternsTickMock: vi.fn(async () => {}),
   brainIntakeTickMock: vi.fn(async () => {}),
+  brainWikiTickMock: vi.fn(async () => {}),
   calendarTickMock: vi.fn(async () => {}),
   domainsTickMock: vi.fn(async () => {}),
   rhythmsTickMock: vi.fn(async () => {}),
@@ -50,6 +51,9 @@ vi.mock('./patterns-tick', () => ({
 }))
 vi.mock('$lib/server/brain/intake/tick', () => ({
   tickBrainIntake: brainIntakeTickMock,
+}))
+vi.mock('$lib/server/brain/wiki/tick', () => ({
+  tickBrainWiki: brainWikiTickMock,
 }))
 vi.mock('$lib/server/plugins/background', () => ({
   pluginOn: pluginOnMock,
@@ -124,6 +128,8 @@ describe('tickGlobalJobQueue', () => {
     expect(brainIntakeTickMock).toHaveBeenCalledOnce()
     // Messages' brain reconcile (its module tick) runs on every tick; it throttles itself.
     expect(messagesBrainTickMock).toHaveBeenCalledOnce()
+    // The company wiki's compiler (W3) runs on every tick, after the intake.
+    expect(brainWikiTickMock).toHaveBeenCalledOnce()
     expect(pluginOnMock).not.toHaveBeenCalledWith('coworkers', expect.anything())
     expect(pluginOnMock).toHaveBeenCalledWith('memory', 'overnight consolidation')
     expect(pluginOnMock).toHaveBeenCalledWith('email', 'email background work (DNS checks, scheduled sends, flows)')

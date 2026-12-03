@@ -92,6 +92,7 @@ export const AI_TASKS = {
   'brain.patterns_digest': { product: 'brain', label: "What's happening digests" },
   'brain.memory_patterns': { product: 'brain', label: 'Brain patterns' },
   'brain.lightning_deck': { product: 'brain', label: 'Lightning questions' },
+  'brain.wiki_compile': { product: 'brain', label: 'Company wiki pages' },
 
   'decisions.judge': { product: 'decisions', label: 'Decision model calls' },
 

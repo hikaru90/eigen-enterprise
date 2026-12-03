@@ -6,6 +6,7 @@ import { driveFolderFit } from './drive/decision-kinds'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from './memory/brain-report'
+import { brainWikiContradicts, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
 import { memoryWorthKeeping } from './memory/proactive-capture'
@@ -56,6 +57,17 @@ describe('the decision kinds catalog', () => {
     expect(brainMetaLevel.status).toBe('shadow')
     expect(brainMetaLevel.choices).toEqual(['shared', 'abstract', 'private'])
     expect(brainMetaLevel.lowConfidence).toBe(0)
+  })
+
+  it('declares the wiki compiler’s kinds (W3): touches, new page, source page, contradicts — shadow, in the brain namespace', () => {
+    expect(DECISION_KINDS.get('brain.wiki_touches')).toBe(brainWikiTouches)
+    expect(DECISION_KINDS.get('brain.wiki_new_page')).toBe(brainWikiNewPage)
+    expect(DECISION_KINDS.get('brain.wiki_source_page')).toBe(brainWikiSourcePage)
+    expect(DECISION_KINDS.get('brain.wiki_contradicts')).toBe(brainWikiContradicts)
+    for (const k of [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts]) expect(k.status).toBe('shadow')
+    expect(brainWikiNewPage.choices).toEqual(['project', 'outcome', 'stakeholder', 'topic', 'product', 'glossary', 'none'])
+    expect(brainWikiTouches.batch).toBeDefined()
+    expect(brainWikiContradicts.choices).toEqual(['consistent', 'supersedes', 'disputes'])
   })
 
   it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module (or a tool namespace one owns)', async () => {

@@ -732,3 +732,26 @@ CREATE POLICY brain_item_audience_read ON brain_item
 
 ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;
+
+-- The company wiki (drizzle/0229_company_wiki.sql; keep identical): every signed-in member reads;
+-- only the compiler and the admin tools write (admin pool).
+ALTER TABLE brain_wiki_page ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_page FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_page_member_read ON brain_wiki_page;
+CREATE POLICY brain_wiki_page_member_read ON brain_wiki_page FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_revision ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_revision FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_revision_member_read ON brain_wiki_revision;
+CREATE POLICY brain_wiki_revision_member_read ON brain_wiki_revision FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_citation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_citation FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_citation_member_read ON brain_wiki_citation;
+CREATE POLICY brain_wiki_citation_member_read ON brain_wiki_citation FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_log FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_log_member_read ON brain_wiki_log;
+CREATE POLICY brain_wiki_log_member_read ON brain_wiki_log FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_schema ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_schema FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_schema_member_read ON brain_wiki_schema;
+CREATE POLICY brain_wiki_schema_member_read ON brain_wiki_schema FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
