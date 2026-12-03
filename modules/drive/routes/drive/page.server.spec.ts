@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { drivePage, requestActor } from '../../http'
 import { memoryEditLockStore } from '../../locks'
 import { memoryDriveAccess } from '../../memory-access'
@@ -12,7 +13,6 @@ import {
   type Actor,
 } from '../../service'
 import { createDriveSourceWriter } from '../../source-writer'
-import { diskBlobStore } from '$lib/server/drive-files/storage'
 import { memoryDriveStore } from '../../store'
 
 const { holder } = vi.hoisted(() => ({
@@ -75,10 +75,17 @@ describe('/drive +page.server load (overview)', () => {
     await writer.ensureRoot('repos', 'GitHub')
   })
 
+  it('registers the listing key, so an upload refreshes only the listing (invalidate drive:listing)', async () => {
+    const depends = vi.fn()
+    await load({ locals: { user: { id: 'alice' } }, url: new URL('http://x/drive'), depends } as never)
+    expect(depends).toHaveBeenCalledWith('drive:listing')
+  })
+
   it('loads unified overview items across mine, shared, messages and sources with descriptions', async () => {
     const data = (await load({
       locals: { user: { id: 'alice' } },
       url: new URL('http://x/drive'),
+      depends: vi.fn(),
     } as never)) as {
       items: Array<{ type: string; id: string; name: string; origin: string; originLabel: string }>
       canEdit: boolean
@@ -112,6 +119,7 @@ describe('/drive +page.server load (overview)', () => {
     const data = (await load({
       locals: { user: { id: 'alice' } },
       url: new URL('http://x/drive?origin=mine'),
+      depends: vi.fn(),
     } as never)) as {
       items: Array<{ origin: string }>
       origin: string | null
@@ -125,6 +133,7 @@ describe('/drive +page.server load (overview)', () => {
     const data = (await load({
       locals: { user: { id: 'alice' } },
       url: new URL('http://x/drive?q=plan'),
+      depends: vi.fn(),
     } as never)) as {
       query: string
       results: Array<{ type: string; id: string; name: string }> | null

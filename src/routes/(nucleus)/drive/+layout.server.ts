@@ -1,12 +1,12 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
+import { count, eq } from 'drizzle-orm'
+import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
-import { driveFiles } from '$lib/server/drive-files/port'
-import { formatBytes } from '$lib/server/drive-files/limits'
-import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
-import { count, eq } from 'drizzle-orm'
 import { repoSources } from '$lib/server/db/repos.schema'
+import { formatBytes } from '$lib/server/drive-files/limits'
+import { driveFiles } from '$lib/server/drive-files/port'
 
 /** Drive's module id (an official module; the core never imports it). */
 const DRIVE_MODULE_ID = 'drive'
@@ -65,6 +65,8 @@ async function rootHrefOf(drive: DriveFilesPort, actor: DriveActor, pathname: st
  */
 export const load: LayoutServerLoad = async (event) => {
   if (!event.locals.user) throw redirect(302, '/login')
+  // Drive's uploads refresh the storage figure alone (modules/drive/invalidation.ts DRIVE_STORAGE).
+  event.depends('drive:storage')
   const kernel = await appKernel()
   const manifest = kernel.modules.get(DRIVE_MODULE_ID)
   if (!manifest) throw error(404, 'No such module')

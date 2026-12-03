@@ -7,8 +7,9 @@ import DriveBrowser from './drive-browser.svelte'
 
 /** Drive's row selection and its bar (the lists: My drive / folders, Overview, Shared with me, Trash, Archived). */
 
-const { invalidateAllMock, api } = vi.hoisted(() => ({
+const { invalidateAllMock, invalidateMock, api } = vi.hoisted(() => ({
   invalidateAllMock: vi.fn(),
+  invalidateMock: vi.fn(),
   api: {
     trashMany: vi.fn(),
     restoreMany: vi.fn(),
@@ -21,7 +22,12 @@ const { invalidateAllMock, api } = vi.hoisted(() => ({
     readText: vi.fn(),
   },
 }))
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: invalidateAllMock, afterNavigate: vi.fn() }))
+vi.mock('$app/navigation', () => ({
+  goto: vi.fn(),
+  invalidate: invalidateMock,
+  invalidateAll: invalidateAllMock,
+  afterNavigate: vi.fn(),
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 vi.mock('$lib/drive/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('$lib/drive/api')>()
@@ -190,7 +196,10 @@ describe('drive selection bar: bulk acts and their per-item outcome', () => {
     ])
     await expect.element(page.getByTestId('drive-bulk-failures')).toHaveTextContent('3 moved to the trash, 1 failed:')
     await expect.element(page.getByTestId('drive-bulk-failure')).toHaveTextContent('delta.txt — Someone is editing it.')
-    expect(invalidateAllMock).toHaveBeenCalled()
+    // Only the listing and the storage figure reload, not the whole page.
+    expect(invalidateMock).toHaveBeenCalledWith('drive:listing')
+    expect(invalidateMock).toHaveBeenCalledWith('drive:storage')
+    expect(invalidateAllMock).not.toHaveBeenCalled()
     expect(selectedNames()).toEqual(['delta.txt'])
   })
 

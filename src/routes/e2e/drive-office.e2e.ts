@@ -1,8 +1,8 @@
-import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { buildDocx, p, r, sectPr } from '../../lib/office/docx/test-utils/builder'
 import { makePdf } from '../../lib/office/pdf/fixtures'
 import { buildPptx, para, sp, xfrm } from '../../lib/office/pptx/test-utils/build-pptx'
+import { expect, test, type Page } from './e2e-test'
 import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from './test-helpers'
 
 /**
@@ -49,7 +49,7 @@ test('Drive: PDF, Word and PowerPoint open in their own viewers and read as text
     { name: names.docx, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) },
     { name: names.pptx, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: Buffer.from(pptx) },
   ])
-  await expect(page.getByTestId('drive-notice')).toHaveText('Uploaded 3 files.')
+  await expect(page.getByTestId('drive-upload-note')).toHaveText('Uploaded 3 files.')
 
   // PDF: the Drive's own viewer, not the browser's.
   await row(page, names.pdf).getByTestId('drive-open').click()
@@ -124,7 +124,7 @@ test('Drive: PDF, Word and PowerPoint edits save, reopen changed, and keep a rev
     { name: names.docx, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) },
     { name: names.pptx, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: Buffer.from(pptx) },
   ])
-  await expect(page.getByTestId('drive-notice')).toHaveText('Uploaded 3 files.')
+  await expect(page.getByTestId('drive-upload-note')).toHaveText('Uploaded 3 files.')
 
   const revisions = async (id: string) => {
     const res = await page.request.get(`/api/drive/files/${id}/revisions`)
@@ -226,7 +226,7 @@ test('Drive: a PDF note, a Word comment and a PowerPoint comment save, reopen, a
     { name: names.docx, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) },
     { name: names.pptx, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: Buffer.from(pptx) },
   ])
-  await expect(page.getByTestId('drive-notice')).toHaveText('Uploaded 3 files.')
+  await expect(page.getByTestId('drive-upload-note')).toHaveText('Uploaded 3 files.')
 
   const revisions = async (id: string) => {
     const res = await page.request.get(`/api/drive/files/${id}/revisions`)
