@@ -93,3 +93,20 @@ export type WikiRevisionView = {
 export type WikiEntityResolver = {
   entityKeys(item: BrainQueueItem): Promise<string[]>
 }
+
+/** An intake item a page section cites, as far as the reader may see it (W4: an answer cites the original). */
+export type WikiCitedSource = {
+  itemId: string
+  sourceModule: string
+  sourceKind: string
+  sourceId: string
+  /** The item version the section was written from. */
+  citedVersion: number
+  ref: string
+  title: string
+}
+
+export type WikiReadSection = { anchor: string; heading: string; sources: WikiCitedSource[] }
+
+/** A page as brain.wiki_read returns it: the page plus, per section, the sources it cites. */
+export type WikiReadPage = WikiPageView & { sections: WikiReadSection[] }

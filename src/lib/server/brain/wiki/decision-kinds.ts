@@ -171,4 +171,31 @@ export const brainWikiGap = defineDecisionKind<WikiGapInput, WikiGap>({
   logInput: (i) => ({ page: i.slug }),
 })
 
-export const WIKI_DECISION_KINDS = [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts, brainWikiDeservesPage, brainWikiGap] as const
+
+// ─── filing answers back (W4) ──
+
+export type WikiFileWorthyInput = { question: string; answer: string; sources: { title: string }[] }
+
+/**
+ * W4 (§4.2 "filing answers back"): is an answer the brain gave durable company knowledge worth a
+ * topic page? Asked only after the structure check passed (every citation is company-audience).
+ * Shadow, and acted on like W3's kinds: the wiki itself is in shadow until W6.
+ */
+export const brainWikiFileWorthy = defineDecisionKind<WikiFileWorthyInput, 'yes' | 'no'>({
+  id: 'brain.wiki_file_worthy',
+  module: 'brain',
+  title: 'Is this answer durable company knowledge worth a wiki page?',
+  instructions:
+    'The assistant answered a question from content shared with the whole company. Should the answer be kept as a page of the company wiki, so the next question like it is answered from the page?',
+  choices: ['yes', 'no'],
+  criteria: {
+    yes: 'The answer synthesises lasting knowledge about the company (how something works, what was decided and why, how projects, customers or products relate) that colleagues will ask about again.',
+    no: 'The answer is a one-off (a lookup, a status that will change tomorrow, small talk), restates a single page, or is about what one person did.',
+  },
+  status: 'shadow',
+  lowConfidence: 0,
+  state: (i) => JSON.stringify({ question: i.question, answer: i.answer.slice(0, WIKI_STATE_CHARS), sources: i.sources.map((s) => s.title) }),
+  logInput: (i) => ({ sources: i.sources.length, answerChars: i.answer.length }),
+})
+
+export const WIKI_DECISION_KINDS = [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts, brainWikiFileWorthy, brainWikiDeservesPage, brainWikiGap] as const

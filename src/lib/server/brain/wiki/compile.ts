@@ -38,9 +38,10 @@ export type WikiWriteRequest = {
   /**
    * `ingest`: fold the item in; `forget`: rewrite the named sections from their remaining sources
    * only; `lint` (W5): write exactly the sections in `rewrite` (or a new page) from `sources` only,
-   * resolving `contradictions` and dropping links that are no page.
+   * resolving `contradictions` and dropping links that are no page; `file` (W4): write a filed answer
+   * (`answer`) as a topic page from `sources` only.
    */
-  mode: 'ingest' | 'forget' | 'lint'
+  mode: 'ingest' | 'forget' | 'lint' | 'file'
   /** The conventions page (brain_wiki_schema). */
   schema: string
   page: { slug: string; kind: WikiPageKind; title: string; indexLine: string; sections: WikiSection[] } | { slug: null; kind: WikiPageKind }
@@ -57,6 +58,8 @@ export type WikiWriteRequest = {
   slugs: string[]
   /** Item ids a section may cite. */
   cites: string[]
+  /** file: the question and the answer the brain gave. */
+  answer?: { question: string; answer: string }
 }
 
 export type WikiWriteResult = { output: unknown; costUsd: number | null }
@@ -370,7 +373,7 @@ export function applySections(current: readonly WikiSection[], out: z.infer<type
   return next.filter((s) => !out.remove.includes(s.anchor)).map((s) => ({ anchor: s.anchor, heading: s.heading.trim(), text: s.text.trim(), cites: [...new Set(s.cites)] }))
 }
 
-async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string>): Promise<string> {
+export async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string>): Promise<string> {
   let slug = base
   for (let n = 2; taken.has(slug) || (await store.pageBySlugAny(db, slug))?.deletedAt === null; n += 1) slug = `${base}-${n}`
   return slug

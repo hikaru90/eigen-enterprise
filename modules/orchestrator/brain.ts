@@ -1,3 +1,4 @@
+import type { WikiTurnContextPort } from './wiki-context'
 import { randomUUID } from 'node:crypto'
 import type { AgentConfig } from '$lib/kernel/agent'
 import { AgentRuntime } from '$lib/kernel/agent-runtime'
@@ -443,6 +444,8 @@ export type JourneyAwareRuntimeOptions = AgentRuntimeOptions & {
   onboardingFacts?: OnboardingFactsResolver
   /** The "Connected GitHub repos" block's data (modules/index adapts the repos plugin). Absent = no block. */
   connectedRepos?: ConnectedReposPort
+  /** The company wiki's turn block (W4, ./wiki-context.ts). Absent = turns carry no wiki block. */
+  wikiTurnContext?: WikiTurnContextPort
 }
 
 /**
@@ -479,6 +482,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
   private readonly kernelEventSink: EventSink
   private readonly onboardingFacts: OnboardingFactsResolver | undefined
   private readonly connectedRepos: ConnectedReposPort | undefined
+  private readonly wikiTurnContext: WikiTurnContextPort | undefined
 
   constructor(options: JourneyAwareRuntimeOptions) {
     super(options)
@@ -488,6 +492,14 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     this.kernelEventSink = options.eventSink
     this.onboardingFacts = options.onboardingFacts
     this.connectedRepos = options.connectedRepos
+    this.wikiTurnContext = options.wikiTurnContext
+  }
+
+  /** The company wiki block plus separator, or '' (no port, or no page yet). */
+  private async wikiPrefix(personId: string): Promise<string> {
+    if (!this.wikiTurnContext) return ''
+    const block = await this.wikiTurnContext(personId)
+    return block ? `${block}${JOURNEY_CONTEXT_SEPARATOR}` : ''
   }
 
   /** The "Connected GitHub repos" block plus separator, or '' (no port, plugin off, nothing synced). */
@@ -659,7 +671,10 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     // the owner's own words (ownerText, journey answers) never include them.
     const repos = await this.attempt(failures, 'repos.connected', () => this.connectedReposPrefix())
     if (!repos.ok) return this.dispatchObserved(agentId, sessionId, failures, input, sinks, options)
-    const context = repos.value
+    // …and the company wiki's overview + index, where the runtime was given it (W4).
+    const wiki = await this.attempt(failures, 'brain.wiki_context', () => this.wikiPrefix(options.person.id))
+    if (!wiki.ok) return this.dispatchObserved(agentId, sessionId, failures, `${repos.value}${input}`, sinks, options, input)
+    const context = `${repos.value}${wiki.value}`
     const plain = (): Promise<string> =>
       context
         ? super.dispatch(agentId, sessionId, `${context}${input}`, sinks, { ...options, ownerText: input })

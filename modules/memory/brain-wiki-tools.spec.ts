@@ -20,6 +20,8 @@ describe('brain wiki tools', () => {
     }),
     revert: vi.fn(async (slug: string, version: number) => ({ slug, version: version + 10 })),
     writerOf: vi.fn(async (c: ToolContext) => ({ kind: 'assistant' as const, userId: c.principal.id })),
+    search: vi.fn(async () => [{ slug: 'project/x', kind: 'project' as const, title: 'X', indexLine: 'x', score: 0.03, lexicalRank: 1, vectorRank: 2 }]),
+    fileAnswer: vi.fn(async () => ({ filed: true as const, slug: 'topic/y', created: true })),
   }
   const tools = createBrainWikiTools(deps)
   const byName = new Map(tools.map((t) => [t.name, t]))
@@ -27,7 +29,7 @@ describe('brain wiki tools', () => {
   it('declares exactly the manifest’s wiki tools: reads for members, rebuild and schema for admins', () => {
     expect(tools.map((t) => t.name)).toEqual([...BRAIN_WIKI_TOOL_NAMES])
     for (const name of BRAIN_WIKI_TOOL_NAMES) expect(memoryManifest.tools).toContain(name)
-    for (const name of ['brain.wiki_index', 'brain.wiki_read', 'brain.wiki_log', 'brain.wiki_history']) {
+    for (const name of ['brain.wiki_index', 'brain.wiki_read', 'brain.wiki_log', 'brain.wiki_history', 'brain.wiki_search']) {
       expect(byName.get(name)!.permission.roles).toEqual(['admin', 'member', 'agent'])
       expect(byName.get(name)!.auditClass).toBe('read')
     }
@@ -37,6 +39,27 @@ describe('brain wiki tools', () => {
     for (const name of ['brain.wiki_revert', 'brain.wiki_rebuild', 'brain.wiki_schema_get', 'brain.wiki_schema_set']) expect(byName.get(name)!.permission.roles).toEqual(['admin'])
     expect(byName.get('brain.wiki_rebuild')!.auditClass).toBe('mutate')
     expect(byName.get('brain.wiki_schema_set')!.auditClass).toBe('mutate')
+    // W4: the brain files answers back as the member it acts for.
+    expect(byName.get('brain.wiki_file_answer')!.permission.roles).toEqual(['admin', 'member', 'agent'])
+    expect(byName.get('brain.wiki_file_answer')!.auditClass).toBe('mutate')
+  })
+
+  it('W4: the index by kind, search as the caller, filing answers with page or source citations', async () => {
+    await byName.get('brain.wiki_index')!.handler(ctx, { kind: 'project' })
+    expect(deps.index).toHaveBeenLastCalledWith({ kind: 'project' })
+    await expect(byName.get('brain.wiki_index')!.handler(ctx, { kind: 'nonsense' })).rejects.toThrow()
+    expect(await byName.get('brain.wiki_search')!.handler(ctx, { query: 'acme pricing' })).toMatchObject({ hits: [{ slug: 'project/x' }] })
+    expect(deps.search).toHaveBeenCalledWith('acme pricing', 8, 'u_admin')
+    const citations = [{ page: 'project/x' }, { item: '00000000-0000-4000-8000-000000000001' }]
+    expect(await byName.get('brain.wiki_file_answer')!.handler(ctx, { question: 'q?', answer: 'a.', citations })).toEqual({ filed: true, slug: 'topic/y', created: true })
+    expect(deps.fileAnswer).toHaveBeenCalledWith({ question: 'q?', answer: 'a.', citations })
+    await expect(byName.get('brain.wiki_file_answer')!.handler(ctx, { question: 'q?', answer: 'a.', citations: [{ item: 'not-a-uuid' }] })).rejects.toThrow()
+  })
+
+  it('W4: a refused filing is an invalid-input error naming why', async () => {
+    const { WikiFileRefused } = await import('$lib/server/brain/wiki/file-answer')
+    const t = new Map(createBrainWikiTools({ ...deps, fileAnswer: async () => { throw new WikiFileRefused('not shared with the whole company') } }).map((x) => [x.name, x]))
+    await expect(t.get('brain.wiki_file_answer')!.handler(ctx, { question: 'q', answer: 'a', citations: [{ page: 'p' }] })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/whole company/) })
   })
 
   it('reads the index, pages, log and history; an unknown page’s history is a not-found error', async () => {

@@ -114,6 +114,8 @@ export const BRAIN_WIKI_TOOL_NAMES = [
   'brain.wiki_history',
   'brain.wiki_correct',
   'brain.wiki_revert',
+  'brain.wiki_search',
+  'brain.wiki_file_answer',
   'brain.wiki_rebuild',
   'brain.wiki_schema_get',
   'brain.wiki_schema_set',

@@ -1,22 +1,68 @@
 import type { CrawlCall } from './crawl'
 import type { RecallableItem } from './types'
 import { describe, expect, it } from 'vitest'
-import { a0Arm, assertArmBuilt, GRAPH_ARM_NEEDS_MODEL, graphArm, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources } from './arms'
+import { listSources } from './fixture/audience'
+import { a0Arm, assertArmRunnable, fuseArms, GRAPH_ARM_NEEDS_MODEL, graphArm, RECALL_K, resolveArm, staticRecall, summarizeRecall, topSources, wikiArm, type Arm, type WikiArmDeps } from './arms'
 import { COMPANY } from './fixture/company'
 
 const call = (tool: string, output: string): CrawlCall => ({ tool, input: {}, ok: true, output })
 const item = (over: Partial<RecallableItem>): RecallableItem => ({ suite: 'knows', id: 'K', qtype: 'needle', layer: 'understand', concept: 'c', asker: 'jonas', prompt: '?', gold: '', sources: [], ...over }) as RecallableItem
 
 describe('arms', () => {
-  it('a0 and graph are built; graph needs a real model; the others fail loud with the milestone that builds them (no fallback)', () => {
-    expect(() => assertArmBuilt('a0')).not.toThrow()
-    expect(() => assertArmBuilt('graph')).toThrow(GRAPH_ARM_NEEDS_MODEL)
-    expect(() => assertArmBuilt('graph', { mode: 'chat', provider: 'mock' })).toThrow(GRAPH_ARM_NEEDS_MODEL)
-    expect(() => assertArmBuilt('graph', { mode: 'chat', provider: 'platform' })).not.toThrow()
-    expect(() => resolveArm('graph', { f: COMPANY, crawls: {}, run: { mode: 'chat', provider: 'platform' } })).toThrow(/not wired/)
-    expect(() => assertArmBuilt('wiki')).toThrow('arm wiki not built yet (W4)')
-    expect(() => assertArmBuilt('hybrid')).toThrow('arm hybrid not built yet (W2/W4)')
-    expect(() => resolveArm('wiki', { f: COMPANY, crawls: {} })).toThrow('arm wiki not built yet (W4)')
+  it('an arm that cannot run fails loud before anything is set up (no fallback)', () => {
+    const chat = { mode: 'chat', provider: 'platform' } as const
+    expect(() => assertArmRunnable('a0')).not.toThrow()
+    // graph, wiki and hybrid are compiled by real models first: only --mode chat --provider platform.
+    for (const name of ['graph', 'wiki', 'hybrid'] as const) {
+      expect(() => assertArmRunnable(name)).toThrow(/--mode chat --provider platform/)
+      expect(() => assertArmRunnable(name, { mode: 'chat', provider: 'mock' })).toThrow(/real model/)
+      expect(() => assertArmRunnable(name, chat)).not.toThrow()
+    }
+    expect(() => assertArmRunnable('graph')).toThrow(GRAPH_ARM_NEEDS_MODEL)
+    expect(() => resolveArm('wiki', { f: COMPANY, crawls: {} })).toThrow(/--mode chat --provider platform/)
+    expect(() => resolveArm('graph', { f: COMPANY, crawls: {}, run: chat })).toThrow(/not wired/)
+    expect(() => resolveArm('wiki', { f: COMPANY, crawls: {}, run: chat })).toThrow(/compiled company wiki/)
+    expect(() => resolveArm('hybrid', { f: COMPANY, crawls: {}, run: chat, graph: { search: async () => [], build: async () => {} } })).toThrow(/compiled company wiki/)
+  })
+
+  it('hybrid = RRF of the wiki arm and the graph arm (both wired)', async () => {
+    const wiki: WikiArmDeps = { search: async () => ['p'], read: async () => [{ slug: 'p', sections: [{ sources: [{ itemId: 'i' }] }] }], fixtureSourcesOf: async () => new Map([['i', ['drive-customers']]]) }
+    const marker = listSources(COMPANY).find((s) => s.id === 'msg-general-pricing')!.marker
+    const arm = resolveArm('hybrid', { f: COMPANY, crawls: {}, run: { mode: 'chat', provider: 'platform' }, wiki, graph: { search: async () => [{ rank: 1, text: marker }], build: async () => {} } })
+    expect(arm.name).toBe('hybrid')
+    const ev = await arm.retrieve('ony', 'q')
+    expect(ev.map((e) => e.sourceIds).flat().sort()).toEqual(['drive-customers', 'msg-general-pricing'])
+    expect(ev.every((e) => e.tool === 'hybrid')).toBe(true)
+  })
+
+  it('wiki: the pages wiki_search finds (asked as the asker), their cited sources as fixture ids, then the overview', async () => {
+    const asked: string[] = []
+    const deps: WikiArmDeps = {
+      search: async (asker, q) => {
+        asked.push(`${asker}:${q}`)
+        return ['stakeholder/acme', 'outcome/pricing']
+      },
+      read: async (_asker, slugs) =>
+        slugs.map((slug) => ({
+          slug,
+          sections: [{ sources: slug === 'company' ? [{ itemId: 'i-all' }] : slug === 'stakeholder/acme' ? [{ itemId: 'i-acme' }, { itemId: 'i-x' }] : [{ itemId: 'i-price' }] }],
+        })),
+      fixtureSourcesOf: async (ids) => new Map(ids.map((id) => [id, id === 'i-acme' ? ['drive-customers'] : id === 'i-price' ? ['msg-general-pricing'] : id === 'i-all' ? ['drive-projects', 'drive-customers'] : []])),
+    }
+    const ev = await wikiArm(deps).retrieve('ony', 'who are our customers?')
+    expect(asked).toEqual(['ony:who are our customers?'])
+    expect(ev).toEqual([
+      { rank: 1, tool: 'brain.wiki_search', sourceIds: ['drive-customers'] },
+      { rank: 2, tool: 'brain.wiki_search', sourceIds: ['msg-general-pricing'] },
+      { rank: 3, tool: 'wiki.overview', sourceIds: ['drive-customers', 'drive-projects'] },
+    ])
+  })
+
+  it('hybrid fuses two arms’ source rankings by reciprocal rank', async () => {
+    const fixed = (name: Arm['name'], ids: string[][]): Arm => ({ name, retrieve: async () => ids.map((sourceIds, n) => ({ rank: n + 1, tool: name, sourceIds })) })
+    const ev = await fuseArms(fixed('wiki', [['a'], ['b']]), fixed('graph', [['b'], ['c']])).retrieve('ony', 'q')
+    expect(ev.map((e) => e.sourceIds)).toEqual([['b'], ['a'], ['c']])
+    expect(ev.map((e) => e.rank)).toEqual([1, 2, 3])
   })
 
   it('a0 hands the asker’s own tool results, in call order, with the fixture sources each one carries (markers)', async () => {

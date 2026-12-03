@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { officialManifestsFromSource } from '$lib/module-host/source'
-import { brainWikiContradicts, brainWikiDeservesPage, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
+import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
@@ -70,6 +70,10 @@ describe('the decision kinds catalog', () => {
     expect(DECISION_KINDS.get('brain.wiki_gap')).toBe(brainWikiGap)
     expect(brainWikiGap.choices).toEqual(['owner', 'outcome', 'status', 'none'])
     for (const k of [brainWikiDeservesPage, brainWikiGap]) expect(k.status).toBe('shadow')
+    // Filing answers back (W4): yes | no, shadow, acted on like the rest.
+    expect(DECISION_KINDS.get('brain.wiki_file_worthy')).toBe(brainWikiFileWorthy)
+    expect(brainWikiFileWorthy.choices).toEqual(['yes', 'no'])
+    expect(brainWikiFileWorthy.status).toBe('shadow')
     for (const k of [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts]) expect(k.status).toBe('shadow')
     expect(brainWikiNewPage.choices).toEqual(['project', 'outcome', 'stakeholder', 'topic', 'product', 'glossary', 'none'])
     expect(brainWikiTouches.batch).toBeDefined()

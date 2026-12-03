@@ -1,4 +1,4 @@
-import type { WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
+import type { WikiCitedSource, WikiIndexEntry, WikiLogLine, WikiLogOp, WikiPageKind, WikiPageView, WikiRevisionCause, WikiRevisionView } from './types'
 import { randomUUID } from 'node:crypto'
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import { openBrainValue } from '$lib/server/brain/intake/seal'
@@ -85,8 +85,9 @@ export async function setSchema(db: AppDatabase, body: string, setBy: string): P
 
 // ─── pages ───────────────────────────────────────────────────────────────────
 
-export async function livePages(db: AppDatabase, where?: { slugs?: string[]; entityKeys?: string[] }): Promise<StoredPage[]> {
+export async function livePages(db: AppDatabase, where?: { slugs?: string[]; entityKeys?: string[]; ids?: string[] }): Promise<StoredPage[]> {
   if (where?.slugs && where.slugs.length === 0) return []
+  if (where?.ids && where.ids.length === 0) return []
   if (where?.entityKeys && where.entityKeys.length === 0) return []
   const rows = (await db
     .select(pageCols)
@@ -96,6 +97,7 @@ export async function livePages(db: AppDatabase, where?: { slugs?: string[]; ent
         isNull(brainWikiPage.deletedAt),
         where?.slugs ? inArray(brainWikiPage.slug, where.slugs) : undefined,
         where?.entityKeys ? inArray(brainWikiPage.entityKey, where.entityKeys) : undefined,
+        where?.ids ? inArray(brainWikiPage.id, where.ids) : undefined,
       ),
     )
     .orderBy(asc(brainWikiPage.slug))) as PageRow[]
@@ -133,20 +135,30 @@ export async function pagesCiting(db: AppDatabase, itemId: string): Promise<Stor
  * brain.wiki_search with embeddings is the path once the index outgrows this.)
  */
 export async function lexicalCandidates(db: AppDatabase, text: string, limit: number): Promise<StoredPage[]> {
-  const query = text.slice(0, 2_000)
   const pages = await livePages(db)
-  if (pages.length === 0) return []
-  const docs = JSON.stringify(pages.map((p) => `${p.title} ${p.indexLine}`))
-  const ranked = await db.execute<{ n: number; rank: number }>(sql`
-    select t.n::int as n, ts_rank(to_tsvector('simple', t.d), q.q) as rank
-    from jsonb_array_elements_text(${docs}::jsonb) with ordinality as t(d, n),
-         (select nullif(replace(plainto_tsquery('simple', ${query})::text, '&', '|'), '')::tsquery as q) as q
-    where to_tsvector('simple', t.d) @@ q.q`)
-  return [...ranked]
-    .map((r) => ({ page: pages[Number(r.n) - 1]!, rank: Number(r.rank) }))
+  return (await rankOpened(db, pages.map((p) => `${p.title} ${p.indexLine}`), text))
+    .map((r) => ({ page: pages[r.n]!, rank: r.rank }))
     .sort((a, b) => b.rank - a.rank || a.page.slug.localeCompare(b.page.slug))
     .slice(0, limit)
     .map((r) => r.page)
+}
+
+/**
+ * Ranks opened (decrypted) texts against `text` with Postgres's full-text functions, the texts
+ * passed as a query parameter (`simple` config, OR-joined plainto query, ts_rank): the only way to
+ * rank sealed wiki text lexically — nothing plain is stored or indexed. Returns the matching texts'
+ * positions (0-based) with their rank, unordered. Used by recall (title + index line) and by
+ * brain.wiki_search (title + index line + body).
+ */
+export async function rankOpened(db: AppDatabase, docs: readonly string[], text: string): Promise<{ n: number; rank: number }[]> {
+  if (docs.length === 0) return []
+  const query = text.slice(0, 2_000)
+  const ranked = await db.execute<{ n: number; rank: number }>(sql`
+    select t.n::int as n, ts_rank(to_tsvector('simple', t.d), q.q) as rank
+    from jsonb_array_elements_text(${JSON.stringify(docs)}::jsonb) with ordinality as t(d, n),
+         (select nullif(replace(plainto_tsquery('simple', ${query})::text, '&', '|'), '')::tsquery as q) as q
+    where to_tsvector('simple', t.d) @@ q.q`)
+  return [...ranked].map((r) => ({ n: Number(r.n) - 1, rank: Number(r.rank) }))
 }
 
 export type PageWrite = {
@@ -368,6 +380,52 @@ async function openRevision(db: AppDatabase, r: typeof brainWikiRevision.$inferS
     costUsd: r.costUsd,
     createdAt: r.createdAt,
   }
+}
+
+/**
+ * The sources cited by these pages' sections, keyed `pageId \0 anchor \0 itemId`, titles opened.
+ * Runs on the caller's handle: items the reader may not see are simply not returned (RLS).
+ */
+export async function citedSources(db: AppDatabase, pageIds: readonly string[]): Promise<Map<string, WikiCitedSource>> {
+  if (pageIds.length === 0) return new Map()
+  const rows = await db
+    .select({
+      pageId: brainWikiCitation.pageId,
+      anchor: brainWikiCitation.anchor,
+      citedVersion: brainWikiCitation.itemVersion,
+      id: brainItem.id,
+      sourceModule: brainItem.sourceModule,
+      sourceKind: brainItem.sourceKind,
+      sourceId: brainItem.sourceId,
+      title: brainItem.title,
+      ref: brainItem.ref,
+    })
+    .from(brainWikiCitation)
+    .innerJoin(brainItem, eq(brainItem.id, brainWikiCitation.brainItemId))
+    .where(and(inArray(brainWikiCitation.pageId, [...pageIds]), isNull(brainItem.deletedAt)))
+  const out = new Map<string, WikiCitedSource>()
+  for (const r of rows) {
+    out.set(`${r.pageId}\u0000${r.anchor}\u0000${r.id}`, {
+      itemId: r.id,
+      sourceModule: r.sourceModule,
+      sourceKind: r.sourceKind,
+      sourceId: r.sourceId,
+      citedVersion: r.citedVersion,
+      ref: r.ref,
+      title: await openBrainValue(db, r, 'title', r.title),
+    })
+  }
+  return out
+}
+
+/** Intake items by id with their audience kind and liveness (the file-answer structure check). */
+export async function itemAudiences(db: AppDatabase, ids: readonly string[]): Promise<Map<string, { audience: BrainItem['audience']['kind']; deleted: boolean }>> {
+  if (ids.length === 0) return new Map()
+  const rows = await db
+    .select({ id: brainItem.id, kind: sql<BrainItem['audience']['kind']>`${brainItem.audience}->>'kind'`, deletedAt: brainItem.deletedAt })
+    .from(brainItem)
+    .where(inArray(brainItem.id, [...ids]))
+  return new Map(rows.map((r) => [r.id, { audience: r.kind, deleted: r.deletedAt !== null }]))
 }
 
 // ─── rebuild ─────────────────────────────────────────────────────────────────
