@@ -61,6 +61,13 @@ export {
   type PreviewKind,
 } from './preview'
 export { DRIVE_MODULE_ID } from './manifest'
+// Upload bodies get an idle deadline (incident 2026-12-03): a body that stops sending is aborted with 408.
+export {
+  readBodyWithIdleDeadline,
+  REQUEST_BODY_IDLE_TIMEOUT_MS,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'

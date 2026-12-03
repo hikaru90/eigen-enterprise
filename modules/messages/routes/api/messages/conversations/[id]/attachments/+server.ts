@@ -1,4 +1,9 @@
 import type { RequestHandler } from '$lib/module-kit/types'
+import {
+  readBodyWithIdleDeadline,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 import { messagesRoute } from '../../../../../../http'
 import { MessagesError, uploadAttachments } from '../../../../../../service'
 
@@ -12,8 +17,10 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
   messagesRoute(locals.user, 'Uploading attachments (/api/messages)', async (userId, d) => {
     let form: FormData
     try {
-      form = await request.formData()
-    } catch {
+      form = await readBodyWithIdleDeadline(request, (r) => r.formData())
+    } catch (err) {
+      // The body stopped sending for 30 s (incident 2026-12-03): aborted, 408 with the sentence.
+      if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
       throw new MessagesError('invalid', 'send the files as a multipart form')
     }
     const files = form.getAll('file').filter((f): f is File => f instanceof File)

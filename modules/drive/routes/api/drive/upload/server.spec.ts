@@ -4,7 +4,8 @@ import { DriveError, UploadConflictError } from '../../../../seam'
 const { holder } = vi.hoisted(() => ({ holder: { drive: null as unknown } }))
 vi.mock('../../../../seam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../seam')>()
-  return { ...actual, driveService: async () => holder.drive }
+  // A 50 ms body idle deadline instead of 30 s, so the stall case runs fast.
+  return { ...actual, driveService: async () => holder.drive, REQUEST_BODY_IDLE_TIMEOUT_MS: 50 }
 })
 
 const { POST } = await import('./+server')
@@ -103,6 +104,28 @@ describe('POST /api/drive/upload: lean (upload speed)', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ uploaded: [{ type: 'file', id: 'f-1', name: 'a.bin', outcome: 'created', size: 50_000 }], errors: [], conflicts: [] })
     expect(upload.mock.calls[0]![2]).toMatchObject({ name: 'a.bin', mime: 'application/octet-stream' })
+  })
+
+  it('a body that stops sending is aborted (408, the plain sentence) instead of waiting forever (incident 2026-12-03)', async () => {
+    const upload = vi.fn()
+    holder.drive = { upload, maxUploadBytes: 1 << 20 }
+    let cancelled = false
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode('--x\r\nContent-Disposition: form-data; name="file"; filename="a.bin"\r\n\r\nhalf'))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    const res = await rawPost(body, { 'content-type': 'multipart/form-data; boundary=x' })
+    expect(res.status).toBe(408)
+    expect(await res.json()).toEqual({
+      error: 'The upload stopped sending data for 30 seconds, so it was cancelled; try again.',
+      code: 'body_stalled',
+    })
+    expect(cancelled).toBe(true)
+    expect(upload).not.toHaveBeenCalled()
   })
 
   it('a body that is not a multipart form is refused as before', async () => {

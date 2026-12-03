@@ -4,7 +4,7 @@ import type { AssignedTaskView, CoworkerTaskEvent } from '$lib/server/memory/ass
 import { AssignedTaskError } from '$lib/server/memory/assigned-tasks/service'
 import { CoworkerDelegationError, nextDelegationChain } from './delegation'
 import { taskAssignedKey, taskCommentKey } from './triggers'
-import { appDbAsyncLocal, appReservedSqlAsyncLocal } from '$lib/server/db/context'
+import { appDbAsyncLocal, appReservedSqlAsyncLocal, requestScopeAsyncLocal } from '$lib/server/db/context'
 import { billingUserAsyncLocal, tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 
 /**
@@ -56,10 +56,13 @@ export function runningCoworkerTurns(): CoworkerTurnsHandle {
  * now", a task assigned in the browser) and outlives it: on the request's reserved connection
  * (and its person's tenant scope) its later queries would wait forever once that request ended,
  * e.g. the kernel's agent.replied event after the model answered, so the run never finished.
+ * Outside the request scope too, so its queries use the background pool (incident 2026-12-03).
  */
 export function outsideRequestDb<T>(fn: () => T): T {
-  return appDbAsyncLocal.exit(() =>
-    appReservedSqlAsyncLocal.exit(() => tenantUserAsyncLocal.exit(() => billingUserAsyncLocal.exit(fn))),
+  return requestScopeAsyncLocal.exit(() =>
+    appDbAsyncLocal.exit(() =>
+      appReservedSqlAsyncLocal.exit(() => tenantUserAsyncLocal.exit(() => billingUserAsyncLocal.exit(fn))),
+    ),
   )
 }
 

@@ -1,13 +1,26 @@
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
-import { appDbAsyncLocal, appReservedSqlAsyncLocal, type AppDatabase } from './context'
+import {
+  appDbAsyncLocal,
+  appReservedSqlAsyncLocal,
+  endScopedDb,
+  inActiveRequest,
+  requestScopeAsyncLocal,
+  type AppDatabase,
+  type RequestScope,
+} from './context'
+import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax } from './pool-config'
+import { createPoolGate, type PoolGate } from './pool-gate'
+import { openRequestDb } from './request-db'
 import { getRuntimeDatabaseUrl } from './runtime-url'
 import * as schema from './schema'
 import { tenantUserAsyncLocal } from './tenant-context'
 import { activateTenantDbSession, deactivateTenantDbSession } from './tenant-session'
 
-export { getDb, appDbAsyncLocal, appReservedSqlAsyncLocal } from './context'
+export { getDb, appDbAsyncLocal, appReservedSqlAsyncLocal, inActiveRequest } from './context'
 export type { AppDatabase } from './context'
+export { PoolExhaustedError, POOL_EXHAUSTED_SENTENCE, type PoolStats } from './pool-gate'
+export { RequestDbEndedError } from './request-db'
 export { activateTenantDbSession, deactivateTenantDbSession, appDbRole } from './tenant-session'
 export { withBillingUserDbRead } from './billing-db-read'
 
@@ -33,37 +46,144 @@ export async function withDbUser<T>(
 }
 
 /**
- * App-facing Postgres pool. Use `getDb()` inside request handlers (RLS session var is set in hooks).
+ * App-facing Postgres pools (incident 2026-12-03: plan/incident-2026-12-03-cerberus-pool-exhaustion.md).
  *
- * Pool connects with DATABASE_URL (often the DB owner / superuser for migrations and Studio).
- * Each reserved connection calls SET ROLE to the non-superuser APP_DB_ROLE (default eigen_app)
- * before set_config('app.current_user_id', …) so row-level security applies even when the pool
- * user is a superuser.
+ * Both connect with DATABASE_URL (often the DB owner / superuser for migrations and Studio). Each
+ * reserved connection calls SET ROLE to the non-superuser APP_DB_ROLE (default eigen_app) before
+ * set_config('app.current_user_id', …) so row-level security applies even when the pool user is a
+ * superuser.
  *
- * Each request calls `appSql.reserve()` in hooks.server to obtain a dedicated connection for the
- * lifetime of that request. `attachReservedBeginIfMissing` patches a `begin()` method onto every
- * reserved handle so that Drizzle `db.transaction()` works correctly (it calls `client.begin()`
- * internally). This approach is safe with any `max` value — reserved connections are exclusively
- * held and never shared between concurrent requests.
+ * - The request pool (`DB_POOL_MAX`, default 10) serves HTTP requests. A request reserves its
+ *   connection lazily, on its first query (`withRequestDb`, request-db.ts), so reading an upload
+ *   body before touching the DB holds no connection.
+ * - The background pool (`DB_BACKGROUND_POOL_MAX`, default 3) serves everything outside a request:
+ *   the job-queue ticker, notification dispatch, backup / release-notice ticks, module ticks
+ *   (repos, recap, co-workers), boot work. Request pressure cannot stop jobs and a stuck job
+ *   cannot take the requests down.
+ * - Every reservation through a gate waits at most `DB_POOL_ACQUIRE_TIMEOUT_MS` (default 10 s),
+ *   then throws PoolExhaustedError (logged with pool size, in use, waiting); a request answers 503.
  *
- * Pool size: controlled by `DB_POOL_MAX` env var, defaulting to 10. A capture pipeline holds its
- * connection for the full request duration (including LLM calls), so you need at least as many
- * connections as you expect concurrent in-flight captures plus background requests.
+ * `appSql` routes each use to the pool of its caller: the request pool inside an active request,
+ * the background pool otherwise. Its `reserve()` goes through that pool's gate (the deadline).
+ * `attachReservedBeginIfMissing` patches a `begin()` method onto every reserved handle so that
+ * Drizzle `db.transaction()` works correctly (it calls `client.begin()` internally).
  */
-function poolMax(): number {
-  const raw = (typeof process !== 'undefined' ? process.env.DB_POOL_MAX : undefined) ?? ''
-  if (!raw.trim()) return 10
-  const parsed = Number(raw.trim())
-  if (!Number.isFinite(parsed) || parsed < 1 || !Number.isInteger(parsed)) {
-    throw new Error(`DB_POOL_MAX must be a positive integer, got: ${raw}`)
-  }
-  return parsed
-}
+const databaseUrl = getRuntimeDatabaseUrl()
+const acquireTimeoutMs = poolAcquireTimeoutMs()
+const requestSize = requestPoolMax()
+const backgroundSize = backgroundPoolMax()
+const requestPool = postgres(databaseUrl, { max: requestSize, idle_timeout: 30 })
+const backgroundPool = postgres(databaseUrl, { max: backgroundSize, idle_timeout: 30 })
 
-export const appSql = postgres(getRuntimeDatabaseUrl(), { max: poolMax(), idle_timeout: 30 })
+// Drizzle's driver turns postgres.js's date/time/json parsers off on the client it wraps (by
+// mutating `options`). Raw SQL on either pool sees the same values whichever pool it lands on.
+drizzle(requestPool)
+drizzle(backgroundPool)
+
+export const requestPoolGate: PoolGate = createPoolGate({
+  name: 'request',
+  size: requestSize,
+  timeoutMs: acquireTimeoutMs,
+  reserve: () => requestPool.reserve(),
+})
+
+export const backgroundPoolGate: PoolGate = createPoolGate({
+  name: 'background',
+  size: backgroundSize,
+  timeoutMs: acquireTimeoutMs,
+  reserve: () => backgroundPool.reserve(),
+})
+
+const currentPool = (): { sql: postgres.Sql; gate: PoolGate } =>
+  inActiveRequest()
+    ? { sql: requestPool, gate: requestPoolGate }
+    : { sql: backgroundPool, gate: backgroundPoolGate }
+
+/**
+ * The app's pooled `postgres` handle: each call or property read lands on the caller's pool
+ * (request pool inside an active request, background pool outside one); `reserve()` waits at most
+ * the acquire deadline. LISTEN (`appSql.listen`) opens its own connection either way.
+ */
+export const appSql: postgres.Sql = new Proxy((() => {}) as unknown as postgres.Sql, {
+  apply(_target, _this, args: unknown[]) {
+    return (currentPool().sql as unknown as (...a: unknown[]) => unknown)(...args)
+  },
+  get(_target, prop) {
+    const { sql, gate } = currentPool()
+    if (prop === 'reserve') return () => gate.reserve()
+    if (prop === 'end')
+      throw new Error('appSql spans two pools: end them with closeAppDbPool(), not appSql.end()')
+    return Reflect.get(sql, prop)
+  },
+  set(_target, prop) {
+    throw new Error(`appSql spans two pools: ${String(prop)} cannot be set on it`)
+  },
+})
 
 export async function closeAppDbPool(): Promise<void> {
-  await appSql.end({ timeout: 1 })
+  await Promise.all([requestPool.end({ timeout: 1 }), backgroundPool.end({ timeout: 1 })])
+}
+
+/**
+ * Runs one HTTP request (src/hooks.server.ts) with its lazily reserved DB handle as `getDb()`.
+ * The connection is reserved on the first query and released when `fn` settles. A request that
+ * could not get a connection in time throws PoolExhaustedError here, even when a route caught it
+ * (or SvelteKit turned it into a 500), so the hook answers 503.
+ */
+export async function withRequestDb<T>(
+  userId: string,
+  fn: () => T | Promise<T>,
+): Promise<Awaited<T>> {
+  const scope: RequestScope = { ended: false }
+  const requestDb = openRequestDb({
+    userId,
+    gate: requestPoolGate,
+    options: requestPool.options,
+    prepare: prepareReservedHandle,
+    wrap: (client) => drizzle(client, { schema }),
+    onEnd: endScopedDb,
+  })
+  try {
+    const out: Awaited<T> = await requestScopeAsyncLocal.run(scope, () =>
+      appDbAsyncLocal.run(requestDb.db, fn),
+    )
+    if (requestDb.exhausted) throw requestDb.exhausted
+    return out
+  } catch (err) {
+    throw requestDb.exhausted ?? err
+  } finally {
+    scope.ended = true
+    await requestDb.close()
+  }
+}
+
+/**
+ * Health probe (GET /healthz): reserves a request-pool connection within `timeoutMs` and runs
+ * `select 1` within what is left of it. Resolves when the pool serves; rejects with the reason.
+ */
+export async function probeRequestPool(timeoutMs: number): Promise<void> {
+  const started = Date.now()
+  const conn = await requestPoolGate.reserve(timeoutMs)
+  const query = conn`select 1 as ok`.execute()
+  // Released once the query settles, never mid-query (the connection goes back clean).
+  void query.then(
+    () => conn.release(),
+    () => conn.release(),
+  )
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      query,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`select 1 did not answer within ${timeoutMs} ms`)),
+          Math.max(0, timeoutMs - (Date.now() - started)),
+        )
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 type ReservedSql = postgres.Sql
@@ -152,11 +272,20 @@ function attachReservedBeginIfMissing(reserved: ReservedSql): void {
  * Drizzle's postgres-js driver expects `client.options` (see drizzle `construct`), so we attach the pool's options.
  */
 export function createScopedDrizzle(reserved: postgres.Sql): AppDatabase {
-  Object.assign(reserved as postgres.Sql & { options: (typeof appSql)['options'] }, {
-    options: appSql.options,
-  })
-  attachReservedBeginIfMissing(reserved)
+  prepareReservedHandle(reserved)
   return drizzle(reserved, { schema })
+}
+
+/** Makes a `reserve()` handle drizzle-ready: the pool's `options`, plus `begin`/`savepoint`. Pools already are. */
+function prepareReservedHandle(reserved: postgres.Sql): void {
+  // appSql forwards to a pool root, which has both already.
+  if (reserved === appSql) return
+  if (!(reserved as { options?: unknown }).options) {
+    Object.assign(reserved as postgres.Sql & { options: (typeof appSql)['options'] }, {
+      options: appSql.options,
+    })
+  }
+  attachReservedBeginIfMissing(reserved)
 }
 
 let pooledCompanyDb: AppDatabase | undefined

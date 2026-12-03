@@ -13,14 +13,9 @@ import { startBackupHealthTicker } from '$lib/server/backups/live'
 import { bootApp } from '$lib/server/boot'
 import { failOfficialModules, officialModulesReady } from '$lib/module-host/mount-table'
 import { csrfRefusal, isForbiddenCrossSiteForm } from '$lib/server/csrf'
-import {
-  appSql,
-  appDbAsyncLocal,
-  createScopedDrizzle,
-  activateTenantDbSession,
-  deactivateTenantDbSession,
-} from '$lib/server/db'
+import { PoolExhaustedError, withRequestDb } from '$lib/server/db'
 import { authSql } from '$lib/server/db/auth-db'
+import { HEALTHZ_PATH, healthzResponse, poolExhaustedResponse } from '$lib/server/db/http'
 import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { DRIVE_VIEW_PREFIX, driveViewUser } from '$lib/server/drive-view'
@@ -206,17 +201,17 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
       return resolve(opts)
     }
 
-    const reserved = await appSql.reserve()
+    // The request's connection is reserved on its first query, not here (incident 2026-12-03):
+    // a route that reads its upload body first holds no connection while the body arrives.
+    const uid = event.locals.user?.id ?? ''
     try {
-      const uid = event.locals.user?.id ?? ''
-      await activateTenantDbSession(reserved, uid)
-      const scopedDb = createScopedDrizzle(reserved)
-      const run = () =>
-        runWithRequestAiContext(clientIp, () => appDbAsyncLocal.run(scopedDb, () => resolve(opts)))
-      return uid ? await tenantUserAsyncLocal.run(uid, run) : await run()
-    } finally {
-      await deactivateTenantDbSession(reserved).catch(() => {})
-      await reserved.release()
+      return await withRequestDb(uid, () => {
+        const run = () => runWithRequestAiContext(clientIp, () => resolve(opts))
+        return uid ? tenantUserAsyncLocal.run(uid, run) : run()
+      })
+    } catch (err) {
+      if (err instanceof PoolExhaustedError) return poolExhaustedResponse(event)
+      throw err
     }
   }
 
@@ -303,7 +298,20 @@ const handlePlugins: Handle = building
   ? ({ event, resolve }) => resolve(event)
   : pluginHandle(livePluginGateDeps)
 
+/**
+ * GET /healthz (incident 2026-12-03, P0 step 8): answered first, before sign-in, locale and the
+ * plugin gate, so it needs no session, renders no layout and touches no other pool. 200 { ok:
+ * true } when a request-pool connection is reserved and answers `select 1` within 2 s; else 503
+ * { ok: false, reason }. (`/api/health`, ee's release gate, stays as it is.)
+ */
+const handleHealthz: Handle = ({ event, resolve }) => {
+  if (!building && event.url.pathname === HEALTHZ_PATH && event.request.method === 'GET')
+    return healthzResponse()
+  return resolve(event)
+}
+
 export const handle: Handle = sequence(
+  handleHealthz,
   handleCsrf,
   handlePostHogProxy,
   handleParaglide,

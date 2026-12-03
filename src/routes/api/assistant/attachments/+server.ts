@@ -6,6 +6,11 @@ import {
   AssistantAttachmentError,
   readAssistantAttachment,
 } from '$lib/server/assistant/attachments'
+import {
+  readBodyWithIdleDeadline,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 
 /**
  * Attach one file to the assistant composer (multipart: `file`). Reads it now — a text file as
@@ -19,8 +24,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 
   let form: FormData
   try {
-    form = await request.formData()
-  } catch {
+    form = await readBodyWithIdleDeadline(request, (r) => r.formData())
+  } catch (err) {
+    if (err instanceof RequestBodyStalledError) return requestBodyStalledResponse()
     return json({ error: 'Send the file as a multipart form.' }, { status: 400 })
   }
   const files = form.getAll('file').filter((f): f is File => f instanceof File)
