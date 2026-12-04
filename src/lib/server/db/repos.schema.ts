@@ -63,9 +63,11 @@ export const repoSources = pgTable(
 )
 
 /**
- * One row per copied file of a repo's default branch (migration 0161): the
- * path's git blob sha and size as of the last sync. Replaces the doc_shas
- * jsonb — 50,000 paths don't belong in one row. Cascades with its repo.
+ * One row per copied file of a repo's trees (migration 0161): the path's git
+ * blob sha and size as of the last sync. Replaces the doc_shas jsonb — 50,000
+ * paths don't belong in one row. Cascades with its repo. `branch` (migration
+ * 0169) is '' for the default branch's tree and the branch name for a
+ * mirrored branch's (plan/github-drive-branches.md).
  */
 export const repoSourceFiles = pgTable(
   'repo_source_files',
@@ -73,9 +75,10 @@ export const repoSourceFiles = pgTable(
     sourceId: uuid('source_id')
       .notNull()
       .references(() => repoSources.id, { onDelete: 'cascade' }),
+    branch: text('branch').notNull().default(''),
     path: text('path').notNull(),
     sha: text('sha').notNull(),
     size: bigint('size', { mode: 'number' }).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.sourceId, t.path] })],
+  (t) => [primaryKey({ name: 'repo_source_files_source_id_branch_path_pk', columns: [t.sourceId, t.branch, t.path] })],
 )

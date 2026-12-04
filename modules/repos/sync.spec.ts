@@ -29,6 +29,11 @@ describe('repos poller: one sync', () => {
       'repo:4242/Branches.md',
       'repo:4242/Overview.md',
       'repo:4242/Pull requests.md',
+      // feature/cart (a commit in the last 90 days) has a folder of its own; old/spike (quiet) has none.
+      'repo:4242/branch/feature%2Fcart',
+      'repo:4242/branch/feature%2Fcart/README.md',
+      'repo:4242/branch/feature%2Fcart/src',
+      'repo:4242/branch/feature%2Fcart/src/cart.ts',
       T,
       `${T}/README.md`,
       `${T}/assets`,
@@ -63,7 +68,7 @@ describe('repos poller: one sync', () => {
     const top = 'kindred-shop-' + 'a1'.padEnd(40, '0')
     expect(t.tar.offered).toContain(`${top}/media/iso.bin`)
     expect(t.tar.yielded).not.toContain(`${top}/media/iso.bin`)
-    expect(t.tar.yielded.map((p) => p.slice(top.length + 1)).sort()).toEqual(
+    expect(t.tar.yielded.filter((p) => p.startsWith(`${top}/`)).map((p) => p.slice(top.length + 1)).sort()).toEqual(
       ['README.md', 'assets/logo.png', 'assets/video.mp4', 'docs/guide/intro.mdx', 'docs/huge.md', 'package.json', 'src/index.ts', 'src/util/format.ts'].sort(),
     )
     // Overview: what was copied and what was not, with the reason.
@@ -697,5 +702,119 @@ describe("repos poller: the assistant's summary and repos.synced", () => {
     pushFeature(t, 'b9', 'Cart coupons')
     expect((await t.service.tick()).synced).toBe(1)
     expect(t.logs.some(([m]) => m === '[repos] repos.synced event failed')).toBe(true)
+  })
+})
+
+describe('repos poller: a folder per branch (plan/github-drive-branches.md)', () => {
+  const B = 'repo:4242/branch/feature%2Fcart'
+  const cartHead = (t: ReturnType<typeof setup>) => t.data.branches.find((b) => b.name === 'feature/cart')!
+  /** Moves feature/cart's head to a new tree: main's README plus the given files. */
+  const pushCart = (t: ReturnType<typeof setup>, sha: string, files: Record<string, string>) => {
+    const head = sha.padEnd(40, '0')
+    const readme = t.data.tree!.entries.find((e) => e.path === 'README.md')!
+    const entries = [readme]
+    for (const [path, content] of Object.entries(files)) {
+      const bytes = new TextEncoder().encode(content)
+      const blobSha = gitBlobSha(bytes)
+      t.data.blobs![blobSha] = bytes
+      entries.push({ path, sha: blobSha, size: bytes.byteLength, mode: '100644' })
+    }
+    t.data.trees![head] = { truncated: false, entries }
+    cartHead(t).headSha = head
+    t.data.commits['feature/cart']!.unshift(commit(sha, 'Cart work', t.clock.now.toISOString(), 'grace'))
+  }
+
+  it('a lively branch gets a read-only folder next to main/, named with - for /; its rows stay apart from main’s', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    expect(t.drive.file(SRC, B)!.name).toBe('feature-cart')
+    expect(t.drive.file(SRC, B)!.parentKey).toBe('repo:4242')
+    expect(new TextDecoder().decode(t.drive.file(SRC, `${B}/src/cart.ts`)!.bytes!)).toContain('export const total')
+    // The quiet branch (no commit in 90 days) has none.
+    expect(t.drive.keys(SRC).some((k) => k.includes('old%2Fspike'))).toBe(false)
+    const [row] = await t.store.sources()
+    expect((await t.store.sourceFiles(row!.id, 'feature/cart')).map((f) => f.path)).toEqual(['README.md', 'src/cart.ts'])
+    expect(await t.store.sourceFiles(row!.id)).toHaveLength(7)
+    expect(row!.snapshot!.branchTrees).toEqual({
+      'feature/cart': expect.objectContaining({ commitSha: 'b2'.padEnd(40, '0'), mode: 'all', count: 2 }),
+    })
+    // Branches.md says which branch has which folder, and how to preview one.
+    const branches = t.drive.file(SRC, 'repo:4242/Branches.md')!.content!
+    expect(branches).toContain('| `feature/cart` |')
+    expect(branches).toMatch(/\| `feature\/cart` \|.*\| feature-cart \|$/m)
+    expect(branches).toMatch(/\| `main` \|.*\| main \|$/m)
+    expect(branches).toMatch(/\| `old\/spike` \|.*\| — \|$/m)
+    expect(branches).toContain('Run')
+  })
+
+  it('a branch whose head did not move costs no GitHub request and no write', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    t.advance(16 * MIN)
+    t.gh.calls = []
+    t.drive.calls.length = 0
+    const writes = t.drive.writes
+    await t.service.tick()
+    expect(t.gh.calls).toEqual(['repo kindred/shop', 'branches kindred/shop', 'pulls kindred/shop', 'openPulls kindred/shop'])
+    expect(t.drive.writes).toBe(writes)
+    expect(t.drive.writesUnder(B)).toEqual([])
+  })
+
+  it('the branch head moved with one new file: a single blob fetch into that branch’s folder; main/ untouched', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    pushCart(t, 'b3', { 'src/cart.ts': 'export const total = 0\n', 'src/tax.ts': 'export const vat = 0.19\n' })
+    t.advance(16 * MIN)
+    t.gh.calls = []
+    t.drive.calls.length = 0
+    await t.service.tick()
+    expect(t.gh.calls.filter((c) => c.startsWith('tarball'))).toEqual([])
+    expect(t.gh.calls.filter((c) => c.startsWith('blob'))).toEqual(['blob kindred/shop', 'blob kindred/shop'])
+    expect(t.drive.writesUnder(T)).toEqual([])
+    expect(new TextDecoder().decode(t.drive.file(SRC, `${B}/src/tax.ts`)!.bytes!)).toBe('export const vat = 0.19\n')
+    expect(new TextDecoder().decode(t.drive.file(SRC, `${B}/src/cart.ts`)!.bytes!)).toBe('export const total = 0\n')
+  })
+
+  it('a deleted branch loses its folder and its rows at the next sync', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    t.data.branches = t.data.branches.filter((b) => b.name !== 'feature/cart')
+    t.advance(16 * MIN)
+    await t.service.tick()
+    expect(t.drive.keys(SRC).filter((k) => k.startsWith(B))).toEqual([])
+    const [row] = await t.store.sources()
+    expect(await t.store.sourceFiles(row!.id, 'feature/cart')).toEqual([])
+    expect(row!.snapshot!.branchTrees).toEqual({})
+    expect(await t.store.sourceFiles(row!.id)).toHaveLength(7)
+    expect(t.drive.keys(SRC)).toContain(`${T}/src/index.ts`)
+  })
+
+  it('a branch that went quiet (no commit in 90 days) loses its folder', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    // Its head now points at a commit from long ago (a reset to an old spike).
+    cartHead(t).headSha = 'b9'.padEnd(40, '0')
+    t.data.commits['feature/cart'] = [commit('b9', 'Old spike', '2026-05-01T08:00:00Z')]
+    t.advance(16 * MIN)
+    expect((await t.service.tick()).synced).toBe(1)
+    expect(t.drive.keys(SRC).filter((k) => k.startsWith(B))).toEqual([])
+    expect(t.drive.keys(SRC)).toContain(T)
+  })
+
+  it('"docs only" applies to branch folders too', async () => {
+    const t = setup()
+    await t.connect()
+    await t.service.tick()
+    const [row] = await t.store.sources()
+    await t.service.setCopyMode(row!.repoId, 'docs')
+    t.advance(16 * MIN)
+    await t.service.tick()
+    expect(t.drive.keys(SRC).filter((k) => k.startsWith(B))).toEqual([B, `${B}/README.md`])
+    expect((await t.store.sourceFiles(row!.id, 'feature/cart')).map((f) => f.path)).toEqual(['README.md'])
   })
 })

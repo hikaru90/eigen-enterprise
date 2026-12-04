@@ -19,7 +19,7 @@ const syncInput = z.object({ repo: z.string().min(1).describe('owner/name, or th
 const copyModeInput = z
   .object({
     repoId: z.number().int().positive().describe('the numeric GitHub repo id (repos.list shows it)'),
-    mode: z.enum(['all', 'docs']).describe("'all' copies every file of the default branch; 'docs' only the Markdown files"),
+    mode: z.enum(['all', 'docs']).describe("'all' copies every file of the default branch and of each branch folder; 'docs' only the Markdown files"),
   })
   .strict()
 
@@ -43,6 +43,7 @@ const view = (s: SourceView) => ({
   lastError: s.lastError,
   pausedUntil: iso(s.pausedUntil),
   driveFolderId: s.driveFolderId,
+  branchFolders: s.branchFolders,
 })
 
 async function liveService(): Promise<ReposService> {
@@ -58,7 +59,7 @@ export function createReposTools(opts: ReposToolDeps = {}): ToolDescriptor[] {
       name: listName,
       module: REPOS_MODULE_ID,
       summary:
-        'List the GitHub repos synced into Drive (read-only copies under GitHub / <owner> / <repo>): last sync, next sync, any error, the Drive folder id and whether the repo copies all files or only the Markdown docs. Read Overview.md, Branches.md, Pull requests.md and Activity.md there with drive.list / drive.read.',
+        'List the GitHub repos synced into Drive (read-only copies under GitHub / <owner> / <repo>): last sync, next sync, any error, the Drive folder id and whether the repo copies all files or only the Markdown docs. branchFolders lists every branch with a read-only folder of its files (the default branch, and each branch with a commit in the last 90 days, at most 10): drive.app_run with its folderId previews that branch when it holds a web app. Read Overview.md, Branches.md, Pull requests.md and Activity.md there with drive.list / drive.read.',
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'agent'] },

@@ -256,58 +256,71 @@ export async function takeSnapshot(client: GitHubTokenClient, state: SyncState, 
   const open = o.notModified ? prev!.pulls.filter((x) => x.state === 'open') : o.data.map(pullSnap)
   const pulls = mergePulls(recentPulls, open)
 
-  const prevTree = treeOf(prev)
-  let tree: TreePlan | null = null
-  let treeSnap: TreeSnap | null
-  if (defaultHead === null) {
-    treeSnap = { commitSha: null, mode: state.copyMode, count: 0, bytes: 0, notCopied: [], truncated: false }
-  } else if (
-    prevTree !== null &&
-    prevTree.commitSha === defaultHead &&
-    prevTree.mode === state.copyMode &&
-    (state.storedFiles.length > 0 || prevTree.count === 0) &&
-    !prevTree.notCopied.some((n) => n.reason === 'archive_filtered')
-  ) {
-    // Neither the head nor the copy mode moved, the stored rows are there and
-    // nothing waits for a retry: keep the tree as it stands (the caller
-    // reconciles Drive against the rows). Files left out as archive_filtered
-    // have no row, so re-reading the tree makes them "changed" again.
-    treeSnap = { ...prevTree }
-  } else {
-    guard()
-    const treeResp = await client.tree(fullName, defaultHead)
-    const picked = pickFiles(treeResp.entries, state.copyMode)
-    const stored = new Map(state.storedFiles.map((f) => [f.path, f.sha]))
-    // A Git LFS pointer the last sync already detected (by sha) is skipped
-    // again without a refetch; its not-copied line is carried forward.
-    const prevLfs = new Map((prevTree?.notCopied ?? []).filter((n) => n.reason === 'lfs' && n.sha).map((n) => [n.path, n.sha!]))
-    const stillLfs = picked.copied.filter((e) => prevLfs.get(e.path) === e.sha)
-    const changed = picked.copied
-      .filter((e) => stored.get(e.path) !== e.sha && prevLfs.get(e.path) !== e.sha)
-      .map((e) => ({ path: e.path, sha: e.sha, size: e.size }))
-    const pickedPaths = new Set(picked.copied.map((e) => e.path))
-    const gone = state.storedFiles.filter((f) => !pickedPaths.has(f.path)).map((f) => f.path)
-    // A first sync (or the upgrade from doc_shas) has no stored rows: the tarball is one request against thousands.
-    const firstSync = state.storedFiles.length === 0 && picked.copied.length > 0
-    tree = {
-      commitSha: defaultHead,
-      mode: state.copyMode,
-      // A known LFS pointer is listed (notCopied), not copied: it never counts as picked.
-      picked: picked.copied.filter((e) => prevLfs.get(e.path) !== e.sha).map((e) => ({ path: e.path, sha: e.sha, size: e.size })),
-      changed,
-      gone,
-      notCopied: [...picked.notCopied, ...stillLfs.map((e) => ({ path: e.path, size: e.size, reason: 'lfs' as const, sha: e.sha }))],
-      truncated: treeResp.truncated,
-      viaTarball: treeResp.truncated || changed.length > SMALL_BLOB_LIMIT || firstSync,
-    }
-    treeSnap = null // the sync finalises it once the bytes are in Drive
-  }
+  const planned = await planTree(client, fullName, defaultHead, state.copyMode, state.storedFiles, treeOf(prev))
 
-  const snapshot: PendingSnapshot = { takenAt: iso(now), repo, branches, pulls, tree: treeSnap }
+  const snapshot: PendingSnapshot = { takenAt: iso(now), repo, branches, pulls, tree: planned.snap }
   return {
     snapshot,
     etags,
     branchHeads: Object.fromEntries(heads.map((h) => [h.name, h.headSha])),
-    tree,
+    tree: planned.plan,
   }
+}
+
+/**
+ * What one copied tree needs this sync (the default branch's, or a mirrored
+ * branch's): a plan when the head or the copy mode moved, the stored rows are
+ * missing or a file waits for a retry; otherwise the previous snap as it
+ * stands (the caller reconciles Drive against the rows). A null head (an
+ * empty repo) is an empty tree.
+ */
+export async function planTree(
+  client: GitHubTokenClient,
+  fullName: string,
+  head: string | null,
+  mode: CopyMode,
+  storedFiles: FileSnap[],
+  prevTree: TreeSnap | null,
+): Promise<{ plan: TreePlan | null; snap: TreeSnap | null }> {
+  if (head === null) return { plan: null, snap: { commitSha: null, mode, count: 0, bytes: 0, notCopied: [], truncated: false } }
+  if (
+    prevTree !== null &&
+    prevTree.commitSha === head &&
+    prevTree.mode === mode &&
+    (storedFiles.length > 0 || prevTree.count === 0) &&
+    !prevTree.notCopied.some((n) => n.reason === 'archive_filtered')
+  ) {
+    // Neither the head nor the copy mode moved, the stored rows are there and
+    // nothing waits for a retry: keep the tree as it stands. Files left out
+    // as archive_filtered have no row, so re-reading the tree makes them
+    // "changed" again.
+    return { plan: null, snap: { ...prevTree } }
+  }
+  guardOf(client)()
+  const treeResp = await client.tree(fullName, head)
+  const picked = pickFiles(treeResp.entries, mode)
+  const stored = new Map(storedFiles.map((f) => [f.path, f.sha]))
+  // A Git LFS pointer the last sync already detected (by sha) is skipped
+  // again without a refetch; its not-copied line is carried forward.
+  const prevLfs = new Map((prevTree?.notCopied ?? []).filter((n) => n.reason === 'lfs' && n.sha).map((n) => [n.path, n.sha!]))
+  const stillLfs = picked.copied.filter((e) => prevLfs.get(e.path) === e.sha)
+  const changed = picked.copied
+    .filter((e) => stored.get(e.path) !== e.sha && prevLfs.get(e.path) !== e.sha)
+    .map((e) => ({ path: e.path, sha: e.sha, size: e.size }))
+  const pickedPaths = new Set(picked.copied.map((e) => e.path))
+  const gone = storedFiles.filter((f) => !pickedPaths.has(f.path)).map((f) => f.path)
+  // A first sync (or the upgrade from doc_shas) has no stored rows: the tarball is one request against thousands.
+  const firstSync = storedFiles.length === 0 && picked.copied.length > 0
+  const plan: TreePlan = {
+    commitSha: head,
+    mode,
+    // A known LFS pointer is listed (notCopied), not copied: it never counts as picked.
+    picked: picked.copied.filter((e) => prevLfs.get(e.path) !== e.sha).map((e) => ({ path: e.path, sha: e.sha, size: e.size })),
+    changed,
+    gone,
+    notCopied: [...picked.notCopied, ...stillLfs.map((e) => ({ path: e.path, size: e.size, reason: 'lfs' as const, sha: e.sha }))],
+    truncated: treeResp.truncated,
+    viaTarball: treeResp.truncated || changed.length > SMALL_BLOB_LIMIT || firstSync,
+  }
+  return { plan, snap: null } // the sync finalises the snap once the bytes are in Drive
 }

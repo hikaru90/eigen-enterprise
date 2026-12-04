@@ -11,6 +11,12 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Port (12-04):** conflicts resolved onto round 7: pool provider for the own endpoint is `openrouter` (its ids); speech intro on the own key says "through the company’s endpoint" (new message key, providerLabel null); deprecations dated 0.5.64 / 2026-12-04 next to the handover/label ones; e2e fixtures save `endpoint` instead of `openrouter`; removed paraglide keys for the rule fields/provider list. Tests: llm, settings, onboarding, kernel settings, contracts, voice unit specs green (1731); speech-status + AI page component specs green; check clean; lint errors only pre-existing (memory overview).
 - **Next:** merge, release, then a contract migration that drops the old rows/columns and the deprecated tool fields after the window. Open question for the owner: should onboarding's API-key step become the same endpoint + key?
 
+## 2026-12-04 — GitHub in Drive: a folder per branch, ported onto main (branch `repo-branches` 14c76d88)
+
+- Ported the 2026-11-23 work (plan/github-drive-branches.md): every non-default branch with a commit in the last 90 days, at most 10, gets a read-only Drive folder next to `main/`, previewable with Drive's Run / `drive.app_run`; `repos.list` returns `branchFolders`; `Branches.md` gains a Folder column.
+- **Migration renumbered 0169 → 0242** (`repo_source_files.branch`, `''` = default tree, in the primary key; existing rows stay the default tree, nothing refetched).
+- Not released, not installed.
+
 ## 2026-12-04 — Release v0.5.63 (round 7; tag on `8aa437ef`)
 
 - Push gate: three integration fixes — core-API contract lock, host-surface lock, dictation on the new DM questions field (dictation-coverage spec).

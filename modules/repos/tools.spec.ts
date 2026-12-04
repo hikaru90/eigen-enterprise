@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reposManifest, REPOS_TOOL_NAMES } from './manifest'
+import { REPOS_DRIVE_SOURCE as SRC, reposManifest, REPOS_TOOL_NAMES } from './manifest'
 import { TOKEN, setup } from './test-setup'
 import { createReposTools } from './tools'
 
@@ -28,6 +28,11 @@ describe('repos.* tools', () => {
     const out = (await list!.handler(agent, {})) as { repos: Array<Record<string, unknown>> }
     expect(out.repos).toEqual([
       expect.objectContaining({ repo: 'kindred/shop', repoId: 4242, copyMode: 'all', lastError: null, driveFolderId: expect.any(String), lastSyncedAt: '2026-11-12T14:00:00.000Z' }),
+    ])
+    // Every branch with a folder, with its Drive folder id: what drive.app_run previews (plan/github-drive-branches.md).
+    expect(out.repos[0]!.branchFolders).toEqual([
+      { branch: 'main', folder: 'main', folderId: t.drive.file(SRC, 'repo:4242/tree')!.itemId },
+      { branch: 'feature/cart', folder: 'feature-cart', folderId: t.drive.file(SRC, 'repo:4242/branch/feature%2Fcart')!.itemId },
     ])
     expect(JSON.stringify(out)).not.toContain(TOKEN)
     await expect(sync!.handler(agent, { repo: 'kindred/shop', token: 'x' })).rejects.toThrow()

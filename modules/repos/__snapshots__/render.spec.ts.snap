@@ -71,18 +71,20 @@ exports[`render (pure snapshot → the generated pages) > renders the generated 
 
 3 branches. The default branch is \`main\`.
 
-| Branch | Last commit | Against the default branch | Open pull request |
-| --- | --- | --- | --- |
-| \`main\` | [a100000](https://github.com/kindred/shop/commit/a100000000000000000000000000000000000000) Release 1.2 — ada, 2026-11-11 | default branch | — |
-| \`feature/cart\` | [b200000](https://github.com/kindred/shop/commit/b200000000000000000000000000000000000000) Cart totals — grace, 2026-11-10 | 1 ahead, 1 behind | [#7](https://github.com/kindred/shop/pull/7) |
+The default branch and every branch with a commit in the last 90 days (the 10 most recent) have a read-only folder of their files next to this page. A folder that holds a web app (a package.json with a dev or start script) can be previewed with Run in Drive.
+
+| Branch | Last commit | Against the default branch | Open pull request | Folder |
+| --- | --- | --- | --- | --- |
+| \`main\` | [a100000](https://github.com/kindred/shop/commit/a100000000000000000000000000000000000000) Release 1.2 — ada, 2026-11-11 | default branch | — | main |
+| \`feature/cart\` | [b200000](https://github.com/kindred/shop/commit/b200000000000000000000000000000000000000) Cart totals — grace, 2026-11-10 | 1 ahead, 1 behind | [#7](https://github.com/kindred/shop/pull/7) | — |
 
 ## Quiet branches
 
 No commit in the last 90 days.
 
-| Branch | Last commit | Against the default branch | Open pull request |
-| --- | --- | --- | --- |
-| \`old/spike\` | [c300000](https://github.com/kindred/shop/commit/c300000000000000000000000000000000000000) Try a spike — ada, 2026-05-01 | — | — |
+| Branch | Last commit | Against the default branch | Open pull request | Folder |
+| --- | --- | --- | --- | --- |
+| \`old/spike\` | [c300000](https://github.com/kindred/shop/commit/c300000000000000000000000000000000000000) Try a spike — ada, 2026-05-01 | — | — | — |
 "
 `;
 

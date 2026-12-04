@@ -2,9 +2,11 @@ import type { CopyMode } from './snapshot-types'
 import type { SourceRow, TokenRow } from './store'
 import { randomUUID } from 'node:crypto'
 import type { TokenIdentity, TokenRepo } from '$lib/server/github/token-client'
+import { branchTreesOf, mirroredBranches } from './branch-trees'
 import { CLASSIC_TOKEN_MESSAGE, isGitHubTokenError, ReposError, tokenMessages } from './errors'
 import { REPOS_DRIVE_SOURCE } from './manifest'
-import { repoKey } from './render'
+import { treeFolderName } from './names'
+import { repoKey, treeFolderKey } from './render'
 import { last4, sealToken, unsealToken } from './seal'
 import { FRESH_STATE } from './store'
 import { firstSentence } from './summary'
@@ -33,9 +35,17 @@ export type SourceView = {
   pausedUntil: Date | null
   /** The repo's Drive folder; null until the first sync wrote it. */
   driveFolderId: string | null
+  /**
+   * The branches with a folder of their files in Drive (the default branch
+   * first, then the mirrored ones, plan/github-drive-branches.md); each
+   * folder can be previewed with drive.app_run.
+   */
+  branchFolders: BranchFolder[]
   /** The assistant's summary: when it was written, and why the latest attempt wrote none. */
   summary: SummaryView
 }
+
+export type BranchFolder = { branch: string; folder: string; folderId: string }
 
 export type SummaryView = {
   writtenAt: Date | null
@@ -142,8 +152,23 @@ export function createReposService(deps: SyncDeps): ReposService {
       lastError: s.lastError,
       pausedUntil: s.pausedUntil,
       driveFolderId: folders.get(repoKey(s.repoId)) ?? null,
+      branchFolders: branchFolders(s, folders),
       summary: summaryView(s),
     }
+  }
+
+  /** The tree folders the last sync left in Drive, by the snapshot it stored. */
+  function branchFolders(s: SourceRow, folders: Map<string, string>): BranchFolder[] {
+    if (!s.snapshot) return []
+    const out: BranchFolder[] = []
+    const main = folders.get(treeFolderKey(s.repoId))
+    if (main) out.push({ branch: s.snapshot.repo.defaultBranch, folder: treeFolderName(s.snapshot.repo.defaultBranch), folderId: main })
+    const copied = branchTreesOf(s.snapshot)
+    for (const m of mirroredBranches(s.snapshot)) {
+      const id = folders.get(m.key)
+      if (copied[m.branch] !== undefined && id) out.push({ branch: m.branch, folder: m.folderName, folderId: id })
+    }
+    return out
   }
 
   function summaryView(s: SourceRow): SummaryView {

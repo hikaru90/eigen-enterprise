@@ -1,4 +1,5 @@
 import type { BranchSnap, CommitLite, NotCopied, PullSnap, RepoSnapshot, SummaryState } from './snapshot-types'
+import { branchTreesOf, MAX_BRANCH_TREES, MIRROR_DAYS, mirroredBranches } from './branch-trees'
 import { treeFolderName } from './names'
 
 /**
@@ -165,12 +166,24 @@ function branchesFile(s: RepoSnapshot): string {
     const p = open.filter((x) => x.headRef === b.name)
     return p.length === 0 ? '—' : p.map((x) => `[#${x.number}](${x.htmlUrl})`).join(', ')
   }
-  const row = (b: BranchSnap) => `| \`${cell(b.name)}\` | ${lastCommitCell(b.lastCommit)} | ${aheadBehind(s, b)} | ${prFor(b)} |`
-  const head = ['| Branch | Last commit | Against the default branch | Open pull request |', '| --- | --- | --- | --- |']
+  // A branch's folder: the default branch's tree, or a mirrored branch whose tree the sync wrote.
+  const copied = branchTreesOf(s)
+  const folders = new Map(mirroredBranches(s).filter((m) => copied[m.branch] !== undefined).map((m) => [m.branch, m.folderName]))
+  if (s.tree.count > 0) folders.set(s.repo.defaultBranch, treeFolderName(s.repo.defaultBranch))
+  const folderFor = (b: BranchSnap) => (folders.has(b.name) ? cell(folders.get(b.name)!) : '—')
+  const row = (b: BranchSnap) => `| \`${cell(b.name)}\` | ${lastCommitCell(b.lastCommit)} | ${aheadBehind(s, b)} | ${prFor(b)} | ${folderFor(b)} |`
+  const head = ['| Branch | Last commit | Against the default branch | Open pull request | Folder |', '| --- | --- | --- | --- | --- |']
   const all = orderedBranches(s)
   const quiet = all.filter((b) => b.name !== s.repo.defaultBranch && b.lastCommit !== null && b.lastCommit.date < quietBefore)
   const lively = all.filter((b) => !quiet.includes(b))
-  const out = [`# Branches of ${s.repo.fullName}`, '', `${all.length} branch${all.length === 1 ? '' : 'es'}. The default branch is \`${s.repo.defaultBranch}\`.`, '']
+  const out = [
+    `# Branches of ${s.repo.fullName}`,
+    '',
+    `${all.length} branch${all.length === 1 ? '' : 'es'}. The default branch is \`${s.repo.defaultBranch}\`.`,
+    '',
+    `The default branch and every branch with a commit in the last ${MIRROR_DAYS} days (the ${MAX_BRANCH_TREES} most recent) have a read-only folder of their files next to this page. A folder that holds a web app (a package.json with a dev or start script) can be previewed with Run in Drive.`,
+    '',
+  ]
   if (lively.length > 0) out.push(...head, ...lively.map(row))
   out.push('', '## Quiet branches', '', `No commit in the last ${QUIET_DAYS} days.`, '')
   if (quiet.length === 0) out.push('None.')

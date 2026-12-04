@@ -1,9 +1,9 @@
 import type { DriveSourceBatchItem, DriveSourceItem, DriveSourcePort } from './drive-port'
 import type { FileSnap, NotCopied, RepoSnapshot, SummaryState, TreePlan, TreeSnap } from './snapshot-types'
-import type { ReposStore, SourceRow, TokenRow } from './store'
 import { rm } from 'node:fs/promises'
 import { gitBlobSha, verifyGitBlobSha } from '$lib/server/github/git'
 import type { GitHubTokenClient } from '$lib/server/github/token-client'
+import { branchTreesOf, mirroredBranches } from './branch-trees'
 import { isGitHubTokenError, tokenMessages } from './errors'
 import { REPOS_DRIVE_SOURCE } from './manifest'
 import { treeFolderName } from './names'
@@ -16,11 +16,13 @@ import {
   MAX_ARCHIVE_RECOVERIES,
   mimeForFile,
   pickFiles,
+  planTree,
   RatePause,
   SMALL_BLOB_LIMIT,
   takeSnapshot,
   type SyncState,
 } from './snapshot'
+import { DEFAULT_TREE, type ReposStore, type SourceRow, type TokenRow } from './store'
 import { deltaIsEmpty, diffSnapshots, summaryFailureMessage, type ReposSummarizer, type SyncDelta } from './summary'
 import { stripTopFolder, type TarballHeader, type TarballReader, type TarballSweeper } from './tarball'
 
@@ -139,15 +141,34 @@ export async function writeRepo(drive: DriveSourcePort, items: RenderedItem[]): 
   }
 }
 
-// ── the copied tree ───────────────────────────────────────────────────────────
+// ── the copied trees ──────────────────────────────────────────────────────────
 
-type TreeRepo = { sourceId: string; repoId: number; fullName: string; branch: string }
+/**
+ * One copied tree of a repo: the default branch's (key `repo:<id>/tree`,
+ * rows under DEFAULT_TREE) or a mirrored branch's (plan/github-drive-branches.md:
+ * key `repo:<id>/branch/<name>`, rows under the branch name). Everything
+ * below works on one tree and only ever touches items under its key.
+ */
+type TreeRepo = {
+  sourceId: string
+  repoId: number
+  fullName: string
+  /** The repo_source_files `branch` value: DEFAULT_TREE, or the mirrored branch's name. */
+  rows: string
+  /** The tree folder's key. */
+  key: string
+  /** The tree folder's display name. */
+  folderName: string
+}
+
+/** The Drive items of one tree (its folder and everything under it) out of a repo listing. */
+const itemsUnder = (items: DriveSourceItem[], key: string) => items.filter((i) => i.key === key || i.key.startsWith(`${key}/`))
 
 /** The folder chain of a path under the tree folder, parents first. */
-function folderChain(repoId: number, path: string): Array<{ key: string; parentKey: string; name: string }> {
+function folderChain(treeKey: string, path: string): Array<{ key: string; parentKey: string; name: string }> {
   const out: Array<{ key: string; parentKey: string; name: string }> = []
   const segs = path.split('/')
-  let parent = treeFolderKey(repoId)
+  let parent = treeKey
   for (const seg of segs.slice(0, -1)) {
     const key = `${parent}/${seg}`
     out.push({ key, parentKey: parent, name: seg })
@@ -156,21 +177,21 @@ function folderChain(repoId: number, path: string): Array<{ key: string; parentK
   return out
 }
 
-/** Every key the repo's folder should hold: the pages, the tree folder, the folders and the files. */
-function expectedKeys(repoId: number, hasTree: boolean, paths: string[]): Set<string> {
-  const expected = new Set<string>([repoKey(repoId), ...generatedKeys(repoId)])
-  if (hasTree) expected.add(treeFolderKey(repoId))
+/** Every key one tree should hold: its folder (when it has files), the folders and the files. */
+function expectedKeys(treeKey: string, hasTree: boolean, paths: string[]): Set<string> {
+  const expected = new Set<string>()
+  if (hasTree) expected.add(treeKey)
   for (const p of paths) {
-    for (const f of folderChain(repoId, p)) expected.add(f.key)
-    expected.add(`${treeFolderKey(repoId)}/${p}`)
+    for (const f of folderChain(treeKey, p)) expected.add(f.key)
+    expected.add(`${treeKey}/${p}`)
   }
   return expected
 }
 
 /**
- * Removes Drive items the repo no longer should have (gone paths, the old
- * `Docs/` folder, emptied folders). Only the topmost unexpected items go: a
- * folder's prefix delete takes its gone descendants with it.
+ * Removes Drive items `items` holds that should not be there (gone paths,
+ * emptied folders, a tree with no files left). Only the topmost unexpected
+ * items go: a folder's prefix delete takes its gone descendants with it.
  */
 async function removeUnexpected(deps: SyncDeps, expected: Set<string>, items: DriveSourceItem[]): Promise<void> {
   const unexpected = items.filter((i) => !expected.has(i.key))
@@ -207,7 +228,7 @@ class TreeBatcher {
 
   private async ensureTree(): Promise<void> {
     if (this.treeEnsured) return
-    await this.deps.drive.upsertFolder(REPOS_DRIVE_SOURCE, treeFolderKey(this.repo.repoId), repoKey(this.repo.repoId), treeFolderName(this.repo.branch))
+    await this.deps.drive.upsertFolder(REPOS_DRIVE_SOURCE, this.repo.key, repoKey(this.repo.repoId), this.repo.folderName)
     this.treeEnsured = true
   }
 
@@ -215,7 +236,7 @@ class TreeBatcher {
     if (this.batch.length === 0) return
     await this.ensureTree()
     await this.deps.drive.upsertMany(REPOS_DRIVE_SOURCE, this.batch)
-    if (this.rows.length > 0) await this.deps.store.upsertSourceFiles(this.repo.sourceId, this.rows)
+    if (this.rows.length > 0) await this.deps.store.upsertSourceFiles(this.repo.sourceId, this.rows, this.repo.rows)
     this.writes += this.rows.length
     this.batch = []
     this.rows = []
@@ -224,9 +245,9 @@ class TreeBatcher {
 
   /** Queues one copied file (with its folder chain); flushes when the batch is full. */
   async file(f: FileSnap, bytes: Uint8Array): Promise<void> {
-    const treeK = treeFolderKey(this.repo.repoId)
+    const treeK = this.repo.key
     let parent = treeK
-    for (const folder of folderChain(this.repo.repoId, f.path)) {
+    for (const folder of folderChain(treeK, f.path)) {
       if (!this.folders.has(folder.key)) {
         this.folders.add(folder.key)
         this.batch.push({ kind: 'folder', key: folder.key, parentKey: folder.parentKey, name: folder.name })
@@ -384,13 +405,13 @@ async function fromTruncatedTarball(
 
 /**
  * Stored rows of paths that are not (or no longer) copied go first, then
- * Drive drops what the repo should not hold: rows never claim more than
- * Drive has.
+ * Drive drops what the tree should not hold: rows never claim more than
+ * Drive has. `items` is the tree's listing from before this sync's writes —
+ * everything written since is expected, so it is all removal needs.
  */
-async function finishTree(deps: SyncDeps, repo: TreeRepo, deleteRows: string[], copiedPaths: string[]): Promise<void> {
-  if (deleteRows.length > 0) await deps.store.deleteSourceFiles(repo.sourceId, deleteRows)
-  const items = await deps.drive.list(REPOS_DRIVE_SOURCE, repoKey(repo.repoId))
-  await removeUnexpected(deps, expectedKeys(repo.repoId, copiedPaths.length > 0, copiedPaths), items)
+async function finishTree(deps: SyncDeps, repo: TreeRepo, deleteRows: string[], copiedPaths: string[], items: DriveSourceItem[]): Promise<void> {
+  if (deleteRows.length > 0) await deps.store.deleteSourceFiles(repo.sourceId, deleteRows, repo.rows)
+  await removeUnexpected(deps, expectedKeys(repo.key, copiedPaths.length > 0, copiedPaths), items)
 }
 
 /**
@@ -406,6 +427,8 @@ export async function syncTree(
   repo: TreeRepo,
   plan: TreePlan,
   storedFiles: FileSnap[],
+  /** The tree's Drive items before this sync (itemsUnder the repo listing). */
+  items: DriveSourceItem[],
 ): Promise<{ snap: TreeSnap; writes: number }> {
   const batcher = new TreeBatcher(deps, repo)
   let picked = plan.picked
@@ -425,7 +448,7 @@ export async function syncTree(
   const left = new Set([...skipped.lfs, ...skipped.filtered].map((n) => n.path))
   const copied = picked.filter((p) => !left.has(p.path))
   await batcher.done(copied.length > 0)
-  await finishTree(deps, repo, [...new Set([...gone, ...left])], copied.map((f) => f.path))
+  await finishTree(deps, repo, [...new Set([...gone, ...left])], copied.map((f) => f.path), items)
   return {
     snap: {
       commitSha: plan.commitSha,
@@ -452,9 +475,10 @@ export async function reconcileTree(
   repo: TreeRepo,
   tree: TreeSnap,
   storedFiles: FileSnap[],
+  /** The tree's Drive items (itemsUnder the repo listing). */
+  items: DriveSourceItem[],
 ): Promise<{ snap: TreeSnap; writes: number }> {
-  const treeK = treeFolderKey(repo.repoId)
-  const items = await deps.drive.list(REPOS_DRIVE_SOURCE, repoKey(repo.repoId))
+  const treeK = repo.key
   const present = new Set(items.map((i) => i.key))
   const batcher = new TreeBatcher(deps, repo, present)
   const missing = storedFiles.filter((f) => !present.has(`${treeK}/${f.path}`))
@@ -467,8 +491,8 @@ export async function reconcileTree(
   const droppedPaths = new Set(dropped.map((n) => n.path))
   const copied = storedFiles.filter((f) => !droppedPaths.has(f.path))
   await batcher.done(copied.length > 0)
-  if (droppedPaths.size > 0) await deps.store.deleteSourceFiles(repo.sourceId, [...droppedPaths])
-  await removeUnexpected(deps, expectedKeys(repo.repoId, copied.length > 0, copied.map((f) => f.path)), items)
+  if (droppedPaths.size > 0) await deps.store.deleteSourceFiles(repo.sourceId, [...droppedPaths], repo.rows)
+  await removeUnexpected(deps, expectedKeys(repo.key, copied.length > 0, copied.map((f) => f.path)), items)
   return {
     snap: {
       ...tree,
@@ -478,6 +502,16 @@ export async function reconcileTree(
     },
     writes: batcher.writes,
   }
+}
+
+/**
+ * Removes what sits directly in the repo folder but is neither a page nor a
+ * tree this sync keeps: a branch folder no longer mirrored, the old `Docs/`
+ * folder of the docs-only era. Each goes with everything under it.
+ */
+async function removeStrays(deps: SyncDeps, repoId: number, items: DriveSourceItem[], treeKeys: string[]): Promise<void> {
+  const keep = new Set([...generatedKeys(repoId), ...treeKeys])
+  for (const i of items) if (i.parentKey === repoKey(repoId) && !keep.has(i.key)) await deps.drive.remove(REPOS_DRIVE_SOURCE, i.key)
 }
 
 /** What a source row says about its summary (rendered again when nothing changed). */
@@ -547,22 +581,36 @@ export async function syncClaimed(deps: SyncDeps, row: SourceRow): Promise<SyncO
     const result = await takeSnapshot(client, state, now)
     const fullName = result.snapshot.repo.fullName
     const branch = result.snapshot.repo.defaultBranch
-    const repo: TreeRepo = { sourceId: row.id, repoId: row.repoId, fullName, branch }
     // The tree sync writes before the pages render (Overview needs its counts),
     // so the repo's folder chain exists first — idempotent, also on a stable head.
     await ensureRepoFolders(deps.drive, result.snapshot.repo)
-    let treeSnap: TreeSnap
-    let treeWrites: number
-    if (result.tree) {
-      const out = await syncTree(deps, client, repo, result.tree, storedFiles)
-      treeSnap = out.snap
-      treeWrites = out.writes
-    } else {
-      const out = await reconcileTree(deps, client, repo, result.snapshot.tree!, storedFiles)
-      treeSnap = out.snap
-      treeWrites = out.writes
+    // One listing per sync; each tree works on its own part of it.
+    const items = await deps.drive.list(REPOS_DRIVE_SOURCE, repoKey(row.repoId))
+    const tree = (rows: string, key: string, folderName: string): TreeRepo => ({ sourceId: row.id, repoId: row.repoId, fullName, rows, key, folderName })
+    const main = tree(DEFAULT_TREE, treeFolderKey(row.repoId), treeFolderName(branch))
+    const out = result.tree
+      ? await syncTree(deps, client, main, result.tree, storedFiles, itemsUnder(items, main.key))
+      : await reconcileTree(deps, client, main, result.snapshot.tree!, storedFiles, itemsUnder(items, main.key))
+    const treeSnap = out.snap
+    let treeWrites = out.writes
+    // The mirrored branches (plan/github-drive-branches.md): one tree each, same copy mode and limits.
+    const mirrored = mirroredBranches(result.snapshot)
+    const prevBranchTrees = branchTreesOf(row.snapshot)
+    const branchTrees: Record<string, TreeSnap> = {}
+    for (const m of mirrored) {
+      const t = tree(m.branch, m.key, m.folderName)
+      const stored = await deps.store.sourceFiles(row.id, m.branch)
+      const planned = await planTree(client, fullName, m.headSha, row.copyMode, stored, prevBranchTrees[m.branch] ?? null)
+      const b = planned.plan
+        ? await syncTree(deps, client, t, planned.plan, stored, itemsUnder(items, t.key))
+        : await reconcileTree(deps, client, t, planned.snap!, stored, itemsUnder(items, t.key))
+      branchTrees[m.branch] = b.snap
+      treeWrites += b.writes
     }
-    const snapshot: RepoSnapshot = { ...result.snapshot, tree: treeSnap }
+    // Rows first, then Drive: a branch that went quiet, was deleted or fell out of the ten loses its tree.
+    await deps.store.deleteBranchTrees(row.id, mirrored.map((m) => m.branch))
+    await removeStrays(deps, row.repoId, items, [main.key, ...mirrored.map((m) => m.key)])
+    const snapshot: RepoSnapshot = { ...result.snapshot, tree: treeSnap, branchTrees }
     const delta = diffSnapshots(row.snapshot, snapshot)
     const moved = !deltaIsEmpty(delta)
     const summary: SummaryPatch = moved ? await summarize(deps, row, snapshot, delta, now) : row
