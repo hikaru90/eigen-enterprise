@@ -122,10 +122,22 @@
       #2f7bff 70%,
       rgba(31, 67, 255, 0) 100%
     );
-    /* The website's black "We run it" section: a coral glow from the top
-       right, a slate glow from the bottom left. The app frame wears it. */
+    /* The Make a wish button (wish e1ac469b): royal blue, the one accent that
+       sits in the top bar. White label is AA on it (contrast spec). */
+    --accent-wish: #1f43ff;
+    --accent-wish-foreground: #ffffff;
+    /* The light app frame (wish e1ac469b): near-white with a soft royal-blue
+       light in the top right, where the Make a wish button sits. */
+    --gradient-dawn:
+      radial-gradient(50% 65% at 100% 0%, rgba(31, 67, 255, 0.11), rgba(31, 67, 255, 0) 70%),
+      radial-gradient(30% 40% at 92% 0%, rgba(120, 150, 255, 0.12), rgba(120, 150, 255, 0) 70%),
+      #fafafa;
+    /* The website's black "We run it" section, its top-right glow turned royal
+       blue (wish e1ac469b: the coral read grey on black), a slate glow from the
+       bottom left. The dark app frame wears it. */
     --gradient-night:
-      radial-gradient(55% 60% at 100% 0%, rgba(255, 92, 40, 0.2), rgba(255, 92, 40, 0) 70%),
+      radial-gradient(55% 60% at 100% 0%, rgba(47, 84, 255, 0.34), rgba(47, 84, 255, 0) 70%),
+      radial-gradient(28% 34% at 94% 0%, rgba(120, 160, 255, 0.16), rgba(120, 160, 255, 0) 70%),
       radial-gradient(45% 55% at 0% 100%, rgba(84, 110, 140, 0.3), rgba(84, 110, 140, 0) 70%),
       #000000;
     /* The website's "Upgrades" pillar: warm light rising from below on near-black
@@ -325,7 +337,7 @@
      near-white stage around the light grey page. Dark: the website's night —
      black, a coral glow top right, slate bottom left. */
   .frame-night {
-    background: #fafafa;
+    background: var(--gradient-dawn);
   }
   .dark .frame-night {
     background: var(--gradient-night);
@@ -604,6 +616,9 @@
   --background: #161616;
   /* The dark app frame is black (.dark .frame-night). */
   --theme-color: #000000;
+  /* A step lighter on the night frame, white label still AA. */
+  --accent-wish: #3355ff;
+  --accent-wish-foreground: #ffffff;
   --foreground: #f2f2f2;
   --card: #262626;
   --card-foreground: #f2f2f2;
@@ -665,6 +680,8 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-accent-wish: var(--accent-wish);
+  --color-accent-wish-foreground: var(--accent-wish-foreground);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);

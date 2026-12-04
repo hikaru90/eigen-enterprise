@@ -72,6 +72,14 @@ const SHELL_PAIRS: ContrastPair[] = [
     min: AA_TEXT,
     use: 'text-primary links',
   },
+  // The Make a wish button (wish e1ac469b): royal blue in light and dark.
+  {
+    id: 'accent-wish-foreground on accent-wish',
+    fg: { token: '--accent-wish-foreground' },
+    on: [{ token: '--accent-wish' }],
+    min: AA_TEXT,
+    use: 'Make a wish button label',
+  },
   // The status pill's "on" dot (src/lib/components/page/status-pill.svelte).
   // Held to the text minimum, not just 3:1, so the token can colour success text too.
   {
@@ -174,6 +182,15 @@ describe('website accents meet WCAG 2.1 AA', () => {
     }
     // The dark frame keeps the board's ink look.
     expect(dark).toMatchObject(block('.ink-scope'))
+  })
+
+  it(`the light frame (wish e1ac469b): frame text on every stop of its blue corner ≥ ${AA_TEXT}:1`, () => {
+    const frame = CONTEXTS['app frame, light']
+    expect(css).toMatch(/\n\s*\.frame-night \{\s*background: var\(--gradient-dawn\);/)
+    expect(root['--gradient-dawn']).toMatch(/^radial-gradient\(/)
+    for (const token of ['--foreground', '--muted-foreground'] as const) {
+      expect(worst(frame[token], root['--gradient-dawn'])).toBeGreaterThanOrEqual(AA_TEXT)
+    }
   })
 
   it(`the night frame: frame text on every glow ≥ ${AA_TEXT}:1`, () => {
