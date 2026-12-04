@@ -133,12 +133,12 @@ const ev = (form: Record<string, string> = {}, loc = locals) =>
 
 describe('load', () => {
   it('redirects signed-out visitors to /login', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
   })
 
   it('for a member: loads org people and me without calling management tools', async () => {
     roleMock.mockResolvedValue('member')
-    const data = (await load({ locals: memberLocals } as never)) as Record<string, unknown>
+    const data = (await load({ parent: async () => ({}),  locals: memberLocals } as never)) as Record<string, unknown>
     expect(calls.map((c) => [c.user, c.tool])).toEqual([
       ['me', 'org.chart'],
       ['me', 'coworkers.list'],
@@ -158,7 +158,7 @@ describe('load', () => {
   })
 
   it('for an admin/owner: loads people, active coworkers, rhythms, timezone, templates, models, and seats', async () => {
-    const data = (await load({ locals } as never)) as Record<string, unknown>
+    const data = (await load({ parent: async () => ({}),  locals } as never)) as Record<string, unknown>
     expect(calls.map((c) => [c.user, c.tool])).toEqual([
       ['admin1', 'org.chart'],
       ['admin1', 'coworkers.list'],
@@ -334,7 +334,7 @@ describe('actions', () => {
   // (avatar_sent + avatar_preset / avatar_sha256); /coworkers read only the
   // old single reports_to_user_id, so Save answered "done" and kept them.
   const post = (pairs: [string, string][], loc = locals) =>
-    ({ locals: loc, request: new Request('http://x/coworkers', { method: 'POST', body: new URLSearchParams(pairs) }) }) as never
+    ({ parent: async () => ({}), locals: loc, request: new Request('http://x/coworkers', { method: 'POST', body: new URLSearchParams(pairs) }) }) as never
 
   it('update sends what the edit form posts: several managers and the avatar', async () => {
     const out = await actions.update(

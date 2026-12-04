@@ -25,6 +25,8 @@ const deps = (event: Pick<RequestEvent, 'request' | 'getClientAddress'>): Accept
 })
 
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   const companyName = await foundingCompanyName()
   if (event.locals.user) {
     if (event.url.searchParams.get('step') === 'passkey') {

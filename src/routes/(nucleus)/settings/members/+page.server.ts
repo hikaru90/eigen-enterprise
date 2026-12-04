@@ -35,6 +35,8 @@ import { dbLanguageStore } from '$lib/server/members/language-db'
  */
 
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   const user = event.locals.user
   if (!user) throw redirect(302, '/login')
   const actor = await humanActor(user.id)

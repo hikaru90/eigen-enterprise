@@ -53,6 +53,8 @@ const deps = (event?: Pick<RequestEvent, 'request' | 'getClientAddress'>) => ({
 })
 
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   // Step 2, signed in as the new owner: a passkey, the way back in before email is set up.
   if (event.locals.user && event.url.searchParams.get('step') === 'passkey') {
     return {

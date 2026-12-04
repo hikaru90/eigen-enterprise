@@ -10,7 +10,9 @@ import { appKernel } from '$lib/server/boot'
  * memory.intake registry tool, run as the signed-in person with their own kernel
  * roles — the same read the ee CLI, MCP and the assistant get.
  */
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   if (!locals.user) throw redirect(302, '/login')
   const userId = locals.user.id
   const role = await getUserRole(userId)

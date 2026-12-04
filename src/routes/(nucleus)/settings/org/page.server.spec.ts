@@ -116,11 +116,11 @@ beforeEach(() => {
 
 const locals = { user: { id: 'me' } }
 const ev = (form: Record<string, string>) =>
-  ({ locals, request: new Request('http://x/settings/org', { method: 'POST', body: new URLSearchParams(form) }) }) as never
+  ({ parent: async () => ({}), locals, request: new Request('http://x/settings/org', { method: 'POST', body: new URLSearchParams(form) }) }) as never
 
 describe('org chart load', () => {
   it('reads org.chart and coworkers.list as the person; each co-worker carries its model', async () => {
-    const data = (await load({ locals } as never)) as { people: { id: string; modelLabel: string | null }[]; me: unknown }
+    const data = (await load({ parent: async () => ({}),  locals } as never)) as { people: { id: string; modelLabel: string | null }[]; me: unknown }
     expect(calls.map((c) => [c.user, c.tool])).toEqual([
       ['me', 'org.chart'],
       ['me', 'coworkers.list'],
@@ -135,11 +135,11 @@ describe('org chart load', () => {
 
   it('the owner and admins may manage every seat', async () => {
     role = 'admin'
-    expect(((await load({ locals } as never)) as { me: unknown }).me).toEqual({ id: 'me', canManage: true })
+    expect(((await load({ parent: async () => ({}),  locals } as never)) as { me: unknown }).me).toEqual({ id: 'me', canManage: true })
   })
 
   it('sends a signed-out visitor to sign in', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
   })
 })
 
@@ -164,7 +164,7 @@ describe('setPosition', () => {
       ['reports_to_user_ids', 'owner'],
       ['reports_to_user_ids', 'me'],
     ])
-    await actions.setPosition({ locals, request: new Request('http://x/settings/org', { method: 'POST', body: multi }) } as never)
+    await actions.setPosition({ parent: async () => ({}), locals, request: new Request('http://x/settings/org', { method: 'POST', body: multi }) } as never)
     expect(calls[0]!.input).toEqual({
       user_id: 'cw1',
       title: 'Marketing Manager',
@@ -178,7 +178,7 @@ describe('setPosition', () => {
       ['accountabilities', 'Pipeline'],
       ['reports_to_sent', '1'],
     ])
-    await actions.setPosition({ locals, request: new Request('http://x/settings/org', { method: 'POST', body: cleared }) } as never)
+    await actions.setPosition({ parent: async () => ({}), locals, request: new Request('http://x/settings/org', { method: 'POST', body: cleared }) } as never)
     expect(calls[1]!.input).toEqual({
       user_id: 'cw1',
       title: 'Marketing Manager',
@@ -206,7 +206,7 @@ describe('setPosition', () => {
 
 describe('profile load', () => {
   it("a co-worker's profile: its seat, manager, and role card from coworkers.get", async () => {
-    const data = (await profileLoad({ locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
+    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
     expect(calls.map((c) => c.tool)).toEqual(['org.chart', 'coworkers.list', 'coworkers.get', 'coworkers.runs'])
     expect(calls[2]!.input).toEqual({ user_id: 'cw1' })
     // C6: its run log.
@@ -232,7 +232,7 @@ describe('profile load', () => {
   })
 
   it("a person's profile has no co-worker card and lists their direct reports (including secondary reports)", async () => {
-    const data = (await profileLoad({ locals, params: { id: 'owner' } } as never)) as Record<string, unknown>
+    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'owner' } } as never)) as Record<string, unknown>
     expect(calls.map((c) => c.tool)).not.toContain('coworkers.get')
     expect(calls.map((c) => c.tool)).not.toContain('coworkers.runs')
     expect(data.coworker).toBeNull()
@@ -241,7 +241,7 @@ describe('profile load', () => {
       { id: 'me', name: 'Ony', kind: 'human' },
       { id: 'cw1', name: 'Mara', kind: 'coworker' },
     ])
-    const secondary = (await profileLoad({ locals, params: { id: 'me' } } as never)) as Record<string, unknown>
+    const secondary = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'me' } } as never)) as Record<string, unknown>
     expect(secondary.reports).toEqual([{ id: 'cw1', name: 'Mara', kind: 'coworker' }])
   })
 
@@ -256,7 +256,7 @@ describe('profile load', () => {
 
   it('owner and admins see "Would pick up" (C7): subscriptions, the shadow decisions about it, agreement', async () => {
     role = 'admin'
-    const data = (await profileLoad({ locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
+    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
     expect(calls.map((c) => c.tool)).toEqual([
       'org.chart',
       'coworkers.list',
@@ -288,7 +288,7 @@ describe('profile load', () => {
   })
 
   it('a member sees no "Would pick up"', async () => {
-    const data = (await profileLoad({ locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
+    const data = (await profileLoad({ parent: async () => ({}), locals, params: { id: 'cw1' } } as never)) as Record<string, unknown>
     expect(data.wouldPickUp).toBeNull()
     expect(calls.map((c) => c.tool)).not.toContain('decisions.log')
   })
@@ -308,6 +308,6 @@ describe('profile load', () => {
   })
 
   it('answers 404 for someone not in the chart', async () => {
-    await expect(profileLoad({ locals, params: { id: 'nobody' } } as never)).rejects.toMatchObject({ status: 404 })
+    await expect(profileLoad({ parent: async () => ({}), locals, params: { id: 'nobody' } } as never)).rejects.toMatchObject({ status: 404 })
   })
 })

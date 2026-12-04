@@ -7,7 +7,9 @@ import { requireMember } from './access.server'
  * query (mailbox, folder, mail) carries over; the company-wide pending + sent
  * view moved to Company mail (/m/email/company), since 2026-11-16 Transactional mail (/m/email/transactional).
  */
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   await requireMember(locals)
   redirect(303, `/m/email/inbox${url.search}`)
 }

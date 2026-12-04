@@ -8,6 +8,8 @@ import { CONTACTS_MODULE_ID } from '../../../../manifest'
  * status comes from the same activation the kernel gates its tools on.
  */
 export const load: LayoutServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   const kernel = await appKernel()
   const manifest = kernel.modules.get(CONTACTS_MODULE_ID)

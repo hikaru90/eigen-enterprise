@@ -4,6 +4,8 @@ import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 import { loadLlmSettingsPage } from '$lib/server/settings/llm-page.server'
 
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!isByokUiEnabled()) {
     throw redirect(302, '/settings/llm')
   }

@@ -12,7 +12,9 @@ import { defaultRoadmapStore } from '../../../../../../../modules/orchestrator/r
  * edits the same tasks through the roadmap.* kernel tools. A static route, so
  * it wins over [entityId]; the project's uuid URL redirects here.
  */
-export const load: PageServerLoad = async ({ locals, depends }) => {
+export const load: PageServerLoad = async ({ locals, depends, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   if (!locals.user) throw redirect(302, '/login')
   depends('memory:roadmap')
   const store = defaultRoadmapStore()

@@ -9,13 +9,13 @@ import { load } from './+page.server'
 describe('memory/notes page server load', () => {
   const user = { id: 'u1', email: 'a@b.c' }
   const event = (search = '') =>
-    ({ locals: { user }, url: new URL(`http://x/m/memory/notes${search}`) }) as never
+    ({ parent: async () => ({}), locals: { user }, url: new URL(`http://x/m/memory/notes${search}`) }) as never
 
   beforeEach(() => getTextFileMock.mockReset())
 
   it('redirects unauthenticated users to login', async () => {
     await expect(
-      load({ locals: { user: null }, url: new URL('http://x/m/memory/notes') } as never),
+      load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://x/m/memory/notes') } as never),
     ).rejects.toMatchObject({
       status: 302,
       location: '/login',

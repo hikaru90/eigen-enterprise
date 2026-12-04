@@ -18,6 +18,8 @@ import {
 
 /** /m/memory/settings: Memory's own settings and "Your data" (download, delete). */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   const userId = event.locals.user.id
   const [settings, archivedCount] = await Promise.all([

@@ -25,7 +25,7 @@ const run = {
   updatedAt: '2026-10-30T10:00:00.000Z',
 }
 const ev = (user: { id: string } | null, id = '3') =>
-  ({ locals: { user }, params: { id } }) as never
+  ({ parent: async () => ({}), locals: { user }, params: { id } }) as never
 
 describe('/assistant (conversations) loads', () => {
   beforeEach(() => vi.clearAllMocks())

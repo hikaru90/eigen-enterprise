@@ -64,6 +64,8 @@ async function rootHrefOf(drive: DriveFilesPort, actor: DriveActor, pathname: st
  * Drive's data comes through port drive.files.
  */
 export const load: LayoutServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   // Drive's uploads refresh the storage figure alone (modules/drive/invalidation.ts DRIVE_STORAGE).
   event.depends('drive:storage')

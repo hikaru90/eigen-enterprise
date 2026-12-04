@@ -89,7 +89,9 @@ export type CoworkerCard = Pick<
   handle: string
 }
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
   const [people, role] = await Promise.all([loadOrgPeople(_profileDeps.run, user), _profileDeps.role(user.id)])

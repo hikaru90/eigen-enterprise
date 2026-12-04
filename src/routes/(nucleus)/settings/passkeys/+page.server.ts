@@ -15,6 +15,8 @@ import { auth } from '$lib/server/auth'
  * and dates only; tokens never leave the server.
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   const user = event.locals.user
   if (!user) throw redirect(302, '/login')
   const headers = event.request.headers

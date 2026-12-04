@@ -10,6 +10,8 @@ import { loadEmbed } from '$lib/module-host/embed'
  * info) is the core's; the embed is null (nothing renders) while the module is not loaded.
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   const { foundingCompanyName } = await import('$lib/server/overview/sources')
   const [companyName, board] = await Promise.all([foundingCompanyName(), loadEmbed(event, 'contribute.board')])

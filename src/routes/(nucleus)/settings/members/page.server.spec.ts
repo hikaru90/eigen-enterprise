@@ -50,7 +50,7 @@ const post = (fields: Record<string, string>, userId = 'o') =>
 describe('Settings → Members page', () => {
   it('loads members for the owner', async () => {
     roleOf.value = 'owner'
-    const data = (await load({ locals: { user: { id: 'o' } } } as never)) as {
+    const data = (await load({ parent: async () => ({}),  locals: { user: { id: 'o' } } } as never)) as {
       members: Array<{ email: string; role: string }>
       companyName: string
     }
@@ -63,10 +63,10 @@ describe('Settings → Members page', () => {
 
   it('is forbidden to members and sends signed-out visitors to sign in', async () => {
     roleOf.value = 'member'
-    await expect(load({ locals: { user: { id: 'm' } } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  locals: { user: { id: 'm' } } } as never)).rejects.toMatchObject({
       status: 403,
     })
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -128,7 +128,7 @@ describe('Settings → Members: groups', () => {
       action: 'createGroup',
       ok: true,
     })
-    let data = (await load({ locals: { user: { id: 'o' } } } as never)) as {
+    let data = (await load({ parent: async () => ({}),  locals: { user: { id: 'o' } } } as never)) as {
       groups: Array<{ id: string; name: string; memberIds: string[] }>
     }
     expect(data.groups).toMatchObject([{ name: 'Sales', description: 'Selling', memberIds: ['m'] }])
@@ -142,7 +142,7 @@ describe('Settings → Members: groups', () => {
         ['memberIds', 'm'],
       ]),
     )
-    data = (await load({ locals: { user: { id: 'o' } } } as never)) as typeof data
+    data = (await load({ parent: async () => ({}),  locals: { user: { id: 'o' } } } as never)) as typeof data
     expect(data.groups).toMatchObject([{ name: 'Sales EU', memberIds: ['o', 'm'] }])
     expect(await actions.deleteGroup(postMany([['groupId', id]]))).toEqual({
       action: 'deleteGroup',
@@ -160,10 +160,10 @@ describe('Settings → Members: groups', () => {
 describe('Settings → Members: open join', () => {
   it('loads off by default; the owner switches it on and off (the members.set_open_join service, audited)', async () => {
     roleOf.value = 'owner'
-    let data = (await load({ locals: { user: { id: 'o' } } } as never)) as { openJoin: boolean }
+    let data = (await load({ parent: async () => ({}),  locals: { user: { id: 'o' } } } as never)) as { openJoin: boolean }
     expect(data.openJoin).toBe(false)
     expect(await actions.setOpenJoin(post({ on: 'true' }))).toEqual({ action: 'setOpenJoin', ok: true, openJoin: true })
-    data = (await load({ locals: { user: { id: 'o' } } } as never)) as typeof data
+    data = (await load({ parent: async () => ({}),  locals: { user: { id: 'o' } } } as never)) as typeof data
     expect(data.openJoin).toBe(true)
     expect(await actions.setOpenJoin(post({ on: 'false' }))).toEqual({ action: 'setOpenJoin', ok: true, openJoin: false })
     expect(openJoin.audit).toEqual([

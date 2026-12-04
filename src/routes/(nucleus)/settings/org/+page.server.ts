@@ -21,7 +21,9 @@ export const _orgDeps: { run: PersonRunner; role: (userId: string) => Promise<st
   role: async (userId) => (await import('$lib/server/auth/user-role')).getUserRole(userId),
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
   const [people, role] = await Promise.all([loadOrgPeople(_orgDeps.run, user), _orgDeps.role(user.id)])

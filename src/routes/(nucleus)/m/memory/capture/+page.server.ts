@@ -14,6 +14,8 @@ import { ensureUserOntologySeeded } from '$lib/server/ontology-db'
  * (?checkin=1) and bookmarks keep landing; the check-in card lives here as before. The list is memory.list_thoughts.
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }

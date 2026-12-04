@@ -4,7 +4,9 @@ import { runViewAccess } from '$lib/server/agent-runs/access'
 import { agentRunsSource } from '$lib/server/agent-runs/source'
 
 /** /assistant/[id] (D8): one conversation's run metadata; the live feed streams client-side over SSE. */
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const access = await runViewAccess(locals.user)
   if (!access.ok) {
     if (access.status === 401) throw redirect(302, '/login')

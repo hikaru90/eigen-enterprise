@@ -70,7 +70,7 @@ async function run(pathname: string) {
   io.reset()
   let done = false
   const result = (
-    load({
+    load({ parent: async () => ({}), 
       locals: { user: { id: 'u1' } },
       url: new URL(`http://x${pathname}`),
       depends: () => {},

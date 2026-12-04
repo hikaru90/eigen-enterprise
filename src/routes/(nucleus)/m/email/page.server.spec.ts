@@ -8,7 +8,7 @@ const { load } = await import('./+page.server')
 
 const visit = async (url: string) => {
   try {
-    await load({ locals: {}, url: new URL(url) } as never)
+    await load({ parent: async () => ({}),  locals: {}, url: new URL(url) } as never)
   } catch (err) {
     return err as { status: number; location: string }
   }

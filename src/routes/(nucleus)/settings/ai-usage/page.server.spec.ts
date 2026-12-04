@@ -19,7 +19,7 @@ beforeEach(() => {
   }
 })
 const event = (period?: string) =>
-  ({ locals: { user: { id: 'u1' } }, url: new URL(`http://x/settings/ai-usage${period ? `?period=${period}` : ''}`) }) as never
+  ({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL(`http://x/settings/ai-usage${period ? `?period=${period}` : ''}`) }) as never
 
 describe('settings/ai-usage load', () => {
   it('a member sees their own usage, through settings.my_ai_usage', async () => {
