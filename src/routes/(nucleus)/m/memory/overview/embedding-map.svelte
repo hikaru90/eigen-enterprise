@@ -2,6 +2,7 @@
   import type { BrainEmbeddingMap, BrainEmbeddingPoint } from '$lib/server/brain/overview'
   import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
+  import { resolveAppPath } from '$lib/navigation/resolve-app-path'
   import { ENTITY_COLOR, entityKindLabel, moduleColor, moduleLabel, sourceKindLabel, WIKI_COLOR } from '$lib/memory/brain-overview'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -15,6 +16,7 @@
 
   type Group = { key: string; label: string; color: string; shape: 'dot' | 'square' | 'ring'; count: number }
   const groups = $derived.by<Group[]>(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local tally inside $derived, never mutated after it returns
     const out = new Map<string, Group>()
     for (const p of map.points) {
       const key = p.layer === 'content' ? p.module : p.layer
@@ -58,7 +60,7 @@
 
   function open(point: BrainEmbeddingPoint) {
     // Item links are app paths the reporting module gave (brain_item.ref).
-    if (point.href?.startsWith('/')) void goto(point.href)
+    if (point.href?.startsWith('/')) void goto(resolveAppPath(point.href))
   }
 
   onMount(() => {
