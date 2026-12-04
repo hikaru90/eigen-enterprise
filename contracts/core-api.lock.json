@@ -19755,6 +19755,220 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_migrate_start",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_migrate_status",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bucket": {
+            "description": "The bucket name.",
+            "maxLength": 255,
+            "minLength": 3,
+            "type": "string"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The S3 API endpoint for a non-AWS provider (Hetzner, R2, MinIO). Omit for AWS S3."
+          },
+          "path_style": {
+            "description": "Path-style addressing (MinIO and some providers need it). Default false.",
+            "type": "boolean"
+          },
+          "prefix": {
+            "description": "A folder inside the bucket for this company (optional).",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "region": {
+            "description": "The bucket region (e.g. eu-central-1; for Hetzner fsn1, nbg1 or hel1; for R2 \"auto\").",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The secret access key. Omit to keep the saved one. Never shown again."
+          }
+        },
+        "required": [
+          "access_key_id",
+          "bucket",
+          "region"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_set_s3",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bucket": {
+            "description": "The bucket name.",
+            "maxLength": 255,
+            "minLength": 3,
+            "type": "string"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The S3 API endpoint for a non-AWS provider (Hetzner, R2, MinIO). Omit for AWS S3."
+          },
+          "path_style": {
+            "description": "Path-style addressing (MinIO and some providers need it). Default false.",
+            "type": "boolean"
+          },
+          "prefix": {
+            "description": "A folder inside the bucket for this company (optional).",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "region": {
+            "description": "The bucket region (e.g. eu-central-1; for Hetzner fsn1, nbg1 or hel1; for R2 \"auto\").",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The secret access key. Omit to keep the saved one. Never shown again."
+          }
+        },
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_test",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "older_than_days": {
             "maximum": 3650,

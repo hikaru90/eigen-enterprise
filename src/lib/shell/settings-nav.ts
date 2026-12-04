@@ -45,6 +45,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('modules', () => m.settings_section_plugins(), '/settings/modules'),
   // Updating eigenEnterprise on this server (ee does it) — owner and admins.
   section('updates', () => m.settings_section_updates(), '/settings/updates'),
+  // Where Drive keeps its files: this server's disk or an S3 bucket (plan/phase-drive-storage.md) — owner and admins.
+  section('drive-storage', () => m.settings_section_drive_storage(), '/settings/drive-storage'),
   // The owner's alone: backups hold the company's recovery code (D11).
   section('backups', () => m.settings_section_backups(), '/settings/backups'),
   // The owner's alone: everything the company owns, in open formats (plan/phase-export.md).

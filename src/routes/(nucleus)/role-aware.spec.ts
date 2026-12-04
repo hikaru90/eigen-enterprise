@@ -68,6 +68,7 @@ import { load as driveGithub } from '../../../modules/repos/routes/drive/github/
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
+import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
@@ -81,6 +82,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
   '/settings/members': { path: '/settings/members', load: members as Load },
   '/settings/backups': { path: '/settings/backups', load: backups as Load },
+  '/settings/drive-storage': { path: '/settings/drive-storage', load: driveStorage as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
   '/settings/updates': { path: '/settings/updates', load: updates as Load },
@@ -126,6 +128,7 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
           throw new SubstrateUnavailableError('not on a box in this spec')
         },
       }) as never
+    _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
     _updatesDeps.client = () =>
       ({
@@ -180,6 +183,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
       '/settings/backups',
       '/settings/company',
       '/settings/domains',
+      '/settings/drive-storage',
       '/settings/export',
       '/settings/members',
       '/settings/modules',

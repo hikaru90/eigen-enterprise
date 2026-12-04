@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from '$lib/server/drive-files/storage'
 import { liveDriveAccess } from './access-port'
 import { BLOB_GC_GRACE_MS, sweepUnreferencedBlobs } from './blob-gc'
 import { dbDriveStore, dbEditLockStore } from './db-store'
@@ -7,6 +6,8 @@ import { createMemoryReindexHook } from './memory-reindex'
 import { createDriveService, resolveMaxFileBytes, type DriveService } from './service'
 import { createDriveSourceWriter, type DriveSourceWriter } from './source-writer'
 import { sweepStaleStaging } from './upload-sessions'
+import { driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from '$lib/server/drive-files/storage'
+import { liveDriveBlobStore } from '$lib/server/drive-files/live-storage'
 
 export * from './service'
 export type { DriveSourceId, DriveSourceItem, DriveSourceRoot, DriveSourceWriter } from './source-writer'
@@ -18,14 +19,15 @@ export { BLOB_GC_GRACE_MS } from './blob-gc'
 let live: DriveService | null = null
 
 /**
- * The live Drive: Postgres metadata, blobs under DRIVE_STORAGE_DIR (else
- * $EE_STATE_DIR/drive — fails loud when neither is set), the access port.
+ * The live Drive: Postgres metadata, blobs on disk under DRIVE_STORAGE_DIR (else
+ * $EE_STATE_DIR/drive — fails loud when neither is set) or, once S3 is saved, in the
+ * company's bucket (live-storage.ts), the access port.
  */
 export async function driveService(env: Record<string, string | undefined> = process.env): Promise<DriveService> {
   if (live) return live
   live = createDriveService({
     store: dbDriveStore,
-    blobs: diskBlobStore(resolveDriveStorageDir(env), driveBlobKey(env)),
+    blobs: liveDriveBlobStore(env),
     access: await liveDriveAccess(),
     maxUploadBytes: resolveMaxFileBytes(env),
     locks: dbEditLockStore,
@@ -47,7 +49,7 @@ let liveWriter: DriveSourceWriter | null = null
  */
 export async function driveSourceWriter(env: Record<string, string | undefined> = process.env): Promise<DriveSourceWriter> {
   if (liveWriter) return liveWriter
-  liveWriter = createDriveSourceWriter({ store: dbDriveStore, blobs: diskBlobStore(resolveDriveStorageDir(env), driveBlobKey(env)), access: await liveDriveAccess() })
+  liveWriter = createDriveSourceWriter({ store: dbDriveStore, blobs: liveDriveBlobStore(env), access: await liveDriveAccess() })
   return liveWriter
 }
 
@@ -57,10 +59,9 @@ export async function driveSourceWriter(env: Record<string, string | undefined> 
  * run periodically; nothing schedules it yet.
  */
 export async function sweepDriveBlobs(env: Record<string, string | undefined> = process.env, now: Date = new Date()): Promise<{ removed: number }> {
-  const root = resolveDriveStorageDir(env)
-  const swept = await sweepUnreferencedBlobs({ store: dbDriveStore, blobs: diskBlobStore(root, driveBlobKey(env)) }, new Date(now.getTime() - BLOB_GC_GRACE_MS))
+  const swept = await sweepUnreferencedBlobs({ store: dbDriveStore, blobs: liveDriveBlobStore(env) }, new Date(now.getTime() - BLOB_GC_GRACE_MS))
   // Staged uploads a process that died mid-upload left behind (no live session is idle that long).
-  const staged = await sweepStaleStaging(root, now)
+  const staged = await sweepStaleStaging(resolveDriveStorageDir(env), now)
   return { removed: swept.removed + staged.removed }
 }
 

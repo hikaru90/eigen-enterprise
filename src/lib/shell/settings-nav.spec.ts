@@ -20,6 +20,7 @@ describe('settings sub-navigation', () => {
       'API keys',
       'Plugins',
       'Updates',
+      'Drive storage',
     ])
     expect(settingsSections(owner).map((s) => s.id).slice(-2)).toEqual(['backups', 'export'])
   })
