@@ -7,6 +7,7 @@ import {
   ensureSystemUser,
   SANDBOX_USERS,
   parseRtcPortsFlag,
+  strayCaddyApiOff,
   strayWalArchiverOff,
   parseTrustedProxyFlag,
   resolveNodeIp,
@@ -142,9 +143,9 @@ describe('bootstrapRouting: what a (re-)run saves for the console', () => {
 
 describe('re-runs keep the sites up (upgrade = re-run)', () => {
   it('Caddy restarts only when its unit changed; otherwise it is just kept running (no dropped requests)', () => {
-    expect(caddyUnitAction(null, 'unit v1')).toBe('restart')
-    expect(caddyUnitAction('unit v1', 'unit v2')).toBe('restart')
-    expect(caddyUnitAction('unit v1', 'unit v1')).toBe('start')
+    expect(caddyUnitAction(null, 'unit v1', false)).toBe('restart')
+    expect(caddyUnitAction('unit v1', 'unit v2', false)).toBe('restart')
+    expect(caddyUnitAction('unit v1', 'unit v1', false)).toBe('start')
   })
 
   it('installs missing packages but never upgrades installed ones (Postgres/Caddy would restart mid-upgrade)', () => {
@@ -165,6 +166,18 @@ describe('the WAL archiver Debian switches on by itself (never ee\'s; its slot w
     expect(dropSlotSql).toContain("slot_name = 'pg_receivewal_service'")
     expect(dropSlotSql).toContain('not active')
     expect(dropSlotSql).toMatch(/pg_drop_replication_slot\(slot_name\)/)
+  })
+})
+
+describe('the second Caddy unit the package ships (never ee\'s; it resumes a stale copy of ee\'s config)', () => {
+  it('masks and stops caddy-api.service, so a reboot or package upgrade cannot start it next to ee\'s Caddy', () => {
+    const off = strayCaddyApiOff()
+    expect(off.mask).toEqual(['mask', '--quiet', 'caddy-api.service'])
+    expect(off.stop).toEqual(['stop', 'caddy-api.service'])
+  })
+  it('ee\'s Caddy restarts when caddy-api was running, even with an unchanged unit: the stray one held the admin socket ee loads configs through', () => {
+    expect(caddyUnitAction('unit v1', 'unit v1', true)).toBe('restart')
+    expect(caddyUnitAction('unit v1', 'unit v1', false)).toBe('start')
   })
 })
 

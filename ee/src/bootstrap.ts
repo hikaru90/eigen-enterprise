@@ -150,7 +150,16 @@ export const aptInstallArgs = (pkgs: string[]) => [
 
 const apt = (sys: System, pkgs: string[]) => mustRun(sys, 'env', aptInstallArgs(pkgs), { timeoutMs: 900_000 })
 
-/** Restart Caddy only when its unit changed; a re-run otherwise keeps it serving (no dropped requests). */
+/**
+ * The caddy package also ships `caddy-api.service` (`caddy run --resume`). It shares ee's Caddy user and
+ * autosave file, so if it is enabled it comes up at boot with a snapshot of ee's last config, binds
+ * :80/:443 next to ee's Caddy (SO_REUSEPORT) and keeps the old upstream ports: after the next deploy every
+ * connection it wins answers 502 (ee-one, 2026-12-04). Masked (a package upgrade cannot enable it again) and stopped.
+ */
+export function strayCaddyApiOff(): { mask: string[]; stop: string[] } {
+  return { mask: ['mask', '--quiet', 'caddy-api.service'], stop: ['stop', 'caddy-api.service'] }
+}
+
 /**
  * Debian's postgresql-common (278, trixie) enables `pg_receivewal@<cluster>` for every cluster. ee never
  * archives WAL that way (backups are ee's own, src/backup), and the slot it creates on first start stays
@@ -166,8 +175,12 @@ export function strayWalArchiverOff(pg: string): { mask: string[]; stop: string[
   }
 }
 
-export function caddyUnitAction(previous: string | null, next: string): 'restart' | 'start' {
-  return previous === next ? 'start' : 'restart'
+/**
+ * Restart Caddy only when its unit changed, or when a stray caddy-api was running (it took the admin
+ * socket, so ee's Caddy must bind it again); a re-run otherwise keeps it serving (no dropped requests).
+ */
+export function caddyUnitAction(previous: string | null, next: string, strayApiWasRunning: boolean): 'restart' | 'start' {
+  return previous === next && !strayApiWasRunning ? 'start' : 'restart'
 }
 
 async function assertSupportedOs(sys: System): Promise<void> {
@@ -297,12 +310,17 @@ async function configureCaddy(sys: System): Promise<void> {
     `ExecReload=/usr/bin/caddy reload --config ${PATHS.caddyConfig} --address unix/${PATHS.caddyAdminSocket} --force`,
     '',
   ].join('\n')
-  const action = caddyUnitAction(await sys.readFile(dropInPath), dropIn)
+  const strayApi = strayCaddyApiOff()
+  const strayApiWasRunning = (await sys.run('systemctl', ['is-active', '--quiet', 'caddy-api.service'])).code === 0
+  const action = caddyUnitAction(await sys.readFile(dropInPath), dropIn, strayApiWasRunning)
   await sys.writeFile(dropInPath, dropIn)
   if ((await sys.readFile(PATHS.caddyConfig)) === null) {
     await sys.writeFile(PATHS.caddyConfig, JSON.stringify({ admin: { listen: `unix/${PATHS.caddyAdminSocket}` } }) + '\n', 0o640)
   }
   await mustRun(sys, 'chown', ['root:caddy', PATHS.caddyConfig])
+  await mustRun(sys, 'systemctl', strayApi.mask)
+  // Not loaded on a host whose package never shipped it: nothing to stop then.
+  await sys.run('systemctl', strayApi.stop)
   await mustRun(sys, 'systemctl', ['daemon-reload'])
   await mustRun(sys, 'systemctl', ['enable', '--quiet', 'caddy'])
   await mustRun(sys, 'systemctl', [action, 'caddy'])

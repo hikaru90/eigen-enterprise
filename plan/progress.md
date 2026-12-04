@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — one.eigenenterprise.app answered 502 on about half the connections: a second Caddy (caddy-api) since the host reboot
+
+- **What broke:** after rs500-1 rebooted (13:58 UTC, plan upgrade + disk grow) `ee-one` came up with two Caddy processes on :80/:443 (SO_REUSEPORT): ee's `caddy.service` and the package's `caddy-api.service` (`caddy run --resume`, enabled by preset). Both run as `caddy` and share the autosave, so caddy-api resumed ee's config, including the admin socket `unix//run/caddy/admin.sock`, and took that socket over (started last). ee's /load calls since boot went to caddy-api; ee's own Caddy kept the boot-time config and dialed a dead os port. Per connection the kernel picked one of them → every connection either all-200 or all-502 (PWA "502" for the owner). ee-demo had caddy-api `failed` (lost the race), so it was fine.
+- **Box fixed (prod, owner OK "fix both"):** in `ee-one` and `ee-demo`: `systemctl mask --now`-equivalent of `caddy-api.service`. Stopping it first made ee-one 100 % 502 for ~2 min (15:31–15:33 UTC): ee's Caddy had the stale config and no admin socket; `systemctl restart caddy` loaded the current `/etc/caddy/ee.json` (14:02:59, os on 4102/4104) and re-bound the socket. 20/20 → 200, manifest 200.
+- **Code (ee):** bootstrap masks + stops `caddy-api.service` (`strayCaddyApiOff`, like the stray WAL archiver) and restarts ee's Caddy when caddy-api was running (`caddyUnitAction(…, strayApiWasRunning)`), so every box heals on its next upgrade (= bootstrap re-run). Tests in `bootstrap-state.spec.ts`.
+- **Seen:** SSH from the owner's Mac to rs500-1 gets refused for minutes after a handful of connections/port probes. Not fail2ban (none installed): OpenSSH's default `PerSourcePenalties` (`noauth:1 refuseconnection:10 max:600`); `nc -z` probes count as noauth and extend it. Two *established* sessions also dropped — not explained by penalties. Open: exempt list / relaxed penalties (owner decision).
+
 ## 2026-12-04 — Local work from other agents integrated (owner: "integrate everything locally committed from other agents")
 
 - **Merged:** local `main` 08348024 (brain admin Overview + Maintenance, another session; never pushed); `contacts-1.0.1` (Everyone heading shows the count; kept translated); `byok-endpoint` ported (migration **0241**, `-- ee:contract`); `repo-branches` ported (GitHub in Drive, a folder per branch, migration **0242**); hosted address os side from `worktree-agent-a64e910b…` (domains module 1.1.0, `domains.use_hosted_address`, Settings → Domains free-address card, wizard "Use <slug> for now").
