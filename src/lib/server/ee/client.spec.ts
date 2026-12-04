@@ -146,8 +146,8 @@ describe('ee client: the hosted address (plan/hosted-address.md H5)', () => {
     }
   })
 
-  it('a status without settings fails loud', async () => {
-    const { client } = recording(() => ({ status: 200, data: { certificates: [] } }))
+  it('an empty status fails loud', async () => {
+    const { client } = recording(() => ({ status: 200, data: null }))
     await expect(client.status()).rejects.toMatchObject({ status: 502 })
   })
 })

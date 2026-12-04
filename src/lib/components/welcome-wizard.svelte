@@ -699,7 +699,7 @@
               {#if hostedSaving}
                 <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
               {:else}
-                Use {hostedAddress.mailDomain} for now
+                {m.welcome_domain_use_hosted({ domain: hostedAddress.mailDomain })}
               {/if}
             </button>
           </div>

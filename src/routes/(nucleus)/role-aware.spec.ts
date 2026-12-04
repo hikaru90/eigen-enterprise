@@ -41,6 +41,7 @@ vi.mock('../../../modules/repos/live', () => ({ reposService: async () => ({ tok
 vi.mock('$lib/server/boot', () => ({
   appKernel: async () => ({
     activations: { get: async () => true },
+    modules: { get: () => undefined },
     registry: {
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
@@ -48,6 +49,15 @@ vi.mock('$lib/server/boot', () => ({
       },
     },
   }),
+}))
+
+// Company brain › Overview reads its counts and maps through the registry as the signed-in admin.
+vi.mock('$lib/server/org/person-run', () => ({
+  personRun: async (_user: unknown, name: string) => {
+    if (name === 'brain.overview') return { rows: [] }
+    if (name === 'brain.dedupe_status') return { counts: { waiting: 0 } }
+    return { nodes: [], links: [], points: [] }
+  },
 }))
 
 // Settings → Domains reads the mail domains and (on a managed box) the control plane, past its guard.
@@ -66,6 +76,7 @@ import { load as brandExtract } from '../../../modules/brand/routes/brand/extrac
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
+import { load as brainOverview } from './m/memory/overview/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
@@ -91,6 +102,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   // A malformed set id is the editor's own 404 — past the guard.
   '/brand/editor': { path: '/brand/editor/not-a-set', load: brandEditor as Load },
   '/drive/github': { path: '/drive/github', load: driveGithub as Load },
+  '/m/memory/overview': { path: '/m/memory/overview', load: brainOverview as Load },
 }
 
 /** What a load does to this person: opens (a page or its own 404) or refuses (403 / sends away). */

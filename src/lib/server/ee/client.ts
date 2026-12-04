@@ -485,10 +485,7 @@ export class EeClient {
 
   async status(): Promise<EeStatus> {
     const data = await this.call<EeStatus | null>('GET', '/v1/status')
-    const settings: unknown = data?.settings
-    if (!data || !settings || typeof settings !== 'object') {
-      throw new SubstrateError(502, 'ee answered a status without settings')
-    }
+    if (!data || typeof data !== 'object') throw new SubstrateError(502, 'ee answered an empty status')
     return { ...data, hostedAddress: parseHostedAddress((data as Record<string, unknown>).hostedAddress) }
   }
   addDomain(i: {

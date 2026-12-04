@@ -5909,5 +5909,6 @@
   "brain_source_kind_file": "Dateien",
   "brain_source_kind_message": "Nachrichten",
   "settings_llm_endpoint_help": "Gilt, wenn „eigenInference nutzen“ aus ist. Jeder OpenAI-kompatible Endpunkt funktioniert (OpenRouter, EUrouter, ein eigenes Gateway): seine URL und sein Schlüssel. Er führt jedes oben gewählte Modell aus, Sprache eingeschlossen.",
-  "settings_llm_endpoint_label": "Endpunkt"
+  "settings_llm_endpoint_label": "Endpunkt",
+  "welcome_domain_use_hosted": "Vorerst {domain} nutzen"
 }
