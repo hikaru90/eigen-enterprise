@@ -732,7 +732,7 @@ CREATE POLICY brain_item_audience_read ON brain_item
 
 ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;
--- Each compiler pass (drizzle/0238_brain_intake_throughput.sql): the kernel's alone (admin pool).
+-- Each compiler pass (drizzle/0239_brain_intake_throughput.sql): the kernel's alone (admin pool).
 ALTER TABLE brain_intake_pass ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_intake_pass FORCE ROW LEVEL SECURITY;
 

@@ -56,7 +56,7 @@ export async function withDbUser<T>(
  * - The request pool (`DB_POOL_MAX`, default 20) serves HTTP requests. A request reserves its
  *   connection lazily, on its first query (`withRequestDb`, request-db.ts), so reading an upload
  *   body before touching the DB holds no connection.
- * - The background pool (`DB_BACKGROUND_POOL_MAX`, default 3) serves everything outside a request:
+ * - The background pool (`DB_BACKGROUND_POOL_MAX`, default 10) serves everything outside a request:
  *   the job-queue ticker, notification dispatch, backup / release-notice ticks, module ticks
  *   (repos, recap, co-workers), boot work. Request pressure cannot stop jobs and a stuck job
  *   cannot take the requests down.
