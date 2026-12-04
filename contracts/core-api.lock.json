@@ -10909,6 +10909,7 @@
           "hidden": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -10916,8 +10917,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -10926,6 +10926,7 @@
           "order": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -10933,8 +10934,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -10967,6 +10967,7 @@
           "hidden": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -10974,8 +10975,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -10984,6 +10984,7 @@
           "order": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -10991,8 +10992,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -11013,6 +11013,7 @@
           "hidden": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -11020,8 +11021,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -11030,6 +11030,7 @@
           "order": {
             "items": {
               "enum": [
+                "brain",
                 "needs_you",
                 "recap",
                 "messages",
@@ -11037,8 +11038,7 @@
                 "calls",
                 "today",
                 "email",
-                "drive",
-                "brain"
+                "drive"
               ],
               "type": "string"
             },
@@ -31749,6 +31749,11 @@
             "maxLength": 40,
             "minLength": 1,
             "type": "string"
+          },
+          "with_person": {
+            "description": "A member id (members.list): only the questions the person and that member asked each other by name — what the DM with them shows.",
+            "minLength": 1,
+            "type": "string"
           }
         },
         "type": "object"
@@ -33040,6 +33045,12 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "aliases": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "href": {
                   "type": "string"
                 },

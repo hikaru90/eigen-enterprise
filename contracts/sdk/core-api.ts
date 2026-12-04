@@ -1828,18 +1828,18 @@ export type CoreApiTools = {
   "dashboard.sections": {
     input: Record<string, never>
     output: {
-      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
     }
   }
   "dashboard.set_sections": {
     input: {
-      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
     }
     output: {
-      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
     }
   }
   "decisions.answer": {
@@ -5447,6 +5447,7 @@ export type CoreApiTools = {
       "for_me"?: boolean
       "status"?: "open" | "closed" | "all"
       "tag"?: string
+      "with_person"?: string
     }
     output: unknown
   }
@@ -5675,6 +5676,7 @@ export type CoreApiTools = {
     }
     output: {
       "results": Array<{
+        "aliases"?: Array<string>
         "href": string
         "id": string
         "kind": "feature" | "module" | "person" | "brain"
