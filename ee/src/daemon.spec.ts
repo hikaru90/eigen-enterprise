@@ -803,4 +803,21 @@ describe('the watchdog in the daemon (watchdog.ts)', () => {
     sys.files.set('/proc/123', '')
     expect(await ee.watchdogBusy()).toContain('install')
   })
+
+  it('does not reconcile while an install in another process holds the box (the 12-03 slot race)', async () => {
+    const { ee, sys, runs } = await box({ watchdog: { path: '/healthz' } })
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: 123, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set('/proc/123', '')
+    const before = runs.length
+    await expect(ee.reconcile()).rejects.toThrow(/held off.*install is running \(pid 123/)
+    expect(runs.slice(before).filter((r) => r[0] === 'systemctl' && ['restart', 'start', 'stop'].includes(r[1]!))).toEqual([])
+    expect(ee.lastReconcileError).toBeNull()
+  })
+
+  it('reconciles inside its own hold (the installer process itself)', async () => {
+    const { ee, sys } = await box({ watchdog: { path: '/healthz' } })
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: process.pid, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set(`/proc/${process.pid}`, '')
+    await expect(ee.reconcile()).rejects.not.toThrow(/held off/)
+  })
 })

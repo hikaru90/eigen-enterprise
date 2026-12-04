@@ -41,6 +41,9 @@ import { httpProbe, Watchdog, watchdogHeld, watchdogTargets, type ContractCache,
  * There is no "run this" verb; every mutation is validate → commit → reconcile.
  */
 
+/** The daemon's reconcile waits for an installer in another process (not a reconcile failure). */
+export class ReconcileHeldError extends Error {}
+
 export class Ee {
   private queue: Promise<unknown> = Promise.resolve()
   /** Work in the queue (running or waiting): the watchdog stays out of the way while it is not 0. */
@@ -254,6 +257,10 @@ export class Ee {
 
   reconcile(): Promise<DesiredState> {
     return this.exclusive(async () => {
+      // An install/upgrade in another process is switching slots (ee bootstrap → reconcile):
+      // two reconcilers at once restart a slot the installer already health-checked (12-03).
+      const held = await watchdogHeld(this.sys, (line) => console.error(line), process.pid)
+      if (held) throw new ReconcileHeldError(`reconcile held off: ${held}; it runs again once that finishes`)
       try {
         const d = await reconcile({ sys: this.sys, repo: this.repo, journal: this.journal, secrets: this.secrets, edge: (input) => this.loadEdge(input) })
         this.lastReconcileError = null
