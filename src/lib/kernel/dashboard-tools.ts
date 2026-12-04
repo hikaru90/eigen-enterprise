@@ -76,7 +76,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
     {
       name: 'dashboard.sections',
       module: 'kernel',
-      summary: `Your dashboard's section choice: hidden (sections you hid) and order (your order; sections not named follow in sidebar order). Sections: ${DASHBOARD_SECTIONS.join(', ')}.`,
+      summary: `Your dashboard's section choice: hidden (sections you hid) and order (your order; sections not named follow in the default order). Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: sectionPrefsSchema,
@@ -86,7 +86,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
     {
       name: 'dashboard.set_sections',
       module: 'kernel',
-      summary: `Set your dashboard's sections: hidden (the ones to hide) and order (the order to show them in; missing ones follow in sidebar order). Replaces the whole choice. Sections: ${DASHBOARD_SECTIONS.join(', ')}.`,
+      summary: `Set your dashboard's sections: hidden (the ones to hide) and order (the order to show them in; missing ones follow in the default order). Replaces the whole choice. Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed the sections on their dashboard',

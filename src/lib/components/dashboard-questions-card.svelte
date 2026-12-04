@@ -31,7 +31,7 @@
 
 {#if questions.length > 0}
   <section
-    class="stage stage-white h-full items-stretch justify-start gap-3 p-5"
+    class="stage h-full bg-card text-card-foreground [--on-soft:var(--muted-foreground)] [--on-wash:var(--muted)] items-stretch justify-start gap-3 p-5"
     data-testid="dashboard-questions"
   >
     <div class="hairline">

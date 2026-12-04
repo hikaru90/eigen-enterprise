@@ -40,15 +40,15 @@
   )
 </script>
 
-<section class="stage stage-stone h-full min-h-80" aria-label={m.dashboard_patterns_title()} data-testid="dashboard-patterns">
+<section class="stage stage-stone h-full min-h-80 dark:bg-muted dark:text-foreground dark:[--on-soft:var(--muted-foreground)]" aria-label={m.dashboard_patterns_title()} data-testid="dashboard-patterns">
   <span class="stage-tag">{m.dashboard_patterns_tag()}</span>
-  <div class="flex w-full max-w-[19.5rem] flex-col overflow-hidden rounded-[1.75rem] bg-white p-2.5 text-[#111111]">
-    <div class="flex min-w-0 items-center gap-3 rounded-[1.25rem] bg-black/5 py-2 pr-2 pl-3">
+  <div class="flex w-full max-w-[19.5rem] flex-col overflow-hidden rounded-[1.75rem] bg-card p-2.5 text-card-foreground">
+    <div class="flex min-w-0 items-center gap-3 rounded-[1.25rem] bg-background py-2 pr-2 pl-3">
       <h2 class="min-w-0 flex-1 truncate text-sm font-medium">{m.dashboard_patterns_title()}</h2>
       <form method="POST" {action} use:enhance={onRefresh}>
         <button
           type="submit"
-          class="chip h-7 shrink-0 bg-black/5 px-3 outline-none hover:bg-black/10 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          class="chip h-7 shrink-0 bg-muted px-3 outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           disabled={refreshing}
           data-testid="dashboard-patterns-refresh">{refreshing ? m.dashboard_patterns_refreshing() : m.dashboard_patterns_refresh()}</button
         >
@@ -68,10 +68,10 @@
       </ul>
     {/if}
     {#if since}
-      <p class="px-2 pb-1 text-[13px] text-black/50">{m.dashboard_patterns_written({ since })}</p>
+      <p class="px-2 pb-1 text-[13px] text-muted-foreground">{m.dashboard_patterns_written({ since })}</p>
     {/if}
     {#if error}
-      <p class="px-2 pb-1 text-[13px] text-[#a8321a]" role="alert" data-testid="dashboard-patterns-error">{error}</p>
+      <p class="px-2 pb-1 text-[13px] text-destructive" role="alert" data-testid="dashboard-patterns-error">{error}</p>
     {/if}
   </div>
 </section>
