@@ -98,4 +98,44 @@ describe('boxWatchProbe', () => {
     const probe = boxWatchProbe({ run: async () => ({ code: 0, stdout: 'active\n', stderr: '' }) })
     await expect(probe.sample('2026-11-24T10:00:00.000Z')).rejects.toThrow(/expected one live os slot after the cut-over, found 2/)
   })
+
+  /** A box whose slot states follow a script by time; the clock only moves when the probe sleeps. */
+  function racingBox(states: (t: number) => { a: string; b: string }) {
+    let t = 0
+    const clock = { now: () => new Date(t), sleep: async (ms: number) => void (t += ms) }
+    const sys = {
+      run: async (cmd: string, args: string[]) => {
+        if (args[0] === 'is-active') {
+          const st = states(t)
+          return { code: 0, stdout: (args[1] === 'ee-os-a.service' ? st.a : args[1] === 'ee-os-b.service' ? st.b : 'active') + '\n', stderr: '' }
+        }
+        if (args[0] === 'show') return { code: 0, stdout: '0\n', stderr: '' }
+        if (cmd === 'curl') return { code: 0, stdout: '', stderr: '' }
+        return { code: 0, stdout: '0 0\n', stderr: '' }
+      },
+    }
+    return { probe: boxWatchProbe(sys, clock), elapsed: () => t }
+  }
+
+  it('waits for the live slot while it is still activating (the 12-03 race: restarted after the health check)', async () => {
+    // a restarted (activating) while b is being retired; a is active again after 9 s.
+    const { probe, elapsed } = racingBox((t) => (t < 9_000 ? { a: 'activating', b: t < 4_000 ? 'deactivating' : 'inactive' } : { a: 'active', b: 'inactive' }))
+    const s = await probe.sample('2026-11-24T10:00:00.000Z')
+    expect(Object.keys(s.units)).toEqual(['ee-os-a.service', 'ee.service'])
+    expect(s.units['ee-os-a.service']!.active).toBe('active')
+    expect(elapsed()).toBeGreaterThanOrEqual(9_000)
+  })
+
+  it('fails once no slot is live by the deadline', async () => {
+    const { probe, elapsed } = racingBox(() => ({ a: 'activating', b: 'inactive' }))
+    await expect(probe.sample('2026-11-24T10:00:00.000Z')).rejects.toThrow(/expected one live os slot after the cut-over, found 0 \(ee-os-a\.service activating, ee-os-b\.service inactive\) after waiting 60s/)
+    expect(elapsed()).toBeGreaterThanOrEqual(60_000)
+    expect(elapsed()).toBeLessThan(70_000)
+  })
+
+  it('does not wait when no slot is live and none is starting', async () => {
+    const { probe, elapsed } = racingBox(() => ({ a: 'failed', b: 'inactive' }))
+    await expect(probe.sample('2026-11-24T10:00:00.000Z')).rejects.toThrow(/found 0/)
+    expect(elapsed()).toBe(0)
+  })
 })
