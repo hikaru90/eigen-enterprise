@@ -53,7 +53,7 @@ export async function withDbUser<T>(
  * set_config('app.current_user_id', …) so row-level security applies even when the pool user is a
  * superuser.
  *
- * - The request pool (`DB_POOL_MAX`, default 10) serves HTTP requests. A request reserves its
+ * - The request pool (`DB_POOL_MAX`, default 20) serves HTTP requests. A request reserves its
  *   connection lazily, on its first query (`withRequestDb`, request-db.ts), so reading an upload
  *   body before touching the DB holds no connection.
  * - The background pool (`DB_BACKGROUND_POOL_MAX`, default 3) serves everything outside a request:

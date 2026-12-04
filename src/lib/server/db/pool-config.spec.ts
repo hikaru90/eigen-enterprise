@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax } from './pool-config'
 
 describe('pool config (env, validated: garbage throws, unset takes the documented default)', () => {
-  it('DB_POOL_MAX: default 10, a positive integer, anything else throws', () => {
-    expect(requestPoolMax({})).toBe(10)
-    expect(requestPoolMax({ DB_POOL_MAX: ' ' })).toBe(10)
+  it('DB_POOL_MAX: default 20, a positive integer, anything else throws', () => {
+    expect(requestPoolMax({})).toBe(20)
+    expect(requestPoolMax({ DB_POOL_MAX: ' ' })).toBe(20)
     expect(requestPoolMax({ DB_POOL_MAX: '20' })).toBe(20)
     for (const bad of ['0', '-1', '2.5', 'ten', '1e9x'])
       expect(() => requestPoolMax({ DB_POOL_MAX: bad })).toThrow(
