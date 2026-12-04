@@ -182,7 +182,8 @@ test('every navigation entry and settings section renders inside the one shell',
   const kept: Array<[string, string | null]> = [
     ['/m/memory/tasks', 'memory'],
     ['/m/memory/projects', 'memory'],
-    ['/m/memory/capture', 'memory'],
+    // The company brain is a Company tab (wish b3200002): its pages mark Company, not Projects.
+    ['/m/memory/capture', 'company-link'],
     ['/assistant', null],
     ['/assistant/activity', null],
     ['/m/website/settings', 'website'],
