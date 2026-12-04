@@ -11,8 +11,10 @@ import { env } from '$lib/server/env/private-env'
 import { createAdminSql } from '$lib/server/job-queue/admin-db'
 import { COMPANY_EXPORT_JOB } from '$lib/server/job-queue/constants'
 import { enqueueUserJob } from '$lib/server/job-queue/enqueue'
+import { companyAiStore } from '$lib/server/llm/company-ai'
+import { EMBEDDING_DIMENSIONS } from '$lib/server/llm/embedding'
 import { version as appVersion } from '../../../../../package.json'
-import { cursorRows, readCatalog } from './catalog'
+import { cursorRows, readCatalog, readVectorColumns } from './catalog'
 import { concatFiles, extensionExportFiles } from './extensions'
 import { companyExportFiles } from './files'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
@@ -164,9 +166,12 @@ export async function runCompanyExport(id: string, requestedBy: string): Promise
         appVersion,
         requestedBy,
         now: () => new Date(),
+        // The install's fixed embedding model (company_ai.embedding_model): the exported vectors were made with it.
+        embedding: { model: (await companyAiStore().read()).embeddingModel, dimensions: EMBEDDING_DIMENSIONS },
       },
       {
         catalog: () => readCatalog(sql),
+        vectorColumns: () => readVectorColumns(sql),
         rows: (query) => cursorRows(sql, query),
         // The company's files, then the company modules' data (extensions/<id>/, U2 D7).
         files: () => concatFiles(companyExportFiles(sql), liveExtensionFiles()),
@@ -178,6 +183,8 @@ export async function runCompanyExport(id: string, requestedBy: string): Promise
       privateRows: manifest.tables.reduce((n, t) => n + t.privateRows, 0),
       files: manifest.entries.filter((e) => e.path.startsWith('files/')).length,
       excluded: manifest.excluded.length,
+      embeddingModel: manifest.vectors.model,
+      vectorTables: manifest.vectors.tables.length,
     }
     const finishedAt = new Date()
     await companyDb()

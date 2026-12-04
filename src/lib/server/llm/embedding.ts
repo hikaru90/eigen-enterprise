@@ -7,7 +7,7 @@ import {
 import { compress, type Intensity } from './embedding-compress'
 import { llmCreateEmbeddings } from './llm-client'
 
-const EMBEDDING_DIMENSIONS = 1536
+export const EMBEDDING_DIMENSIONS = 1536
 
 const INTENSITY_VALUES = new Set<Intensity>(['lite', 'full', 'ultra'])
 

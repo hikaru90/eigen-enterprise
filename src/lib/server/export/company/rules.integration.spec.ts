@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
-import { readCatalog } from './catalog'
+import { readCatalog, readVectorColumns } from './catalog'
 import { planCompanyExport, type TablePlan } from './plan'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
 
@@ -117,8 +117,9 @@ describe.skipIf(!sql)('a full company export of the test database', () => {
           appVersion: 'test',
           requestedBy: 'spec',
           now: () => new Date(),
+          embedding: { model: 'spec/embedding-model', dimensions: 1536 },
         },
-        { catalog: () => readCatalog(sql!), rows: (q) => cursorRows(sql!, q, 200), files: async function* () {} },
+        { catalog: () => readCatalog(sql!), vectorColumns: () => readVectorColumns(sql!), rows: (q) => cursorRows(sql!, q, 200), files: async function* () {} },
       )
       const zip = unzipSync(readFileSync(file))
       for (const t of manifest.tables) {
@@ -131,6 +132,12 @@ describe.skipIf(!sql)('a full company export of the test database', () => {
         expect(row).not.toHaveProperty('raw_text_encrypted')
         expect(row).not.toHaveProperty('embedding')
       }
+      // Owner decision 2026-12-04: embeddings were left out as derived; they are now included with a model manifest.
+      const vectorTables = manifest.vectors.tables.map((t) => t.table)
+      expect(vectorTables).toEqual(expect.arrayContaining(['thought', 'canonical_entity', 'temporal_event', 'brain_wiki_page_embedding']))
+      for (const t of manifest.vectors.tables) expect(t).toMatchObject({ model: 'spec/embedding-model' })
+      expect(zip['data/brain_wiki_page_embedding.jsonl']).toBeDefined()
+      expect(manifest.excluded.map((e) => e.table)).not.toContain('brain_wiki_page_embedding')
       expect(JSON.parse(strFromU8(zip['manifest.json'])).tables.length).toBe(manifest.tables.length)
     } finally {
       rmSync(dir, { recursive: true, force: true })
