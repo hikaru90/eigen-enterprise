@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
+import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
@@ -15,6 +16,13 @@ import { tracesTraceValue } from './traces/decision-kinds'
 import { websitePageAudience } from './website/decision-kinds'
 
 describe('the decision kinds catalog', () => {
+  it('declares the calendar’s event_parse kinds (wish baf740d2), all enforced', () => {
+    for (const kind of CALENDAR_DECISION_KINDS) {
+      expect(DECISION_KINDS.get(kind.id)).toBe(kind)
+      expect(kind.status).toBe('enforced')
+    }
+  })
+
   it('declares the website’s page-audience kind, in shadow', () => {
     expect(DECISION_KINDS.get('website.page_audience')).toBe(websitePageAudience)
     expect(websitePageAudience.status).toBe('shadow')

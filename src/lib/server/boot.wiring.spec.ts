@@ -426,6 +426,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calendar.delete_event',
   'calendar.disconnect',
   'calendar.dismiss_proposal',
+  'calendar.event_parse',
   'calendar.free_busy',
   'calendar.list',
   'calendar.proposals',
