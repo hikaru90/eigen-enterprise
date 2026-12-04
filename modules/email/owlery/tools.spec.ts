@@ -17,7 +17,7 @@ const agent: ToolContext = { principal: { id: 'agent-1', kind: 'agent', roles: [
 
 async function kernel() {
   const ses = new FakeSes().verify('hello@kindred.test')
-  const service = new OwleryService({ store: new InMemoryOwleryStore(), key: () => owlerySealKey('k'), ses: ses.factory })
+  const service = new OwleryService({ store: new InMemoryOwleryStore(), key: () => owlerySealKey('k'), ses: ses.factory, hostedMailDomain: async () => null })
   await service.saveVerified({
     region: 'eu-central-1',
     accessKeyId: 'AKIA',

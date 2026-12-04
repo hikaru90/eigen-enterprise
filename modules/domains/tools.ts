@@ -1,6 +1,9 @@
 import { z } from 'zod'
 import type { BoughtDomain } from '$lib/domains/contract'
+import type { HostedAddressUse } from '$lib/domains/list'
+export type { HostedAddressUse } from '$lib/domains/list'
 import { hostnameSchema } from '$lib/domains/hostname'
+import { KernelError } from '$lib/kernel/errors'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { DomainsApiError } from '$lib/server/domains/client'
 import {
@@ -22,6 +25,7 @@ import { cachedResolver, nodeResolver, observe, type CachedResolver } from './dn
 import { DOMAINS_MODULE_ID } from './manifest'
 import {
   groupDomains,
+  hostedView,
   planHosts,
   type DomainsList,
   type DomainsSourceError,
@@ -46,7 +50,26 @@ export type DomainsToolDeps = {
   /** The domains bought through eigenEnterprise (state, renewal); [] when this box has no domains service. */
   bought: () => Promise<BoughtDomain[]>
   resolver?: CachedResolver
+  /**
+   * The email platform's "use the free address" (EmailPlatform.useHostedDomain,
+   * wired by the composition root): adds the mail domain, and hello@ on it as
+   * the default sender once Amazon has verified it.
+   */
+  hostedMail: (mailDomain: string, by: string) => Promise<HostedMailUse>
 }
+
+/** What the email platform did with the hosted mail domain. */
+export type HostedMailUse = {
+  added: boolean
+  /** Amazon has verified the domain: mail can go out. */
+  ready: boolean
+  /** hello@<mailDomain> once it is a sender (verified); null while it waits. */
+  sender: { address: string; isDefault: boolean } | null
+}
+
+
+const NO_HOSTED_ADDRESS =
+  'This company has no free eigenenterprise.app address: only companies hosted by eigenEnterprise get one. Buy a domain or connect one you have in Settings › Domains.'
 
 /** One minute: "Check now" (domains.recheck) forgets a host's answers before that. */
 const DNS_TTL_MS = 60_000
@@ -220,7 +243,8 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
         return {
           managed: status !== null,
           reason,
-          domains: groupDomains(views, bought),
+          domains: groupDomains(views, bought, status?.hostedAddress ?? null),
+          hosted: hostedView(status, mail),
           apps: status
             ? status.workloads
                 .filter((w) => w.tier === 'app')
@@ -228,6 +252,36 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
                 .sort()
             : [],
           errors,
+        }
+      },
+    },
+    {
+      name: 'domains.use_hosted_address',
+      module: DOMAINS_MODULE_ID,
+      summary:
+        "Use the company's free <slug>.eigenenterprise.app address for email (hosted companies only; refused without one): adds it as a mail domain (eigenEnterprise writes its DNS records), and hello@ on it becomes the default sender once Amazon has verified it (now, if it already is). Idempotent. The website at www.<slug>.eigenenterprise.app comes on its own while no own domain shows the website. Marketing mail (flows) can't go out from it.",
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (_input: unknown, output: unknown) =>
+        `Used the free address ${(output as HostedAddressUse).mailDomain} for email`,
+      inputSchema: z.object({}).strict(),
+      permission: { roles: ['admin'] },
+      handler: async (ctx): Promise<HostedAddressUse> => {
+        const { status } = await eeStatus()
+        const hosted = status?.hostedAddress ?? null
+        if (!hosted) throw new KernelError('not_configured', NO_HOSTED_ADDRESS)
+        const used = await deps.hostedMail(hosted.mailDomain, ctx.principal.id)
+        const hello = `hello@${hosted.mailDomain}`
+        return {
+          ...hosted,
+          added: used.added,
+          mail: used.ready ? 'ready' : 'verifying',
+          sender: used.sender?.address ?? null,
+          message: used.sender
+            ? used.sender.isDefault
+              ? `Email now goes out from ${used.sender.address}, the default sender (sign-in codes too).`
+              : `${used.sender.address} is ready to send from.`
+            : `${hosted.mailDomain} is being set up for email. ${hello} becomes the default sender as soon as it is verified, usually within a few minutes.`,
         }
       },
     },

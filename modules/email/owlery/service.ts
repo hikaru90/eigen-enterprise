@@ -13,6 +13,7 @@ import {
 import type { ManagedMailConfig } from '$lib/server/mail/managed-config'
 import { managedMailFromEnv } from '$lib/server/mail/managed-env'
 import { LOG_ID_TAG, WEBMAIL_TAG } from '../platform/ses-events'
+import { MARKETING_SOURCES } from '../platform/status'
 import { defaultEmailStore, type EmailStore, type MessageRow } from '../platform/store'
 import { defaultFakeMailStore, fakeSns, fakeStoreSes } from './fake-store'
 import { awsErrorCode, awsSes, describeSesError, type SesApi, type SesRawSendInput, type SesCredentials, type SesEventType, type SesFactory } from './ses'
@@ -46,6 +47,14 @@ export const MANAGED_PAUSED_MESSAGE = 'Sending is paused because too many mails 
 export const MANAGED_REFUSED_MESSAGE =
   'eigenEnterprise Mail refused this mail on our side: your company’s mail permissions are missing something. Nothing in your setup is wrong and there is nothing for you to change. Contact support.'
 
+/**
+ * H6 (plan/hosted-address.md): marketing mail never goes out from the shared
+ * hosted domain — everyone's reputation rides on eigenenterprise.app.
+ */
+export function hostedMarketingRefusal(address: string, mailDomain: string): string {
+  return `Flows can’t send from ${address}: ${mailDomain} is the free address eigenEnterprise shares with other companies, and marketing mail from it would carry everyone’s reputation. Connect your own domain in Settings › Domains and send the flow from an address on it.`
+}
+
 /** Managed mode before a default sender exists (system mail has nothing to go out from). */
 export const MANAGED_NO_SENDER_MESSAGE =
   'eigenEnterprise Mail has no default sender yet. Add a domain under Email › Setup, then a sender on it under Email › Senders.'
@@ -66,6 +75,11 @@ export type OwleryServiceDeps = {
   managed?: () => ManagedMailConfig | null
   /** The sender-reputation gate (plan/mail-reputation.md R5); the app always wires it. */
   reputation?: () => Promise<ReputationGate>
+  /**
+   * The hosted address's mail domain (ee's declared hostedAddress.mailDomain,
+   * plan/hosted-address.md H6), or null when the company has none.
+   */
+  hostedMailDomain: () => Promise<string | null>
   now?: () => number
 }
 
@@ -324,6 +338,13 @@ export class OwleryService implements CompanyMail {
     const source = input.source ?? 'system'
     const fromAddress = (input.from ?? s.emailFrom).trim().toLowerCase()
     if (!fromAddress) throw new MailSetupError(MANAGED_NO_SENDER_MESSAGE)
+    if ((MARKETING_SOURCES as readonly string[]).includes(source)) {
+      // Structure: the sender's domain against the declared hosted domain, as whole names.
+      const hosted = (await this.deps.hostedMailDomain())?.toLowerCase() ?? null
+      if (hosted !== null && fromAddress.slice(fromAddress.lastIndexOf('@') + 1) === hosted) {
+        throw new MailSetupError(hostedMarketingRefusal(fromAddress, hosted))
+      }
+    }
 
     const check = await this.deps.log.checkSender(fromAddress)
     // The default sender passed Amazon's own check when it was saved (own SES; managed senders are domain senders only).
@@ -674,6 +695,10 @@ export function owleryService(): OwleryService {
       managed: configuredManagedMail,
       // Lazy: the platform builds its ReputationService over this very service.
       reputation: async () => (await import('../platform/service')).emailPlatform().reputation,
+      hostedMailDomain: async () => {
+        const { readHostedAddress } = await import('$lib/server/ee/hosted-address')
+        return (await readHostedAddress())?.mailDomain ?? null
+      },
       ...(transport === 'fake' ? { ses: fakeStoreSes(defaultFakeMailStore()), sns: fakeSns } : {}),
     })
   }

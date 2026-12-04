@@ -7635,6 +7635,7 @@
       "SubstrateError",
       "SubstrateUnavailableError",
       "controlSocketPath",
+      "parseHostedAddress",
       "socketTransport"
     ],
     "$lib/server/ee/human": ["requireHuman"],

@@ -12,7 +12,11 @@ export default {
   manifest: domainsManifest,
   tools: (ctx: OfficialModuleContext) => {
     bindDomainsContext(ctx)
-    return createDomainsTools({ mail: async () => (await mailDomains()).list(), bought: liveBoughtDomains })
+    return createDomainsTools({
+      mail: async () => (await mailDomains()).list(),
+      bought: liveBoughtDomains,
+      hostedMail: async (mailDomain, by) => (await mailDomains()).useHosted(mailDomain, by),
+    })
   },
   start: (ctx: OfficialModuleContext) => bindDomainsContext(ctx),
 }

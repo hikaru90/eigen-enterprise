@@ -39,6 +39,16 @@ import { applyIdentityCheck, dueForCheck } from './verification'
 /** created_by of a domain os added because the company bought it (DM5). */
 export const BOUGHT_DOMAIN_CREATOR = 'domains'
 
+/**
+ * The creator of the hosted address's mail domain (plan/hosted-address.md H4):
+ * the background check makes hello@ on it the default sender once Amazon has
+ * verified it (useHostedDomain).
+ */
+export const HOSTED_DOMAIN_CREATOR = 'hosted-address'
+
+/** The sender a hosted mail domain gets (plan/hosted-address.md §1). */
+export const HOSTED_SENDER_LOCAL = 'hello'
+
 /** D8: managed mode, a domain the control plane has not created at SES yet. */
 export const MANAGED_DOMAIN_PENDING_MESSAGE =
   'eigenEnterprise Mail has not set this domain up at Amazon yet. This normally happens within a few minutes of adding it; if it still says this after 15 minutes, contact support.'
@@ -294,6 +304,47 @@ export class EmailPlatform {
     return { added: true, domain: await this.view(await this.insertManagedDomain(name, settings.region, BOUGHT_DOMAIN_CREATOR, true)) }
   }
 
+  /**
+   * The free address's mail domain (plan/hosted-address.md H4), given by the
+   * caller from ee's declared hostedAddress (never guessed from a name). It
+   * becomes a managed mail domain with receiving, like a bought one: the
+   * control plane creates the identity and writes every record. Once Amazon
+   * has verified it, hello@<domain> is a sender and the default sender — now
+   * when it already is verified, else when the background check sees it turn
+   * verified (refreshDomain). Idempotent. Managed mode only.
+   */
+  async useHostedDomain(
+    input: string,
+    by: string,
+  ): Promise<{ added: boolean; domain: DomainView; sender: { address: string; isDefault: boolean } | null }> {
+    let name: string
+    try {
+      name = normalizeDomain(input)
+    } catch (err) {
+      throw new EmailPlatformError((err as Error).message)
+    }
+    const settings = await this.deps.owlery.settings()
+    if (settings?.mode !== 'managed') {
+      throw new EmailPlatformError(
+        `${name} is the free address eigenEnterprise hosts, and its mail goes out through eigenEnterprise Mail. This server sends with ${settings ? 'your own Amazon SES' : 'no email yet'}, so use a domain of your own under Email › Setup.`,
+      )
+    }
+    const existing = await this.deps.store.getDomainByName(name)
+    const row = existing ?? (await this.insertManagedDomain(name, settings.region, HOSTED_DOMAIN_CREATOR, true))
+    const sender = row.status === 'SUCCESS' ? await this.hostedSender(row, by, true) : null
+    return { added: !existing, domain: await this.view(row), sender }
+  }
+
+  /** hello@ on the verified hosted domain as a sender; the default when asked now, or when there is none yet. */
+  private async hostedSender(row: DomainRow, by: string, makeDefault: boolean): Promise<{ address: string; isDefault: boolean }> {
+    const address = `${HOSTED_SENDER_LOCAL}@${row.name}`
+    await this.deps.store.upsertSender({ address, displayName: null, domainId: row.id, createdBy: by })
+    const { settings } = await this.deps.owlery.ses()
+    const current = settings.emailFrom.toLowerCase()
+    if (current !== address && (makeDefault || current === '')) await this.deps.owlery.setDefaultSender(address, by)
+    return { address, isDefault: current === address || makeDefault || current === '' }
+  }
+
   /** Stores a domain the SES account already has, with the records Amazon set up for it. */
   private async adoptDomain(name: string, region: string, check: DomainIdentityInfo, createdBy: string): Promise<DomainView> {
     const easy = check.dkimOrigin !== 'EXTERNAL'
@@ -355,7 +406,12 @@ export class EmailPlatform {
       }
       // Easy DKIM: Amazon's tokens become the three CNAMEs dns.ts shows.
       const next = applyIdentityCheck(check, await this.dmarcRecords(d.name), this.now())
-      return this.deps.store.updateDomain(id, { ...next, region, dkimTokens: check.dkimTokens, mailFromDomain: check.mailFromDomain })
+      const row = await this.deps.store.updateDomain(id, { ...next, region, dkimTokens: check.dkimTokens, mailFromDomain: check.mailFromDomain })
+      // The hosted address turned verified: hello@ on it, the default unless the owner chose another meanwhile.
+      if (d.createdBy === HOSTED_DOMAIN_CREATOR && d.status !== 'SUCCESS' && row.status === 'SUCCESS') {
+        await this.hostedSender(row, HOSTED_DOMAIN_CREATOR, false)
+      }
+      return row
     }
     const next = applyIdentityCheck(check, await this.dmarcRecords(d.name), this.now())
     // An adopted domain follows Amazon's DKIM and MAIL FROM, which the owner may change in the console.

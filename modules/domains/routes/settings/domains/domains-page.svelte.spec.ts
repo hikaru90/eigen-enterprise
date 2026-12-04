@@ -96,6 +96,7 @@ const list = (o: Partial<DomainsList> = {}): DomainsList => ({
   reason: null,
   apps: ['shop'],
   errors: [],
+  hosted: null,
   domains: [
     {
       name: 'acme.eu',
@@ -293,5 +294,72 @@ describe('Settings › Domains — the one place', () => {
     await expect
       .element(page.getByTestId('domains-connect-note'))
       .toHaveTextContent('adds it for email; add hostnames below to use it for the website or apps')
+  })
+
+  it('the free address: mail domain and website with their state, "Use it" while unused (a form for the tool)', async () => {
+    render(
+      DomainsPage,
+      props({
+        list: list({
+          hosted: {
+            mailDomain: 'acme.eigenenterprise.app',
+            siteHost: 'www.acme.eigenenterprise.app',
+            mail: 'unused',
+            site: 'live',
+          },
+        }),
+      }),
+    )
+    const card = page.getByTestId('domains-free-address')
+    await expect.element(card).toHaveAccessibleName('Free address')
+    await expect.element(card.getByTestId('free-address-mail')).toHaveTextContent(/acme\.eigenenterprise\.app.*Not used yet/)
+    await expect.element(card.getByTestId('free-address-site')).toHaveTextContent(/www\.acme\.eigenenterprise\.app.*Live/)
+    const use = card.getByRole('button', { name: 'Use it for email' })
+    await expect.element(use).toBeInTheDocument()
+    expect(use.element().closest('form')?.getAttribute('action')).toBe('?/useHosted')
+    await expect.element(card).toHaveTextContent(/Flows .* need your own domain/)
+    // Buy and connect stay next to it.
+    await expect.element(page.getByTestId('domains-buy')).toBeInTheDocument()
+    await expect.element(page.getByTestId('domains-connect')).toBeInTheDocument()
+  })
+
+  it('the free address in use: its state, no "Use it"', async () => {
+    render(
+      DomainsPage,
+      props({
+        list: list({
+          hosted: {
+            mailDomain: 'acme.eigenenterprise.app',
+            siteHost: 'www.acme.eigenenterprise.app',
+            mail: 'verifying',
+            site: 'own_domain',
+          },
+        }),
+      }),
+    )
+    const card = page.getByTestId('domains-free-address')
+    await expect.element(card.getByTestId('free-address-mail')).toHaveTextContent(/Being verified/)
+    await expect.element(card.getByTestId('free-address-site')).toHaveTextContent(/Your own domain shows the website/)
+    await expect.element(card.getByRole('button', { name: 'Use it for email' })).not.toBeInTheDocument()
+  })
+
+  it('no free address (self-hosted): no card', async () => {
+    render(DomainsPage, props({}))
+    await expect.element(page.getByTestId('settings-domains')).toBeInTheDocument()
+    await expect.element(page.getByTestId('domains-free-address')).not.toBeInTheDocument()
+  })
+
+  it('the hosted domain section says the records are written for the company', async () => {
+    render(
+      DomainsPage,
+      props({
+        list: list({
+          domains: [{ name: 'acme.eigenenterprise.app', source: 'hosted', bought: null, hosts: [] }],
+        }),
+      }),
+    )
+    await expect
+      .element(page.getByTestId('domain-source'))
+      .toHaveTextContent('Free address from eigenEnterprise · DNS records written for you')
   })
 })

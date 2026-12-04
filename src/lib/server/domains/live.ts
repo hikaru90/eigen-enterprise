@@ -1,6 +1,9 @@
+import type { HostedAddressUse } from '$lib/domains/list'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company-mail'
+import { hostedAddressRoute } from '$lib/server/onboarding/hosted-address'
 import { managedSenderRoute } from '$lib/server/onboarding/managed-sender'
+import { ownerRun } from '$lib/server/website/owner-run'
 import { EmailPlatformError, emailPlatform } from '../../../../modules/email/platform/service'
 import { domainsClient } from './client'
 import { connectRoutes } from './connect-http'
@@ -31,3 +34,10 @@ export const liveManagedSender = () => {
     setDefaultSender: (address, by) => platform.owlery.setDefaultSender(address, by),
   })
 }
+
+/** The Domain act's "Use <slug>.eigenenterprise.app for now": domains.use_hosted_address as the person. */
+export const liveHostedAddress = () =>
+  hostedAddressRoute({
+    role: getUserRole,
+    use: (userId) => ownerRun<HostedAddressUse>({ id: userId }, 'domains.use_hosted_address', {}),
+  })

@@ -62,6 +62,7 @@ describe.skipIf(!hasDb)('EmailPlatform (test database)', () => {
       sns: sns.factory,
       log: store,
       now: () => now.getTime(),
+      hostedMailDomain: async () => null,
     })
     await owlery.saveVerified({
       region: 'eu-central-1',

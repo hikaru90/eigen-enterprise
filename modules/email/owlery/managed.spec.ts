@@ -13,12 +13,12 @@ const key = owlerySealKey('master-key-for-tests')
 /** Calls that provision or read the account: never made in managed mode (D3, D4, D8). */
 const PROVISIONING = ['createIdentity', 'createDomainIdentity', 'deleteIdentity', 'ensureEventDestination', 'isSandbox']
 
-function setup(managed: ManagedMailConfig | null = MANAGED) {
+function setup(managed: ManagedMailConfig | null = MANAGED, hosted: string | null = null) {
   const ses = new FakeSes()
   const sns = new FakeSns()
   const store = new InMemoryOwleryStore()
   const log = new InMemoryMailLog()
-  const service = new OwleryService({ store, key: () => key, ses: ses.factory, sns: sns.factory, log, managed: () => managed })
+  const service = new OwleryService({ store, key: () => key, ses: ses.factory, sns: sns.factory, log, managed: () => managed, hostedMailDomain: async () => hosted })
   return { ses, sns, store, log, service }
 }
 
@@ -139,6 +139,27 @@ describe('OwleryService in managed mode (eigenEnterprise Mail)', () => {
     log.senders.set('own@kindred.test', { ok: true, displayName: null, tracking: false })
     await service.send({ to: 'x@y.test', subject: 's', html: 'h', text: 't' })
     expect(ses.sent.at(-1)!.fromIdentityArn).toBeUndefined()
+  })
+
+  it('H6: flow (marketing) mail never goes out from the hosted address; other mail does', async () => {
+    const HOSTED = 'acme.eigenenterprise.app'
+    const { service, ses, log } = setup(MANAGED, HOSTED)
+    await service.setDefaultSender(`hello@${HOSTED}`, 'u1')
+    log.senders.set(`hello@${HOSTED}`, { ok: true, displayName: null, tracking: false })
+    log.senders.set('news@kindred.test', { ok: true, displayName: null, tracking: false })
+    const mail = { to: 'x@y.test', subject: 's', html: 'h', text: 't' }
+    for (const from of [undefined, `hello@${HOSTED}`, `HELLO@${HOSTED.toUpperCase()}`]) {
+      await expect(service.send({ ...mail, source: 'flow', ...(from ? { from } : {}) })).rejects.toThrow(
+        /shares with other companies.*Connect your own domain/s,
+      )
+    }
+    expect(log.messages).toEqual([])
+    expect(ses.sent).toEqual([])
+    // A sender on the company's own domain sends flows; personal and system mail may use the hosted address.
+    await service.send({ ...mail, source: 'flow', from: 'news@kindred.test' })
+    await service.send({ ...mail, source: 'system' })
+    await service.send({ ...mail, source: 'agent' })
+    expect(ses.sent.map((m) => m.from)).toEqual(['news@kindred.test', `hello@${HOSTED}`, `hello@${HOSTED}`])
   })
 
   it('refuses the default-sender shortcut: a managed sender must pass the sender check', async () => {

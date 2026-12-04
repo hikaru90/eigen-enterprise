@@ -46,11 +46,14 @@
      * How the Domain and Email acts work here (plan/managed-domains.md): with
      * eigenEnterprise Mail (no keys) and whether this box can buy a domain.
      * Absent = a self-hosted box: "I have a domain", then your own Amazon SES.
+     * hostedAddress: the free <slug>.eigenenterprise.app of a company hosted by
+     * eigenEnterprise (plan/hosted-address.md); it replaces "Skip this step".
      */
     domainSetup?: {
       managedMail: boolean
       canBuy: boolean
       registrant: RegistrantDefaults | null
+      hostedAddress: { mailDomain: string; siteHost: string } | null
     } | null
     /** How often the bought domain's progress is read (tests shorten it). */
     domainPollMs?: number
@@ -123,6 +126,7 @@
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
   const canBuy = setup?.canBuy ?? false
+  const hostedAddress = setup?.hostedAddress ?? null
   const lines: Line[] = $derived(askMail ? [...baseLines(), loginLine()] : baseLines())
 
   let act = $state<Act>('boot')
@@ -157,6 +161,8 @@
   let domainName = $state<string | null>(null)
   /** The owner chose "Skip this step" in the Domain act. */
   let domainSkipped = $state(false)
+  let hostedSaving = $state(false)
+  let hostedError = $state<string | null>(null)
   let senderLocal = $state('hello')
   let senderSaving = $state(false)
   let senderError = $state<string | null>(null)
@@ -345,6 +351,29 @@
     domainName = name
     domainSkipped = false
     advanceTo('mail')
+  }
+
+  /** Hosted box: the free address (domains.use_hosted_address), then hello@ on it in the Email act. */
+  async function useHostedAddress(): Promise<void> {
+    if (hostedSaving || !hostedAddress) return
+    hostedSaving = true
+    hostedError = null
+    try {
+      const res = await fetch('/api/onboarding/hosted-address', { method: 'POST' })
+      const body = (await res.json().catch(() => null)) as {
+        mailDomain?: string
+        error?: string
+      } | null
+      if (!res.ok)
+        throw new Error(body?.error ?? `Using the free address failed (HTTP ${res.status}).`)
+      if (!body?.mailDomain) throw new Error('The server did not say which address it set up.')
+      if (isSoundEnabled()) playConnectChime()
+      continueWithDomain(body.mailDomain)
+    } catch (err) {
+      hostedError = err instanceof Error ? err.message : String(err)
+    } finally {
+      hostedSaving = false
+    }
   }
 
   function skipDomain(): void {
@@ -657,7 +686,31 @@
             />
           {/if}
         {/if}
-        {#if !bought}
+        {#if !bought && hostedAddress}
+          <!-- A hosted box: the free address replaces Skip (plan/hosted-address.md §1). -->
+          <div>
+            <button
+              type="button"
+              class="mt-3 h-11 w-64 px-4 text-sm font-medium text-foreground underline-offset-4 hover:underline disabled:opacity-50"
+              disabled={hostedSaving}
+              onclick={() => void useHostedAddress()}
+              data-testid="onboarding-domain-hosted"
+            >
+              {#if hostedSaving}
+                <LoaderCircle class="mx-auto size-4 animate-spin" strokeWidth={1.75} />
+              {:else}
+                Use {hostedAddress.mailDomain} for now
+              {/if}
+            </button>
+          </div>
+          {#if hostedError}
+            <ErrorNotice
+              class="mt-4 leading-relaxed"
+              error={hostedError}
+              attempted="Using the free address in the welcome tour (POST /api/onboarding/hosted-address)"
+            />
+          {/if}
+        {:else if !bought}
           <div>
             <FirstRunSecondary
               type="button"

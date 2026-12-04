@@ -24,6 +24,7 @@ function setup() {
     key: () => key,
     ses: fakeStoreSes(fake),
     sns: fakeSns,
+    hostedMailDomain: async () => null,
   })
   return { fake, service, log }
 }

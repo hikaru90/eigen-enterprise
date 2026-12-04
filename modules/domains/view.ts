@@ -1,10 +1,10 @@
 import { isIP } from 'node:net'
 import type { BoughtDomain } from '$lib/domains/contract'
 import { registrableDomainOf } from '$lib/domains/hostname'
-import type { DomainView, HostView } from '$lib/domains/list'
+import type { DomainView, HostedAddressView, HostView } from '$lib/domains/list'
 import { KernelError } from '$lib/kernel/errors'
 import { showsOf, type Shows } from '$lib/server/domains/targets'
-import type { EeStatus } from '$lib/server/ee/client'
+import type { EeStatus, HostedAddress } from '$lib/server/ee/client'
 import {
   callsRecords,
   claimRecord,
@@ -25,7 +25,7 @@ export type { MailDomain } from '$lib/ports/email'
 import type { MailDomain } from '$lib/ports/email'
 
 // The view's shapes are the core's (src/lib/domains/list.ts): domains.list answers them to the core.
-export type { DomainsList, DomainsSourceError, DomainView, HostEmail, HostView } from '$lib/domains/list'
+export type { DomainsList, DomainsSourceError, DomainView, HostedAddressView, HostEmail, HostView } from '$lib/domains/list'
 
 /** A host before its records are looked up. */
 export type PlannedHost = Omit<HostView, 'records'> & { expected: ExpectedRecord[] }
@@ -107,21 +107,40 @@ export function planHosts(input: {
   })
 }
 
-/** The registrable domain a host belongs to; a name without one (no public suffix) stands alone. */
-export function domainOf(host: string): string {
+/**
+ * The domain a host belongs to: the hosted mail domain for it and every name
+ * under it (DNS hierarchy: that zone is the company's, not eigenenterprise.app),
+ * else the registrable domain; a name without one (no public suffix) stands alone.
+ */
+export function domainOf(host: string, hosted: HostedAddress | null = null): string {
+  if (hosted && (host === hosted.mailDomain || host.endsWith(`.${hosted.mailDomain}`))) return hosted.mailDomain
   return registrableDomainOf(host) ?? host
+}
+
+/** The hosted address with its state, from ee's settings and the mail domains. */
+export function hostedView(status: EeStatus | null, mail: readonly MailDomain[]): HostedAddressView | null {
+  const hosted = status?.hostedAddress ?? null
+  if (!hosted) return null
+  const m = mail.find((d) => normalizeName(d.name) === hosted.mailDomain)
+  const publicHost = status?.settings.publicHost ?? null
+  return {
+    ...hosted,
+    mail: m ? (m.sendable ? 'ready' : 'verifying') : 'unused',
+    site: publicHost === hosted.siteHost ? 'live' : publicHost === null ? 'waiting' : 'own_domain',
+  }
 }
 
 /** Hosts grouped into their domains (apex first), bought domains included even before anything uses them. */
 export function groupDomains(
   hosts: readonly HostView[],
   bought: readonly BoughtDomain[],
+  hosted: HostedAddress | null = null,
 ): DomainView[] {
   const boughtBy = new Map(bought.map((b) => [normalizeName(b.name), b]))
   const byDomain = new Map<string, HostView[]>()
   for (const name of boughtBy.keys()) byDomain.set(name, [])
   for (const h of hosts) {
-    const name = domainOf(h.host)
+    const name = domainOf(h.host, hosted)
     byDomain.set(name, [...(byDomain.get(name) ?? []), h])
   }
   return [...byDomain.entries()]
@@ -130,7 +149,7 @@ export function groupDomains(
       const owned = boughtBy.get(name)
       return {
         name,
-        source: owned ? 'bought' : 'connected',
+        source: owned ? 'bought' : name === hosted?.mailDomain ? 'hosted' : 'connected',
         bought: owned
           ? {
               state: owned.state,

@@ -41,6 +41,8 @@ const { managedMailMock, domainsConfigMock } = vi.hoisted(() => ({
 }))
 vi.mock('$lib/server/mail/managed-env', () => ({ managedMailFromEnv: managedMailMock }))
 vi.mock('$lib/server/domains/env', () => ({ domainsFromEnv: domainsConfigMock }))
+const hostedMock = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null))
+vi.mock('$lib/server/ee/hosted-address', () => ({ readHostedAddress: hostedMock }))
 vi.mock('$lib/server/domains/registrant-defaults', () => ({
   registrantDefaults: async (u: { email: string }) => ({ firstName: 'Ada', lastName: '', organization: 'Acme', email: u.email }),
 }))
@@ -150,9 +152,22 @@ describe('nucleus page server load', () => {
       },
     })
     domainsConfigMock.mockReturnValue(null)
-    expect(await load(withFetch(event))).toMatchObject({ domainSetup: { managedMail: true, canBuy: false, registrant: null } })
+    expect(await load(withFetch(event))).toMatchObject({
+      domainSetup: { managedMail: true, canBuy: false, registrant: null, hostedAddress: null },
+    })
     mailConfiguredMock.mockResolvedValue(true)
     expect(await load(withFetch(event))).toMatchObject({ needsMail: false, domainSetup: null })
+    managedMailMock.mockReturnValue(null)
+  })
+
+  it('a hosted box carries its free address into the Domain act (plan/hosted-address.md)', async () => {
+    isCompanyProviderReadyMock.mockResolvedValue(true)
+    mailConfiguredMock.mockResolvedValue(false)
+    managedMailMock.mockReturnValue({ tenant: 'ee-box1' })
+    const hosted = { mailDomain: 'acme.eigenenterprise.app', siteHost: 'www.acme.eigenenterprise.app' }
+    hostedMock.mockResolvedValueOnce(hosted)
+    const event = { locals: { user: { id: 'u1', email: 'ada@acme.test' } }, url: new URL('https://os.test/') } as never
+    expect(await load(withFetch(event))).toMatchObject({ domainSetup: { hostedAddress: hosted } })
     managedMailMock.mockReturnValue(null)
   })
 

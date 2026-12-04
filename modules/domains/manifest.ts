@@ -8,6 +8,7 @@ export const DOMAINS_TOOL_NAMES = [
   'domains.remove',
   'domains.recheck',
   'domains.retry_certificate',
+  'domains.use_hosted_address',
 ] as const
 
 /**
@@ -27,5 +28,7 @@ export const domainsManifest: ModuleManifest = {
   description:
     'The company’s domains: what each address shows, the DNS records it needs, its certificate.',
   tools: [...DOMAINS_TOOL_NAMES],
+  // The free hosted address adds a mail domain and the default sender, like the email tools it wraps.
+  approvalGated: ['domains.use_hosted_address'],
   permissions: { roles: ['admin', 'agent'] },
 }

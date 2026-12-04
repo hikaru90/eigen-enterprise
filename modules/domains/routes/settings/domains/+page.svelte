@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { load, actions } from './+page.server'
+  import { enhance } from '$app/forms'
   import { invalidateAll } from '$app/navigation'
   import DomainBuy from '$lib/components/domains/domain-buy.svelte'
   import DomainConnect from '$lib/components/domains/domain-connect.svelte'
@@ -28,6 +29,18 @@
   let buying = $state<string | null>(null)
 
   const list = $derived(data.list)
+  const hosted = $derived(data.list?.hosted ?? null)
+
+  const MAIL_STATE = {
+    unused: 'Not used yet',
+    verifying: 'Being verified (usually a few minutes)',
+    ready: 'Sending · Receiving',
+  } as const
+  const SITE_STATE = {
+    live: 'Live: shows the company website',
+    waiting: 'Coming online',
+    own_domain: 'Your own domain shows the website',
+  } as const
   const answer = $derived.by(() => {
     if (!form || typeof form !== 'object' || !('action' in form)) return null
     const failed = shownErrorOf(form)
@@ -86,6 +99,37 @@
       <ErrorNotice error={answer.error} agent={answer.agent} />
     {/if}
   </div>
+{/if}
+
+{#if hosted}
+  <section
+    class="mt-8 rounded-lg border border-border px-4 py-3"
+    data-testid="domains-free-address"
+    aria-label="Free address"
+  >
+    <h3 class="text-sm font-semibold">Free address</h3>
+    <p class="mt-0.5 text-xs text-muted-foreground">
+      Hosted by eigenEnterprise, free until you bring your own domain. Flows (marketing mail) need
+      your own domain.
+    </p>
+    <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dt class="text-muted-foreground">Email</dt>
+      <dd data-testid="free-address-mail">
+        <span class="font-medium">{hosted.mailDomain}</span>
+        <span class="text-muted-foreground"> · {MAIL_STATE[hosted.mail]}</span>
+      </dd>
+      <dt class="text-muted-foreground">Website</dt>
+      <dd data-testid="free-address-site">
+        <span class="font-medium">{hosted.siteHost}</span>
+        <span class="text-muted-foreground"> · {SITE_STATE[hosted.site]}</span>
+      </dd>
+    </dl>
+    {#if hosted.mail === 'unused'}
+      <form class="mt-3" method="POST" action="?/useHosted" use:enhance>
+        <Button type="submit" size="sm">Use it for email</Button>
+      </form>
+    {/if}
+  </section>
 {/if}
 
 <div data-testid="settings-domains">
