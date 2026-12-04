@@ -19,6 +19,11 @@ Orchestrated: 6 workstreams on low effort in worktrees, merged one at a time on 
 - **Brand capture timeout** (ee-one aca8cfdc): no code change here. Root cause: the ee-host firewall (`inet ee_firewall`, input chain) dropped eebr0 → host public IP:443, so no company on rs500-1 could open a site hosted on the same host (eigenenterprise.app, demo.*). Fixed in eigenEnterprise-cloud `9c5eb57` (`iifname eebr0 ip daddr $PUBLIC_IP tcp dport {80,443} accept`) and applied by hand on 159.195.209.90 (backup at `/etc/ee-host/firewall.nft.bak-20261204`). Verified from ee-one: www 301 → 200 in 30 ms. Marked shipped.
 - **Skipped:** cerberus b9da619e "fix onboarding flow for users that input email" (owner: wait for detail).
 - **Housekeeping:** `contracts/core-api.lock.json` relocked after the merges.
+- **Release v0.5.65 (tag on `f8007223`):**
+  - The gate needed fixes after the merges: the stale host-surface lock; the new answer endpoint was unmapped in ui-parity (mapped to `questions.answer`); the role-aware spec now expects the member's `brain` Company tab; an apostrophe in an inline-handler comment broke the page-style audit's parser (recipient-input); shell-walk now expects `/m/memory/capture` to mark the sidebar's Company entry.
+  - Flaky, not ours: `drive-files/storage.spec.ts` "memory stays flat" (peak 28.3 MB vs 26.2 MB under full parallel load; green twice in isolation) and `brand-picker.e2e.ts` (ECONNRESET on one POST, same as at v0.5.64).
+  - Release gate from a worktree: compose names its project after the folder and clashes with the running `eigen-enterprise-db`. Run with `COMPOSE_PROJECT_NAME=eigenenterprise`.
+  - Board notes say "built in v0.5.65, live once installed". The wishes stay in progress until the servers run it.
 
 ## 2026-12-04 — Release v0.5.64 (brain intake gate + the 10 unbroken specs; tag on `d92ae900`)
 
