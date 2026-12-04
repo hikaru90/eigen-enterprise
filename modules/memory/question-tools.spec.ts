@@ -104,6 +104,23 @@ describe('questions.* tools', () => {
     await expect(none.tool('questions.list').handler(none.agent, {})).rejects.toThrow(/works for no one/)
   })
 
+  it('questions.list with_person: only what the two asked each other by name (not company or group questions)', async () => {
+    const { tool, agent, as } = setup()
+    as('ony')
+    const toAlex = (await tool('questions.ask').handler(agent, { text: 'Deck ready?', person_ids: ['alex'] })) as TeamQuestionView
+    await tool('questions.ask').handler(agent, { text: 'Kim, lunch?', person_ids: ['kim'] })
+    await tool('questions.ask').handler(agent, { text: 'Everyone: logo?' })
+    await tool('questions.ask').handler(agent, { text: 'Sales: pipeline?', group_ids: ['g-sales'] })
+    as('alex')
+    const toOny = (await tool('questions.ask').handler(agent, { text: 'Invoice sent?', person_ids: ['ony', 'kim'] })) as TeamQuestionView
+    const between = (await tool('questions.list').handler(agent, { with_person: 'ony' })) as { questions: TeamQuestionView[] }
+    expect(between.questions.map((q) => q.id).sort()).toEqual([toAlex.id, toOny.id].sort())
+    as('ony')
+    const fromOny = (await tool('questions.list').handler(agent, { with_person: 'alex', status: 'open' })) as { questions: TeamQuestionView[] }
+    expect(fromOny.questions.map((q) => q.id).sort()).toEqual([toAlex.id, toOny.id].sort())
+    expect(((await tool('questions.list').handler(agent, { with_person: 'kim' })) as { questions: TeamQuestionView[] }).questions.map((q) => q.text)).toEqual(['Kim, lunch?'])
+  })
+
   it('rejects malformed input at the schema', () => {
     const { tool } = setup()
     const ask = tool('questions.ask').inputSchema
@@ -111,6 +128,7 @@ describe('questions.* tools', () => {
     expect(ask.safeParse({ text: 'x'.repeat(501) }).success).toBe(false)
     expect(ask.safeParse({ text: 'Q?', audience: 'everyone' }).success).toBe(false)
     expect(tool('questions.list').inputSchema.safeParse({ status: 'pending' }).success).toBe(false)
+    expect(tool('questions.list').inputSchema.safeParse({ with_person: '' }).success).toBe(false)
     expect(tool('questions.answer').inputSchema.safeParse({ question_id: 'x', text: '' }).success).toBe(false)
   })
 })

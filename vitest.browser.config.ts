@@ -155,6 +155,7 @@ export default defineConfig({
       'modules/messages/ui/file-link-card.svelte.spec.ts',
       'modules/messages/ui/emoji-picker.svelte.spec.ts',
       'modules/messages/ui/reply-quote.svelte.spec.ts',
+      'modules/messages/ui/dm-questions.svelte.spec.ts',
       'modules/messages/ui/voice-player.svelte.spec.ts',
       'src/lib/messages/presence-dot.svelte.spec.ts',
       'src/lib/messages/presence-nav.svelte.spec.ts',

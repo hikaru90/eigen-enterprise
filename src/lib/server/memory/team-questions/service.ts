@@ -91,7 +91,8 @@ export type TeamQuestionView = {
   forMe: boolean
 }
 
-export type QuestionFilter = { tag?: string; status?: QuestionStatus | 'all'; forMe?: boolean }
+/** withPerson: a member id — only questions one of the two asked the other by name (author + named person; groups and the company do not count). */
+export type QuestionFilter = { tag?: string; status?: QuestionStatus | 'all'; forMe?: boolean; withPerson?: string }
 
 export class TeamQuestionError extends Error {
   constructor(
@@ -271,6 +272,9 @@ async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: Ques
   }
 }
 
+const between = (q: TeamQuestion, a: string, b: string) =>
+  (q.authorId === a && q.audienceUserIds.includes(b)) || (q.authorId === b && q.audienceUserIds.includes(a))
+
 export async function listQuestions(d: TeamQuestionDeps, userId: string, filter: QuestionFilter): Promise<{ questions: TeamQuestionView[] }> {
   await requireMember(d, userId)
   const groups = await d.groups.list()
@@ -278,7 +282,10 @@ export async function listQuestions(d: TeamQuestionDeps, userId: string, filter:
   const tag = filter.tag ? normaliseTag(filter.tag) : null
   const status = filter.status ?? 'all'
   const rows = (await d.store.listVisible(viewer)).filter(
-    (q) => (!tag || q.tags.includes(tag)) && (status === 'all' || q.status === status),
+    (q) =>
+      (!tag || q.tags.includes(tag)) &&
+      (status === 'all' || q.status === status) &&
+      (!filter.withPerson || between(q, userId, filter.withPerson)),
   )
   const all = await views(d, viewer, rows, groups)
   return { questions: filter.forMe ? all.filter((q) => q.forMe) : all }
