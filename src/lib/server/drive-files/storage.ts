@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, ra
 import { createReadStream, createWriteStream } from 'node:fs'
 import { link, mkdir, open, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { compose } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 /**
@@ -286,8 +287,59 @@ export function diskBlobStore(root: string, key: Buffer): StagingBlobStore {
 /** Staged bytes are sealed under a one-off AES-256-CTR key (the sha256 checked at commit is their integrity). */
 const STAGE_CIPHER = 'aes-256-ctr'
 
-async function stageBlob(root: string, key: Buffer, source: AsyncIterable<Uint8Array>): Promise<StagedBlob> {
-  const dir = join(root, STAGING_DIR)
+/**
+ * Where staged bytes go on commit: `refresh` answers whether the blob is stored
+ * already (and refreshes its time, as put does, for the blob sweep's grace
+ * period); `write` stores the sealed stream (SEAL_MAGIC | iv | ciphertext |
+ * tag, exactly `sealedLength` bytes) under `sha` all-or-nothing: the stream
+ * errors at its end, before the tag, when the staged bytes changed.
+ */
+export type BlobSink = {
+  refresh(sha: string): Promise<boolean>
+  write(sha: string, sealed: AsyncIterable<Buffer>, sealedLength: number): Promise<void>
+}
+
+/** The sealed size of `plainSize` bytes (sealBlob's layout). */
+export const sealedLengthOf = (plainSize: number) => SEAL_MAGIC.length + IV_BYTES + plainSize + TAG_BYTES
+
+function diskSink(root: string): BlobSink {
+  return {
+    async refresh(sha) {
+      try {
+        const at = new Date()
+        await utimes(blobPath(root, sha), at, at)
+        return true
+      } catch (err) {
+        if (isMissing(err)) return false
+        throw err
+      }
+    },
+    async write(sha, sealed) {
+      const target = blobPath(root, sha)
+      await mkdir(dirname(target), { recursive: true })
+      const tmp = `${target}.${randomUUID()}.tmp`
+      try {
+        await pipeline(sealed, createWriteStream(tmp, { flags: 'wx', mode: 0o600 }))
+        // Write-then-rename: a crash never leaves a half blob under its final name.
+        await rename(tmp, target)
+      } catch (err) {
+        await rm(tmp, { force: true })
+        throw err
+      }
+    },
+  }
+}
+
+function stageBlob(root: string, key: Buffer, source: AsyncIterable<Uint8Array>): Promise<StagedBlob> {
+  return stageBlobTo(join(root, STAGING_DIR), key, source, diskSink(root))
+}
+
+/**
+ * Stages bytes under `stagingDir` (sealed under a one-off key) and commits them
+ * into `sink`: the disk store's own blobs, or an object store (s3-store.ts).
+ */
+export async function stageBlobTo(stagingDir: string, key: Buffer, source: AsyncIterable<Uint8Array>, sink: BlobSink): Promise<StagedBlob> {
+  const dir = stagingDir
   await mkdir(dir, { recursive: true })
   const path = join(dir, `${randomUUID()}.part`)
   const oneOff = randomBytes(32)
@@ -327,45 +379,28 @@ async function stageBlob(root: string, key: Buffer, source: AsyncIterable<Uint8A
     size,
     async commit() {
       stillStaged()
-      const target = blobPath(root, sha)
-      try {
-        // Stored already: refresh its time, as put does, so the blob sweep's grace period covers this writer.
-        const at = new Date()
-        await utimes(target, at, at)
+      if (await sink.refresh(sha)) {
         state = 'committed'
         await rm(path, { force: true })
         return { created: false }
-      } catch (err) {
-        if (!isMissing(err)) throw err
       }
-      await mkdir(dirname(target), { recursive: true })
-      const tmp = `${target}.${randomUUID()}.tmp`
       const sealIv = randomBytes(IV_BYTES)
       const seal = createCipheriv('aes-256-gcm', key, sealIv)
       seal.setAAD(aadOf(sha))
       const check = createHash('sha256')
-      try {
-        await pipeline(
-          ...decrypted(),
-          async function* (src: AsyncIterable<Buffer>) {
-            yield Buffer.concat([SEAL_MAGIC, sealIv])
-            for await (const chunk of src) {
-              check.update(chunk)
-              yield seal.update(chunk)
-            }
-            yield seal.final()
-            yield seal.getAuthTag()
-          },
-          createWriteStream(tmp, { flags: 'wx', mode: 0o600 }),
-        )
+      async function* sealed(): AsyncIterable<Buffer> {
+        yield Buffer.concat([SEAL_MAGIC, sealIv])
+        for await (const chunk of compose(...decrypted()) as AsyncIterable<Buffer>) {
+          check.update(chunk)
+          yield seal.update(chunk)
+        }
+        // Checked before the tag: a changed staging file never becomes a complete blob.
         if (check.digest('hex') !== sha)
           throw new Error(`the staged bytes for ${sha} changed on disk before they were stored; nothing was stored`)
-        // Write-then-rename: a crash never leaves a half blob under its final name.
-        await rename(tmp, target)
-      } catch (err) {
-        await rm(tmp, { force: true })
-        throw err
+        yield seal.final()
+        yield seal.getAuthTag()
       }
+      await sink.write(sha, sealed(), sealedLengthOf(size))
       state = 'committed'
       await rm(path, { force: true })
       return { created: true }
@@ -414,22 +449,40 @@ async function* streamBlob(root: string, key: Buffer, sha: string): AsyncIterabl
     if (h.digest('hex') !== sha) throw new Error(`Drive blob ${sha} is not sealed and its bytes do not match its name (damaged)`)
     return
   }
-  if (head.length < SEAL_MAGIC.length + IV_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob`)
-  const d = createDecipheriv('aes-256-gcm', key, head.subarray(SEAL_MAGIC.length))
-  d.setAAD(aadOf(sha))
-  let tail = Buffer.alloc(0)
-  for await (const chunk of createReadStream(path, { start: SEAL_MAGIC.length + IV_BYTES })) {
-    const all = Buffer.concat([tail, chunk as Buffer])
+  yield* unsealStream(key, sha, createReadStream(path) as AsyncIterable<Buffer>)
+}
+
+/**
+ * Unseals a sealed blob's bytes as they arrive (from disk or an object store):
+ * the trailing tag is held back, and a changed or foreign blob errors at the end.
+ */
+export async function* unsealStream(key: Buffer, sha: string, chunks: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
+  const headLen = SEAL_MAGIC.length + IV_BYTES
+  let d: ReturnType<typeof createDecipheriv> | null = null
+  let pending = Buffer.alloc(0)
+  for await (const raw of chunks) {
+    let all = Buffer.concat([pending, Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength)])
+    if (!d) {
+      if (all.length < headLen) {
+        pending = all
+        continue
+      }
+      if (!isSealed(all)) throw new Error(`Drive blob ${sha} is not a sealed blob`)
+      d = createDecipheriv('aes-256-gcm', key, all.subarray(SEAL_MAGIC.length, headLen))
+      d.setAAD(aadOf(sha))
+      all = all.subarray(headLen)
+    }
     if (all.length <= TAG_BYTES) {
-      tail = all
+      pending = all
       continue
     }
-    tail = all.subarray(all.length - TAG_BYTES)
+    pending = all.subarray(all.length - TAG_BYTES)
     const out = d.update(all.subarray(0, all.length - TAG_BYTES))
     if (out.length) yield out
   }
-  if (tail.length !== TAG_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob (cut short)`)
-  d.setAuthTag(tail)
+  if (!d) throw new Error(`Drive blob ${sha} is not a sealed blob`)
+  if (pending.length !== TAG_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob (cut short)`)
+  d.setAuthTag(pending)
   let last: Buffer
   try {
     last = d.final()
