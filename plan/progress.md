@@ -12,6 +12,22 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - Calendar: **build Google + Microsoft two-way sync**. The owner registers the OAuth apps (`plan/calendar-oauth-setup.md`).
 - **Open engineering, carried over:** the ee update race (3 fixes from the 0.5.59 entry); root `ee.json` watchdog key (os isn't watched yet); incident steps 10, 11 and 13; background connections pinned across LLM calls; brain throughput; prod entity merges; `.part` sweep; unmerged gate branches `smarter-gate` and `t3/e2e-line-level-test-selection`; stale branches to prune.
 - **Owner calls still open:** Drive S3 + encryption v2 (4 decisions); admins seeing private Drive files and contacts; Website off → public site down?; per-company invoicing on the shared Opper key; `/api/memory/export`; Messages status card shown twice; renaming Brand/Contribute; the default customer update policy.
+## 2026-12-04 — Round 5 W4: Calendar two-way sync with Google Calendar and Microsoft 365 (K5/K6 v1)
+
+- **Shipped (merged into round 5):** per-member OAuth connect (code + PKCE) / disconnect / sync now /
+  list as registry tools (`calendar.connections_list`, `calendar.connect_start`, `calendar.sync_now`,
+  `calendar.disconnect`) + the callback `/api/calendar/oauth/<provider>/callback` + "Google & Microsoft
+  calendars" in /m/calendar (en + de). Migration `0237_calendar_sync` (calendar_connections,
+  calendar_oauth_states, calendar_sync_outbox, sync columns on calendar_events). Calendar 1.1.0.
+  Details and v1 limits in `plan/calendar.md` (K5 + K6 v1).
+- **Decisions:** tokens sealed with a purpose key derived from TENANT_MASTER_KEY (like repos' tokens), so
+  the background pass needs no session; polling every 3 min from Calendar's module tick, run in the
+  background (provider push channels are v2); the newer change wins on conflict, both stamps logged
+  (`calendar.sync_conflict`); only non-repeating events are pushed; attendees not synced.
+- **Owner must set** (`ee secret set os <NAME>`): `GOOGLE_CALENDAR_CLIENT_ID`,
+  `GOOGLE_CALENDAR_CLIENT_SECRET`, `MICROSOFT_CALENDAR_CLIENT_ID`, `MICROSOFT_CALENDAR_CLIENT_SECRET`,
+  `MICROSOFT_CALENDAR_TENANT`. Until then Connect fails loud ("not configured", naming them).
+- **Not run:** e2e (per instructions); no real Google/Microsoft calls (mocked HTTP in `modules/calendar/sync/sync.spec.ts`).
 
 ## 2026-12-04 — Company graph resolution fixes from the 12-03 live findings (branch t3/brain-graph-resolution-fixes)
 

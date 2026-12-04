@@ -129,6 +129,21 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.sync_conflict"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.sync_connected"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.sync_disconnected"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.week_numbers_set"
     },
     {
@@ -3616,6 +3631,64 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "provider": {
+            "description": "google (Google Calendar) or microsoft (Microsoft 365 / Outlook)",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.connect_start",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.connections_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "duration_minutes": {
             "description": "slot length in minutes",
             "maximum": 240,
@@ -3851,6 +3924,41 @@
       },
       "module": "calendar",
       "name": "calendar.delete_event",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "description": "google (Google Calendar) or microsoft (Microsoft 365 / Outlook)",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.disconnect",
       "output": null,
       "permission": {
         "roles": [
@@ -4174,6 +4282,38 @@
       },
       "module": "calendar",
       "name": "calendar.settings_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "description": "one provider; leave out for all connected calendars",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.sync_now",
       "output": null,
       "permission": {
         "roles": [

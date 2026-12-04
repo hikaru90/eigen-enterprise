@@ -394,7 +394,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     [
       'id', 'owner_id', 'starts_at', 'ends_at', 'time_zone', 'all_day', 'call_id', 'visibility', 'status', 'source',
       'external_id', 'etag', 'rrule', 'exdates', 'recurrence_ends_at', 'recurrence_id', 'original_start',
-      'created_by', 'created_at', 'updated_at',
+      'created_by', 'created_at', 'updated_at', 'sync_connection_id', 'sync_external_id', 'sync_etag',
+      'sync_remote_updated_at',
     ],
     ['title', 'notes', 'location'],
   ),
@@ -406,6 +407,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees'],
   ),
   calendar_preferences: full,
+  calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
+  calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
+  calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),
 
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -
   call: meta(

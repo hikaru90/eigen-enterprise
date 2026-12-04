@@ -5781,5 +5781,18 @@
   "drive_storage_copy_running": "Running",
   "drive_storage_copy_done": "Done",
   "drive_storage_copy_failed": "Stopped with an error",
-  "drive_storage_refresh": "Refresh"
+  "drive_storage_refresh": "Refresh",
+  "calendar_sync_title": "Google & Microsoft calendars",
+  "calendar_sync_hint": "Connect your own calendar for two-way sync: your events there show up here, and what you add or change here goes there. Checked every few minutes.",
+  "calendar_sync_google": "Google Calendar",
+  "calendar_sync_microsoft": "Microsoft 365 / Outlook",
+  "calendar_sync_connect": "Connect {provider}",
+  "calendar_sync_connected_now": "{provider} is connected. The first sync runs within a few minutes.",
+  "calendar_sync_status_active": "Connected",
+  "calendar_sync_status_error": "Sync failing",
+  "calendar_sync_last": "Last sync {when}",
+  "calendar_sync_never": "Not synced yet",
+  "calendar_sync_now": "Sync now",
+  "calendar_sync_disconnect": "Disconnect",
+  "calendar_sync_not_configured": "Not configured for your company yet. Your owner sets: {settings}."
 }

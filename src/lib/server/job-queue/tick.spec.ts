@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
   patternsTickMock: vi.fn(async () => {}),
   brainIntakeTickMock: vi.fn(async () => {}),
   brainWikiTickMock: vi.fn(async () => {}),
   calendarTickMock: vi.fn(async () => {}),
+  calendarSyncTickMock: vi.fn(async () => {}),
   domainsTickMock: vi.fn(async () => {}),
   rhythmsTickMock: vi.fn(async () => {}),
   messagesBrainTickMock: vi.fn(async () => {}),
@@ -44,7 +45,8 @@ vi.mock('./calendar-reminders-tick', () => ({
 }))
 // AI co-workers (an official module) provide their rhythms' pass as their module tick from start().
 vi.mock('./module-ticks', () => ({
-  moduleTick: (id: string) => (id === 'coworkers' ? rhythmsTickMock : id === 'messages' ? messagesBrainTickMock : null),
+  moduleTick: (id: string) =>
+    id === 'coworkers' ? rhythmsTickMock : id === 'messages' ? messagesBrainTickMock : id === 'calendar' ? calendarSyncTickMock : null,
 }))
 vi.mock('./patterns-tick', () => ({
   tickPatterns: patternsTickMock,
@@ -162,13 +164,15 @@ describe('tickGlobalJobQueue', () => {
     expect(brainIntakeTickMock).toHaveBeenCalledTimes(2)
   })
 
-  it('sends calendar reminders while Calendar is on, never while it is off', async () => {
+  it('sends calendar reminders and starts calendar sync while Calendar is on, never while it is off', async () => {
     const { tickGlobalJobQueue } = await import('./tick')
     await tickGlobalJobQueue()
     expect(calendarTickMock).toHaveBeenCalledOnce()
-    expect(pluginOnMock).toHaveBeenCalledWith('calendar', 'calendar reminders')
+    expect(calendarSyncTickMock).toHaveBeenCalledOnce()
+    expect(pluginOnMock).toHaveBeenCalledWith('calendar', 'calendar reminders and sync')
     pluginOnMock.mockImplementation(async (plugin: string) => plugin !== 'calendar')
     await tickGlobalJobQueue()
     expect(calendarTickMock).toHaveBeenCalledOnce()
+    expect(calendarSyncTickMock).toHaveBeenCalledOnce()
   })
 })

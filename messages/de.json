@@ -5781,5 +5781,18 @@
   "drive_storage_copy_running": "Läuft",
   "drive_storage_copy_done": "Fertig",
   "drive_storage_copy_failed": "Mit einem Fehler gestoppt",
-  "drive_storage_refresh": "Aktualisieren"
+  "drive_storage_refresh": "Aktualisieren",
+  "calendar_sync_title": "Google- & Microsoft-Kalender",
+  "calendar_sync_hint": "Verbinde deinen eigenen Kalender für den Abgleich in beide Richtungen: deine Termine dort erscheinen hier, und was du hier anlegst oder änderst, landet dort. Alle paar Minuten abgeglichen.",
+  "calendar_sync_google": "Google Kalender",
+  "calendar_sync_microsoft": "Microsoft 365 / Outlook",
+  "calendar_sync_connect": "{provider} verbinden",
+  "calendar_sync_connected_now": "{provider} ist verbunden. Der erste Abgleich läuft in den nächsten Minuten.",
+  "calendar_sync_status_active": "Verbunden",
+  "calendar_sync_status_error": "Abgleich schlägt fehl",
+  "calendar_sync_last": "Zuletzt abgeglichen {when}",
+  "calendar_sync_never": "Noch nicht abgeglichen",
+  "calendar_sync_now": "Jetzt abgleichen",
+  "calendar_sync_disconnect": "Trennen",
+  "calendar_sync_not_configured": "Für deine Firma noch nicht eingerichtet. Dein Owner setzt: {settings}."
 }

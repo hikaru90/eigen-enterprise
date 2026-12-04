@@ -5370,8 +5370,13 @@
       "profile_take_photo",
       "projects_tasks_line",
       "projects_title",
+      "questions_answer_cancel",
+      "questions_answer_edit",
+      "questions_answer_edit_label",
+      "questions_answer_edited",
       "questions_answer_label",
       "questions_answer_placeholder",
+      "questions_answer_save",
       "questions_answer_submit",
       "questions_answered_by_you",
       "questions_ask_hint",
@@ -7045,10 +7050,13 @@
       "calendarAttendees",
       "calendarBookingPages",
       "calendarBookings",
+      "calendarConnections",
       "calendarEvents",
+      "calendarOauthStates",
       "calendarPreferences",
       "calendarProposals",
-      "calendarRemindersSent"
+      "calendarRemindersSent",
+      "calendarSyncOutbox"
     ],
     "$lib/server/db/calls.schema": [
       "callBrainAnswers",
@@ -7397,8 +7405,10 @@
       "showsOf"
     ],
     "$lib/server/drive-files/limits": [
+      "DEFAULT_MAX_FILE_BYTES",
       "DEFAULT_MAX_UPLOAD_BYTES",
       "formatBytes",
+      "resolveMaxFileBytes",
       "resolveMaxUploadBytes"
     ],
     "$lib/server/drive-files/live-storage": [
