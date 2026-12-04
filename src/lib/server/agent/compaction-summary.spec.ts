@@ -103,3 +103,21 @@ describe('the chat compaction summary (wish d0a0c775: the person’s language, n
     expect(onSummary).not.toHaveBeenCalled()
   })
 })
+
+describe('the compaction summary never carries setup offers (round 5)', () => {
+  it('summarizes the history without the retired onboarding block, and says setup offers are no next steps', async () => {
+    const d = deps()
+    const messages = [
+      {
+        role: 'user',
+        content: '[company onboarding context]\nyou now guide the owner (assisted onboarding)\n[/company onboarding context]\n\n---\n\nhello',
+        timestamp: 1,
+      },
+    ] as unknown as PiMessage[]
+    await writeCompactionSummary(d, { conversationId: '7', messages })
+    const call = d.complete.mock.calls[0]![0] as { messages: { content: string }[] }
+    expect(call.messages[1]!.content).not.toContain('assisted onboarding')
+    expect(call.messages[1]!.content).toContain('[Person]: hello')
+    expect(call.messages[1]!.content).toMatch(/never list setting up the website/i)
+  })
+})

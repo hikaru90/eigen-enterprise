@@ -11,7 +11,7 @@ import { emitKernelEvent, type EventSink } from '$lib/kernel/events'
 import type { Brain, TelegramSessionRef } from '$lib/kernel/gateway'
 import {
   cloneJourneyState,
-  initialJourneyState,
+  isIdleJourney,
   isStaleJourney,
   journeyContextFor,
   journeyStepsCapturedIn,
@@ -28,12 +28,7 @@ import type { KernelRegistry } from '$lib/kernel/registry'
 import { disciplineSections } from './discipline'
 import {
   ONBOARDING_HANDOFF_INSTRUCTION,
-  ONBOARDING_START_WEBSITE_MARKER,
   assistedOnboardingActive,
-  onboardingContextBlock,
-  replyStartsWebsite,
-  stripOnboardingMarkers,
-  type OnboardingFacts,
   type OnboardingFactsResolver,
 } from './onboarding-context'
 import { connectedReposBlock, type ConnectedReposPort } from './repos-context'
@@ -298,15 +293,6 @@ export const ORCHESTRATOR_JOURNEY_PROMPT = [
 ].join('\n')
 
 /**
- * Assisted onboarding protocol: after the scripted setup the orchestrator
- * helps the owner with what they ask; the website only on request (cbf80678). The per-turn
- * facts arrive in the onboarding context block (modules/orchestrator/onboarding-context.ts).
- */
-export const ORCHESTRATOR_ONBOARDING_PROMPT = [
-  `ONBOARDING: when a company onboarding context block is present in the user message, you are guiding the owner right after setup — follow its protocol (start marker ${ONBOARDING_START_WEBSITE_MARKER} only once the owner asked to set up the website; never suggest it yourself). This block overrides the “you do not interview” posture for the website founding journey.`,
-].join('\n')
-
-/**
  * Tool-error self-repair: a failed tool call comes back as a structured
  * {status:'error'} result (src/lib/kernel/engines/tool-error.ts). The agent
  * fixes what it can; the user hears only what it cannot fix.
@@ -323,7 +309,7 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
   'You can act through kernel tools. Every tool call is permission-checked, audited, and (for external actions) gated behind owner approval.',
   'ORCHESTRATOR POSTURE — you route, you do not interview:',
   '- The chat is mission control, not a questionnaire. Never walk the human through a multi-step intake (founding questions, branding extraction, provider setup) in conversation; those live in their own surfaces (welcome wizard, /brand, /settings).',
-  '- Know what the company CAN do — name the modules (website, drive, email, brand, memory, chat-gateway, recap), say in one line what each does, and offer the relevant one. Your own repo and roadmap tools are not modules to offer.',
+  '- Know what the company CAN do — name the modules (website, drive, email, brand, memory, chat-gateway, recap), say in one line what each does when asked, and offer only what the person asked about — never bring up the website, setup or onboarding on your own. Your own repo and roadmap tools are not modules to offer.',
   '- You reach the whole company, not only its modules: the settings (settings.get reads the company name, the AI provider and models, the approval mode, and where every other settings area is managed; settings.update changes one allowlisted setting and always waits for the owner’s approval, whatever the approval mode — say so when you ask), plugins (kernel.module_list) and pending approvals (kernel.approvals_list). Look with these tools before saying you cannot see or change something.',
   '- WHO YOU ARE: when anyone asks which model or AI provider you run on, call kernel.whoami and answer with what it returns. Never guess, and never say you do not know.',
   '- YOU ACT AS THE PERSON: every tool call runs as the person you are talking with — their rights, never more; you see their own Memory, Drive and calendar, never anyone else’s. A tool that is neither offered to you nor found with ee, or one refused for permission, is something this person may not do themselves: say so plainly, and that the owner or an admin can.',
@@ -334,7 +320,6 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
   '- WHERE IS IT: when the owner asks where the website, a page or another result is, call the tool that locates it (website.site_info for the website) and give the link. Never tell them to set up a domain unless they ask about going public on their own domain.',
   ORCHESTRATOR_TOOL_ERROR_PROMPT,
   ORCHESTRATOR_JOURNEY_PROMPT,
-  ORCHESTRATOR_ONBOARDING_PROMPT,
   ...disciplineSections(),
 ].join('\n')
 
@@ -363,8 +348,6 @@ export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [
   'website.create_page',
   'website.update_page',
   'website.publish_page',
-  // Assisted onboarding's way out of the website step (the onboarding context block names it).
-  'website.skip_founding',
   // Internal documents and repo copies in Drive (WHERE CONTENT GOES, connected repos).
   'drive.list',
   'drive.read',
@@ -511,8 +494,8 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
 
   /**
    * The assisted-onboarding hand-off: the orchestrator's FIRST turn after the
-   * scripted setup, generated by the agent from the onboarding context block
-   * plus the hand-off instruction (no user speech). The hand-off request IS
+   * scripted setup, generated by the agent from the hand-off instruction
+   * alone (no user speech, no onboarding or website context). The hand-off request IS
    * the signal that the scripted setup ended (the welcome wizard persists its
    * stamp concurrently), so only the website state gates it. When there is
    * nothing to hand off (e.g. the website is already under way) that
@@ -531,7 +514,12 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
       : { ok: true as const, value: null }
     const facts = resolved.ok && resolved.value ? { ...resolved.value, welcomeCompleted: true } : null
     if (facts && assistedOnboardingActive(facts)) {
-      return this.dispatchOnboardingTurn(facts, sessionId, ONBOARDING_HANDOFF_INSTRUCTION, '', sinks, options)
+      // The hand-off instruction only — no onboarding facts, no website context (round 5).
+      const reply = await super.dispatch(ORCHESTRATOR_AGENT_ID, sessionId, ONBOARDING_HANDOFF_INSTRUCTION, sinks, {
+        ...options,
+        ownerText: '',
+      })
+      return this.userFacing(reply)
     }
     if (resolved.ok) {
       failures.push({
@@ -616,41 +604,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
   }
 
   private userFacing(reply: string): string {
-    return stripJourneyMarkers(stripOnboardingMarkers(reply), this.spec)
-  }
-
-  private async dispatchOnboardingTurn(
-    facts: OnboardingFacts,
-    sessionId: string,
-    input: string,
-    /** The owner's own words in `input` ('' for the app-made hand-off turn). */
-    ownerText: string,
-    sinks: EngineStreamSinks | undefined,
-    options: DispatchOptions,
-  ): Promise<string> {
-    const firstStep = this.spec.steps[0]
-    if (!firstStep) throw new Error(`journey spec ${this.spec.kind} has no steps`)
-    const reply = await super.dispatch(
-      ORCHESTRATOR_AGENT_ID,
-      sessionId,
-      `${onboardingContextBlock(facts, firstStep.promptFragment)}${JOURNEY_CONTEXT_SEPARATOR}${input}`,
-      sinks,
-      { ...options, ownerText },
-    )
-    // The agent decided the owner agreed (exact protocol token only): the
-    // website journey opens EMPTY — the agreement is not an answer.
-    if (replyStartsWebsite(reply)) {
-      const failures: ToolErrorResult[] = []
-      await this.attempt(failures, 'journey.open', async () => {
-        if (!(await this.journeys.getActive(this.spec.kind))) {
-          await this.journeys.create(this.spec.kind, initialJourneyState(sessionId, this.spec.specVersion))
-        }
-      })
-      if (failures.length > 0) {
-        return this.followUp(ORCHESTRATOR_AGENT_ID, sessionId, failures, sinks, options)
-      }
-    }
-    return stripOnboardingMarkers(reply)
+    return stripJourneyMarkers(reply, this.spec)
   }
 
   override async dispatch(
@@ -682,39 +636,28 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     const active = await this.attempt(failures, 'journey.load', () => this.journeys.getActive(this.spec.kind))
     if (!active.ok) return this.dispatchObserved(agentId, sessionId, failures, `${context}${input}`, sinks, options, input)
     const row = active.value
-    // No journey → assisted onboarding (agent-opened journey via the exact
-    // start marker) while it is active, else a plain orchestrator turn.
-    if (!row) {
-      const facts = await this.attempt(failures, 'onboarding.facts', () =>
-        this.activeOnboardingFacts(options.person.id),
-      )
-      if (!facts.ok) return this.dispatchObserved(agentId, sessionId, failures, `${context}${input}`, sinks, options, input)
-      if (facts.value) return this.dispatchOnboardingTurn(facts.value, sessionId, `${context}${input}`, input, sinks, options)
-      return plain()
-    }
-    // Stale spec: the stored journey predates the current spec shape (v1 /
-    // pre-versioning rows). Abandon it — a superseded interview must never
-    // drive the conversation — and answer as the plain orchestrator.
-    if (isStaleJourney(this.spec, row)) {
+    // No journey → a plain orchestrator turn. Ordinary turns never carry
+    // onboarding or website context (round 5, owner 2026-12-04): only the
+    // founding journey the person started themselves does.
+    if (!row) return plain()
+    // Stale spec (the stored journey predates the current spec shape) or idle
+    // (no state write for a day): abandon it — a superseded or forgotten
+    // interview must never drive the conversation — and answer plainly.
+    const staleReason = isStaleJourney(this.spec, row) ? 'spec_version' : isIdleJourney(row) ? 'idle' : null
+    if (staleReason) {
       await this.attempt(failures, 'journey.abandon', async () => {
         await this.journeys.updateState(row.id, row.state, 'abandoned')
         await emitKernelEvent(this.kernelEventSink, {
           type: 'journey.abandoned',
           principalId: options.person.id,
           source: KERNEL_EVENT_SOURCE,
-          payload: { journeyId: row.id, kind: row.kind, reason: 'spec_version' },
+          payload: { journeyId: row.id, kind: row.kind, reason: staleReason },
         })
       })
       if (failures.length > 0) return this.dispatchObserved(agentId, sessionId, failures, `${context}${input}`, sinks, options, input)
       return plain()
     }
     return this.dispatchJourneyTurn(row, agentId, sessionId, input, sinks, options, context)
-  }
-
-  private async activeOnboardingFacts(personId: string): Promise<OnboardingFacts | null> {
-    if (!this.onboardingFacts) return null
-    const facts = await this.onboardingFacts(personId)
-    return facts && assistedOnboardingActive(facts) ? facts : null
   }
 
   private async dispatchJourneyTurn(

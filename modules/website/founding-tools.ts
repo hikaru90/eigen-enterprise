@@ -17,7 +17,7 @@ export const WEBSITE_FOUNDING_TOOL = 'website.found_company'
 /**
  * website.skip_founding: the owner declines the website step of assisted
  * onboarding (or the company already has a website elsewhere). Recorded once
- * for the company; the chat agent stops offering the website from then on.
+ * for the company, so the welcome no longer shows the website step.
  */
 export const WEBSITE_SKIP_FOUNDING_TOOL = 'website.skip_founding'
 
@@ -97,7 +97,7 @@ export function createWebsiteFoundingTools(opts: { port?: () => Promise<Founding
       name: WEBSITE_SKIP_FOUNDING_TOOL,
       module: WEBSITE_MODULE_ID,
       summary:
-        'Skip the website step of onboarding for the company: the owner does not want the founding interview now, or the company already has a website. Once skipped, the chat stops offering to build the website. The pages can still be made any time with website.create_page.',
+        'Skip the website step of onboarding for the company: the owner does not want the founding interview now, or the company already has a website. Use only when the person asks to skip it. The pages can still be made any time with website.create_page.',
       auditClass: 'mutate',
       activity: () => 'Skipped the website step of onboarding',
       inputSchema: skipInput,

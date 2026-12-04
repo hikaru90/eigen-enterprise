@@ -34,6 +34,7 @@ import {
   GATEWAY_PROVIDER_ID,
   type GatewayCompleteFn,
 } from './gateway-model'
+import { legacyOnboardingExtension } from './legacy-onboarding-block'
 import {
   BACKGROUND_CONTEXT,
   Harness,
@@ -318,6 +319,8 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
       },
     }),
   )
+  // Round 5: history stored with the retired onboarding block replays without it.
+  registry.install(legacyOnboardingExtension())
   const harness = await Harness.open(
     storage,
     {
