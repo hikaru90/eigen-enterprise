@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Release v0.5.64 (brain intake gate + the 10 unbroken specs; tag on `d92ae900`)
+
+- Push gate green (414 files); tag gate: upgrade rehearsal green, e2e green after one re-run of `brand-picker.e2e.ts` (first run: ECONNRESET on one POST to the harness's Vite server, no assertion failed). GitHub release build + publish green: `eigenenterprise-0.5.64-d92ae900da61`.
+- **Not installed yet on os.cerberusblue.com:** the MCP key runs as no person (kernel.release_install refuses) and SSH to 152.53.118.209 timed out from this machine (site itself healthy). Owner installs from Settings → Updates; then run `brain.entity_alias_remove` for: Alex Bückner (c500c5b8…) × Bengt, Björn, Lise Chapman, Marion, Marion Zählkammer, Martin Mai; Wolfgang Seis (13e6f086…) × Bückli; Bernhard Büttner (ebed5b0f…) × Stefan Schulze-Hausmann.
+- **Seen in the full run (not fixed, other sessions' changes):** `modules/messages/db-store.pg.spec.ts` (a new message field missing in the expectation) and `src/lib/server/export/company/rules.integration.spec.ts` (new table `assistant_follow_ups` has no export rule — needs a classification decision). They surface on the next full run (any vitest.config change).
+- **Cross-spec isolation is still thin:** Postgres specs share one test company; several assume they own it (seat counts over all users, newest-N listings). Seen flaky only when the formerly broken specs run side by side; the gate's affected-only run was green.
+
 ## 2026-12-04 — Brain intake: an unsure Jev `same` no longer glues names onto entities; wrong aliases can be removed (owner: "fix that immediately")
 
 - **Found (os.cerberusblue.com):** Needs you filled with dedupe questions like “Wolfgang Seis = Bernhard Büttner?”, “Alexander Dau = Alex Bückner?”. Jev ran on every pair (108 looked at: 84 kept apart, 5 merged by Jev, 19 asked) — it was unsure because the entities were poisoned: the owner's member entity carried the aliases Bengt, Björn, Lise Chapman, Marion, Marion Zählkammer, Martin Mai; Wolfgang Seis had “Bückli”; Bernhard Büttner had “Stefan Schulze-Hausmann”. The resolution log shows all of them came in as `jev_same`: the intake's `brain.entity_same` is shadow, and `live.ts` acted on Jev's observed choice **with no confidence floor**, every member asked first for every person name.
