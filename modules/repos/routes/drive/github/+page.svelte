@@ -104,7 +104,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(m.modules_repos_title(), 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.modules_repos_title(), m.module_name_drive())}</title></svelte:head>
 
 {#snippet steps()}
   <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">

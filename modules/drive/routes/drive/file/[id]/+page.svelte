@@ -188,7 +188,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(data.file.name, 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.file.name, m.module_name_drive())}</title></svelte:head>
 
 <svelte:window onkeydown={onKeydown} />
 <svelte:document onfullscreenchange={onFullscreenChange} />

@@ -40,7 +40,6 @@
     type PresenceView,
   } from '$lib/messages/presence'
   import PresenceDot from '$lib/messages/presence-dot.svelte'
-  import PresenceSelf from '$lib/messages/presence-self.svelte'
   import type { ReplyQuote as Quote } from '$lib/messages/quote'
   import { ResumableStream } from '$lib/messages/resumable-stream'
   import { getSelfPresence } from '$lib/messages/self-presence.svelte'
@@ -144,7 +143,6 @@
       typistsIn(typing, conversationId, threadRootId, data.me).map((id) => rowPerson(id).name),
     )
   let presenceError = $state<ShownError | null>(null)
-  let dndSaving = $state(false)
   const presenceFor = (userId: string): PresenceView => presenceOf(presence, userId)
   // My status in the main nav (Contribute e4ef6be1) hears what this page learns about me first.
   const selfPresence = getSelfPresence()
@@ -227,7 +225,6 @@
   const people = $derived(data.people as Person[])
   const peopleById = $derived(new Map(people.map((p) => [p.id, p])))
   const others = $derived(people.filter((p) => p.id !== data.me))
-  const myself = $derived(peopleById.get(data.me) ?? null)
   /** Who the composers' @ suggestions offer: the open conversation's members, each by the handle that reaches them. */
   const mentionables = $derived<Mentionable[]>(
     (members ?? []).map((p) => ({
@@ -948,23 +945,6 @@
     }).catch(() => {})
   }
 
-  async function setDoNotDisturb(on: boolean) {
-    dndSaving = true
-    try {
-      const { presence: mine } = await api<{ presence: PresenceView }>('/api/messages/presence', {
-        method: 'PUT',
-        body: JSON.stringify({ doNotDisturb: on }),
-      })
-      presence = applyPresence(presence, { people: [mine], replace: false })
-      presenceError = null
-      tellNav([mine])
-    } catch (err) {
-      presenceError = shownFailure(err)
-    } finally {
-      dndSaving = false
-    }
-  }
-
   function onVisibility() {
     if (document.visibilityState === 'visible') stream?.resume()
     void reportViewing()
@@ -1262,17 +1242,14 @@
       </a>
     </div>
 
-    {#if myself}
-      <PresenceSelf
-        name={personLabel(myself)}
-        image={myself.image ?? null}
-        presence={presenceFor(data.me)}
-        {now}
-        saving={dndSaving || selfPresence?.saving === true}
-        error={presenceError ?? selfPresence?.error ?? null}
-        ontoggle={(on) => void setDoNotDisturb(on)}
-        share={selfPresence?.shareWhere ?? null}
-        onshare={(on) => void selfPresence?.setShareWhere(on)}
+    <!-- My status lives in the main sidebar now (round 6, X5); only a broken status feed shows here. -->
+    {#if presenceError}
+      <ErrorNotice
+        class="shrink-0 border-t border-border px-3 py-2.5 text-xs"
+        error={presenceError.error}
+        agent={presenceError.agent}
+        attempted="Loading everyone's status (presence)"
+        testid="messages-presence-error"
       />
     {/if}
   </nav>

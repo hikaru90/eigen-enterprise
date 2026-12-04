@@ -8,7 +8,7 @@
   let { data }: PageProps<typeof load> = $props()
 </script>
 
-<svelte:head><title>{docTitle(m.drive_page_trash_title(), 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_trash_title(), m.module_name_drive())}</title></svelte:head>
 
 <!-- Nobody works on a trashed item: no one-has-this-open avatars here. -->
 <DriveBrowser

@@ -11,7 +11,7 @@
   const company = getCompanyPresence()
 </script>
 
-<svelte:head><title>{docTitle(m.drive_page_shared_title(), 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_shared_title(), m.module_name_drive())}</title></svelte:head>
 
 <DriveBrowser
   {company}

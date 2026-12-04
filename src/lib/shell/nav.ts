@@ -20,6 +20,7 @@ import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
  */
 import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
 import { companyHome, companySections } from './company-nav'
+import { moduleName } from './module-name'
 
 export type ShellNavItem = {
   id: string
@@ -122,7 +123,7 @@ export function buildShellNav(
     const match = [...nestedMatch(mf.id), ...(EXTRA_MATCH[mf.id] ?? [])]
     return {
       id: mf.id,
-      name: NAMES[mf.id]?.() ?? mf.name,
+      name: NAMES[mf.id]?.() ?? moduleName(mf.id, mf.name),
       href: PLUGIN_ROUTES[mf.id]?.page ?? moduleHref(mf.id),
       active: activations.get(mf.id) === true,
       ...(match.length > 0 ? { match } : {}),
