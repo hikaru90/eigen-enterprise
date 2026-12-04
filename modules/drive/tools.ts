@@ -20,8 +20,11 @@ import {
   dismissFolderSuggestions,
   FOLDER_SUGGEST_BATCH_MAX,
   listFolderSuggestions,
+  listNewFolderSuggestions,
   liveFolderFitDecide,
   liveFolderFitLabel,
+  liveNewFolderEmbed,
+  liveNewFolderName,
   refreshFolderSuggestions,
   type FolderSuggestDeps,
 } from './folder-suggest'
@@ -78,7 +81,7 @@ export type DriveToolDeps = {
   /** Chromium launcher / probe behind artifacts.export_pptx (renders each slide to an image; tests inject a fake). */
   pptxDeps?: PptxRenderDeps
   /** Sort loose files into folders: the suggestion store, Jev and the label (tests inject fakes). */
-  folderSuggest?: Pick<FolderSuggestDeps, 'store' | 'decide' | 'label'>
+  folderSuggest?: Pick<FolderSuggestDeps, 'store' | 'decide' | 'label' | 'embed' | 'nameFolders'>
   /** The sandboxed view address behind artifacts.read view_url (tests inject a fake). */
   viewUrl?: (scope: ViewScope) => Promise<string>
 }
@@ -163,7 +166,13 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
   const sheetLive = opts.sheetLive ?? (opts.service ? undefined : liveSheetLive)
   const chat = opts.chat ?? liveSuggestChat
   const roleOf = opts.roleOf ?? liveRole
-  const folderSuggestParts = opts.folderSuggest ?? { store: dbFolderSuggestionStore(), decide: liveFolderFitDecide, label: liveFolderFitLabel }
+  const folderSuggestParts = opts.folderSuggest ?? {
+    store: dbFolderSuggestionStore(),
+    decide: liveFolderFitDecide,
+    label: liveFolderFitLabel,
+    embed: liveNewFolderEmbed,
+    nameFolders: liveNewFolderName,
+  }
   const folderSuggest = async (): Promise<FolderSuggestDeps> => ({ drive: await service(), ...folderSuggestParts, ...(opts.now ? { now: opts.now } : {}) })
   let ee = opts.ee
   const appDeps = async (): Promise<AppPreviewDeps> => ({
@@ -326,23 +335,26 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
       name: 'drive.folder_suggestions_list',
       module: DRIVE_MODULE_ID,
       summary:
-        'List your open folder suggestions for loose files (files lying at the top of your My drive): each names the file, the folder it would move into (folderPath) and the decision model’s confidence. Moves nothing. Ask for fresh ones with drive.folder_suggestions_refresh; move with drive.folder_suggestion_accept only what the person approves.',
+        'List your open folder suggestions for loose files (files lying at the top of your My drive): `suggestions` each name the file, the existing folder it would move into (folderPath) and the decision model’s confidence; `newFolders` each propose a NEW folder (name, made at parentPath "My drive") and the loose files that would move into it. Moves nothing. Ask for fresh ones with drive.folder_suggestions_refresh; move with drive.folder_suggestion_accept only what the person approves.',
       auditClass: 'read',
       inputSchema: emptyInput,
       permission: { roles: DRIVE_ROLES },
       handler: async (ctx, input) => {
         emptyInput.parse(input)
-        return { suggestions: await listFolderSuggestions(await folderSuggest(), actorOf(ctx)) }
+        const deps = await folderSuggest()
+        const actor = actorOf(ctx)
+        return { suggestions: await listFolderSuggestions(deps, actor), newFolders: await listNewFolderSuggestions(deps, actor) }
       },
     },
     {
       name: 'drive.folder_suggestions_refresh',
       module: DRIVE_MODULE_ID,
       summary:
-        'Look afresh at your loose files (the newest 20 at the top of your My drive) and suggest, for each, which of your existing folders it belongs in — or none (the decision model, Jev, one call per file; it reads names, types and dates, never content). Replaces your open suggestions; moves nothing. Dismissed suggestions are not made again.',
+        'Look afresh at your loose files (the newest 20 at the top of your My drive) and suggest, for each, which of your existing folders it belongs in — or none (the decision model, Jev, one call per file; it reads names, types and dates, never content). Loose files no existing folder fits are grouped by similarity (embeddings) and each group of 2+ becomes a new-folder suggestion whose name the AI writes (`newFolders`). Replaces your open suggestions; moves and creates nothing. Dismissed suggestions are not made again.',
       auditClass: 'mutate',
       activity: (_input: unknown, output: unknown) => {
-        const n = (output as { suggestions?: unknown[] } | undefined)?.suggestions?.length ?? 0
+        const o = output as { suggestions?: unknown[]; newFolders?: unknown[] } | undefined
+        const n = (o?.suggestions?.length ?? 0) + (o?.newFolders?.length ?? 0)
         return `Looked for folders for loose Drive files: ${n} suggestion${n === 1 ? '' : 's'}`
       },
       inputSchema: emptyInput,
@@ -355,7 +367,7 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
     {
       name: 'drive.folder_suggestion_accept',
       module: DRIVE_MODULE_ID,
-      summary: `Accept folder suggestions (suggestion_ids from drive.folder_suggestions_list, 1 to ${FOLDER_SUGGEST_BATCH_MAX}; every open one = accept all): each file moves into its suggested folder. Only what the person approved. The result says which could not be moved and why.`,
+      summary: `Accept folder suggestions (suggestion_ids from drive.folder_suggestions_list, 1 to ${FOLDER_SUGGEST_BATCH_MAX}; every open one = accept all): each file moves into its suggested folder; a new-folder suggestion first makes the folder at the top of your My drive (or uses a top-level folder of exactly that name if one exists by then, "reused") and moves its files in ("createdFolders"). Only what the person approved. The result says which could not be moved and why.`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (_input: unknown, output: unknown) => {
@@ -369,7 +381,7 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
     {
       name: 'drive.folder_suggestion_dismiss',
       module: DRIVE_MODULE_ID,
-      summary: `Dismiss folder suggestions (suggestion_ids, 1 to ${FOLDER_SUGGEST_BATCH_MAX}): nothing moves, and the same file is not suggested for that folder again.`,
+      summary: `Dismiss folder suggestions (suggestion_ids, 1 to ${FOLDER_SUGGEST_BATCH_MAX}): nothing moves or is created, and the same file is not suggested for that folder again (nor the same files for a new folder).`,
       auditClass: 'mutate',
       activity: (_input: unknown, output: unknown) => {
         const n = (output as { dismissed?: unknown[] } | undefined)?.dismissed?.length ?? 0

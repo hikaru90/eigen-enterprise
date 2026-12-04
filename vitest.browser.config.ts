@@ -184,6 +184,7 @@ export default defineConfig({
       'src/lib/components/page/status-pill.svelte.spec.ts',
       'src/lib/components/ui/info-popover.svelte.spec.ts',
       'modules/drive/components/drive-browser.svelte.spec.ts',
+      'modules/drive/components/folder-suggestions.svelte.spec.ts',
       'modules/drive/components/drive-upload.svelte.spec.ts',
       'modules/drive/components/drive-selection.svelte.spec.ts',
       'modules/drive/components/drive-presence.svelte.spec.ts',

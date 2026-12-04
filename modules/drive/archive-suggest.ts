@@ -107,7 +107,7 @@ export function parseSuggestOutput(response: unknown, candidateIds: ReadonlySet<
 }
 
 /** A gateway failure as a plain Drive error; anything that isn't one stays a real failure. */
-function gatewayError(err: unknown): unknown {
+export function gatewayError(err: unknown): unknown {
   if (isLlmNotConfiguredError(err)) return new DriveError('unavailable', NO_PROVIDER_MESSAGE, undefined, { cause: err })
   if (isLlmHttpError(err)) {
     return new DriveError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}); try again later.`, undefined, { cause: err })
