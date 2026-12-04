@@ -151,6 +151,37 @@ describe('EmailPlatform domains in managed mode', () => {
     await expect(platform.addBoughtDomain('acme.eu')).rejects.toThrow(/eigenEnterprise Mail/)
   })
 
+  it('a domain saved under an earlier SES account follows the account mail runs on now: its region, DKIM and MX', async () => {
+    // os.cerberusblue.com, 2026-12-04: added on own SES in eu-central-1, then moved to eigenEnterprise Mail in eu-north-1.
+    // The row kept the old region and DKIM tokens, so the page asked for the old account's MX.
+    const { platform, ses, domains } = setup()
+    const old = await (platform as unknown as { deps: { store: EmailStore } }).deps.store.insertDomain({
+      name: 'kindred.test',
+      region: 'us-west-2',
+      status: 'SUCCESS',
+      dkimStatus: 'SUCCESS',
+      mailFromStatus: 'SUCCESS',
+      dkimTokens: ['old1', 'old2', 'old3'],
+      mailFromDomain: null,
+      isVerifying: false,
+      receiving: true,
+    } as Partial<DomainRow> as never)
+    ses.existingDomain('kindred.test', { dkimTokens: ['new1', 'new2', 'new3'], mailFromDomain: 'mail.kindred.test' })
+
+    const [seen] = await platform.listDomains()
+    expect(seen.region).toBe(MANAGED.region)
+    expect(seen.records.find((r) => r.purpose === 'inbound_mx')?.value).toBe(`inbound-smtp.${MANAGED.region}.amazonaws.com`)
+    expect(seen.records.find((r) => r.purpose === 'mail_from_mx')?.value).toBe(`feedback-smtp.${MANAGED.region}.amazonses.com`)
+    expect(seen.records.filter((r) => r.purpose === 'dkim').map((r) => r.value)).toEqual([
+      'new1.dkim.amazonses.com', 'new2.dkim.amazonses.com', 'new3.dkim.amazonses.com',
+    ])
+    // The stored row follows too, so every other reader (exports, the fleet report) sees the same truth.
+    expect(domains.get(old.id)).toMatchObject({ region: MANAGED.region, dkimTokens: ['new1', 'new2', 'new3'] })
+    expect((await platform.getDomain(old.id))!.records.find((r) => r.purpose === 'inbound_mx')?.value).toBe(
+      `inbound-smtp.${MANAGED.region}.amazonaws.com`,
+    )
+  })
+
   it('suppression removal names the tenant', async () => {
     const { platform, ses, removed } = setup()
     await platform.unsuppress('x@y.test')

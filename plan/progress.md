@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Mail domains follow the SES account mail runs on now (os.cerberusblue.com receiving)
+
+- **Found:** cerberusblue.com mail still lands at Outlook because its MX in Cloudflare still names `cerberusblue-com.mail.protection.outlook.com`. The box moved from own SES (eu-central-1) to eigenEnterprise Mail (eu-north-1), but the `mail_domains` row kept `region = eu-central-1` and the old DKIM tokens, and as a verified row it was never re-checked. So after the owner turned receiving on, the domain page asked for `inbound-smtp.eu-central-1` — the old account.
+- **Fixed:** the current SES account is the one truth for a domain's records. A row whose region differs from the account's is checked again at Amazon before it is shown (UI, MCP, CLI all read through `view`), and every check stores the account's region with Amazon's DKIM/MAIL FROM. Test: `modules/email/platform/managed.spec.ts` ("a domain saved under an earlier SES account …").
+- **Decision:** no stored region overrides the live account; a failing re-check fails loud instead of showing the old records.
+- **Also seen:** "Stop receiving" on Email › Setup › Mailboxes switches one mailbox off; it says nothing about the domain receiving — the domain switch sits on the domain page. Not changed here.
+- **Owner action:** Cloudflare MX for cerberusblue.com → `10 inbound-smtp.eu-north-1.amazonaws.com` (the receipt rule follows report.mail.domains on the control plane; the box key cannot read it).
+- **Next:** rides the next `v*` tag to reach os.cerberusblue.com.
+
 ## 2026-12-04 — Release v0.5.62 (round 6; tag on `81e4934e`)
 
 - Push gate green after three integration fixes: the core-API contract lock, the host surface, and specs following Recap off the sidebar plus the new tools and guard loads' `parent()`.

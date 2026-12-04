@@ -165,7 +165,19 @@ export class EmailPlatform {
   }
 
   private async view(d: DomainRow): Promise<DomainView> {
-    return { ...d, records: dnsRecords(d, await this.inboundMx(d)), sendable: d.status === 'SUCCESS' }
+    const row = await this.followAccount(d)
+    return { ...row, records: dnsRecords(row, await this.inboundMx(row)), sendable: row.status === 'SUCCESS' }
+  }
+
+  /**
+   * The SES account mail runs on now is the one truth for a domain's records (region, DKIM, MAIL FROM, MX).
+   * A row stored under an earlier account (own SES in another region, then eigenEnterprise Mail) is
+   * checked again at the current one before anyone sees it, so no page asks for the old account's records.
+   */
+  private async followAccount(d: DomainRow): Promise<DomainRow> {
+    const settings = await this.deps.owlery.settings()
+    if (!settings || settings.region === d.region) return d
+    return this.checkAtAmazon(d)
   }
 
   async listDomains(): Promise<DomainView[]> {
@@ -314,7 +326,14 @@ export class EmailPlatform {
   async refreshDomain(id: string): Promise<DomainView> {
     const d = await this.deps.store.getDomain(id)
     if (!d) throw new EmailPlatformError('That domain does not exist (any more).')
+    return this.view(await this.checkAtAmazon(d))
+  }
+
+  /** The stored row after asking the current SES account about the domain; the row takes that account's region. */
+  private async checkAtAmazon(d: DomainRow): Promise<DomainRow> {
+    const id = d.id
     const { ses, settings } = await this.deps.owlery.ses()
+    const region = settings.region
     let check
     try {
       check = await ses.getDomainIdentity(d.name)
@@ -326,25 +345,24 @@ export class EmailPlatform {
     }
     if (settings.mode === 'managed') {
       if (!check.exists) {
-        return this.view(
-          await this.deps.store.updateDomain(id, {
-            status: 'NOT_STARTED',
-            errorMessage: MANAGED_DOMAIN_PENDING_MESSAGE,
-            isVerifying: true,
-            lastCheckedAt: this.now(),
-          }),
-        )
+        return this.deps.store.updateDomain(id, {
+          region,
+          status: 'NOT_STARTED',
+          errorMessage: MANAGED_DOMAIN_PENDING_MESSAGE,
+          isVerifying: true,
+          lastCheckedAt: this.now(),
+        })
       }
       // Easy DKIM: Amazon's tokens become the three CNAMEs dns.ts shows.
       const next = applyIdentityCheck(check, await this.dmarcRecords(d.name), this.now())
-      return this.view(await this.deps.store.updateDomain(id, { ...next, dkimTokens: check.dkimTokens, mailFromDomain: check.mailFromDomain }))
+      return this.deps.store.updateDomain(id, { ...next, region, dkimTokens: check.dkimTokens, mailFromDomain: check.mailFromDomain })
     }
     const next = applyIdentityCheck(check, await this.dmarcRecords(d.name), this.now())
     // An adopted domain follows Amazon's DKIM and MAIL FROM, which the owner may change in the console.
     const adopted = d.adopted && check.exists
       ? { dkimTokens: check.dkimOrigin === 'EXTERNAL' ? null : check.dkimTokens, mailFromDomain: check.mailFromDomain }
       : {}
-    return this.view(await this.deps.store.updateDomain(id, { ...next, ...adopted }))
+    return this.deps.store.updateDomain(id, { ...next, ...adopted, region })
   }
 
   /** "Re-check": restarts the background checks for a failed domain too. */
