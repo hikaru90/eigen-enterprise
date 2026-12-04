@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LoaderCircle from '@lucide/svelte/icons/loader-circle'
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { invalidateAll } from '$app/navigation'
