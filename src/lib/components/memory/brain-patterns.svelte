@@ -41,7 +41,7 @@
   })
 </script>
 
-<section class="space-y-3" aria-labelledby="brain-patterns-title" data-testid="brain-patterns">
+<section class="space-y-3 rounded-2xl bg-surface-tint-1 p-4 sm:p-5" aria-labelledby="brain-patterns-title" data-testid="brain-patterns">
   <h2 id="brain-patterns-title" class="text-sm font-medium text-foreground">{m.brain_patterns_title()}</h2>
   {#if phase.kind === 'loading'}
     <p class="text-sm text-muted-foreground" data-testid="brain-patterns-loading">{m.brain_patterns_loading()}</p>
@@ -60,10 +60,10 @@
     {#if view.patterns.length === 0}
       <p class="text-sm text-muted-foreground">{m.brain_patterns_none()}</p>
     {:else}
-      <ul class="grid gap-3 sm:grid-cols-2">
+      <ul class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
         {#each view.patterns.slice(0, limit) as pattern (pattern.title)}
           {@const sketch = clusterSketchLayout(pattern.graph)}
-          <li class="flex gap-3 rounded-2xl border border-border p-4" data-testid="brain-pattern">
+          <li class="flex gap-3 rounded-2xl border border-border bg-card p-4" data-testid="brain-pattern">
             {#if sketch.nodes.length > 0}
               <svg
                 class="size-14 shrink-0 text-foreground"

@@ -35,6 +35,11 @@
     --secondary: #e8e8e8;
     --secondary-foreground: #111111;
     --muted: #e8e8e8;
+    /* Soft section tints (wish 860b5c9d): cluster related information on a page.
+       Barely-there hues over the card, never a loud fill; text on them keeps --foreground. */
+    --surface-tint-1: #eef3f8;
+    --surface-tint-2: #f1f5ee;
+    --surface-tint-3: #f7f2ea;
     /* WCAG 2.1 AA (Contribute b73604ff): every pair below is held to 4.5:1
        (text) / 3:1 (input boundary, focus ring) by src/routes/layout.contrast.spec.ts.
        --border stays faint on purpose: it only draws decorative separators. */
@@ -615,6 +620,9 @@
   --secondary-foreground: #f2f2f2;
   --muted: #333333;
   --muted-foreground: #a8a8a8;
+  --surface-tint-1: #1f252c;
+  --surface-tint-2: #212720;
+  --surface-tint-3: #29241e;
   --accent: #333333;
   --accent-foreground: #f2f2f2;
   --destructive: oklch(0.765 0.14 22.216);
@@ -679,6 +687,9 @@
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
+  --color-surface-tint-1: var(--surface-tint-1);
+  --color-surface-tint-2: var(--surface-tint-2);
+  --color-surface-tint-3: var(--surface-tint-3);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);

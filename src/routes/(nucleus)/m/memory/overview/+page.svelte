@@ -130,7 +130,7 @@
   </section>
 
   {#if data.overview.entities.length > 0}
-    <section class="mt-10" aria-labelledby="kinds-heading">
+    <section class="mt-10 rounded-2xl bg-surface-tint-2 p-4 sm:p-5" aria-labelledby="kinds-heading">
       <h2 id="kinds-heading" class="text-[13px] font-medium">{m.brain_overview_entity_kinds()}</h2>
       <ul class="mt-3 flex flex-wrap gap-2">
         {#each data.overview.entities as e (e.kind)}
@@ -144,7 +144,9 @@
     </section>
   {/if}
 
-  <section class="mt-10" aria-labelledby="graph-map-heading">
+  <!-- One tinted cluster for both maps (wish 860b5c9d), side by side on wide screens (wish e2fed409). -->
+  <div class="mt-10 grid gap-8 rounded-2xl bg-surface-tint-1 p-4 sm:p-5 2xl:grid-cols-2">
+  <section class="min-w-0" aria-labelledby="graph-map-heading">
     <h2 id="graph-map-heading" class="text-[13px] font-medium">{m.brain_overview_graph_map()}</h2>
     {#await data.graphMap}
       <p class="mt-3 text-sm text-muted-foreground">{m.brain_overview_loading()}</p>
@@ -158,7 +160,7 @@
     {/await}
   </section>
 
-  <section class="mt-10" aria-labelledby="embedding-map-heading">
+  <section class="min-w-0" aria-labelledby="embedding-map-heading">
     <h2 id="embedding-map-heading" class="text-[13px] font-medium">{m.brain_overview_embedding_map()}</h2>
     {#await data.embeddingMap}
       <p class="mt-3 text-sm text-muted-foreground">{m.brain_overview_loading()}</p>
@@ -171,4 +173,5 @@
       <p class="mt-3 text-sm text-destructive">{m.brain_overview_map_failed({ message: err instanceof Error ? err.message : String(err) })}</p>
     {/await}
   </section>
+  </div>
 </div>
