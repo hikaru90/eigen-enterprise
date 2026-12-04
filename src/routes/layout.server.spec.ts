@@ -79,6 +79,13 @@ describe('layout server load', () => {
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
 
+    // Wish b8ee8878: the account's theme is handed to the first paint (hooks.server.ts).
+    const { dbAppearance } = await import('$lib/server/members/appearance')
+    vi.mocked(dbAppearance.get).mockResolvedValueOnce('dark')
+    const locals: { user: { id: string }; appearance?: unknown } = { user: { id: 'u1' } }
+    await load({ locals, cookies } as never)
+    expect(locals.appearance).toBe('dark')
+
     // Wish 1fa4af6f: the language is the member's own choice, else the company's default.
     memberUiLocaleMock.mockResolvedValueOnce('de')
     const company = (await load({ locals: { user: { id: 'u1' } }, cookies } as never)) as { preferredUiLocale: string }

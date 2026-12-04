@@ -27,19 +27,25 @@ export function stripCssComments(css: string): string {
 }
 
 /**
- * Where the tokens are composed: signed-out pages read :root (light) or
- * :root + .dark; the signed-in nucleus pins its subtree with
- * .marketing-light-theme, which in OS dark mode sits on top of .dark — so any
- * role the wrapper does not re-declare leaks the dark value into the light page.
+ * Where the tokens are composed: pages read :root (light) or :root + .dark —
+ * the signed-in nucleus follows the person's theme too (wish b8ee8878). The
+ * public surface pins its subtree with .marketing-light-theme, which in dark
+ * mode sits on top of .dark — so any role the wrapper does not re-declare
+ * leaks the dark value into the light page. The app frame (sidebar, top bar)
+ * re-scopes the tokens with .frame-scope (light) / .dark .frame-scope (dark).
  */
 export function themeContexts(css: string): Record<string, Record<string, string>> {
   const root = cssBlock(css, ':root')
   const dark = cssBlock(css, '.dark')
   const marketing = cssBlock(css, '.marketing-light-theme')
+  const frameLight = cssBlock(css, '.frame-scope')
+  const frameDark = cssBlock(css, '.dark .frame-scope')
   return {
-    'signed-out, light': root,
-    'signed-out, dark': { ...root, ...dark },
-    'nucleus, light': { ...root, ...marketing },
-    'nucleus, OS dark mode': { ...root, ...dark, ...marketing },
+    light: root,
+    dark: { ...root, ...dark },
+    'public surface, light': { ...root, ...marketing },
+    'public surface, dark mode': { ...root, ...dark, ...marketing },
+    'app frame, light': { ...root, ...frameLight },
+    'app frame, dark': { ...root, ...dark, ...frameLight, ...frameDark },
   }
 }

@@ -82,6 +82,8 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     companyIdentity(),
     locals.user ? dbAppearance.get(locals.user.id) : Promise.resolve(null),
   ])
+  // The first paint adopts the account's theme (hooks.server.ts fills app.html, wish b8ee8878).
+  locals.appearance = appearance
   // The installed app's identity (src/lib/pwa/identity.ts): the head links the
   // company's icons — its logo, else its monogram (null = the product's) — and
   // names the home-screen app.

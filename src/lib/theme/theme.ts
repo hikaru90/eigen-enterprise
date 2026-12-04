@@ -84,3 +84,23 @@ export function startThemeSync(): () => void {
     window.removeEventListener(THEME_CHANGE_EVENT, onPreferenceChange)
   }
 }
+
+/** The placeholder in src/app.html the server fills with the account's choice. */
+export const ACCOUNT_THEME_PLACEHOLDER = '%ee.account-theme%'
+
+/**
+ * The account's choice as the `data-account-theme` value on <html> (wish
+ * b8ee8878): the pre-paint script in app.html adopts it before the first
+ * frame, so a device that never stored it does not flash the wrong theme.
+ * '' = never chosen; the device keeps its own.
+ */
+export function accountThemeAttribute(theme: ThemePreference | null | undefined): string {
+  return theme ?? ''
+}
+
+export function injectAccountTheme(
+  html: string,
+  theme: ThemePreference | null | undefined,
+): string {
+  return html.replace(ACCOUNT_THEME_PLACEHOLDER, accountThemeAttribute(theme))
+}

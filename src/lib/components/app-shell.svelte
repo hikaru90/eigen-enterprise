@@ -106,8 +106,9 @@
     /** A live count per nav entry id (Messages' unread, wish f397009a): a right-aligned pill, hidden at 0. */
     navCounts?: Readonly<Record<string, number>>
     /**
-     * The app's own style: the board's black frame (sidebar and top bar on
-     * ink, the page a light panel inside it). With an active brand style the
+     * The app's own style: the frame follows the theme (.frame-night /
+     * .frame-scope — near-white in light mode, the board's ink in dark mode), the
+     * page a panel inside it. With an active brand style the
      * frame keeps the brand's sidebar tokens (C3) instead.
      */
     inkFrame?: boolean
@@ -204,7 +205,9 @@
   const myStatus = $derived(presence?.view ?? null)
   const menuLabel = $derived.by(() => {
     const base = drawerOpen ? m.nav_shell_close_menu() : m.nav_shell_open_menu()
-    return myStatus ? m.nav_shell_menu_with_status({ menu: base, status: presenceLabel(myStatus, new Date()) }) : base
+    return myStatus
+      ? m.nav_shell_menu_with_status({ menu: base, status: presenceLabel(myStatus, new Date()) })
+      : base
   })
 
   const hereWithYou = $derived(company?.hereWithMe(where) ?? [])
@@ -475,7 +478,9 @@
           <span class="truncate text-sm font-medium tracking-tight" data-testid="shell-company"
             >{companyName}</span
           >
-          <span class="truncate font-mono text-xs text-muted-foreground">{m.nav_shell_dashboard()}</span>
+          <span class="truncate font-mono text-xs text-muted-foreground"
+            >{m.nav_shell_dashboard()}</span
+          >
         </span>
       </a>
       {#if onDash.length > 0}
@@ -561,8 +566,8 @@
   </div>
 {/snippet}
 
-<!-- The board's black gutters, in the website's night (a coral glow top right, slate
-     bottom left): sidebar and top bar sit on it, the page is a light panel inside. -->
+<!-- The app frame (.frame-night): a near-white stage in light mode, the website's night in
+     dark mode. Sidebar and top bar sit on it (.frame-scope), the page is a panel inside. -->
 <div
   class="relative flex h-dvh w-full flex-row overflow-hidden text-foreground {inkFrame
     ? 'frame-night'
@@ -578,7 +583,7 @@
       ? 'w-14'
       : 'w-56'} {mounted
       ? 'transition-[width] duration-200 ease-out motion-reduce:transition-none'
-      : ''} {inkFrame ? 'ink-scope' : 'bg-sidebar'}"
+      : ''} {inkFrame ? 'frame-scope' : 'bg-sidebar'}"
     data-testid="shell-sidebar"
     data-collapsed={sidebarCollapsed ? 'true' : 'false'}
   >
@@ -600,7 +605,7 @@
       <aside
         id="shell-drawer"
         class="absolute inset-y-0 left-0 w-72 max-w-[85vw] rounded-r-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground shadow-xl {inkFrame
-          ? 'ink-scope bg-ink'
+          ? 'frame-scope bg-sidebar'
           : 'bg-sidebar'}"
         data-testid="shell-drawer"
         style={drawerSwipeStyle}
@@ -622,7 +627,7 @@
     <!-- The assistant's top bar, on every signed-in page (on phones with the menu). -->
     <header
       class="box-content flex h-14 shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] text-foreground sm:px-3 {inkFrame
-        ? 'ink-scope'
+        ? 'frame-scope'
         : ''}"
       data-testid="shell-topbar"
     >

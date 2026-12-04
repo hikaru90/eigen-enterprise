@@ -120,6 +120,7 @@ export default defineConfig({
       'src/lib/components/approval-mode-select.svelte.spec.ts',
       'src/lib/components/overview-module.svelte.spec.ts',
       'src/lib/components/app-shell.svelte.spec.ts',
+      'src/lib/components/app-shell-theme.svelte.spec.ts',
       'src/lib/components/assistant/assistant-panel.svelte.spec.ts',
       'src/lib/components/assistant/assistant-compact.svelte.spec.ts',
       'src/lib/components/assistant/assistant-history.svelte.spec.ts',

@@ -22,8 +22,9 @@
     /* The owner's reference board (2026-11-13; docs/design-system.md › Workspace):
        a light #f2f2f2 stage with white cards, black pills, slate focus. */
     --background: #f2f2f2;
-    /* Hex for meta theme-color — Android PWA title bar does not accept oklch(). */
-    --theme-color: #000000;
+    /* Hex for meta theme-color — Android PWA title bar does not accept oklch().
+       Light mode: the light app frame's ground (.frame-night). */
+    --theme-color: #fafafa;
     --foreground: #111111;
     --card: #ffffff;
     --card-foreground: #111111;
@@ -320,8 +321,13 @@
     mix-blend-mode: overlay;
   }
 
-  /* The app frame in the website's night: black, a coral glow top right, slate bottom left. */
+  /* The app frame (wish b8ee8878: a real light and a real dark mode). Light: a
+     near-white stage around the light grey page. Dark: the website's night —
+     black, a coral glow top right, slate bottom left. */
   .frame-night {
+    background: #fafafa;
+  }
+  .dark .frame-night {
     background: var(--gradient-night);
   }
 
@@ -596,7 +602,7 @@
 .dark {
   /* Website dark: neutral greys, no hue. */
   --background: #161616;
-  /* The app frame is black in both modes. */
+  /* The dark app frame is black (.dark .frame-night). */
   --theme-color: #000000;
   --foreground: #f2f2f2;
   --card: #262626;
@@ -644,8 +650,7 @@
   --text-xs--line-height: calc(1.125 / 0.8125);
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   /* The board's display voice is mono ("Hey, Annie"). */
-  --font-display:
-    'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-mono:
     'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
     'Courier New', monospace;
@@ -755,6 +760,72 @@
      ink; the page is a light panel inside it. Held to AA by
      layout.contrast.spec.ts ("app frame"). */
   .ink-scope {
+    color-scheme: dark;
+    --background: #000000;
+    --foreground: #f2f2f2;
+    --card: #161616;
+    --card-foreground: #f2f2f2;
+    --popover: #161616;
+    --popover-foreground: #f2f2f2;
+    --primary: #ffffff;
+    --primary-foreground: #000000;
+    --secondary: #1f1f1f;
+    --secondary-foreground: #f2f2f2;
+    --muted: #1f1f1f;
+    --muted-foreground: #a3a3a3;
+    --accent: #1f1f1f;
+    --accent-foreground: #f2f2f2;
+    --destructive: oklch(0.765 0.14 22.216);
+    --success: oklch(0.75 0.16 150);
+    --border: rgb(255 255 255 / 10%);
+    --input: rgb(255 255 255 / 40%);
+    --ring: #a9b4cc;
+    --sidebar: #000000;
+    --sidebar-foreground: #f2f2f2;
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: #000000;
+    --sidebar-accent: #1f1f1f;
+    --sidebar-accent-foreground: #f2f2f2;
+    --sidebar-border: rgb(255 255 255 / 10%);
+    --sidebar-ring: #a9b4cc;
+  }
+
+  /* The app frame's sidebar and top bar (app-shell.svelte), following the
+     person's theme (wish b8ee8878). Light: dark text on the grey frame;
+     dark: the board's ink, exactly .ink-scope. Held to AA by
+     layout.contrast.spec.ts ("app frame, light" / "app frame, dark"). */
+  .frame-scope {
+    color-scheme: light;
+    --background: #fafafa;
+    --foreground: #111111;
+    --card: #ffffff;
+    --card-foreground: #111111;
+    --popover: #ffffff;
+    --popover-foreground: #111111;
+    --primary: #000000;
+    --primary-foreground: #ffffff;
+    --secondary: #e8e8e8;
+    --secondary-foreground: #111111;
+    --muted: #e8e8e8;
+    --muted-foreground: #5c5c5c;
+    --accent: #e8e8e8;
+    --accent-foreground: #111111;
+    --destructive: oklch(0.45 0.185 27.325);
+    --success: oklch(0.5 0.14 150);
+    --border: rgb(0 0 0 / 10%);
+    --input: rgb(0 0 0 / 47%);
+    --ring: #2f3a52;
+    --sidebar: #fafafa;
+    --sidebar-foreground: #111111;
+    --sidebar-primary: #000000;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e8e8e8;
+    --sidebar-accent-foreground: #111111;
+    --sidebar-border: rgb(0 0 0 / 10%);
+    --sidebar-ring: #2f3a52;
+  }
+
+  .dark .frame-scope {
     color-scheme: dark;
     --background: #000000;
     --foreground: #f2f2f2;

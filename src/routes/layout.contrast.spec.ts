@@ -27,13 +27,12 @@ const block = (selector: string) => cssBlock(css, selector)
 
 /**
  * Where the tokens are composed (no active brand set); see themeContexts.
- * Plus the app frame: the shell's sidebar and top bar re-scope the tokens to
- * ink (.ink-scope) inside the light nucleus wrapper.
+ * Plus the ink panel (.ink-scope): surfaces dark in both themes (the call stage).
  */
 const BASE_CONTEXTS = themeContexts(css)
 const CONTEXTS = {
   ...BASE_CONTEXTS,
-  'app frame': { ...BASE_CONTEXTS['nucleus, light'], ...block('.ink-scope') },
+  'ink panel': { ...BASE_CONTEXTS.light, ...block('.ink-scope') },
 }
 
 /** App-shell surfaces beyond the semantic roles (src/lib/components/app-shell.svelte). */
@@ -138,7 +137,17 @@ describe('website accents meet WCAG 2.1 AA', () => {
   const worst = (fg: string, on: string): number =>
     Math.min(...surfaces(on).map((s) => contrastRatio(colour(fg), s)))
 
-  for (const name of ['blue', 'ice', 'green', 'violet', 'peach', 'yellow', 'grey', 'ink', 'white']) {
+  for (const name of [
+    'blue',
+    'ice',
+    'green',
+    'violet',
+    'peach',
+    'yellow',
+    'grey',
+    'ink',
+    'white',
+  ]) {
     it(`.mark-${name}: the glyph on every stop of its square ≥ ${AA_UI}:1`, () => {
       const mark = block(`.mark-${name}`)
       expect(worst(mark['--mark-fg'], mark['--mark-bg'])).toBeGreaterThanOrEqual(AA_UI)
@@ -157,8 +166,18 @@ describe('website accents meet WCAG 2.1 AA', () => {
     expect(worst(stage['--on-soft'], stage['--stage-bg'])).toBeGreaterThanOrEqual(AA_TEXT)
   })
 
+  it('the app frame follows the theme: light and dark frames differ (wish b8ee8878)', () => {
+    const light = CONTEXTS['app frame, light']
+    const dark = CONTEXTS['app frame, dark']
+    for (const token of ['--sidebar', '--background', '--foreground', '--card'] as const) {
+      expect(light[token], token).not.toBe(dark[token])
+    }
+    // The dark frame keeps the board's ink look.
+    expect(dark).toMatchObject(block('.ink-scope'))
+  })
+
   it(`the night frame: frame text on every glow ≥ ${AA_TEXT}:1`, () => {
-    const frame = CONTEXTS['app frame']
+    const frame = CONTEXTS['app frame, dark']
     for (const token of ['--foreground', '--muted-foreground'] as const) {
       expect(worst(frame[token], root['--gradient-night'])).toBeGreaterThanOrEqual(AA_TEXT)
     }

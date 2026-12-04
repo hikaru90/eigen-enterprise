@@ -1,6 +1,6 @@
 <!doctype html>
 
-<html lang="%paraglide.lang%" dir="%paraglide.dir%">
+<html lang="%paraglide.lang%" dir="%paraglide.dir%" data-account-theme="%ee.account-theme%">
   <head>
     <meta charset="utf-8" />
 
@@ -38,7 +38,14 @@
       })()
     </script>
     <script>
+      // Theme before the first frame (src/lib/theme/theme.ts). The account's
+      // choice, rendered by the server into data-account-theme, wins over this
+      // device's stored one, so no wrong-theme flash on a new device.
       ;(function () {
+        var account = document.documentElement.getAttribute('data-account-theme')
+        if (account === 'light' || account === 'dark' || account === 'system') {
+          localStorage.setItem('theme-preference', account)
+        }
         var pref = localStorage.getItem('theme-preference')
         var isDark =
           pref === 'dark' ||
@@ -51,7 +58,8 @@
         }
         var themeMeta = document.getElementById('theme-color-meta')
         if (themeMeta) {
-          themeMeta.setAttribute('content', '#000000')
+          // The app frame's ground (layout.css --theme-color): ink when dark, near-white when light.
+          themeMeta.setAttribute('content', isDark ? '#000000' : '#fafafa')
         }
       })()
     </script>

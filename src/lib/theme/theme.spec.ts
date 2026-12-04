@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { THEME_PREFERENCES, parseThemePreference, resolveDark } from './theme'
+import {
+  THEME_PREFERENCES,
+  accountThemeAttribute,
+  injectAccountTheme,
+  parseThemePreference,
+  resolveDark,
+} from './theme'
 
 describe('theme preference', () => {
   it('offers exactly Light, Dark and System, in that order', () => {
@@ -26,5 +32,27 @@ describe('theme preference', () => {
     expect(resolveDark('dark', false)).toBe(true)
     expect(resolveDark('system', true)).toBe(true)
     expect(resolveDark('system', false)).toBe(false)
+  })
+})
+
+describe('first paint follows the account (wish b8ee8878)', () => {
+  it('renders the account choice into the html attribute the pre-paint script reads', () => {
+    expect(accountThemeAttribute('dark')).toBe('dark')
+    expect(accountThemeAttribute('light')).toBe('light')
+    expect(accountThemeAttribute('system')).toBe('system')
+  })
+
+  it('renders nothing when the account never chose (the device keeps its own)', () => {
+    expect(accountThemeAttribute(null)).toBe('')
+    expect(accountThemeAttribute(undefined)).toBe('')
+  })
+
+  it('injects the attribute into the page shell', () => {
+    expect(injectAccountTheme('<html data-account-theme="%ee.account-theme%">', 'dark')).toBe(
+      '<html data-account-theme="dark">',
+    )
+    expect(injectAccountTheme('<html data-account-theme="%ee.account-theme%">', null)).toBe(
+      '<html data-account-theme="">',
+    )
   })
 })
