@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
@@ -7,6 +7,7 @@ import type { Inbox } from '$lib/dashboard/inbox'
 import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { Dashboard } from '$lib/server/overview/dashboard'
 import type { EmbedPayload } from '$lib/module-host/embed'
+import '../layout.css'
 import Harness from './dashboard-test-harness.svelte'
 
 // The product signals notice is the traces module's embed: its island entry is not loaded here (the
@@ -120,7 +121,22 @@ function renderDashboard(
   })
 }
 
+
+/**
+ * Colour classes that ignore the theme (component specs run without Tailwind, so the classes are the
+ * contract): hex or rgb() literals, white/black/ink, and the fixed white stage. The coral count chip is
+ * the one accent: coral with white text in both themes.
+ */
+const FIXED_COLOUR = /#[0-9a-f]{3,8}\b|rgba?\(|\b(?:bg|text|ring|border|from|to|via)-(?:white|black|ink)\b|-black\/|stage-white/i
+function fixedColourClasses(root: Element): string[] {
+  return [root, ...root.querySelectorAll('*')]
+    .filter((el) => !(el.getAttribute('data-testid') ?? '').endsWith('-count'))
+    .flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/).filter((c) => FIXED_COLOUR.test(c)).map((c) => `${el.tagName.toLowerCase()} ${c}`))
+}
+
 describe('dashboard.svelte', () => {
+  afterEach(() => document.documentElement.classList.remove('dark'))
+
   it('without company email: a notice says sign-in codes depend on it and links to the email setup', async () => {
     renderDashboard(controller(), {}, { mailMissing: true })
     await expect.element(page.getByTestId('dashboard-mail-notice')).toHaveTextContent(/Set up company email/)
@@ -228,6 +244,40 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
     // Stream M's slot renders nothing without data.
     await expect.element(page.getByTestId('dashboard-brain-slot')).not.toBeInTheDocument()
+  })
+
+
+  it('Company brain comes first, even above Needs you (owner wish)', async () => {
+    renderDashboard(controller(), { memoryOn: true })
+    await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
+    const ids = [...document.querySelectorAll('[data-testid="dashboard-sections"] > section')].map((el) => el.getAttribute('data-testid'))
+    expect(ids.slice(0, 2)).toEqual(['dashboard-section-brain', 'dashboard-section-needs_you'])
+  })
+
+  const busy = {
+    messages: { unread: 1, conversations: [{ conversationId: 'c1', title: 'Ops', unread: 1, preview: 'Ship it', at: '2026-12-01T10:00:00Z', href: '/messages/c1' }] },
+    recap: { enabled: true, nextAt: '2026-12-05T07:00:00Z', latest: { text: 'Yesterday: two calls.', at: '2026-12-04T07:00:00Z' } },
+  } as unknown as Partial<Inbox>
+
+  it('every dashboard colour follows the theme: card stages, token text, no white/black/hex (wish: dark mode was black on black on white)', async () => {
+    document.documentElement.classList.add('dark')
+    renderDashboard(
+      controller(),
+      { memoryOn: true, inbox: busy },
+      { mailMissing: true, questionsForMe: [{ id: 'q1', text: 'Which logo?', author: { name: 'Sam' }, createdAt: '2026-12-01T10:00:00Z' }] as unknown as Dashboard['questionsForMe'] },
+    )
+    await expect.element(page.getByTestId('dashboard-recap-text')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-patterns')).toBeInTheDocument()
+    const board = page.getByTestId('dashboard-sections').element().parentElement!
+    expect(fixedColourClasses(board)).toEqual([])
+    for (const section of board.querySelectorAll('[data-testid^="dashboard-section-"]:not([data-testid$="-count"])')) {
+      expect(section.className).toMatch(/\bbg-card\b/)
+      expect(section.className).toMatch(/\btext-card-foreground\b/)
+    }
+    // The theme itself turns dark: the card token the stages use is a dark grey with light text.
+    const root = getComputedStyle(document.documentElement)
+    expect(root.getPropertyValue('--card').trim()).toBe('#262626')
+    expect(root.getPropertyValue('--card-foreground').trim()).toBe('#f2f2f2')
   })
 
   it('Customize hides and reorders sections; each change is saved as the whole choice', async () => {

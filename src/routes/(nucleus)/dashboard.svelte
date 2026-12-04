@@ -210,6 +210,8 @@
   /** The display shows at most two digits, like the website's. */
   const count = (n: number) => (n > 99 ? '99+' : String(n))
 
+  /** A section's stage on the theme tokens: white with dark text in light, dark grey with light text in dark. */
+  const cardStage = 'bg-card text-card-foreground [--on-soft:var(--muted-foreground)] [--on-wash:var(--muted)]'
   const inkPill =
     'inline-flex h-8 shrink-0 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
   const row =
@@ -224,11 +226,11 @@
     'grid size-8 shrink-0 place-items-center rounded-full bg-muted outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40'
 </script>
 
-<!-- One section's frame: the same white stage, heading, count and Open link everywhere. -->
+<!-- One section's frame: the same card stage, heading, count and Open link everywhere. -->
 {#snippet frame(id: SectionId, badge: number | null, body: import('svelte').Snippet)}
   {@const Icon = iconFor(SECTION_MODULE[id] ?? 'dashboard')}
   <section
-    class="stage stage-white h-full min-w-0 items-stretch justify-start gap-3 p-5 {id === 'needs_you' ? 'md:col-span-2' : ''}"
+    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {id === 'needs_you' ? 'md:col-span-2' : ''}"
     data-testid="dashboard-section-{id}"
     aria-label={sectionName[id]()}
   >
@@ -254,8 +256,8 @@
 {#snippet empty(text: string, testid: string)}
   <p class="{row} pr-4 text-muted-foreground" data-testid={testid}>
     <span class="flex min-w-0 items-center gap-3">
-      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
-        ><span class="size-2 rounded-full bg-white"></span></span
+      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+        ><span class="size-2 rounded-full bg-background"></span></span
       >
       {text}
     </span>
@@ -266,7 +268,7 @@
   <li>
     <a href={appHref(href as Pathname)} class={linkRow} data-testid={testid}>
       <span class="flex min-w-0 items-center gap-3">
-        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
           ><span class="size-2 rounded-full {dot}"></span></span
         >
         <span class="flex min-w-0 flex-col">
@@ -346,19 +348,19 @@
   {#if providerMissing}
     <!-- Kept from the former full-screen gate: without a provider the assistant cannot work. -->
     <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-ink p-2 text-white sm:flex-row sm:items-center sm:rounded-full"
+      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background sm:flex-row sm:items-center sm:rounded-full"
       data-testid="dashboard-provider-notice"
     >
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
           <span class="font-medium">{m.dashboard_provider_title()}</span>
-          <span class="text-[#a3a3a3]">{m.dashboard_provider_body()}</span>
+          <span class="text-background/65">{m.dashboard_provider_body()}</span>
         </span>
       </span>
       <a
         href={resolve('/settings/llm')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-black outline-none hover:bg-[#e8e8e8] focus-visible:ring-2 focus-visible:ring-white sm:ml-auto"
+        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background sm:ml-auto"
         data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a
       >
     </div>
@@ -367,21 +369,21 @@
   {#if mailMissing}
     <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
     <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-ink p-2 text-white sm:flex-row sm:items-center sm:rounded-full"
+      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background sm:flex-row sm:items-center sm:rounded-full"
       data-testid="dashboard-mail-notice"
     >
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
           <span class="font-medium">{m.dashboard_mail_title()}</span>
-          <span class="text-[#a3a3a3]"
+          <span class="text-background/65"
             >{m.dashboard_mail_body()}</span
           >
         </span>
       </span>
       <a
         href={resolve('/m/email/setup')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-black outline-none hover:bg-[#e8e8e8] focus-visible:ring-2 focus-visible:ring-white sm:ml-auto"
+        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background sm:ml-auto"
         data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a
       >
     </div>
@@ -413,7 +415,7 @@
           {:else}
             <ul class="flex flex-col gap-1.5">
               {#each work as w (w.runId)}
-                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work', 'bg-white')}
+                {@render linked(w.href, `${w.coworkerName} · ${triggerLabel(w.trigger as never)}`, whenDay(w.at), 'dashboard-coworker-work', 'bg-background')}
               {/each}
             </ul>
           {/if}
@@ -427,10 +429,10 @@
           {:else}
             <ul class="flex flex-col gap-1.5">
               {#each calls.upcoming as c (c.callId)}
-                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call', c.state === 'scheduled' ? 'bg-white' : 'bg-coral')}
+                {@render linked(c.href, c.title, c.state === 'scheduled' ? whenDay(c.at) : m.dashboard_calls_live(), 'dashboard-call', c.state === 'scheduled' ? 'bg-background' : 'bg-coral')}
               {/each}
               {#each calls.recaps as r (r.callId)}
-                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap', 'bg-white')}
+                {@render linked(r.href, `${m.dashboard_calls_recap()}: ${r.title}`, r.recap, 'dashboard-call-recap', 'bg-background')}
               {/each}
             </ul>
           {/if}
@@ -441,7 +443,7 @@
         {#snippet todayBody()}
           <ol class="flex flex-col gap-1.5">
             {#each today.events as e (e.key)}
-              {@render linked(e.href, e.title, e.allDay ? m.dashboard_today_all_day() : `${when(e.at ?? e.end)} – ${when(e.end)}`, 'dashboard-today-event', 'bg-white')}
+              {@render linked(e.href, e.title, e.allDay ? m.dashboard_today_all_day() : `${when(e.at ?? e.end)} – ${when(e.end)}`, 'dashboard-today-event', 'bg-background')}
             {/each}
           </ol>
         {/snippet}
@@ -470,7 +472,7 @@
             <p class="text-sm text-muted-foreground" data-testid="dashboard-drive-added">{m.dashboard_drive_added({ count: drive.added })}</p>
             <ul class="flex flex-col gap-1.5">
               {#each drive.newest as file (file.fileId)}
-                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file', 'bg-white')}
+                {@render linked(file.href, file.name, whenDay(file.at), 'dashboard-drive-file', 'bg-background')}
               {/each}
             </ul>
           {/if}
@@ -544,7 +546,7 @@
       <div class={row} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
             aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
           >
           <span class="min-w-0 truncate">{dashboard.backup.text}</span>
@@ -556,7 +558,7 @@
       <div class={row} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
             aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
           >
           <span class="min-w-0 truncate">{dashboard.update.text}</span>
@@ -571,7 +573,7 @@
           <li class={taskRow} data-testid="dashboard-task-assigned">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -596,8 +598,8 @@
           <li class={taskRow} data-testid="dashboard-task-update">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
-                aria-hidden="true"><span class="size-2 rounded-full bg-white"></span></span
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+                aria-hidden="true"><span class="size-2 rounded-full bg-background"></span></span
               >
               <span class="flex min-w-0 flex-col">
                 <span class="truncate">{updateLine(task)}</span>
@@ -619,7 +621,7 @@
           <li class={taskRow} data-testid="dashboard-reminder">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -665,8 +667,8 @@
         {#each coworkerNotices as notice (notice.run.id)}
           <li class={taskRow} data-testid="dashboard-coworker-notice" data-status={notice.run.status}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
-                ><span class="size-2 rounded-full {notice.run.status === 'done' ? 'bg-white' : 'bg-coral'}"></span></span
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+                ><span class="size-2 rounded-full {notice.run.status === 'done' ? 'bg-background' : 'bg-coral'}"></span></span
               >
               <span class="flex min-w-0 flex-col">
                 <span class="truncate"
@@ -692,7 +694,7 @@
         {#each decisionQuestions as question (question.id)}
           <li class={taskRow} data-testid="dashboard-decision-question" data-kind={question.kind}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
                 ><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -721,7 +723,7 @@
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
           <li class={taskRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink" aria-hidden="true"
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
                 ><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -754,8 +756,8 @@
       <p class="{row} pr-4 text-muted-foreground">
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
-            aria-hidden="true"><span class="size-2 rounded-full bg-white"></span></span
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+            aria-hidden="true"><span class="size-2 rounded-full bg-background"></span></span
           >
           {m.dashboard_nothing_waiting()}
         </span>
@@ -766,7 +768,7 @@
           <li class={row}>
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-ink"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="min-w-0 truncate">{approval.text}</span>

@@ -5,7 +5,8 @@
  * Shared by the server (validation, the registry tools) and the dashboard.
  */
 
-export const DASHBOARD_SECTIONS = ['needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'brain'] as const
+/** The default order: Company brain first, even over Needs you (owner wish), then the module sections in sidebar order. */
+export const DASHBOARD_SECTIONS = ['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive'] as const
 export type SectionId = (typeof DASHBOARD_SECTIONS)[number]
 
 /** The module a section reads from; null = always there (Needs you gathers from the kernel and every module). */
@@ -45,7 +46,7 @@ export function parseSectionPrefs(value: unknown): { ok: true; prefs: SectionPre
   return { ok: true, prefs: { hidden: hidden.list, order: order.list } }
 }
 
-/** Every section in the person's order (saved order first, the rest in sidebar order), hidden ones marked. */
+/** Every section in the person's order (saved order first, the rest in the default order), hidden ones marked. */
 export function sectionLayout(prefs: SectionPrefs): { id: SectionId; hidden: boolean }[] {
   const ordered = [...prefs.order, ...DASHBOARD_SECTIONS.filter((id) => !prefs.order.includes(id))]
   return ordered.map((id) => ({ id, hidden: prefs.hidden.includes(id) }))
