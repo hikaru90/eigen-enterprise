@@ -126,7 +126,7 @@
         data-call-id={c.id}
       >
         <p
-          class="mb-2 flex items-center gap-1.5 text-[0.7rem] font-medium tracking-wide text-muted-foreground uppercase"
+          class="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase"
           data-testid="incoming-call-origin"
         >
           <Phone class="size-3 animate-pulse" aria-hidden="true" />{m.calls_ring_origin()}
