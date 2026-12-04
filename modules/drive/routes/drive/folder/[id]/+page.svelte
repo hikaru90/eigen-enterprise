@@ -37,7 +37,7 @@
   })
 </script>
 
-<svelte:head><title>{docTitle(data.listing.folder?.name, 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.listing.folder?.name, m.module_name_drive())}</title></svelte:head>
 
 {#if data.listing.folder}
   <ArchiveBanner

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLocale } from '$lib/paraglide/runtime'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { buildShellNav, currentNavId, IN_SHELL, navItemCurrent, shellVisible } from './nav'
 
@@ -242,5 +243,52 @@ describe('navItemCurrent', () => {
     expect(navItemCurrent('/m/website', '/m/website')).toBe(true)
     expect(navItemCurrent('/settings', '/settings/llm')).toBe(true)
     expect(navItemCurrent('/m/web', '/m/website')).toBe(false)
+  })
+})
+
+describe('the German nav (wish d43077fa: no Denglisch)', () => {
+  afterEach(() => setLocale('en', { reload: false }))
+
+  const all = [
+    manifest('messages', 'Messages'),
+    manifest('calls', 'Calls'),
+    manifest('calendar', 'Calendar'),
+    manifest('website', 'Website'),
+    manifest('email', 'Email'),
+    manifest('memory', 'Memory'),
+    manifest('drive', 'Drive'),
+    manifest('recap', 'Recap'),
+    manifest('contacts', 'Contacts'),
+    manifest('coworkers', 'Co-workers'),
+    manifest('contribute', 'Make a wish'),
+    manifest('traces', 'Product signals'),
+  ]
+  const on = new Map(all.map((mf) => [mf.id, true]))
+
+  it('names every entry in German: Nachrichten, Kalender, Ablage, Webseite, Zusammenfassung', () => {
+    setLocale('de', { reload: false })
+    const names = Object.fromEntries(buildShellNav(all, on, owner).items.map((i) => [i.id, i.name]))
+    expect(names).toMatchObject({
+      messages: 'Nachrichten',
+      calls: 'Anrufe',
+      calendar: 'Kalender',
+      website: 'Webseite',
+      email: 'E-Mail',
+      memory: 'Projekte',
+      drive: 'Ablage',
+      recap: 'Zusammenfassung',
+      settings: 'Einstellungen',
+    })
+  })
+
+  it('shows no untranslated English module name', () => {
+    const english = buildShellNav(all, on, owner).items
+    setLocale('de', { reload: false })
+    const german = buildShellNav(all, on, owner).items
+    const manifestNames = new Set(all.map((mf) => mf.name))
+    for (const [i, item] of german.entries()) {
+      expect(item.name, item.id).not.toBe(english[i].name)
+      expect(manifestNames.has(item.name), item.id).toBe(false)
+    }
   })
 })

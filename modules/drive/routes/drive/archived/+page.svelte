@@ -8,6 +8,6 @@
   let { data }: PageProps<typeof load> = $props()
 </script>
 
-<svelte:head><title>{docTitle(m.drive_page_archived_title(), 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_archived_title(), m.module_name_drive())}</title></svelte:head>
 
 <ArchivedView groups={data.groups} suggestDays={data.suggestDays} />

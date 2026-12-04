@@ -12,7 +12,7 @@
   const company = getCompanyPresence()
 </script>
 
-<svelte:head><title>{docTitle(data.origin === 'mine' ? m.drive_page_title_mine() : m.drive_page_title_overview(), 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.origin === 'mine' ? m.drive_page_title_mine() : m.drive_page_title_overview(), m.module_name_drive())}</title></svelte:head>
 
 {#if !data.results}
   <FolderSuggestions />

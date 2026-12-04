@@ -2,6 +2,7 @@ import type { PresenceView } from './presence'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
+import { UI_PARITY } from '$lib/kernel/ui-parity'
 import PresenceNav from './presence-nav.svelte'
 import { SelfPresence, type SelfPresenceFetch } from './self-presence.svelte'
 
@@ -57,7 +58,7 @@ describe('presence-nav.svelte (my status at the foot of the main nav — Contrib
     await expect.element(page.getByTestId('shell-presence-email')).toHaveTextContent('bea@k.test')
     const toggle = page.getByRole('switch', { name: 'Do not disturb' })
     await expect.element(toggle).toHaveAttribute('aria-checked', 'false')
-    // Its own id: Messages shows its own copy of the switch (id presence-dnd) on the same screen.
+    // Its own id (the sidebar is the one place for my status since round 6, X5).
     await expect.element(toggle).toHaveAttribute('id', 'shell-presence-dnd')
     await toggle.click()
     expect(fetch).toHaveBeenCalledWith(
@@ -145,5 +146,25 @@ describe('presence-nav.svelte (my status at the foot of the main nav — Contrib
     await page.getByTestId('shell-presence-trigger').click()
     await expect.element(page.getByRole('switch', { name: 'Do not disturb' })).toBeInTheDocument()
     await expect.element(page.getByTestId('presence-share-where')).not.toBeInTheDocument()
+  })
+
+  it('both sidebar switches call the registry tools (messages.set_do_not_disturb, messages.set_share_where) — round 6 X5', async () => {
+    const calls: string[] = []
+    const fetch = vi.fn<SelfPresenceFetch>(async (url, init) => {
+      calls.push(`${url} ${init.method}`)
+      return answer({ presence: { ...view({ status: 'dnd', doNotDisturb: true }), shareWhere: true } })
+    })
+    const self = keeper(null, fetch)
+    self.receive({ ...view(), shareWhere: false })
+    render(PresenceNav, props(self))
+    await page.getByTestId('shell-presence-trigger').click()
+    await page.getByRole('switch', { name: 'Do not disturb' }).click()
+    await expect.poll(() => calls.length).toBe(1)
+    await page.getByRole('switch', { name: /Share where I am/ }).click()
+    await expect.poll(() => calls.length).toBe(2)
+    expect(calls.map((c) => UI_PARITY[c])).toEqual([
+      expect.objectContaining({ tool: 'messages.set_do_not_disturb' }),
+      expect.objectContaining({ tool: 'messages.set_share_where' }),
+    ])
   })
 })
