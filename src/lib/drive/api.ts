@@ -58,7 +58,20 @@ export type FolderSuggestion = {
   folderPath: string
   confidence: number
 }
-export type FolderSuggestRefresh = { considered: number; more: boolean; folders: number; suggestions: FolderSuggestion[] }
+/** A pending "make this new folder for these loose files" suggestion (drive.folder_suggestions_list). */
+export type NewFolderSuggestion = {
+  id: string
+  name: string
+  parentPath: string
+  files: DriveItem[]
+}
+export type FolderSuggestRefresh = {
+  considered: number
+  more: boolean
+  folders: number
+  suggestions: FolderSuggestion[]
+  newFolders: NewFolderSuggestion[]
+}
 export type ItemRef = Pick<DriveItem, 'type' | 'id'>
 export type Unarchived = { item: DriveItem; stillIn: Crumb | null }
 /** One item a bulk act could not do, and why (a plain sentence). */
@@ -281,12 +294,16 @@ export const driveApi = {
   suggestArchive: (olderThanDays: number) =>
     call<ArchiveSuggestions>('/api/drive/archive/suggestions', send('POST', { olderThanDays })),
   /** The open folder suggestions for the person's loose files. */
-  folderSuggestions: () => call<{ suggestions: FolderSuggestion[] }>('/api/drive/folder-suggestions'),
+  folderSuggestions: () => call<{ suggestions: FolderSuggestion[]; newFolders: NewFolderSuggestion[] }>('/api/drive/folder-suggestions'),
   /** Looks afresh at the loose files (moves nothing). */
   refreshFolderSuggestions: () => call<FolderSuggestRefresh>('/api/drive/folder-suggestions', send('POST', {})),
-  /** Moves each suggested file into its folder. */
+  /** Moves each suggested file into its folder (a new-folder suggestion makes the folder first). */
   acceptFolderSuggestions: (ids: string[]) =>
-    call<{ moved: Array<{ id: string; file: DriveItem; folderId: string }>; errors: Array<{ id: string; error: string }> }>(
+    call<{
+      moved: Array<{ id: string; file: DriveItem; folderId: string }>
+      createdFolders: Array<{ id: string; folder: DriveItem; reused: boolean }>
+      errors: Array<{ id: string; error: string }>
+    }>(
       '/api/drive/folder-suggestions/accept',
       send('POST', { ids }),
     ),

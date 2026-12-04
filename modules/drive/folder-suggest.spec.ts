@@ -9,10 +9,14 @@ import {
   acceptFolderSuggestions,
   dismissFolderSuggestions,
   listFolderSuggestions,
+  listNewFolderSuggestions,
   memoryFolderSuggestionStore,
+  parseFolderNames,
   refreshFolderSuggestions,
   type FolderFitDecide,
   type FolderSuggestDeps,
+  type NewFolderName,
+  type NewFolderEmbed,
 } from './folder-suggest'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
@@ -68,10 +72,28 @@ function jev(fits: Record<string, Record<string, number>>) {
   return fn
 }
 
-function deps(drive: FolderSuggestDeps['drive'], decide: FolderFitDecide) {
+/** Each file name gets the vector named for it; unnamed ones a vector of their own (orthogonal to all). */
+function vectors(byName: Record<string, number[]> = {}) {
+  let own = 0
+  return vi.fn<NewFolderEmbed>(async (texts) =>
+    texts.map((t) => {
+      const name = /^Name: (.*)$/m.exec(t)![1]!
+      if (byName[name]) return byName[name]!
+      const v = new Array(64).fill(0)
+      v[10 + own++] = 1
+      return v
+    }),
+  )
+}
+
+function namer(names: string[] = []) {
+  return vi.fn<NewFolderName>(async (groups) => groups.map((_, n) => names[n] ?? `Group ${n + 1}`))
+}
+
+function deps(drive: FolderSuggestDeps['drive'], decide: FolderFitDecide, more: Partial<Pick<FolderSuggestDeps, 'embed' | 'nameFolders'>> = {}) {
   const store = memoryFolderSuggestionStore()
   const label = vi.fn(async () => {})
-  return { store, label, d: { drive, store, decide, label } satisfies FolderSuggestDeps }
+  return { store, label, d: { drive, store, decide, label, embed: more.embed ?? vectors(), nameFolders: more.nameFolders ?? namer() } satisfies FolderSuggestDeps }
 }
 
 describe('refreshFolderSuggestions', () => {
@@ -146,6 +168,122 @@ describe('accept and dismiss', () => {
     await refreshFolderSuggestions(d, alice)
     await s.drive.move(alice, 'file', s.loose.id, s.travel.id)
     expect(await listFolderSuggestions(d, alice)).toEqual([])
+  })
+})
+
+describe('new folders for loose files no folder fits', () => {
+  async function receipts() {
+    const s = await setup()
+    const a = await s.drive.upload(alice, null, { name: 'taxi-berlin.pdf', bytes: text('1'), mime: null }, 'fail')
+    const b = await s.drive.upload(alice, null, { name: 'hotel-hamburg.pdf', bytes: text('2'), mime: null }, 'fail')
+    const c = await s.drive.upload(alice, null, { name: 'train-munich.pdf', bytes: text('3'), mime: null }, 'fail')
+    // Travel receipts lie close together; notes.md and the Acme invoice elsewhere.
+    const embed = vectors({ 'taxi-berlin.pdf': [1, 0.1, 0], 'hotel-hamburg.pdf': [1, 0, 0.1], 'train-munich.pdf': [0.95, 0.05, 0.05] })
+    return { ...s, a, b, c, embed }
+  }
+
+  it('groups the files Jev fit nowhere by their vectors, the LLM names the group, and nothing moves', async () => {
+    const s = await receipts()
+    const nameFolders = namer(['Reisekosten'])
+    const { d, store } = deps(s.drive, jev({ 'invoice-acme-11.pdf': { [s.acme.id]: 0.9 } }), { embed: s.embed, nameFolders })
+    const out = await refreshFolderSuggestions(d, alice)
+    // Only the files no existing folder fits are grouped (the Acme invoice went to its folder).
+    const embedded = s.embed.mock.calls[0]![0].map((t) => /^Name: (.*)$/m.exec(t)![1])
+    expect(embedded.sort()).toEqual(['hotel-hamburg.pdf', 'notes.md', 'taxi-berlin.pdf', 'train-munich.pdf'])
+    expect(s.embed.mock.calls[0]![1]).toBe('alice')
+    expect(nameFolders).toHaveBeenCalledTimes(1)
+    expect(nameFolders.mock.calls[0]![0]).toEqual([{ files: expect.arrayContaining([expect.objectContaining({ name: 'taxi-berlin.pdf' })]) }])
+    expect(out.suggestions).toHaveLength(1)
+    expect(out.newFolders).toHaveLength(1)
+    expect(out.newFolders[0]).toMatchObject({ name: 'Reisekosten', parentPath: 'My drive' })
+    expect(out.newFolders[0]!.files.map((f) => f.id).sort()).toEqual([s.a.id, s.b.id, s.c.id].sort())
+    expect(store.newRows()).toEqual([expect.objectContaining({ status: 'pending', ownerId: 'alice', name: 'Reisekosten' })])
+    expect((await s.drive.listFolder(alice, null)).items.filter((i) => i.type === 'folder').map((f) => f.name).sort()).toEqual(['Invoices', 'Travel'])
+  })
+
+  it('a person with no folders yet still gets new folders (Jev is not asked)', async () => {
+    const s = await setup()
+    await s.drive.upload(bob, null, { name: 'bobs-2.md', bytes: text('c'), mime: null }, 'fail')
+    const decide = jev({})
+    const { d } = deps(s.drive, decide, { embed: vectors({ 'bobs.md': [1, 0], 'bobs-2.md': [1, 0.05] }), nameFolders: namer(['Notizen']) })
+    const out = await refreshFolderSuggestions(d, bob)
+    expect(decide).not.toHaveBeenCalled()
+    expect(out.newFolders.map((n) => n.name)).toEqual(['Notizen'])
+  })
+
+  it('a lone file is no group: no vectors and no name are asked for', async () => {
+    const s = await setup()
+    const embed = vectors()
+    const nameFolders = namer()
+    const { d } = deps(s.drive, jev({ 'invoice-acme-11.pdf': { [s.acme.id]: 0.9 } }), { embed, nameFolders })
+    const out = await refreshFolderSuggestions(d, alice)
+    expect(embed).not.toHaveBeenCalled()
+    expect(nameFolders).not.toHaveBeenCalled()
+    expect(out.newFolders).toEqual([])
+  })
+
+  it('accept creates the folder at the top of My drive and moves the files in; the suggestion is gone', async () => {
+    const s = await receipts()
+    const { d, store } = deps(s.drive, jev({}), { embed: s.embed, nameFolders: namer(['Reisekosten']) })
+    const { newFolders } = await refreshFolderSuggestions(d, alice)
+    const out = await acceptFolderSuggestions(d, alice, [newFolders[0]!.id])
+    expect(out.errors).toEqual([])
+    expect(out.createdFolders).toEqual([{ id: newFolders[0]!.id, folder: expect.objectContaining({ name: 'Reisekosten', parentId: null }), reused: false }])
+    const folderId = out.createdFolders[0]!.folder.id
+    expect(out.moved.map((m) => m.file.id).sort()).toEqual([s.a.id, s.b.id, s.c.id].sort())
+    expect(out.moved.every((m) => m.folderId === folderId && m.id === newFolders[0]!.id)).toBe(true)
+    expect((await s.drive.listFolder(alice, folderId)).items.map((i) => i.name).sort()).toEqual(['hotel-hamburg.pdf', 'taxi-berlin.pdf', 'train-munich.pdf'])
+    expect(store.newRows()[0]).toMatchObject({ status: 'accepted', folderId })
+    expect((await listFolderSuggestions(d, alice))).toEqual([])
+    expect((await listNewFolderSuggestions(d, alice))).toEqual([])
+    expect((await acceptFolderSuggestions(d, alice, [newFolders[0]!.id])).errors).toHaveLength(1)
+  })
+
+  it('a top-level folder of that exact name made meanwhile is used instead of a second one', async () => {
+    const s = await receipts()
+    const { d } = deps(s.drive, jev({}), { embed: s.embed, nameFolders: namer(['Reisekosten']) })
+    const { newFolders } = await refreshFolderSuggestions(d, alice)
+    const made = await s.drive.createFolder(alice, null, 'Reisekosten')
+    const out = await acceptFolderSuggestions(d, alice, [newFolders[0]!.id])
+    expect(out.createdFolders).toEqual([{ id: newFolders[0]!.id, folder: expect.objectContaining({ id: made.id }), reused: true }])
+    expect((await s.drive.listFolder(alice, null)).items.filter((i) => i.name === 'Reisekosten')).toHaveLength(1)
+  })
+
+  it('a file moved away meanwhile is reported, the rest still move; fewer than two left drops the suggestion from the list', async () => {
+    const s = await receipts()
+    const { d } = deps(s.drive, jev({}), { embed: s.embed, nameFolders: namer(['Reisekosten']) })
+    const { newFolders } = await refreshFolderSuggestions(d, alice)
+    await s.drive.move(alice, 'file', s.a.id, s.travel.id)
+    await s.drive.move(alice, 'file', s.b.id, s.travel.id)
+    expect(await listNewFolderSuggestions(d, alice)).toEqual([])
+    const out = await acceptFolderSuggestions(d, alice, [newFolders[0]!.id])
+    expect(out.moved.map((m) => m.file.id)).toEqual([s.c.id])
+    expect(out.errors).toHaveLength(2)
+  })
+
+  it('dismiss creates nothing, and the same files are not grouped again', async () => {
+    const s = await receipts()
+    const { d } = deps(s.drive, jev({}), { embed: s.embed, nameFolders: namer(['Reisekosten']) })
+    const { newFolders } = await refreshFolderSuggestions(d, alice)
+    expect(await dismissFolderSuggestions(d, alice, [newFolders[0]!.id])).toEqual({ dismissed: [newFolders[0]!.id], errors: [] })
+    expect((await s.drive.listFolder(alice, null)).items.filter((i) => i.type === 'folder')).toHaveLength(2)
+    const again = await refreshFolderSuggestions(d, alice)
+    expect(again.newFolders).toEqual([])
+  })
+
+  it('a name the LLM gives that is no usable folder name fails loud', async () => {
+    const s = await receipts()
+    const { d } = deps(s.drive, jev({}), { embed: s.embed, nameFolders: vi.fn<NewFolderName>(async () => ['']) })
+    await expect(refreshFolderSuggestions(d, alice)).rejects.toThrow(/folder name/)
+  })
+})
+
+describe('parseFolderNames', () => {
+  it('reads one name per group, in order, and rejects anything else', () => {
+    expect(parseFolderNames('{"names":["Reisekosten","Verträge"]}', 2)).toEqual(['Reisekosten', 'Verträge'])
+    expect(() => parseFolderNames('{"names":["A"]}', 2)).toThrow()
+    expect(() => parseFolderNames('{"names":["a/b","c"]}', 2)).toThrow()
+    expect(() => parseFolderNames('not json', 1)).toThrow()
   })
 })
 

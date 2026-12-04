@@ -149,6 +149,30 @@ export const driveFolderSuggestion = pgTable(
 )
 
 /**
+ * New-folder suggestions (migration 0243): loose files of a person no existing folder fits,
+ * grouped by their embeddings; `name` is the folder name the LLM wrote. Accepting makes the
+ * folder at the top of My drive (or reuses a top-level one of exactly that name) and moves
+ * `file_ids` in; `folder_id` is that folder. A dismissed group is not suggested again.
+ */
+export const driveNewFolderSuggestion = pgTable(
+  'drive_new_folder_suggestion',
+  {
+    id: text('id').primaryKey(),
+    ownerId: text('owner_id').notNull(),
+    name: text('name').notNull(),
+    fileIds: text('file_ids').array().notNull(),
+    status: text('status', { enum: ['pending', 'accepted', 'dismissed'] }).notNull(),
+    folderId: text('folder_id').references(() => driveFolder.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('drive_new_folder_suggestion_owner_idx').on(t.ownerId, t.status),
+    check('drive_new_folder_suggestion_status_check', sql`${t.status} in ('pending', 'accepted', 'dismissed')`),
+  ],
+)
+
+/**
  * One row per blob a Drive file or revision points at (migration 0227): its
  * size and how many rows point at it. Kept exact by triggers on drive_file and
  * drive_revision (same transaction, cascades included); storageBytes() sums it.

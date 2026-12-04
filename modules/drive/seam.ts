@@ -46,6 +46,7 @@ export {
   dismissFolderSuggestions,
   folderSuggestionIdsBody,
   listFolderSuggestions,
+  listNewFolderSuggestions,
   liveFolderSuggestDeps,
   refreshFolderSuggestions,
 } from './folder-suggest'
