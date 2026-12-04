@@ -119,12 +119,21 @@ describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
       }),
       'email.mail_list': (input) => {
         expect(input).toEqual({ mailboxId: 'b1', folder: 'inbox', filter: 'unread', sort: 'newest' })
-        return { messages: [{ id: 'm1', from: 'a@x.io', subject: 'Offer', receivedAt: '2026-12-03T07:00:00.000Z' }] }
+        // email.mail_list hands `from` as the stored address object (MailPerson), not a string.
+        return {
+          messages: [
+            { id: 'm1', from: { name: 'Ann Lee', address: 'a@x.io' }, subject: 'Offer', receivedAt: '2026-12-03T07:00:00.000Z' },
+            { id: 'm2', from: { name: null, address: 'b@x.io' }, subject: 'Hi', receivedAt: '2026-12-03T06:00:00.000Z' },
+          ],
+        }
       },
     })
     expect((await buildInbox(d)).email).toEqual({
       unread: 2,
-      newest: [{ messageId: 'm1', from: 'a@x.io', subject: 'Offer', at: '2026-12-03T07:00:00.000Z', href: '/m/email/inbox?box=b1&m=m1' }],
+      newest: [
+        { messageId: 'm1', from: 'Ann Lee', subject: 'Offer', at: '2026-12-03T07:00:00.000Z', href: '/m/email/inbox?box=b1&m=m1' },
+        { messageId: 'm2', from: 'b@x.io', subject: 'Hi', at: '2026-12-03T06:00:00.000Z', href: '/m/email/inbox?box=b1&m=m2' },
+      ],
     })
   })
 
