@@ -575,6 +575,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'email.mail_send',
   'email.mail_star',
   'email.mailbox_list',
+  'email.recipient_suggest',
   // Handover pages (plan/handover.md): every member reads them, the owner writes.
   'handover.add_entry',
   'handover.assign_entry',

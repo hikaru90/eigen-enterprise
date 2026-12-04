@@ -3782,6 +3782,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.recipient_suggest": {
+    input: {
+      "limit"?: number
+      "query": string
+    }
+    output: unknown
+  }
   "email.reputation_check": {
     input: Record<string, never>
     output: unknown
@@ -6852,6 +6859,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mailbox_list",
   "email.mailbox_set_address",
   "email.mailbox_set_disabled",
+  "email.recipient_suggest",
   "email.reputation_check",
   "email.reputation_get",
   "email.reputation_resume",

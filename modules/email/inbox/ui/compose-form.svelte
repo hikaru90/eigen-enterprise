@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ComposeDraft } from '../send'
+  import type { Suggestion } from './recipient-field'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Maximize2 from '@lucide/svelte/icons/maximize-2'
   import Minimize2 from '@lucide/svelte/icons/minimize-2'
@@ -15,6 +16,7 @@
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { fileSize } from './display'
+  import RecipientInput from './recipient-input.svelte'
 
   /**
    * The compose form (S5): new mail, reply, reply all, forward. A plain
@@ -29,6 +31,7 @@
     busy = false,
     error = null,
     agent = null,
+    suggest = suggestFromServer,
   }: {
     draft: ComposeDraft
     submit: SubmitFunction
@@ -37,7 +40,15 @@
     error?: string | null
     /** The server's agent report for `error` ("Copy agent instructions"). */
     agent?: AgentReport | null
+    /** Address autocomplete (the registry read email.recipient_suggest, via the page's GET). */
+    suggest?: (query: string) => Promise<Suggestion[]>
   } = $props()
+
+  async function suggestFromServer(query: string): Promise<Suggestion[]> {
+    const res = await fetch(`/m/email/inbox/recipients?q=${encodeURIComponent(query)}`)
+    if (!res.ok) throw new Error(`Address suggestions failed (${res.status}).`)
+    return ((await res.json()) as { suggestions: Suggestion[] }).suggestions
+  }
 
   const TITLES: Record<ComposeDraft['mode'], () => string> = {
     new: m.email_inbox_new_mail,
@@ -200,29 +211,12 @@
 
     <div class={fieldClass}>
       <label for="compose-to" class={labelClass}>{m.email_inbox_compose_to()}</label>
-      <Input
-        dictation={false}
-        id="compose-to"
-        name="to"
-        bind:ref={toInput}
-        bind:value={to}
-        autocomplete="off"
-        class="h-8"
-        data-testid="compose-to"
-      />
+      <RecipientInput id="compose-to" name="to" bind:ref={toInput} bind:value={to} {suggest} testid="compose-to" />
     </div>
     <div class={fieldClass}>
       <label for="compose-cc" class={labelClass}>{m.email_inbox_compose_cc()}</label>
       <div class="flex min-w-0 items-center gap-2">
-        <Input
-          dictation={false}
-          id="compose-cc"
-          name="cc"
-          bind:value={cc}
-          autocomplete="off"
-          class="h-8"
-          data-testid="compose-cc"
-        />
+        <RecipientInput id="compose-cc" name="cc" bind:value={cc} {suggest} testid="compose-cc" />
         {#if !showBcc}
           <Button
             type="button"
@@ -239,15 +233,13 @@
     {#if showBcc}
       <div class={fieldClass} id="compose-bcc-row">
         <label for="compose-bcc" class={labelClass}>{m.email_inbox_compose_bcc()}</label>
-        <Input
-          dictation={false}
+        <RecipientInput
           id="compose-bcc"
           name="bcc"
           bind:ref={bccInput}
           bind:value={bcc}
-          autocomplete="off"
-          class="h-8"
-          data-testid="compose-bcc"
+          {suggest}
+          testid="compose-bcc"
         />
       </div>
     {:else}

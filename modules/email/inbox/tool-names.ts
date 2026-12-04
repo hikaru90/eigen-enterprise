@@ -4,6 +4,7 @@ export const EMAIL_INBOX_READ_TOOLS = [
   'email.mailbox_admin',
   'email.mail_list',
   'email.mail_read',
+  'email.recipient_suggest',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */

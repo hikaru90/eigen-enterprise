@@ -5910,5 +5910,13 @@
   "brain_source_kind_message": "messages",
   "settings_llm_endpoint_help": "Used when “Use eigenInference” is off. Any OpenAI-compatible endpoint works (OpenRouter, EUrouter, a gateway of your own): its URL and key. It runs every model chosen above, speech included.",
   "settings_llm_endpoint_label": "Endpoint",
-  "welcome_domain_use_hosted": "Use {domain} for now"
+  "welcome_domain_use_hosted": "Use {domain} for now",
+  "email_inbox_recipient_suggestions": "Address suggestions",
+  "email_inbox_recipient_member": "Team",
+  "email_inbox_recipient_contact": "Contact",
+  "email_inbox_recipient_history": "Mailed before",
+  "email_inbox_hide_folders": "Hide folders",
+  "email_inbox_show_folders": "Show folders",
+  "email_inbox_hide_list": "Hide mail list",
+  "email_inbox_show_list": "Show mail list"
 }

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { InboxError } from './errors'
+import { RECIPIENT_LIMIT_MAX, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
 import {
   addAlias,
@@ -44,6 +45,8 @@ export type InboxToolDeps = {
   syncReceiving?: () => Promise<string | null>
   /** Email › Logs › Cancel: a scheduled company mail. */
   cancelScheduled?: (id: string) => Promise<void>
+  /** The caller's visible contacts with an email address (live: Contacts' `contacts.list` as the caller). */
+  contacts?: (ctx: ToolContext) => VisibleContacts
 }
 
 const ROLES = { roles: ['admin', 'member', 'agent'] }
@@ -103,6 +106,12 @@ const sendInput = z
     attachments: z.array(attachment).default([]).describe('same size limits as the compose form'),
   })
   .strict()
+const suggestInput = z
+  .object({
+    query: z.string().max(200).describe('what is typed so far: part of a name or address'),
+    limit: z.number().int().min(1).max(RECIPIENT_LIMIT_MAX).optional(),
+  })
+  .strict()
 const cancelInput = z.object({ id: z.uuid().describe('the scheduled mail (email.log_list)') }).strict()
 
 function mailboxOut(b: MailboxView) {
@@ -150,6 +159,23 @@ async function liveCancel(logId: string): Promise<void> {
   await emailPlatform().cancelScheduled(logId)
 }
 
+/**
+ * Contacts is its own module (loaded from its release bundle), so the inbox reaches it the way any module
+ * does: its registry read, as the caller, so Contacts' visibility rule decides. When the Contacts module is
+ * off there is no `contacts.list` and so no contacts to suggest.
+ */
+function liveContacts(ctx: ToolContext): VisibleContacts {
+  return async () => {
+    const { appKernel } = await import('$lib/server/boot')
+    const registry = (await appKernel()).registry
+    if (!registry.get('contacts.list')) return []
+    const out = (await registry.execute('contacts.list', {}, ctx)) as {
+      contacts: { name: string; channels: { type: string; value: string }[] }[]
+    }
+    return out.contacts.flatMap((c) => c.channels.filter((ch) => ch.type === 'email').map((ch) => ({ name: c.name, address: ch.value })))
+  }
+}
+
 /** The person the call acts as: the principal itself (a member, or an agent key that is one). */
 const actor = (ctx: ToolContext) => ctx.principal.id
 
@@ -158,6 +184,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
   const send = opts.send ?? liveSend
   const sync = opts.syncReceiving ?? liveSync
   const cancel = opts.cancelScheduled ?? liveCancel
+  const contacts = opts.contacts ?? liveContacts
 
   /** As the mailbox pages: a failed receipt-rule sync keeps the change and reports Amazon's reason. */
   const synced = async <T extends object>(out: T) => {
@@ -203,6 +230,14 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         mailboxes: await Promise.all(boxes.map(async (b) => ({ ...mailboxOut(b), folders: await folderCounts(deps, actor(ctx), b.id) }))),
       }
     }),
+    read(
+      'email.recipient_suggest',
+      'Addresses to write to, for the compose form\'s To / Cc / Bcc: company members, the contacts you may see, and the people your mailboxes mailed with, whose name or address contains the query (best matches first). Each with name, address and source (member, contact, history).',
+      suggestInput,
+      async (ctx, input: z.infer<typeof suggestInput>) => ({
+        suggestions: await suggestRecipients(await inbox(), actor(ctx), input, contacts(ctx)),
+      }),
+    ),
     read(
       'email.mailbox_admin',
       'Setup › Mailboxes (owner/admin): every mailbox with holder and counts (no mail content), members with their mailbox, groups, and the verified domains to create addresses on.',
