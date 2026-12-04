@@ -136,6 +136,25 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.dedupe_decide": {
+    input: {
+      "choice": "same" | "different"
+      "pairId": string
+    }
+    output: unknown
+  }
+  "brain.dedupe_status": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.dedupe_suggestions": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
   "brain.entity_get": {
     input: {
       "id": string
@@ -1711,6 +1730,16 @@ export type CoreApiTools = {
         }>
         "unread": number
       }) | null
+      "recap": ({
+        "enabled": boolean
+        "latest": ({
+          "at": string
+          "day": string
+          "text": string
+        }) | null
+        "nextAt": string | null
+        "timeZone": string | null
+      }) | null
       "today": ({
         "date": string
         "events": Array<{
@@ -1723,6 +1752,37 @@ export type CoreApiTools = {
           "title": string
         }>
       }) | null
+    }
+  }
+  "dashboard.inbox_done": {
+    input: {
+      "id": string
+      "kind": "approval" | "decision" | "question" | "module"
+    }
+    output: {
+      "done": boolean
+      "id": string
+      "kind": "approval" | "decision" | "question" | "module"
+    }
+  }
+  "dashboard.inbox_done_list": {
+    input: Record<string, never>
+    output: {
+      "items": Array<{
+        "id": string
+        "kind": "approval" | "decision" | "question" | "module"
+      }>
+    }
+  }
+  "dashboard.inbox_undone": {
+    input: {
+      "id": string
+      "kind": "approval" | "decision" | "question" | "module"
+    }
+    output: {
+      "done": boolean
+      "id": string
+      "kind": "approval" | "decision" | "question" | "module"
     }
   }
   "dashboard.patterns": {
@@ -1768,18 +1828,18 @@ export type CoreApiTools = {
   "dashboard.sections": {
     input: Record<string, never>
     output: {
-      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
     }
   }
   "dashboard.set_sections": {
     input: {
-      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
     }
     output: {
-      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
-      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "hidden": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
     }
   }
   "decisions.answer": {
@@ -5394,6 +5454,19 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "recap.latest": {
+    input: Record<string, never>
+    output: {
+      "enabled": boolean
+      "latest": ({
+        "at": string
+        "day": string
+        "text": string
+      }) | null
+      "nextAt": string | null
+      "timeZone": string | null
+    }
+  }
   "recap.run_now": {
     input: Record<string, never>
     output: ({
@@ -6428,6 +6501,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "assistant.follow_up_cancel",
   "assistant.follow_up_list",
   "assistant.follow_up_schedule",
+  "brain.dedupe_decide",
+  "brain.dedupe_status",
+  "brain.dedupe_suggestions",
   "brain.entity_get",
   "brain.entity_list",
   "brain.entity_merge",
@@ -6564,6 +6640,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "coworkers.templates",
   "coworkers.update",
   "dashboard.inbox",
+  "dashboard.inbox_done",
+  "dashboard.inbox_done_list",
+  "dashboard.inbox_undone",
   "dashboard.patterns",
   "dashboard.patterns_refresh",
   "dashboard.sections",
@@ -6928,6 +7007,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "questions.get",
   "questions.list",
   "questions.tags",
+  "recap.latest",
   "recap.run_now",
   "recap.settings_get",
   "recap.settings_set",

@@ -1080,6 +1080,100 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "enum": [
+              "same",
+              "different"
+            ],
+            "type": "string"
+          },
+          "pairId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "pairId"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.dedupe_decide",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.dedupe_status",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.dedupe_suggestions",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
@@ -10238,6 +10332,67 @@
               }
             ]
           },
+          "recap": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "latest": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "day": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "day",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "nextAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "timeZone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "latest",
+                  "nextAt",
+                  "timeZone"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "today": {
             "anyOf": [
               {
@@ -10307,7 +10462,199 @@
           "drive",
           "email",
           "messages",
+          "recap",
           "today"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The item’s id from its source (approval id, decision id, question id, module notice id).",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "description": "approval (a pending approval: ticking off does not decide it), decision (a decision question), question (a colleague’s question), module (a module notice; id as dashboard shows it, failed/<module>/<since> or deploy/<module>/<commit>).",
+            "enum": [
+              "approval",
+              "decision",
+              "question",
+              "module"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.inbox_done",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "approval",
+              "decision",
+              "question",
+              "module"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "done",
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.inbox_done_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "approval",
+                    "decision",
+                    "question",
+                    "module"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The item’s id from its source (approval id, decision id, question id, module notice id).",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "description": "approval (a pending approval: ticking off does not decide it), decision (a decision question), question (a colleague’s question), module (a module notice; id as dashboard shows it, failed/<module>/<since> or deploy/<module>/<commit>).",
+            "enum": [
+              "approval",
+              "decision",
+              "question",
+              "module"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.inbox_undone",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "approval",
+              "decision",
+              "question",
+              "module"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "done",
+          "id",
+          "kind"
         ],
         "type": "object"
       },
@@ -10563,6 +10910,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -10579,6 +10927,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -10619,6 +10968,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -10635,6 +10985,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -10663,6 +11014,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -10679,6 +11031,7 @@
             "items": {
               "enum": [
                 "needs_you",
+                "recap",
                 "messages",
                 "coworkers",
                 "calls",
@@ -31430,6 +31783,81 @@
         "roles": [
           "admin",
           "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "recap",
+      "name": "recap.latest",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "day": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "at",
+                  "day",
+                  "text"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "latest",
+          "nextAt",
+          "timeZone"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
           "member"
         ]
       }
