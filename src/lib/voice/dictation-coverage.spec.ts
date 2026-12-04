@@ -18,6 +18,7 @@ const repo = path.resolve(here, '../../..')
 
 /** Components with raw free-text fields and no dictation, each with why. */
 const NO_DICTATION: Record<string, string> = {
+  'src/routes/(nucleus)/settings/drive-storage/+page.svelte': 'bucket name, region, endpoint URL and access keys: credentials and identifiers, never spoken',
   'modules/calendar/ui/booking-pages.svelte': 'a booking page title, numbers, an IANA time zone and weekday times: short settings fields',
   'modules/calendar/ui/public-booking.svelte': 'a guest’s name and email address on the public booking page (no signed-in speech-to-text)',
   'modules/calls/ui/new-call-form.svelte': 'the guests field filters members to pick as chips (search-as-filter)',
