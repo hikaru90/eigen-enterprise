@@ -795,6 +795,12 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'domains.set_target',
   'drive.app_run',
   'drive.app_stop',
+  // Where Drive keeps its files (disk or S3): owner and admins; saving and the copy are a person's own act.
+  'drive.storage_get',
+  'drive.storage_migrate_start',
+  'drive.storage_migrate_status',
+  'drive.storage_set_s3',
+  'drive.storage_test',
   'email.contact_add',
   'email.contact_lists',
   'email.contact_remove',

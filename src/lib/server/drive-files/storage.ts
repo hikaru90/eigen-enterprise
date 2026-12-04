@@ -1,8 +1,7 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID, type DecipherGCM } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { link, mkdir, open, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { compose } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
 /**
@@ -290,13 +289,15 @@ const STAGE_CIPHER = 'aes-256-ctr'
 /**
  * Where staged bytes go on commit: `refresh` answers whether the blob is stored
  * already (and refreshes its time, as put does, for the blob sweep's grace
- * period); `write` stores the sealed stream (SEAL_MAGIC | iv | ciphertext |
- * tag, exactly `sealedLength` bytes) under `sha` all-or-nothing: the stream
- * errors at its end, before the tag, when the staged bytes changed.
+ * period); `write` stores the sealed bytes (SEAL_MAGIC | iv | ciphertext |
+ * tag, exactly `sealedLength` bytes) under `sha` all-or-nothing: it hands
+ * `pipeInto` the stream they go to (one pipeline from the staging file, so
+ * memory stays flat); that pipeline fails before the tag when the staged
+ * bytes changed.
  */
 export type BlobSink = {
   refresh(sha: string): Promise<boolean>
-  write(sha: string, sealed: AsyncIterable<Buffer>, sealedLength: number): Promise<void>
+  write(sha: string, pipeInto: (destination: NodeJS.WritableStream) => Promise<void>, sealedLength: number): Promise<void>
 }
 
 /** The sealed size of `plainSize` bytes (sealBlob's layout). */
@@ -314,12 +315,12 @@ function diskSink(root: string): BlobSink {
         throw err
       }
     },
-    async write(sha, sealed) {
+    async write(sha, pipeInto) {
       const target = blobPath(root, sha)
       await mkdir(dirname(target), { recursive: true })
       const tmp = `${target}.${randomUUID()}.tmp`
       try {
-        await pipeline(sealed, createWriteStream(tmp, { flags: 'wx', mode: 0o600 }))
+        await pipeInto(createWriteStream(tmp, { flags: 'wx', mode: 0o600 }))
         // Write-then-rename: a crash never leaves a half blob under its final name.
         await rename(tmp, target)
       } catch (err) {
@@ -388,19 +389,23 @@ export async function stageBlobTo(stagingDir: string, key: Buffer, source: Async
       const seal = createCipheriv('aes-256-gcm', key, sealIv)
       seal.setAAD(aadOf(sha))
       const check = createHash('sha256')
-      async function* sealed(): AsyncIterable<Buffer> {
-        yield Buffer.concat([SEAL_MAGIC, sealIv])
-        for await (const chunk of compose(...decrypted()) as AsyncIterable<Buffer>) {
-          check.update(chunk)
-          yield seal.update(chunk)
-        }
-        // Checked before the tag: a changed staging file never becomes a complete blob.
-        if (check.digest('hex') !== sha)
-          throw new Error(`the staged bytes for ${sha} changed on disk before they were stored; nothing was stored`)
-        yield seal.final()
-        yield seal.getAuthTag()
-      }
-      await sink.write(sha, sealed(), sealedLengthOf(size))
+      const pipeInto = (destination: NodeJS.WritableStream) => pipeline(
+        ...decrypted(),
+        async function* (src: AsyncIterable<Buffer>) {
+          yield Buffer.concat([SEAL_MAGIC, sealIv])
+          for await (const chunk of src) {
+            check.update(chunk)
+            yield seal.update(chunk)
+          }
+          // Checked before the tag: a changed staging file never becomes a complete blob.
+          if (check.digest('hex') !== sha)
+            throw new Error(`the staged bytes for ${sha} changed on disk before they were stored; nothing was stored`)
+          yield seal.final()
+          yield seal.getAuthTag()
+        },
+        destination,
+      )
+      await sink.write(sha, pipeInto, sealedLengthOf(size))
       state = 'committed'
       await rm(path, { force: true })
       return { created: true }
@@ -458,7 +463,7 @@ async function* streamBlob(root: string, key: Buffer, sha: string): AsyncIterabl
  */
 export async function* unsealStream(key: Buffer, sha: string, chunks: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
   const headLen = SEAL_MAGIC.length + IV_BYTES
-  let d: ReturnType<typeof createDecipheriv> | null = null
+  let d: DecipherGCM | null = null
   let pending = Buffer.alloc(0)
   for await (const raw of chunks) {
     let all = Buffer.concat([pending, Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength)])

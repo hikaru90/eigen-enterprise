@@ -27,6 +27,7 @@ import {
 } from './folder-suggest'
 import { createDriveFileTools } from './file-tools'
 import { createDriveRevisionTools } from './revision-tools'
+import { createDriveStorageTools } from './storage-tools'
 import { createDriveImageTools } from './image-tools'
 import { DRIVE_MODULE_ID } from './manifest'
 import { createDrivePdfTools } from './pdf-tools'
@@ -141,6 +142,11 @@ export function actorOf(ctx: ToolContext): Actor {
 
 /** Every member's own Drive access; the brain reaches it as the member. */
 const DRIVE_ROLES = ['admin', 'member', 'agent']
+
+async function liveStorageAdmin() {
+  const { liveDriveStorageAdmin } = await import('$lib/server/drive-files/live-storage')
+  return liveDriveStorageAdmin()
+}
 
 async function liveService(): Promise<DriveService> {
   const { driveService } = await import('./index')
@@ -421,6 +427,7 @@ export function createDriveTools(opts: DriveToolDeps = {}): ToolDescriptor[] {
     },
     ...createDriveFileTools({ service }),
     ...createDriveRevisionTools({ service, chat }),
+    ...createDriveStorageTools({ admin: liveStorageAdmin, roleOf }),
     ...createDrivePdfTools({ service }),
     ...createDriveImageTools({ service }),
     ...createDrivePdfAnnotateTools({ service }),

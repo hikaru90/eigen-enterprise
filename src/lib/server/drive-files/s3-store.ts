@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto'
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -220,7 +220,24 @@ export function s3BlobStore(opts: { objects: ObjectStore; prefix: string; key: B
     stage(source) {
       return stageBlobTo(stagingDir, key, source, {
         refresh: (sha) => objects.touch(keyOf(sha)),
-        write: (sha, sealed, length) => objects.put(keyOf(sha), sealed, length),
+        async write(sha, pipeInto, length) {
+          // The upload reads what the sealing pipeline writes; either failing fails the commit.
+          const body = new PassThrough()
+          let sealError: unknown = null
+          const sealing = pipeInto(body)
+          sealing.catch((e: unknown) => (sealError = e)) // surfaced below, after the upload settles
+          const upload = objects.put(keyOf(sha), body, length)
+          try {
+            await upload
+          } catch (err) {
+            // A sealing failure first (the staged bytes changed) is the cause; the upload only saw its stream end.
+            const cause = sealError
+            body.destroy()
+            await sealing.catch(() => undefined)
+            throw cause ?? err
+          }
+          await sealing
+        },
       })
     },
     has: async (sha) => (await objects.head(keyOf(sha))) !== null,

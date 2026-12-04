@@ -3247,6 +3247,42 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "drive.storage_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_migrate_start": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_migrate_status": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_set_s3": {
+    input: {
+      "access_key_id": string
+      "bucket": string
+      "endpoint"?: string | null
+      "path_style"?: boolean
+      "prefix"?: string
+      "region": string
+      "secret_access_key"?: string | null
+    }
+    output: unknown
+  }
+  "drive.storage_test": {
+    input: {
+      "access_key_id"?: string
+      "bucket"?: string
+      "endpoint"?: string | null
+      "path_style"?: boolean
+      "prefix"?: string
+      "region"?: string
+      "secret_access_key"?: string | null
+    }
+    output: unknown
+  }
   "drive.suggest_archive": {
     input: {
       "older_than_days"?: number
@@ -6586,6 +6622,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.sheet_validation_clear",
   "drive.sheet_validation_set",
   "drive.sheet_write",
+  "drive.storage_get",
+  "drive.storage_migrate_start",
+  "drive.storage_migrate_status",
+  "drive.storage_set_s3",
+  "drive.storage_test",
   "drive.suggest_archive",
   "drive.summarize_revision_diff",
   "drive.trash",
