@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { createSheetEditor, workbookNotes } from './editor'
 import { XlsxLossError } from './ops'
@@ -355,5 +355,22 @@ describe('xlsx editor: rows and columns', () => {
     expect(val(out, 'S', 1, 0)?.value).toBe(1)
     expect(xml(out, 'xl/drawings/drawing1.xml')).toContain('<xdr:row>2</xdr:row>')
     expect(parts(out)['xl/tables/table1.xml']).toEqual(parts(bytes)['xl/tables/table1.xml'])
+  })
+})
+
+describe('xlsx editor: Excel [trash] leftovers (wish f4e437f1)', () => {
+  const withTrash = () => {
+    const files = unzipSync(budgetBook())
+    files['[trash]/0000.dat'] = new Uint8Array([0, 1, 2, 3])
+    return zipSync(files)
+  }
+
+  it('opens a workbook with an unreferenced, untyped [trash]/0000.dat, lists its notes, and saves a package without it', () => {
+    const ed = createSheetEditor(withTrash())
+    expect(() => workbookNotes(ed)).not.toThrow()
+    ed.apply({ op: 'set_cells', sheet: 'Budget', cells: [{ ref: 'A9', value: 'x' }] })
+    const out = ed.toBytes()
+    expect(Object.keys(parts(out))).not.toContain('[trash]/0000.dat')
+    expect(reopen(out).sheet('Budget').cells.get(cellKey(8, 0))?.value).toBe('x')
   })
 })
