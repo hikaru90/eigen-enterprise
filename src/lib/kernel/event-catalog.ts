@@ -45,6 +45,8 @@ export const CORE_EVENTS = {
   'backup.alert': { module: 'backups', payload: null },
   'backup.run_failed': { module: 'backups', payload: null },
   'backup.run_succeeded': { module: 'backups', payload: null },
+  // The server: ee's watchdog restarted a hung slot (src/lib/server/substrate/watchdog-notice.ts).
+  'substrate.watchdog_restarted': { module: 'website', payload: null },
   // Members: access grants, groups, open join.
   'access.grants_set': { module: 'members', payload: null },
   'members.group_created': { module: 'members', payload: null },

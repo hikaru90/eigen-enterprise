@@ -10,6 +10,7 @@ import { hashApiKey } from '$lib/server/api-keys/api-key-utils'
 import { isApiKeyRoute, parseBearerApiKey } from '$lib/server/api-keys/bearer-routes'
 import { auth } from '$lib/server/auth'
 import { startBackupHealthTicker } from '$lib/server/backups/live'
+import { startWatchdogNoticeTicker } from '$lib/server/substrate/watchdog-notice-live'
 import { bootApp } from '$lib/server/boot'
 import { failOfficialModules, officialModulesReady } from '$lib/module-host/mount-table'
 import { csrfRefusal, isForbiddenCrossSiteForm } from '$lib/server/csrf'
@@ -55,6 +56,8 @@ if (!building) {
   startBackupHealthTicker()
   // A new platform release: one push to the owner and admins, linking Settings → Updates (wish 9641ea7f).
   startReleaseNoticeTicker()
+  // ee's watchdog restarted a hung slot: one push to the owner and a bell item (incident 2026-12-03, step 10).
+  startWatchdogNoticeTicker()
   // Composition root: kernel → orchestrator → chat gateway. bootApp memoizes,
   // so repeated hook loads boot once per process; a failed boot logs and fails
   // loud (unhandled rejection) — the memo is cleared so the next call retries.

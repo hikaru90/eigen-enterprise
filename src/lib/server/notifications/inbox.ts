@@ -15,10 +15,11 @@
  * in `unread` and mark read the same way. Due reminders (`reminders`, kind
  * reminder) and a new platform release for the owner/admins (`releases`, kind
  * release) are their own lists for the same reason. The person's daily recap (kind recap, wish
- * b91e73fa) is one of `items`: the bell lists every item the same way.
+ * b91e73fa) is one of `items`: the bell lists every item the same way. A hung slot ee's watchdog
+ * restarted (kind server, owner only) is its own list `serverAlerts` (substrate/watchdog-notice.ts).
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server'
 
 export type InboxItem = {
   key: string
@@ -33,13 +34,15 @@ export type InboxItem = {
 export type MentionItem = InboxItem & { kind: 'mention' }
 export type ReminderItem = InboxItem & { kind: 'reminder' }
 export type ReleaseItem = InboxItem & { kind: 'release' }
-export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release'> }
-export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; unread: number }
+export type ServerItem = InboxItem & { kind: 'server' }
+export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release' | 'server'> }
+export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; serverAlerts: ServerItem[]; unread: number }
 
 const isMention = (i: InboxItem): i is MentionItem => i.kind === 'mention'
 const isReminder = (i: InboxItem): i is ReminderItem => i.kind === 'reminder'
 const isRelease = (i: InboxItem): i is ReleaseItem => i.kind === 'release'
-const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i)
+const isServer = (i: InboxItem): i is ServerItem => i.kind === 'server'
+const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i) && !isServer(i)
 
 export type InboxSourceItem = Omit<InboxItem, 'unread'>
 
@@ -65,6 +68,7 @@ export async function loadInbox(d: InboxDeps, userId: string): Promise<Inbox> {
     mentions: items.filter(isMention),
     reminders: items.filter(isReminder),
     releases: items.filter(isRelease),
+    serverAlerts: items.filter(isServer),
     unread: items.filter((i) => i.unread).length,
   }
 }
