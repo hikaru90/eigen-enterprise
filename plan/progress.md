@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Release v0.5.62 (round 6; tag on `81e4934e`)
+
+- Push gate green after three integration fixes: the core-API contract lock, the host surface, and specs following Recap off the sidebar plus the new tools and guard loads' `parent()`.
+- Tag gate: the first run failed on 2 e2e tests that encoded the old forced colours (`brand-wide`: black frame by default; `website-apps`: settings pinned light under dark). Updated to the real theme (light frame #fafafa by default and the black night frame under dark; settings follow dark). The second run was green: upgrade rehearsal, and smarter-gate selection re-ran 9 e2e tests. GitHub release run 47316472537.
+- **Not installed on any box.** cerberus already has `DB_POOL_MAX=20`. ee-one has no open wishes.
+- **Board (cerberus):** b8ee8878, b62eee0d, f4e437f1, 10323d4d and d43077fa in progress with German notes until installed; 39774b9d waits for a real folder and big-file test.
+- Pruned: all r6 worktrees and branches, `smarter-gate`, `t3/e2e-line-level-test-selection`.
+
 ## 2026-12-04 — Round 6: nine streams + three follow-ups merged (plan `plan/wishes-2026-12-04-round-6.md`; owner: "take the latest round of contributions … use subagents … fix it", then "you're on your own")
 
 - **Owner decisions:** `DB_POOL_MAX` 20 now (cerberus set by `ee secret set os DB_POOL_MAX`, slot b redeployed health-gated, `/healthz` 200; code default 20 from this release). Brain intake faster with a cap. Duplicates: automatic background dedupe. Gate branches finished and merged. Presence controls only in the main sidebar. Opper billing waits (Stripe not connected).
