@@ -53,9 +53,11 @@ describe('the company modules’ data in the export (U2 D7)', () => {
           appVersion: '0.5.39',
           requestedBy: 'u1',
           now: () => new Date('2026-11-24T12:00:00Z'),
+          embedding: { model: null, dimensions: 1536 },
         },
         {
           catalog: async () => ({}),
+          vectorColumns: async () => ({}),
           rows: async function* () {},
           files: () =>
             extensionExportFiles({

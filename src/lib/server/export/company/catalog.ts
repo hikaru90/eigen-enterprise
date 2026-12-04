@@ -1,4 +1,5 @@
 import type { Catalog } from './plan'
+import type { VectorColumns } from './vectors'
 import type postgres from 'postgres'
 
 /**
@@ -21,6 +22,25 @@ export async function readCatalog(sql: postgres.Sql): Promise<Catalog> {
   for (const r of rows) {
     const key = r.table_schema === 'public' ? r.table_name : `${r.table_schema}.${r.table_name}`
     ;(out[key] ??= []).push(r.column_name)
+  }
+  return out
+}
+
+/** Every pgvector column with its declared dimensions (pgvector keeps them in atttypmod), same table keys as readCatalog. */
+export async function readVectorColumns(sql: postgres.Sql): Promise<VectorColumns> {
+  const rows = await sql<{ nspname: string; relname: string; attname: string; dims: number }[]>`
+    SELECT n.nspname, c.relname, a.attname, a.atttypmod AS dims
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid AND c.relkind IN ('r', 'p')
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_type ty ON ty.oid = a.atttypid AND ty.typname = 'vector'
+    WHERE a.attnum > 0 AND NOT a.attisdropped
+      AND n.nspname NOT IN ${sql(SYSTEM_SCHEMAS as unknown as string[])}
+    ORDER BY n.nspname, c.relname, a.attnum`
+  const out: Record<string, { column: string; dimensions: number }[]> = {}
+  for (const r of rows) {
+    const key = r.nspname === 'public' ? r.relname : `${r.nspname}.${r.relname}`
+    ;(out[key] ??= []).push({ column: r.attname, dimensions: r.dims })
   }
   return out
 }

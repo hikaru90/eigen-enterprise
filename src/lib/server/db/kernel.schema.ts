@@ -148,4 +148,13 @@ export const companyExport = pgTable('company_export', {
   expiresAt: timestamp('expires_at', { withTimezone: true }),
 })
 
-export type CompanyExportSummary = { tables: number; rows: number; privateRows: number; files: number; excluded: number }
+export type CompanyExportSummary = {
+  tables: number
+  rows: number
+  privateRows: number
+  files: number
+  excluded: number
+  /** The embedding model that made the exported vectors (absent on exports before 2026-12-04). */
+  embeddingModel?: string | null
+  vectorTables?: number
+}

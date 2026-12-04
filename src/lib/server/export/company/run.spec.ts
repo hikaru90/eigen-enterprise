@@ -30,6 +30,7 @@ function ports(over: Partial<CompanyExportPorts> = {}): CompanyExportPorts {
   }
   return {
     catalog: async () => ({ contact: ['id', 'owner_id', 'name'], session: ['id'], llm_key: ['id', 'provider', 'api_key'], 'cron.job': ['jobid'] }),
+    vectorColumns: async () => ({ contact: [{ column: 'embedding', dimensions: 1536 }], session: [{ column: 'embedding', dimensions: 1536 }] }),
     rows: async function* (sql) {
       const table = /FROM "([a-z_]+)"/.exec(sql)![1]
       yield byTable[table].map((row) => ({ row }))
@@ -49,6 +50,7 @@ const input = (file: string) => ({
   appVersion: '0.5.38',
   requestedBy: 'u1',
   now: () => new Date('2026-11-23T12:00:00Z'),
+  embedding: { model: 'openai/text-embedding-3-small', dimensions: 1536 },
 })
 
 describe('buildCompanyExport', () => {
@@ -80,6 +82,19 @@ describe('buildCompanyExport', () => {
     expect(strFromU8(zip['RECONNECT.md'])).toContain('`llm_key` (1 rows): `api_key`')
     expect(strFromU8(zip['README.md'])).toContain('- `session`: sign-in sessions')
     expect(bytes).toBe(readFileSync(file).byteLength)
+  })
+
+  it('vectors are included with a model manifest: the embedding model and dimensions per exported table', async () => {
+    const file = tmpFile()
+    const { manifest } = await buildCompanyExport(input(file), ports())
+    const zip = unzipSync(readFileSync(file))
+    expect(manifest.vectors).toEqual({
+      model: 'openai/text-embedding-3-small',
+      dimensions: 1536,
+      tables: [{ table: 'contact', model: 'openai/text-embedding-3-small', columns: [{ column: 'embedding', dimensions: 1536 }] }],
+    })
+    expect(JSON.parse(strFromU8(zip['manifest.json'])).vectors).toEqual(manifest.vectors)
+    expect(strFromU8(zip['README.md'])).toContain('openai/text-embedding-3-small, 1536 dimensions')
   })
 
   it('refuses before writing anything when a table has no rule', async () => {

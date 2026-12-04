@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { StreamingArchive, type ArchiveEntry } from './archive'
 import { planCompanyExport, type Catalog, type TablePlan, type TableRule } from './plan'
+import { vectorManifest, type EmbeddingIdentity, type VectorColumns, type VectorManifest } from './vectors'
 
 /**
  * Builds the company export archive (plan/phase-export.md §3, X1): every
@@ -20,6 +21,8 @@ export type ExportFile = {
 export type CompanyExportPorts = {
   /** Every table of the company database with its columns, catalog order. */
   catalog(): Promise<Catalog>
+  /** Every pgvector column with its declared dimensions (for the vector manifest). */
+  vectorColumns(): Promise<VectorColumns>
   /** Streams the planned SELECT's `row` column in batches. */
   rows(sql: string): AsyncIterable<readonly Record<string, unknown>[]>
   /** The company's files the export carries (private ones already left out). */
@@ -35,6 +38,8 @@ export type CompanyExportInput = {
   appVersion: string
   requestedBy: string
   now: () => Date
+  /** The install's embedding model and dimensions: the exported vectors were made with it. */
+  embedding: EmbeddingIdentity
 }
 
 export type TableReport = { table: string; rows: number; privateRows: number; secretColumns: string[] }
@@ -47,6 +52,8 @@ export type CompanyExportManifest = {
   requestedBy: string
   tables: TableReport[]
   excluded: { table: string; reason: string }[]
+  /** Which embedding model made the exported vectors, per table (an import reuses them only on a match). */
+  vectors: VectorManifest
   entries: ArchiveEntry[]
 }
 
@@ -70,6 +77,7 @@ async function* jsonLines(plan: Extract<TablePlan, { export: 'rows' }>, ports: C
 export async function buildCompanyExport(input: CompanyExportInput, ports: CompanyExportPorts): Promise<CompanyExportResult> {
   // The plan is checked before a single byte is written: an unclassified table stops here.
   const plan = planCompanyExport(await ports.catalog(), input.rules, input.excludedSchemas)
+  const vectors = vectorManifest(plan, await ports.vectorColumns(), input.embedding)
   const archive = new StreamingArchive(input.file)
   try {
     const tables: TableReport[] = []
@@ -93,6 +101,7 @@ export async function buildCompanyExport(input: CompanyExportInput, ports: Compa
       requestedBy: input.requestedBy,
       tables,
       excluded,
+      vectors,
     }
     await archive.addText('README.md', readme(manifestBase))
     await archive.addText('RECONNECT.md', reconnect(tables))
@@ -121,6 +130,9 @@ eigenEnterprise to read it.
 - \`files/\`: the company's files with their original bytes.
 - \`manifest.json\`: every file in this archive with its size and sha256, the row
   count per table, and the tables left out with the reason.
+- Vector columns (\`embedding\`) are the brain's search index. \`manifest.json\` → \`vectors\` names the
+  embedding model (${m.vectors.model ?? 'none pinned yet'}, ${m.vectors.dimensions} dimensions) that made them, so an import into an
+  install with the same model reuses them instead of embedding everything again.
 - \`RECONNECT.md\`: the keys and connections to set up again. Secrets are never exported.
 
 ## Private data

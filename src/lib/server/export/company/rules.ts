@@ -15,7 +15,8 @@ import type { TableRule } from './plan'
  * private Memory, busy/private calendar events, unshared call answers, DM calls)
  * and a member's own spaces (assistant chats, reminders, settings) are metadata. Metadata is what a camera could
  * observe: whose, when, how big, with whom (by member id). Names, titles,
- * bodies, addresses and embeddings are content.
+ * bodies, addresses and embeddings are content. Embeddings of exported rows travel with the
+ * embedding model that made them (vectors.ts, owner decision 2026-12-04).
  *
  * A new table fails the export (and plan-rules.pg.spec.ts) until it is classified here.
  */
@@ -294,7 +295,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   brain_wiki_citation: full,
   brain_wiki_log: full,
   brain_wiki_schema: full,
-  brain_wiki_page_embedding: excluded('derived from the wiki pages (search vectors); the wiki pass embeds them again'),
+  // Derived but portable (owner decision 2026-12-04): the search vectors travel with their embedding model in
+  // manifest.json → vectors, so an install with the same model reuses them (vectors.ts) instead of embedding again.
+  brain_wiki_page_embedding: full,
   thought_neighbor: excluded('derived from Memory (nearest neighbours); rebuilt from thought'),
   entity_top_thoughts: excluded('derived from Memory (ranking cache)'),
   entity_resolution_log: excluded('derived from Memory (how mentions were matched)'),
