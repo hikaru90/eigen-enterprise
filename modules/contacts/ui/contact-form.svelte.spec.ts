@@ -184,8 +184,8 @@ describe('contact-form.svelte: tell me about them', () => {
     }
   })
 
-  it('without speech (no OpenRouter) the mic says why — typing still works', async () => {
-    appPage.data = { shell: { dictation: { ready: false, missing: 'openrouter_key' } } }
+  it('without speech (no endpoint key) the mic says why — typing still works', async () => {
+    appPage.data = { shell: { dictation: { ready: false, missing: 'endpoint_key' } } }
     const read = vi.fn(async () => draft({ name: 'Mara Voss' }))
     render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read })
     await expect.element(page.getByTestId('contact-describe-voice-mic')).toBeDisabled()
