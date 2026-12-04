@@ -167,6 +167,8 @@ describe('the Mailboxes admin view', () => {
         aliases: ['ana@example.com'],
         kind: 'personal',
         holder: 'Ana Lind',
+        ownerId: null,
+        groupId: null,
         displayName: null,
         disabled: false,
         messages: 2,

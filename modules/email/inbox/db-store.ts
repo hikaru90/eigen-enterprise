@@ -4,7 +4,8 @@ import { and, asc, desc, eq, exists, getTableColumns, ilike, inArray, isNull, no
 import { z } from 'zod'
 import type { AppDatabase } from '$lib/server/db/context'
 import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
-import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxes } from '$lib/server/db/inbox.schema'
+import { inboxAttachments, inboxLabels, inboxMessageLabels, inboxMessages, mailboxAddresses, mailboxCatchAlls, mailboxes } from '$lib/server/db/inbox.schema'
+import { mailDomains } from '$lib/server/db/email.schema'
 import { HIDDEN_FROM_VIEWS, INBOX_NOTIFY_CHANNEL } from './store'
 import { LABEL_COLORS, VERDICTS } from './types'
 
@@ -286,6 +287,24 @@ export function dbInboxStore(db: AppDatabase): InboxStore {
         if (!m) throw new Error(`inbox message ${messageId} not found`)
         await tx.execute(sql`select pg_notify(${INBOX_NOTIFY_CHANNEL}, ${m.mailboxId})`)
       })
+    },
+    async listCatchAlls() {
+      const rows = await db
+        .select({ ...getTableColumns(mailboxCatchAlls), domain: mailDomains.name })
+        .from(mailboxCatchAlls)
+        .innerJoin(mailDomains, eq(mailDomains.id, mailboxCatchAlls.domainId))
+        .orderBy(asc(mailDomains.name))
+      return rows.map((r) => ({ ...r, domain: r.domain.toLowerCase() }))
+    },
+    async setCatchAll(row) {
+      const values = { domainId: row.domainId, mailboxId: row.mailboxId, createdBy: row.createdBy, createdAt: row.createdAt }
+      await db
+        .insert(mailboxCatchAlls)
+        .values(values)
+        .onConflictDoUpdate({ target: mailboxCatchAlls.domainId, set: { mailboxId: values.mailboxId, createdBy: values.createdBy, createdAt: values.createdAt } })
+    },
+    async clearCatchAll(domainId) {
+      await db.delete(mailboxCatchAlls).where(eq(mailboxCatchAlls.domainId, domainId))
     },
     async stats() {
       const result = await db.execute(sql`

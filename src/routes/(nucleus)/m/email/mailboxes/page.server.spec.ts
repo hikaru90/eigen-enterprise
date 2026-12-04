@@ -164,4 +164,22 @@ describe('Email › Setup › Mailboxes', () => {
       actions.assign(form({ memberId: 'ana', localPart: 'x', domainId: 'd-1' })),
     ).rejects.toMatchObject({ status: 403 })
   })
+
+  it('creates a shared address owned by one person, hands it to someone else, and sets the domain catch-all', async () => {
+    await actions.shared(form({ ownerId: 'ana', localPart: 'hello', domainId: 'd-1' }))
+    const admin = async () =>
+      (await run()).admin as {
+        mailboxes: Array<{ id: string; address: string; ownerId: string | null; holder: string }>
+        catchAlls: Array<{ domainId: string; mailboxId: string }>
+      }
+    const hello = (await admin()).mailboxes.find((m) => m.address === 'hello@example.com')!
+    expect(hello).toMatchObject({ ownerId: 'ana', holder: 'Ana Lind' })
+    await actions.setOwner(form({ mailboxId: hello.id, memberId: 'ben' }))
+    expect((await admin()).mailboxes[0]).toMatchObject({ ownerId: 'ben', holder: 'Ben Ode' })
+    await actions.catchAll(form({ domainId: 'd-1', mailboxId: hello.id }))
+    expect((await admin()).catchAlls).toEqual([{ domainId: 'd-1', mailboxId: hello.id }])
+    await actions.catchAll(form({ domainId: 'd-1', mailboxId: '' }))
+    expect((await admin()).catchAlls).toEqual([])
+    expect(syncs).toHaveBeenCalledTimes(4)
+  })
 })

@@ -10,7 +10,9 @@ import {
   mailboxAdmin,
   readableMailboxes,
   removeAlias,
+  setCatchAll,
   setMailboxDisabled,
+  setMailboxOwner,
 } from '../../../../../../modules/email/inbox/service'
 import { syncMailReceiving } from '../../../../../../modules/email/platform/receiving-sync'
 import { act, field, receivingReport, requireAdmin, requireMember } from '../access.server'
@@ -32,8 +34,8 @@ async function synced<T extends Record<string, unknown>>(
 
 /**
  * Email › Setup › Mailboxes (plan/email-inbox.md S1): the owner and admins
- * assign receiving addresses — a personal one per member, shared ones per
- * group, aliases — and see counts and sizes, never mail content. A member sees
+ * assign receiving addresses — a personal one per member, shared ones owned by
+ * one member or read by a group, aliases, each domain's catch-all — and see counts and sizes, never mail content. A member sees
  * the addresses they read.
  */
 export const load: PageServerLoad = async ({ locals }) => {
@@ -67,13 +69,38 @@ export const actions: Actions = {
     const me = await requireAdmin(locals)
     const form = await request.formData()
     return act('shared', 'Creating a shared mailbox', async () => {
+      const ownerId = field(form, 'ownerId')
+      const groupId = field(form, 'groupId')
       const box = await createSharedMailbox(await inboxDeps(), me.userId, {
-        groupId: field(form, 'groupId'),
+        ...(ownerId ? { ownerId } : {}),
+        ...(groupId ? { groupId } : {}),
         localPart: field(form, 'localPart'),
         domainId: field(form, 'domainId'),
         displayName: field(form, 'displayName') || null,
       })
       return synced({ address: box.address })
+    })
+  },
+  setOwner: async ({ locals, request }) => {
+    const me = await requireAdmin(locals)
+    const form = await request.formData()
+    return act('setOwner', 'Changing who owns a shared mailbox', async () => {
+      const box = await setMailboxOwner(await inboxDeps(), me.userId, {
+        mailboxId: field(form, 'mailboxId'),
+        memberId: field(form, 'memberId'),
+      })
+      return synced({ address: box.address })
+    })
+  },
+  catchAll: async ({ locals, request }) => {
+    const me = await requireAdmin(locals)
+    const form = await request.formData()
+    return act('catchAll', 'Setting a domain’s catch-all mailbox', async () => {
+      await setCatchAll(await inboxDeps(), me.userId, {
+        domainId: field(form, 'domainId'),
+        mailboxId: field(form, 'mailboxId') || null,
+      })
+      return synced({})
     })
   },
   alias: async ({ locals, request }) => {

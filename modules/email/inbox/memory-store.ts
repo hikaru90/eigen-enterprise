@@ -1,5 +1,5 @@
 import type { Folder } from './types'
-import { HIDDEN_FROM_VIEWS, type AddressRow, type AttachmentRow, type FolderCount, type InboxStore, type LabelRow, type MailboxRow, type MailboxStats, type MessageRow } from './store'
+import { HIDDEN_FROM_VIEWS, type AddressRow, type AttachmentRow, type CatchAllRow, type FolderCount, type InboxStore, type LabelRow, type MailboxRow, type MailboxStats, type MessageRow } from './store'
 
 /**
  * In-memory InboxStore for unit tests (same semantics as the DB store).
@@ -11,6 +11,7 @@ export function memoryInboxStore(): InboxStore & {
   messages: Map<string, MessageRow>
   attachments: Map<string, AttachmentRow>
   labels: Map<string, LabelRow>
+  catchAlls: Map<string, CatchAllRow>
   notified: string[]
 } {
   const mailboxes = new Map<string, MailboxRow>()
@@ -18,6 +19,7 @@ export function memoryInboxStore(): InboxStore & {
   const messages = new Map<string, MessageRow>()
   const attachments = new Map<string, AttachmentRow>()
   const labels = new Map<string, LabelRow>()
+  const catchAlls = new Map<string, CatchAllRow>()
   /** message id → label ids */
   const tagged = new Map<string, Set<string>>()
   const notified: string[] = []
@@ -28,7 +30,18 @@ export function memoryInboxStore(): InboxStore & {
     messages,
     attachments,
     labels,
+    catchAlls,
     notified,
+    async listCatchAlls() {
+      return [...catchAlls.values()].sort((a, b) => a.domain.localeCompare(b.domain)).map(copy)
+    },
+    async setCatchAll(row) {
+      if (!mailboxes.has(row.mailboxId)) throw new Error(`mailbox ${row.mailboxId} not found`)
+      catchAlls.set(row.domainId, copy(row))
+    },
+    async clearCatchAll(domainId) {
+      catchAlls.delete(domainId)
+    },
     async insertMailbox(m, primary) {
       if (mailboxes.has(m.id)) throw new Error(`mailbox ${m.id} exists`)
       if (addresses.has(primary.address)) throw new Error(`address ${primary.address} exists`)
@@ -84,6 +97,7 @@ export function memoryInboxStore(): InboxStore & {
       mailboxes.delete(id)
       for (const [k, a] of addresses) if (a.mailboxId === id) addresses.delete(k)
       for (const [k, l] of labels) if (l.mailboxId === id) labels.delete(k)
+      for (const [k, c] of catchAlls) if (c.mailboxId === id) catchAlls.delete(k)
       for (const [k, m] of messages) {
         if (m.mailboxId !== id) continue
         messages.delete(k)

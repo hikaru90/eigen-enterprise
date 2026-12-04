@@ -188,6 +188,25 @@ describe('mailbox administration', () => {
     await expect(t('email.mailbox_admin').handler(as('ana'), {})).rejects.toMatchObject({ code: 'forbidden' })
   })
 
+  it('a shared address with one owner, a new owner, and a domain catch-all — all synced, shown in mailbox_admin', async () => {
+    const { t, syncs } = await setup()
+    const hello = (await t('email.mailbox_create_shared').handler(as('adam'), { ownerId: 'ana', localPart: 'hello', domainId: 'd-1' })) as {
+      id: string
+      ownerId: string | null
+    }
+    expect(hello.ownerId).toBe('ana')
+    const moved = (await t('email.mailbox_set_owner').handler(as('adam'), { mailboxId: hello.id, memberId: 'ben' })) as { ownerId: string | null }
+    expect(moved.ownerId).toBe('ben')
+    expect(await t('email.domain_set_catch_all').handler(as('adam'), { domainId: 'd-1', mailboxId: hello.id })).toEqual({ domainId: 'd-1', mailboxId: hello.id })
+    expect(syncs()).toBe(3)
+    const admin = (await t('email.mailbox_admin').handler(as('adam'), {})) as { catchAlls: unknown[]; mailboxes: Array<{ id: string; ownerId: string | null }> }
+    expect(admin.catchAlls).toEqual([{ domainId: 'd-1', mailboxId: hello.id }])
+    expect(admin.mailboxes.find((b) => b.id === hello.id)?.ownerId).toBe('ben')
+    expect(await t('email.domain_set_catch_all').handler(as('adam'), { domainId: 'd-1', mailboxId: null })).toEqual({ domainId: 'd-1', mailboxId: null })
+    await expect(t('email.mailbox_create_shared').handler(as('adam'), { ownerId: 'ana', groupId: 'g-dev', localPart: 'x', domainId: 'd-1' })).rejects.toThrow()
+    await expect(t('email.domain_set_catch_all').handler(as('ana'), { domainId: 'd-1', mailboxId: null })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
   it('create_mine gives the caller (owner/admin) their own mailbox', async () => {
     const { t } = await setup()
     const box = (await t('email.mailbox_create_mine').handler(as('olga'), { localPart: 'olga', domainId: 'd-1' })) as { address: string }
