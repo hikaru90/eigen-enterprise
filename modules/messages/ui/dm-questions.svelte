@@ -13,6 +13,7 @@
   import { onMount } from 'svelte'
   import { resolve } from '$app/paths'
   import { m as msg } from '$lib/paraglide/messages.js'
+  import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
    * Questions in a DM (wish: "I don't see questions in Messages, for each person"):
@@ -37,6 +38,7 @@
   let sending = $state(false)
   let asked = $state(false)
   let error = $state<string | null>(null)
+  let inputEl = $state<HTMLInputElement | null>(null)
 
   async function refresh() {
     try {
@@ -102,26 +104,43 @@
           {#each questions as q (q.id)}
             <li class="rounded-md px-2 py-1.5" data-testid="messages-dm-question">
               <p class="text-xs text-muted-foreground">
-                {q.mine ? msg.messages_dm_questions_from_you() : msg.messages_dm_questions_from_them({ name: person.name })}
+                {q.mine
+                  ? msg.messages_dm_questions_from_you()
+                  : msg.messages_dm_questions_from_them({ name: person.name })}
               </p>
               <p class="text-sm break-words">{q.text}</p>
             </li>
           {/each}
         </ul>
       {:else if questions}
-        <p class="px-2 py-1.5 text-sm text-muted-foreground" data-testid="messages-dm-questions-empty">
+        <p
+          class="px-2 py-1.5 text-sm text-muted-foreground"
+          data-testid="messages-dm-questions-empty"
+        >
           {msg.messages_dm_questions_empty()}
         </p>
       {/if}
-      <form class="flex gap-1 border-t border-border p-1 pt-2 mt-1" onsubmit={submit} data-testid="messages-dm-questions-ask">
-        <input
-          class="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm"
-          aria-label={msg.messages_dm_questions_ask_label({ name: person.name })}
-          placeholder={msg.messages_dm_questions_ask_placeholder({ name: person.name })}
-          maxlength="500"
-          bind:value={text}
-          data-testid="messages-dm-questions-input"
-        />
+      <form
+        class="flex gap-1 border-t border-border p-1 pt-2 mt-1"
+        onsubmit={submit}
+        data-testid="messages-dm-questions-ask"
+      >
+        <DictationField
+          field={inputEl}
+          kind="input"
+          testid="messages-dm-questions-voice"
+          class="flex-1"
+        >
+          <input
+            bind:this={inputEl}
+            class="h-8 w-full min-w-0 rounded-md border border-border bg-background pr-9 pl-2 text-sm"
+            aria-label={msg.messages_dm_questions_ask_label({ name: person.name })}
+            placeholder={msg.messages_dm_questions_ask_placeholder({ name: person.name })}
+            maxlength="500"
+            bind:value={text}
+            data-testid="messages-dm-questions-input"
+          />
+        </DictationField>
         <button
           type="submit"
           class="h-8 shrink-0 rounded-md border border-border px-2 text-xs font-semibold hover:bg-foreground/[0.04] disabled:opacity-50"
@@ -129,12 +148,22 @@
         >
       </form>
       {#if asked}
-        <p class="px-2 py-1 text-xs text-muted-foreground" role="status" data-testid="messages-dm-questions-asked">
+        <p
+          class="px-2 py-1 text-xs text-muted-foreground"
+          role="status"
+          data-testid="messages-dm-questions-asked"
+        >
           {msg.messages_dm_questions_asked({ name: person.name })}
         </p>
       {/if}
       {#if error}
-        <p class="px-2 py-1 text-xs text-destructive" role="alert" data-testid="messages-dm-questions-error">{error}</p>
+        <p
+          class="px-2 py-1 text-xs text-destructive"
+          role="alert"
+          data-testid="messages-dm-questions-error"
+        >
+          {error}
+        </p>
       {/if}
       <a
         href={resolve('/m/memory/questions')}
