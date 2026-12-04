@@ -176,7 +176,7 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     await expect(page.getByTestId('step-repository')).toBeVisible()
   })
 
-  test('website settings render in the light module shell even under the dark preference', async ({
+  test('website settings follow the dark preference (the signed-in area is no longer pinned light, wish b8ee8878)', async ({
     page,
     context,
   }) => {
@@ -188,12 +188,10 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(
       true,
     )
-    // ...and the module wrapper still pins its subtree to the light palette: the
-    // light #f2f2f2 stage of the reference board (4f60dbbb), not the dark one.
-    const shell = page.locator('.marketing-light-theme')
-    await expect(shell).toBeVisible()
-    expect(await shell.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-      'rgb(242, 242, 242)',
+    // ...and nothing pins the module to the light palette any more: the page ground is the dark one.
+    await expect(page.locator('.marketing-light-theme')).toHaveCount(0)
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+      'rgb(22, 22, 22)',
     )
 
     // No ee: the explicit not-managed alert instead of a broken-looking page.
