@@ -1,11 +1,17 @@
 <script lang="ts">
   import type { PageProps } from './$types'
+  import { onDestroy, onMount } from 'svelte'
+  import { browser } from '$app/environment'
   import { goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { markChatOpenPending, markHandoffPending } from '$lib/components/assistant/handoff'
+  import DashboardSkeleton from '$lib/components/dashboard/dashboard-skeleton.svelte'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import FirstRunFrame from '$lib/components/first-run-frame.svelte'
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
+  import PageFrame from '$lib/components/page/page-frame.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
+  import { dashboardCache, dashboardOnScreen } from '$lib/dashboard/dashboard-cache.svelte'
   import { saveSections } from '$lib/dashboard/save-sections'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -17,6 +23,20 @@
    * the shell's assistant panel (P-1).
    */
   let { data }: PageProps = $props()
+
+  // The dashboard's data: in the browser from the tab's dashboard cache (shown at once on a visit,
+  // read again in the background, +page.ts); on the server from the first load's inline data.
+  const dashboard = $derived(browser ? dashboardCache.value : data.dashboard)
+  // While it is on screen, a reload of the page's data means "read it again now" (+page.ts).
+  onMount(() => {
+    dashboardOnScreen.current = true
+  })
+  onDestroy(() => {
+    dashboardOnScreen.current = false
+  })
+  const retry = () => {
+    if (data.user) void dashboardCache.refresh(data.user.id)
+  }
 
   /**
    * Assisted onboarding: when the scripted first run ends, the orchestrator
@@ -50,7 +70,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(data.dashboard ? m.dashboard_doc_title() : m.dashboard_doc_title_welcome())}</title></svelte:head>
+<svelte:head><title>{docTitle(data.dashboardShown ? m.dashboard_doc_title() : m.dashboard_doc_title_welcome())}</title></svelte:head>
 
 {#if data.memberFirstRun}
   <!-- The member first-run: a person who joined, on their first arrival. -->
@@ -77,15 +97,33 @@
       oncomplete={handleOnboardingComplete}
     />
   </FirstRunFrame>
-{:else if data.dashboard && data.shell}
-  <Dashboard
-    dashboard={data.dashboard}
-    greetingName={data.greetingName}
-    companyName={data.shell.companyName}
-    capabilities={data.shell.capabilities}
-    providerMissing={data.providerMissing}
-    mailMissing={data.needsMail}
-    saveSections={(prefs) => saveSections(fetch, prefs)}
-    brainLive
-  />
+{:else if data.dashboardShown && data.shell}
+  {#if dashboard}
+    {#if dashboardCache.error}
+      <!-- A read in the background failed: the kept dashboard stays, and says so. -->
+      <div class="px-4 pt-4 sm:px-8" data-testid="dashboard-refresh-error">
+        <ErrorNotice error={m.dashboard_refresh_failed()} attempted="Refreshing the dashboard (GET /api/dashboard)">
+          <button type="button" class="text-sm underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</button>
+        </ErrorNotice>
+      </div>
+    {/if}
+    <Dashboard
+      {dashboard}
+      greetingName={data.greetingName}
+      companyName={data.shell.companyName}
+      capabilities={data.shell.capabilities}
+      providerMissing={data.providerMissing}
+      mailMissing={data.needsMail}
+      saveSections={(prefs) => saveSections(fetch, prefs)}
+      brainLive
+    />
+  {:else if dashboardCache.error && !dashboardCache.loading}
+    <PageFrame testid="dashboard-load-error">
+      <ErrorNotice error={m.dashboard_load_failed()} attempted="Loading the dashboard (GET /api/dashboard)">
+        <button type="button" class="text-sm underline underline-offset-2" onclick={retry}>{m.dashboard_try_again()}</button>
+      </ErrorNotice>
+    </PageFrame>
+  {:else}
+    <DashboardSkeleton />
+  {/if}
 {/if}

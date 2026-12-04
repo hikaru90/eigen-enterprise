@@ -19,6 +19,7 @@
   import { DASHBOARD_AREA } from '$lib/presence/where'
   import NotificationsBanner from '$lib/pwa/notifications-banner.svelte'
   import { shellVisible } from '$lib/shell/nav'
+  import NavProgress from '$lib/shell/nav-progress.svelte'
   import { ShellFeeds } from '$lib/shell/shell-feeds'
 
   let { data, children } = $props()
@@ -150,6 +151,8 @@
   :root and .dark tokens apply as-is; an active visual set re-skins them.
 -->
 <div class="flex min-h-dvh flex-col bg-background text-foreground">
+  <!-- A page change waiting for its data shows a bar across the top (after 200 ms). -->
+  <NavProgress />
   {#if withShell && data.shell}
     <AppShell
       shell={data.shell}

@@ -2,6 +2,16 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Dashboard: kept in the browser, warmed while idle, loading bar + skeleton
+
+- **Owner:** clicking Dashboard reloads everything and takes seconds with no loading indicator and no prefetching: "prefetch in the background if the current thread is idling or empty … cache the results … add a loading indicator".
+- **Dashboard cache** (`src/lib/dashboard/dashboard-cache.svelte.ts`, per tab, per person): the first page load still brings the dashboard inline (seeds the cache); a navigation inside the app no longer reads it in the page load (`event.isDataRequest` → `dashboard: null`, new `dashboardShown` flag). `+page.ts` shows what is kept at once; younger than 30 s it reads nothing, older it reads `GET /api/dashboard` in the background. While the dashboard is open, an invalidation (form actions, embeds) reads it again and waits, so actions show their result as before. A failed background read keeps the kept dashboard and says so (Try again); a failed first read shows the error instead of the skeleton.
+- **`GET /api/dashboard`** (new, read only): the same builder as the page load (`src/lib/server/overview/dashboard-for.ts`, which now runs its four reads in parallel instead of one after another). `private, no-store`.
+- **Idle prefetch** (`src/lib/dashboard/idle-prefetch.ts`, started by the app shell): 3 s after the shell shows, then every 2 min, the cache reads when due — only while the tab is visible, no page change runs, the assistant's thread is idle or empty (not busy, no background turn) and the dashboard is not on screen; the read waits for `requestIdleCallback`. Hover preload of `/` (already on via `data-sveltekit-preload-data="hover"`) also warms the cache.
+- **Loading indicator:** a thin yellow bar across the top for any page change still waiting after 200 ms (`src/lib/shell/nav-progress.svelte`, CSS delay, no timer); the dashboard shows a skeleton of its own shape while its first read runs.
+- **Decisions:** "current thread" read as the assistant's chat thread plus the browser's idle time. 30 s freshness and a 2-min warm-up interval are tunable constants (`DASHBOARD_FRESH_MS`, `PREFETCH_EVERY_MS`). Nothing removed: the page load returns the same shape on full loads; no registry tool changed (the endpoint is a read of existing tools).
+- **Tests:** unit specs for the cache, the idle prefetch, the endpoint and the page load's data-request path. Not run: component/e2e (owner looks first).
+- **Next:** owner looks at it on a box; then gate, push, next release batch.
 ## 2026-12-04 — Local work from other agents integrated (owner: "integrate everything locally committed from other agents")
 
 - **Merged:** local `main` 08348024 (brain admin Overview + Maintenance, another session; never pushed); `contacts-1.0.1` (Everyone heading shows the count; kept translated); `byok-endpoint` ported (migration **0241**, `-- ee:contract`); `repo-branches` ported (GitHub in Drive, a folder per branch, migration **0242**); hosted address os side from `worktree-agent-a64e910b…` (domains module 1.1.0, `domains.use_hosted_address`, Settings → Domains free-address card, wizard "Use <slug> for now").

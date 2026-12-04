@@ -10,6 +10,7 @@
   import { fade, fly } from 'svelte/transition'
   import { afterNavigate, replaceState } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import { navigating } from '$app/state'
   import AssistantBar from '$lib/components/assistant/assistant-bar.svelte'
   import { AssistantController } from '$lib/components/assistant/assistant-controller.svelte'
   import AssistantPanel from '$lib/components/assistant/assistant-panel.svelte'
@@ -18,6 +19,8 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import HomeSettingsMenu from '$lib/components/home-settings-menu.svelte'
   import NotificationBell from '$lib/components/notification-bell.svelte'
+  import { dashboardCache } from '$lib/dashboard/dashboard-cache.svelte'
+  import { browserWhenIdle, IdlePrefetch } from '$lib/dashboard/idle-prefetch'
   import { motionDuration, prefersReducedMotion } from '$lib/gestures/panel-slide'
   import { drawerFollow, peekOffset, sideMove, type SidePanels } from '$lib/gestures/side-swipe'
   import { sideSwipe } from '$lib/gestures/side-swipe-action'
@@ -92,7 +95,7 @@
   }: {
     shell: ShellData
     pathname: string
-    user: { name?: string | null; email?: string | null; image?: string | null } | null
+    user: { id?: string; name?: string | null; email?: string | null; image?: string | null } | null
     /**
      * My own status (Contribute e4ef6be1), shown at the foot of the nav and
      * on the phone's menu button; null while Messages, which owns presence,
@@ -164,7 +167,28 @@
     : null
   provideAssistant(assistant)
 
+  // The dashboard stays warm while this tab is quiet (lib/dashboard/idle-prefetch.ts): visible, no page
+  // change running, the assistant's thread idle or empty, not on the dashboard itself. Clicking Dashboard
+  // then shows it at once (the dashboard cache).
+  // svelte-ignore state_referenced_locally
+  const dashboardWarmth = user?.id
+    ? new IdlePrefetch({
+        quiet: () =>
+          document.visibilityState === 'visible' &&
+          navigating.to === null &&
+          pathname !== '/' &&
+          !(assistant?.chat.busy || assistant?.chat.background),
+        prefetch: () => dashboardCache.ensure(user.id as string),
+        whenIdle: browserWhenIdle,
+        after: (run, ms) => {
+          const id = window.setTimeout(run, ms)
+          return () => window.clearTimeout(id)
+        },
+      })
+    : null
+
   onMount(() => {
+    dashboardWarmth?.start()
     sidebarCollapsed = readSidebarCollapsed(() => localStorage)
     queueMicrotask(() => {
       mounted = true
@@ -177,7 +201,10 @@
     assistant?.startPendingHandoff()
   })
 
-  onDestroy(clearSettleTimer)
+  onDestroy(() => {
+    clearSettleTimer()
+    dashboardWarmth?.stop()
+  })
 
   // A deep-linked draft (?prefill=, e.g. from the Apps "+" dialog) lands in the
   // assistant's composer for the member to review and send — never auto-sent.
