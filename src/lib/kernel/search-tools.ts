@@ -19,6 +19,8 @@ export const quickSearchEntrySchema = z.object({
   title: z.string(),
   subtitle: z.string().nullable(),
   href: z.string(),
+  /** Other names the entry is found by (a module's name in the other UI languages). */
+  aliases: z.array(z.string()).optional(),
 })
 export type QuickSearchEntry = z.infer<typeof quickSearchEntrySchema>
 
@@ -41,12 +43,19 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
-/** 4 title prefix, 3 a title word starts with it, 2 inside the title, 1 inside the subtitle, 0 no match. */
+/** 4 name prefix, 3 a name word starts with it, 2 inside the name, 0 no match. */
+function nameScore(name: string, q: string): number {
+  const folded = fold(name)
+  if (folded.startsWith(q)) return 4
+  if (folded.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(q))) return 3
+  if (folded.includes(q)) return 2
+  return 0
+}
+
+/** The best of the title and its aliases; else 1 inside the subtitle, 0 no match. */
 function score(entry: QuickSearchEntry, q: string): number {
-  const title = fold(entry.title)
-  if (title.startsWith(q)) return 4
-  if (title.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(q))) return 3
-  if (title.includes(q)) return 2
+  const best = Math.max(...[entry.title, ...(entry.aliases ?? [])].map((n) => nameScore(n, q)))
+  if (best > 0) return best
   if (entry.subtitle !== null && fold(entry.subtitle).includes(q)) return 1
   return 0
 }

@@ -37,6 +37,13 @@ const entries: QuickSearchEntry[] = [
 ]
 
 describe('rankQuickSearch', () => {
+  it('matches a module by its other-language name as well as by its title (wish: translated modules in ⌘K)', () => {
+    const drive: QuickSearchEntry = { ...e('module', 'Ablage', '/drive'), aliases: ['Drive'] }
+    expect(rankQuickSearch([drive], 'abla', 8)).toEqual([drive])
+    expect(rankQuickSearch([drive], 'Drive', 8)).toEqual([drive])
+    expect(rankQuickSearch([drive], 'kalender', 8)).toEqual([])
+  })
+
   it('an empty query finds nothing', () => {
     expect(rankQuickSearch(entries, '   ', 10)).toEqual([])
   })

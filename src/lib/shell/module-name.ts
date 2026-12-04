@@ -1,4 +1,7 @@
 import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+
+type In = { locale?: Locale }
 
 /**
  * A module's name in the reader's language (wish d43077fa: no Denglisch in
@@ -6,27 +9,28 @@ import { m } from '$lib/paraglide/messages.js'
  * The manifest's `name` is English and written once; the shell shows this.
  * A module without a key here (a company's own module) shows its manifest name.
  */
-const MODULE_NAMES: Readonly<Record<string, () => string>> = {
-  messages: () => m.module_name_messages(),
-  calls: () => m.module_name_calls(),
-  calendar: () => m.module_name_calendar(),
-  website: () => m.module_name_website(),
-  email: () => m.module_name_email(),
-  drive: () => m.module_name_drive(),
-  recap: () => m.module_name_recap(),
-  contacts: () => m.module_name_contacts(),
-  brand: () => m.module_name_brand(),
-  memory: () => m.module_name_memory(),
-  members: () => m.module_name_members(),
-  domains: () => m.module_name_domains(),
-  coworkers: () => m.module_name_coworkers(),
-  contribute: () => m.module_name_contribute(),
-  repos: () => m.module_name_repos(),
-  traces: () => m.module_name_traces(),
-  'company-modules': () => m.module_name_company_modules(),
-  demo: () => m.module_name_demo(),
+const MODULE_NAMES: Readonly<Record<string, (o: In) => string>> = {
+  messages: (o) => m.module_name_messages({}, o),
+  calls: (o) => m.module_name_calls({}, o),
+  calendar: (o) => m.module_name_calendar({}, o),
+  website: (o) => m.module_name_website({}, o),
+  email: (o) => m.module_name_email({}, o),
+  drive: (o) => m.module_name_drive({}, o),
+  recap: (o) => m.module_name_recap({}, o),
+  contacts: (o) => m.module_name_contacts({}, o),
+  brand: (o) => m.module_name_brand({}, o),
+  memory: (o) => m.module_name_memory({}, o),
+  members: (o) => m.module_name_members({}, o),
+  domains: (o) => m.module_name_domains({}, o),
+  coworkers: (o) => m.module_name_coworkers({}, o),
+  contribute: (o) => m.module_name_contribute({}, o),
+  repos: (o) => m.module_name_repos({}, o),
+  traces: (o) => m.module_name_traces({}, o),
+  'company-modules': (o) => m.module_name_company_modules({}, o),
+  demo: (o) => m.module_name_demo({}, o),
 }
 
-export function moduleName(id: string, fallback: string): string {
-  return MODULE_NAMES[id]?.() ?? fallback
+/** `locale` names a language other than the ambient one (quick search reads the caller's on the server). */
+export function moduleName(id: string, fallback: string, locale?: Locale): string {
+  return MODULE_NAMES[id]?.(locale ? { locale } : {}) ?? fallback
 }

@@ -1,7 +1,9 @@
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
+import { locales, type Locale } from '$lib/paraglide/runtime'
 import { COMPANY_SECTIONS } from './company-nav'
+import { moduleName } from './module-name'
 import { buildShellNav } from './nav'
 import { SETTINGS_SECTIONS } from './settings-nav'
 
@@ -38,6 +40,8 @@ const ROLE_LABEL: Record<OrgSeat['role'], string> = {
 }
 
 export function buildQuickSearchEntries(input: {
+  /** The caller's UI language: module titles are shown in it, the other languages' names match too. */
+  locale: Locale
   manifests: readonly ManifestLike[]
   activations: Map<string, boolean>
   capabilities: Capabilities
@@ -60,7 +64,15 @@ export function buildQuickSearchEntries(input: {
 
   const modules = input.manifests
     .filter((m) => m.internal !== true && input.activations.get(m.id) === true)
-    .flatMap((m) => page('module', m.name, PLUGIN_ROUTES[m.id]?.page ?? moduleHref(m.id), null))
+    .flatMap((m) => {
+      const title = moduleName(m.id, m.name, input.locale)
+      const aliases = [...new Set(locales.map((l) => moduleName(m.id, m.name, l)))].filter(
+        (n) => n !== title,
+      )
+      return page('module', title, PLUGIN_ROUTES[m.id]?.page ?? moduleHref(m.id), null).map(
+        (entry) => ({ ...entry, aliases }),
+      )
+    })
   const moduleIds = new Set(input.manifests.map((m) => m.id))
 
   const features = [
