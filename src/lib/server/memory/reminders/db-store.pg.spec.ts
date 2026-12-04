@@ -61,6 +61,7 @@ describe.skipIf(!url)('reminders store (Postgres, RLS)', () => {
       status: 'active',
       handledThrough: at,
       snoozedUntil: null,
+      notifiedAt: null,
       createdVia: 'person',
       createdAt: at,
       updatedAt: at,

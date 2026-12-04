@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { coworkerPrincipal, delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { coworkersDirectory } from '../../../../modules/coworkers/server/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
@@ -120,6 +122,9 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
   const ids = (out: Retrieved) => out.results.map((r) => r.id)
 
   beforeAll(async () => {
+    // Memory reads a co-worker's role card through port coworkers.directory (co-workers are an official module), as boot provides it.
+    providePort('coworkers.directory', coworkersDirectory(), 'coworkers')
+    bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
@@ -149,6 +154,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
     await operator`delete from "user" where id in ${operator([ana, ben, boss, ...[mara, gus].filter(Boolean).map((c) => c.id)])}`
     await operator.end()
     await db.closeAppDbPool()
+    clearPorts()
   })
 
   /** Give this run's rows the query's embedding, so the vector path reaches them too (not only the lexical one). */

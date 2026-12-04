@@ -59,6 +59,8 @@ describe.skipIf(!url)('decision log (Postgres) + llmDecide against the mock deci
       slot: 'decision',
       source: 'eigeninference',
       model: 'typesafe/jev-1.13',
+      pool: 'openrouter',
+      route: 'typesafe/jev-1.13',
       config: { provider: 'platform', baseUrl: base, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
     }),
   })

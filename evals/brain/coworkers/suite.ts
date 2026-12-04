@@ -178,8 +178,19 @@ async function runDoes(company: EvalCompany, f: CompanyFixture, gateway: Scripte
 
   const asked = gateway.requests.slice(firstRequest).map((r) => ({ ...r, who: coworkerOf(r, cast) })).filter((r) => r.who !== null)
   const perCoworker = Object.fromEntries(f.coworkers.map((c) => [c.key, asked.filter((r) => r.who === c.key)])) as Record<CoworkerKey, typeof asked>
-  const wrongModel = asked.filter((r) => r.model !== cw[r.who!].modelId).map((r) => ({ coworker: r.who, model: r.model }))
+  // The model a co-worker's turn must run on, as the company's AI source decides (wish cd140a7a,
+  // 2026-11-28): on eigenInference the pool's chat pick (the company's chat slot) — a stored pick
+  // never runs there; on its own key (BYOK) the co-worker's own stored pick.
+  const { companySlotSource, resolveSlot } = await import('$lib/server/llm/slots')
+  const source = await companySlotSource(null)
+  const expectedModel = Object.fromEntries(
+    await Promise.all(
+      f.coworkers.map(async (c) => [c.key, source === 'eigeninference' ? (await resolveSlot('chat', c.id)).model : c.modelId] as const),
+    ),
+  ) as Record<CoworkerKey, string | null>
+  const wrongModel = asked.filter((r) => r.model !== expectedModel[r.who!]).map((r) => ({ coworker: r.who, model: r.model, expected: expectedModel[r.who!] }))
   check('CD03', 'own-model', wrongModel.length === 0 && f.coworkers.every((c) => perCoworker[c.key].length > 0) && asked.every((r) => r.answered === 'script'), {
+    source,
     requests: Object.fromEntries(f.coworkers.map((c) => [c.key, perCoworker[c.key].map((r) => r.model)])),
     wrongModel,
     unanswered: asked.filter((r) => r.answered !== 'script').length,

@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNextActionIfCompleted, designateNextAction } from './project-next-action'
 
 // Re-sealing keys to visibility (shared-memory-keys.ts) is covered by memory-sharing.integration.spec.ts.
-const { reconcileThoughtKeysMock, reconcileProjectKeysMock } = vi.hoisted(() => ({
+const { reconcileThoughtKeysMock, reconcileProjectKeysMock, sealAheadMock } = vi.hoisted(() => ({
   reconcileThoughtKeysMock: vi.fn(async () => 0),
   reconcileProjectKeysMock: vi.fn(async () => 0),
+  sealAheadMock: vi.fn(async () => 0),
 }))
 vi.mock('$lib/server/memory/shared-memory-keys', () => ({
   reconcileThoughtKeys: reconcileThoughtKeysMock,
   reconcileProjectKeys: reconcileProjectKeysMock,
+  sealThoughtsAheadOfProjectLink: sealAheadMock,
 }))
 
 const {
@@ -58,14 +60,15 @@ describe('project-next-action', () => {
 
   it('designateNextAction links thought to GTD project entity', async () => {
     const updateWhereMock = vi.fn(async () => undefined)
+    const insertMock = vi.fn(() => ({
+      values: vi.fn(() => ({
+        onConflictDoNothing: vi.fn(async () => undefined),
+        onConflictDoUpdate: vi.fn(async () => undefined),
+      })),
+    }))
     getDbMock.mockReturnValue({
       select: vi.fn().mockReturnValue(makeLimitChain([{ id: 'project-1' }])),
-      insert: vi.fn(() => ({
-        values: vi.fn(() => ({
-          onConflictDoNothing: vi.fn(async () => undefined),
-          onConflictDoUpdate: vi.fn(async () => undefined),
-        })),
-      })),
+      insert: insertMock,
       update: vi.fn(() => ({
         set: vi.fn(() => ({ where: updateWhereMock })),
       })),
@@ -78,6 +81,9 @@ describe('project-next-action', () => {
       entityId: 'project-1',
     })
     expect(updateWhereMock).toHaveBeenCalled()
+    // The company key goes on before the link makes a shared project's task readable to colleagues.
+    expect(sealAheadMock).toHaveBeenCalledWith('u1', ['thought-1'], 'project-1')
+    expect(sealAheadMock.mock.invocationCallOrder[0]).toBeLessThan(insertMock.mock.invocationCallOrder[0]!)
   })
 
   it('clearNextActionIfCompleted clears matching entity row when no sequence', async () => {

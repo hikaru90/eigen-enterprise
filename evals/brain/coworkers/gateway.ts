@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { buildToolNameCodec } from '$lib/server/agent/gateway-model'
 
 /**
  * The co-workers suite's scripted model (C8): an OpenAI-compatible
@@ -26,8 +27,22 @@ export type ScriptedRequest = {
   input: string
   /** Role of the last message: `tool` once a tool result came back. */
   lastRole: string
-  /** Names of the tools the request offers. */
+  /** Names of the tools the request offers, as the kernel names them (`memory.capture_thought`; see kernelToolName). */
   tools: string[]
+}
+
+/** The wire name the product's codec gives one kernel tool name (`memory.capture_thought` → `memory__capture_thought`). */
+const wireNameOf = (kernelName: string): string => buildToolNameCodec([kernelName]).toWire(kernelName)
+
+/**
+ * The kernel name behind a wire tool name the request offers: the product encodes dotted names
+ * for the OpenAI wire (gateway-model buildToolNameCodec), so `memory__capture_thought` is
+ * `memory.capture_thought` exactly when the codec encodes that name back to it. A name the codec
+ * hashed (a collision or one over 64 characters) stays as sent: no script answers it.
+ */
+export function kernelToolName(wire: string): string {
+  const candidate = wire.replaceAll('__', '.')
+  return candidate !== wire && wireNameOf(candidate) === wire ? candidate : wire
 }
 
 export type ScriptedAnswer = { content: string } | { toolCall: { name: string; arguments: Record<string, unknown> } }
@@ -65,7 +80,8 @@ export function scriptedRequestOf(body: unknown): ScriptedRequest {
     lastRole: typeof messages.at(-1)?.role === 'string' ? (messages.at(-1)!.role as string) : '',
     tools: (Array.isArray(b.tools) ? (b.tools as Array<{ function?: { name?: unknown } }>) : [])
       .map((t) => t.function?.name)
-      .filter((n): n is string => typeof n === 'string'),
+      .filter((n): n is string => typeof n === 'string')
+      .map(kernelToolName),
   }
 }
 
@@ -130,7 +146,9 @@ export async function startScriptedGateway(opts: { upstream: string | null }): P
         if (answer) {
           requests.push({ ...seen, answered: 'script' })
           res.writeHead(200, { 'content-type': 'application/json' })
-          res.end(JSON.stringify(completionOf(seen.model, answer)))
+          // The script names the kernel tool; the product reads its tool call back by the wire name it offered.
+          const wired = 'toolCall' in answer ? { toolCall: { ...answer.toolCall, name: wireNameOf(answer.toolCall.name) } } : answer
+          res.end(JSON.stringify(completionOf(seen.model, wired)))
           return
         }
         requests.push({ ...seen, answered: opts.upstream ? 'upstream' : 'refused' })

@@ -67,7 +67,13 @@ export async function setUpEvalCompany(
   await pointAppEnv({ ...opts.env, DATABASE_URL: await recreateEvalBrainDatabase(testUrl, opts.databaseName), EE_STATE_DIR: stateDir })
 
   const { bootApp } = await import('$lib/server/boot')
-  const boot = await bootApp({ recap: { startTick: false }, brainTurnContext: opts.brainTurnContext })
+  // The official modules (Drive, Messages, Contacts, Calendar, Co-workers, …) from their source, as
+  // the loader registers their bundles at a production boot: their tools, and the ports the core
+  // reaches them by (coworkers.directory, drive.files, messages.chat, …). This checkout ships no
+  // modules-dist/ bundles to load.
+  const boot = await bootApp({ recap: { startTick: false }, brainTurnContext: opts.brainTurnContext, officialModules: { start: false } })
+  const { registerOfficialModulesFromSource } = await import('$lib/module-host/source')
+  await registerOfficialModulesFromSource(boot.kernel)
   const { seedCompany } = await import('./fixture/seed')
   const seeded = await seedCompany(f, { anchor: opts.anchor, enrichThoughts: opts.enrichThoughts, registry: boot.kernel.registry })
   const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')

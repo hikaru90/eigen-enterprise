@@ -63,7 +63,7 @@ describe.skipIf(!url)('team_questions store (Postgres)', () => {
     expect(await ids('someone', [group])).toContain(forGroup.id)
     expect(await ids('someone', [group])).not.toContain(forReader.id)
 
-    const answer = { id: randomUUID(), questionId: forGroup.id, authorId: reader, body: 'Kim.', createdVia: 'person' as const, createdAt: new Date('2026-11-25T10:00:00Z') }
+    const answer = { id: randomUUID(), questionId: forGroup.id, authorId: reader, body: 'Kim.', createdVia: 'person' as const, createdAt: new Date('2026-11-25T10:00:00Z'), editedAt: null }
     expect(await store.addAnswer(answer)).toMatchObject({ id: forGroup.id, updatedAt: answer.createdAt })
     expect(await store.answers([forGroup.id])).toEqual([answer])
 

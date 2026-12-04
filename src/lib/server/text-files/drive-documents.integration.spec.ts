@@ -28,6 +28,8 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   let db: typeof import('$lib/server/db')
   let svc: typeof import('./service')
   let driveMod: typeof import('../../../../modules/drive')
+  let driveOfficial: (typeof import('../../../../modules/drive/official'))['default']
+  let drainUserJobQueue: typeof import('$lib/server/job-queue/drain').drainUserJobQueue
   let dir: string
 
   const as = <T>(user: string, fn: () => Promise<T>) => db.withDbUser(user, fn)
@@ -42,6 +44,10 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     db = await import('$lib/server/db')
     svc = await import('./service')
     driveMod = await import('../../../../modules/drive')
+    // Drive's start() provides the drive_memory_reindex job handler, as the module host does at boot.
+    driveOfficial = (await import('../../../../modules/drive/official')).default
+    driveOfficial.start()
+    drainUserJobQueue = (await import('$lib/server/job-queue/drain')).drainUserJobQueue
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
       [ana, 'member'],
@@ -55,6 +61,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   })
 
   afterAll(async () => {
+    driveOfficial.stop()
     clearPorts()
     await operator`delete from brain_item where owner_user_id in (${ana}, ${ben}, ${boss})`
     await operator`delete from access_grant where resource_type = 'file' and resource_id in (select id from drive_file where owner_id in (${ana}, ${ben}, ${boss}))`
@@ -129,8 +136,12 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     expect(
       (await as(ana, () => svc.searchTextFiles(ana, { query: 'bread' }))).map((h) => h.id),
     ).toContain(doc.id)
-    // Someone edits the file in Drive's editor: the brain follows.
+    // Someone edits the file in Drive's editor: the save queues Memory's re-index (6d507f7b) and
+    // the brain follows once the queue has run it.
     await drive.writeText(user(ana), doc.id, 'oat milk and avocados')
+    const drained = await drainUserJobQueue({ userId: ana })
+    expect(drained.claimed).toBeGreaterThanOrEqual(1)
+    expect(drained).toMatchObject({ completed: drained.claimed, failed: 0 })
     expect(
       (await as(ana, () => svc.searchTextFiles(ana, { query: 'avocados' }))).map((h) => h.id),
     ).toContain(doc.id)

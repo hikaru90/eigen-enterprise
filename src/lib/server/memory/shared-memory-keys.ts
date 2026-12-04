@@ -64,6 +64,42 @@ async function reseal(
 
 /** Re-seal these thoughts of `userId` with the key their visibility calls for. Returns how many changed. */
 export async function reconcileThoughtKeys(userId: string, thoughtIds: string[]): Promise<number> {
+  return resealThoughts(userId, thoughtIds, thoughtIsSharedSql())
+}
+
+/**
+ * Seals the tasks among `thoughtIds` with the company key ahead of linking them to the project, when
+ * that project of `userId` is shared. Run BEFORE the link: the link is what lets colleagues read the
+ * row, so a colleague must never see it still sealed with the owner's own key (their project list
+ * would fail to open it). Never downgrades: a private target leaves keys to reconcileThoughtKeys
+ * after the link.
+ */
+export async function sealThoughtsAheadOfProjectLink(
+  userId: string,
+  thoughtIds: string[],
+  projectEntityId: string,
+): Promise<number> {
+  return resealThoughts(
+    userId,
+    thoughtIds,
+    sql<boolean>`(("thought"."category" = 'task' AND EXISTS (
+      SELECT 1 FROM canonical_entity ce
+      WHERE ce.id = ${projectEntityId}
+        AND ce.user_id = "thought"."user_id"
+        AND ce.visibility = 'company'
+        AND ce.project_status IS NOT NULL
+        AND ce.project_status <> 'dismissed'))
+      OR ${thoughtIsSharedSql()})`,
+    { upgradeOnly: true },
+  )
+}
+
+async function resealThoughts(
+  userId: string,
+  thoughtIds: string[],
+  sharedSql: SQL<boolean>,
+  opts: { upgradeOnly?: boolean } = {},
+): Promise<number> {
   const ids = [...new Set(thoughtIds.filter((id) => id.trim().length > 0))]
   if (ids.length === 0) return 0
   const rows = await getDb()
@@ -73,13 +109,14 @@ export async function reconcileThoughtKeys(userId: string, thoughtIds: string[])
       normalizedTextEncrypted: thought.normalizedTextEncrypted,
       metadataEncrypted: thought.metadataEncrypted,
       updatedAt: thought.updatedAt,
-      shared: thoughtIsSharedSql(),
+      shared: sharedSql,
     })
     .from(thought)
     .where(and(eq(thought.userId, userId), inArray(thought.id, ids)))
 
   let changed = 0
   for (const row of rows) {
+    if (opts.upgradeOnly && !row.shared) continue
     const target: EncryptionScope = row.shared ? 'company' : 'person'
     const patch: Partial<Record<SealedField, string>> = {}
     for (const { field, column } of THOUGHT_SEALED_COLUMNS) {

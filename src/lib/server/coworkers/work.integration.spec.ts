@@ -10,8 +10,10 @@ import { DurableLoopEngine } from '$lib/kernel/engines/durable'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { coworkersDirectory, coworkersTasks } from '../../../../modules/coworkers/server/ports'
 import { messagesChat } from '../../../../modules/messages/ports'
 
 /**
@@ -58,6 +60,13 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     // Messages’ live deps boot the app; boot it first without the official modules (so no co-worker turns), so
     // only this spec's two "processes" claim runs (and none replaces the turns on globalThis).
     await (await import('$lib/server/boot')).bootApp({ officialModules: { start: false } })
+    // With the official modules not loaded, provide the ports the code under test reaches, as boot would:
+    // Messages (rhythm targets read conversations) and co-workers (Memory's writer check reads the role card;
+    // tasks.assign queues the turn here).
+    providePort('messages.chat', messagesChat(async () => (await import('../../../../modules/messages/live')).messagesDeps()), 'messages')
+    providePort('coworkers.directory', coworkersDirectory(), 'coworkers')
+    providePort('coworkers.tasks', coworkersTasks(), 'coworkers')
+    bindPortActivations({ get: async () => true })
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false, onnotice: () => {} })
     for (const [id, role] of [
       [ann, 'member'],
@@ -176,6 +185,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     if (stateDir) rmSync(stateDir, { recursive: true, force: true })
     const { resetDurableHarnessSingletonForTests } = await import('$lib/server/agent/durable-harness')
     resetDurableHarnessSingletonForTests()
+    clearPorts()
   })
 
   async function runsOf() {

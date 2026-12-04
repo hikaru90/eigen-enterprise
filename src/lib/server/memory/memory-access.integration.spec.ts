@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
@@ -37,6 +39,9 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
   let thoughtId: string
 
   beforeAll(async () => {
+    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
+    bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [
@@ -69,6 +74,7 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
     await operator`delete from "user" where id in (${member}, ${owner}, ${admin})`
     await operator.end()
     await db.closeAppDbPool()
+    clearPorts()
   })
 
   it('no other account — another member, an admin, the owner — can read their thoughts or a Private note, even asking by id', async () => {
@@ -192,7 +198,7 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
     expect(note).toEqual({
       user_id: member,
       author: 'agent',
-      author_label: 'Assistant',
+      author_label: 'Your company brain',
       author_key_id: null,
     })
 

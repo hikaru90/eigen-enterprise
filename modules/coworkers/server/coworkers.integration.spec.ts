@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { driveFilesPort } from '../../drive/ports'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= mkdtempSync(join(tmpdir(), 'ee-memory-drive-'))
@@ -45,6 +47,9 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
   const admin: CoworkerActor = { id: boss, role: 'admin', kind: 'person' }
 
   beforeAll(async () => {
+    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
+    bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     svc = await import('./index')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
@@ -87,6 +92,7 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
     await operator`delete from "user" where id in ${operator([ana, boss, ...created])}`
     await operator.end()
     await db.closeAppDbPool()
+    clearPorts()
   })
 
   it('is a member-role user of kind coworker with no account, no session and a reserved address', async () => {

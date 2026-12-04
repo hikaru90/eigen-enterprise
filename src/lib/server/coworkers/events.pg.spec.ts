@@ -9,11 +9,11 @@ import { decideMany } from '$lib/server/decisions/decide'
 import { decisionsPort } from '$lib/server/decisions/service'
 import { liveDecisionStore } from '$lib/server/decisions/store'
 import { liveLlmDecideDeps, llmDecide, type LlmDecideDeps } from '$lib/server/llm/llm-decide'
-import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
-import { DECISION_KINDS } from '../../../../modules/decision-kinds'
 import { coworkerEventMine } from '../../../../modules/coworkers/decision-kinds'
 import { dbCoworkerEventStores } from '../../../../modules/coworkers/server/db-event-store'
 import { CoworkerEventRouter, type ChannelMessageEvent } from '../../../../modules/coworkers/server/events'
+import { DECISION_KINDS } from '../../../../modules/decision-kinds'
+import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
 
 /**
  * C7, routed once, on the test database with the mock gateway's decision endpoint on a real
@@ -68,6 +68,8 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
       slot: 'decision',
       source: 'eigeninference',
       model: 'typesafe/jev-1.13',
+      pool: 'openrouter',
+      route: 'typesafe/jev-1.13',
       config: { provider: 'platform', baseUrl: base, apiKey: 'mock', ruleChat: null, ruleEmbedding: null, modelChat: null, modelEmbedding: null },
     }),
   })

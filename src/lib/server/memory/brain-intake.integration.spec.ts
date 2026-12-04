@@ -7,7 +7,10 @@ import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
 import type { BrainIntake } from '$lib/memory/brain-intake'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { intakeSince } from '$lib/server/memory/brain-intake'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
@@ -55,7 +58,36 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
     registry.execute('memory.intake', { limit: 100 }, ctx) as Promise<BrainIntake>
   const ids = (i: BrainIntake) => i.recent.map((item) => item.id).sort()
 
+  /**
+   * The test database is one company shared by every spec file running in parallel, and the intake
+   * rightly shows a reader every company-shared document. Documents other specs wrote meanwhile are
+   * checked to be company-shared (nothing private of anyone else leaks) and then left out, so the
+   * assertions below stay exact about this spec's own people.
+   */
+  async function ownOnly(seen: BrainIntake): Promise<BrainIntake> {
+    expect(seen.recent.length, 'recent must hold every readable item for the adjustment').toBeLessThan(100)
+    const foreign = await operator<{ id: string; visibility: string; created_at: Date }[]>`
+      select drive_file_id as id, visibility, created_at from memory_document
+      where drive_file_id in ${operator(seen.recent.map((i) => i.id))} and user_id not in (${ony}, ${ben})`
+    for (const f of foreign) expect(f.visibility, `another spec's document ${f.id}`).toBe('company')
+    if (foreign.length === 0) return seen
+    const since = intakeSince(new Date())
+    const minus = { day: 0, week: 0, month: 0, all: foreign.length }
+    for (const f of foreign) for (const w of ['day', 'week', 'month'] as const) if (f.created_at >= since[w]) minus[w] += 1
+    const less = (c: BrainIntake['totals']) => ({ day: c.day - minus.day, week: c.week - minus.week, month: c.month - minus.month, all: c.all - minus.all })
+    const gone = new Set(foreign.map((f) => f.id))
+    return {
+      ...seen,
+      totals: less(seen.totals),
+      recent: seen.recent.filter((i) => !gone.has(i.id)),
+      bySource: seen.bySource.map((s) => (s.source.kind === 'shared_document' ? { ...s, counts: less(s.counts) } : s)),
+    }
+  }
+
   beforeAll(async () => {
+    // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
+    bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, name] of [
@@ -114,10 +146,11 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
     await operator`delete from "user" where id in (${ony}, ${ben})`
     await operator.end()
     await db.closeAppDbPool()
+    clearPorts()
   })
 
   it('a person sees their own thoughts and documents and colleagues’ shared documents, nothing else', async () => {
-    const seen = await intake(asPerson(ony))
+    const seen = await ownOnly(await intake(asPerson(ony)))
     expect(ids(seen)).toEqual(
       [onyThought, onyTask, onySharedNote, onyPrivateNote, benSharedNote].sort(),
     )
@@ -137,7 +170,7 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
   })
 
   it('the colleague sees only their own and the shared documents — none of Ony’s thoughts or private note', async () => {
-    const seen = await intake(asPerson(ben))
+    const seen = await ownOnly(await intake(asPerson(ben)))
     expect(ids(seen)).toEqual([benThought, benSharedNote, benPrivateNote, onySharedNote].sort())
     expect(seen.totals.all).toBe(4)
   })

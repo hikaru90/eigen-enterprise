@@ -7,7 +7,7 @@ import {
   loadOrderedThoughtIdsForProject,
   selectNextOpenThoughtAfterCompleted,
 } from '$lib/server/memory/project-task-sequence'
-import { reconcileThoughtKeys } from '$lib/server/memory/shared-memory-keys'
+import { reconcileThoughtKeys, sealThoughtsAheadOfProjectLink } from '$lib/server/memory/shared-memory-keys'
 import { validateNonEmptyEntityId } from '$lib/server/validation/mcp-args'
 
 export async function designateNextAction(
@@ -88,6 +88,8 @@ export async function linkThoughtToProject(
 ): Promise<void> {
   const entityId = validateNonEmptyEntityId(projectEntityId, 'projectEntityId')
   const tid = validateNonEmptyEntityId(thoughtId, 'thoughtId')
+  // Company key first, link second: the link makes the task readable to colleagues of a shared project.
+  await sealThoughtsAheadOfProjectLink(userId, [tid], entityId)
 
   if (source === 'manual') {
     await getDb()
