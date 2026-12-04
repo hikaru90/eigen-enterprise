@@ -13,7 +13,6 @@ import {
   ORCHESTRATOR_PERSONA_PROMPT,
   orchestratorAgentConfig,
 } from './brain'
-import { ONBOARDING_SKIP_WEBSITE_TOOL, onboardingContextBlock } from './onboarding-context'
 import { connectedReposBlock } from './repos-context'
 
 /** The repos context block's line naming its tools (modules/orchestrator/repos-context.ts). */
@@ -74,19 +73,13 @@ describe('orchestrator: progressive disclosure — the pinned core it is offered
     for (const name of named) expect(ORCHESTRATOR_PERSONA_PROMPT + connectedReposPromptLine).toContain(name)
   })
 
-  it('pins the tool the onboarding context block tells it to call (skip the website step)', () => {
-    expect(onboardingContextBlock(onboardingFactsForSpec, 'q')).toContain(ONBOARDING_SKIP_WEBSITE_TOOL)
-    expect(ORCHESTRATOR_DIRECT_TOOLS).toContain(ONBOARDING_SKIP_WEBSITE_TOOL)
+  it('does not pin website.skip_founding (still reachable through ee); the persona never pushes onboarding', () => {
+    expect(ORCHESTRATOR_DIRECT_TOOLS).not.toContain('website.skip_founding')
+    expect(ORCHESTRATOR_PERSONA_PROMPT).not.toMatch(/ONBOARDING:/)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).not.toMatch(/overrides the .you do not interview. posture/)
+    expect(ORCHESTRATOR_PERSONA_PROMPT).not.toMatch(/offer the relevant one/)
   })
 })
-
-const onboardingFactsForSpec = {
-  welcomeCompleted: true,
-  adminAccount: true,
-  email: true,
-  aiProvider: true,
-  website: 'not_started',
-} as const
 
 describe('orchestrator persona: reach beyond modules (Contribute d80e155d)', () => {
   it('answers "which model are you" from kernel.whoami, never "I do not know"', () => {

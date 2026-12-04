@@ -119,6 +119,21 @@ export function isStaleJourney(spec: JourneySpec, row: JourneyRow): boolean {
   return row.state.specVersion !== spec.specVersion
 }
 
+/**
+ * How long an active journey may go without any state write (a captured
+ * step, an answer, an artifact record — every one bumps updatedAt) before the
+ * driver abandons it instead of injecting it into the turn (round 5, owner
+ * 2026-12-04: a forgotten founding interview must not keep steering chats).
+ */
+export const JOURNEY_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000
+
+/** An active journey with no state write for longer than JOURNEY_IDLE_LIMIT_MS (structure only). */
+export function isIdleJourney(row: JourneyRow, now: Date = new Date()): boolean {
+  const updated = Date.parse(row.updatedAt)
+  if (Number.isNaN(updated)) throw new Error(`journey ${row.id} has an unreadable updatedAt: ${row.updatedAt}`)
+  return now.getTime() - updated > JOURNEY_IDLE_LIMIT_MS
+}
+
 /** Shallow-deep clone: journey state is plain JSON data. */
 export function cloneJourneyState(state: JourneyState): JourneyState {
   return {

@@ -10,6 +10,7 @@
 export {
   AssistantEntry,
   CompactionTask,
+  GenerationTask,
   // `Harness` is both the `Harness.open` namespace value and the instance type.
   Harness,
   createRegistry,
