@@ -5919,5 +5919,13 @@
   "messages_dm_questions_answer_failed": "Could not save the answer",
   "messages_dm_questions_answers": "{count} answers",
   "messages_questions_to_members": "Questions to members",
-  "messages_dm_questions_close": "Close"
+  "messages_dm_questions_close": "Close",
+  "email_inbox_recipient_suggestions": "Address suggestions",
+  "email_inbox_recipient_member": "Team",
+  "email_inbox_recipient_contact": "Contact",
+  "email_inbox_recipient_history": "Mailed before",
+  "email_inbox_hide_folders": "Hide folders",
+  "email_inbox_show_folders": "Show folders",
+  "email_inbox_hide_list": "Hide mail list",
+  "email_inbox_show_list": "Show mail list"
 }

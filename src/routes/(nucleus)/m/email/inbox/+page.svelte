@@ -23,6 +23,7 @@
   import ComposeForm from '../../../../../../modules/email/inbox/ui/compose-form.svelte'
   import { FOLDER_NAMES, labelDot } from '../../../../../../modules/email/inbox/ui/display'
   import FolderNav from '../../../../../../modules/email/inbox/ui/folder-nav.svelte'
+  import InboxPanes from '../../../../../../modules/email/inbox/ui/inbox-panes.svelte'
   import MailReader from '../../../../../../modules/email/inbox/ui/mail-reader.svelte'
   import MessageList from '../../../../../../modules/email/inbox/ui/message-list.svelte'
   import { inboxHref, type InboxState } from '../../../../../../modules/email/inbox/url'
@@ -515,8 +516,8 @@
         attempted={m.email_inbox_page_attempted()}
       />{/if}
 
-    <div class="grid gap-4 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
-      <aside class="hidden flex-col gap-4 lg:flex" aria-label={m.email_inbox_mailbox()}>
+    <InboxPanes readerOpen={!!inbox.reader}>
+      {#snippet nav()}
         <Button href={newMailHref} class="w-full justify-start" data-testid="inbox-new-mail"
           ><PenLine aria-hidden="true" />{m.email_inbox_new_mail()}</Button
         >
@@ -566,9 +567,9 @@
           mailboxId={inbox.box.id}
           submit={labelSubmit}
         />
-      </aside>
+      {/snippet}
 
-      <div class="flex min-w-0 flex-col gap-3">
+      {#snippet header()}
         <div class="flex flex-wrap items-center gap-2 lg:hidden">
           {#if inbox.boxes.length > 1}
             <form method="GET" action={base}>
@@ -634,16 +635,10 @@
               >{m.drive_sheet_reconnecting()}</span
             >{/if}
         </div>
+      {/snippet}
 
-        <div
-          class="grid min-h-[28rem] overflow-hidden rounded-lg border border-border md:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]"
-        >
-          <section
-            class="min-w-0 border-border md:border-r {inbox.reader
-              ? 'hidden md:block'
-              : ''}"
-            aria-label={m.email_inbox_list_label({ place: folderLabel })}
-          >
+      {#snippet list()}
+          <section aria-label={m.email_inbox_list_label({ place: folderLabel })}>
             <div
               class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
             >
@@ -691,12 +686,10 @@
               onopen={open}
             />
           </section>
-          <section
-            class="min-w-0 {inbox.reader
-              ? ''
-              : 'hidden md:flex md:items-center md:justify-center'}"
-            aria-label={m.email_inbox_reading_pane()}
-          >
+      {/snippet}
+
+      {#snippet mail()}
+          <section class="min-w-0" aria-label={m.email_inbox_reading_pane()}>
             {#if inbox.reader}
               <!-- Calendar K7: the appointment found in this mail (Calendar's embed; nothing while Calendar is off). -->
               <ModuleEmbed embed={inbox.proposal} />
@@ -718,7 +711,9 @@
               <p class="px-4 py-6 text-sm text-muted-foreground">{m.email_inbox_pick_mail()}</p>
             {/if}
           </section>
-        </div>
+      {/snippet}
+
+      {#snippet after()}
         {#if inbox.compose}
           <!-- The compose window floats over the inbox (wish 498da734), so the list and the mail you're answering stay in view. -->
           {#key composeKey}
@@ -732,7 +727,7 @@
             />
           {/key}
         {/if}
-      </div>
-    </div>
+      {/snippet}
+    </InboxPanes>
   </div>
 {/if}

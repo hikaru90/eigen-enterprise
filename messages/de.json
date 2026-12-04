@@ -5919,5 +5919,13 @@
   "messages_dm_questions_answer_failed": "Die Antwort ließ sich nicht speichern",
   "messages_dm_questions_answers": "{count} Antworten",
   "messages_questions_to_members": "Fragen an Mitglieder",
-  "messages_dm_questions_close": "Schließen"
+  "messages_dm_questions_close": "Schließen",
+  "email_inbox_recipient_suggestions": "Adressvorschläge",
+  "email_inbox_recipient_member": "Team",
+  "email_inbox_recipient_contact": "Kontakt",
+  "email_inbox_recipient_history": "Schon angeschrieben",
+  "email_inbox_hide_folders": "Ordner ausblenden",
+  "email_inbox_show_folders": "Ordner einblenden",
+  "email_inbox_hide_list": "Mailliste ausblenden",
+  "email_inbox_show_list": "Mailliste einblenden"
 }

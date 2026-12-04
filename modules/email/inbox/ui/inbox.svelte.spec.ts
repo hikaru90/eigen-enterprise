@@ -263,7 +263,7 @@ describe('compose-form.svelte (S5)', () => {
     blocked: null,
     ...over,
   })
-  const props = { submit: () => undefined, discardHref: '/m/email/inbox' }
+  const props = { submit: () => undefined, discardHref: '/m/email/inbox', suggest: async () => [] }
 
   it('new mail: From picker on the mailbox you are in, labelled fields, focus on To, Bcc behind a toggle', async () => {
     render(ComposeForm, { draft: draft(), ...props })
