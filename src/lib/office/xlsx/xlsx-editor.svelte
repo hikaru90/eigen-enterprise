@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { openErrorAgentReport } from './open-error'
   import type { OfficeViewerProps } from '../viewers'
   import type { ClearWhat, MergeMode } from './cells-edit'
   import type { ChartPlacement } from './chart-anchor'
@@ -993,10 +994,11 @@
   }
 
   function shown(err: unknown): ShownError {
-    if (err instanceof XlsxError)
-      return { error: m.drive_sheet_cannot_open({ why: err.message }), agent: null }
-    if (err instanceof OpcError)
-      return { error: m.drive_sheet_cannot_open({ why: err.message }), agent: null }
+    if (err instanceof XlsxError || err instanceof OpcError)
+      return {
+        error: m.drive_sheet_cannot_open({ why: err.message }),
+        agent: openErrorAgentReport(err, fileId),
+      }
     return driveShownError(err)
   }
 

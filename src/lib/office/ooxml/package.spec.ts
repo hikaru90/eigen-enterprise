@@ -103,4 +103,21 @@ describe('OPC package (ECMA-376 Part 2)', () => {
     expect(() => broken.xml('/word/document.xml')).toThrow(OpcError)
     expect(() => broken.xml('/word/document.xml')).toThrow(/\/word\/document\.xml is not well-formed XML/)
   })
+
+  it('ignores an unreferenced part without a content type ([trash]/ left by Excel) and drops it on save', () => {
+    const bytes = sample({ '[trash]/0000.dat': new Uint8Array([1, 2, 3]) })
+    const pkg = readPackage(bytes)
+    expect(pkg.partNames()).not.toContain('/[trash]/0000.dat')
+    expect(pkg.partNames().map((p) => pkg.contentType(p))).toContain('image/png')
+    const out = unzipSync(pkg.toBytes())
+    expect(Object.keys(out)).not.toContain('[trash]/0000.dat')
+    expect(out['word/document.xml']).toEqual(unzipSync(bytes)['word/document.xml'])
+  })
+
+  it('still fails loud when a referenced part has no content type', () => {
+    const rels = DOC_RELS.replace('</Relationships>', '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/package" Target="embeddings/blob.bin"/></Relationships>')
+    const pkg = readPackage(sample({ 'word/_rels/document.xml.rels': strToU8(rels), 'word/embeddings/blob.bin': new Uint8Array([1]) }))
+    expect(pkg.partNames()).toContain('/word/embeddings/blob.bin')
+    expect(() => pkg.contentType('/word/embeddings/blob.bin')).toThrow(/\/word\/embeddings\/blob\.bin has no content type/)
+  })
 })

@@ -126,6 +126,12 @@ export function readPackage(bytes: Uint8Array): OpcPackage {
 
   function contentType(part: string): string {
     need(part)
+    const type = typeOf(part)
+    if (type === null) throw new OpcError(`${part} has no content type in ${CT_ZIP_NAME}.`)
+    return type
+  }
+
+  function typeOf(part: string): string | null {
     const overrides = types.getElementsByTagNameNS(NS_CT, 'Override')
     for (let i = 0; i < overrides.length; i++) {
       const o = overrides[i]!
@@ -137,7 +143,7 @@ export function readPackage(bytes: Uint8Array): OpcPackage {
       const d = defaults[i]!
       if (key(d.getAttribute('Extension') ?? '') === ext) return d.getAttribute('ContentType') ?? ''
     }
-    throw new OpcError(`${part} has no content type in ${CT_ZIP_NAME}.`)
+    return null
   }
 
   function setOverride(part: string, type: string | null) {
@@ -185,6 +191,29 @@ export function readPackage(bytes: Uint8Array): OpcPackage {
       out.push({ id: el.getAttribute('Id') ?? '', type: el.getAttribute('Type') ?? '', target, external, part: external ? null : resolveTarget(source, target) })
     }
     return out
+  }
+
+  dropUnreferencedUntyped()
+
+  /**
+   * A ZIP entry without a content type that no relationship reaches is not a
+   * part of the package (ECMA-376 Part 2 §8.1: every part has a content type;
+   * consumers ignore what is not reachable). Excel leaves such entries behind
+   * in `[trash]/`. They are dropped — on read and so on save, since no correct
+   * content type can be invented for bytes nothing describes. A part that IS
+   * referenced but untyped stays, and `contentType` fails loud on it.
+   */
+  function dropUnreferencedUntyped() {
+    const isRels = (name: string) => /\/_rels\/[^/]*\.rels$/i.test(name)
+    const untyped = [...parts.values()].filter((p) => !isRels(p.name) && typeOf(p.name) === null).map((p) => key(p.name))
+    if (untyped.length === 0) return
+    const referenced = new Set<string>()
+    for (const p of parts.values()) {
+      if (!isRels(p.name)) continue
+      const source = p.name === '/_rels/.rels' ? '/' : p.name.replace(/\/_rels\/([^/]*)\.rels$/i, '/$1')
+      for (const r of relationships(source)) if (r.part) referenced.add(key(r.part))
+    }
+    for (const k of untyped) if (!referenced.has(k)) parts.delete(k)
   }
 
   return {
