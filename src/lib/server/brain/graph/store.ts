@@ -2,6 +2,7 @@ import type { BrainActivityVerb } from './kinds'
 import type { GraphEntity, Member, ResolverStore } from './resolve'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import type { BrainAudience } from '$lib/server/brain/intake/types'
+import { brainItemConsumerState } from '$lib/server/db/brain-intake.schema'
 import {
   brainActivity,
   brainContent,
@@ -350,6 +351,58 @@ export async function mergeEntities(
       })
     const n = (moved as unknown as Array<{ n: number }>)[0]?.n ?? 0
     return { from: fromId, into: intoId, movedMentions: n, movedActivity: a1.length + a2.length }
+  })
+}
+
+// ─── alias removal ───────────────────────────────────────────────────────────
+
+export type AliasRemoval = {
+  entityId: string
+  alias: string
+  /** Items that resolved to the entity through this name: their graph content is gone and they are queued again. */
+  requeuedItems: number
+  /** The content rows removed (the caller drops them from the AGE projection too). */
+  removedContentIds: string[]
+}
+
+/**
+ * Splits a name wrongly attached to an entity off again (brain.entity_alias_remove) — the inverse of a
+ * wrong `same`: the alias row goes, and every item that resolved to this entity (or to one merged into
+ * it) under that name loses its compiled content and is queued for the graph again, so it compiles
+ * anew behind today's resolution (the name gets its own entity, or a sure match). The entity's own
+ * name is not an alias and is refused.
+ */
+export async function removeEntityAlias(db: AppDatabase, entityId: string, alias: string): Promise<AliasRemoval> {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as AppDatabase
+    const entity = await entityById(t, entityId)
+    if (!entity) throw new Error(`No such entity: ${entityId}`)
+    if (entity.mergedInto) throw new Error(`Entity ${entityId} was merged into ${entity.mergedInto}: remove the alias there.`)
+    const key = normalizeEntityKey(alias)
+    // A member's key is `member:<id>`: its name is the label.
+    if (key === entity.canonicalKey || key === normalizeEntityKey(entity.label)) throw new Error(`"${alias}" is the entity's own name, not an alias.`)
+    const gone = await tx
+      .delete(brainEntityAlias)
+      .where(and(eq(brainEntityAlias.entityId, entityId), eq(brainEntityAlias.aliasKey, key)))
+      .returning({ id: brainEntityAlias.entityId })
+    if (gone.length === 0) throw new Error(`Entity ${entityId} has no alias "${alias}".`)
+    const items = (await tx.execute<{ item_id: string }>(sql`
+      WITH RECURSIVE family(id) AS (
+        SELECT ${entityId}::uuid
+        UNION SELECT e.id FROM brain_entity e JOIN family f ON e.merged_into = f.id)
+      SELECT DISTINCT r.item_id FROM brain_resolution_log r
+      WHERE r.mention_key = ${key} AND r.item_id IS NOT NULL AND r.entity_id IN (SELECT id FROM family)`)) as unknown as Array<{ item_id: string }>
+    const itemIds = items.map((r) => r.item_id)
+    if (itemIds.length === 0) return { entityId, alias, requeuedItems: 0, removedContentIds: [] }
+    const removed = await tx
+      .delete(brainContent)
+      .where(inArray(brainContent.itemId, itemIds))
+      .returning({ id: brainContent.id })
+    await tx
+      .update(brainItemConsumerState)
+      .set({ status: 'pending', processedVersion: null, attempts: 0, error: null, claimedUntil: null, updatedAt: new Date() })
+      .where(and(eq(brainItemConsumerState.consumer, 'graph'), inArray(brainItemConsumerState.itemId, itemIds)))
+    return { entityId, alias, requeuedItems: itemIds.length, removedContentIds: removed.map((r) => r.id) }
   })
 }
 

@@ -51,8 +51,9 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
       )
       // Shadow with no current judge returns `observed`: the compiler acts on Jev's observed choice,
       // because the company graph itself is in shadow (served to no turn until W6 decides).
-      if (r.outcome === 'decided') return { choice: r.choice, decisionId: r.decisionId }
-      if (r.outcome === 'observed' && r.jev) return { choice: r.jev.choice, decisionId: r.decisionId }
+      // Jev's confidence goes along: resolve.ts attaches only on a sure `same` (ENTITY_SAME_SURE).
+      if (r.outcome === 'decided') return { choice: r.choice, confidence: r.source === 'jev' ? r.confidence : null, decisionId: r.decisionId }
+      if (r.outcome === 'observed' && r.jev) return { choice: r.jev.choice, confidence: r.jev.confidence, decisionId: r.decisionId }
       throw new Error(`brain.entity_same gave no decision (${r.outcome})`)
     },
     // Through the compiler's own handle: the tick runs with no request, so getDb() is not there.

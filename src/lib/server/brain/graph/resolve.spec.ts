@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveMention, type GraphEntity, type Member, type ResolverDeps, type ResolverStore } from './resolve'
+import { ENTITY_SAME_SURE, resolveMention, type GraphEntity, type Member, type ResolverDeps, type ResolverStore } from './resolve'
 
 function memoryStore(members: Member[] = []) {
   const entities: Array<GraphEntity & { embedding: number[] | null }> = []
@@ -55,7 +55,7 @@ describe('resolveMention', () => {
 
   it('key, then alias, then Jev over near candidates; all different → new', async () => {
     const store = memoryStore()
-    const same = vi.fn(async () => ({ choice: 'different' as const, decisionId: 'd1' }))
+    const same = vi.fn(async () => ({ choice: 'different' as const, confidence: 0.97, decisionId: 'd1' }))
     const deps: ResolverDeps = { store, embed: async () => [7], same }
     const first = await resolveMention(deps, { name: 'Project Orion', kind: 'project' }, ctx)
     expect(first.method).toBe('new')
@@ -68,7 +68,7 @@ describe('resolveMention', () => {
 
   it('Jev same → the candidate, with the name as its alias', async () => {
     const store = memoryStore()
-    const deps: ResolverDeps = { store, embed: async () => [7], same: async () => ({ choice: 'same', decisionId: 'd2' }) }
+    const deps: ResolverDeps = { store, embed: async () => [7], same: async () => ({ choice: 'same', confidence: 0.97, decisionId: 'd2' }) }
     const orion = await resolveMention(deps, { name: 'Project Orion', kind: 'project' }, ctx)
     const short = await resolveMention(deps, { name: 'Orion', kind: 'project' }, ctx)
     expect(short).toEqual({ entity: orion.entity, method: 'jev_same' })
@@ -87,7 +87,7 @@ describe('resolveMention', () => {
 
   it('compatible kinds: a product is a candidate for an organisation mention, and Jev decides', async () => {
     const store = memoryStore()
-    const same = vi.fn(async () => ({ choice: 'same' as const, decisionId: 'd3' }))
+    const same = vi.fn(async () => ({ choice: 'same' as const, confidence: 0.97, decisionId: 'd3' }))
     const deps: ResolverDeps = { store, embed: async () => [1], same }
     const product = await resolveMention(deps, { name: 'eigenEnterprise', kind: 'product' }, ctx)
     const org = await resolveMention(deps, { name: 'eigenEnterprise', kind: 'organisation' }, ctx)
@@ -99,7 +99,7 @@ describe('resolveMention', () => {
 
   it('compatible kinds, Jev different → a new entity of the mention kind', async () => {
     const store = memoryStore()
-    const deps: ResolverDeps = { store, embed: async () => [1], same: async () => ({ choice: 'different', decisionId: 'd4' }) }
+    const deps: ResolverDeps = { store, embed: async () => [1], same: async () => ({ choice: 'different', confidence: 0.97, decisionId: 'd4' }) }
     const product = await resolveMention(deps, { name: 'Orion', kind: 'product' }, ctx)
     const project = await resolveMention(deps, { name: 'Orion', kind: 'project' }, ctx)
     expect(project.method).toBe('new')
@@ -112,7 +112,7 @@ describe('resolveMention', () => {
       { userId: 'u1', name: 'Alex Bückner', email: 'alex@x.io' },
       { userId: 'u2', name: 'Ony Yan', email: 'ony@x.io' },
     ])
-    const same = vi.fn(async (_m: unknown, c: GraphEntity) => ({ choice: c.memberUserId === 'u2' ? ('same' as const) : ('different' as const), decisionId: `d-${c.id}` }))
+    const same = vi.fn(async (_m: unknown, c: GraphEntity) => ({ choice: c.memberUserId === 'u2' ? ('same' as const) : ('different' as const), confidence: 0.97, decisionId: `d-${c.id}` }))
     const deps: ResolverDeps = { store, embed: async () => [9], same }
     const r = await resolveMention(deps, { name: 'Ony', kind: 'person' }, ctx)
     expect(r.method).toBe('jev_same')
@@ -121,9 +121,47 @@ describe('resolveMention', () => {
     expect((await resolveMention(deps, { name: 'Ony', kind: 'person' }, ctx)).entity.memberUserId).toBe('u2')
   })
 
+  // Prod 2026-12-04: Jev's unsure `same` glued "Bengt", "Marion", "Martin Mai" … onto the owner's
+  // member entity as aliases, and every later mention of them landed there.
+  it('an unsure Jev `same` attaches nothing: no alias, no member — a new entity', async () => {
+    const store = memoryStore([{ userId: 'u1', name: 'Alex Bückner', email: 'alex@x.io' }])
+    const same = vi.fn(async () => ({ choice: 'same' as const, confidence: ENTITY_SAME_SURE - 0.01, decisionId: 'd6' }))
+    const deps: ResolverDeps = { store, embed: async () => [9], same }
+    const r = await resolveMention(deps, { name: 'Bengt', kind: 'person' }, ctx)
+    expect(r.method).toBe('new')
+    expect(r.entity.memberUserId).toBeNull()
+    expect(r.entity.label).toBe('Bengt')
+    expect(store.logs.at(-1)!.decisionIds).toEqual(['d6'])
+    // The name is no alias of the member: the next "Bengt" finds the new entity by key, no model.
+    same.mockClear()
+    expect((await resolveMention(deps, { name: 'Bengt', kind: 'person' }, ctx)).entity.id).toBe(r.entity.id)
+    expect(same).not.toHaveBeenCalled()
+  })
+
+  it('unsure on the first candidate, sure on the next → the sure one', async () => {
+    const store = memoryStore([
+      { userId: 'u1', name: 'Alex Bückner', email: 'alex@x.io' },
+      { userId: 'u2', name: 'Ony Yan', email: 'ony@x.io' },
+    ])
+    const same = vi.fn(async (_m: unknown, c: GraphEntity) => ({
+      choice: 'same' as const,
+      confidence: c.memberUserId === 'u2' ? ENTITY_SAME_SURE : 0.6,
+      decisionId: `d-${c.id}`,
+    }))
+    const r = await resolveMention({ store, embed: async () => [9], same }, { name: 'Ony', kind: 'person' }, ctx)
+    expect(r.method).toBe('jev_same')
+    expect(r.entity.memberUserId).toBe('u2')
+  })
+
+  it('a person’s or judge’s `same` (no Jev confidence) is taken as given', async () => {
+    const store = memoryStore([{ userId: 'u1', name: 'Alex Bückner', email: 'alex@x.io' }])
+    const deps: ResolverDeps = { store, embed: async () => [9], same: async () => ({ choice: 'same', confidence: null, decisionId: 'd7' }) }
+    expect((await resolveMention(deps, { name: 'Alex', kind: 'person' }, ctx)).entity.memberUserId).toBe('u1')
+  })
+
   it('no member is the person → a new non-member entity', async () => {
     const store = memoryStore([{ userId: 'u1', name: 'Alex Bückner', email: 'alex@x.io' }])
-    const deps: ResolverDeps = { store, embed: async () => [9], same: async () => ({ choice: 'different', decisionId: 'd5' }) }
+    const deps: ResolverDeps = { store, embed: async () => [9], same: async () => ({ choice: 'different', confidence: 0.97, decisionId: 'd5' }) }
     const r = await resolveMention(deps, { name: 'Maria', kind: 'person' }, ctx)
     expect(r.method).toBe('new')
     expect(r.entity.memberUserId).toBeNull()

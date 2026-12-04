@@ -44,6 +44,18 @@ export async function mergeLive(
   return result
 }
 
+/** brain.entity_alias_remove's path: the Postgres split, then the removed content out of the AGE projection. */
+export async function removeAliasLive(db: AppDatabase, entityId: string, alias: string) {
+  const [{ removeEntityAlias }, { ageProjection, dbCypherRunner }] = await Promise.all([
+    import('./store'),
+    import('./age'),
+  ])
+  const result = await removeEntityAlias(db, entityId, alias)
+  const projection = ageProjection(dbCypherRunner(db))
+  for (const contentId of result.removedContentIds) await projection.removeContent(contentId)
+  return { entityId: result.entityId, alias: result.alias, requeuedItems: result.requeuedItems }
+}
+
 export function liveDedupeDeps(db: AppDatabase): DedupeDeps {
   return {
     store: pgDedupeStore(db),

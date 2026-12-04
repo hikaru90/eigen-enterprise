@@ -125,7 +125,7 @@ export const BRAIN_WIKI_TOOL_NAMES = [
   'brain.wiki_schema_set',
 ] as const
 /** The company graph's tools (brain-graph-tools.ts, plan/phase-brain-wiki.md W2). */
-export const BRAIN_GRAPH_TOOL_NAMES = ['brain.search', 'brain.entity_list', 'brain.entity_get', 'brain.entity_merge', 'brain.dedupe_status', 'brain.dedupe_suggestions', 'brain.dedupe_decide'] as const
+export const BRAIN_GRAPH_TOOL_NAMES = ['brain.search', 'brain.entity_list', 'brain.entity_get', 'brain.entity_merge', 'brain.entity_alias_remove', 'brain.dedupe_status', 'brain.dedupe_suggestions', 'brain.dedupe_decide'] as const
 
 /** Everything assigned to me in one list — Projects › Tasks (my-work-tools.ts, wish b3333130). */
 export const MY_WORK_TOOL_NAMES = ['memory.my_work'] as const

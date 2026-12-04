@@ -5,7 +5,8 @@ import { compatibleKinds, normalizeEntityKey } from './kinds'
  * Entity resolution at company scope (plan/phase-brain-wiki.md W2 step 3, Appendix A):
  *
  *   member (user id / email: structure, no model) → normalised key → alias → embedding candidates
- *   (same and compatible kinds, kinds.ts; members for a person) → Jev `brain.entity_same` per candidate → alias + log; all `different` → a new entity.
+ *   (same and compatible kinds, kinds.ts; members for a person) → Jev `brain.entity_same` per candidate → a sure
+ *   `same` (ENTITY_SAME_SURE) → alias + log; no sure `same` → a new entity.
  *
  * Ported from EigenMesh's entity-resolution (key → alias → ANN → judge), with the judge a declared
  * Jev kind instead of a chat verdict. Every resolution is one brain_resolution_log row.
@@ -34,7 +35,21 @@ export type ResolverStore = {
   log(row: { itemId: string | null; kind: BrainEntityKind; mentionKey: string; entityId: string; method: BrainResolutionMethod; candidateIds: string[]; decisionIds: string[] }): Promise<void>
 }
 
-export type SameAnswer = { choice: 'same' | 'different'; decisionId: string }
+/**
+ * One `brain.entity_same` answer. `confidence` is Jev's when the answer is Jev's, null when a person
+ * or the current judge gave it (taken as given).
+ */
+export type SameAnswer = { choice: 'same' | 'different'; confidence: number | null; decisionId: string }
+
+/**
+ * At or above this Jev confidence a `same` attaches the name to the candidate (alias + mention).
+ * Below it the candidate is passed over: an unsure `same` once glued "Bengt", "Marion", "Martin Mai"
+ * onto the owner's member entity (prod 2026-12-04). A name left new costs nothing — the background
+ * dedupe (dedupe.ts) merges it later when it is sure, or asks; a wrong alias poisons every later mention.
+ */
+export const ENTITY_SAME_SURE = 0.9
+
+const isSureSame = (a: SameAnswer) => a.choice === 'same' && (a.confidence === null || a.confidence >= ENTITY_SAME_SURE)
 
 export type ResolverDeps = {
   store: ResolverStore
@@ -108,7 +123,7 @@ export async function resolveMention(deps: ResolverDeps, mention: Mention, ctx: 
   for (const candidate of candidates) {
     const answer = await deps.same({ name: mention.name, kind: mention.kind, context: ctx.context }, candidate, await store.aliasesOf(candidate.id))
     decisionIds.push(answer.decisionId)
-    if (answer.choice === 'same') {
+    if (isSureSame(answer)) {
       // Filed under the mention's kind: the next "eigenEnterprise" read as an organisation finds the product by alias.
       await store.addAlias(candidate.id, mention.kind, key, mention.name)
       await log(candidate, 'jev_same', candidates.map((c) => c.id), decisionIds)

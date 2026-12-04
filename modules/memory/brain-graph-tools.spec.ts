@@ -87,4 +87,16 @@ describe('brain graph tools', () => {
       t.get('brain.dedupe_decide')!.handler(ctx, { pairId: id, choice: 'unsure' }),
     ).rejects.toThrow()
   })
+
+  it('removing a wrong name from an entity is the admin’s', async () => {
+    const removeAlias = vi.fn(async (entityId: string, alias: string) => ({ entityId, alias, requeuedItems: 2 }))
+    const t = createBrainGraphTools({ removeAlias }).find((x) => x.name === 'brain.entity_alias_remove')!
+    expect(t.permission.roles).toEqual(['admin'])
+    expect(t.auditClass).toBe('mutate')
+    const id = '00000000-0000-4000-8000-000000000002'
+    expect(await t.handler(ctx, { entityId: id, alias: ' Bengt ' })).toEqual({ entityId: id, alias: 'Bengt', requeuedItems: 2 })
+    expect(removeAlias).toHaveBeenCalledWith(id, 'Bengt')
+    await expect(t.handler(ctx, { entityId: id, alias: '' })).rejects.toThrow()
+    await expect(t.handler(ctx, { entityId: 'nope', alias: 'Bengt' })).rejects.toThrow()
+  })
 })

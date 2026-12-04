@@ -159,6 +159,13 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "brain.entity_alias_remove": {
+    input: {
+      "alias": string
+      "entityId": string
+    }
+    output: unknown
+  }
   "brain.entity_get": {
     input: {
       "id": string
@@ -6531,6 +6538,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brain.dedupe_status",
   "brain.dedupe_suggestions",
   "brain.embedding_map",
+  "brain.entity_alias_remove",
   "brain.entity_get",
   "brain.entity_list",
   "brain.entity_merge",

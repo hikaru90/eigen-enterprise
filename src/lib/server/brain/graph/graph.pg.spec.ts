@@ -12,7 +12,7 @@ import { ageProjection, dbCypherRunner, runCompanyBrainRead, type GraphProjectio
 import { runGraphCompilerPass, type CompilerDeps } from './compiler'
 import { entityGet, entityList } from './read'
 import { companyBrainSearch, type SearchDeps } from './search'
-import { mergeEntities, pgResolverStore } from './store'
+import { mergeEntities, pgResolverStore, removeEntityAlias } from './store'
 import { bagOfWordsVector } from './testing'
 
 /**
@@ -93,7 +93,7 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       embedContent: async (_p, text) => bagOfWordsVector(text),
       embedLabel: async (_p, label) => bagOfWordsVector(label),
       extract,
-      same: () => async () => ({ choice: 'different', decisionId: 'd' }),
+      same: () => async () => ({ choice: 'different', confidence: 0.97, decisionId: 'd' }),
       seal: async (_i, plain) => `sealed:${plain}`,
       projection,
       // The shared test DB may hold other branches' queued items: only this run's.
@@ -199,6 +199,39 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       expect(viaOld).toMatchObject({ id: acmeGmbh.id, mergedFrom: acme.id })
       expect(viaOld!.aliases).toContain('ACME')
       await expect(mergeEntities(tx, acme.id, acmeGmbh.id)).rejects.toThrow(/already merged/)
+    })
+  })
+
+  // Prod 2026-12-04: "Bengt", "Marion", "Martin Mai" … sat on the owner's member entity as aliases.
+  it('removing a wrong alias splits the name off: its items compile again and the name gets its own entity', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain(
+        { op: 'upsert', item: item('bengt', { text: '[[person:Bengt]] called [[organisation:Acme GmbH]]. {{Bengt|contacted|Acme GmbH}}' }) },
+        tx,
+      )
+      const glue = compilerDeps(tx)
+      // A (sure) `same` against the first candidate — the member — glues "Bengt" onto Anna.
+      glue.same = () => async (_m, c) => ({ choice: c.memberUserId === anna ? 'same' : 'different', confidence: c.memberUserId === anna ? 0.95 : 0.97, decisionId: 'd' })
+      glue.store = { ...glue.store, nearestMemberEntities: async (emb, limit) => (await pgResolverStore(tx).nearestMemberEntities(emb, 500)).filter((e) => e.memberUserId === anna).slice(0, limit) }
+      expect(await runGraphCompilerPass(glue, { limit: 50 })).toMatchObject({ compiled: 1, failed: 0 })
+      const annaId = (await pgResolverStore(tx).entityOfMember(anna))!.id
+      expect((await entityGet(tx, { userId: cara }, annaId))!.aliases).toContain('Bengt')
+      expect((await entityGet(tx, { userId: cara }, annaId))!.activity).toEqual([expect.objectContaining({ actor: 'Anna Berg', verb: 'contacted' })])
+
+      await expect(removeEntityAlias(tx, annaId, 'Anna Berg')).rejects.toThrow(/own name/)
+      await expect(removeEntityAlias(tx, annaId, 'Nobody')).rejects.toThrow(/no alias/i)
+      const r = await removeEntityAlias(tx, annaId, 'Bengt')
+      expect(r.requeuedItems).toBe(1)
+      expect(r.removedContentIds).toHaveLength(1)
+      expect((await entityGet(tx, { userId: cara }, annaId))!.aliases).not.toContain('Bengt')
+      expect((await entityGet(tx, { userId: cara }, annaId))!.activity).toEqual([])
+
+      // Recompiled behind the gate (nothing is sure now): "Bengt" is a person of its own.
+      expect(await runGraphCompilerPass(compilerDeps(tx), { limit: 50 })).toMatchObject({ compiled: 1, failed: 0 })
+      const bengt = (await entityList(tx, { userId: cara }, { kind: 'person', labelContains: 'Bengt', limit: 5 }))[0]!
+      expect(bengt.memberUserId).toBeNull()
+      expect((await entityGet(tx, { userId: cara }, bengt.id))!.activity).toEqual([expect.objectContaining({ actor: 'Bengt', verb: 'contacted', object: 'Acme GmbH' })])
+      expect((await entityGet(tx, { userId: cara }, annaId))!.activity).toEqual([])
     })
   })
 

@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Brain intake: an unsure Jev `same` no longer glues names onto entities; wrong aliases can be removed (owner: "fix that immediately")
+
+- **Found (os.cerberusblue.com):** Needs you filled with dedupe questions like “Wolfgang Seis = Bernhard Büttner?”, “Alexander Dau = Alex Bückner?”. Jev ran on every pair (108 looked at: 84 kept apart, 5 merged by Jev, 19 asked) — it was unsure because the entities were poisoned: the owner's member entity carried the aliases Bengt, Björn, Lise Chapman, Marion, Marion Zählkammer, Martin Mai; Wolfgang Seis had “Bückli”; Bernhard Büttner had “Stefan Schulze-Hausmann”. The resolution log shows all of them came in as `jev_same`: the intake's `brain.entity_same` is shadow, and `live.ts` acted on Jev's observed choice **with no confidence floor**, every member asked first for every person name.
+- **Fixed:** `resolve.ts` attaches a name only on a sure `same` (`ENTITY_SAME_SURE = 0.9`, the dedupe's threshold); otherwise the name is a new entity, which the background dedupe merges later when it is sure (or asks). The intake asks no one.
+- **New tool `brain.entity_alias_remove` (admin):** removes a wrong name from an entity, drops the graph content of every item that resolved to it (or an entity merged into it) under that name and queues those items for the graph again, so they recompile behind the gate. Refuses the entity's own name.
+- **Decision:** a name left new is cheap (the dedupe can merge it); a wrong alias poisons every later mention — so the intake errs to new.
+- **Prod, already done via MCP:** the 19 (+1 new) Needs-you pairs answered — merged: Alex Bückner ×2, Martin Engelmann ×2, Ony Yan = Yan, On-Yee, buettner = Bernhard Büttner, Cerberus Blue UG i.G. = UG; the rest kept apart.
+- **Open:** no UI for brain entities yet (merge has none either) — the alias removal is CLI/agent/MCP only until an entity view lands (UI needs the owner's look first). The prod alias cleanup runs once this release is installed on os.cerberusblue.com.
+
 ## 2026-12-04 — one.eigenenterprise.app answered 502 on about half the connections: a second Caddy (caddy-api) since the host reboot
 
 - **What broke:** after rs500-1 rebooted (13:58 UTC, plan upgrade + disk grow) `ee-one` came up with two Caddy processes on :80/:443 (SO_REUSEPORT): ee's `caddy.service` and the package's `caddy-api.service` (`caddy run --resume`, enabled by preset). Both run as `caddy` and share the autosave, so caddy-api resumed ee's config, including the admin socket `unix//run/caddy/admin.sock`, and took that socket over (started last). ee's /load calls since boot went to caddy-api; ee's own Caddy kept the boot-time config and dialed a dead os port. Per connection the kernel picked one of them → every connection either all-200 or all-502 (PWA "502" for the owner). ee-demo had caddy-api `failed` (lost the race), so it was fine.

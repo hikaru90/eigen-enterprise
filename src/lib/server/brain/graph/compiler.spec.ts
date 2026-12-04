@@ -36,7 +36,7 @@ function deps(items: BrainQueueItem[], over: Partial<Deps> = {}) {
     embedContent: async () => [1],
     embedLabel: async () => [1],
     extract: async () => ({ entities: [], relations: [] }),
-    same: () => async () => ({ choice: 'different', decisionId: 'd' }),
+    same: () => async () => ({ choice: 'different', confidence: 0.97, decisionId: 'd' }),
     seal: async () => 's',
     projection: { upsertContent: vi.fn(async () => {}), removeContent: vi.fn(async () => {}), mergeEntity: async () => {} },
     next: async () => items,

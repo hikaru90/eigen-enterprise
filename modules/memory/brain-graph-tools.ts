@@ -31,6 +31,10 @@ export type BrainGraphToolDeps = {
   ) => Promise<EntitySummary[]>
   get?: (readerId: string, id: string) => Promise<EntityDetail | null>
   merge?: (fromId: string, intoId: string) => Promise<MergeResult>
+  removeAlias?: (
+    entityId: string,
+    alias: string,
+  ) => Promise<{ entityId: string; alias: string; requeuedItems: number }>
   dedupeCounts?: () => Promise<Record<BrainDedupeStatus, number>>
   dedupePairs?: (status: BrainDedupeStatus | null, limit: number) => Promise<DedupePair[]>
   dedupeDecide?: (
@@ -78,6 +82,13 @@ const live: Required<BrainGraphToolDeps> = {
     ])
     return mergeLive(await brainIntakeDb(), fromId, intoId)
   },
+  removeAlias: async (entityId, alias) => {
+    const [{ removeAliasLive }, { brainIntakeDb }] = await Promise.all([
+      import('$lib/server/brain/graph/dedupe-live'),
+      import('$lib/server/brain/intake/port'),
+    ])
+    return removeAliasLive(await brainIntakeDb(), entityId, alias)
+  },
   dedupeCounts: async () => (await dedupeStore()).counts(),
   dedupePairs: async (status, limit) => (await dedupeStore()).pairs(status, limit),
   dedupeDecide: async (pairId, choice, userId) =>
@@ -104,6 +115,9 @@ const listInput = z
   .strict()
 const getInput = z.object({ id: z.string().uuid() }).strict()
 const mergeInput = z.object({ fromId: z.string().uuid(), intoId: z.string().uuid() }).strict()
+const aliasRemoveInput = z
+  .object({ entityId: z.string().uuid(), alias: z.string().trim().min(1).max(500) })
+  .strict()
 const dedupeStatusInput = z.object({ limit: z.number().int().min(1).max(100).default(20) }).strict()
 const dedupeSuggestionsInput = z
   .object({ limit: z.number().int().min(1).max(100).default(50) })
@@ -181,6 +195,20 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       handler: async (_ctx, input) => {
         const { fromId, intoId } = mergeInput.parse(input ?? {})
         return d.merge(fromId, intoId)
+      },
+    },
+    {
+      name: 'brain.entity_alias_remove',
+      module: 'memory',
+      summary:
+        'Remove a name that was wrongly attached to a company-brain entity (it is someone or something else): the name stops pointing at the entity, and the items that mentioned it under that name are read again in the background, so the name gets its own entry (or a match the brain is sure of). The entity’s own name cannot be removed.',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      inputSchema: aliasRemoveInput,
+      activity: () => 'Removed a wrong name from an entity in the company brain',
+      handler: async (_ctx, input) => {
+        const { entityId, alias } = aliasRemoveInput.parse(input ?? {})
+        return d.removeAlias(entityId, alias)
       },
     },
     {

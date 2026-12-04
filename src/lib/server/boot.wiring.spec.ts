@@ -747,6 +747,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   // The Overview page's counts across audiences (owner, 2026-12-04).
   'brain.overview',
   'brain.entity_merge',
+  'brain.entity_alias_remove',
   // Round 6 X8: the background dedupe's status, suggestions and answers are the admin's.
   'brain.dedupe_status',
   'brain.dedupe_suggestions',
