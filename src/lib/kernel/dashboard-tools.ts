@@ -2,7 +2,7 @@ import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { inboxSchema, type Inbox } from '$lib/dashboard/inbox'
 import { DONE_KINDS, doneKey, type DoneKind } from '$lib/dashboard/needs-you-done'
-import { DASHBOARD_SECTIONS, parseSectionPrefs, type SectionPrefs } from '$lib/dashboard/sections'
+import { DASHBOARD_SECTIONS, parseSectionPrefs, SECTION_WIDTHS, type SectionPrefs } from '$lib/dashboard/sections'
 import { KernelError } from './errors'
 
 /**
@@ -22,7 +22,11 @@ export const KERNEL_DASHBOARD_TOOL_NAMES = [
 ] as const
 
 const section = z.enum(DASHBOARD_SECTIONS)
-export const sectionPrefsSchema = z.object({ hidden: z.array(section), order: z.array(section) })
+export const sectionPrefsSchema = z.object({
+  hidden: z.array(section),
+  order: z.array(section),
+  widths: z.partialRecord(section, z.enum(SECTION_WIDTHS)).optional(),
+})
 
 export type DashboardPort = {
   /** Every section as the caller may see it; a switched-off module's section is null. */
@@ -76,7 +80,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
     {
       name: 'dashboard.sections',
       module: 'kernel',
-      summary: `Your dashboard's section choice: hidden (sections you hid) and order (your order; sections not named follow in the default order). Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
+      summary: `Your dashboard's section choice: hidden (sections you hid), order (your order; sections not named follow in the default order) and widths (the sections you sized: full, half or quarter of the 4-column grid; the rest use their default — brain full, calls and today a quarter, the others half). Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: sectionPrefsSchema,
@@ -86,7 +90,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
     {
       name: 'dashboard.set_sections',
       module: 'kernel',
-      summary: `Set your dashboard's sections: hidden (the ones to hide) and order (the order to show them in; missing ones follow in the default order). Replaces the whole choice. Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
+      summary: `Set your dashboard's sections: hidden (the ones to hide), order (the order to show them in; missing ones follow in the default order) and optionally widths ({ section: full | half | quarter }; replaces all sized sections; leave it out to keep the saved widths). Replaces hidden and order. Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed the sections on their dashboard',
@@ -97,8 +101,10 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
         const userId = humanId(ctx)
         const parsed = parseSectionPrefs(input)
         if (!parsed.ok) throw new KernelError('invalid_input', parsed.error)
-        await deps.port.setSections(userId, parsed.prefs)
-        return parsed.prefs
+        const widths = parsed.prefs.widths ?? (await deps.port.sections(userId)).widths
+        const prefs: SectionPrefs = widths ? { ...parsed.prefs, widths } : parsed.prefs
+        await deps.port.setSections(userId, prefs)
+        return prefs
       },
     },
     {

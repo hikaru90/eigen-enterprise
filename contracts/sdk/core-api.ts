@@ -1857,16 +1857,19 @@ export type CoreApiTools = {
     output: {
       "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
       "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "widths"?: Record<string, "full" | "half" | "quarter">
     }
   }
   "dashboard.set_sections": {
     input: {
       "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
       "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "widths"?: Record<string, "full" | "half" | "quarter">
     }
     output: {
       "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
       "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "widths"?: Record<string, "full" | "half" | "quarter">
     }
   }
   "decisions.answer": {

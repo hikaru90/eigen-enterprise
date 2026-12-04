@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DASHBOARD_SECTIONS, moveSection, parseSectionPrefs, sectionLayout } from './sections'
+import { DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeSection, sectionLayout, sectionWidth } from './sections'
 
 describe('dashboard sections (wish 57d4249f)', () => {
   it('Company brain first, even over Needs you (owner wish), then the module sections in sidebar order', () => {
@@ -41,5 +41,24 @@ describe('dashboard sections (wish 57d4249f)', () => {
     const order = moveSection({ hidden: [], order: [] }, 'email', -1, ['needs_you', 'messages', 'email'])
     expect(order.indexOf('email')).toBe(3)
     expect(order.indexOf('messages')).toBe(7)
+  })
+
+  it('widths (wishes cf0d7b5d / 2508e9b0): optional, full/half/quarter only; brain defaults to full width', () => {
+    expect(DEFAULT_SECTION_WIDTH.brain).toBe('full')
+    expect(parseSectionPrefs({ hidden: [], order: [], widths: { drive: 'quarter' } })).toEqual({
+      ok: true,
+      prefs: { hidden: [], order: [], widths: { drive: 'quarter' } },
+    })
+    expect(parseSectionPrefs({ hidden: [], order: [], widths: { drive: 'third' } }).ok).toBe(false)
+    expect(parseSectionPrefs({ hidden: [], order: [], widths: { nope: 'full' } }).ok).toBe(false)
+    expect(sectionWidth({ hidden: [], order: [] }, 'brain')).toBe('full')
+    expect(sectionWidth({ hidden: [], order: [], widths: { brain: 'half' } }, 'brain')).toBe('half')
+  })
+
+  it('placing a section (drag and drop) puts it before the target, among the full order', () => {
+    const prefs = { hidden: [], order: [] }
+    expect(placeSection(prefs, 'drive', 'brain').slice(0, 2)).toEqual(['drive', 'brain'])
+    expect(placeSection(prefs, 'brain', null).at(-1)).toBe('brain')
+    expect(placeSection(prefs, 'brain', 'brain')).toEqual([...DASHBOARD_SECTIONS])
   })
 })
