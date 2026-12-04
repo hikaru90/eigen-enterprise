@@ -123,7 +123,7 @@
             ? 'bg-accent text-accent-foreground'
             : ''}"
           onmousedown={(e) => {
-            // Before the field's blur closes the list.
+            // Runs before the input loses focus, which would close the list.
             e.preventDefault()
             pick(s)
           }}

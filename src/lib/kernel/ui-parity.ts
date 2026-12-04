@@ -403,6 +403,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/messages/presence PUT': tool('messages.set_do_not_disturb'),
   '/api/messages/presence/where PUT': tool('messages.set_share_where'),
   '/api/messages/questions/[personId] POST': tool('questions.ask'),
+  '/api/messages/questions/[personId]/answer POST': tool('questions.answer'),
   '/api/messages/viewing POST': transport(HEARTBEAT),
 
   // ─── Calls ────────────────────────────────────────────────────────────────
