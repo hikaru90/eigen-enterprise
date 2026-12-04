@@ -24,7 +24,8 @@ import {
  * - the owner and admins assign addresses by hand and see counts and sizes —
  *   never subjects, senders or bodies;
  * - a personal mailbox is read only by its member (not the owner, not admins);
- * - a shared mailbox is read by the members of its group;
+ * - a shared mailbox is read by its one owner (a member, wish 2026-12-04), or by
+ *   the members of its group;
  * - someone no longer in the company reads nothing;
  * - no agent path: nothing here takes an agent principal.
  * Anything a person may not read answers `not_found`, as if it didn't exist.
@@ -63,8 +64,11 @@ export type AdminMailboxView = {
   address: string
   aliases: string[]
   kind: MailboxKind
-  /** The member's name (personal) or the group's name (shared). */
+  /** The member's name (personal, or a shared one with an owner) or the group's name. */
   holder: string
+  /** The accountable member of a shared mailbox with one owner; null otherwise. */
+  ownerId: string | null
+  groupId: string | null
   displayName: string | null
   disabled: boolean
   messages: number
@@ -77,6 +81,8 @@ export type MailboxAdminView = {
   members: Array<{ id: string; name: string; suggested: string | null; mailbox: string | null }>
   groups: Array<{ id: string; name: string }>
   domains: InboxDomain[]
+  /** Domains whose unknown addresses go to one mailbox; a domain absent here has it off. */
+  catchAlls: Array<{ domainId: string; mailboxId: string }>
 }
 
 const now = (deps: InboxDeps) => deps.now?.() ?? new Date()
@@ -130,7 +136,7 @@ async function viewOf(deps: InboxDeps, m: MailboxRow): Promise<MailboxView> {
 async function create(
   deps: InboxDeps,
   actorId: string,
-  owner: { kind: 'personal'; userId: string } | { kind: 'shared'; groupId: string },
+  owner: { kind: 'personal'; userId: string } | { kind: 'shared'; userId: string } | { kind: 'shared'; groupId: string },
   input: { localPart: string; domainId: string; displayName?: string | null },
 ): Promise<MailboxView> {
   const displayName = cleanDisplayName(input.displayName)
@@ -139,8 +145,8 @@ async function create(
   const mailbox: MailboxRow = {
     id: newId(deps),
     kind: owner.kind,
-    ownerUserId: owner.kind === 'personal' ? owner.userId : null,
-    groupId: owner.kind === 'shared' ? owner.groupId : null,
+    ownerUserId: 'userId' in owner ? owner.userId : null,
+    groupId: 'groupId' in owner ? owner.groupId : null,
     displayName,
     disabledAt: null,
     createdBy: actorId,
@@ -155,7 +161,7 @@ async function create(
       mailboxId: mailbox.id,
       address,
       kind: owner.kind,
-      ...(owner.kind === 'personal' ? { memberId: owner.userId } : { groupId: owner.groupId }),
+      ...('userId' in owner ? { memberId: owner.userId } : { groupId: owner.groupId }),
     },
   })
   return viewOf(deps, mailbox)
@@ -178,16 +184,81 @@ export async function assignPersonalMailbox(
   return create(deps, actorId, { kind: 'personal', userId: member.id }, input)
 }
 
-/** The owner or an admin creates an address (info@, sales@) read by one group. */
+/**
+ * The owner or an admin creates an address (hello@, info@, sales@) read by exactly one
+ * member (`ownerId`, one accountable person) or by one group (`groupId`).
+ */
 export async function createSharedMailbox(
   deps: InboxDeps,
   actorId: string,
-  input: { groupId: string; localPart: string; domainId: string; displayName?: string | null },
+  input: { ownerId?: string; groupId?: string; localPart: string; domainId: string; displayName?: string | null },
 ): Promise<MailboxView> {
   await assertAdmin(deps, actorId)
+  if (Boolean(input.ownerId) === Boolean(input.groupId)) {
+    throw new InboxError('invalid', 'Pick one person or one group to read this address.')
+  }
+  if (input.ownerId) {
+    const member = (await deps.members()).find((m) => m.id === input.ownerId)
+    if (!member) throw new InboxError('not_found', 'No such member.')
+    return create(deps, actorId, { kind: 'shared', userId: member.id }, input)
+  }
   const group = (await deps.groups()).find((g) => g.id === input.groupId)
   if (!group) throw new InboxError('not_found', 'No such group.')
   return create(deps, actorId, { kind: 'shared', groupId: group.id }, input)
+}
+
+/**
+ * A shared mailbox gets one accountable owner: another member, or a group mailbox
+ * becomes one person's (the group no longer reads it). Personal mailboxes don't move.
+ */
+export async function setMailboxOwner(
+  deps: InboxDeps,
+  actorId: string,
+  input: { mailboxId: string; memberId: string },
+): Promise<MailboxView> {
+  await assertAdmin(deps, actorId)
+  const mailbox = await mailboxFor(deps, input.mailboxId)
+  const members = await deps.members()
+  if (mailbox.kind === 'personal') {
+    const { address } = await viewOf(deps, mailbox)
+    const holder = members.find((m) => m.id === mailbox.ownerUserId)
+    throw new InboxError('invalid', `${address} is ${holder ? `${holder.name || holder.email}’s` : 'a member’s'} own mailbox. Only shared addresses change owner.`)
+  }
+  const member = members.find((m) => m.id === input.memberId)
+  if (!member) throw new InboxError('not_found', 'No such member.')
+  const at = now(deps)
+  await deps.store.updateMailbox(mailbox.id, { ownerUserId: member.id, groupId: null, updatedAt: at })
+  await deps.audit({
+    type: 'email.mailbox_owner_changed',
+    principalId: actorId,
+    payload: {
+      mailboxId: mailbox.id,
+      from: mailbox.ownerUserId ? { memberId: mailbox.ownerUserId } : { groupId: mailbox.groupId },
+      to: { memberId: member.id },
+    },
+  })
+  return viewOf(deps, { ...mailbox, ownerUserId: member.id, groupId: null, updatedAt: at })
+}
+
+/**
+ * A domain's catch-all: mail to an address on it that no mailbox holds goes to this
+ * mailbox (`mailboxId` null turns it off — the default).
+ */
+export async function setCatchAll(
+  deps: InboxDeps,
+  actorId: string,
+  input: { domainId: string; mailboxId: string | null },
+): Promise<void> {
+  await assertAdmin(deps, actorId)
+  const domain = (await deps.domains()).find((d) => d.id === input.domainId)
+  if (!domain) throw new InboxError('invalid', 'Pick a verified domain. Domains are added and verified under Setup › Account.')
+  if (input.mailboxId === null) {
+    await deps.store.clearCatchAll(domain.id)
+  } else {
+    const mailbox = await mailboxFor(deps, input.mailboxId)
+    await deps.store.setCatchAll({ domainId: domain.id, domain: domain.name.toLowerCase(), mailboxId: mailbox.id, createdBy: actorId, createdAt: now(deps) })
+  }
+  await deps.audit({ type: 'email.catch_all_set', principalId: actorId, payload: { domainId: domain.id, mailboxId: input.mailboxId } })
 }
 
 async function mailboxFor(deps: InboxDeps, mailboxId: string): Promise<MailboxRow> {
@@ -282,29 +353,33 @@ export async function setMailboxDisabled(
 /** Setup › Mailboxes: addresses, holders and counts — no mail content. */
 export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<MailboxAdminView> {
   await assertAdmin(deps, actorId)
-  const [mailboxes, addresses, stats, members, groups, domains] = await Promise.all([
+  const [mailboxes, addresses, stats, members, groups, domains, catchAlls] = await Promise.all([
     deps.store.listMailboxes(),
     deps.store.listAddresses(),
     deps.store.stats(),
     deps.members(),
     deps.groups(),
     deps.domains(),
+    deps.store.listCatchAlls(),
   ])
   const memberName = new Map(members.map((m) => [m.id, m.name || m.email]))
   const groupName = new Map(groups.map((g) => [g.id, g.name]))
   const views = mailboxes.map((m) => toView(m, addresses))
-  const personalOf = new Map(views.filter((v) => v.ownerUserId).map((v) => [v.ownerUserId!, v.address]))
+  const personalOf = new Map(views.filter((v) => v.kind === 'personal' && v.ownerUserId).map((v) => [v.ownerUserId!, v.address]))
   return {
     mailboxes: views
       .map((v): AdminMailboxView => {
         const s = stats.get(v.id) ?? { messages: 0, unread: 0, sizeBytes: 0 }
-        const holder = v.kind === 'personal' ? memberName.get(v.ownerUserId!) : groupName.get(v.groupId!)
+        const byMember = v.kind === 'personal' || v.groupId === null
+        const holder = byMember ? memberName.get(v.ownerUserId!) : groupName.get(v.groupId!)
         return {
           id: v.id,
           address: v.address,
           aliases: v.aliases,
           kind: v.kind,
-          holder: holder ?? (v.kind === 'personal' ? 'A former member' : 'A deleted group'),
+          holder: holder ?? (byMember ? 'A former member' : 'A deleted group'),
+          ownerId: v.kind === 'shared' ? v.ownerUserId : null,
+          groupId: v.groupId,
           displayName: v.displayName,
           disabled: v.disabled,
           ...s,
@@ -316,11 +391,12 @@ export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<Ma
       .sort((a, b) => byText(a.name, b.name)),
     groups: groups.map((g) => ({ id: g.id, name: g.name })).sort((a, b) => byText(a.name, b.name)),
     domains: [...domains].sort((a, b) => byText(a.name, b.name)),
+    catchAlls: catchAlls.map((c) => ({ domainId: c.domainId, mailboxId: c.mailboxId })),
   }
 }
 
 async function canRead(deps: InboxDeps, userId: string, m: MailboxRow, groups?: InboxGroup[]): Promise<boolean> {
-  if (m.kind === 'personal') return m.ownerUserId === userId
+  if (m.kind === 'personal' || m.ownerUserId !== null) return m.ownerUserId === userId
   const all = groups ?? (await deps.groups())
   return all.some((g) => g.id === m.groupId && g.memberIds.includes(userId))
 }

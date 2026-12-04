@@ -11,6 +11,8 @@ export const EMAIL_INBOX_WRITE_TOOLS = [
   'email.mailbox_create_mine',
   'email.mailbox_assign',
   'email.mailbox_create_shared',
+  'email.mailbox_set_owner',
+  'email.domain_set_catch_all',
   'email.mailbox_set_disabled',
   'email.mailbox_set_address',
   'email.mailbox_delete',

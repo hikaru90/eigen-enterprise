@@ -96,6 +96,8 @@ export const CORE_EVENTS = {
   'email.mailbox_assigned': { module: 'email', payload: null },
   'email.mailbox_disabled': { module: 'email', payload: null },
   'email.mailbox_enabled': { module: 'email', payload: null },
+  'email.mailbox_owner_changed': { module: 'email', payload: null },
+  'email.catch_all_set': { module: 'email', payload: null },
   // Messages.
   'messages.message_moderated': { module: 'messages', payload: null },
   // Recap, repos, website.

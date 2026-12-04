@@ -12,6 +12,8 @@ const box = {
   aliases: ['alex@acme.test'],
   kind: 'personal' as const,
   holder: 'Alex',
+  ownerId: null,
+  groupId: null,
   displayName: null,
   disabled: false,
   messages: 3,
@@ -20,7 +22,7 @@ const box = {
 }
 const data = {
   mine: [],
-  admin: { mailboxes: [box], members: [], groups: [], domains: [{ id: 'd-1', name: 'acme.test' }] },
+  admin: { mailboxes: [box], members: [], groups: [], domains: [{ id: 'd-1', name: 'acme.test' }], catchAlls: [] },
 }
 
 describe('Email › Setup › Mailboxes rows', () => {
@@ -43,3 +45,45 @@ describe('Email › Setup › Mailboxes rows', () => {
     await expect.element(confirm).not.toBeInTheDocument()
   })
 })
+
+const hello = {
+  ...box,
+  id: '22222222-2222-4222-8222-222222222222',
+  address: 'hello@acme.test',
+  aliases: [],
+  kind: 'shared' as const,
+  holder: 'Ben',
+  ownerId: 'ben',
+}
+const withOwner = {
+  mine: [],
+  admin: {
+    mailboxes: [box, hello],
+    members: [
+      { id: 'alex', name: 'Alex', suggested: 'alex', mailbox: 'alex.bueckni@acme.test' },
+      { id: 'ben', name: 'Ben', suggested: 'ben', mailbox: null },
+    ],
+    groups: [],
+    domains: [{ id: 'd-1', name: 'acme.test' }],
+    catchAlls: [{ domainId: 'd-1', mailboxId: hello.id }],
+  },
+}
+
+describe('Email › Setup › Mailboxes: one owner and catch-all', () => {
+  it('creates a shared address for one person even without groups, and names the owner on the row', async () => {
+    render(MailboxesPage, { data: withOwner, form: null } as never)
+    await expect.element(page.getByLabelText('One person')).toBeChecked()
+    await expect.element(page.getByLabelText('Owner', { exact: true })).toBeVisible()
+    await expect.element(page.getByText(/Shared · owned by Ben/)).toBeVisible()
+    await page.getByRole('button', { name: 'Change owner' }).click()
+    await expect.element(page.getByLabelText('New owner of hello@acme.test')).toBeVisible()
+  })
+
+  it('shows the domain’s catch-all mailbox, off by default', async () => {
+    render(MailboxesPage, { data: withOwner, form: null } as never)
+    await expect.element(page.getByLabelText('Catch-all for @acme.test')).toHaveValue(hello.id)
+    render(MailboxesPage, { data: { ...withOwner, admin: { ...withOwner.admin, catchAlls: [] } }, form: null } as never)
+    await expect.element(page.getByLabelText('Catch-all for @acme.test').last()).toHaveValue('')
+  })
+})
+

@@ -15,6 +15,8 @@
   let busy = $state(false)
   let memberId = $state('')
   let localPart = $state('')
+  /** A new shared address belongs to one person (the default) or is read by a group. */
+  let readBy = $state<'person' | 'group'>('person')
 
   const feedback = (action: string) =>
     form && form.action === action
@@ -36,9 +38,10 @@
     localPart = unassigned.find((mem) => mem.id === memberId)?.suggested ?? ''
   }
 
-  /** Which row has its change-address, add-alias or delete form open. */
-  let open = $state<{ id: string; mode: 'address' | 'alias' | 'delete' } | null>(null)
-  function toggle(id: string, mode: 'address' | 'alias' | 'delete') {
+  type RowMode = 'address' | 'alias' | 'owner' | 'delete'
+  /** Which row has its change-address, add-alias, change-owner or delete form open. */
+  let open = $state<{ id: string; mode: RowMode } | null>(null)
+  function toggle(id: string, mode: RowMode) {
     open = open?.id === id && open.mode === mode ? null : { id, mode }
   }
 
@@ -179,51 +182,114 @@
 
   <section class="mt-8 grid max-w-3xl gap-3" aria-labelledby="shared-heading">
     <h3 id="shared-heading" class="text-sm font-semibold">{m.email_mailboxes_shared_heading()}</h3>
-    {#if data.admin.groups.length === 0}
-      <p class="text-sm text-muted-foreground">
-        {m.email_mailboxes_shared_need_group()} <a
-          class="underline underline-offset-4"
-          href={resolve('/settings/members')}>{m.email_mailboxes_create_group_link()}</a
-        > {m.email_mailboxes_first()}
-      </p>
-    {:else}
-      <form
-        method="POST"
-        action="?/shared"
-        class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
-        data-testid="mailbox-shared"
-        use:enhance={submitting}
-      >
-        <div class="grid gap-1.5">
-          <Label for="shared-local">{m.email_address()}</Label>
-          <Input
-            dictation={false}
-            id="shared-local"
-            name="localPart"
-            required
-            placeholder={m.email_mailboxes_placeholder_shared()}
-            disabled={busy}
+    <form
+      method="POST"
+      action="?/shared"
+      class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end"
+      data-testid="mailbox-shared"
+      use:enhance={submitting}
+    >
+      <fieldset class="flex flex-wrap gap-4 text-sm sm:col-span-4">
+        <legend class="sr-only">{m.email_mailboxes_read_by()}</legend>
+        <label class="flex items-center gap-2">
+          <input type="radio" name="readBy" value="person" bind:group={readBy} disabled={busy} />
+          {m.email_mailboxes_read_by_person()}
+        </label>
+        <label class="flex items-center gap-2">
+          <input
+            type="radio"
+            name="readBy"
+            value="group"
+            bind:group={readBy}
+            disabled={busy || data.admin.groups.length === 0}
           />
-        </div>
+          {m.email_mailboxes_read_by_group()}
+        </label>
+      </fieldset>
+      <div class="grid gap-1.5">
+        <Label for="shared-local">{m.email_address()}</Label>
+        <Input
+          dictation={false}
+          id="shared-local"
+          name="localPart"
+          required
+          placeholder={m.email_mailboxes_placeholder_shared()}
+          disabled={busy}
+        />
+      </div>
+      <div class="grid gap-1.5">
+        <Label for="shared-domain">{m.email_domain()}</Label>
+        <select id="shared-domain" name="domainId" required class={selectClass} disabled={busy}>
+          {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option>{/each}
+        </select>
+      </div>
+      {#if readBy === 'person'}
         <div class="grid gap-1.5">
-          <Label for="shared-domain">{m.email_domain()}</Label>
-          <select id="shared-domain" name="domainId" required class={selectClass} disabled={busy}>
-            {#each data.admin.domains as d (d.id)}<option value={d.id}>@{d.name}</option>{/each}
+          <Label for="shared-owner">{m.email_mailboxes_owner()}</Label>
+          <select id="shared-owner" name="ownerId" required class={selectClass} disabled={busy}>
+            <option value="" disabled selected>{m.email_mailboxes_pick_owner()}</option>
+            {#each data.admin.members as mem (mem.id)}<option value={mem.id}>{mem.name}</option>{/each}
           </select>
         </div>
+      {:else}
         <div class="grid gap-1.5">
           <Label for="shared-group">{m.email_mailboxes_read_by()}</Label>
           <select id="shared-group" name="groupId" required class={selectClass} disabled={busy}>
             {#each data.admin.groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
           </select>
         </div>
-        <Button type="submit" disabled={busy}>{m.email_add()}</Button>
-        {#if sharedError}<ErrorNotice {...sharedError} class="sm:col-span-4" />{/if}
-      </form>
-    {/if}
+      {/if}
+      <Button type="submit" disabled={busy}>{m.email_add()}</Button>
+      <p class="text-xs text-muted-foreground sm:col-span-4">
+        {#if readBy === 'person'}
+          {m.email_mailboxes_owner_hint()}
+        {/if}
+        {#if data.admin.groups.length === 0}
+          {m.email_mailboxes_shared_need_group()} <a
+            class="underline underline-offset-4"
+            href={resolve('/settings/members')}>{m.email_mailboxes_create_group_link()}</a
+          > {m.email_mailboxes_first()}
+        {/if}
+      </p>
+      {#if sharedError}<ErrorNotice {...sharedError} class="sm:col-span-4" />{/if}
+    </form>
   </section>
 
-  {#each ['alias', 'removeAlias', 'setAddress', 'deleteMailbox', 'disable', 'enable'] as a (a)}
+  {#if data.admin.mailboxes.length > 0}
+    <section class="mt-8 grid max-w-3xl gap-3" aria-labelledby="catch-all-heading">
+      <h3 id="catch-all-heading" class="text-sm font-semibold">
+        {m.email_mailboxes_catch_all_heading()}
+      </h3>
+      <p class="text-xs text-muted-foreground">{m.email_mailboxes_catch_all_hint()}</p>
+      {#each data.admin.domains as d (d.id)}
+        <form
+          method="POST"
+          action="?/catchAll"
+          class="flex flex-wrap items-center gap-2"
+          data-testid={`catch-all-${d.name}`}
+          use:enhance={submitting}
+        >
+          <input type="hidden" name="domainId" value={d.id} />
+          <span class="w-40 truncate text-sm">@{d.name}</span>
+          <select
+            name="mailboxId"
+            class="h-8 rounded-md border border-input bg-background px-2 text-sm"
+            aria-label={m.email_mailboxes_catch_all_for({ domain: `@${d.name}` })}
+            value={data.admin.catchAlls.find((c) => c.domainId === d.id)?.mailboxId ?? ''}
+            disabled={busy}
+          >
+            <option value="">{m.email_mailboxes_catch_all_off()}</option>
+            {#each data.admin.mailboxes as b (b.id)}<option value={b.id}>{b.address}</option>{/each}
+          </select>
+          <Button type="submit" size="sm" variant="outline" disabled={busy}
+            >{m.email_mailboxes_save()}</Button
+          >
+        </form>
+      {/each}
+    </section>
+  {/if}
+
+  {#each ['alias', 'removeAlias', 'setAddress', 'setOwner', 'catchAll', 'deleteMailbox', 'disable', 'enable'] as a (a)}
     {@const shown = shownErrorOf(feedback(a))}
     {#if shown}<ErrorNotice {...shown} class="mt-4" />{/if}
   {/each}
@@ -244,7 +310,11 @@
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{b.address}</span>
               <span class="block text-xs text-muted-foreground">
-                {b.kind === 'personal' ? b.holder : m.email_mailboxes_shared_read_by({ holder: b.holder })} · {m.email_mailboxes_counts({ messages: b.messages, unread: b.unread })} · {size(b.sizeBytes)}
+                {b.kind === 'personal'
+                  ? b.holder
+                  : b.groupId === null
+                    ? m.email_mailboxes_shared_owned_by({ holder: b.holder })
+                    : m.email_mailboxes_shared_read_by({ holder: b.holder })} · {m.email_mailboxes_counts({ messages: b.messages, unread: b.unread })} · {size(b.sizeBytes)}
               </span>
             </span>
             {#if b.disabled}
@@ -293,6 +363,14 @@
               onclick={() => toggle(b.id, 'alias')}
               aria-expanded={openHere === 'alias'}>{m.email_mailboxes_add_alias()}</Button
             >
+            {#if b.kind === 'shared'}
+              <Button
+                size="sm"
+                variant={openHere === 'owner' ? 'secondary' : 'outline'}
+                onclick={() => toggle(b.id, 'owner')}
+                aria-expanded={openHere === 'owner'}>{m.email_mailboxes_change_owner()}</Button
+              >
+            {/if}
             {#if b.disabled}
               <form method="POST" action="?/enable" use:enhance>
                 <input type="hidden" name="mailboxId" value={b.id} />
@@ -352,6 +430,36 @@
                 <Button type="submit" size="sm" disabled={busy}
                   >{openHere === 'address' ? m.email_mailboxes_change_address() : m.email_mailboxes_add_alias()}</Button
                 >
+                <Button type="button" size="sm" variant="ghost" onclick={() => (open = null)}
+                  >{m.graph_cancel()}</Button
+                >
+              </div>
+            </form>
+          {:else if openHere === 'owner'}
+            <form
+              method="POST"
+              action="?/setOwner"
+              class="grid gap-2 rounded-md bg-muted/40 p-3"
+              use:enhance={closingAfter}
+            >
+              <p class="text-xs text-muted-foreground">
+                {m.email_mailboxes_new_owner_hint({ address: b.address })}
+              </p>
+              <div class="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="mailboxId" value={b.id} />
+                <select
+                  name="memberId"
+                  required
+                  class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  aria-label={m.email_mailboxes_new_owner_for({ address: b.address })}
+                  value={b.ownerId ?? ''}
+                  disabled={busy}
+                >
+                  <option value="" disabled>{m.email_mailboxes_pick_owner()}</option>
+                  {#each data.admin.members as mem (mem.id)}<option value={mem.id}>{mem.name}</option
+                    >{/each}
+                </select>
+                <Button type="submit" size="sm" disabled={busy}>{m.email_mailboxes_change_owner()}</Button>
                 <Button type="button" size="sm" variant="ghost" onclick={() => (open = null)}
                   >{m.graph_cancel()}</Button
                 >

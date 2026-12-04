@@ -139,3 +139,22 @@ export const inboxMessageLabels = pgTable(
   },
   (t) => [primaryKey({ columns: [t.messageId, t.labelId] }), index('inbox_message_labels_label_idx').on(t.labelId)],
 )
+
+/**
+ * A domain's catch-all (migration 0243): mail to an address on the domain that no
+ * mailbox holds goes to this mailbox. One per domain; no row = off.
+ */
+export const mailboxCatchAlls = pgTable(
+  'mailbox_catch_alls',
+  {
+    domainId: uuid('domain_id')
+      .primaryKey()
+      .references(() => mailDomains.id, { onDelete: 'cascade' }),
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('mailbox_catch_alls_mailbox_idx').on(t.mailboxId)],
+)

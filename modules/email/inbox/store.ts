@@ -6,7 +6,10 @@ import type { Folder, LabelColor, ListFilter, ListSort, MailboxKind, Verdict } f
  * decided in ./service.ts, never here.
  */
 
-/** A mailbox with its primary address. `ownerUserId` for personal, `groupId` for shared. */
+/**
+ * A mailbox with its primary address. `ownerUserId` for personal; a shared one has either
+ * `ownerUserId` (one accountable member, hello@) or `groupId` (read by a group).
+ */
 export type MailboxRow = {
   id: string
   kind: MailboxKind
@@ -118,7 +121,10 @@ export const INBOX_NOTIFY_CHANNEL = 'inbox_messages'
 
 export type MailboxStats = { messages: number; unread: number; sizeBytes: number }
 
-export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt'>> & { updatedAt: Date }
+export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt' | 'ownerUserId' | 'groupId'>> & { updatedAt: Date }
+
+/** A domain's catch-all (migration 0243): mail to an unknown address on `domain` goes to `mailboxId`. */
+export type CatchAllRow = { domainId: string; /** the domain name, lower case */ domain: string; mailboxId: string; createdBy: string; createdAt: Date }
 
 /** What a reader changes on one mail (S4): read state, star, folder. */
 export type MessagePatch = Partial<Pick<MessageRow, 'readAt' | 'starred' | 'folder'>>
@@ -182,6 +188,12 @@ export type InboxStore = {
   messageLabelIds(messageId: string): Promise<string[]>
   /** Puts a label on a mail (idempotent) or takes it off; notifies INBOX_NOTIFY_CHANNEL. */
   setMessageLabel(messageId: string, labelId: string, on: boolean): Promise<void>
+  /** Every domain's catch-all, by domain name. */
+  listCatchAlls(): Promise<CatchAllRow[]>
+  /** Sets (or replaces) the domain's catch-all. `domain` is read back from the domain, not stored. */
+  setCatchAll(row: CatchAllRow): Promise<void>
+  /** Turns the domain's catch-all off (idempotent). */
+  clearCatchAll(domainId: string): Promise<void>
   /** Counts and sizes per mailbox id (mailboxes with no mail are absent). */
   stats(): Promise<Map<string, MailboxStats>>
 }

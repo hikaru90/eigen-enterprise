@@ -81,6 +81,27 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     expect(await store.listLabels(m.id)).toEqual([])
   })
 
+  it('keeps one catch-all per domain (replaced, cleared), gone with its mailbox; a shared mailbox can have one owner', async () => {
+    const store = dbInboxStore(db)
+    const hello = box({ kind: 'shared', ownerUserId: ben })
+    const info = box({ kind: 'shared', ownerUserId: null, groupId: 'g-sales' })
+    await store.insertMailbox(hello, addr(hello.id, 'hello'))
+    await store.insertMailbox(info, addr(info.id, 'info'))
+    const mine = async () => (await store.listCatchAlls()).filter((c) => c.domainId === domainId)
+    expect(await mine()).toEqual([])
+    await store.setCatchAll({ domainId, domain, mailboxId: info.id, createdBy: run, createdAt: new Date() })
+    await store.setCatchAll({ domainId, domain, mailboxId: hello.id, createdBy: run, createdAt: new Date() })
+    expect(await mine()).toEqual([expect.objectContaining({ domainId, domain, mailboxId: hello.id })])
+    await store.clearCatchAll(domainId)
+    expect(await mine()).toEqual([])
+    await store.setCatchAll({ domainId, domain, mailboxId: hello.id, createdBy: run, createdAt: new Date() })
+    await store.updateMailbox(info.id, { ownerUserId: cy, groupId: null, updatedAt: new Date() })
+    expect(await store.getMailbox(info.id)).toMatchObject({ kind: 'shared', ownerUserId: cy, groupId: null })
+    await store.deleteMailbox(hello.id)
+    expect(await mine()).toEqual([])
+    await store.deleteMailbox(info.id)
+  })
+
   it('stores a mailbox with its primary address, aliases, and keeps addresses unique', async () => {
     const store = dbInboxStore(db)
     const m = box()

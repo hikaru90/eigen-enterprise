@@ -146,6 +146,20 @@ export async function ingestReceived(
   const targets = new Map<string, MailboxRow>()
   for (const { mailbox } of found) if (mailbox.disabledAt === null) targets.set(mailbox.id, mailbox)
   const reaching = new Set(found.filter((f) => f.mailbox.disabledAt === null).map((f) => f.address))
+  // A domain's catch-all takes mail to an address no mailbox holds (a disabled mailbox's address stays skipped).
+  const known = new Set(found.map((f) => f.address))
+  const unknown = recipients.filter((r) => !known.has(r))
+  if (unknown.length > 0) {
+    const catchAlls = new Map((await deps.store.listCatchAlls()).map((c) => [c.domain, c.mailboxId]))
+    for (const r of unknown) {
+      const catchAllId = catchAlls.get(r.slice(r.lastIndexOf('@') + 1))
+      if (!catchAllId) continue
+      const mailbox = await deps.store.getMailbox(catchAllId)
+      if (!mailbox || mailbox.disabledAt !== null) continue
+      targets.set(mailbox.id, mailbox)
+      reaching.add(r)
+    }
+  }
   const skipped = recipients.filter((r) => !reaching.has(r)).length
   if (targets.size === 0) {
     if (managed) {

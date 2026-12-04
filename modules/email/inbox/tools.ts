@@ -20,7 +20,9 @@ import {
   moveMessage,
   readableMailboxes,
   removeAlias,
+  setCatchAll,
   setMailboxDisabled,
+  setMailboxOwner,
   changeMailboxAddress,
   deleteMailbox,
   setMessageLabel,
@@ -71,7 +73,22 @@ const listInput = z
 const readInput = z.object({ messageId }).strict()
 const mineInput = z.object({ localPart, domainId }).strict()
 const assignInput = z.object({ memberId: z.string().min(1), localPart, domainId, displayName }).strict()
-const sharedInput = z.object({ groupId: z.string().min(1), localPart, domainId, displayName }).strict()
+const sharedInput = z
+  .object({
+    ownerId: z.string().min(1).optional().describe('the one member who reads and answers it (members_list); or groupId'),
+    groupId: z.string().min(1).optional().describe('the group whose members read it (members_group_list); or ownerId'),
+    localPart,
+    domainId,
+    displayName,
+  })
+  .strict()
+const setOwnerInput = z.object({ mailboxId, memberId: z.string().min(1).describe('the member who owns it from now on') }).strict()
+const catchAllInput = z
+  .object({
+    domainId,
+    mailboxId: z.uuid().nullable().describe('the mailbox receiving mail to unknown addresses on the domain; null turns the catch-all off'),
+  })
+  .strict()
 const disabledInput = z.object({ mailboxId, disabled: z.boolean() }).strict()
 const aliasInput = z.object({ mailboxId, localPart, domainId }).strict()
 const removeAliasInput = z.object({ address: z.string().min(3) }).strict()
@@ -106,7 +123,16 @@ const sendInput = z
 const cancelInput = z.object({ id: z.uuid().describe('the scheduled mail (email.log_list)') }).strict()
 
 function mailboxOut(b: MailboxView) {
-  return { id: b.id, address: b.address, aliases: b.aliases, kind: b.kind, displayName: b.displayName, disabled: b.disabled }
+  return {
+    id: b.id,
+    address: b.address,
+    aliases: b.aliases,
+    kind: b.kind,
+    ownerId: b.kind === 'shared' ? b.ownerUserId : null,
+    groupId: b.groupId,
+    displayName: b.displayName,
+    disabled: b.disabled,
+  }
 }
 
 function attachmentOut(a: AttachmentRow) {
@@ -205,7 +231,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     }),
     read(
       'email.mailbox_admin',
-      'Setup › Mailboxes (owner/admin): every mailbox with holder and counts (no mail content), members with their mailbox, groups, and the verified domains to create addresses on.',
+      'Setup › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
       empty,
       async (ctx) => mailboxAdmin(await inbox(), actor(ctx)),
       ADMIN_ROLES,
@@ -278,11 +304,30 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     write(
       'email.mailbox_create_shared',
-      'Owner/admin: create a shared mailbox (info@, sales@) read by one group.',
+      'Owner/admin: create a shared address (hello@, info@, sales@) owned by one member (ownerId) or read by one group (groupId).',
       sharedInput,
       (i: z.infer<typeof sharedInput>) => `Created the shared mailbox ${i.localPart}`,
       async (ctx, i: z.infer<typeof sharedInput>) =>
         synced(mailboxOut(await createSharedMailbox(await inbox(), actor(ctx), { ...i, displayName: i.displayName ?? null }))),
+      { permission: ADMIN_ROLES },
+    ),
+    write(
+      'email.mailbox_set_owner',
+      'Owner/admin: give a shared mailbox one accountable owner — another member, or a group mailbox becomes one person’s (the group stops reading it).',
+      setOwnerInput,
+      (i: z.infer<typeof setOwnerInput>) => `Made member ${i.memberId} a mailbox’s owner`,
+      async (ctx, i: z.infer<typeof setOwnerInput>) => synced(mailboxOut(await setMailboxOwner(await inbox(), actor(ctx), i))),
+      { permission: ADMIN_ROLES },
+    ),
+    write(
+      'email.domain_set_catch_all',
+      'Owner/admin: choose the mailbox that receives mail sent to addresses on a domain that no mailbox holds (catch-all), or turn it off with null (the default).',
+      catchAllInput,
+      (i: z.infer<typeof catchAllInput>) => (i.mailboxId ? 'Turned on a domain’s catch-all' : 'Turned off a domain’s catch-all'),
+      async (ctx, i: z.infer<typeof catchAllInput>) => {
+        await setCatchAll(await inbox(), actor(ctx), i)
+        return synced({ domainId: i.domainId, mailboxId: i.mailboxId })
+      },
       { permission: ADMIN_ROLES },
     ),
     write(
