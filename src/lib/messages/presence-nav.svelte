@@ -3,6 +3,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as Popover from '$lib/components/ui/popover'
   import UserAvatar from '$lib/components/user-avatar.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { presenceLabel } from './presence'
   import PresenceDot from './presence-dot.svelte'
   import PresenceSelf from './presence-self.svelte'
@@ -31,7 +32,7 @@
 
   const view = $derived(self.view)
   const label = $derived(
-    view ? presenceLabel(view, new Date()) : self.error ? 'Status unavailable' : 'Checking status…',
+    view ? presenceLabel(view, new Date()) : self.error ? m.presence_status_unavailable() : m.presence_checking(),
   )
 </script>
 
@@ -40,7 +41,7 @@
     class="flex min-w-0 cursor-pointer items-center gap-2.5 text-left {compact
       ? 'shrink-0 rounded-full'
       : 'flex-1 rounded-md'} outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-    aria-label="Your status: {label}. Change status"
+    aria-label={m.presence_change_status({ label })}
     data-testid="shell-presence-trigger"
   >
     <span class="relative shrink-0">
@@ -101,7 +102,7 @@
           attempted="Loading my status (presence)"
         />
       {:else}
-        <p class="px-3 py-2.5 text-xs text-muted-foreground">Checking status…</p>
+        <p class="px-3 py-2.5 text-xs text-muted-foreground">{m.presence_checking()}</p>
       {/if}
     {/if}
   </Popover.Content>

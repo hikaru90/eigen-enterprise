@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { m } from '$lib/paraglide/messages.js'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Label } from '$lib/components/ui/label'
   import { Switch } from '$lib/components/ui/switch'
@@ -77,7 +78,7 @@
       data-testid="presence-dnd"
       bind:checked={() => presence.doNotDisturb, (on) => ontoggle(on)}
     />
-    <Label for={switchId} class="text-xs font-normal text-foreground/80">Do not disturb</Label>
+    <Label for={switchId} class="text-xs font-normal text-foreground/80">{m.presence_dnd()}</Label>
   </div>
   {#if share !== null && share !== undefined && onshare}
     <div class="mt-2 flex items-center gap-2">
@@ -89,7 +90,7 @@
         aria-describedby="{shareId}-hint"
         bind:checked={() => share, (on) => onshare(on)}
       />
-      <Label for={shareId} class="text-xs font-normal text-foreground/80">Share where I am</Label>
+      <Label for={shareId} class="text-xs font-normal text-foreground/80">{m.presence_share_where()}</Label>
     </div>
     <p id="{shareId}-hint" class="mt-1 text-xs text-muted-foreground" data-testid="presence-share-where-hint">
       Others see which page you’re on; files and chats only if they can open them.

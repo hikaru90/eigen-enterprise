@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 import { sameWhere, type WhereReport } from '$lib/presence/where'
 
 /**
@@ -38,30 +39,30 @@ export function presenceOf(map: PresenceMap, userId: string): PresenceView {
   return map[userId] ?? { userId, status: 'offline', doNotDisturb: false, lastSeenAt: null }
 }
 
-const LABELS: Record<Exclude<PresenceStatus, 'offline'>, string> = {
-  in_call: 'In a call',
-  dnd: 'Do not disturb',
-  online: 'Online',
-  away: 'Away',
-  available: 'AI co-worker · available, AI budget left today',
-  capped: 'AI co-worker · today’s AI budget is used up',
-  busy: 'Writing a reply',
-  paused: 'Paused (switched off)',
+const LABELS: Record<Exclude<PresenceStatus, 'offline'>, () => string> = {
+  in_call: () => m.presence_in_call(),
+  dnd: () => m.presence_dnd(),
+  online: () => m.presence_online(),
+  away: () => m.presence_away(),
+  available: () => m.presence_ai_available(),
+  capped: () => m.presence_ai_capped(),
+  busy: () => m.presence_busy(),
+  paused: () => m.presence_paused(),
 }
 
 function lastActive(iso: string, now: Date): string {
   const s = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 1000))
-  if (s < 60) return 'Active just now'
-  if (s < 3600) return `Active ${Math.floor(s / 60)} min ago`
-  if (s < 86_400) return `Active ${Math.floor(s / 3600)} h ago`
+  if (s < 60) return m.presence_active_just_now()
+  if (s < 3600) return m.presence_active_minutes({ n: Math.floor(s / 60) })
+  if (s < 86_400) return m.presence_active_hours({ n: Math.floor(s / 3600) })
   const days = Math.floor(s / 86_400)
-  return days === 1 ? 'Active yesterday' : `Active ${days} days ago`
+  return days === 1 ? m.presence_active_yesterday() : m.presence_active_days({ n: days })
 }
 
-/** "Online", "Away", "In a call", "Do not disturb", "Active 2 h ago" / "Offline". */
+/** "Online", "Away", "In a call", "Do not disturb", "Active 2 h ago" / "Offline" (in the reader's language). */
 export function presenceLabel(p: PresenceView, now: Date): string {
-  if (p.status !== 'offline') return LABELS[p.status]
-  return p.lastSeenAt ? lastActive(p.lastSeenAt, now) : 'Offline'
+  if (p.status !== 'offline') return LABELS[p.status]()
+  return p.lastSeenAt ? lastActive(p.lastSeenAt, now) : m.presence_offline()
 }
 
 // ── this tab's heartbeat ──────────────────────────────────────────────────
