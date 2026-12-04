@@ -1,186 +1,106 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { RecapDeps, RecapMember } from './types'
+import { describe, expect, it } from 'vitest'
+import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { InMemoryRecapStore } from './memory-store'
+import { createRecapTools } from './tools'
 
-vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
+const ANNA: RecapMember = { id: 'u-anna', name: 'Anna', roles: ['member'] }
+const BEN: RecapMember = { id: 'u-ben', name: 'Ben', roles: ['admin', 'member'] }
+const as = (m: RecapMember): ToolContext => ({ principal: { id: m.id, kind: 'human', roles: m.roles }, requestId: 'r' })
+const AGENT: ToolContext = { principal: { id: 'agent-1', kind: 'agent', roles: ['agent'] }, requestId: 'r' }
 
-import { InMemoryApprovalStore, StaticApprovalPolicy } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore, ModuleRegistry } from '$lib/kernel/modules'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
-import { registerModuleTools } from '$lib/kernel/wiring'
-import type { AppDatabase } from '$lib/server/db/context'
-import { kernelGatewaySessions } from '$lib/server/db/gateway.schema'
-import { kernelEvents, kernelApprovals } from '$lib/server/db/kernel.schema'
-import { createRecapModule } from './index'
-import { recapManifest } from './manifest'
-
-vi.mock('$lib/server/mcp/tools', () => ({
-  runCaptureThoughtTool: vi.fn(),
-  runRetrieveThoughtsTool: vi.fn(async () => ({ count: 0, results: [] })),
-  runListProjectsTool: vi.fn(),
-  runGetProjectTimelineTool: vi.fn(),
-  runListTextFilesTool: vi.fn(),
-  runGetTextFileTool: vi.fn(),
-  runSearchTextFilesTool: vi.fn(),
-}))
-
-/** Chainable drizzle fake resolving fixed rows per table (no real database). */
-function fakeDb(tables: Map<unknown, unknown[]>): AppDatabase {
-  const makeBuilder = () => {
-    let table: unknown
-    const builder = {
-      from(t: unknown) {
-        table = t
-        return builder
-      },
-      where: () => builder,
-      orderBy: () => builder,
-      limit: () => builder,
-      then: (resolve: (rows: unknown[]) => unknown) =>
-        Promise.resolve(tables.get(table) ?? []).then(resolve),
-    }
-    return builder
-  }
-  return { select: () => makeBuilder() } as unknown as AppDatabase
-}
-
-const OWNER_CTX: ToolContext = {
-  principal: { id: 'principal-owner', kind: 'human', roles: ['owner'] },
-  requestId: 'req-owner',
-}
-const AGENT_CTX: ToolContext = {
-  principal: { id: 'agent-1', kind: 'agent', roles: ['agent'] },
-  requestId: 'req-agent',
-}
-
-function makeWiredFixture() {
-  const activations = new InMemoryActivationStore()
-  const eventSink = new InMemoryEventSink()
-  const sends: Array<{ chatId: string; text: string }> = []
-  const db = fakeDb(
-    new Map([
-      [kernelEvents, []],
-      [kernelApprovals, [{ pending: 0 }]],
-      [kernelGatewaySessions, [{ externalChatId: '200', principalId: 'p-owner' }]],
-    ]),
-  )
-  const boot = createRecapModule(
-    {
-      db,
-      telegram: {
-        sendMessage: async (chatId: string, text: string) => {
-          sends.push({ chatId, text })
-        },
-      },
-      allowlist: {
-        list: async () => [{ platform: 'telegram', externalUserId: 'u1', principalId: 'p-owner' }],
-      },
-      eventSink,
+function fixture(memberZone: string | null = null) {
+  const store = new InMemoryRecapStore()
+  const pushes: string[] = []
+  const d: RecapDeps = {
+    now: () => new Date('2026-12-03T05:00:00Z'), // 06:00 in Berlin: before the morning
+    store,
+    members: async () => [ANNA, BEN],
+    memberTimeZone: async (id) => (id === ANNA.id ? memberZone : null),
+    locale: async () => 'en',
+    active: async (id) => id === 'messages',
+    read: async <T,>(): Promise<T> => ({ conversations: [{ id: 'c1', title: '#general', unread: 1 }] }) as T,
+    write: async () => 'You have 1 unread message in #general.',
+    push: async (memberId) => {
+      pushes.push(memberId)
+      return 'sent'
     },
-    { isActive: () => activations.get('recap') },
-  )
-
-  const modules = new ModuleRegistry(activations)
-  const registry = new KernelRegistry({
-    eventSink,
-    activationStore: activations,
-    approvalPolicy: new StaticApprovalPolicy(new Set()),
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
-  modules.register(boot.manifest)
-  registerModuleTools(registry, modules, [boot.runNowTool])
-  return { activations, eventSink, sends, boot, registry, modules }
+    emit: async () => {},
+  }
+  const tools = createRecapTools(async () => d)
+  const tool = (name: string) => tools.find((t) => t.name === name) as ToolDescriptor
+  return { store, pushes, tools, run: (name: string, ctx: ToolContext, input: unknown = {}) => tool(name).handler(ctx, input) }
 }
 
-describe('recap manifest + validated registration', () => {
-  it('declares the recap module with the run_now tool', () => {
-    expect(recapManifest.id).toBe('recap')
-    expect(recapManifest.tools).toEqual(['recap.run_now'])
-    expect(recapManifest.permissions.roles).toEqual(['owner', 'admin'])
+describe('recap tools', () => {
+  it('are exactly recap.settings_get, recap.settings_set and recap.run_now, for members and admins', () => {
+    const { tools } = fixture()
+    expect(tools.map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now'])
+    expect(tools.map((t) => t.permission.roles)).toEqual([
+      ['admin', 'member'],
+      ['admin', 'member'],
+      ['owner', 'admin', 'member'],
+    ])
   })
 
-  it('registers through registerModuleTools (manifest ↔ tool contract holds)', () => {
-    const { registry, modules } = makeWiredFixture()
-    expect(registry.get('recap.run_now')).toBeDefined()
-    expect(modules.get('recap')).toBeDefined()
-  })
-
-  it('fails the validated path when the tool is missing from the manifest', () => {
-    const activations = new InMemoryActivationStore()
-    const modules = new ModuleRegistry(activations)
-    const registry = new KernelRegistry({ activationStore: activations })
-    modules.register({ ...recapManifest, tools: [] })
-    const { boot } = makeWiredFixture()
-    expect(() => registerModuleTools(registry, modules, [boot.runNowTool])).toThrow(
-      /missing from manifest "recap"/,
-    )
-  })
-})
-
-describe('recap.run_now through the kernel registry', () => {
-  it('runs for an owner: delivers to owner chats and emits recap.completed + audit', async () => {
-    const { activations, eventSink, sends, registry } = makeWiredFixture()
-    await activations.set('recap', true)
-
-    const result = (await registry.execute('recap.run_now', {}, OWNER_CTX)) as {
-      deliveredChats: string[]
-      chunkCount: number
-    }
-
-    expect(result.deliveredChats).toEqual(['200'])
-    expect(result.chunkCount).toBe(1)
-    expect(sends).toHaveLength(1)
-    expect(sends[0].text).toContain('Quiet day')
-
-    const types = eventSink.events.map((e) => e.type)
-    expect(types).toContain('recap.completed')
-    expect(types).toContain('tool.executed')
-    expect(eventSink.events.find((e) => e.type === 'tool.executed')).toMatchObject({
-      principalId: 'principal-owner',
-      payload: { tool: 'recap.run_now', auditClass: 'mutate', ok: true },
+  it('settings_get: on by default, the zone it is sent in and where that comes from', async () => {
+    const f = fixture('Europe/Berlin')
+    expect(await f.run('recap.settings_get', as(ANNA))).toEqual({
+      enabled: true,
+      sendsFrom: '08:00',
+      timeZone: 'Europe/Berlin',
+      timeZoneFrom: 'you',
+      companyTimeZone: null,
+      canSetCompanyTimeZone: false,
+      last: null,
     })
   })
 
-  it('denies non-owner/admin principals', async () => {
-    const { activations, sends, registry } = makeWiredFixture()
-    await activations.set('recap', true)
-    await expect(registry.execute('recap.run_now', {}, AGENT_CTX)).rejects.toMatchObject({
-      code: 'permission_denied',
-    })
-    expect(sends).toHaveLength(0)
+  it('settings_get: no time zone of their own and none for the company says so (null), never a guessed one', async () => {
+    const f = fixture(null)
+    expect(await f.run('recap.settings_get', as(BEN))).toMatchObject({ timeZone: null, timeZoneFrom: null, canSetCompanyTimeZone: true })
   })
 
-  it('fails closed while the recap module is inactive', async () => {
-    const { registry, sends } = makeWiredFixture()
-    await expect(registry.execute('recap.run_now', {}, OWNER_CTX)).rejects.toMatchObject({
-      code: 'module_inactive',
-    })
-    expect(sends).toHaveLength(0)
+  it('settings_set: a member switches their own recap off and on', async () => {
+    const f = fixture('Europe/Berlin')
+    expect(await f.run('recap.settings_set', as(ANNA), { enabled: false })).toMatchObject({ enabled: false })
+    expect(await f.run('recap.settings_get', as(ANNA))).toMatchObject({ enabled: false })
+    expect(await f.run('recap.settings_get', as(BEN))).toMatchObject({ enabled: true })
+    expect(await f.run('recap.settings_set', as(ANNA), { enabled: true })).toMatchObject({ enabled: true })
   })
 
-  it('rejects non-empty input', async () => {
-    const { activations, registry } = makeWiredFixture()
-    await activations.set('recap', true)
-    await expect(registry.execute('recap.run_now', { hack: 1 }, OWNER_CTX)).rejects.toMatchObject({
-      code: 'invalid_input',
+  it('settings_set: the company time zone is an admin’s, an IANA zone, and used for members without their own', async () => {
+    const f = fixture(null)
+    await expect(f.run('recap.settings_set', as(ANNA), { companyTimeZone: 'Europe/Berlin' })).rejects.toThrow(/owner or an admin/)
+    await expect(f.run('recap.settings_set', as(BEN), { companyTimeZone: 'Mars/Olympus' })).rejects.toThrow(/time zone/)
+    await f.run('recap.settings_set', as(BEN), { companyTimeZone: 'Europe/Berlin' })
+    expect(await f.run('recap.settings_get', as(ANNA))).toMatchObject({
+      timeZone: 'Europe/Berlin',
+      timeZoneFrom: 'company',
+      companyTimeZone: 'Europe/Berlin',
     })
   })
-})
 
-describe('run_now and scheduler share the run path', () => {
-  it('scheduler.maybeRun delivers like run_now', async () => {
-    const { activations, sends, boot } = makeWiredFixture()
-    await activations.set('recap', true)
+  it('settings_set: something to set is required', async () => {
+    const f = fixture()
+    await expect(f.run('recap.settings_set', as(ANNA), {})).rejects.toThrow()
+  })
 
-    const ran = await boot.scheduler.maybeRun(new Date('2026-09-09T07:00:00.000Z'))
-    expect(ran).toBe(true)
-    expect(sends).toHaveLength(1)
-    expect(boot.scheduler.lastRunDay()).toBe('2026-09-09')
+  it('run_now: the caller’s own recap now (not waiting for the morning), once per day; settings_get shows it', async () => {
+    const f = fixture('Europe/Berlin')
+    expect(await f.run('recap.run_now', as(ANNA))).toEqual({
+      status: 'sent',
+      day: '2026-12-03',
+      text: 'You have 1 unread message in #general.',
+      push: 'sent',
+    })
+    expect(await f.run('recap.run_now', as(ANNA))).toEqual({ status: 'already', day: '2026-12-03' })
+    expect(f.pushes).toEqual(['u-anna'])
+    expect(await f.run('recap.settings_get', as(ANNA))).toMatchObject({ last: { day: '2026-12-03', status: 'sent', error: null } })
+  })
 
-    await expect(boot.scheduler.maybeRun(new Date('2026-09-09T08:00:00.000Z'))).resolves.toBe(
-      false,
-    )
-    expect(sends).toHaveLength(1)
+  it('belong to a person: an agent principal is refused', async () => {
+    const f = fixture()
+    await expect(f.run('recap.settings_get', AGENT)).rejects.toThrow(/person/)
   })
 })

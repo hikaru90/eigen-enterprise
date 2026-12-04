@@ -4,22 +4,23 @@
   import DriveBrowser from '../../../components/drive-browser.svelte'
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps<typeof load> = $props()
   /** Who has which row open (plan/phase-multiplayer-presence.md); null while the presence feed is off. */
   const company = getCompanyPresence()
 </script>
 
-<svelte:head><title>{docTitle('Messages', 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_messages_title(), 'Drive')}</title></svelte:head>
 
 <DriveBrowser
   {company}
   folderId={null}
-  root={{ label: 'Messages', href: '/drive/messages' }}
+  root={{ label: m.drive_page_messages_title(), href: '/drive/messages' }}
   items={data.items}
   describe={data.describe}
   canEdit={false}
   showToolbar={false}
-  emptyText="No attachments yet."
-  emptyHint="Files shared in a conversation in Messages land here, one folder per conversation."
+  emptyText={m.drive_page_messages_empty()}
+  emptyHint={m.drive_page_messages_empty_hint()}
 />

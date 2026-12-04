@@ -227,7 +227,7 @@
       col.id
         ? 'border-primary bg-muted/30'
         : ''}"
-      aria-label="{col.label} column"
+      aria-label={m.memory_timeline_kanban_column({ label: col.label })}
       data-testid="project-kanban-column-{col.id}"
       data-kanban-column-id={col.id}
     >

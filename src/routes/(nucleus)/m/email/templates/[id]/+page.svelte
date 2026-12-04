@@ -12,6 +12,7 @@
   import { docTitle } from '$lib/shell/title'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { templateVariables } from '../../../../../../../modules/email/platform/templates/variables'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const initial = untrack(() => data.template)
@@ -74,7 +75,7 @@
     const next =
       ((await res
         .json()
-        .catch(() => ({ error: `Preview failed (HTTP ${res.status}).` }))) as Preview) ?? {}
+        .catch(() => ({ error: m.email_preview_failed({ status: res.status }) }))) as Preview) ?? {}
     if (mine === seq) preview = next
   }
 
@@ -123,12 +124,12 @@
     'rounded-md border border-input bg-transparent px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
-<svelte:head><title>{docTitle('Templates', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_templates_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
   <a
     class="text-[13px] text-muted-foreground hover:text-foreground"
-    href={resolve('/m/email/templates')}>← Back to templates</a
+    href={resolve('/m/email/templates')}>{m.email_template_back()}</a
   >
 </div>
 
@@ -145,11 +146,11 @@
     <div class="flex min-w-0 flex-col gap-4">
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="grid gap-1.5">
-          <Label for="tpl-name">Name</Label>
+          <Label for="tpl-name">{m.coworkers_field_name()}</Label>
           <Input id="tpl-name" name="name" bind:value={name} required />
         </div>
         <div class="grid gap-1.5">
-          <Label for="tpl-layout">Layout</Label>
+          <Label for="tpl-layout">{m.email_layout()}</Label>
           <select
             id="tpl-layout"
             name="layoutId"
@@ -157,7 +158,7 @@
             onchange={(e) => pickLayout(e.currentTarget.value)}
             class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
           >
-            <option value="">No layout</option>
+            <option value="">{m.email_template_no_layout()}</option>
             {#each data.layouts as l (l.id)}<option value={l.id}
                 >{l.name} ({l.format.toUpperCase()})</option
               >{/each}
@@ -165,7 +166,7 @@
         </div>
       </div>
       <div class="grid gap-1.5">
-        <Label for="tpl-subject">Subject</Label>
+        <Label for="tpl-subject">{m.email_subject()}</Label>
         <Input
           id="tpl-subject"
           name="subject"
@@ -177,10 +178,10 @@
       </div>
       <div class="grid gap-1.5">
         <div class="flex items-center justify-between gap-3">
-          <Label for="tpl-body">Body ({format.toUpperCase()})</Label>
+          <Label for="tpl-body">{m.email_template_body({ format: format.toUpperCase() })}</Label>
           {#if !layout}
             <select
-              aria-label="Format"
+              aria-label={m.email_format()}
               value={format}
               onchange={(e) => {
                 format = e.currentTarget.value
@@ -210,19 +211,17 @@
               target="_blank"
               rel="noopener noreferrer">MJML</a
             >
-            builds mail that looks right in every inbox.{layout
-              ? ' Write sections (mj-section); the layout adds the rest.'
-              : ''}
+            {layout ? m.email_template_mjml_hint_layout() : m.email_template_mjml_hint()}
           {:else}
-            Plain HTML. Inline styles work best in email.
+            {m.email_template_html_hint()}
           {/if}
-          Use <code class="font-mono">{'{{ name }}'}</code> for a value,
+          {m.email_template_use()} <code class="font-mono">{'{{ name }}'}</code> {m.email_template_for_value()}
           <code class="font-mono">{'{{ name | "fallback" }}'}</code>
-          for an optional one, <code class="font-mono">{'{{ brand.primary }}'}</code> for your brand.
+          {m.email_template_for_optional()} <code class="font-mono">{'{{ brand.primary }}'}</code> {m.email_template_for_brand()}
         </p>
       </div>
       <details class="rounded-md border border-border px-3 py-2">
-        <summary class="cursor-pointer text-sm">Plain-text version (optional)</summary>
+        <summary class="cursor-pointer text-sm">{m.email_template_text_version()}</summary>
         <!-- the plain-text version is prose: it takes dictation (the HTML/MJML source does not) -->
         <DictationField
           field={textBodyEl}
@@ -237,7 +236,7 @@
             class="w-full {inputClass} pr-10"
             bind:value={textBody}
             oninput={edited}
-            placeholder="Leave empty to build it from the HTML."></textarea>
+            placeholder={m.email_template_text_placeholder()}></textarea>
         </DictationField>
       </details>
 
@@ -246,17 +245,17 @@
         class="rounded-lg border border-border px-4 py-3"
         data-testid="tpl-variables"
       >
-        <h3 id="vars-heading" class="text-sm font-medium">Variables</h3>
+        <h3 id="vars-heading" class="text-sm font-medium">{m.email_template_variables()}</h3>
         {#if variables.length === 0}
-          <p class="mt-1 text-sm text-muted-foreground">This template uses no variables.</p>
+          <p class="mt-1 text-sm text-muted-foreground">{m.email_template_no_variables()}</p>
         {:else}
           <p class="mt-1 text-xs text-muted-foreground">
-            Sample values for the preview and the test mail. Senders pass real ones.
+            {m.email_template_sample_hint()}
           </p>
           <div class="mt-3 grid gap-2 sm:grid-cols-2">
             {#each variables as v (v.name)}
               <label class="grid gap-1 text-xs">
-                <span><code class="font-mono">{v.name}</code> {v.required ? '' : '(optional)'}</span
+                <span><code class="font-mono">{v.name}</code> {v.required ? '' : m.email_template_optional()}</span
                 >
                 <Input
                   bind:value={sample[v.name]}
@@ -271,13 +270,13 @@
 
       {#if data.email.isAdmin}
         <div class="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={busy === 'save'} data-testid="tpl-save">Save</Button>
+          <Button type="submit" disabled={busy === 'save'} data-testid="tpl-save">{m.graph_save()}</Button>
           <Button
             type="submit"
             formaction="?/test"
             variant="outline"
             disabled={busy === 'test'}
-            data-testid="tpl-test">Save and send me a test</Button
+            data-testid="tpl-test">{m.email_template_save_test()}</Button
           >
           <Button
             type="submit"
@@ -285,19 +284,19 @@
             variant="ghost"
             class="ml-auto text-destructive"
             onclick={(e) => {
-              if (!confirm(`Delete the template “${name}”? Apps or flows that send it will fail.`))
+              if (!confirm(m.email_template_delete_confirm({ name })))
                 e.preventDefault()
-            }}>Delete</Button
+            }}>{m.graph_delete()}</Button
           >
         </div>
         {#if feedback('save')?.ok}<p class="text-sm" role="status" data-testid="tpl-saved">
-            Saved.
+            {m.email_saved()}
           </p>{/if}
         {#if feedback('test')?.ok}
           <p class="text-sm" role="status" data-testid="tpl-test-sent">
             {feedback('test')?.status === 'suppressed'
-              ? `Not sent: ${feedback('test')?.sentTo} is suppressed.`
-              : `Sent to ${feedback('test')?.sentTo}.`}
+              ? m.email_template_test_suppressed({ to: feedback('test')?.sentTo ?? '' })
+              : m.email_setup_sent_to({ to: feedback('test')?.sentTo ?? '' })}
           </p>
         {/if}
         {#each ['save', 'test'] as a (a)}
@@ -315,7 +314,7 @@
 
     <div class="flex min-w-0 flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
-        <h3 class="text-sm font-medium">Preview</h3>
+        <h3 class="text-sm font-medium">{m.email_preview()}</h3>
         <div class="flex gap-1 text-[13px]">
           <button
             type="button"
@@ -329,20 +328,20 @@
             class="rounded px-2 py-1 {view === 'text'
               ? 'bg-muted font-medium'
               : 'text-muted-foreground'}"
-            onclick={() => (view = 'text')}>Text</button
+            onclick={() => (view = 'text')}>{m.email_log_text()}</button
           >
         </div>
       </div>
       {#if previewError}
-        <ErrorNotice {...previewError} attempted="Rendering the template preview" />
+        <ErrorNotice {...previewError} attempted={m.email_template_preview_attempted()} />
       {:else}
         <p class="truncate text-sm" data-testid="tpl-preview-subject">
-          <span class="text-muted-foreground">Subject:</span>
+          <span class="text-muted-foreground">{m.email_template_subject_colon()}</span>
           {preview.subject ?? ''}
         </p>
         {#if preview.missing && preview.missing.length > 0}
           <p class="text-xs text-muted-foreground" data-testid="tpl-preview-missing">
-            Needs a value: {preview.missing.join(', ')}
+            {m.email_needs_value({ names: preview.missing.join(', ') })}
           </p>
         {/if}
         {#each preview.problems ?? [] as p (p)}<p class="font-mono text-xs text-destructive">
@@ -350,7 +349,7 @@
           </p>{/each}
         {#if view === 'html'}
           <iframe
-            title="Template preview"
+            title={m.email_template_preview_title()}
             class="h-[36rem] w-full rounded-lg border border-border bg-white"
             sandbox=""
             srcdoc={preview.html ?? ''}
@@ -365,19 +364,18 @@
 
       <details class="rounded-lg border border-border px-4 py-3">
         <summary class="cursor-pointer text-sm font-medium"
-          >Send this template from your app</summary
+          >{m.email_template_send_from_app()}</summary
         >
         <div class="relative mt-3">
           <pre
             class="overflow-x-auto rounded-md bg-muted px-3 py-2 pr-10 font-mono text-xs leading-relaxed"
             data-testid="tpl-api-example">{apiExample}</pre>
           <div class="absolute top-1.5 right-1.5">
-            <CopyButton value={apiExample} label="Copy the example" />
+            <CopyButton value={apiExample} label={m.email_api_copy_example()} />
           </div>
         </div>
         <p class="mt-2 text-xs text-muted-foreground">
-          Template id <code class="font-mono">{data.template.id}</code>. Keys and the rest of the
-          request: <a class="underline underline-offset-4" href={resolve('/m/email/api')}>API</a>.
+          {m.email_template_id()} <code class="font-mono">{data.template.id}</code>{m.email_template_id_after()} <a class="underline underline-offset-4" href={resolve('/m/email/api')}>{m.email_api_doc_title()}</a>.
         </p>
       </details>
     </div>

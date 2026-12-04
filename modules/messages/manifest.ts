@@ -27,6 +27,7 @@ export const MESSAGES_TOOL_NAMES = [
   'messages.thread',
   'messages.search',
   'messages.members',
+  'messages.file_access',
   'messages.presence',
   ...MESSAGES_WRITE_TOOLS,
 ] as const
@@ -44,5 +45,7 @@ export const messagesManifest: ModuleManifest = {
   description: 'Team chat: channels and direct messages between the people in your company.',
   tools: [...MESSAGES_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Messages reach the company brain with their conversation's audience (brain-report.ts).
+  brain: { kinds: ['message'] },
   system: true,
 }

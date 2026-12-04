@@ -1,5 +1,14 @@
 import { relations, sql } from 'drizzle-orm'
-import { integer, pgTable, primaryKey, text, timestamp, boolean, index, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  boolean,
+  index,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 export const userAccountKindEnum = ['production', 'harness'] as const
 export type UserAccountKind = (typeof userAccountKindEnum)[number]
@@ -11,33 +20,39 @@ export type UserKind = (typeof userKindEnum)[number]
 export const user = pgTable(
   'user',
   {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  email: text('email').notNull().unique(),
-  emailVerified: boolean('email_verified').default(false).notNull(),
-  image: text('image'),
-  firstName: text('first_name'),
-  lastName: text('last_name'),
-  /** The profile picture's bytes (SHA-256, 0113); `image` is the route serving them. NULL = no picture yet. */
-  avatarSha256: text('avatar_sha256'),
-  onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
-  /** Company role (see $lib/server/auth/user-role): exactly one owner (unique index below). */
-  role: text('role', { enum: ['owner', 'admin', 'member'] })
-    .default('member')
-    .notNull(),
-  accountKind: text('account_kind', { enum: userAccountKindEnum }).default('production').notNull(),
-  /**
-   * A person ('human') or an AI co-worker ('coworker', 0170, plan/phase-ai-coworkers.md §3).
-   * A co-worker never signs in (no account row; auth refuses its session) and is always a member.
-   */
-  kind: text('kind', { enum: userKindEnum }).default('human').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at')
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull(),
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+    emailVerified: boolean('email_verified').default(false).notNull(),
+    image: text('image'),
+    firstName: text('first_name'),
+    lastName: text('last_name'),
+    /** The profile picture's bytes (SHA-256, 0113); `image` is the route serving them. NULL = no picture yet. */
+    avatarSha256: text('avatar_sha256'),
+    onboardingCompleted: boolean('onboarding_completed').default(false).notNull(),
+    /** Company role (see $lib/server/auth/user-role): exactly one owner (unique index below). */
+    role: text('role', { enum: ['owner', 'admin', 'member'] })
+      .default('member')
+      .notNull(),
+    accountKind: text('account_kind', { enum: userAccountKindEnum })
+      .default('production')
+      .notNull(),
+    /**
+     * A person ('human') or an AI co-worker ('coworker', 0170, plan/phase-ai-coworkers.md §3).
+     * A co-worker never signs in (no account row; auth refuses its session) and is always a member.
+     */
+    kind: text('kind', { enum: userKindEnum }).default('human').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
   },
-  (t) => [uniqueIndex('user_single_owner').on(t.role).where(sql`${t.role} = 'owner'`)],
+  (t) => [
+    uniqueIndex('user_single_owner')
+      .on(t.role)
+      .where(sql`${t.role} = 'owner'`),
+  ],
 )
 
 export const session = pgTable(
@@ -146,6 +161,18 @@ export const companyJoin = pgTable('company_join', {
 })
 
 /**
+ * The company's default UI language (migration 0220, wish 1fa4af6f): one row
+ * ('company'); no row = never chose. Set by the owner or an admin
+ * (members.set_company_language); a member's own choice wins.
+ */
+export const companyLanguage = pgTable('company_language', {
+  id: text('id').primaryKey().default('company'),
+  locale: text('locale').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/**
  * Accounts that joined through open join (migration 0167): like an accepted
  * invite, it means the person joined an existing company (no company
  * onboarding, see members/joined.ts) rather than founding one.
@@ -216,3 +243,31 @@ export const passkey = pgTable(
   },
   (t) => [index('passkey_user_idx').on(t.userId)],
 )
+
+/**
+ * A person's backup (recovery) email (0217, Contribute 979cad5c): sign-in codes
+ * can go there when the main mailbox is out of reach — only once verified
+ * (verifiedAt) by a code sent to it. The pending code is a sha-256 hash.
+ */
+export const userBackupEmail = pgTable('user_backup_email', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }),
+  codeHash: text('code_hash'),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+  codeAttempts: integer('code_attempts').default(0).notNull(),
+  codeSentAt: timestamp('code_sent_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** A person's own light / dark / system choice (0221, wish 95027aca); no row = never chosen. */
+export const userAppearance = pgTable('user_appearance', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  theme: text('theme', { enum: ['light', 'dark', 'system'] }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})

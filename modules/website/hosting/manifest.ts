@@ -2,6 +2,7 @@
 export const SUBSTRATE_TOOL_NAMES = [
   'substrate.status',
   'substrate.backup_status',
+  'substrate.health',
   'substrate.domain_add',
   'substrate.domain_remove',
   'substrate.app_remove',

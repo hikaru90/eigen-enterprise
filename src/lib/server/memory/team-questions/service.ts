@@ -24,6 +24,8 @@ export type QuestionPerson = { id: string; name: string }
 export type QuestionDirectory = {
   get(id: string): Promise<QuestionPerson | null>
   list(): Promise<QuestionPerson[]>
+  /** A removed member's label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7); null = not one. Display only. */
+  formerName(id: string): Promise<string | null>
 }
 
 export type QuestionGroup = { id: string; name: string; memberIds: string[] }
@@ -79,7 +81,8 @@ export type TeamQuestionView = {
   createdAt: string
   closedAt: string | null
   author: QuestionPerson
-  answers: Array<{ id: string; author: QuestionPerson; text: string; createdVia: QuestionVia; at: string }>
+  /** mine = the viewer wrote it (they may edit it while the question is open); editedAt = last changed by its author, null = never. */
+  answers: Array<{ id: string; author: QuestionPerson; text: string; createdVia: QuestionVia; at: string; editedAt: string | null; mine: boolean }>
   /** The viewer asked it. */
   mine: boolean
   /** The viewer answered it at least once. */
@@ -147,7 +150,7 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
   const personOf = (id: string) => {
     let p = names.get(id)
     if (!p) {
-      p = d.directory.get(id).then((m) => (m ? { id: m.id, name: m.name } : { id, name: FORMER_MEMBER }))
+      p = d.directory.get(id).then(async (m) => (m ? { id: m.id, name: m.name } : { id, name: (await d.directory.formerName(id)) ?? FORMER_MEMBER }))
       names.set(id, p)
     }
     return p
@@ -174,7 +177,11 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
         closedAt: q.closedAt ? q.closedAt.toISOString() : null,
         author: await personOf(q.authorId),
         answers: await Promise.all(
-          own.map(async (a) => ({ id: a.id, author: await personOf(a.authorId), text: a.body, createdVia: a.createdVia, at: a.createdAt.toISOString() })),
+          own.map(async (a) => ({ id: a.id, author: await personOf(a.authorId), text: a.body, createdVia: a.createdVia,
+            at: a.createdAt.toISOString(),
+            editedAt: a.editedAt ? a.editedAt.toISOString() : null,
+            mine: a.authorId === viewer.userId,
+          })),
         ),
         mine,
         answeredByMe,
@@ -291,7 +298,7 @@ export async function answerQuestion(d: TeamQuestionDeps, actor: QuestionActor, 
   const { q, viewer, groups } = await visible(d, actor.userId, id)
   if (q.status !== 'open') throw new TeamQuestionError('conflict', 'This question is closed: it takes no new answers.')
   const answerId = newIdOf(d)
-  const updated = await d.store.addAnswer({ id: answerId, questionId: q.id, authorId: actor.userId, body, createdVia: actor.via, createdAt: nowOf(d) })
+  const updated = await d.store.addAnswer({ id: answerId, questionId: q.id, authorId: actor.userId, body, createdVia: actor.via, createdAt: nowOf(d), editedAt: null })
   if (!updated) throw new TeamQuestionError('conflict', 'This question was closed meanwhile: it takes no new answers.')
   try {
     await d.brain.rememberAnswer({ questionId: q.id, answerId, answererId: actor.userId, via: actor.via, question: q.text, answer: body })
@@ -300,6 +307,36 @@ export async function answerQuestion(d: TeamQuestionDeps, actor: QuestionActor, 
     throw new TeamQuestionError('brain_failed', 'Your answer is saved under the question, but the company brain could not take it in. Try again later or tell an admin.')
   }
   return one(d, viewer, updated, groups)
+}
+
+/**
+ * Wish 16f6c533 (Ony): the author changes their own answer's text. Only the
+ * author (or their assistant on their word); only while the question is open —
+ * a closed question is settled, so its answers stay as they were when it closed.
+ * Like answering, no one is notified (answerQuestion notifies no one either);
+ * the edited answer goes into the company brain again, as the answer did.
+ */
+export async function editAnswer(d: TeamQuestionDeps, actor: QuestionActor, answerId: string, text: string): Promise<TeamQuestionView> {
+  await requireMember(d, actor.userId)
+  const body = text.trim()
+  if (!body) throw new TeamQuestionError('invalid', 'Write the answer.')
+  if (body.length > ANSWER_MAX) throw new TeamQuestionError('invalid', `Keep the answer under ${ANSWER_MAX} characters.`)
+  const answer = await d.store.getAnswer(answerId)
+  if (!answer) throw new TeamQuestionError('not_found', 'Answer not found.')
+  const { q, viewer, groups } = await visible(d, actor.userId, answer.questionId)
+  if (answer.authorId !== actor.userId) throw new TeamQuestionError('forbidden', 'Only the person who wrote an answer edits it.')
+  if (q.status !== 'open') throw new TeamQuestionError('conflict', 'This question is closed: its answers can no longer be edited.')
+  if (body === answer.body) return one(d, viewer, q, groups)
+  const edited = await d.store.editAnswer(answerId, body, nowOf(d))
+  if (!edited) throw new TeamQuestionError('conflict', 'This question was closed meanwhile: its answers can no longer be edited.')
+  try {
+    await d.brain.rememberAnswer({ questionId: q.id, answerId, answererId: actor.userId, via: actor.via, question: q.text, answer: body })
+  } catch (err) {
+    console.error('[team-questions] edited answer → brain failed', { questionId: q.id, answerId, error: err instanceof Error ? err.message : String(err) })
+    throw new TeamQuestionError('brain_failed', 'Your edit is saved under the question, but the company brain could not take it in. Try again later or tell an admin.')
+  }
+  const fresh = await d.store.get(q.id)
+  return one(d, viewer, fresh ?? q, groups)
 }
 
 export async function closeQuestion(d: TeamQuestionDeps, actor: QuestionActor, id: string): Promise<TeamQuestionView> {

@@ -28,6 +28,7 @@ import type { ReposConnectedPort } from '$lib/ports/repos'
 import { personalMailPort } from '$lib/server/calendar/mail-port'
 import type { AppDatabase } from '$lib/server/db/context'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { createFollowUpTools } from './assistant/follow-up-tools'
 import { ASSISTANT_MODULE_ID, assistantManifest } from './assistant/manifest'
 import { createAssistantTools } from './assistant/tools'
 import { DbAllowlistStore } from './chat-gateway/db-stores'
@@ -208,8 +209,13 @@ export const APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
-  // Assistant: naming one's own conversation (internal).
+  // A person's own backup email (Contribute 979cad5c): mails a code to an address they give (internal).
+  'members.set_my_backup_email',
+  'members.verify_my_backup_email',
+  'members.remove_my_backup_email',
+  // Assistant: naming and compacting one's own conversation (internal).
   'assistant.conversation_rename',
+  'assistant.conversation_compact',
   // Drive (writes, documents, archive, files, sheets, artifacts) is an official module now, gated by
   // its manifest's approvalGated (registerModuleTools).
   // Calls: ringing, booking meetings / inviting guests (external mail), removing a guest and
@@ -346,6 +352,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createInboxTools(),
     ...createMembersTools(),
     ...createAssistantTools(),
+    ...createFollowUpTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.

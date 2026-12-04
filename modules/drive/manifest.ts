@@ -157,6 +157,17 @@ export const DRIVE_FILE_TOOL_NAMES = [
 /** Revisions on or off, their diff, and an AI summary of it (./revision-tools.ts, Contribute d046cd3f). */
 export const DRIVE_REVISION_TOOL_NAMES = ['drive.set_keep_revisions', 'drive.diff_revisions', 'drive.summarize_revision_diff'] as const
 
+/** Where Drive keeps its bytes: the disk or an S3 bucket (./storage-tools.ts, plan/phase-drive-storage.md). */
+export const DRIVE_STORAGE_TOOL_NAMES = [
+  'drive.storage_get',
+  'drive.storage_test',
+  'drive.storage_set_s3',
+  'drive.storage_migrate_start',
+  'drive.storage_migrate_status',
+] as const
+/** A person's own acts (requireHuman), gated like every other write. */
+export const DRIVE_STORAGE_WRITE_TOOLS = ['drive.storage_set_s3', 'drive.storage_migrate_start'] as const
+
 /** The selection bar's acts on several items at once (./file-tools.ts; per-item results). */
 export const DRIVE_BULK_TOOL_NAMES = [
   'drive.move_many',
@@ -206,6 +217,7 @@ export const DRIVE_TOOL_NAMES = [
   'drive.app_stop',
   ...DRIVE_FILE_TOOL_NAMES,
   ...DRIVE_REVISION_TOOL_NAMES,
+  ...DRIVE_STORAGE_TOOL_NAMES,
   ...DRIVE_BULK_TOOL_NAMES,
   ...DRIVE_PDF_TOOL_NAMES,
   ...DRIVE_IMAGE_TOOL_NAMES,
@@ -224,12 +236,14 @@ export const DRIVE_TOOL_NAMES = [
 export const driveManifest: ModuleManifest = {
   id: DRIVE_MODULE_ID,
   name: 'Drive',
-  version: '0.3.0',
+  version: '0.4.0',
   description:
     'Folders and files for the whole company: upload, share, preview; Markdown and CSV keep revisions; Excel workbooks open as an editable grid; archive what is done with (AI suggestions you confirm); sort loose files into your folders (suggestions you approve); run a web app folder and see it live (admins); artifacts: HTML pages and slide decks the assistant builds, rendered next to the chat.',
   toolNamespaces: ['drive', 'artifacts'],
   tools: [...DRIVE_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Files whose text can be read reach the company brain with their audience (brain-report.ts).
+  brain: { kinds: ['file'] },
   // Wait on the approval mode (registerModuleTools): an agent's writes, document creation, archive,
   // file management, spreadsheet writes and copies, co-edit batches, and artifact writes/exports.
   approvalGated: [
@@ -239,6 +253,7 @@ export const driveManifest: ModuleManifest = {
     'drive.unarchive',
     'drive.folder_suggestion_accept',
     ...DRIVE_WRITE_TOOLS,
+    ...DRIVE_STORAGE_WRITE_TOOLS,
     ...DRIVE_SHEET_WRITE_TOOLS,
     ...DRIVE_SHEET_COPY_TOOL_NAMES,
     ...DRIVE_SHEET_LIVE_WRITE_TOOLS,

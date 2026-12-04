@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import type { TeamQuestionView } from '$lib/server/memory/team-questions/service'
 
@@ -26,15 +27,15 @@
     data-testid="dashboard-questions"
   >
     <div class="hairline">
-      <h2 class="text-[15px] leading-snug font-medium">Questions for you</h2>
-      <p class="on-soft text-sm">Colleagues asked — answer here or open Questions</p>
+      <h2 class="text-[15px] leading-snug font-medium">{m.dashboard_questions_title()}</h2>
+      <p class="on-soft text-sm">{m.dashboard_questions_hint()}</p>
     </div>
     <ul class="flex flex-col gap-3">
       {#each questions as q (q.id)}
         <li class="flex flex-col gap-2" data-testid="dashboard-question">
           <div class="min-w-0">
             <p class="text-sm font-medium">{q.text}</p>
-            <p class="on-soft text-xs">From {q.author.name}</p>
+            <p class="on-soft text-xs">{m.dashboard_questions_from({ name: q.author.name })}</p>
           </div>
           <form
             method="POST"
@@ -45,7 +46,7 @@
               async ({ result, update }) => {
                 if (result.type === 'failure') {
                   const msg = (result.data as { error?: string } | undefined)?.error
-                  errors = { ...errors, [q.id]: msg ?? 'The answer could not be saved.' }
+                  errors = { ...errors, [q.id]: msg ?? m.dashboard_questions_save_error() }
                   return
                 }
                 errors = { ...errors, [q.id]: '' }
@@ -53,7 +54,7 @@
               }}
           >
             <input type="hidden" name="question_id" value={q.id} />
-            <label class="sr-only" for="dash-answer-{q.id}">Your answer</label>
+            <label class="sr-only" for="dash-answer-{q.id}">{m.dashboard_questions_your_answer()}</label>
             <DictationField field={answerEls[q.id] ?? null} kind="input" testid="dashboard-question-voice" class="min-w-0 flex-1">
               <input
                 bind:this={answerEls[q.id]}
@@ -61,19 +62,19 @@
                 name="text"
                 required
                 maxlength="4000"
-                placeholder="Your answer"
+                placeholder={m.dashboard_questions_your_answer()}
                 class="h-8 w-full min-w-0 rounded-full border bg-background py-0 pr-9 pl-3 text-sm"
               />
             </DictationField>
             <button
               type="submit"
               class="inline-flex h-8 shrink-0 items-center rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring"
-              >Answer</button
+              >{m.dashboard_questions_answer()}</button
             >
             <a
               href={page}
               class="inline-flex h-8 shrink-0 items-center rounded-full bg-muted px-3.5 text-sm font-medium outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
-              data-testid="dashboard-question-open">Open</a
+              data-testid="dashboard-question-open">{m.dashboard_open()}</a
             >
           </form>
           {#if errors[q.id]}

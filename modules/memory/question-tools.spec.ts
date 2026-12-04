@@ -16,7 +16,7 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
-    directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members },
+    directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members, formerName: async () => null },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },
     brain: { rememberAnswer: async () => ({ thoughtId: 't-1' }) },
   }
@@ -31,14 +31,14 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
 describe('questions.* tools', () => {
   it('the memory module owns the questions namespace and lists every question tool', () => {
     expect(memoryManifest.toolNamespaces).toContain('questions')
-    expect(QUESTION_TOOL_NAMES).toEqual(['questions.ask', 'questions.list', 'questions.get', 'questions.answer', 'questions.close', 'questions.tags'])
+    expect(QUESTION_TOOL_NAMES).toEqual(['questions.ask', 'questions.list', 'questions.get', 'questions.answer', 'questions.edit_answer', 'questions.close', 'questions.tags'])
     for (const name of QUESTION_TOOL_NAMES) expect(memoryManifest.tools).toContain(name)
   })
 
   it('declares audit classes; every write carries an activity sentence; every member reaches them', () => {
     const { tool } = setup()
     for (const name of ['questions.list', 'questions.get', 'questions.tags']) expect(tool(name).auditClass).toBe('read')
-    for (const name of ['questions.ask', 'questions.answer', 'questions.close']) {
+    for (const name of ['questions.ask', 'questions.answer', 'questions.edit_answer', 'questions.close']) {
       expect(tool(name).auditClass).toBe('mutate')
       expect(tool(name).activity).toBeTypeOf('function')
     }
@@ -69,6 +69,27 @@ describe('questions.* tools', () => {
     const closed = (await tool('questions.close').handler(agent, { question_id: q.id })) as TeamQuestionView
     expect(closed.status).toBe('closed')
     expect(((await tool('questions.list').handler(agent, { status: 'closed', tag: 'acme' })) as { questions: unknown[] }).questions).toHaveLength(1)
+  })
+
+  it('questions.edit_answer: the author edits their answer; others are refused; a closed question refuses edits', async () => {
+    const { tool, agent, as } = setup()
+    as('ony')
+    const q = (await tool('questions.ask').handler(agent, { text: 'Where is the logo?' })) as TeamQuestionView
+    as('alex')
+    const answered = (await tool('questions.answer').handler(agent, { question_id: q.id, text: 'Drive.' })) as TeamQuestionView
+    const answerId = answered.answers[0]!.id
+    const input = { answer_id: answerId, text: 'Drive › Brand.' }
+    const edited = (await tool('questions.edit_answer').handler(agent, input)) as TeamQuestionView
+    expect(edited.answers[0]).toMatchObject({ text: 'Drive › Brand.', mine: true })
+    expect(edited.answers[0]!.editedAt).toBeTypeOf('string')
+    expect(tool('questions.edit_answer').activity!(input, edited)).toBe('Alex edited their answer to: Where is the logo?')
+    as('kim')
+    await expect(tool('questions.edit_answer').handler(agent, input)).rejects.toThrow(/Only the person who wrote an answer/)
+    as('ony')
+    await tool('questions.close').handler(agent, { question_id: q.id })
+    as('alex')
+    await expect(tool('questions.edit_answer').handler(agent, input)).rejects.toThrow(/closed: its answers can no longer be edited/)
+    expect(tool('questions.edit_answer').inputSchema.safeParse({ answer_id: answerId, text: '' }).success).toBe(false)
   })
 
   it('no audience = the whole company; an agent working for no one does nothing', async () => {

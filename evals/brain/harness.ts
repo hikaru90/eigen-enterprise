@@ -15,7 +15,8 @@ import { dropEvalBrainDatabase, recreateEvalBrainDatabase } from './db'
  */
 
 /** Env that would send the eval's writes somewhere other than its own state dir. */
-const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR']
+// DATABASE_ADMIN_URL: the brain intake and the graph compiler write through the admin pool (W1/W2).
+const REDIRECTING_ENV = ['DRIVE_STORAGE_DIR', 'COMPANY_DATA_DIR', 'EE_AGENT_STATE_DIR', 'DATABASE_ADMIN_URL']
 
 export type EvalCompany = {
   boot: AppBoot
@@ -26,7 +27,7 @@ export type EvalCompany = {
   exec: (member: MemberKey, tool: string, input: Record<string, unknown>) => Promise<unknown>
   /** The read/write tool names the brain is offered to anyone (the union over members). */
   surface: string[]
-  /** What the brain is offered acting as each member (CB3: their roles, never more). */
+  /** What the brain reaches acting as each member, directly or through `ee` (CB3: their roles, never more). */
   surfaces: Record<MemberKey, string[]>
   /** Run a registry tool as an AI co-worker in its turn: its own principal, its own RLS session. */
   execAsCoworker: (coworker: CoworkerKey, tool: string, input: Record<string, unknown>) => Promise<unknown>
@@ -53,6 +54,8 @@ export async function setUpEvalCompany(
     env?: Record<string, string>
     /** A per-run database (the unit gate) instead of ee_eval_brain (the CLI, kept for inspection). */
     databaseName?: string
+    /** What the brain's turns carry (plan/phase-brain-wiki.md W4): 'wiki' for the wiki and hybrid arms. Always explicit here. */
+    brainTurnContext: 'none' | 'wiki'
   },
 ): Promise<EvalCompany> {
   const testUrl = process.env.DATABASE_URL?.trim()
@@ -64,13 +67,15 @@ export async function setUpEvalCompany(
   await pointAppEnv({ ...opts.env, DATABASE_URL: await recreateEvalBrainDatabase(testUrl, opts.databaseName), EE_STATE_DIR: stateDir })
 
   const { bootApp } = await import('$lib/server/boot')
-  const boot = await bootApp({ recap: { startTick: false } })
+  const boot = await bootApp({ recap: { startTick: false }, brainTurnContext: opts.brainTurnContext })
   const { seedCompany } = await import('./fixture/seed')
   const seeded = await seedCompany(f, { anchor: opts.anchor, enrichThoughts: opts.enrichThoughts, registry: boot.kernel.registry })
   const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')
   const surfaces = {} as Record<MemberKey, string[]>
   for (const [key, userId] of Object.entries(seeded.member) as Array<[MemberKey, string]>) {
-    surfaces[key] = (await boot.orchestrator.runtime.listAgentTools(ORCHESTRATOR_AGENT_ID, await requirePerson(userId))).map((t) => t.name)
+    // Everything the brain reaches for this person: the pinned core plus every tool behind `ee`
+    // (progressive disclosure, 9955e381) — the person's rights, never more (CB3).
+    surfaces[key] = await boot.orchestrator.runtime.listAgentReach(ORCHESTRATOR_AGENT_ID, await requirePerson(userId))
   }
   const surface = [...new Set(Object.values(surfaces).flat())]
   const exec = async (member: MemberKey, tool: string, input: Record<string, unknown>) => execAsMember(boot, seeded.member[member], tool, input)

@@ -1,5 +1,6 @@
 <script lang="ts">
   import InfoPopover from '$lib/components/ui/info-popover.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Who can see your contacts?" — the real rules (modules/contacts/service.ts),
@@ -10,24 +11,19 @@
    */
 </script>
 
-<InfoPopover label="Who can see your contacts?" testid="contacts-privacy">
+<InfoPopover label={m.contacts_privacy_label()} testid="contacts-privacy">
   <ul class="list-disc space-y-1 pl-5">
     <li>
-      A contact you add starts as your default for new contacts — private (only you, the company owner and admins) unless you or the company
-      chose the whole team in Contacts settings. Your own choice wins over the company’s.
+      {m.contacts_privacy_default()}
     </li>
     <li>
-      Share contacts with the whole team — everyone in the company, including people who join later — or with people and groups (a group
-      share follows who is in the group). They can see and update them.
+      {m.contacts_privacy_share()}
     </li>
     <li>
-      Select several in the list to share them or make them private at once. Only the person who added a contact, the owner and admins
-      change who sees it or delete it; others are skipped.
+      {m.contacts_privacy_bulk()}
     </li>
     <li>
-      When the assistant works for you, it sees what you see and its new contacts follow your default. Working on its own, the company’s
-      agent can read every contact, like an admin, and its new contacts follow the company default. Its changes follow the company’s
-      approval setting.
+      {m.contacts_privacy_agent()}
     </li>
   </ul>
 </InfoPopover>

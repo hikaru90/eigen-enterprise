@@ -1,4 +1,4 @@
-# Calendar plugin (approved direction; K1 + K2 + K3 built, K4 + K7 built for mail proposals, K5/K6 open)
+# Calendar plugin (approved direction; K1 + K2 + K3 built, K4 + K7 built for mail proposals, K5/K6 v1 built)
 
 Source: Contribute `df14e05a` (calendar with appointments, phone reminders before a call,
 company-visible vs private / "out of office") and `d8ec9006` (read agreed call appointments
@@ -141,6 +141,42 @@ Contribute `d8ec9006`):
   while an event has a call its time and repeat rule can't change (fails loud: remove the call, move,
   add again) — Calls has no "move a meeting" yet; deleting an event only drops the link.
 
+**K5 + K6 v1 built (two-way sync, round 5 W4, migration `0237_calendar_sync`, Calendar 1.1.0):**
+- **Connect** per member: `calendar.connect_start` → the provider's sign-in URL (authorization code +
+  PKCE S256, state one use / 10 min in `calendar_oauth_states`) → `/api/calendar/oauth/<provider>/callback`
+  exchanges the code; refresh + access tokens sealed in `calendar_connections` (AES-GCM, key derived from
+  TENANT_MASTER_KEY for this purpose, AAD = connection + column). A link opened by another signed-in
+  person is refused. `calendar.connections_list` (status, account, last sync, error, which providers the
+  company configured), `calendar.sync_now`, `calendar.disconnect` (sync stops, tokens deleted, events stay
+  as local copies). Not configured → `CalendarError('not_configured')` (503) naming the missing settings
+  (`plan/calendar-oauth-setup.md`). UI: "Google & Microsoft calendars" in /m/calendar's side panel, a
+  client of the same calls (ui-parity).
+- **Pull:** Google `events.list` (primary, `singleEvents`, `showDeleted`, first read from 30 days back,
+  then `syncToken`; 410 → full read over); Graph `me/calendarView/delta` (30 days back to 365 ahead, UTC,
+  `nextLink` then `deltaLink`; 410/syncStateNotFound → over). Up to 5 pages per pass, cursor saved per page.
+  Pulled events: `source` google/microsoft + `external_id`/`etag`, plus the new sync columns
+  (`sync_connection_id`, `sync_external_id`, `sync_etag`, `sync_remote_updated_at`); cancelled/removed →
+  deleted locally; our own write echoed back (same etag) is skipped.
+- **Push:** the service tells a hook (`CalendarDeps.sync`) after create/change and before delete; the
+  change is queued in `calendar_sync_outbox` for the connection the event is mirrored to, or a new event
+  for the member's first connection. The pass drains up to 50 entries: POST / PATCH with If-Match / DELETE.
+- **Conflicts:** the newer change wins (local `updated_at` vs the provider's last-modified): a 412 on
+  push reads theirs and compares; an incoming change meeting a pending local one compares; deleted there
+  but changed here → created again. Each conflict is logged (`[calendar-sync] conflict` + kernel event
+  `calendar.sync_conflict`, ids and both stamps only).
+- **When:** Calendar's module tick on the job-queue tick (while Calendar is on) starts one pass in the
+  background if none runs (never holds the tick); a pass takes up to 20 connections not synced in the last
+  3 minutes (**polling every 3 min; provider push channels not built**). A failing connection is marked
+  `error` with the provider's message and never stops the others.
+- **Decisions (v1):** only events that don't repeat are pushed (a local series or one changed instance
+  stays local); provider series arrive as their occurrences (plain events, editable and pushed back per
+  occurrence); guests/attendees are not synced; only the primary calendar; a member with both providers
+  pushes new local events to the one connected first; a pulled event keeps the member's visibility once
+  they change it (new ones: private/confidential → private, else busy).
+- **v2:** Google watch channels / Graph subscriptions (the `push_channel_*` columns exist, unused);
+  repeating series both ways (RRULE mapping); attendees + RSVP; choosing which calendars to sync and
+  where new events go; a conflict list in the UI.
+
 **Still open:**
 - **K3** (rest): in-app toast for reminders; presence "In a meeting"; calls on repeating events (one
   meeting per occurrence); moving an event with its call (needs a Calls reschedule); guests changed
@@ -149,9 +185,7 @@ Contribute `d8ec9006`):
   SEQUENCE on change, CANCEL on delete), RSVP replies (iMIP REPLY) read from the inbox into
   `calendar_attendees.rsvp`, in-app RSVP for member guests (the `rsvp` column exists; no UI or
   service call yet).
-- **K5/K6** Google / Microsoft sync — need the owner's OAuth apps (`plan/calendar-oauth-setup.md`);
-  the sync must extend the RRULE subset (or keep unsupported rules read-only) and fill
-  `source`/`external_id`/`etag`; a `calendar_connections` table.
+- **K5/K6** v2 (see above): provider push channels, series both ways, attendees.
 - **K7** (rest): the `calendar.propose_event` (approval-gated) agent tool; proposals for mail in
   shared mailboxes if the owner wants them (needs a "whose calendar" rule).
 - "This and following events" for a series (not built: this event / all events only).

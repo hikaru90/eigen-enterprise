@@ -4,6 +4,7 @@
   import { onDestroy, onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { MessagesRequestError, shownFailure } from './view'
 
   async function defaultLoad(
@@ -23,7 +24,7 @@
   }
 
   let {
-    label = 'Link a Drive folder',
+    label = m.messages_folder_picker_label(),
     onpick,
     onclose,
     load = defaultLoad,
@@ -141,8 +142,8 @@
       type="search"
       role="searchbox"
       class="h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      placeholder="Search Drive folders"
-      aria-label="Search Drive folders"
+      placeholder={m.messages_folder_picker_search()}
+      aria-label={m.messages_folder_picker_search()}
       aria-controls={listId}
       autocomplete="off"
       spellcheck="false"
@@ -160,19 +161,19 @@
     />
   {:else if loading && folders.length === 0}
     <p class="px-3 py-5 text-center text-sm text-muted-foreground" role="status">
-      Loading folders…
+      {m.messages_folder_picker_loading()}
     </p>
   {:else if folders.length === 0}
     <p class="px-3 py-5 text-center text-sm text-muted-foreground">
       {query.trim()
-        ? `No Drive folders match “${query.trim()}”.`
-        : 'No Drive folders available.'}
+        ? m.messages_folder_picker_no_match({ query: query.trim() })
+        : m.messages_folder_picker_none()}
     </p>
   {:else}
     <ul
       id={listId}
       role="listbox"
-      aria-label="Drive folders"
+      aria-label={m.messages_folder_picker_list()}
       class="max-h-64 overflow-y-auto overscroll-contain p-1"
     >
       {#each folders as f, i (f.id)}

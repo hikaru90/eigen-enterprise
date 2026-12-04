@@ -81,8 +81,8 @@ describe('(nucleus) layout load', () => {
     journeyRows.splice(0, journeyRows.length, { status: 'active', state: { answers: { company_name: ' Kindred ' } } })
     const data = (await load(event({ id: 'owner' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(data.shell.companyName).toBe('Kindred')
+    // No AI Co-workers entry: it is a Company section (d432ec2c).
     expect(data.shell.nav.items.map((m) => [m.id, m.active])).toEqual([
-      ['coworkers', true],
       ['website', true],
       ['owlery', true],
       ['repo', false],
@@ -143,7 +143,7 @@ describe('(nucleus) layout load', () => {
     const member = (await load(event({ id: 'member-1' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(roleMock).toHaveBeenCalledWith('member-1')
     expect(Object.values(member.shell.capabilities).some(Boolean)).toBe(false)
-    expect(member.shell.nav.items.map((m) => m.id)).toEqual(['coworkers', 'owlery', 'repo', 'company', 'settings'])
+    expect(member.shell.nav.items.map((m) => m.id)).toEqual(['owlery', 'repo', 'company', 'settings'])
     const owner = (await load(event({ id: 'owner' }))) as { shell: import('$lib/shell/nav').ShellData }
     expect(owner.shell.capabilities['company.manage']).toBe(true)
     expect(owner.shell.nav.items.map((m) => m.id)).toContain('website')

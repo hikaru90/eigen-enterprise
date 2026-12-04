@@ -24,6 +24,7 @@ const base: MessageView = {
   voice: [],
   call: null,
   replyTo: null,
+  sentBy: null,
 }
 
 const props = (over: Partial<Parameters<typeof render<typeof MessageRow>>[1]> = {}) => ({
@@ -75,6 +76,18 @@ describe('message-row.svelte', () => {
     await expect.element(page.getByTestId('messages-item')).toHaveAttribute('aria-label', expect.stringContaining('Marketing Manager (AI co-worker)'))
   })
 
+  it('wish 49a4c24a: a message the assistant wrote for its author says "Sent by AI" — also inside a grouped run', async () => {
+    render(MessageRow, props({ message: { ...base, sentBy: { kind: 'assistant', agentId: 'agent-brain' } }, grouped: true }))
+    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI · Assistant')
+  })
+
+  it('wish 49a4c24a: a co-worker’s own post says "Sent by AI"; a person’s own message carries no marker', async () => {
+    render(MessageRow, props({ message: { ...base, id: 'm2', authorKind: 'coworker', sentBy: { kind: 'coworker', agentId: 'a1' } } }))
+    await expect.element(page.getByTestId('messages-sent-by-ai')).toHaveTextContent('Sent by AI')
+    render(MessageRow, props({ message: { ...base, id: 'm3' } }))
+    expect(page.getByTestId('messages-sent-by-ai').elements()).toHaveLength(1)
+  })
+
   it('wish 7c6db153: an AI co-worker’s name and avatar open its profile; a person’s name stays plain text', async () => {
     const onopenprofile = vi.fn()
     render(MessageRow, props({ message: { ...base, authorId: 'cw1', authorName: 'Mara', authorKind: 'coworker' }, onopenprofile }))
@@ -95,10 +108,17 @@ describe('message-row.svelte', () => {
     expect(page.getByTestId('messages-author-ai').elements()).toHaveLength(0)
   })
 
+  it('a Drive file shared as a link is a link card (80e2808a), not an attachment chip', async () => {
+    const attachments = [{ fileId: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', size: 3, image: false, link: true }]
+    render(MessageRow, props({ message: { ...base, attachments } }))
+    await expect.element(page.getByTestId('file-link-card')).toHaveAttribute('data-file-id', 'f-plan')
+    expect(page.getByTestId('messages-attachment-file').elements()).toHaveLength(0)
+  })
+
   it('appends ?from= to Drive attachment links when returnHref is provided, and leaves plain links otherwise', async () => {
     const attachments = [
-      { fileId: 'img-1', name: 'snap.png', mime: 'image/png', size: 1024, image: true },
-      { fileId: 'doc-1', name: 'notes.md', mime: 'text/markdown', size: 512, image: false },
+      { fileId: 'img-1', name: 'snap.png', mime: 'image/png', size: 1024, image: true, link: false },
+      { fileId: 'doc-1', name: 'notes.md', mime: 'text/markdown', size: 512, image: false, link: false },
     ]
     const r = render(MessageRow, props({ message: { ...base, attachments }, returnHref: '/messages?c=c1&t=m1' }))
     await expect

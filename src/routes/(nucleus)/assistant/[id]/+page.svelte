@@ -13,11 +13,14 @@
     type RunSnapshot,
   } from '$lib/agent-runs/feed'
   import AgentRunFeed from '$lib/components/agent-run-feed.svelte'
+  import { useAssistant } from '$lib/components/assistant/context'
   import RunTitleEditor from '$lib/components/assistant/run-title-editor.svelte'
   import { Button } from '$lib/components/ui/button'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data }: { data: PageData } = $props()
+  const assistant = useAssistant()
 
   let feed = $state<FeedState>(feedFromSnapshot({ running: false, items: [] }))
   let connection = $state<RunConnection>('connecting')
@@ -52,12 +55,12 @@
   const when = (iso: string) => timeFormat.format(new Date(iso))
 </script>
 
-<svelte:head><title>{docTitle(data.run.title, 'Your company brain')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.run.title, m.chat_panel_label())}</title></svelte:head>
 
 <a
   href={resolve('/(nucleus)/assistant')}
   class="mt-6 inline-block text-xs text-muted-foreground hover:underline"
-  data-testid="back-link">← Back to conversations</a
+  data-testid="back-link">{m.chat_back_to_conversations()}</a
 >
 <header class="mt-2 flex min-w-0 flex-col gap-1" data-testid="run-header">
   <RunTitleEditor
@@ -83,8 +86,8 @@
             size="icon"
             variant="ghost"
             class="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-            aria-label="Rename conversation"
-            title="Rename"
+            aria-label={m.chat_history_rename_label()}
+            title={m.chat_rename()}
             data-testid="run-title-rename"
             onclick={start}
           >
@@ -95,12 +98,22 @@
     {/snippet}
   </RunTitleEditor>
   <p class="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-    <span class="text-xs">Started {when(data.run.createdAt)}</span>
-    <span class="text-xs">Last activity {when(data.run.updatedAt)}</span>
+    <span class="text-xs">{m.chat_started({ when: when(data.run.createdAt) })}</span>
+    <span class="text-xs">{m.chat_last_activity({ when: when(data.run.updatedAt) })}</span>
   </p>
+  {#if data.run.renamable && data.run.chat}
+    <div>
+      <Button
+        size="sm"
+        variant="outline"
+        data-testid="run-continue-chat"
+        onclick={() => assistant.openConversation(data.run.id)}>{m.chat_continue()}</Button
+      >
+    </div>
+  {/if}
   <details class="text-xs text-muted-foreground">
-    <summary class="cursor-pointer">Details</summary>
-    <p class="mt-1">Conversation {data.run.id} · agent {data.run.agentId}</p>
+    <summary class="cursor-pointer">{m.chat_details()}</summary>
+    <p class="mt-1">{m.chat_run_details({ id: data.run.id, agent: data.run.agentId })}</p>
     <code class="block truncate font-mono">{data.run.conversationKey}</code>
   </details>
 </header>

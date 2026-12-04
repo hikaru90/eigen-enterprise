@@ -1,8 +1,9 @@
+import type { GatewayCompleteFn } from './gateway-model'
 import type { AiTaskId } from '$lib/ai-usage/tasks'
 import type { ChatMessage } from '$lib/server/llm/llm-client'
 import { assertOutputScript, outputLanguageInstruction } from '$lib/server/llm/output-language'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import type { GatewayCompleteFn } from './gateway-model'
+import { stripLegacyOnboardingBlocks } from './legacy-onboarding-block'
 import { CompactionTask, defineExtension, hook, type Extension, type PiMessage } from './pi-durable'
 
 /**
@@ -57,6 +58,8 @@ Use this format:
 ## Critical Context
 - [Data, examples or references needed to continue, or "(none)"]
 
+Never list setting up the website, email or any other onboarding/setup offer as a next step or open item unless the person explicitly asked for it and it is still unfinished.
+
 Keep each section concise. Keep names, ids, numbers and error messages exactly as written.`
 
 export type CompactionSummaryDeps = {
@@ -65,6 +68,11 @@ export type CompactionSummaryDeps = {
   conversation: (piConversationId: string) => Promise<{ llmUserId: string; task: AiTaskId | null } | undefined>
   /** The language that person reads in. */
   language: (userId: string) => Promise<string>
+  /**
+   * Each summary once written (wishes e4b3ffab / 7cab338c: the chat's quiet marker and its new
+   * name). Synchronous hand-off: what it starts must not hold up or fail the compaction.
+   */
+  onSummary: (written: { conversationId: string; summary: string }) => void
 }
 
 function textOf(content: unknown): string {
@@ -109,7 +117,7 @@ export async function writeCompactionSummary(
     throw new Error(`durable conversation ${input.conversationId} has no AI task recorded — refusing an unnamed compaction summary call`)
   }
   const language = await deps.language(row.llmUserId)
-  const transcript = serializeTranscript(input.messages)
+  const transcript = serializeTranscript(stripLegacyOnboardingBlocks(input.messages))
   const focus = input.instructions ? `\n\nAdditional focus: ${input.instructions}` : ''
   const messages: ChatMessage[] = [
     { role: 'system', content: `${SYSTEM}\n${outputLanguageInstruction(language)}` },
@@ -127,13 +135,16 @@ export function compactionExtension(deps: CompactionSummaryDeps): Extension {
     name: COMPACTION_EXTENSION,
     hooks: [
       hook(CompactionTask, {
-        beforeCompact: async (compaction, api) => ({
-          summary: await writeCompactionSummary(deps, {
-            conversationId: String(api.conversationId),
+        beforeCompact: async (compaction, api) => {
+          const conversationId = String(api.conversationId)
+          const summary = await writeCompactionSummary(deps, {
+            conversationId,
             messages: compaction.messages,
             ...(compaction.instructions === undefined ? {} : { instructions: compaction.instructions }),
-          }),
-        }),
+          })
+          deps.onSummary({ conversationId, summary })
+          return { summary }
+        },
       }),
     ],
   })

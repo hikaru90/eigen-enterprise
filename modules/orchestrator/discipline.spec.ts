@@ -30,6 +30,13 @@ describe('discipline sections (.pi/skills essence)', () => {
     }
   })
 
+  it('no empty promises: "I\'ll tell you when …" only with a follow-up scheduled in the same reply (wish 8ec921d9)', () => {
+    expect(noEmptyPromisesSection).toContain('assistant.follow_up_schedule')
+    expect(noEmptyPromisesSection).toMatch(/I'll tell you when/)
+    expect(noEmptyPromisesSection).toMatch(/SAME reply/)
+    expect(noEmptyPromisesSection).toMatch(/do not promise/)
+  })
+
   it('plan-first: plan before editing, read before writing', () => {
     expect(planFirstSection).toMatch(/plan/i)
     expect(planFirstSection).toMatch(/read.*before/i)

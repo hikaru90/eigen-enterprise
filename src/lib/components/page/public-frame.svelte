@@ -2,6 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- home is resolve('/') or the external website origin */
   import type { Snippet } from 'svelte'
   import { resolve } from '$app/paths'
+  import { m } from '$lib/paraglide/messages.js'
   import PublicSurface from './public-surface.svelte'
   import Wordmark from './wordmark.svelte'
 
@@ -28,7 +29,7 @@
           href={home}
           rel={websiteOrigin ? 'external' : undefined}
           class="chip chip-line text-muted-foreground hover:text-foreground"
-          data-testid="back-home">← Back to home</a
+          data-testid="back-home">{m.nav_page_back_home()}</a
         >
       </p>
     {/if}

@@ -9,7 +9,7 @@ export type Format = 'bold' | 'italic' | 'strike' | 'code' | 'link'
 export type Edit = { text: string; selectionStart: number; selectionEnd: number }
 
 // The wire type of /api/messages/drive-folders (served by Drive) is core: $lib/messages/composer.
-export type { DriveFolderOption } from '$lib/messages/composer'
+export type { DriveFileOption, DriveFolderOption } from '$lib/messages/composer'
 import type { DriveFolderOption } from '$lib/messages/composer'
 
 const MARKS: Record<Exclude<Format, 'link'>, string> = { bold: '**', italic: '_', strike: '~~', code: '`' }
@@ -56,3 +56,19 @@ export function formatDriveFolderLink(
   const href = folder.href || `/drive/folder/${folder.id}`
   return `[${safeLabel}](${href})`
 }
+
+/** What kind of file a Drive file is, by its media type: picks the card's icon (structure, not meaning). */
+export type FileKind = 'pdf' | 'image' | 'sheet' | 'slides' | 'doc' | 'file'
+
+export function fileKind(mime: string): FileKind {
+  const m = mime.toLowerCase()
+  if (m === 'application/pdf') return 'pdf'
+  if (m.startsWith('image/')) return 'image'
+  if (m.includes('spreadsheet') || m === 'text/csv' || m.includes('ms-excel')) return 'sheet'
+  if (m.includes('presentation') || m.includes('ms-powerpoint')) return 'slides'
+  if (m.startsWith('text/') || m.includes('wordprocessing') || m === 'application/msword') return 'doc'
+  return 'file'
+}
+
+/** messages.file_access, per file: may the reader open it; for the sharer, who of the members may not. */
+export type FileLinkAccess = { fileId: string; canOpen: boolean; membersWithoutAccess: Array<{ id: string; name: string }> }

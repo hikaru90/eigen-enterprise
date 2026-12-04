@@ -34,6 +34,7 @@ describe.skipIf(!url)('north-star eval, AI co-workers (seeded company, real boot
       enrichThoughts: false,
       env: providerEnvFor('mock', {}, gateway.origin),
       databaseName: `ee_eval_brain_cw_${process.pid}`,
+      brainTurnContext: 'none',
     })
     result = await runCoworkersSuite(company, COMPANY, await crawlCompany(company, COMPANY), { kind: 'mock', gateway })
   }, 240_000)

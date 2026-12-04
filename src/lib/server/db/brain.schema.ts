@@ -170,7 +170,7 @@ export const captureSession = pgTable(
  * @deprecated Use `thought.category` instead.
  */
 export const memoryTypeEnum = [] as const
- 
+
 export type MemoryType = Record<string, never>
 
 export const enrichQueueStatusEnum = [
@@ -661,6 +661,8 @@ export const userPreference = pgTable(
     preferredLanguage: text('preferred_language').notNull().default('en'),
     /** Paraglide UI locale (`en`, `de`, …). */
     preferredUiLocale: text('preferred_ui_locale').notNull().default('en'),
+    /** The member's own UI language choice (0220, wish 1fa4af6f); NULL = follows the company default. */
+    uiLocaleChoice: text('ui_locale_choice'),
     preferredTranscriptionQuality: text('preferred_transcription_quality').notNull().default('low'),
     /** `platform_credits` (default) bills Eigen wallet; `byok` uses user gateway keys. */
     billingMode: text('billing_mode').$type<BillingMode>().notNull().default('platform_credits'),
@@ -689,8 +691,10 @@ export const userPreference = pgTable(
     welcomeCompletedAt: timestamp('welcome_completed_at'),
     /** The name given during the boot sequence — "Hello, {name}." NULL = never asked/skipped. */
     displayName: text('display_name'),
-    /** Dashboard tiles this person closed with their × (src/lib/dashboard/tiles.ts). Empty = all shown. */
+    /** Retired (wish 57d4249f): the former dashboard tiles a person closed; read by nothing, dropped in a later ee:contract migration. */
     dashboardHiddenTiles: jsonb('dashboard_hidden_tiles').$type<string[]>().notNull().default([]),
+    /** The dashboard sections this person hid and their order (src/lib/dashboard/sections.ts, wish 57d4249f). */
+    dashboardSections: jsonb('dashboard_sections').$type<{ hidden: string[]; order: string[] }>().notNull().default({ hidden: [], order: [] }),
     /** "Share where I am" (plan/phase-multiplayer-presence.md): off = others see the status, never the place. */
     shareWhere: boolean('share_where').notNull().default(true),
     updatedAt: timestamp('updated_at')
@@ -1663,6 +1667,8 @@ export const userJobTypeEnum = [
   'company_export',
   /** Module hub (U2 §7): summarise one published module version (modules/module-hub/live.ts). */
   'module_hub_summarize',
+  /** Drive: re-index a saved Memory document after the save answered (modules/drive/memory-reindex.ts). */
+  'drive_memory_reindex',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 

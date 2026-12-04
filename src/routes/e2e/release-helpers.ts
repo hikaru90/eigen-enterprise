@@ -620,45 +620,6 @@ export async function topUpCreditsViaPayPalSandbox(
     .toBeGreaterThanOrEqual(50)
 }
 
-function onboardingDialog(page: Page): Locator {
-  return page.getByRole('dialog', {
-    name: /Your memory, not theirs\.|Just drop it in\.|Stay in the loop/,
-  })
-}
-
-/**
- * Step through the welcome overlay (product → the one door → notifications), then
- * optionally top up via API (PayPal lives outside onboarding — Settings / capture gate).
- * E2E skips the real notification permission via "Continue without notifications".
- */
-export async function completeOnboardingOverlay(
-  page: Page,
-  options?: { creditAmount?: number },
-): Promise<void> {
-  const dialog = onboardingDialog(page)
-  await expect(dialog).toBeVisible()
-  // Three steps: welcome → the one door (the Ask bar) → notifications. The
-  // install step went with the PWA strip (ebf92959).
-  await expect(dialog.getByText('Step 1 of 3')).toBeVisible()
-  await expect(dialog.getByText('Your memory, not theirs.')).toBeVisible()
-
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Just drop it in.')).toBeVisible({ timeout: 10_000 })
-  await expect(dialog.getByText('Step 2 of 3')).toBeVisible()
-
-  await dialog.getByRole('button', { name: 'Next' }).click()
-  await expect(dialog.getByText('Stay in the loop')).toBeVisible({ timeout: 10_000 })
-  await expect(dialog.getByText('Step 3 of 3')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Continue without notifications' }).click()
-  await expect(dialog).toBeHidden({ timeout: 15_000 })
-
-  if (options?.creditAmount != null) {
-    await topUpCreditsViaPayPalSandbox(page, {
-      amountCredits: options.creditAmount,
-    })
-  }
-}
-
 /**
  * Put a thought in the way the assistant's memory.capture_thought does (Memory
  * has no input of its own: the Ask bar is the one door, plan/concept-memory-one-door.md),
@@ -676,9 +637,6 @@ export async function captureThoughtAndSeeItKnown(page: Page, raw: string): Prom
   const { thought } = (await res.json()) as { thought: { id: string } }
   await page.goto('/m/memory/capture', { waitUntil: 'domcontentloaded' })
   await dismissBlockingLayers(page)
-  if (await visible(onboardingDialog(page))) {
-    throw new Error('Onboarding overlay still open — complete onboarding before capture')
-  }
   await waitForThoughtIndexed(page, thought.id, raw)
   return thought.id
 }

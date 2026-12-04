@@ -9,6 +9,7 @@
   import { Textarea } from '$lib/components/ui/textarea'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const feedback = (action: string) =>
@@ -16,39 +17,39 @@
   const checkError = $derived(shownErrorOf(feedback('check')))
   const resumeError = $derived(shownErrorOf(feedback('resume')))
 
-  const BAND_LABEL: Record<string, string> = {
-    unjudged: 'Not enough mail to judge yet',
-    healthy: 'Healthy',
-    watch: 'Watch',
-    held: 'Sending on hold',
-    paused: 'Paused by Amazon',
+  const BAND_LABEL: Record<string, () => string> = {
+    unjudged: m.email_reputation_band_unjudged_long,
+    healthy: m.email_reputation_band_healthy,
+    watch: m.email_reputation_band_watch,
+    held: m.email_reputation_band_held,
+    paused: m.email_reputation_band_paused,
   }
-  const BAND_COPY: Record<string, string> = {
-    unjudged:
-      'Fewer than 100 recipients in the window: Amazon would not judge this yet either. Mail goes out.',
-    healthy: 'Bounces and spam complaints are below Amazon’s lines. Mail goes out.',
-    watch: 'Above what Amazon recommends, below its review line. Mail goes out; fix the cause now.',
-    held: 'At Amazon’s review line. Nothing but sign-in and system mail goes out until an admin resumes.',
-    paused: 'Amazon stopped sending for this account. Nothing goes out until Amazon lifts it.',
+  const BAND_COPY: Record<string, () => string> = {
+    unjudged: m.email_reputation_copy_unjudged,
+    healthy: m.email_reputation_copy_healthy,
+    watch: m.email_reputation_copy_watch,
+    held: m.email_reputation_copy_held,
+    paused: m.email_reputation_copy_paused,
   }
+  const bandLabel = (band: string) => BAND_LABEL[band]?.() ?? band
   const problem = (band: string) => band === 'held' || band === 'paused'
   const pct = (r: number | null) => (r === null ? '—' : `${(r * 100).toFixed(r < 0.01 ? 2 : 1)}%`)
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 </script>
 
-<svelte:head><title>{docTitle('Reputation', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_reputation_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Reputation"
-  description="Your sender reputation against Amazon SES’s criteria. Mail that bounces or is marked as spam is flagged by where it came from; past Amazon’s review line, sending is held before Amazon pauses the account."
+  title={m.email_reputation_title()}
+  description={m.email_reputation_description()}
 />
 
 {#if !data.configured}
   <p class="mt-4 text-sm text-muted-foreground" data-testid="reputation-not-configured">
-    Mail is not set up yet. <a class="underline underline-offset-4" href={resolve('/m/email/setup')}
-      >Set it up</a
-    > first.
+    {m.email_reputation_not_configured()} <a class="underline underline-offset-4" href={resolve('/m/email/setup')}
+      >{m.email_reputation_set_it_up()}</a
+    > {m.email_mailboxes_first()}
   </p>
 {:else}
   {@const r = data.reputation}
@@ -66,59 +67,63 @@
             id="reputation-state"
             class="text-base font-medium {problem(r.band) ? 'text-destructive' : ''}"
           >
-            {BAND_LABEL[r.band] ?? r.band}
+            {bandLabel(r.band)}
           </h3>
           {#if data.email.isAdmin}
             <form method="POST" action="?/check" use:enhance>
               <Button type="submit" size="sm" variant="outline" data-testid="reputation-check"
-                >Check now</Button
+                >{m.email_reputation_check_now()}</Button
               >
             </form>
           {/if}
         </div>
-        <p class="mt-1 text-sm text-muted-foreground">{BAND_COPY[r.band]}</p>
+        <p class="mt-1 text-sm text-muted-foreground">{BAND_COPY[r.band]?.()}</p>
         {#if checkError}<ErrorNotice {...checkError} class="mt-2" />{/if}
 
         <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           <div>
-            <dt class="text-xs text-muted-foreground">Bounce rate</dt>
+            <dt class="text-xs text-muted-foreground">{m.email_reputation_bounce_rate()}</dt>
             <dd class="mt-0.5 text-xl tabular-nums" data-testid="reputation-bounce-rate">
               {pct(r.rates.bounceRate)}
             </dd>
             <dd class="text-xs text-muted-foreground">
-              {r.rates.bounces} of {r.rates.recipients} · review from {pct(
-                data.criteria.thresholds.bounce.review,
-              )}
+              {m.email_reputation_of_review({
+                count: r.rates.bounces,
+                recipients: r.rates.recipients,
+                review: pct(data.criteria.thresholds.bounce.review),
+              })}
             </dd>
           </div>
           <div>
-            <dt class="text-xs text-muted-foreground">Complaint rate</dt>
+            <dt class="text-xs text-muted-foreground">{m.email_reputation_complaint_rate()}</dt>
             <dd class="mt-0.5 text-xl tabular-nums" data-testid="reputation-complaint-rate">
               {pct(r.rates.complaintRate)}
             </dd>
             <dd class="text-xs text-muted-foreground">
-              {r.rates.complaints} of {r.rates.recipients} · review from {pct(
-                data.criteria.thresholds.complaint.review,
-              )}
+              {m.email_reputation_of_review({
+                count: r.rates.complaints,
+                recipients: r.rates.recipients,
+                review: pct(data.criteria.thresholds.complaint.review),
+              })}
             </dd>
           </div>
           <div>
-            <dt class="text-xs text-muted-foreground">Amazon says</dt>
+            <dt class="text-xs text-muted-foreground">{m.email_reputation_amazon_says()}</dt>
             <dd class="mt-0.5 text-sm" data-testid="reputation-amazon">
-              {#if !r.amazon}Not read yet{:else if r.amazon.mode === 'own'}{r.amazon.enforcement ===
+              {#if !r.amazon}{m.email_reputation_not_read()}{:else if r.amazon.mode === 'own'}{r.amazon.enforcement ===
                 'HEALTHY'
-                  ? 'Healthy'
+                  ? m.email_reputation_band_healthy()
                   : r.amazon.enforcement === 'PROBATION'
-                    ? 'Under review'
-                    : 'Paused'}{r.amazon.sendingEnabled ? '' : ' · sending off'}{:else}{r.amazon
+                    ? m.email_reputation_under_review()
+                    : m.coworkers_rhythm_paused()}{r.amazon.sendingEnabled ? '' : ` · ${m.email_reputation_sending_off()}`}{:else}{r.amazon
                   .sendingStatus === 'ENABLED'
-                  ? 'Sending'
+                  ? m.email_managed_sending()
                   : r.amazon.sendingStatus === 'REINSTATED'
-                    ? 'Sending again (open findings)'
-                    : 'Paused'}{/if}
+                    ? m.email_reputation_sending_again()
+                    : m.coworkers_rhythm_paused()}{/if}
             </dd>
             {#if r.lastCheck}<dd class="text-xs text-muted-foreground">
-                checked {when(r.lastCheck.at)}
+                {m.email_reputation_checked({ when: when(r.lastCheck.at) })}
               </dd>{/if}
           </div>
         </dl>
@@ -130,16 +135,14 @@
         {/if}
         {#if r.lastCheck?.amazonError}
           <p class="mt-3 text-xs text-destructive" data-testid="reputation-amazon-error">
-            Amazon could not be read at the last check: {r.lastCheck.amazonError} The last verdict it
-            gave still counts.
+            {m.email_reputation_amazon_error({ error: r.lastCheck.amazonError })}
           </p>
         {/if}
         {#if !r.tracking}
           <p class="mt-3 text-xs text-muted-foreground" data-testid="reputation-no-tracking">
-            Delivery tracking is off, so bounces and complaints never reach this page; only Amazon’s
-            verdict counts. Set it up under <a
+            {m.email_reputation_no_tracking()} <a
               class="underline underline-offset-4"
-              href={resolve('/m/email/setup')}>Account</a
+              href={resolve('/m/email/setup')}>{m.email_setup_account()}</a
             >.
           </p>
         {/if}
@@ -153,11 +156,9 @@
           use:enhance
           data-testid="reputation-resume"
         >
-          <Label for="resume-reason">Resume sending</Label>
+          <Label for="resume-reason">{m.email_reputation_resume()}</Label>
           <p class="text-xs text-muted-foreground">
-            First remove what caused it: the bought or old list, the address that keeps bouncing,
-            the flow that mails people who never opted in. The rates then count from now, and the
-            next mail is judged fresh.
+            {m.email_reputation_resume_hint()}
           </p>
           <Textarea
             id="resume-reason"
@@ -165,18 +166,18 @@
             required
             maxlength={500}
             rows={2}
-            placeholder="What was fixed"
+            placeholder={m.email_reputation_resume_placeholder()}
           />
-          <div><Button type="submit" variant="outline">Resume sending</Button></div>
+          <div><Button type="submit" variant="outline">{m.email_reputation_resume()}</Button></div>
           {#if resumeError}<ErrorNotice {...resumeError} />{/if}
         </form>
       {/if}
 
       <section class="mt-8" aria-labelledby="reputation-flagged">
-        <h3 id="reputation-flagged" class="text-sm font-medium">Flagged</h3>
+        <h3 id="reputation-flagged" class="text-sm font-medium">{m.email_reputation_flagged()}</h3>
         {#if r.slices.length === 0}
           <p class="mt-2 text-sm text-muted-foreground" data-testid="reputation-flagged-empty">
-            Nothing stands out: no kind of mail, sender, flow or API key is above Amazon’s lines.
+            {m.email_reputation_flagged_empty()}
           </p>
         {:else}
           <ul
@@ -203,10 +204,10 @@
                   <span
                     class="text-xs {s.band === 'held'
                       ? 'text-destructive'
-                      : 'text-muted-foreground'}">{s.band === 'held' ? 'On hold' : 'Watch'}</span
+                      : 'text-muted-foreground'}">{s.band === 'held' ? m.email_reputation_on_hold() : m.email_reputation_band_watch()}</span
                   >
                   <span class="text-xs text-muted-foreground tabular-nums"
-                    >{pct(s.bounceRate)} bounced · {pct(s.complaintRate)} spam · {s.recipients} recipients</span
+                    >{m.email_reputation_slice_rates({ bounced: pct(s.bounceRate), spam: pct(s.complaintRate), recipients: s.recipients })}</span
                   >
                 </div>
                 {#each s.reasons as reason (reason)}<p class="mt-1 text-xs text-muted-foreground">
@@ -219,22 +220,22 @@
       </section>
 
       <section class="mt-8" aria-labelledby="reputation-history">
-        <h3 id="reputation-history" class="text-sm font-medium">History</h3>
+        <h3 id="reputation-history" class="text-sm font-medium">{m.email_reputation_history()}</h3>
         {#if data.history.length === 0}
           <p class="mt-2 text-sm text-muted-foreground">
-            No check recorded yet. The first runs within the hour.
+            {m.email_reputation_history_empty()}
           </p>
         {:else}
           <div class="mt-2 overflow-x-auto rounded-lg border border-border">
             <table class="w-full text-sm" data-testid="reputation-history">
               <thead class="text-left text-xs text-muted-foreground">
                 <tr>
-                  <th class="px-4 py-2 font-normal">Checked</th>
-                  <th class="px-4 py-2 font-normal">State</th>
-                  <th class="px-4 py-2 text-right font-normal">Bounces</th>
-                  <th class="px-4 py-2 text-right font-normal">Spam</th>
-                  <th class="px-4 py-2 text-right font-normal">Recipients</th>
-                  <th class="px-4 py-2 font-normal">Amazon</th>
+                  <th class="px-4 py-2 font-normal">{m.email_reputation_col_checked()}</th>
+                  <th class="px-4 py-2 font-normal">{m.email_reputation_col_state()}</th>
+                  <th class="px-4 py-2 text-right font-normal">{m.email_reputation_col_bounces()}</th>
+                  <th class="px-4 py-2 text-right font-normal">{m.email_reputation_col_spam()}</th>
+                  <th class="px-4 py-2 text-right font-normal">{m.email_reputation_col_recipients()}</th>
+                  <th class="px-4 py-2 font-normal">{m.email_reputation_col_amazon()}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border">
@@ -242,13 +243,13 @@
                   <tr>
                     <td class="px-4 py-2 whitespace-nowrap">{when(c.at)}</td>
                     <td class="px-4 py-2 {problem(c.band) ? 'text-destructive' : ''}"
-                      >{BAND_LABEL[c.band] ?? c.band}</td
+                      >{bandLabel(c.band)}</td
                     >
                     <td class="px-4 py-2 text-right tabular-nums">{pct(c.bounceRate)}</td>
                     <td class="px-4 py-2 text-right tabular-nums">{pct(c.complaintRate)}</td>
                     <td class="px-4 py-2 text-right tabular-nums">{c.recipients}</td>
                     <td class="px-4 py-2 text-xs text-muted-foreground"
-                      >{c.amazonError ? 'not readable' : (c.amazon ?? '—')}</td
+                      >{c.amazonError ? m.email_reputation_not_readable() : (c.amazon ?? '—')}</td
                     >
                   </tr>
                 {/each}
@@ -259,36 +260,51 @@
       </section>
     </section>
 
-    <aside class="flex flex-col gap-6 text-sm" aria-label="Criteria">
+    <aside class="flex flex-col gap-6 text-sm" aria-label={m.email_reputation_criteria_label()}>
       <div class="rounded-lg border border-border px-4 py-3">
-        <h3 class="font-medium">Amazon’s criteria</h3>
+        <h3 class="font-medium">{m.email_reputation_criteria()}</h3>
         <ul class="mt-2 space-y-1.5 text-muted-foreground">
           <li>
-            Bounces: below {pct(data.criteria.thresholds.bounce.watch)} healthy, review from {pct(
-              data.criteria.thresholds.bounce.review,
-            )}, pause from {pct(data.criteria.thresholds.bounce.pause)}.
+            {m.email_reputation_criteria_bounces({
+              watch: pct(data.criteria.thresholds.bounce.watch),
+              review: pct(data.criteria.thresholds.bounce.review),
+              pause: pct(data.criteria.thresholds.bounce.pause),
+            })}
           </li>
           <li>
-            Spam complaints: review from {pct(data.criteria.thresholds.complaint.review)}, pause
-            from {pct(data.criteria.thresholds.complaint.pause)}.
+            {m.email_reputation_criteria_complaints({
+              review: pct(data.criteria.thresholds.complaint.review),
+              pause: pct(data.criteria.thresholds.complaint.pause),
+            })}
           </li>
           <li>
-            Counted over the last {data.criteria.window.mails.toLocaleString()} mails of {data
-              .criteria.window.days} days{r.since ? `, since ${when(r.since)}` : ''}; bounces judged
-            from {data.criteria.volume.bounce} recipients, complaints from {data.criteria.volume.complaint.toLocaleString()}.
+            {r.since
+              ? m.email_reputation_criteria_window_since({
+                  mails: data.criteria.window.mails.toLocaleString(),
+                  days: data.criteria.window.days,
+                  since: when(r.since),
+                  bounce: data.criteria.volume.bounce,
+                  complaint: data.criteria.volume.complaint.toLocaleString(),
+                })
+              : m.email_reputation_criteria_window({
+                  mails: data.criteria.window.mails.toLocaleString(),
+                  days: data.criteria.window.days,
+                  bounce: data.criteria.volume.bounce,
+                  complaint: data.criteria.volume.complaint.toLocaleString(),
+                })}
           </li>
-          <li>Only permanent bounces count; addresses that bounce or complain are suppressed.</li>
-          <li>Sign-in codes and other system mail are never held.</li>
+          <li>{m.email_reputation_criteria_permanent()}</li>
+          <li>{m.email_reputation_criteria_system()}</li>
         </ul>
       </div>
       {#if data.resumes.length > 0}
         <div class="rounded-lg border border-border px-4 py-3" data-testid="reputation-resumes">
-          <h3 class="font-medium">Resumes</h3>
+          <h3 class="font-medium">{m.email_reputation_resumes()}</h3>
           <ul class="mt-2 space-y-2">
             {#each data.resumes as x (x.id)}
               <li>
                 <span class="text-xs text-muted-foreground"
-                  >{when(x.at)} · was {BAND_LABEL[x.band] ?? x.band}, {pct(x.bounceRate)} bounced</span
+                  >{when(x.at)} · {m.email_reputation_resume_was({ band: bandLabel(x.band), bounced: pct(x.bounceRate) })}</span
                 >
                 <p>{x.reason}</p>
               </li>

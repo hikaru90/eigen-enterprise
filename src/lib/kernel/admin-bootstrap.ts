@@ -28,6 +28,8 @@ import {
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
+import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
+import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
 import { registerModuleTools } from './wiring'
 
@@ -66,6 +68,10 @@ export type RegisterAdminToolsOptions = {
   decisions?: DecisionsPort
   /** Overrides the live What's happening port (tests inject fakes). */
   patterns?: PatternsPort
+  /** Overrides the live quick-search sources (tests inject fakes). */
+  search?: QuickSearchPort
+  /** Overrides the live dashboard port (tests inject fakes). */
+  dashboard?: DashboardPort
 }
 
 /**
@@ -97,6 +103,8 @@ export async function registerAdminTools(
       ...KERNEL_EXPORT_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
+      ...KERNEL_SEARCH_TOOL_NAMES,
+      ...KERNEL_DASHBOARD_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
     )
@@ -111,6 +119,7 @@ export async function registerAdminTools(
     approvals,
     tool: (name) => kernel.registry.get(name),
   })
+  const aiUsagePort = options.aiUsage ?? liveAiUsagePort()
   tools.push(
     ...createSettingsTools({
       port: options.settings ?? liveSettingsPort(),
@@ -119,11 +128,13 @@ export async function registerAdminTools(
     ...createNotificationTools({ port: options.notifications ?? liveNotificationsPort() }),
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
-    ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort() }),
-    ...createAiUsageTools({ port: options.aiUsage ?? liveAiUsagePort() }),
+    ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
+    ...createAiUsageTools({ port: aiUsagePort }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
+    ...createSearchTools({ port: options.search ?? liveSearchPort() }),
+    ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
 }
@@ -250,6 +261,16 @@ function livePatternsPort(): PatternsPort {
   }
 }
 
+/** The live dashboard port, loaded on first use (like the patterns port). */
+function liveDashboardPort(): DashboardPort {
+  const live = async () => (await import('$lib/server/dashboard/port')).liveDashboardPort
+  return {
+    inbox: async (ctx) => (await live()).inbox(ctx),
+    sections: async (userId) => (await live()).sections(userId),
+    setSections: async (userId, prefs) => (await live()).setSections(userId, prefs),
+  }
+}
+
 /**
  * Adapt a plain ApprovalStore to the admin listing capability. Stores that
  * already implement list() pass through untouched. Otherwise pending listing
@@ -318,4 +339,9 @@ async function listApprovalsFromDb(
     ...(row.decidedAt === null ? {} : { decidedAt: row.decidedAt.toISOString() }),
     ...(row.consumedAt ? { consumedAt: row.consumedAt.toISOString() } : {}),
   }))
+}
+
+/** The live quick-search sources (the ⌘K spotlight), loaded on first use. */
+function liveSearchPort(): QuickSearchPort {
+  return { sources: async (ctx) => (await import('$lib/server/search/quick-search')).quickSearchSources(ctx) }
 }

@@ -7,6 +7,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { TIMEZONE_OFFSET_OPTIONS } from '$lib/i18n/timezone-offset'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
@@ -23,13 +24,13 @@
     'h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
 
-<svelte:head><title>{docTitle('Settings', 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.brain_link_settings(), m.brain_title())}</title></svelte:head>
 
 <div class="w-full px-4 pt-8 pb-16 sm:px-8">
   <section aria-labelledby="settings-heading" data-testid="memory-settings">
-    <h2 id="settings-heading" class="text-[13px] font-medium">Settings</h2>
+    <h2 id="settings-heading" class="text-[13px] font-medium">{m.memory_settings_title()}</h2>
     <p class="mt-1 text-sm text-muted-foreground">
-      Reminders for your tasks and a daily summary, sent as push notifications.
+      {m.memory_settings_line()}
     </p>
     <form
       method="POST"
@@ -44,7 +45,7 @@
       }}
     >
       <div class="grid gap-1.5 sm:max-w-xs">
-        <Label for="memory-tz">Time zone</Label>
+        <Label for="memory-tz">{m.memory_settings_timezone()}</Label>
         <select
           id="memory-tz"
           name="timezoneOffsetMinutes"
@@ -65,10 +66,10 @@
             class="size-4 accent-primary"
             checked={data.settings.eventNotificationsEnabled}
           />
-          Remind me before tasks and events
+          {m.memory_settings_event_reminders()}
         </label>
         <div class="grid gap-1.5">
-          <Label for="memory-lead">Minutes before</Label>
+          <Label for="memory-lead">{m.memory_settings_minutes_before()}</Label>
           <Input
             id="memory-lead"
             name="eventReminderLeadMinutes"
@@ -88,10 +89,10 @@
             class="size-4 accent-primary"
             checked={data.settings.dailySummaryEnabled}
           />
-          Send me a daily summary
+          {m.memory_settings_daily_summary()}
         </label>
         <div class="grid gap-1.5">
-          <Label for="memory-summary-time">At</Label>
+          <Label for="memory-summary-time">{m.memory_settings_at()}</Label>
           <Input
             id="memory-summary-time"
             name="dailySummaryTimeLocal"
@@ -103,7 +104,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3">
-        <Button type="submit" size="sm" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+        <Button type="submit" size="sm" disabled={saving}>{saving
+            ? m.memory_settings_saving()
+            : m.memory_settings_save()}</Button>
         {#if form && 'saved' in form && form.message}
           <p
             class="text-sm text-muted-foreground"
@@ -130,26 +133,24 @@
     class="mt-10 scroll-mt-6"
     data-testid="memory-your-data"
   >
-    <h2 id="your-data-heading" class="text-[13px] font-medium">Your data</h2>
+    <h2 id="your-data-heading" class="text-[13px] font-medium">{m.memory_data_title()}</h2>
     <p class="mt-1 text-sm text-muted-foreground">
-      Delete what you no longer need. Single thoughts, tasks and notes have their own Delete where
-      they are listed.
+      {m.memory_data_line()}
     </p>
 
     <div class="mt-4 grid gap-4 rounded-lg border border-border bg-card p-4 sm:p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-sm font-medium">Archived thoughts</p>
+          <p class="text-sm font-medium">{m.memory_data_archived()}</p>
           <p class="text-sm text-muted-foreground" data-testid="memory-archived-count">
             {#if form && 'archivedDeleted' in form}
-              Deleted {form.archivedDeleted} archived {form.archivedDeleted === 1
-                ? 'thought'
-                : 'thoughts'} for good.
+              {form.archivedDeleted === 1
+                ? m.memory_data_archived_deleted_one({ count: form.archivedDeleted })
+                : m.memory_data_archived_deleted_many({ count: String(form.archivedDeleted) })}
             {:else if data.archivedCount === 0}
-              None. Archived thoughts are hidden from your lists but still stored.
+              {m.memory_data_archived_none()}
             {:else}
-              {data.archivedCount} hidden from your lists but still stored — including any you deleted
-              before Delete removed things for good.
+              {m.memory_data_archived_count({ count: data.archivedCount })}
             {/if}
           </p>
         </div>
@@ -161,7 +162,7 @@
           onclick={() => (archivedOpen = true)}
           data-testid="memory-delete-archived"
         >
-          Delete archived
+          {m.memory_data_delete_archived()}
         </Button>
       </div>
 
@@ -180,16 +181,16 @@
         data-testid="memory-delete-all"
       >
         <div class="min-w-0">
-          <p class="text-sm font-medium text-destructive">Delete everything in my Memory</p>
+          <p class="text-sm font-medium text-destructive">{m.memory_data_delete_all_title()}</p>
           <p class="text-sm text-muted-foreground">
-            Every thought, task, project, note and capture you put in, what Memory learned about you
-            in check-ins, and its graph and summaries — for good. Your chats with the assistant,
-            your settings and API keys stay, and so does the company Roadmap. This can’t be undone.
+            {m.memory_data_delete_all_line()}
           </p>
         </div>
         <div class="grid gap-1.5 sm:max-w-sm">
           <Label for="memory-delete-all-confirm">
-            Type <span class="font-mono">{data.deleteAllConfirmation}</span> to confirm
+            {m.memory_data_confirm_before()}
+            <span class="font-mono">{data.deleteAllConfirmation}</span>
+            {m.memory_data_confirm_after()}
           </Label>
           <Input
             dictation={false}
@@ -202,12 +203,15 @@
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="destructive" size="sm" disabled={!allArmed || deletingAll}>
-            {deletingAll ? 'Deleting…' : 'Delete everything'}
+            {deletingAll ? m.memory_data_deleting() : m.memory_data_delete_all()}
           </Button>
           {#if form && 'deletedAll' in form && form.deletedAll}
             <p class="text-sm text-muted-foreground" role="status">
-              Deleted {form.deletedAll.thoughtsDeleted} thoughts and tasks, {form.deletedAll
-                .notesDeleted} notes and {form.deletedAll.entitiesDeleted} people, places and projects.
+              {m.memory_data_deleted_all({
+                thoughts: form.deletedAll.thoughtsDeleted,
+                notes: form.deletedAll.notesDeleted,
+                entities: form.deletedAll.entitiesDeleted,
+              })}
             </p>
           {:else if form && 'dataError' in form && form.dataError}
             <ErrorNotice {...form.dataError} />
@@ -226,13 +230,15 @@
 >
   <AlertDialog.Content class="max-w-sm" data-testid="memory-delete-archived-confirm">
     <AlertDialog.Header>
-      <AlertDialog.Title>Delete {data.archivedCount} archived thoughts for good?</AlertDialog.Title>
+      <AlertDialog.Title
+        >{m.memory_data_archived_confirm_title({ count: data.archivedCount })}</AlertDialog.Title
+      >
       <AlertDialog.Description>
-        They are removed from your Memory with everything derived from them. This can’t be undone.
+        {m.memory_data_archived_confirm_body()}
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel disabled={deletingArchived}>Cancel</AlertDialog.Cancel>
+      <AlertDialog.Cancel disabled={deletingArchived}>{m.memory_data_cancel()}</AlertDialog.Cancel>
       <form
         method="POST"
         action="?/deleteArchived"
@@ -246,7 +252,7 @@
         }}
       >
         <Button type="submit" variant="destructive" disabled={deletingArchived}>
-          {deletingArchived ? 'Deleting…' : 'Delete'}
+          {deletingArchived ? m.memory_data_deleting() : m.memory_data_delete()}
         </Button>
       </form>
     </AlertDialog.Footer>

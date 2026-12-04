@@ -1,5 +1,6 @@
 import type { MailPerson } from '../store'
 import type { Folder, LabelColor, MoveTarget } from '../types'
+import { m } from '$lib/paraglide/messages.js'
 
 /** Small view helpers for the Inbox page (client-safe). */
 
@@ -8,25 +9,25 @@ export function moveActions(folder: Folder): Array<{ folder: MoveTarget; label: 
   switch (folder) {
     case 'inbox':
       return [
-        { folder: 'archive', label: 'Archive' },
-        { folder: 'spam', label: 'Spam' },
-        { folder: 'trash', label: 'Trash' },
+        { folder: 'archive', label: m.drive_bulk_archive() },
+        { folder: 'spam', label: m.email_inbox_move_spam() },
+        { folder: 'trash', label: m.email_inbox_move_trash() },
       ]
     case 'archive':
       return [
-        { folder: 'inbox', label: 'Back to inbox' },
-        { folder: 'spam', label: 'Spam' },
-        { folder: 'trash', label: 'Trash' },
+        { folder: 'inbox', label: m.email_inbox_move_back_to_inbox() },
+        { folder: 'spam', label: m.email_inbox_move_spam() },
+        { folder: 'trash', label: m.email_inbox_move_trash() },
       ]
     case 'spam':
       return [
-        { folder: 'inbox', label: 'Not spam' },
-        { folder: 'trash', label: 'Trash' },
+        { folder: 'inbox', label: m.email_inbox_move_not_spam() },
+        { folder: 'trash', label: m.email_inbox_move_trash() },
       ]
     case 'trash':
-      return [{ folder: 'inbox', label: 'Back to inbox' }]
+      return [{ folder: 'inbox', label: m.email_inbox_move_back_to_inbox() }]
     case 'sent':
-      return [{ folder: 'trash', label: 'Trash' }]
+      return [{ folder: 'trash', label: m.email_inbox_move_trash() }]
   }
 }
 
@@ -66,13 +67,22 @@ const LABEL_DOTS: Record<LabelColor, string> = {
   coral: 'var(--tone-coral)',
 }
 
-export const LABEL_COLOR_NAMES: Record<LabelColor, string> = {
-  slate: 'Slate',
-  stone: 'Stone',
-  sage: 'Sage',
-  sky: 'Sky',
-  sand: 'Sand',
-  coral: 'Coral',
+export const LABEL_COLOR_NAMES: Record<LabelColor, () => string> = {
+  slate: m.email_inbox_color_slate,
+  stone: m.email_inbox_color_stone,
+  sage: m.email_inbox_color_sage,
+  sky: m.email_inbox_color_sky,
+  sand: m.email_inbox_color_sand,
+  coral: m.email_inbox_color_coral,
+}
+
+/** Folder names in the reader's language (the server's FolderView.label stays English). */
+export const FOLDER_NAMES: Record<Folder, () => string> = {
+  inbox: m.email_inbox_folder_inbox,
+  sent: m.email_inbox_folder_sent,
+  spam: m.email_inbox_folder_spam,
+  trash: m.email_inbox_folder_trash,
+  archive: m.email_inbox_folder_archive,
 }
 
 export function labelDot(color: LabelColor): string {

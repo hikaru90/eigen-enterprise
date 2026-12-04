@@ -6,6 +6,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import type { RestoreJob, RestoreStep } from '$lib/server/ee/client'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data, form }: PageProps = $props()
@@ -44,12 +45,13 @@
   const error = $derived(shownErrorOf(form))
 
   const STEPS: Array<{ label: string; steps: RestoreStep[] }> = [
-    { label: 'Download the backup and check every file', steps: ['verifying'] },
-    { label: 'Stop the company', steps: ['handover', 'stopping'] },
-    { label: "Put back the server's own settings and secrets", steps: ['restoring-state'] },
-    { label: 'Put back the database', steps: ['restoring-database'] },
-    { label: "Put back Drive files and the agent's memory", steps: ['restoring-files'] },
-    { label: 'Start the company again', steps: ['starting'] },
+    // Labels are read in the current locale each time (Paraglide getters).
+    { get label() { return m.settings_restore_step_verify() }, steps: ['verifying'] },
+    { get label() { return m.settings_restore_step_stop() }, steps: ['handover', 'stopping'] },
+    { get label() { return m.settings_restore_step_state() }, steps: ['restoring-state'] },
+    { get label() { return m.settings_restore_step_database() }, steps: ['restoring-database'] },
+    { get label() { return m.settings_restore_step_files() }, steps: ['restoring-files'] },
+    { get label() { return m.settings_restore_step_start() }, steps: ['starting'] },
   ]
   const current = $derived(
     job === null
@@ -113,22 +115,21 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Restore a backup', 'Settings')}</title>
+  <title>{docTitle(m.settings_restore_title(), m.settings_title())}</title>
 </svelte:head>
 
 <a
   href={resolve('/(nucleus)/settings/backups')}
-  class="text-xs text-foreground/60 hover:text-foreground">← Backups</a
+  class="text-xs text-foreground/60 hover:text-foreground">{m.settings_restore_back()}</a
 >
-<h2 class="mt-2 text-base font-semibold tracking-tight">Restore a backup</h2>
+<h2 class="mt-2 text-base font-semibold tracking-tight">{m.settings_restore_title()}</h2>
 
 {#if !info.managed}
   <p
     class="mt-8 rounded-lg border border-border px-4 py-3 text-sm text-foreground/60"
     data-testid="restore-unmanaged"
   >
-    Backups are run by the server this company is installed on. This copy of eigenEnterprise is not
-    running on such a server, so there is nothing to restore here.
+    {m.settings_restore_unmanaged()}
   </p>
 {:else if showProgress && job}
   <section
@@ -139,45 +140,42 @@
   >
     {#if job.status === 'running'}
       <p class="text-sm">
-        Restoring the backup from <strong>{when(snapshotTime(job.snapshotId))}</strong>. Keep this
-        page open — the company goes offline for a few minutes while it restarts, and this page
-        reconnects by itself.
+        {m.settings_restore_running_before()} <strong>{when(snapshotTime(job.snapshotId))}</strong
+        >{m.settings_restore_running_after()}
       </p>
     {:else if job.status === 'succeeded'}
       <div class="rounded-lg border border-eigen-green/60 px-4 py-3" data-testid="restore-done">
-        <p class="text-sm font-medium">Restored.</p>
+        <p class="text-sm font-medium">{m.settings_restore_restored()}</p>
         <p class="mt-1 text-xs text-foreground/70">
-          The company is back as it was on {when(snapshotTime(job.snapshotId))}. Everything after
-          that moment is gone.
+          {m.settings_restore_restored_body({ when: when(snapshotTime(job.snapshotId)) })}
         </p>
-        <a href={resolve('/')} data-sveltekit-reload class="{secondary} mt-3">Open the company</a>
+        <a href={resolve('/')} data-sveltekit-reload class="{secondary} mt-3">{m.settings_restore_open_company()}</a>
       </div>
     {:else}
       <ErrorNotice
         class="rounded-lg border border-red-700/60 px-4 py-3"
         testid="restore-failed"
-        title="The restore did not finish."
-        error={job.error ?? 'ee did not say why.'}
+        title={m.settings_restore_failed_title()}
+        error={job.error ?? m.settings_restore_no_reason()}
         attempted={`Restoring the backup ${job.snapshotId} (ee restore job ${job.id})`}
       >
         <button type="button" class="{secondary} mt-2" onclick={() => (dismissed = true)}
-          >Start over</button
+          >{m.settings_restore_start_over()}</button
         >
       </ErrorNotice>
     {/if}
 
     {#if conn === 'offline' && job.status === 'running'}
       <p class="text-xs text-amber-700" data-testid="restore-offline">
-        The company is offline while it restarts — reconnecting…
+        {m.settings_restore_offline()}
       </p>
     {:else if conn === 'signed-out'}
       <div class="rounded-lg border border-border px-4 py-3" data-testid="restore-signed-out">
-        <p class="text-sm">The company is back.</p>
+        <p class="text-sm">{m.settings_restore_back_online()}</p>
         <p class="mt-1 text-xs text-foreground/70">
-          Your sign-in is newer than the backup, so the restored company doesn't know it. Sign in
-          again to continue; the result of the restore is shown in Settings → Backups.
+          {m.settings_restore_signed_out_body()}
         </p>
-        <a href={resolve('/login')} data-sveltekit-reload class="{secondary} mt-3">Sign in</a>
+        <a href={resolve('/login')} data-sveltekit-reload class="{secondary} mt-3">{m.settings_restore_sign_in()}</a>
       </div>
     {/if}
 
@@ -212,13 +210,12 @@
 
     {#if job.checked}
       <p class="text-xs text-foreground/60">
-        Checked: {job.checked.files.length} file(s) and {job.checked.blobs} Drive file(s) decrypt and
-        match the backup.
+        {m.settings_restore_checked({ files: job.checked.files.length, blobs: job.checked.blobs })}
       </p>
     {/if}
     {#if job.log.length > 0}
       <details class="text-xs text-foreground/60">
-        <summary class="cursor-pointer">Details</summary>
+        <summary class="cursor-pointer">{m.settings_restore_details()}</summary>
         <pre
           class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded border border-border p-2 font-mono">{job.log.join(
             '\n',
@@ -228,59 +225,55 @@
   </section>
 {:else if !info.configured}
   <p class="mt-8 rounded-lg border border-border px-4 py-3 text-sm text-foreground/60">
-    Backups are not set up on this server, so there is nothing to restore. <a
+    {m.settings_restore_not_configured()} <a
       href={resolve('/(nucleus)/settings/backups')}
-      class="underline">Set them up</a
+      class="underline">{m.settings_restore_set_them_up()}</a
     >.
   </p>
 {:else}
   <section class="mt-6 space-y-4" data-testid="restore-confirm">
     <div class="space-y-2 rounded-lg border-2 border-red-700/60 p-4">
       <h3 class="text-sm font-semibold">
-        This replaces the whole company with the backup from {when(info.takenAt)}
+        {m.settings_restore_replaces({ when: when(info.takenAt) })}
       </h3>
       <ul class="list-disc space-y-1 pl-5 text-xs text-foreground/75">
         <li>
-          <strong>Everything since that moment is lost</strong>: messages, Drive files and their
-          revisions, members and invitations, settings, and what the agent learned.
+          <strong>{m.settings_restore_lost_strong()}</strong>{m.settings_restore_lost_rest()}
         </li>
         <li>
-          Restoring is <strong>whole-company only</strong>: the database, Drive, the agent's memory
-          and the server's own settings all go back together. You can't pick single files or
-          messages.
+          {m.settings_restore_whole_before()} <strong>{m.settings_restore_whole_strong()}</strong
+          >{m.settings_restore_whole_after()}
         </li>
         <li>
-          First the server downloads the whole backup and checks every file. If anything doesn't
-          match, nothing on this server is changed.
+          {m.settings_restore_first_check()}
         </li>
         <li>
-          Then the company goes offline for a few minutes and starts again. Anyone signed in after
-          the backup was taken has to sign in again.
+          {m.settings_restore_then_offline()}
         </li>
       </ul>
       <p class="text-xs text-foreground/60">
-        Might you want today's state back later? <a
+        {m.settings_restore_today_before()} <a
           href={resolve('/(nucleus)/settings/backups')}
-          class="underline">Back up now</a
-        > first.
+          class="underline">{m.settings_restore_back_up_now()}</a
+        > {m.settings_restore_today_after()}
       </p>
     </div>
 
     {#if job && job.kind === 'restore' && job.status !== 'running'}
       <p class="text-xs text-foreground/60" data-testid="restore-last">
-        Last restore: backup {job.snapshotId}, {job.status === 'succeeded'
-          ? 'restored'
-          : `failed — ${job.error}`}.
+        {job.status === 'succeeded'
+          ? m.settings_restore_last_restored({ id: job.snapshotId })
+          : m.settings_restore_last_failed({ id: job.snapshotId, error: job.error ?? '' })}
       </p>
     {/if}
 
     {#if info.companyName === null}
       <p class="text-xs text-red-700">
-        This company has no name yet. <a
+        {m.settings_restore_no_name()} <a
           href={resolve('/(nucleus)/settings/company')}
-          class="underline">Name it in Settings → Company</a
+          class="underline">{m.settings_restore_name_it()}</a
         >
-        first — restoring asks you to type it.
+        {m.settings_restore_name_first()}
       </p>
     {:else}
       <form
@@ -302,7 +295,7 @@
         }}
       >
         <div class="space-y-1">
-          <label class="text-xs" for="r-code">Company recovery code</label>
+          <label class="text-xs" for="r-code">{m.settings_restore_code_label()}</label>
           <div class="flex gap-2">
             <input
               id="r-code"
@@ -317,17 +310,17 @@
               bind:value={recoveryCode}
             />
             <button type="button" class={secondary} onclick={() => (showCode = !showCode)}
-              >{showCode ? 'Hide' : 'Show'}</button
+              >{showCode ? m.settings_restore_hide() : m.settings_restore_show()}</button
             >
           </div>
           <p class="text-xs text-muted-foreground">
-            The code you stored when backups were set up. It opens the backup; it is not saved
-            anywhere.
+            {m.settings_restore_code_help()}
           </p>
         </div>
         <div class="space-y-1">
           <label class="text-xs" for="r-name"
-            >Type <strong>{info.companyName}</strong> to confirm</label
+            >{m.settings_restore_type_before()} <strong>{info.companyName}</strong>
+            {m.settings_restore_type_after()}</label
           >
           <input
             id="r-name"
@@ -343,7 +336,7 @@
           type="submit"
           class={danger}
           disabled={!nameOk || recoveryCode.trim() === '' || busy}
-          data-testid="restore-submit">{busy ? 'Starting…' : 'Restore this backup'}</button
+          data-testid="restore-submit">{busy ? m.settings_restore_starting() : m.settings_restore_submit()}</button
         >
         {#if error}
           <ErrorNotice

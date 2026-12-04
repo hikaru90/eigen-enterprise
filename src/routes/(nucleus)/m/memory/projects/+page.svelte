@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import MemoryScopeTabs, { type MemoryScope } from '$lib/components/memory-scope-tabs.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import TimelineShell from '../../../../timeline/timeline-shell.svelte'
   import RoadmapPinnedCard from './roadmap-pinned-card.svelte'
@@ -22,9 +23,9 @@
   }
 </script>
 
-<svelte:head><title>{docTitle('Projects', 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_projects(), m.projects_title())}</title></svelte:head>
 
-<div class="flex min-h-[70dvh] flex-1 flex-col overflow-hidden overscroll-none">
+<div class="flex min-h-[70dvh] flex-1 flex-col overflow-hidden">
   <!-- The company's Roadmap, pinned first for everyone (P-4). -->
   <div class="shrink-0 space-y-3 px-4 pt-4 sm:px-8">
     <RoadmapPinnedCard roadmap={data.roadmap} />

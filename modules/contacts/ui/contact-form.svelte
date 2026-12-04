@@ -8,6 +8,7 @@
   import { Label } from '$lib/components/ui/label'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { readDescription, type ReadDescription } from '../client'
   import {
     CONTACT_FIELDS,
@@ -17,8 +18,9 @@
     type Change,
     type ContactFieldKey,
   } from '../prefill'
-  import { CHANNEL_LABELS, CHANNEL_TYPES, CONTACT_LIMITS, DEFAULT_TAGS } from '../types'
+  import { CHANNEL_TYPES, CONTACT_LIMITS, DEFAULT_TAGS } from '../types'
   import DescribeThem from './describe-them.svelte'
+  import { CHANNEL_LABEL, FIELD_LABEL, FIELD_LABEL_INLINE } from './labels'
   import VisibilityChoice from './visibility-choice.svelte'
 
   /**
@@ -96,8 +98,6 @@
     if (rows.length === 0) rows.push(row('email', ''))
   }
 
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
   function applyDraft(draft: ContactDraft): void {
     const plan = planFields(CONTACT_FIELDS, fields, draft)
     for (const f of plan.filled) fields[f.key] = f.value
@@ -112,22 +112,34 @@
     changes = plan.changes
 
     const done = [
-      ...plan.filled.map((f) => f.label),
+      ...plan.filled.map((f) => FIELD_LABEL[f.key]()),
       ...(channels.length > 0
-        ? [plural(channels.length, 'way to reach them', 'ways to reach them')]
+        ? [
+            channels.length === 1
+              ? m.contacts_prefill_ways_one({ count: channels.length })
+              : m.contacts_prefill_ways_other({ count: channels.length }),
+          ]
         : []),
-      ...(tags.length > 0 ? [`${tags.length === 1 ? 'tag' : 'tags'} ${tags.join(', ')}`] : []),
+      ...(tags.length > 0
+        ? [
+            tags.length === 1
+              ? m.contacts_prefill_tags_one({ tags: tags.join(', ') })
+              : m.contacts_prefill_tags_other({ tags: tags.join(', ') }),
+          ]
+        : []),
     ]
     const parts = [
       done.length > 0
-        ? `Filled in: ${done.join(', ')}.`
+        ? m.contacts_prefill_filled({ fields: done.join(', ') })
         : changes.length > 0
           ? ''
-          : 'Nothing new to fill in from that.',
+          : m.contacts_prefill_nothing_new(),
       changes.length > 0
-        ? `${plural(changes.length, 'field already holds', 'fields already hold')} something else — see below.`
+        ? changes.length === 1
+          ? m.contacts_prefill_changes_one({ count: changes.length })
+          : m.contacts_prefill_changes_other({ count: changes.length })
         : '',
-      `Check the form; nothing is saved until you press ${submitLabel}.`,
+      m.contacts_prefill_check({ label: submitLabel }),
     ]
     prefilled = parts.filter(Boolean).join(' ')
   }
@@ -151,9 +163,9 @@
 
 <div class="grid max-w-2xl gap-5">
   <DescribeThem
-    summary="Tell me about them"
-    hint="Say or type it freely: who they are, what they do, why they’re interesting for us, how you met, how to reach them, what comes next. The AI fills in the form below — you check it and save."
-    placeholder="e.g. Mara Voss, partner at Northwind Capital, we met at the founders breakfast in Berlin. She leads seed rounds — I’ll send her the deck next week. mara@northwind.example"
+    summary={m.contacts_describe_summary()}
+    hint={m.contacts_describe_hint()}
+    placeholder={m.contacts_describe_placeholder()}
     open={describeOpen}
     testid="contact-describe"
     {onread}
@@ -167,11 +179,11 @@
   {#if changes.length > 0}
     <section
       class="grid gap-2 rounded-lg border border-border p-3"
-      aria-label="Changes from what you said"
+      aria-label={m.contacts_changes_aria()}
       data-testid="contact-changes"
     >
       <p class="text-sm font-medium">
-        These fields already hold something else. Use what you said?
+        {m.contacts_changes_title()}
       </p>
       <ul class="grid gap-2">
         {#each changes as c (c.key)}
@@ -179,10 +191,10 @@
             class="grid gap-1 text-sm sm:grid-cols-[10rem_1fr_auto] sm:items-center"
             data-testid="contact-change"
           >
-            <span class="text-muted-foreground">{c.label}</span>
+            <span class="text-muted-foreground">{FIELD_LABEL[c.key]()}</span>
             <span class="min-w-0 [overflow-wrap:anywhere]">
               <del class="text-muted-foreground">{c.from}</del>
-              <span aria-hidden="true"> → </span><span class="sr-only"> would become </span>
+              <span aria-hidden="true"> → </span><span class="sr-only"> {m.contacts_change_would_become()} </span>
               <ins class="no-underline">{c.to}</ins>
             </span>
             <span class="flex gap-1">
@@ -190,15 +202,15 @@
                 type="button"
                 size="sm"
                 variant="outline"
-                aria-label={`Use the new ${c.label.toLowerCase()}`}
-                onclick={() => accept(c)}>Use new</Button
+                aria-label={m.contacts_change_use_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
+                onclick={() => accept(c)}>{m.contacts_change_use()}</Button
               >
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                aria-label={`Keep the current ${c.label.toLowerCase()}`}
-                onclick={() => keep(c)}>Keep</Button
+                aria-label={m.contacts_change_keep_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
+                onclick={() => keep(c)}>{m.lightning_answer_keep()}</Button
               >
             </span>
           </li>
@@ -207,7 +219,7 @@
       {#if changes.length > 1}
         <div>
           <Button type="button" size="sm" variant="outline" onclick={acceptAll}
-            >Use all new values</Button
+            >{m.contacts_change_use_all()}</Button
           >
         </div>
       {/if}
@@ -225,7 +237,7 @@
   >
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="grid gap-1.5 sm:col-span-2">
-        <Label for="contact-name">Name</Label>
+        <Label for="contact-name">{m.coworkers_field_name()}</Label>
         <Input
           id="contact-name"
           name="name"
@@ -235,7 +247,7 @@
         />
       </div>
       <div class="grid gap-1.5">
-        <Label for="contact-organisation">Organisation</Label>
+        <Label for="contact-organisation">{m.contacts_field_organisation()}</Label>
         <Input
           id="contact-organisation"
           name="organisation"
@@ -244,7 +256,7 @@
         />
       </div>
       <div class="grid gap-1.5">
-        <Label for="contact-title">Role or title</Label>
+        <Label for="contact-title">{m.contacts_field_title()}</Label>
         <Input
           id="contact-title"
           name="title"
@@ -255,24 +267,24 @@
     </div>
 
     <fieldset class="grid gap-2" data-testid="contact-channels">
-      <legend class="mb-1 text-sm font-medium">How to reach them</legend>
+      <legend class="mb-1 text-sm font-medium">{m.contacts_how_to_reach()}</legend>
       {#each rows as r, i (r.key)}
         <div class="flex flex-wrap items-center gap-2" data-testid="channel-row">
           <select
             name="channelType"
-            aria-label={`Channel ${i + 1} type`}
+            aria-label={m.contacts_channel_type_aria({ n: i + 1 })}
             class="border-input bg-card h-8 rounded-md border px-2 text-xs"
             bind:value={r.type}
           >
             {#each CHANNEL_TYPES as type (type)}
-              <option value={type}>{CHANNEL_LABELS[type]}</option>
+              <option value={type}>{CHANNEL_LABEL[type]()}</option>
             {/each}
           </select>
           <Input
             dictation={false}
             class="min-w-48 flex-1"
             name="channelValue"
-            aria-label={`Channel ${i + 1}`}
+            aria-label={m.contacts_channel_aria({ n: i + 1 })}
             maxlength={CONTACT_LIMITS.channelValue}
             placeholder={r.type === 'email'
               ? 'name@example.com'
@@ -282,7 +294,7 @@
                   ? 'https://www.linkedin.com/in/…'
                   : r.type === 'website'
                     ? 'https://…'
-                    : 'Signal, a postal address, …'}
+                    : m.contacts_channel_other_placeholder()}
             bind:value={r.value}
           />
           <Button
@@ -290,33 +302,33 @@
             variant="ghost"
             size="sm"
             onclick={() => removeRow(r.key)}
-            aria-label={`Remove channel ${i + 1}`}
+            aria-label={m.contacts_channel_remove_aria({ n: i + 1 })}
           >
-            Remove
+            {m.coworkers_remove()}
           </Button>
         </div>
       {/each}
       {#if rows.length < CONTACT_LIMITS.channels}
         <div>
-          <Button type="button" variant="outline" size="sm" onclick={addRow}>Add a channel</Button>
+          <Button type="button" variant="outline" size="sm" onclick={addRow}>{m.contacts_channel_add()}</Button>
         </div>
       {/if}
     </fieldset>
 
     <div class="grid gap-1.5">
-      <Label for="contact-met">Where or how you met</Label>
+      <Label for="contact-met">{m.contacts_field_met_how()}</Label>
       <Textarea
         id="contact-met"
         name="metHow"
         rows={2}
         maxlength={CONTACT_LIMITS.metHow}
-        placeholder="e.g. Founders breakfast in Berlin, introduced by Ana"
+        placeholder={m.contacts_met_placeholder()}
         bind:value={fields.metHow}
       />
     </div>
 
     <fieldset class="grid gap-2" data-testid="contact-tags">
-      <legend class="mb-1 text-sm font-medium">Why they matter</legend>
+      <legend class="mb-1 text-sm font-medium">{m.contacts_field_why_relevant()}</legend>
       <div class="flex flex-wrap gap-2">
         {#each tagChoices as tag (tag)}
           <label
@@ -329,23 +341,23 @@
       </div>
       <div class="grid gap-1.5">
         <Label for="contact-custom-tags" class="text-xs font-normal text-muted-foreground"
-          >Your own tags, separated by commas</Label
+          >{m.contacts_custom_tags_label()}</Label
         >
-        <Input id="contact-custom-tags" name="customTags" placeholder="e.g. press, mentor" />
+        <Input id="contact-custom-tags" name="customTags" placeholder={m.contacts_custom_tags_placeholder()} />
       </div>
       <Textarea
         name="whyRelevant"
-        aria-label="Why they matter, in your words"
+        aria-label={m.contacts_why_aria()}
         rows={3}
         maxlength={CONTACT_LIMITS.whyRelevant}
-        placeholder="Why this person is relevant to you"
+        placeholder={m.contacts_why_placeholder()}
         bind:value={fields.whyRelevant}
       />
     </fieldset>
 
     <div class="grid gap-4 sm:grid-cols-3">
       <div class="grid gap-1.5">
-        <Label for="contact-last">Last in touch</Label>
+        <Label for="contact-last">{m.contacts_field_last_contacted()}</Label>
         <Input
           id="contact-last"
           name="lastContactedOn"
@@ -354,7 +366,7 @@
         />
       </div>
       <div class="grid gap-1.5">
-        <Label for="contact-next">Next follow-up</Label>
+        <Label for="contact-next">{m.contacts_field_next_follow_up()}</Label>
         <Input
           id="contact-next"
           name="nextFollowUpOn"
@@ -363,12 +375,12 @@
         />
       </div>
       <div class="grid gap-1.5">
-        <Label for="contact-step">Next step</Label>
+        <Label for="contact-step">{m.contacts_field_next_step()}</Label>
         <Input
           id="contact-step"
           name="nextStep"
           maxlength={CONTACT_LIMITS.nextStep}
-          placeholder="e.g. Send the deck"
+          placeholder={m.contacts_step_placeholder()}
           bind:value={fields.nextStep}
         />
       </div>
@@ -378,7 +390,7 @@
       <VisibilityChoice initial={newVisibility} />
     {/if}
 
-    {#if error}<ErrorNotice {error} {agent} attempted="Saving a contact" />{/if}
+    {#if error}<ErrorNotice {error} {agent} attempted={m.contacts_attempted_save()} />{/if}
     <div>
       <Button type="submit" data-testid="contact-submit">{submitLabel}</Button>
     </div>

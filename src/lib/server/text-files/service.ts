@@ -17,6 +17,8 @@ import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { MemoryReadOnlyError } from '$lib/server/memory/memory-read-only'
 import { buildLexicalTsQuery } from '$lib/server/retrieval/lexical'
 import type { DriveFilesPort, DriveGrantEntry } from '$lib/ports/drive'
+import type { BrainItemReport } from '$lib/server/brain/intake/types'
+import type * as MemoryBrainReport from '../../../../modules/memory/brain-report'
 
 /**
  * Memory's documents are Drive files (wish f3fc516e, drizzle/0191): each one a
@@ -176,6 +178,20 @@ function idCondition(id: string): SQL {
  * The document's text as the reader may read it in Drive; null when Drive no
  * longer shows it to them (trashed, deleted or unshared there).
  */
+/**
+ * Tells the company brain what happened to a document (modules/memory/brain-report.ts, plan/phase-brain-wiki.md
+ * W1): company documents are reported, a private or deleted one as a delete. Loaded on first use.
+ */
+async function reportDocument(report: (m: typeof MemoryBrainReport) => BrainItemReport | BrainItemReport[]): Promise<void> {
+  const m = await import('../../../../modules/memory/brain-report')
+  await m.reportMemoryToBrain(report(m))
+}
+
+/** A document's text as its owner reads it (null = gone from Drive); the brain's backfill reads it here. */
+export function readMemoryDocumentBody(ownerId: string, fileId: string): Promise<string | null> {
+  return readBody(ownerId, fileId)
+}
+
 async function readBody(readerId: string, fileId: string): Promise<string | null> {
   try {
     return (await (await drive()).readText(asUser(readerId), fileId)).content
@@ -274,6 +290,9 @@ export async function createTextFile(
       ...(input.at ?? {}),
     })
     .returning(INDEX_COLUMNS)
+  await reportDocument((m) =>
+    m.memoryDocumentReport({ driveFileId: row.id, ownerId: userId, title, body, visibility, updatedAt: row.updatedAt }),
+  )
   return toRecord(userId, row, body)
 }
 
@@ -296,6 +315,16 @@ async function saveDocument(
     })
     .where(and(eq(memoryDocument.driveFileId, current.id), eq(memoryDocument.userId, userId)))
     .returning(INDEX_COLUMNS)
+  await reportDocument((m) =>
+    m.memoryDocumentReport({
+      driveFileId: row.id,
+      ownerId: userId,
+      title: row.title,
+      body: next.body,
+      visibility: row.visibility,
+      updatedAt: row.updatedAt,
+    }),
+  )
   return toRecord(userId, row, next.body)
 }
 
@@ -369,6 +398,7 @@ export async function deleteTextFile(userId: string, fileId: string): Promise<bo
     .delete(memoryDocument)
     .where(and(eq(memoryDocument.driveFileId, existing.id), eq(memoryDocument.userId, userId)))
     .returning({ id: memoryDocument.driveFileId })
+  if (deleted.length > 0) await reportDocument((m) => m.memoryDocumentDeleted(existing.id))
   return deleted.length > 0
 }
 
@@ -392,6 +422,17 @@ export async function setTextFileVisibility(
     .set({ visibility })
     .where(and(eq(memoryDocument.driveFileId, existing.id), eq(memoryDocument.userId, userId)))
     .returning({ id: memoryDocument.driveFileId, visibility: memoryDocument.visibility })
+  // The switch does not touch updated_at, so it is versioned by the clock: shared → reported with its
+  // text, made private → reported as a delete (the brain forgets it).
+  const body = row.visibility === 'company' ? await readBody(userId, existing.id) : ''
+  await reportDocument((m) =>
+    body === null
+      ? m.memoryDocumentDeleted(existing.id)
+      : m.memoryDocumentReport(
+          { driveFileId: existing.id, ownerId: userId, title: existing.title, body, visibility: row.visibility, updatedAt: existing.updatedAt },
+          Date.now(),
+        ),
+  )
   return { textFileId: row.id, visibility: row.visibility }
 }
 
@@ -641,6 +682,19 @@ export async function listThoughtsForTextFile(
   }))
 }
 
+/** Whether this Drive file is one of its owner's Memory documents (as the owner, their RLS session). */
+export async function isMemoryDocument(fileId: string, ownerId: string): Promise<boolean> {
+  const { withDbUser } = await import('$lib/server/db')
+  return withDbUser(ownerId, async (scoped) => {
+    const [row] = await scoped
+      .select({ id: memoryDocument.driveFileId })
+      .from(memoryDocument)
+      .where(and(eq(memoryDocument.driveFileId, fileId), eq(memoryDocument.userId, ownerId)))
+      .limit(1)
+    return row !== undefined
+  })
+}
+
 /**
  * Re-reads a document's text after it changed in Drive (its editor, an
  * upload over it) so the brain searches what it says now. Runs as the
@@ -651,17 +705,21 @@ export async function reindexMemoryDocument(fileId: string, ownerId: string): Pr
   const { withDbUser } = await import('$lib/server/db')
   await withDbUser(ownerId, async (scoped) => {
     const [row] = await scoped
-      .select({ title: memoryDocument.title })
+      .select({ title: memoryDocument.title, visibility: memoryDocument.visibility })
       .from(memoryDocument)
       .where(and(eq(memoryDocument.driveFileId, fileId), eq(memoryDocument.userId, ownerId)))
       .limit(1)
     if (!row) return
     const body = await readBody(ownerId, fileId)
     if (body === null) return
+    const updatedAt = new Date()
     await scoped
       .update(memoryDocument)
-      .set({ lexicalText: computeLexicalText(`${row.title} ${body}`), updatedAt: new Date() })
+      .set({ lexicalText: computeLexicalText(`${row.title} ${body}`), updatedAt })
       .where(and(eq(memoryDocument.driveFileId, fileId), eq(memoryDocument.userId, ownerId)))
+    await reportDocument((m) =>
+      m.memoryDocumentReport({ driveFileId: fileId, ownerId, title: row.title, body, visibility: row.visibility, updatedAt }),
+    )
   })
 }
 

@@ -9,6 +9,7 @@
   import PublicFrame from '$lib/components/page/public-frame.svelte'
   import PasskeyStep from '$lib/components/passkey-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Accept an invite (owner decision W-4): the link is the proof. Step 1 —
@@ -17,31 +18,29 @@
    */
   let { data, form }: { data: PageData; form: ActionData } = $props()
 
-  const company = $derived(data.companyName ?? 'your company')
+  const title = $derived(
+    data.step === 'passkey'
+      ? m.auth_create_passkey()
+      : data.ok && data.companyName
+        ? m.auth_invite_join_company({ company: data.companyName })
+        : m.auth_invite_join_your_company(),
+  )
 </script>
 
 <svelte:head>
-  <title
-    >{docTitle(
-      data.step === 'passkey'
-        ? 'Create your passkey'
-        : data.ok
-          ? `Join ${company}`
-          : 'Join your company',
-    )}</title
-  >
+  <title>{docTitle(title)}</title>
 </svelte:head>
 
 <PublicFrame
-  title={data.step === 'passkey'
-    ? 'Create your passkey'
-    : data.ok
-      ? `Join ${company}`
-      : 'Join your company'}
+  {title}
   subtitle={data.step === 'passkey'
-    ? `You're in. A passkey is how you sign in to ${company} from now on.`
+    ? data.companyName
+      ? m.auth_invite_passkey_subtitle({ company: data.companyName })
+      : m.auth_invite_passkey_subtitle_no_name()
     : data.ok
-      ? `You're invited to join as ${data.role === 'admin' ? 'an admin' : 'a member'}.`
+      ? data.role === 'admin'
+        ? m.auth_invite_as_admin()
+        : m.auth_invite_as_member()
       : null}
 >
   <Card.Root class="border border-border shadow-none">
@@ -49,17 +48,17 @@
       {#if data.step === 'passkey'}
         <PasskeyStep
           email={data.email ?? ''}
-          passkeyName="Passkey from the invite"
+          passkeyName={m.auth_invite_passkey_name()}
           doneHref="/"
           testId="invite"
-          skipWarning="Without a passkey you can’t sign in again once this session ends (or on another device) — this company has no sign-in by email. Add one in Settings → Passkeys before you sign out."
+          skipWarning={m.auth_invite_skip_warning()}
         />
       {:else if !data.ok}
         <p class="text-xs" data-testid="invite-unavailable">{data.message}</p>
         <a
           href={resolve('/login')}
           class="inline-block text-xs font-medium underline underline-offset-4"
-          data-testid="invite-sign-in">Sign in</a
+          data-testid="invite-sign-in">{m.auth_sign_in()}</a
         >
       {:else}
         <form
@@ -70,9 +69,9 @@
           data-testid="invite-start"
         >
           <input type="hidden" name="token" value={data.token} />
-          <p class="text-xs">Your account: <strong>{data.email}</strong></p>
+          <p class="text-xs">{m.auth_invite_your_account()} <strong>{data.email}</strong></p>
           <div class="space-y-1">
-            <Label for="invite-name">Your name</Label>
+            <Label for="invite-name">{m.auth_your_name()}</Label>
             <input
               id="invite-name"
               name="name"
@@ -83,7 +82,7 @@
               class="border-input bg-card text-foreground h-9 w-full border px-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             />
           </div>
-          <Button type="submit" class="w-full rounded-[4px]" data-testid="invite-join">Join</Button>
+          <Button type="submit" class="w-full rounded-[4px]" data-testid="invite-join">{m.auth_join()}</Button>
           {#if form?.message}
             <ErrorNotice
               class="text-xs"

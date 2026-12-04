@@ -78,7 +78,7 @@
   function statusLabel(status: ProjectListItem['status']): string {
     if (status === 'someday') return m.graph_timeline_project_status_someday()
     if (status === 'completed') return m.graph_timeline_project_status_completed()
-    if (status === 'dismissed') return 'Dismissed'
+    if (status === 'dismissed') return m.memory_timeline_project_dismissed()
     return m.graph_timeline_project_status_active()
   }
 
@@ -149,7 +149,7 @@
               </div>
               {#if projectNextAction}
                 <div class="flex items-start gap-x-[11px]">
-                  <span class="shrink-0 text-xs leading-[1.2] text-foreground">Next</span>
+                  <span class="shrink-0 text-xs leading-[1.2] text-foreground">{m.memory_timeline_next()}</span>
                   <span class="line-clamp-2 text-xs leading-[1.2] text-muted-foreground">
                     {projectNextAction.summary}
                   </span>

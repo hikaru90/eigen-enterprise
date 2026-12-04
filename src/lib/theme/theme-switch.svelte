@@ -3,6 +3,7 @@
   import Moon from '@lucide/svelte/icons/moon'
   import Sun from '@lucide/svelte/icons/sun'
   import { onMount } from 'svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     THEME_CHANGE_EVENT,
     THEME_PREFERENCES,
@@ -24,6 +25,7 @@
   const icons = { light: Sun, dark: Moon, system: Monitor } as const
 
   let current = $state<ThemePreference>('system')
+  let saveError = $state<string | null>(null)
 
   onMount(() => {
     current = readThemePreference()
@@ -39,6 +41,26 @@
   function choose(preference: ThemePreference): void {
     current = preference
     setThemePreference(preference)
+    void keepWithAccount(preference)
+  }
+
+  /** The account keeps the choice too (members.set_my_appearance), so the co-worker and other devices see it. */
+  async function keepWithAccount(theme: ThemePreference): Promise<void> {
+    saveError = null
+    let res: Response
+    try {
+      res = await fetch('/api/profile/appearance', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ theme }),
+      })
+    } catch (err) {
+      saveError = m.theme_save_failed({ reason: err instanceof Error ? err.message : String(err) })
+      return
+    }
+    if (res.ok) return
+    const body = (await res.json().catch(() => null)) as { error?: string } | null
+    saveError = m.theme_save_failed({ reason: body?.error ?? `HTTP ${res.status}` })
   }
 
   function onKeydown(event: KeyboardEvent, index: number): void {
@@ -85,3 +107,6 @@
     </button>
   {/each}
 </div>
+{#if saveError}
+  <p role="alert" class="mt-1 text-xs text-destructive" data-testid="{testid}-error">{saveError}</p>
+{/if}

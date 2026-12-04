@@ -16,6 +16,7 @@
   import InfoPopover from '$lib/components/ui/info-popover.svelte'
   import { driveSection, GITHUB_SOURCE, sourceSection, type DriveSection } from '$lib/drive/sections'
   import { ownerModuleBlurb } from '$lib/shell/module-copy'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The Drive area as an app (P-3): full width and height, no centred frame.
@@ -43,14 +44,14 @@
     icon: typeof HardDriveIcon
   }
   const before: Section[] = [
-    { id: 'overview', label: 'Overview', href: '/drive', icon: LayersIcon },
-    { id: 'mine', label: 'My drive', href: '/drive', query: 'origin=mine', icon: HardDriveIcon },
-    { id: 'shared', label: 'Shared with me', href: '/drive/shared', icon: UsersIcon },
-    { id: 'messages', label: 'Messages', href: '/drive/messages', icon: MessageSquareIcon },
+    { id: 'overview', label: m.drive_nav_overview(), href: '/drive', icon: LayersIcon },
+    { id: 'mine', label: m.drive_nav_mine(), href: '/drive', query: 'origin=mine', icon: HardDriveIcon },
+    { id: 'shared', label: m.drive_nav_shared(), href: '/drive/shared', icon: UsersIcon },
+    { id: 'messages', label: m.drive_nav_messages(), href: '/drive/messages', icon: MessageSquareIcon },
   ]
   const after: Section[] = [
-    { id: 'archived', label: 'Archived', href: '/drive/archived', icon: ArchiveIcon },
-    { id: 'trash', label: 'Trash', href: '/drive/trash', icon: TrashIcon },
+    { id: 'archived', label: m.drive_nav_archived(), href: '/drive/archived', icon: ArchiveIcon },
+    { id: 'trash', label: m.drive_nav_trash(), href: '/drive/trash', icon: TrashIcon },
   ]
   const sections = $derived<Section[]>([
     ...before,
@@ -62,7 +63,7 @@
     })),
     // No GitHub folder yet: the way to connect one, for those who may (its button moves into the folder after).
     ...(data.github && !data.sources.some((s) => s.source === GITHUB_SOURCE)
-      ? [{ id: 'github' as const, label: 'Connect GitHub', href: '/drive/github' as const, icon: PlusIcon }]
+      ? [{ id: 'github' as const, label: m.drive_nav_connect_github(), href: '/drive/github' as const, icon: PlusIcon }]
       : []),
     ...after,
   ])
@@ -76,14 +77,14 @@
   >
     <div class="flex items-center gap-2 md:px-2">
       <h1 class="text-lg font-semibold tracking-tight">{data.drive.name}</h1>
-      <InfoPopover label="About {data.drive.name}" testid="drive-info">
+      <InfoPopover label={m.drive_nav_about({ name: data.drive.name })} testid="drive-info">
         <p>{ownerModuleBlurb('drive', '')}</p>
         <DrivePrivacyNote />
       </InfoPopover>
-      <StatusPill label={data.drive.active ? 'Active' : 'Not active'} on={data.drive.active} />
+      <StatusPill label={data.drive.active ? m.drive_nav_active() : m.drive_nav_not_active()} on={data.drive.active} />
     </div>
     <nav
-      aria-label="Drive sections"
+      aria-label={m.drive_nav_sections()}
       class="-mx-1 flex gap-1 overflow-x-auto md:mx-0 md:flex-col md:overflow-visible"
       data-testid="drive-nav"
     >
@@ -111,10 +112,10 @@
       {#if data.drive.storageUsed !== null}
         <span class="flex items-center gap-1.5">
           <HardDriveIcon class="size-3.5" aria-hidden="true" />
-          <span data-testid="drive-storage">{data.drive.storageUsed} used</span>
+          <span data-testid="drive-storage">{m.drive_nav_storage_used({ used: data.drive.storageUsed })}</span>
         </span>
       {/if}
-      <span>Files stay on this company's server.</span>
+      <span>{m.drive_nav_storage_note()}</span>
     </div>
   </aside>
   <!-- Drive's pages are module islands (plan/phase-module-releases.md §10): the island's wrapper keeps the column's flex sizing. -->

@@ -1,5 +1,5 @@
 import type { ReminderDeps } from './service'
-import { owedAlarm, REMINDERS_URL } from './service'
+import { owedAlarm, reminderAlarmTag, REMINDERS_URL } from './service'
 
 /**
  * Reminder alarms (Contribute a9c7441f: "reminders produce no notification/alarm"). The
@@ -39,7 +39,7 @@ export async function dispatchReminderAlarms(d: ReminderAlarmDeps): Promise<Remi
             title: r.title,
             body: r.note || 'Reminder',
             url: REMINDERS_URL,
-            tag: `reminder-${r.id}`,
+            tag: reminderAlarmTag(r.id),
           })
           result.sent += 1
         } catch (err) {

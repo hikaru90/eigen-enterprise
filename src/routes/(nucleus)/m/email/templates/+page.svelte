@@ -9,17 +9,18 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const createError = $derived(form?.action === 'create' ? shownErrorOf(form) : null)
   const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
 </script>
 
-<svelte:head><title>{docTitle('Templates', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_templates_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Templates"
-  description={'Mails you send again and again — a welcome, a receipt, a reminder. Write them once with {{ variables }}, then send them by id from your app, the assistant or a flow.'}
+  title={m.email_templates_title()}
+  description={m.email_templates_description({ variables: '{{ variables }}' })}
 />
 
 {#if data.email.isAdmin}
@@ -31,26 +32,26 @@
     data-testid="template-create"
   >
     <div class="grid gap-1.5">
-      <Label for="template-name">New template</Label>
-      <Input id="template-name" name="name" placeholder="e.g. Welcome" />
+      <Label for="template-name">{m.email_templates_new()}</Label>
+      <Input id="template-name" name="name" placeholder={m.email_templates_name_placeholder()} />
     </div>
     <div class="grid gap-1.5">
-      <Label for="template-layout">Layout</Label>
+      <Label for="template-layout">{m.email_layout()}</Label>
       <select
         id="template-layout"
         name="layoutId"
         class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
       >
         {#each data.layouts as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-        <option value="">No layout (a full document)</option>
+        <option value="">{m.email_no_layout()}</option>
       </select>
     </div>
-    <Button type="submit">Create template</Button>
+    <Button type="submit">{m.email_templates_create()}</Button>
     {#if data.layouts.length === 0}
       <p class="text-xs text-muted-foreground sm:col-span-3">
-        Tip: <a class="underline underline-offset-4" href={resolve('/m/email/layouts')}
-          >create a layout</a
-        > first — it puts your brand's header and footer around every template.
+        {m.email_templates_tip()} <a class="underline underline-offset-4" href={resolve('/m/email/layouts')}
+          >{m.email_templates_tip_link()}</a
+        > {m.email_templates_tip_after()}
       </p>
     {/if}
     {#if createError}<ErrorNotice {...createError} class="sm:col-span-3" />{/if}
@@ -58,7 +59,7 @@
 {/if}
 
 {#if data.templates.length === 0}
-  <p class="mt-6 text-sm text-muted-foreground" data-testid="templates-empty">No templates yet.</p>
+  <p class="mt-6 text-sm text-muted-foreground" data-testid="templates-empty">{m.email_templates_empty()}</p>
 {:else}
   <ul
     class="mt-6 divide-y divide-border rounded-lg border border-border"
@@ -76,9 +77,9 @@
             <span class="block truncate text-xs text-muted-foreground">{t.subject}</span>
           </span>
           <span class="text-xs text-muted-foreground"
-            >{t.format.toUpperCase()}{t.layout ? ` · in ${t.layout}` : ''} · edited {when(
-              t.updatedAt,
-            )}</span
+            >{t.format.toUpperCase()}{t.layout ? ` · ${m.email_templates_in_layout({ layout: t.layout })}` : ''} · {m.email_edited({
+              date: when(t.updatedAt),
+            })}</span
           >
         </a>
       </li>

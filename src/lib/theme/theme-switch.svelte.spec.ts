@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
-import { startThemeSync } from './theme'
+import { adoptAccountTheme, startThemeSync } from './theme'
 import ThemeSwitch from './theme-switch.svelte'
 
 /** A controllable `(prefers-color-scheme: dark)`: the OS theme the test flips. */
@@ -156,5 +156,40 @@ describe('theme-switch.svelte', () => {
     await expect
       .element(page.getByTestId('second').getByRole('radio', { name: 'Dark' }))
       .toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('keeps the choice with the account, so the co-worker and other devices see it (wish 95027aca)', async () => {
+    fakeSystemTheme(false)
+    const fetchSpy = vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{"appearance":{"theme":"dark"}}'))
+    render(ThemeSwitch)
+
+    await page.getByRole('radio', { name: 'Dark' }).click()
+
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled())
+    const [url, init] = fetchSpy.mock.calls[0]
+    expect(url).toBe('/api/profile/appearance')
+    expect(init?.method).toBe('PUT')
+    expect(JSON.parse(String(init?.body))).toEqual({ theme: 'dark' })
+  })
+
+  it('says so when the account could not keep the choice', async () => {
+    fakeSystemTheme(false)
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response('{"error":"nope"}', { status: 500 }))
+    render(ThemeSwitch)
+
+    await page.getByRole('radio', { name: 'Light' }).click()
+
+    await expect.element(page.getByRole('alert')).toBeInTheDocument()
+    expect(localStorage.getItem('theme-preference')).toBe('light')
+  })
+
+  it('the account choice wins on load: what the co-worker set applies on this device', () => {
+    fakeSystemTheme(false)
+    localStorage.setItem('theme-preference', 'light')
+    adoptAccountTheme('dark')
+    stopSync = startThemeSync()
+    expect(root().classList.contains('dark')).toBe(true)
+    adoptAccountTheme(null)
+    expect(localStorage.getItem('theme-preference')).toBe('dark')
   })
 })

@@ -1,0 +1,97 @@
+import { z } from 'zod'
+import type { ToolDescriptor } from '$lib/kernel/types'
+import { BRAIN_CONSUMERS, type BrainConsumer, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
+import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
+
+/**
+ * The brain intake's admin tools (plan/phase-brain-wiki.md W1). Memory owns the `brain` namespace.
+ *
+ * - `brain.intake_backfill`: reports everything the modules share with the company once
+ *   (idempotent per source version): Memory's own documents and projects, plus every backfill
+ *   another module provides (src/lib/server/brain/intake/backfill.ts, e.g. the website's pages).
+ * - `brain.intake_status`: counts per module and kind (live and deleted items) and each compiler
+ *   queue's pending / processed / failed. Counts only, never titles or text, so it is safe for an
+ *   admin to read across audiences.
+ * - `brain.intake_failures`: the items a compiler failed on, with the reason, attempts and whether it
+ *   is still retried (live, 2026-12-03: failures were only counts, their reason only in server logs).
+ *   Source, ref and error only, never titles or text, for the same reason.
+ */
+
+export { BRAIN_INTAKE_TOOL_NAMES }
+
+export type BackfillResult = { modules: Record<string, Record<string, number>> }
+
+export type BrainIntakeToolDeps = {
+  backfill?: () => Promise<BackfillResult>
+  status?: () => Promise<BrainIntakeStatusRow[]>
+  failures?: (opts: { consumer?: BrainConsumer; limit: number }) => Promise<BrainFailedItem[]>
+}
+
+async function liveBackfill(): Promise<BackfillResult> {
+  const [{ backfillMemory }, { brainBackfills }] = await Promise.all([
+    import('./brain-report'),
+    import('$lib/server/brain/intake/backfill'),
+  ])
+  const modules: BackfillResult['modules'] = { memory: await backfillMemory() }
+  for (const [moduleId, backfill] of brainBackfills()) modules[moduleId] = await backfill()
+  return { modules }
+}
+
+async function liveStatus(): Promise<BrainIntakeStatusRow[]> {
+  return (await import('$lib/server/brain/intake/port')).brainIntakeStatus()
+}
+
+async function liveFailures(opts: { consumer?: BrainConsumer; limit: number }): Promise<BrainFailedItem[]> {
+  return (await import('$lib/server/brain/intake/port')).brainFailedItems(opts)
+}
+
+const noInput = z.object({}).strict()
+const failuresInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional(), limit: z.number().int().min(1).max(200).optional() }).strict()
+
+export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDescriptor[] {
+  const backfill = deps.backfill ?? liveBackfill
+  const status = deps.status ?? liveStatus
+  const failures = deps.failures ?? liveFailures
+  return [
+    {
+      name: 'brain.intake_backfill',
+      module: 'memory',
+      summary:
+        'Report everything the modules share with the whole company to the company brain once: company-visible Memory documents and projects, published website pages (and every other module’s backfill). Idempotent per source version (repeating it changes nothing new); items no longer shared are reported as deleted. Returns how many reports each module sent per kind.',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      inputSchema: noInput,
+      activity: () => 'Sent what the company shares to the company brain',
+      handler: async (_ctx, input) => {
+        noInput.parse(input ?? {})
+        return backfill()
+      },
+    },
+    {
+      name: 'brain.intake_status',
+      module: 'memory',
+      summary:
+        'The company brain’s intake: per reporting module and kind, how many items are live and deleted, and for each compiler (graph, wiki) how many are pending, processed and failed. Counts only.',
+      permission: { roles: ['admin'] },
+      auditClass: 'read',
+      inputSchema: noInput,
+      handler: async (_ctx, input) => {
+        noInput.parse(input ?? {})
+        return { rows: await status() }
+      },
+    },
+    {
+      name: 'brain.intake_failures',
+      module: 'memory',
+      summary:
+        'The items the company brain’s compilers (graph, wiki) failed on, newest first: source module, kind, id and link, version, attempts, whether it is still retried, and the error. Pass {"consumer": "graph"|"wiki"} for one compiler, {"limit"} (default 50). No titles or text.',
+      permission: { roles: ['admin'] },
+      auditClass: 'read',
+      inputSchema: failuresInput,
+      handler: async (_ctx, input) => {
+        const parsed = failuresInput.parse(input ?? {})
+        return { items: await failures({ consumer: parsed.consumer, limit: parsed.limit ?? 50 }) }
+      },
+    },
+  ]
+}

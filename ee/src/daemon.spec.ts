@@ -315,6 +315,71 @@ describe('control API: deploy keys', () => {
   })
 })
 
+describe('control API: an app variable is revealed or deleted, never a system one', () => {
+  const release = { kind: 'release', tarball: '/var/lib/ee/releases/x.tar.gz', sha256: 'a'.repeat(64) }
+  const state = () => ({
+    workloads: [
+      { name: 'os', tier: 'system', source: release, env: {}, secrets: ['EE_CLAIM_TOKEN_HASH'], deploy: { auto: false } },
+      { name: 'shop', tier: 'app', source: release, env: {}, secrets: ['API_KEY', 'OTHER'], deploy: { auto: false } },
+    ],
+    routes: [],
+    settings: { consoleHost: 'os.example.com', publicHost: null, callsHost: null },
+  })
+  async function seeded() {
+    const started = await start()
+    const { ee } = started
+    vi.spyOn(ee.repo, 'read').mockResolvedValue(state() as never)
+    const committed: ReturnType<typeof state>[] = []
+    vi.spyOn(ee.repo, 'commit').mockImplementation(async (_m, _a, mutate) => {
+      committed.push(mutate(state() as never) as never)
+      return 'r'.repeat(40)
+    })
+    vi.spyOn(ee, 'reconcile').mockResolvedValue(undefined as never)
+    await ee.secrets.set('shop', 'API_KEY', 'sk-shop-1')
+    await ee.secrets.set('shop', 'OTHER', 'o')
+    await ee.secrets.set('os', 'EE_CLAIM_TOKEN_HASH', 'h')
+    return { ...started, committed }
+  }
+
+  it('POST /v1/secrets/reveal answers the value of an app variable, journaled without it', async () => {
+    const { ee, call } = await seeded()
+    const r = await call('POST', '/v1/secrets/reveal', { workload: 'shop', name: 'API_KEY', author: 'human:u1' })
+    expect(r.status).toBe(200)
+    expect(r.data).toEqual({ value: 'sk-shop-1' })
+    const e = ee.journal.events.find((x) => x.type === 'secret.revealed')
+    expect(e).toMatchObject({ workload: 'shop', message: 'secret API_KEY revealed to human:u1' })
+    expect(JSON.stringify(ee.journal.events)).not.toContain('sk-shop-1')
+  })
+
+  it('reveal refuses a system workload, an internal scope, and an unset name', async () => {
+    const { call } = await seeded()
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'os', name: 'EE_CLAIM_TOKEN_HASH', author: 'a' })).status).toBe(403)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: '_postgres', name: 'X', author: 'a' })).status).toBe(403)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'shop', name: 'NOPE', author: 'a' })).status).toBe(404)
+    expect((await call('POST', '/v1/secrets/reveal', { workload: 'ghost', name: 'API_KEY', author: 'a' })).status).toBe(404)
+  })
+
+  it('DELETE /v1/secrets forgets the value and the declaration, journaled', async () => {
+    const { ee, call, committed } = await seeded()
+    const r = await call('DELETE', '/v1/secrets', { workload: 'shop', name: 'API_KEY', author: 'human:u1' })
+    expect(r.status).toBe(200)
+    expect(r.data).toEqual({ ok: true, reconcileError: null })
+    expect(ee.secrets.all()['shop']).toEqual({ OTHER: 'o' })
+    expect(committed.at(-1)!.workloads.find((w) => w.name === 'shop')!.secrets).toEqual(['OTHER'])
+    expect(ee.journal.events.find((x) => x.type === 'secret.deleted')).toMatchObject({
+      workload: 'shop',
+      message: 'secret API_KEY deleted by human:u1',
+    })
+  })
+
+  it('delete refuses a system workload and answers 404 for a name that is not there', async () => {
+    const { ee, call } = await seeded()
+    expect((await call('DELETE', '/v1/secrets', { workload: 'os', name: 'EE_CLAIM_TOKEN_HASH', author: 'a' })).status).toBe(403)
+    expect(ee.secrets.all()['os']?.['EE_CLAIM_TOKEN_HASH']).toBe('h')
+    expect((await call('DELETE', '/v1/secrets', { workload: 'shop', name: 'NOPE', author: 'a' })).status).toBe(404)
+  })
+})
+
 describe('control API: apps from the dashboard', () => {
   it('GET /v1/catalog lists the runtimes eigen provides', async () => {
     const { call } = await start()
@@ -654,5 +719,105 @@ describe('control API: domain claims on a managed box (plan/domains-one-claim.md
     sys.files.set(PATHS.fleetClaims, JSON.stringify({ version: 1, claims }))
     vi.spyOn(ee.repo, 'read').mockResolvedValue(state(false) as never)
     expect(((await call('GET', '/v1/status')).data as { claims: unknown }).claims).toBeNull()
+  })
+})
+
+describe('the watchdog in the daemon (watchdog.ts)', () => {
+  /** A box where nothing else runs (every `systemctl is-active` says inactive), with os live on slot b. */
+  async function box(contract: Record<string, unknown>) {
+    const sys = new FakeSystem()
+    const runs: string[][] = []
+    const run = sys.run.bind(sys)
+    sys.run = async (cmd: string, args: string[]) => {
+      runs.push([cmd, ...args])
+      if (cmd === 'systemctl' && args[0] === 'is-active') return { code: 3, stdout: 'inactive\n', stderr: '' }
+      return run(cmd, args)
+    }
+    sys.files.set(PATHS.masterKey, randomBytes(32).toString('base64'))
+    let t = Date.parse('2026-12-03T20:00:00Z')
+    const probes: string[] = []
+    const ee = new Ee(sys, await SecretStore.open(sys), {}, {}, {}, {}, {}, {
+      now: () => t,
+      probe: async (port, path) => {
+        probes.push(`${port}${path}`)
+        return { ok: false, reason: 'no answer within 5s' }
+      },
+      log: () => {},
+    })
+    ee.journal = emptyJournal()
+    ee.journal.workloads['os'] = {
+      basePort: 4100,
+      active: 'b',
+      slots: { b: { release: 'r1', fingerprint: 'f', port: 4101 } },
+      staticRoot: null,
+      lastError: null,
+      failedFingerprint: null,
+    }
+    sys.files.set(`${PATHS.workloads}/os/releases/r1/ee.json`, JSON.stringify({ runtime: 'node', node: '22', start: ['node', 'build/index.js'], ...contract }))
+    const advance = (ms: number) => void (t += ms)
+    return { sys, ee, runs, advance, probes }
+  }
+
+  it('restarts the live os slot after 3 failed probes of its declared path and journals it', async () => {
+    const { ee, runs, advance, sys, probes } = await box({ watchdog: { path: '/healthz' } })
+    for (let i = 0; i < 3; i++) {
+      await ee.watchdog.step()
+      advance(30_000)
+    }
+    expect(probes).toEqual(['4101/healthz', '4101/healthz', '4101/healthz'])
+    expect(runs.filter((r) => r[1] === 'restart')).toEqual([['systemctl', 'restart', 'ee-os-b.service']])
+    expect(ee.journal.events.find((x) => x.type === 'workload.watchdog_restarted')?.workload).toBe('os')
+    expect(JSON.parse(sys.files.get(PATHS.journal)!).events.some((x: { type: string }) => x.type === 'workload.watchdog_restarted')).toBe(true)
+  })
+
+  it('leaves a workload alone that declares no watchdog', async () => {
+    const { ee, probes, advance } = await box({})
+    for (let i = 0; i < 3; i++) {
+      await ee.watchdog.step()
+      advance(30_000)
+    }
+    expect(probes).toEqual([])
+  })
+
+  it('is busy while ee applies a change, and idle after', async () => {
+    const { ee } = await box({ watchdog: { path: '/healthz' } })
+    let release!: () => void
+    const work = ee.exclusive(() => new Promise<void>((r) => (release = r)))
+    expect(await ee.watchdogBusy()).toContain('applying a change')
+    await Promise.resolve()
+    release()
+    await work
+    expect(await ee.watchdogBusy()).toBeNull()
+  })
+
+  it('is busy while an update, a restore or an install in another process runs', async () => {
+    const { ee, sys } = await box({ watchdog: { path: '/healthz' } })
+    const run = sys.run
+    for (const unit of ['ee-upgrade.service', 'ee-fleet-upgrade.service', 'ee-restore.service']) {
+      sys.run = async (cmd: string, args: string[]) =>
+        cmd === 'systemctl' && args[0] === 'is-active' && args.includes(unit) ? { code: 0, stdout: '', stderr: '' } : run(cmd, args)
+      expect(await ee.watchdogBusy()).not.toBeNull()
+    }
+    sys.run = run
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: 123, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set('/proc/123', '')
+    expect(await ee.watchdogBusy()).toContain('install')
+  })
+
+  it('does not reconcile while an install in another process holds the box (the 12-03 slot race)', async () => {
+    const { ee, sys, runs } = await box({ watchdog: { path: '/healthz' } })
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: 123, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set('/proc/123', '')
+    const before = runs.length
+    await expect(ee.reconcile()).rejects.toThrow(/held off.*install is running \(pid 123/)
+    expect(runs.slice(before).filter((r) => r[0] === 'systemctl' && ['restart', 'start', 'stop'].includes(r[1]!))).toEqual([])
+    expect(ee.lastReconcileError).toBeNull()
+  })
+
+  it('reconciles inside its own hold (the installer process itself)', async () => {
+    const { ee, sys } = await box({ watchdog: { path: '/healthz' } })
+    sys.files.set(`${PATHS.root}/watchdog-hold-install.json`, JSON.stringify({ pid: process.pid, since: '2026-12-03T20:00:00Z' }))
+    sys.files.set(`/proc/${process.pid}`, '')
+    await expect(ee.reconcile()).rejects.not.toThrow(/held off/)
   })
 })

@@ -149,6 +149,20 @@ export class FakeEe implements AppsEe {
   async setSecret(i: Parameters<AppsEe['setSecret']>[0]) {
     this.calls.push({ verb: 'setSecret', input: i })
     this.secretNames[i.workload] = [...(this.secretNames[i.workload] ?? []), i.name]
+    this.secretValues[`${i.workload}/${i.name}`] = i.value
+    return { ok: true as const, reconcileError: null }
+  }
+  secretValues: Record<string, string> = {}
+  async revealSecret(i: Parameters<AppsEe['revealSecret']>[0]) {
+    this.calls.push({ verb: 'revealSecret', input: i })
+    const value = this.secretValues[`${i.workload}/${i.name}`]
+    if (value === undefined) throw new Error(`FakeEe: ${i.workload} has no secret ${i.name}`)
+    return { value }
+  }
+  async deleteSecret(i: Parameters<AppsEe['deleteSecret']>[0]) {
+    this.calls.push({ verb: 'deleteSecret', input: i })
+    this.secretNames[i.workload] = (this.secretNames[i.workload] ?? []).filter((n) => n !== i.name)
+    delete this.secretValues[`${i.workload}/${i.name}`]
     return { ok: true as const, reconcileError: null }
   }
   async events(workload: string) {

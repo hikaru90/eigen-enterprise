@@ -11,14 +11,19 @@ import {
   requireWriter,
   type MemoryWriter,
 } from './assistant-writes'
-import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
-import { createRouteTools, type RouteToolDeps } from './route-tools'
+import { createBrainGraphTools, type BrainGraphToolDeps } from './brain-graph-tools'
+import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake-tools'
+import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
+import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
+import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
 import { MEMORY_TOOL_NAMES } from './manifest'
+import { createMyWorkTools, type MyWorkToolDeps } from './my-work-tools'
 import { createOwnTaskTools, type OwnTaskToolDeps } from './own-task-tools'
 import { createProjectScheduleTools, type ProjectScheduleToolDeps } from './project-schedule-tools'
 import { createQuestionTools, type QuestionToolDeps } from './question-tools'
 import { createReminderTools, type ReminderToolDeps } from './reminder-tools'
+import { createRouteTools, type RouteToolDeps } from './route-tools'
 import { createTaskTools, type TaskToolDeps } from './task-tools'
 import { createThoughtTools, type ThoughtToolDeps } from './thought-tools'
 
@@ -56,11 +61,17 @@ export type MemoryToolDeps = {
   thoughts?: ThoughtToolDeps
   /** memory.intake — what the brain took in (intake-tools.ts); it shares writerOf unless given its own. */
   intake?: IntakeToolDeps
+  brainMoments?: Omit<BrainMomentToolDeps, 'writerOf'>
   route?: RouteToolDeps
   /** Projects, scheduled tasks, timeline items (project-schedule-tools.ts); they share writerOf unless given their own. */
   projectSchedule?: ProjectScheduleToolDeps
   /** The handover.* tools (handover-tools.ts); they share writerOf unless given their own. */
   handover?: HandoverToolDeps
+  /** memory.my_work — everything assigned to me (my-work-tools.ts). */
+  myWork?: MyWorkToolDeps
+  brainIntake?: BrainIntakeToolDeps
+  brainGraph?: BrainGraphToolDeps
+  brainWiki?: BrainWikiToolDeps
 }
 
 /** Every member's own Memory: members, admins, and agent principals that are a person (MCP keys). */
@@ -316,12 +327,17 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createOwnTaskTools({ writerOf: opts.writerOf, ...opts.ownTasks }),
     ...createThoughtTools({ writerOf: opts.writerOf, ...opts.thoughts }),
     ...createIntakeTools({ writerOf: opts.writerOf, ...opts.intake }),
+    ...createBrainMomentTools({ writerOf: opts.writerOf, ...opts.brainMoments }),
     ...createRouteTools({ writerOf: opts.writerOf, ...opts.route }),
     ...createTaskTools({ writerOf: opts.writerOf, ...opts.tasks }),
     ...createReminderTools({ writerOf: opts.writerOf, ...opts.reminders }),
     ...createQuestionTools({ writerOf: opts.writerOf, ...opts.questions }),
     ...createProjectScheduleTools({ writerOf: opts.writerOf, ...opts.projectSchedule }),
     ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
+    ...createMyWorkTools(opts.myWork),
+    ...createBrainIntakeTools(opts.brainIntake),
+    ...createBrainGraphTools(opts.brainGraph),
+    ...createBrainWikiTools(opts.brainWiki),
   ].map(refusingCoworkerWhereHumanOnly)
 }
 

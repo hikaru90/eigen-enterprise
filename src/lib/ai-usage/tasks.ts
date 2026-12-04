@@ -14,6 +14,7 @@ export const AI_PRODUCTS = {
   brain: { label: 'Brain', description: 'Retrieval, answers, grounding and the knowledge graph.' },
   decisions: { label: 'Decisions', description: 'Closed-set questions answered by the decision model (Jev).' },
   calls: { label: 'Calls', description: 'The brain’s answers and recaps in calls.' },
+  recap: { label: 'Daily recap', description: 'Each member’s short morning summary of what happened.' },
   contacts: { label: 'Contacts', description: 'Reading contacts out of text and suggesting next steps.' },
   calendar: { label: 'Calendar', description: 'Appointment proposals from mail.' },
   handover: { label: 'Handover', description: 'Handover sentences.' },
@@ -89,12 +90,21 @@ export const AI_TASKS = {
   'brain.entity_extraction': { product: 'brain', label: 'Graph entities' },
   'brain.relation_extraction': { product: 'brain', label: 'Graph relations' },
   'brain.entity_embedding': { product: 'brain', label: 'Entity embeddings' },
+  'brain.company_content_embedding': { product: 'brain', label: 'Company graph embeddings' },
   'brain.patterns_digest': { product: 'brain', label: "What's happening digests" },
+  'brain.memory_patterns': { product: 'brain', label: 'Brain patterns' },
+  'brain.lightning_deck': { product: 'brain', label: 'Lightning questions' },
+  'brain.wiki_compile': { product: 'brain', label: 'Company wiki pages' },
+  'brain.wiki_file': { product: 'brain', label: 'Answers filed into the company wiki' },
+  'brain.wiki_embedding': { product: 'brain', label: 'Company wiki search embeddings' },
 
   'decisions.judge': { product: 'decisions', label: 'Decision model calls' },
 
   'calls.brain_answer': { product: 'calls', label: 'Answers in calls', op: 'call_brain_answer' },
   'calls.brain_recap': { product: 'calls', label: 'Call recaps', op: 'call_brain_recap' },
+  'calls.transcript_summary': { product: 'calls', label: 'Call summaries' },
+
+  'recap.daily': { product: 'recap', label: 'Daily recaps' },
 
   'contacts.extract': { product: 'contacts', label: 'Reading contacts', op: 'contacts_extract' },
   'contacts.next_up': { product: 'contacts', label: 'Next steps', op: 'contacts_next_up' },

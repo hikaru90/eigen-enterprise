@@ -39,7 +39,7 @@ export type ContributeStore = {
   setVote(id: string, userId: string, direction: -1 | 0 | 1): Promise<void>
 }
 
-/** Display names of the people in the company. */
+/** Display names of the people in the company, and of removed members as "Former member" (no name kept: GDPR, wish f3bd0f54) (Contribute 81f2b4a7). */
 export type Directory = {
   names(): Promise<Map<string, string>>
 }

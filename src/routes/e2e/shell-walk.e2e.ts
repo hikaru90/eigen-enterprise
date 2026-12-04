@@ -84,8 +84,8 @@ test('every navigation entry and settings section renders inside the one shell',
     ['website', /\/m\/website$/, / · Website · eigenEnterprise$/],
     // Email opens your inbox (58201e6c); Memory lands on What the brain knows (wish f3fc516e).
     ['email', /\/m\/email\/inbox$/, /^Inbox · Email · eigenEnterprise$/],
-    ['brand', /\/brand$/, /^Brand · eigenEnterprise$/],
-    ['memory', /\/m\/memory\/capture$/, /^What the brain knows · Memory · eigenEnterprise$/],
+    // Brand left the sidebar (95027aca: Settings links it); Memory is Projects and lands on Tasks (b3333130).
+    ['memory', /\/m\/memory\/tasks$/, /^Tasks · Projects · eigenEnterprise$/],
     ['settings', /\/settings$/, /^Account · Settings · eigenEnterprise$/],
   ]
   await page.goto('/settings')
@@ -121,7 +121,7 @@ test('every navigation entry and settings section renders inside the one shell',
   expect(panelBox.width).toBeGreaterThanOrEqual(320)
   await page.screenshot({ path: `${SHOTS}/assistant-panel.png` })
   await sidebar(page).getByTestId('shell-nav-memory').click()
-  await expect(page).toHaveURL(/\/m\/memory\/capture$/)
+  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
   await expect(panel.getByText('What can you do?')).toBeVisible()
   await page.getByTestId('assistant-close').click()
   await expect(panel).toHaveCount(0)
@@ -139,6 +139,15 @@ test('every navigation entry and settings section renders inside the one shell',
   await expect(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'Members & invites' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/company-members.png`, fullPage: true })
+
+  // AI Co-workers is a Company tab, not a sidebar entry (Contribute d432ec2c): same address.
+  await expect(sidebar(page).getByTestId('shell-nav-coworkers')).toHaveCount(0)
+  await expect(page.getByTestId('company-nav-coworkers')).toHaveText('AI Co-workers')
+  await page.getByTestId('company-nav-coworkers').click()
+  await expect(page).toHaveURL(/\/coworkers$/)
+  await expectInShell(page, 'company', /AI Co-workers/)
+  await expect(page.getByTestId('company-nav-coworkers')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
 
   const sections: Array<[string, RegExp, string]> = [
     ['llm',/\/settings\/llm$/, 'AI provider'],
@@ -231,7 +240,7 @@ test('every navigation entry and settings section renders inside the one shell',
   await expect(page.getByTestId('shell-drawer').getByTestId('shell-nav-memory')).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/phone-drawer.png` })
   await page.getByTestId('shell-drawer').getByTestId('shell-nav-memory').click()
-  await expect(page).toHaveURL(/\/m\/memory\/capture$/)
+  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
   await page.screenshot({ path: `${SHOTS}/phone-memory.png` })
   // Phone: the top bar keeps the assistant; asking opens it as a right-anchored
   // sheet (Contribute 5dd81a8a) — most of the screen, the page peeking on the left.

@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as Popover from '$lib/components/ui/popover'
+  import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
 
   /**
@@ -25,7 +26,7 @@
     at: string
     unread: boolean
   }
-  type Inbox = { items: Item[]; mentions: Item[]; reminders: Item[]; releases: Item[]; unread: number }
+  type Inbox = { items: Item[]; mentions: Item[]; reminders: Item[]; releases: Item[]; serverAlerts: Item[]; unread: number }
 
   let open = $state(false)
   let inbox = $state<Inbox | null>(null)
@@ -74,7 +75,7 @@
 
   /** The items, mentions, reminders and releases, one list newest first (as the inbox sorts each). */
   const entries = $derived(
-    inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
+    inbox ? [...inbox.items, ...inbox.mentions, ...inbox.reminders, ...inbox.releases, ...inbox.serverAlerts].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : [],
   )
   const unreadKeys = $derived(entries.filter((i) => i.unread).map((i) => i.key))
   const count = $derived(inbox?.unread ?? 0)
@@ -85,7 +86,7 @@
 <Popover.Root bind:open>
   <Popover.Trigger
     class="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-card text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-primary data-[state=open]:text-primary-foreground"
-    aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
+    aria-label={count > 0 ? m.memory_bell_label_unread({ count }) : m.memory_bell_label()}
     data-testid="notification-bell"
   >
     <Bell class="size-4" aria-hidden="true" strokeWidth={1.75} />
@@ -104,13 +105,13 @@
     class="w-[min(24rem,calc(100vw-1.5rem))] p-0"
   >
     <div class="flex items-center justify-between gap-2 border-b px-4 py-3">
-      <h2 class="text-sm font-medium">Needs you</h2>
+      <h2 class="text-sm font-medium">{m.memory_bell_title()}</h2>
       {#if unreadKeys.length > 0}
         <button
           type="button"
           class="text-xs text-muted-foreground hover:text-foreground"
           data-testid="notification-bell-mark-all"
-          onclick={() => void markRead(unreadKeys)}>Mark all read</button
+          onclick={() => void markRead(unreadKeys)}>{m.memory_bell_mark_all()}</button
         >
       {/if}
     </div>
@@ -124,7 +125,7 @@
       </div>
     {:else if inbox && entries.length === 0}
       <p class="px-4 py-6 text-center text-sm text-muted-foreground">
-        Nothing needs you right now.
+        {m.memory_bell_empty()}
       </p>
     {:else if inbox}
       <ul class="max-h-[60vh] overflow-y-auto py-1" data-testid="notification-bell-list">
@@ -160,7 +161,7 @@
         <a
           href={resolve('/m/memory/questions')}
           class="text-xs text-muted-foreground hover:text-foreground"
-          onclick={() => (open = false)}>All questions</a
+          onclick={() => (open = false)}>{m.memory_bell_all_questions()}</a
         >
       </div>
     {/if}

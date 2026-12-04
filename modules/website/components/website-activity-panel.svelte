@@ -7,6 +7,8 @@
   import { Badge } from '$lib/components/ui/badge'
   import * as Card from '$lib/components/ui/card'
   import type { ErrorReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime.js'
 
   /**
    * Recent activity on the Website module page (plan/phase-website-apps-ux.md
@@ -23,18 +25,18 @@
     error?: ErrorReport | null
   } = $props()
 
-  const kindLabel: Record<ActivityKind, string> = {
-    deploy: 'Deploy',
-    domain: 'Domain',
-    secret: 'Secret',
-    key: 'Key',
-    app: 'App',
-    page: 'Page',
-    server: 'Server',
+  const kindLabel: Record<ActivityKind, () => string> = {
+    deploy: () => m.website_activity_kind_deploy(),
+    domain: () => m.website_domain(),
+    secret: () => m.website_activity_kind_secret(),
+    key: () => m.website_activity_kind_key(),
+    app: () => m.website_activity_kind_app(),
+    page: () => m.spotlight_kind_feature(),
+    server: () => m.website_activity_kind_server(),
   }
 
   function relative(iso: string): string {
-    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+    const rtf = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' })
     const diffSec = Math.round((Date.parse(iso) - Date.now()) / 1000)
     const diffMin = Math.round(diffSec / 60)
     const diffHr = Math.round(diffMin / 60)
@@ -48,14 +50,16 @@
 
 <Card.Root data-testid="website-activity-panel">
   <Card.Header>
-    <Card.Title>Recent activity</Card.Title>
-    <Card.Description>Deploys, domains, secrets and pages, newest first.</Card.Description>
+    <Card.Title>{m.website_activity_title()}</Card.Title>
+    <Card.Description>{m.website_activity_description()}</Card.Description>
   </Card.Header>
   <Card.Content>
     {#if error}
       <ErrorNotice testid="activity-error" {...error} />
     {:else if !activity || activity.items.length === 0}
-      <p class="text-sm text-muted-foreground" data-testid="activity-empty">Nothing yet.</p>
+      <p class="text-sm text-muted-foreground" data-testid="activity-empty">
+        {m.website_activity_empty()}
+      </p>
     {:else}
       <ul class="divide-y divide-border">
         {#each activity.items as item, i (i)}
@@ -69,7 +73,7 @@
             >
               {relative(item.at)}
             </span>
-            <Badge variant="outline" class="shrink-0">{kindLabel[item.kind]}</Badge>
+            <Badge variant="outline" class="shrink-0">{kindLabel[item.kind]()}</Badge>
             {#if item.href}
               <a href={item.href} class="min-w-0 text-sm underline-offset-2 hover:underline">
                 {item.text}
@@ -85,7 +89,7 @@
   {#if activity && !activity.managed}
     <Card.Footer>
       <p class="text-xs text-muted-foreground" data-testid="activity-unmanaged">
-        Server events appear once this server is managed by ee.
+        {m.website_activity_unmanaged()}
       </p>
     </Card.Footer>
   {/if}

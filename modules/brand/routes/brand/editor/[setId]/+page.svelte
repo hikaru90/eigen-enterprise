@@ -6,6 +6,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import Specimen from '../../../../specimen/Specimen.svelte'
   import {
@@ -156,16 +157,16 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle(`Editor: ${set.name}`, 'Brand')}</title>
+  <title>{docTitle(m.brand_editor_doc_title({ name: set.name }), m.brand_style_doc_title())}</title>
 </svelte:head>
 
 <!-- Fills the shell's content pane (flex-1), never the viewport: min-h-dvh
      inside the pane overflowed it by the top bar's height (Contribute df2f73e7). -->
 <div class="flex flex-1 flex-col bg-neutral-50 text-neutral-900">
   <header class="flex flex-wrap items-center gap-3 border-b bg-white px-4 py-2">
-    <a class="text-sm underline" href={resolve('/brand')}>← Brand</a>
+    <a class="text-sm underline" href={resolve('/brand')}>{m.brand_editor_back()}</a>
     <label class="flex items-center gap-2 text-sm">
-      <span class="text-neutral-500">Draft</span>
+      <span class="text-neutral-500">{m.brand_editor_draft()}</span>
       <input
         type="text"
         class="rounded border px-2 py-1 text-sm"
@@ -185,7 +186,7 @@
       aria-pressed={dark}
       onclick={() => (dark = !dark)}
     >
-      {dark ? 'Dark' : 'Light'} preview
+      {dark ? m.brand_editor_dark_preview() : m.brand_editor_light_preview()}
     </button>
   </header>
 
@@ -212,7 +213,7 @@
     <aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-white p-4">
       {#if selectedSection}
         <div class="flex flex-col gap-2 rounded border border-amber-400 bg-amber-50 p-3">
-          <h2 class="text-sm font-semibold">“{selectedSection}” is driven by</h2>
+          <h2 class="text-sm font-semibold">{m.brand_editor_driven_by({ section: selectedSection })}</h2>
           <ul class="flex flex-wrap gap-1">
             {#each SECTION_DRIVERS[selectedSection] as token (token)}
               <li>
@@ -237,15 +238,14 @@
       {/if}
 
       <section class="flex flex-col gap-3">
-        <h2 class="text-lg font-medium">Seeds</h2>
+        <h2 class="text-lg font-medium">{m.brand_editor_seeds()}</h2>
         {#if seedForm}
           <p class="text-xs text-neutral-500">
-            Applying seeds re-expands every token deterministically. Pinned resolved values (marked
-            ●) survive re-expansion.
+            {m.brand_editor_seeds_hint()}
           </p>
 
           <div class="flex flex-col gap-2">
-            <span class="text-sm font-medium">Seed color</span>
+            <span class="text-sm font-medium">{m.brand_editor_seed_color()}</span>
             <div class="flex items-center gap-2">
               <input
                 type="color"
@@ -295,7 +295,7 @@
             </div>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Neutral tint hue
+              >{m.brand_editor_neutral_tint_hue()}
               <input
                 type="number"
                 class="w-24 rounded border px-1 py-0.5"
@@ -307,7 +307,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Radius base
+              >{m.brand_editor_radius_base()}
               <input
                 type="text"
                 class="w-24 rounded border px-1 py-0.5"
@@ -315,7 +315,7 @@
               />
             </label>
 
-            <span class="text-sm font-medium">Base size (px)</span>
+            <span class="text-sm font-medium">{m.brand_editor_base_size()}</span>
             <div class="flex items-center gap-2 text-xs">
               <label class="flex items-center gap-1"
                 >min
@@ -339,7 +339,7 @@
               </label>
             </div>
 
-            <span class="text-sm font-medium">Scale ratio</span>
+            <span class="text-sm font-medium">{m.brand_editor_scale_ratio()}</span>
             <div class="flex items-center gap-2 text-xs">
               <label class="flex items-center gap-1"
                 >min
@@ -363,9 +363,9 @@
               </label>
             </div>
 
-            <span class="text-sm font-medium">Fonts (OFL families)</span>
+            <span class="text-sm font-medium">{m.brand_editor_fonts()}</span>
             <label class="flex items-center justify-between gap-2 text-xs"
-              >Primary
+              >{m.brand_editor_font_primary()}
               <input
                 type="text"
                 class="w-48 rounded border px-1 py-0.5"
@@ -373,7 +373,7 @@
               />
             </label>
             <label class="flex items-center justify-between gap-2 text-xs"
-              >Secondary
+              >{m.brand_editor_font_secondary()}
               <input
                 type="text"
                 class="w-48 rounded border px-1 py-0.5"
@@ -390,7 +390,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Chroma curve
+              >{m.brand_editor_chroma_curve()}
               <select
                 class="w-32 rounded border px-1 py-0.5"
                 value={seedForm.chromaCurve}
@@ -404,7 +404,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Shape character
+              >{m.brand_editor_shape_character()}
               <select
                 class="w-32 rounded border px-1 py-0.5"
                 value={seedForm.shapeCharacter}
@@ -420,7 +420,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Elevation
+              >{m.brand_editor_elevation()}
               <select
                 class="w-32 rounded border px-1 py-0.5"
                 value={seedForm.elevation}
@@ -434,7 +434,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Motion personality
+              >{m.brand_editor_motion_personality()}
               <select
                 class="w-32 rounded border px-1 py-0.5"
                 value={seedForm.motionPersonality}
@@ -448,7 +448,7 @@
             </label>
 
             <label class="flex items-center justify-between gap-2 text-sm"
-              >Grain
+              >{m.brand_editor_grain()}
               <span class="flex items-center gap-2">
                 <input type="range" min="0" max="1" step="0.01" bind:value={seedForm.grain} />
                 <span class="w-10 text-right font-mono text-xs">{seedForm.grain}</span>
@@ -461,21 +461,20 @@
               disabled={busy}
               onclick={applySeeds}
             >
-              {busy ? 'Working…' : 'Apply seeds'}
+              {busy ? m.brand_extract_working() : m.brand_editor_apply_seeds()}
             </button>
           </div>
         {:else}
           <p class="text-sm text-neutral-500">
-            This draft has no seed block — edit resolved values below (each edit pins the value).
+            {m.brand_editor_no_seeds()}
           </p>
         {/if}
       </section>
 
       <section class="flex flex-col gap-2">
-        <h2 class="text-lg font-medium">Resolved values</h2>
+        <h2 class="text-lg font-medium">{m.brand_editor_resolved_values()}</h2>
         <p class="text-xs text-neutral-500">
-          Direct edits pin the value (●) so later seed re-expansions keep it. “clear” re-flows the
-          value from the expansion.
+          {m.brand_editor_resolved_hint()}
         </p>
         {#each RESOLVED_COLOR_ROLES as role (role)}
           {@const token = `--${role}`}
@@ -505,14 +504,14 @@
               onchange={(e) => applyResolved(token, e.currentTarget.value.trim())}
             />
             {#if isPinned(token)}
-              <span class="shrink-0 text-amber-600" title="pinned">●</span>
+              <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
               <button
                 type="button"
                 class="shrink-0 text-xs underline disabled:opacity-50"
                 disabled={busy}
                 onclick={() => clearPin(token)}
               >
-                clear
+                {m.brand_editor_clear()}
               </button>
             {/if}
           </div>
@@ -531,14 +530,14 @@
             onchange={(e) => applyResolved('--radius', e.currentTarget.value.trim())}
           />
           {#if isPinned('--radius')}
-            <span class="shrink-0 text-amber-600" title="pinned">●</span>
+            <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
             <button
               type="button"
               class="shrink-0 text-xs underline disabled:opacity-50"
               disabled={busy}
               onclick={() => clearPin('--radius')}
             >
-              clear
+              {m.brand_editor_clear()}
             </button>
           {/if}
         </div>
@@ -558,14 +557,14 @@
               onchange={(e) => applyResolved(font.token, e.currentTarget.value.trim())}
             />
             {#if isPinned(font.token)}
-              <span class="shrink-0 text-amber-600" title="pinned">●</span>
+              <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
               <button
                 type="button"
                 class="shrink-0 text-xs underline disabled:opacity-50"
                 disabled={busy}
                 onclick={() => clearPin(font.token)}
               >
-                clear
+                {m.brand_editor_clear()}
               </button>
             {/if}
           </div>

@@ -13,7 +13,6 @@ import {
 } from './brain'
 import {
   ONBOARDING_HANDOFF_INSTRUCTION,
-  ONBOARDING_START_WEBSITE_MARKER,
   type OnboardingFacts,
 } from './onboarding-context'
 
@@ -80,16 +79,16 @@ function fixture(): Fx {
 }
 
 describe('onboarding hand-off — the agent takes over after the scripted setup', () => {
-  it('the first turn comes from the orchestrator agent, prompted with the onboarding context', async () => {
+  it('the first turn comes from the orchestrator agent — the hand-off instruction only, no onboarding block', async () => {
     const fx = fixture()
-    fx.script.push('You did it — your company is set up. Shall we start with your website?')
+    fx.script.push('You did it — your company is set up. What would you like to do first?')
 
     const reply = await fx.runtime.dispatchOnboardingHandoff('s1', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
 
-    expect(reply).toBe('You did it — your company is set up. Shall we start with your website?')
+    expect(reply).toBe('You did it — your company is set up. What would you like to do first?')
     expect(fx.inputs).toHaveLength(1)
-    expect(fx.inputs[0]!.input.startsWith('[company onboarding context]')).toBe(true)
-    expect(fx.inputs[0]!.input).toContain(ONBOARDING_HANDOFF_INSTRUCTION)
+    expect(fx.inputs[0]!.input).toBe(ONBOARDING_HANDOFF_INSTRUCTION)
+    expect(fx.inputs[0]!.input).not.toContain('[company onboarding context]')
     // App-made turn: no owner words, so run feeds show no Input line for it.
     expect(fx.inputs[0]!.ownerText).toBe('')
     // The hand-off never opens the journey by itself — the owner answers first.
@@ -143,38 +142,27 @@ describe('onboarding hand-off — the agent takes over after the scripted setup'
     expect(seen[0]).toContain('db down')
   })
 
-  it('next turns carry the context block until the agent starts the website', async () => {
+  it('ordinary turns after the welcome carry no onboarding block (owner, website not started)', async () => {
     const fx = fixture()
-    fx.script.push('What would you like instead?')
+    fx.script.push('Sure.')
     await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'not yet', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
-    expect(fx.inputs[0]!.input.startsWith('[company onboarding context]')).toBe(true)
-    expect(fx.inputs[0]!.input.endsWith('not yet')).toBe(true)
-    // The injected block is composed by code: the owner's own words travel
-    // separately, so the run feed shows only them.
-    expect(fx.inputs[0]!.ownerText).toBe('not yet')
+    expect(fx.inputs[0]!.input).toBe('not yet')
     expect(await fx.journeys.getActive(WEBSITE_FOUNDING_JOURNEY.kind)).toBeNull()
   })
 
-  it('the agent’s exact start marker opens the website journey; the marker never reaches the user', async () => {
+  it('ordinary turns carry no onboarding block for a member whose first run set welcomeCompleted', async () => {
     const fx = fixture()
-    fx.script.push(`Great — what’s your company called?\n${ONBOARDING_START_WEBSITE_MARKER}`)
+    fx.script.push('Hi.')
+    // u1's facts say welcome done + website not started; a member role must not change that outcome either.
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'hello', undefined, { person: { id: 'u1', roles: ['member'] } })
+    expect(fx.inputs[0]!.input).toBe('hello')
+  })
 
-    const reply = await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'yes, website', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
-
-    expect(reply).toBe('Great — what’s your company called?')
-    const journey = await fx.journeys.getActive(WEBSITE_FOUNDING_JOURNEY.kind)
-    expect(journey).not.toBeNull()
-    // The "yes" is not an answer: the journey starts empty, at step 1.
-    expect(journey!.state.answers).toEqual({})
-    expect(journey!.state.stepIndex).toBe(0)
-
-    // Next turn: the journey drives (journey context, the name is captured verbatim).
-    fx.facts.current = { ...handedOff, website: 'in_progress' }
-    fx.script.push('Nice.')
-    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'Kindred Digital Labs', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
-    expect(fx.inputs[1]!.input.startsWith('[company journey context')).toBe(true)
-    const after = await fx.journeys.getActive(WEBSITE_FOUNDING_JOURNEY.kind)
-    expect(after!.state.answers.company_name).toBe('Kindred Digital Labs')
+  it('a reply that happens to contain the retired start marker opens no journey', async () => {
+    const fx = fixture()
+    fx.script.push('Great — what’s your company called?\n[[onboarding:website:start]]')
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'yes, website', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
+    expect(await fx.journeys.getActive(WEBSITE_FOUNDING_JOURNEY.kind)).toBeNull()
   })
 
   it('no onboarding block for a person who is not onboarding, or once the website is done', async () => {
@@ -184,5 +172,36 @@ describe('onboarding hand-off — the agent takes over after the scripted setup'
     fx.facts.current = { ...handedOff, website: 'done' }
     await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'hello', undefined, { person: { id: 'u1', roles: ['admin', 'member'] } })
     expect(fx.inputs.map((i) => i.input)).toEqual(['hello', 'hello'])
+  })
+
+  it('an active founding journey idle for more than a day is abandoned, not injected', async () => {
+    const fx = fixture()
+    const row = await fx.journeys.create(WEBSITE_FOUNDING_JOURNEY.kind, {
+      stepIndex: 0,
+      answers: {},
+      captured: [],
+      artifacts: [],
+      specVersion: WEBSITE_FOUNDING_JOURNEY.specVersion,
+    })
+    // InMemoryJourneyStore hands back its stored row: age it past the idle limit.
+    row.updatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
+    fx.script.push('Hi.')
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'what is on today?', undefined, AS_OWNER)
+    expect(fx.inputs[0]!.input).toBe('what is on today?')
+    expect(await fx.journeys.getActive(WEBSITE_FOUNDING_JOURNEY.kind)).toBeNull()
+  })
+
+  it('an active founding journey touched recently still drives the turn', async () => {
+    const fx = fixture()
+    await fx.journeys.create(WEBSITE_FOUNDING_JOURNEY.kind, {
+      stepIndex: 0,
+      answers: {},
+      captured: [],
+      artifacts: [],
+      specVersion: WEBSITE_FOUNDING_JOURNEY.specVersion,
+    })
+    fx.script.push('Nice.')
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'Kindred Digital Labs', undefined, AS_OWNER)
+    expect(fx.inputs[0]!.input.startsWith('[company journey context')).toBe(true)
   })
 })

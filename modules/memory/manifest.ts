@@ -53,6 +53,9 @@ export const THOUGHT_TOOL_NAMES = [
 export const INTAKE_TOOL_NAMES = ['memory.intake'] as const
 export const ROUTE_TOOL_NAMES = ['memory.route_input'] as const
 
+/** Brain patterns + lightning questions (brain-moment-tools.ts, ported from eigenMesh). */
+export const BRAIN_MOMENT_TOOL_NAMES = ['memory.patterns', 'memory.lightning_next', 'memory.lightning_answer'] as const
+
 /** The person's own Memory › Tasks (own-task-tools.ts): list, add, change, complete, delete. */
 export const OWN_TASK_TOOL_NAMES = [
   'memory.list_tasks',
@@ -83,6 +86,7 @@ export const QUESTION_TOOL_NAMES = [
   'questions.list',
   'questions.get',
   'questions.answer',
+  'questions.edit_answer',
   'questions.close',
   'questions.tags',
 ] as const
@@ -99,6 +103,29 @@ export const HANDOVER_TOOL_NAMES = [
   'handover.assign_entry',
   'handover.draft_entry',
 ] as const
+
+/** The brain intake's admin tools (brain-intake-tools.ts, plan/phase-brain-wiki.md W1): Memory owns the `brain` namespace. */
+export const BRAIN_INTAKE_TOOL_NAMES = ['brain.intake_backfill', 'brain.intake_status', 'brain.intake_failures'] as const
+
+/** The company wiki's tools (brain-wiki-tools.ts, plan/phase-brain-wiki.md W3): member reads, admin rebuild + schema. */
+export const BRAIN_WIKI_TOOL_NAMES = [
+  'brain.wiki_index',
+  'brain.wiki_read',
+  'brain.wiki_log',
+  'brain.wiki_history',
+  'brain.wiki_correct',
+  'brain.wiki_revert',
+  'brain.wiki_search',
+  'brain.wiki_file_answer',
+  'brain.wiki_rebuild',
+  'brain.wiki_schema_get',
+  'brain.wiki_schema_set',
+] as const
+/** The company graph's tools (brain-graph-tools.ts, plan/phase-brain-wiki.md W2). */
+export const BRAIN_GRAPH_TOOL_NAMES = ['brain.search', 'brain.entity_list', 'brain.entity_get', 'brain.entity_merge'] as const
+
+/** Everything assigned to me in one list — Projects › Tasks (my-work-tools.ts, wish b3333130). */
+export const MY_WORK_TOOL_NAMES = ['memory.my_work'] as const
 
 /** Projects, scheduled tasks, timeline items, assigned-task "seen" (project-schedule-tools.ts). */
 export const PROJECT_SCHEDULE_TOOL_NAMES = [
@@ -127,7 +154,10 @@ export const memoryManifest: ModuleManifest = {
   version: '0.1.0',
   description:
     'Thought capture, hybrid retrieval, and GTD project/text-note tools over the eigen memory system.',
-  toolNamespaces: [MEMORY_MODULE_ID, 'tasks', 'reminders', 'questions', 'handover'],
-  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES],
+  toolNamespaces: [MEMORY_MODULE_ID, 'tasks', 'reminders', 'questions', 'handover', 'brain'],
+  tools: [...MEMORY_TOOL_NAMES, ...THOUGHT_TOOL_NAMES, ...INTAKE_TOOL_NAMES, ...ROUTE_TOOL_NAMES, ...BRAIN_MOMENT_TOOL_NAMES, ...OWN_TASK_TOOL_NAMES, ...TASK_TOOL_NAMES, ...REMINDER_TOOL_NAMES, ...QUESTION_TOOL_NAMES, ...PROJECT_SCHEDULE_TOOL_NAMES, ...HANDOVER_TOOL_NAMES, ...MY_WORK_TOOL_NAMES, ...BRAIN_INTAKE_TOOL_NAMES, ...BRAIN_GRAPH_TOOL_NAMES, ...BRAIN_WIKI_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
+  // Company-visible documents and projects reach the company brain (brain-report.ts); a member's
+  // correction of the company wiki (brain.wiki_correct, W5) is reported as kind `correction`.
+  brain: { kinds: ['document', 'project', 'correction'] },
 }

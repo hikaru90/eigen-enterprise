@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import Bold from '@lucide/svelte/icons/bold'
   import Code from '@lucide/svelte/icons/code'
+  import FileSymlink from '@lucide/svelte/icons/file-symlink'
   import Folder from '@lucide/svelte/icons/folder'
   import Italic from '@lucide/svelte/icons/italic'
   import Link from '@lucide/svelte/icons/link'
@@ -18,7 +19,8 @@
   import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
   import type { VoiceRecording } from '$lib/voice/voice-message'
-  import { applyFormat, formatDriveFolderLink, insertAt, type DriveFolderOption, type Edit, type Format } from './composer'
+  import { applyFormat, formatDriveFolderLink, insertAt, type DriveFileOption, type DriveFolderOption, type Edit, type Format } from './composer'
+  import DriveFilePicker from './drive-file-picker.svelte'
   import DriveFolderPicker from './drive-folder-picker.svelte'
   import EmojiPicker from './emoji-picker.svelte'
   import { insertMention, matchMentions, mentionAt, type Mentionable } from './mention'
@@ -53,6 +55,8 @@
     driveFolders = false,
     driveFolderTestid = 'composer-drive-folder',
     loadDriveFolders,
+    onfilelink,
+    loadDriveFiles,
     onpaste,
     ondragover,
     ondragleave,
@@ -83,6 +87,9 @@
     driveFolders?: boolean
     driveFolderTestid?: string
     loadDriveFolders?: (query: string, signal?: AbortSignal) => Promise<DriveFolderOption[]>
+    /** Shows "Share a Drive file as a link" (80e2808a): the picked file goes to the page, which sends it with the message. */
+    onfilelink?: (file: DriveFileOption) => void
+    loadDriveFiles?: (query: string, signal?: AbortSignal) => Promise<DriveFileOption[]>
     onpaste?: (e: ClipboardEvent) => void
     ondragover?: (e: DragEvent) => void
     ondragleave?: (e: DragEvent) => void
@@ -159,6 +166,7 @@
   /** The full picker instead of the quick row ("More emoji"). */
   let emojiFull = $state(false)
   let folderOpen = $state(false)
+  let fileOpen = $state(false)
   let voiceActive = $state(false)
 
   async function addTranscript(text: string, recording: VoiceRecording) {
@@ -185,6 +193,7 @@
 
   function toggleEmoji() {
     folderOpen = false
+    fileOpen = false
     emojiFull = false
     emojiOpen = !emojiOpen
   }
@@ -205,7 +214,26 @@
   function toggleFolder() {
     emojiOpen = false
     emojiFull = false
+    fileOpen = false
     folderOpen = !folderOpen
+  }
+
+  function toggleFile() {
+    emojiOpen = false
+    emojiFull = false
+    folderOpen = false
+    fileOpen = !fileOpen
+  }
+
+  function closeFile() {
+    fileOpen = false
+    textarea?.focus()
+  }
+
+  function pickFile(file: DriveFileOption) {
+    fileOpen = false
+    onfilelink?.(file)
+    textarea?.focus()
   }
 
   function closeFolder() {
@@ -244,11 +272,11 @@
   }
 
   const tools: Array<{ f: Format; label: string; icon: typeof Bold }> = [
-    { f: 'bold', label: 'Bold (⌘B)', icon: Bold },
-    { f: 'italic', label: 'Italic (⌘I)', icon: Italic },
-    { f: 'strike', label: 'Strikethrough', icon: Strikethrough },
-    { f: 'code', label: 'Code', icon: Code },
-    { f: 'link', label: 'Link (⌘⇧K)', icon: Link },
+    { f: 'bold', label: m.messages_composer_bold(), icon: Bold },
+    { f: 'italic', label: m.messages_composer_italic(), icon: Italic },
+    { f: 'strike', label: m.messages_composer_strike(), icon: Strikethrough },
+    { f: 'code', label: m.messages_composer_code(), icon: Code },
+    { f: 'link', label: m.messages_composer_link(), icon: Link },
   ]
 </script>
 
@@ -269,7 +297,7 @@
       dragging ? 'border-primary ring-2 ring-primary/30' : 'border-border',
     ]}
   >
-    <div class="flex items-center gap-0.5 border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label="Formatting">
+    <div class="flex items-center gap-0.5 border-b border-border/70 px-1.5 py-1" role="toolbar" aria-label={m.messages_composer_formatting()}>
       {#each tools as t (t.f)}
         <button
           type="button"
@@ -352,8 +380,8 @@
         <button
           type="button"
           class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Attach files"
-          title="Attach files (they’re saved to the Drive)"
+          aria-label={m.messages_composer_attach()}
+          title={m.messages_composer_attach_title()}
           data-testid={attachTestid}
           onclick={onattach}><Paperclip class="size-4" /></button
         >
@@ -362,18 +390,29 @@
         <button
           type="button"
           class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-          aria-label="Link Drive folder"
-          title="Link a Drive folder"
+          aria-label={m.messages_composer_link_folder()}
+          title={m.messages_folder_picker_label()}
           aria-expanded={folderOpen}
           data-testid={driveFolderTestid}
           onclick={toggleFolder}><Folder class="size-4" /></button
         >
       {/if}
+      {#if onfilelink}
+        <button
+          type="button"
+          class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          aria-label={m.messages_file_link_button()}
+          title={m.messages_file_link_button()}
+          aria-expanded={fileOpen}
+          data-testid="composer-drive-file"
+          onclick={toggleFile}><FileSymlink class="size-4" /></button
+        >
+      {/if}
       <button
         type="button"
         class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-        aria-label="Insert emoji"
-        title="Emoji"
+        aria-label={m.messages_composer_insert_emoji()}
+        title={m.messages_composer_emoji()}
         aria-expanded={emojiOpen}
         data-testid="composer-emoji"
         onclick={toggleEmoji}><Smile class="size-4" /></button
@@ -387,22 +426,27 @@
           />
         </div>
       {/if}
+      {#if fileOpen}
+        <div class="absolute bottom-full left-1.5 z-20 mb-1">
+          <DriveFilePicker load={loadDriveFiles} onpick={pickFile} onclose={closeFile} />
+        </div>
+      {/if}
       {#if emojiOpen && emojiFull}
         <div class="absolute bottom-full left-1.5 z-20 mb-1">
-          <EmojiPicker label="Insert emoji" onpick={addEmoji} onclose={closeEmoji} />
+          <EmojiPicker label={m.messages_composer_insert_emoji()} onpick={addEmoji} onclose={closeEmoji} />
         </div>
       {:else if emojiOpen}
         <div
           class="absolute bottom-full left-1.5 z-20 mb-1 grid w-max grid-cols-6 gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-md"
           role="menu"
-          aria-label="Insert emoji"
+          aria-label={m.messages_composer_insert_emoji()}
         >
           {#each emoji as e (e)}
             <button
               type="button"
               role="menuitem"
               class="grid size-8 place-items-center rounded-md text-lg hover:bg-foreground/[0.06]"
-              aria-label="Insert {e}"
+              aria-label={m.messages_composer_insert_one({ emoji: e })}
               onclick={() => addEmoji(e)}>{e}</button
             >
           {/each}
@@ -410,8 +454,8 @@
             type="button"
             role="menuitem"
             class="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-            aria-label="More emoji"
-            title="More emoji"
+            aria-label={m.messages_composer_more_emoji()}
+            title={m.messages_composer_more_emoji()}
             data-testid="composer-emoji-more"
             onclick={() => (emojiFull = true)}><Plus class="size-4" /></button
           >
@@ -419,7 +463,7 @@
       {/if}
       {#if hint}
         <span class="ml-2 hidden truncate text-xs text-muted-foreground sm:inline">
-          <kbd class="font-sans font-medium">Enter</kbd> to send · <kbd class="font-sans font-medium">Shift+Enter</kbd> for a new line
+          <kbd class="font-sans font-medium">Enter</kbd> {m.messages_composer_hint_send()} · <kbd class="font-sans font-medium">Shift+Enter</kbd> {m.messages_composer_hint_newline()}
         </span>
       {/if}
       {/if}
@@ -437,8 +481,8 @@
           canSend ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-muted-foreground',
         ]}
         disabled={!canSend}
-        aria-label="Send"
-        title="Send"
+        aria-label={m.messages_composer_send()}
+        title={m.messages_composer_send()}
         data-testid={sendTestid}><SendHorizontal class="size-4" /></button
       >
       {/if}

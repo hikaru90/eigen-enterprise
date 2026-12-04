@@ -119,8 +119,8 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
     ],
   },
   drive: { page: '/drive', api: ['/api/drive'] },
-  // Pages only: the calendar's reads and writes are the page's load and form actions.
-  calendar: { page: '/m/calendar', api: [] },
+  // The page's load and form actions, plus the Google/Microsoft OAuth callback (two-way sync).
+  calendar: { page: '/m/calendar', api: ['/api/calendar'] },
   // Inside the Email area (Email → Contacts); /m/contacts/** redirects there.
   contacts: { page: '/m/email/people', api: ['/api/contacts'] },
   // Inside the Drive area (Drive → GitHub); /m/repos redirects there.
@@ -131,7 +131,8 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
   assistant: { page: '/assistant', api: ['/api/assistant', '/api/chat'] },
   // Booted only when switched on (no page or API of their own beyond /m/<id>).
   'chat-gateway': { page: moduleHref('chat-gateway'), api: [] },
-  recap: { page: moduleHref('recap'), api: [] },
+  // The daily recap's settings card (Settings → Account) reads and writes through /api/recap.
+  recap: { page: moduleHref('recap'), api: ['/api/recap'] },
 }
 
 /**
@@ -191,6 +192,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/profile',
   '/api/push',
   '/api/scheduled-tasks',
+  // Quick search, the ⌘K spotlight's results (search.quick, wish b932e322): part of the shell.
+  '/api/search',
   '/api/session',
   '/api/settings',
   '/api/tts',

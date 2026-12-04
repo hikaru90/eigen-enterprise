@@ -10,9 +10,10 @@ import { resolveAccountKindForNewUser } from '$lib/auth/account-kind'
 import { syncOwleryContactForVerifiedUser } from '$lib/server/auth-owlery-sync'
 import { buildSocialProvidersConfig, listEnabledSocialProviderIds } from '$lib/server/auth-social'
 import { normalizeUserNameFields } from '$lib/server/auth-user-name'
+import { signInCodeDestination } from '$lib/server/auth/backup-delivery'
+import { refuseCoworkerSession } from '$lib/server/auth/coworker-sign-in'
 import { deliverSignInCode, recordDeliveryFailure } from '$lib/server/auth/deliver-code'
 import { freshSessionHook } from '$lib/server/auth/fresh-session'
-import { refuseCoworkerSession } from '$lib/server/auth/coworker-sign-in'
 import { claimScope, inviteScope, NotAMemberError, openJoinScope, ownerPolicyForNewUser } from '$lib/server/auth/owner-policy'
 import { authDb } from '$lib/server/db/auth-db'
 import { user as userTable } from '$lib/server/db/auth.schema'
@@ -247,8 +248,20 @@ export const auth = betterAuth({
       sendVerificationOTP: async ({ email, otp, type }) => {
         if (type !== 'sign-in') throw new Error(`unsupported email code type: ${type}`)
         try {
+          // "Send the code to my backup address" (Contribute 979cad5c): only a verified one, else nothing goes out.
+          const destination = await signInCodeDestination(email, async (e) => {
+            const [{ backupAddressFor }, { backupEmailDeps }] = await Promise.all([
+              import('$lib/server/auth/backup-email'),
+              import('$lib/server/auth/backup-email-live'),
+            ])
+            return backupAddressFor(await backupEmailDeps(), e)
+          })
+          if (destination === null) {
+            console.log('[auth] a sign-in code was asked for a backup address, but the account has no verified one: nothing sent')
+            return
+          }
           await deliverSignInCode(
-            { email, otp },
+            { email, otp, ...destination },
             {
               mailConfigured: await companyMail().isConfigured(),
               dev,

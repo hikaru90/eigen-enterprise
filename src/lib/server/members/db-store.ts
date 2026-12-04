@@ -1,8 +1,10 @@
+import type { Invite, Member, MemberStore } from './service'
 import { and, asc, eq, gt, isNull, ne } from 'drizzle-orm'
 import { authDb } from '$lib/server/db/auth-db'
 import { memberInvite, user } from '$lib/server/db/auth.schema'
 import { coworkerProfile } from '$lib/server/db/coworkers.schema'
-import type { Invite, Member, MemberStore } from './service'
+import { formerMember } from '$lib/server/db/team.schema'
+import { scrubRemovedMember } from './scrub'
 
 /** Members live in the Better Auth user table (role column); invites in member_invite. */
 
@@ -43,11 +45,22 @@ export const dbMemberStore: MemberStore = {
     if (rows.length !== 1) throw new Error(`role change for ${id} matched ${rows.length} rows`)
   },
   async removeMember(id) {
-    const rows = await authDb
-      .delete(user)
-      .where(and(eq(user.id, id), ne(user.role, 'owner'), eq(user.kind, 'human')))
-      .returning({ id: user.id })
-    if (rows.length !== 1) throw new Error(`removing ${id} matched ${rows.length} rows`)
+    // The account goes (access ends); former_member keeps only that someone was removed, no name or
+    // email (wish f3bd0f54, GDPR), then every stored trace of who they were is anonymized.
+    const gone = await authDb.transaction(async (tx) => {
+      const rows = await tx
+        .delete(user)
+        .where(and(eq(user.id, id), ne(user.role, 'owner'), eq(user.kind, 'human')))
+        .returning({ id: user.id, name: user.name, email: user.email, avatarSha256: user.avatarSha256 })
+      if (rows.length !== 1) throw new Error(`removing ${id} matched ${rows.length} rows`)
+      const [row] = rows
+      await tx
+        .insert(formerMember)
+        .values({ userId: row.id, name: '', email: '' })
+        .onConflictDoUpdate({ target: formerMember.userId, set: { name: '', email: '', removedAt: new Date() } })
+      return row
+    })
+    await scrubRemovedMember(gone)
   },
   async listOpenInvites(now) {
     return authDb

@@ -1,6 +1,8 @@
+import type { AiUsagePort } from './ai-usage-tools'
 import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { aiBillingSchema, invoicedEur, type AiBilling } from '../ai-usage/billing'
+import { foldAiUsage, overviewSchema } from '../ai-usage/overview'
 import { replyCostSchema, type ReplyCost } from '../ai-usage/usage'
 import { KernelError } from './errors'
 
@@ -46,6 +48,11 @@ export const myAiUsageOutputSchema = memberAiUsageSchema.extend({
   invoiced: z
     .object({ providerUsd: z.number().nonnegative(), invoicedEur: z.number().nonnegative(), billing: aiBillingSchema })
     .optional(),
+  /**
+   * With {breakdown: true} (f869112e): your own usage of the period folded like the company
+   * overview (settings.ai_usage_overview) — by product and task, model and day — only your calls.
+   */
+  breakdown: overviewSchema.optional(),
 })
 export type MyAiUsageOutput = z.infer<typeof myAiUsageOutputSchema>
 
@@ -53,6 +60,12 @@ const usageInputSchema = z
   .object({
     /** An assistant reply of yours (its chat message id): also return what that reply cost. */
     reply_message_id: z.string().uuid().optional(),
+    /** Also return your own usage of a period by product, model and day (breakdown). */
+    breakdown: z.boolean().optional(),
+    /** The breakdown's first day (YYYY-MM-DD, UTC); omitted: from the start. */
+    from: z.iso.date().optional(),
+    /** The breakdown's last day (YYYY-MM-DD, UTC); omitted: up to now. */
+    to: z.iso.date().optional(),
   })
   .strict()
 
@@ -82,7 +95,8 @@ export type MemberAiCapPort = {
   eigenInferenceUsdToday(userId: string): Promise<number>
 }
 
-export type MemberAiCapToolDeps = { port: MemberAiCapPort }
+/** `usage`: the cost log's grouped rows (the company overview's read), folded to the caller's own for the breakdown. */
+export type MemberAiCapToolDeps = { port: MemberAiCapPort; usage: AiUsagePort }
 
 function usd(value: number): string {
   return `$${value.toFixed(2)}`
@@ -142,16 +156,23 @@ export function createMemberAiCapTools(deps: MemberAiCapToolDeps): ToolDescripto
       name: 'settings.my_ai_usage',
       module: KERNEL_MEMBER_AI_CAP_MODULE_ID,
       summary:
-        'Your own AI usage today (UTC): what your model calls cost so far, the company’s daily cap per member, whether it applies to you, what is left and when it resets. With {reply_message_id: an assistant reply of yours} also what that reply cost (reply: {costUsd, tokens, modelCalls}, null when none was recorded). On the hosted plan with eigenInference also invoiced: {providerUsd, invoicedEur, billing} — what today’s eigenInference calls are invoiced in EUR, with the markup and the rate’s day.',
+        'Your own AI usage today (UTC): what your model calls cost so far, the company’s daily cap per member, whether it applies to you, what is left and when it resets. With {breakdown: true, from?, to?} (YYYY-MM-DD, UTC, both included) also breakdown: your own usage of that period by product and task, model and day, shaped like settings.ai_usage_overview but only your calls. With {reply_message_id: an assistant reply of yours} also what that reply cost (reply: {costUsd, tokens, modelCalls}, null when none was recorded). On the hosted plan with eigenInference also invoiced: {providerUsd, invoicedEur, billing} — what today’s eigenInference calls are invoiced in EUR, with the markup and the rate’s day.',
       auditClass: 'read',
       inputSchema: usageInputSchema,
       outputSchema: myAiUsageOutputSchema,
       // Every person reads their own usage (admins hold 'member' too); an agent that is no person has none.
       permission: { roles: ['member'] },
       handler: async (ctx, input) => {
-        const { reply_message_id } = usageInputSchema.parse(input ?? {})
+        const { reply_message_id, breakdown, from = null, to = null } = usageInputSchema.parse(input ?? {})
         const person = personOf(ctx)
-        const today = { ...(await deps.port.usageToday(person)), ...(await invoicedToday(deps.port, person)) }
+        if (breakdown === true && from !== null && to !== null && from > to) {
+          throw new KernelError('invalid_input', `The period ends (${to}) before it starts (${from}).`)
+        }
+        const today: MyAiUsageOutput = { ...(await deps.port.usageToday(person)), ...(await invoicedToday(deps.port, person)) }
+        if (breakdown === true) {
+          const [rows, billing] = await Promise.all([deps.usage.rows({ from, to }), deps.usage.billing()])
+          today.breakdown = foldAiUsage(rows.filter((r) => r.userId === person), { from, to }, billing)
+        }
         if (reply_message_id === undefined) return today
         const reply = await deps.port.replyCost(person, reply_message_id)
         if (!reply) {

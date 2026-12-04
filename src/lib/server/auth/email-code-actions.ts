@@ -1,17 +1,18 @@
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit'
 import { auth } from '$lib/server/auth'
-import { signInHeaders } from './sign-in-headers'
-import { takeDeliveryFailure } from '$lib/server/auth/deliver-code'
-import { signInRefusal } from '$lib/server/auth/unclaimed'
 import { getSafeErrorMessage } from '$lib/server/auth-form-errors'
-import { publicErrorReport } from '$lib/server/auth/public-error-report'
+import { backupDeliveryScope } from '$lib/server/auth/backup-delivery'
+import { takeDeliveryFailure } from '$lib/server/auth/deliver-code'
 import { openJoinScope } from '$lib/server/auth/owner-policy'
+import { publicErrorReport } from '$lib/server/auth/public-error-report'
+import { signInRefusal } from '$lib/server/auth/unclaimed'
 import { joinNameSchema } from '$lib/server/members/accept'
 import {
   emailCodeRequestSchema,
   emailCodeVerifySchema,
   signUpCodeRequestSchema,
 } from '$lib/validation/auth'
+import { signInHeaders } from './sign-in-headers'
 
 /**
  * Passwordless form actions shared by /signup and /login (Better Auth emailOTP).
@@ -68,9 +69,12 @@ export async function requestCode(event: RequestEvent, opts: { requireTerms: boo
       ]),
     })
   }
+  // "Send the code to my backup address" (Contribute 979cad5c): the same code, delivered to the verified backup.
+  const toBackup = form.get('to')?.toString() === 'backup'
   try {
     takeDeliveryFailure(parsed.data.email) // clear any stale failure
-    await auth.api.sendVerificationOTP({ body: { email: parsed.data.email, type: 'sign-in' } })
+    const send = () => auth.api.sendVerificationOTP({ body: { email: parsed.data.email, type: 'sign-in' } })
+    await (toBackup ? backupDeliveryScope.run({ email: parsed.data.email }, send) : send())
     const failure = takeDeliveryFailure(parsed.data.email)
     if (failure) throw failure
   } catch (error) {
@@ -82,6 +86,15 @@ export async function requestCode(event: RequestEvent, opts: { requireTerms: boo
         'The code email could not be sent (auth.api.sendVerificationOTP / deliver-code.ts). Check the company mail setup (Email module) and the server journal at the time above.',
       ]),
     })
+  }
+  if (toBackup) {
+    // The same answer whether or not a backup address is set: no telling which accounts have one.
+    return {
+      step: 'code' as const,
+      email: parsed.data.email,
+      backup: true,
+      notice: `If ${parsed.data.email} has a confirmed backup email address, we sent the 6-digit code there.`,
+    }
   }
   return {
     step: 'code' as const,

@@ -126,6 +126,9 @@ export async function deleteAllMemoriesForUser(userId: string): Promise<DeleteAl
   })
 
   if (counts.documentFileIds.length > 0) {
+    // The company brain forgets them too (modules/memory/brain-report.ts; a private one was never in it: a no-op).
+    const { memoryDocumentDeleted, reportMemoryToBrain } = await import('../../../../modules/memory/brain-report')
+    await reportMemoryToBrain(counts.documentFileIds.map((id) => memoryDocumentDeleted(id)))
     const { driveFiles } = await import('$lib/server/drive-files/port')
     const drive = await driveFiles()
     for (const id of counts.documentFileIds) {

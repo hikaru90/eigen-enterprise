@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryTeamQuestionStore } from './memory-store'
-import {
+import { editAnswer,
   answerQuestion,
   askQuestion,
   closeQuestion,
@@ -44,6 +44,9 @@ function setup() {
       },
       async list() {
         return MEMBERS
+      },
+      async formerName() {
+        return null
       },
     },
     groups: { list: async () => groups },
@@ -219,6 +222,24 @@ describe('team questions', () => {
     const q = await askQuestion(deps, person('ony'), { text: 'Q?', tags: [], audience: { kind: 'company' } })
     await expect(answerQuestion(deps, person('alex'), q.id, 'A.')).rejects.toMatchObject({ code: 'brain_failed' })
     expect((await getQuestion(deps, 'ony', q.id)).answers).toHaveLength(1)
+  })
+
+  it('the author edits their own answer while open (edited_at kept, brain told again); others and closed questions are refused', async () => {
+    const { deps, remembered } = setup()
+    const q = await askQuestion(deps, person('ony'), { text: 'Q?', tags: [], audience: { kind: 'company' } })
+    const answered = await answerQuestion(deps, person('alex'), q.id, 'Old.')
+    const answerId = answered.answers[0]!.id
+    expect(answered.answers[0]).toMatchObject({ editedAt: null, mine: true })
+    const edited = await editAnswer(deps, person('alex'), answerId, '  New.  ')
+    expect(edited.answers[0]).toMatchObject({ id: answerId, text: 'New.', mine: true })
+    expect(edited.answers[0]!.editedAt).not.toBeNull()
+    expect(remembered.at(-1)).toMatchObject({ answerId, answer: 'New.' })
+    expect((await getQuestion(deps, 'ony', q.id)).answers[0]).toMatchObject({ text: 'New.', mine: false })
+    await expect(editAnswer(deps, person('ony'), answerId, 'Hijack')).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(editAnswer(deps, person('alex'), answerId, '   ')).rejects.toMatchObject({ code: 'invalid' })
+    await expect(editAnswer(deps, person('alex'), 'missing', 'x')).rejects.toMatchObject({ code: 'not_found' })
+    await closeQuestion(deps, person('ony'), q.id)
+    await expect(editAnswer(deps, person('alex'), answerId, 'Late')).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('only the asker closes; a closed question takes no answers', async () => {

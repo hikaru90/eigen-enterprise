@@ -11,6 +11,7 @@ import {
   type AgentChatPostBody,
 } from '$lib/server/chat/handle-agent-chat-post'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
+import { liveProactiveCaptureDeps, startProactiveCapture } from '../../../../modules/memory/proactive-capture'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
 /**
@@ -111,6 +112,12 @@ export const POST: RequestHandler = async (event) => {
         source: KERNEL_EVENT_SOURCE,
         payload: redactForLog(record),
       })
+    },
+    // Proactive memory (wish 128d641d): Jev asks whether what the member said is worth keeping,
+    // alongside the reply; a keep is saved into their Memory through the brain's capture path.
+    proactiveMemory: (userId, text) => {
+      if (userId !== person.id) throw new Error('proactive memory for a session of another person')
+      return startProactiveCapture(liveProactiveCaptureDeps, { userId, text })
     },
     resolveAgentUserMessage: ({ bootstrap, message, briefingPeriod: period }) => {
       // The hand-off input is assembled by the runtime (onboarding context + instruction).

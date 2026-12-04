@@ -2,6 +2,416 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Release v0.5.61 (round 5; tag on `582b500c`)
+
+- Push gate green after two integration fixes (`[round-5] host surface…`, `[round-5] integration…`). Tag gate green: upgrade rehearsal + e2e 80 passed. GitHub release run 47251145918.
+- **Not installed on any box.** Install from Settings → Updates on os.cerberusblue.com and one.eigenenterprise.app. Recap switches itself on there with this version (0.5.59 can't run it).
+- **Boards:** ee-one 16f6c533 and bb2e7b3f shipped; 52436cb1 declined (owner: Brand is out of the sidebar). cerberus 39774b9d in progress until a folder and a big file are tested on the box; df14e05a note updated (sync built, waiting for the OAuth apps).
+
+## 2026-12-04 — Round 5: six streams merged (plan `plan/wishes-2026-12-04-round-5.md`; owner: "plan, use sub agents on low, fix them, commit, push, cut a new release … you're on your own")
+
+- **Inline (`d948ac13`):**
+  - Recap `release.json` 1.0.0 → 1.1.0. S5 had changed the code under the same version.
+  - `PRODUCTION_BRAIN_TURN_CONTEXT = 'wiki'` (owner: hybrid).
+  - `/api/memory/export` and `memory-export.ts` removed. They weren't open before: 401 without a session, and API keys were refused there.
+- **Recap "can't be switched on" (owner report):** both production instances run 0.5.59. Its recap still `requires: ['chat-gateway']`, which no install has, so activation was always refused. The fix (S5) came with v0.5.60, which isn't installed yet. There's no activation record on cerberus, so the system seed switches recap on with the first 0.5.60+ start.
+- **W1 assistant (`b8807456`):** no onboarding block on ordinary turns (owner and member); old blocks stripped from replayed history and from summaries (exact `[company onboarding context]` delimiters); compaction never carries setup as a next step; `skip_founding` unpinned and reworded; an active journey idle for over 24 h is abandoned.
+  - **Removed (announced):** the onboarding context block; the `[[onboarding:website:start]]` marker (the chat no longer opens the founding journey by itself; the welcome wizard and `website.found_company` still do); the `ORCHESTRATOR_ONBOARDING_PROMPT` section.
+- **W2 Drive uploads (`5d33baa8`, `f98ff9f3`, wish 39774b9d):**
+  - Files up to 5 GB (`DRIVE_MAX_FILE_BYTES`). Over 32 MB they go up in 32 MB resumable parts into one staged `.part` file (`/api/drive/upload/sessions`); before, ee's `BODY_SIZE_LIMIT` 110M cut off big single requests. `DRIVE_MAX_UPLOAD_BYTES` now only means one request.
+  - Folder uploads: the client names each file explicitly (the browser had sent `Folder/file`, refused for its `/`). Inferred, not reproduced in a browser: check on the box.
+  - Stale `.part` files are swept after 24 h. Upload sessions live in process memory, so a restart makes the browser resend that file.
+- **W3 Questions (`4928427e`, wish 16f6c533):** `questions.edit_answer` lets the author edit while the question is open; "(edited)" is shown; migration 0235. The old brain entry for the answer stays next to the new one (no link column yet).
+- **W4 Calendar sync:** see the entry below (migration renumbered to 0237).
+- **W5 Drive S3 (`f0e500c1`, `46508b6e`):** Settings → Drive storage, the `drive.storage_*` tools, and migration 0236 (renumbered from 0235).
+  - S3-compatible storage; objects encrypted as on disk, under opaque names; a write fails loud.
+  - A resumable copy job; reads check the bucket, then the disk.
+  - Limits: no way back to local; brand/profile/logo files stay on disk; single PutObject (5 GB); the disk copies stay after the copy. Details in `plan/phase-drive-storage.md`.
+- **W6 ee (`97bd1bf7`…`04256fc4`):**
+  - Reconcile refuses while an installer holds the box.
+  - The update watch waits up to 60 s for the live slot.
+  - A rollback never leaves ee older than the one running.
+  - `ee.json` has `"watchdog": {"path":"/healthz"}`.
+  - The owner gets a bell + push on `workload.watchdog_restarted` / `_restart_failed`.
+  - New `substrate.health` read tool.
+  - The ee fixes only help from the update after the next one, since the first update still runs the old installer.
+- **Merge:** migrations 0235 questions, 0236 drive_storage, 0237 calendar_sync. Surface, contract and parity regenerated. `npm run check` 0 errors; migration lint clean.
+- **Owner decisions this round:** S3 as a Drive storage option (built). Admins seeing private files and contacts is fine (German law: the work is the company's), so that leak is closed as by design. Website off ≠ no static site; the real issue was the chat nudging (fixed in W1). Opper billing waits until billing is set up. Brand → Marketing: not now. Messages status card shown twice: undecided.
+- **Open:**
+  - Confirm folder uploads and 5 GB uploads on the box.
+  - Real Google/Microsoft OAuth after the owner sets the secrets.
+  - Incident step 12 (`DB_POOL_MAX=20`) and step 13 (runbook).
+  - Brain throughput; prod entity merges.
+  - Gate branches `smarter-gate` and `t3/e2e-line-level-test-selection` are still unmerged.
+
+## 2026-12-04 — Board sweep (both MCPs) + open points; owner decisions
+
+- **New wish:** cerberus 39774b9d: Drive files over 500 MB fail; a folder upload creates the folders but no files. Built in round 5 W2 (entry above).
+- **Owner decisions:**
+  - 52436cb1 "delete brand material": Brand is already out of the sidebar (now under Company, round 4 S3). The Material tab is not changed.
+  - 16f6c533 "edit my answers": this means **Questions for staff** (Memory › Questions). Members can edit their own answer, with a registry tool in the same change.
+  - Brain turn context: **turn on `hybrid` now** (`PRODUCTION_BRAIN_TURN_CONTEXT`, `src/lib/server/boot.ts`) without waiting for the W6 benchmark. The benchmark still runs later, once a key is available.
+  - Calendar: **build Google + Microsoft two-way sync**. The owner registers the OAuth apps (`plan/calendar-oauth-setup.md`).
+- **Open engineering, carried over:** the ee update race (3 fixes from the 0.5.59 entry); root `ee.json` watchdog key (os isn't watched yet); incident steps 10, 11 and 13; background connections pinned across LLM calls; brain throughput; prod entity merges; `.part` sweep; unmerged gate branches `smarter-gate` and `t3/e2e-line-level-test-selection`; stale branches to prune.
+
+- **Owner calls still open:** Drive S3 + encryption v2 (4 decisions); admins seeing private Drive files and contacts; Website off → public site down?; per-company invoicing on the shared Opper key; `/api/memory/export`; Messages status card shown twice; renaming Brand/Contribute; the default customer update policy.
+## 2026-12-04 — Round 5 W4: Calendar two-way sync with Google Calendar and Microsoft 365 (K5/K6 v1)
+
+- **Shipped (merged into round 5):** per-member OAuth connect (code + PKCE) / disconnect / sync now /
+  list as registry tools (`calendar.connections_list`, `calendar.connect_start`, `calendar.sync_now`,
+  `calendar.disconnect`) + the callback `/api/calendar/oauth/<provider>/callback` + "Google & Microsoft
+  calendars" in /m/calendar (en + de). Migration `0237_calendar_sync` (calendar_connections,
+  calendar_oauth_states, calendar_sync_outbox, sync columns on calendar_events). Calendar 1.1.0.
+  Details and v1 limits in `plan/calendar.md` (K5 + K6 v1).
+- **Decisions:** tokens sealed with a purpose key derived from TENANT_MASTER_KEY (like repos' tokens), so
+  the background pass needs no session; polling every 3 min from Calendar's module tick, run in the
+  background (provider push channels are v2); the newer change wins on conflict, both stamps logged
+  (`calendar.sync_conflict`); only non-repeating events are pushed; attendees not synced.
+- **Owner must set** (`ee secret set os <NAME>`): `GOOGLE_CALENDAR_CLIENT_ID`,
+  `GOOGLE_CALENDAR_CLIENT_SECRET`, `MICROSOFT_CALENDAR_CLIENT_ID`, `MICROSOFT_CALENDAR_CLIENT_SECRET`,
+  `MICROSOFT_CALENDAR_TENANT`. Until then Connect fails loud ("not configured", naming them).
+- **Not run:** e2e (per instructions); no real Google/Microsoft calls (mocked HTTP in `modules/calendar/sync/sync.spec.ts`).
+
+## 2026-12-04 — Company graph resolution fixes from the 12-03 live findings (branch t3/brain-graph-resolution-fixes)
+
+- **One thing, two kinds** ("eigenEnterprise" as `product` and `organisation`): `compatibleKinds` (kinds.ts, a closed table: product ↔ organisation ↔ project) widens the embedding candidates; `brain.entity_same` (Jev, still `shadow`, same two choices) decides; a `same` files the name as an alias under the mention's kind. Person/role never mix. Decision kind instructions updated to say the candidate may be of a related kind or a member.
+- **Persons not linked to members** ("Alex"/"Ony" with `memberUserId` null): members only matched by user id / email, and a member's entity existed only once a module hinted them, so a bare first name never met the member. Now every member gets a person entity on the first person mention (`membersWithoutEntity`) and member entities are candidates for every person mention (`nearestMemberEntities`, nearest first, `CANDIDATE_LIMIT`), Jev deciding same. A member with no name yet is labelled by email. Existing duplicates on production (Alex, Ony, eigenEnterprise org) are not rewritten: merge them with `brain.entity_merge`.
+- **File names as artifacts**: the extraction prompt says the item itself is the source (never its own title/file name) and that file names, attachment labels and placeholders are not artifacts; `parseGraphExtraction(…, { title })` drops an entity whose key equals the item's own title (and relations naming it) — structural equality with the source, not a name filter.
+- **"the model returned no content" on a ~4000-char Drive file**: the call sent no `maxTokens` (gateway default 8192), and a reasoning model can spend that before writing JSON; one call also took up to 6000 chars. Now the text is read in parts of ≤3000 chars (max 4, the rest marked truncated), each with `maxTokens: 16384`, extractions merged (relations re-spelled to the merged names); an empty reply's error names finish_reason and token counts.
+- Tests: resolve.spec / extract.spec; graph.pg.spec scopes member candidates to its own users (the shared test DB has ~3.7k users).
+
+## 2026-12-03 (late night) — Brain wiki + graph tested live on v0.5.59 (one.eigenenterprise.app, os.cerberusblue.com); three bugs fixed
+
+**Live test.** Both instances backfilled and compile. ee-one: 576 intake items (69 Drive files, 11 projects, 496 messages); the wiki has 15 pages (company overview, GTM outcome, the Innofounder pitch-deck project, roles, people, sources) with per-section citations; `brain.search` and `brain.wiki_search` put the right sources first for "Pilot price and target group" and "Innofounder status". Person pages hold profile facts only, as decided.
+
+**Bugs found in the server logs (os.cerberusblue.com) and fixed:**
+- **The brain held the global job-queue tick for minutes** (a graph pass made up to 133 model calls), so queued jobs, mail, calendar reminders and co-worker rhythms waited; the log showed "tick skipped — previous tick still running" for minutes at a time. Fix: the intake → graph → wiki pass runs on its own lane (`src/lib/server/brain/lane.ts`); the tick starts it and goes on, one pass at a time. Test in `job-queue/tick.spec.ts`.
+- **Graph items failed with "getDb() was called outside an active request"** whenever the company key's 5-minute cache had run out: the graph sealed `brain_content` through the request-only key path. Fix: `encryptCompanyValueVia` / `decryptCompanyValueVia(db, …)` in `crypto/tenant-encryption.ts` (same envelope and AAD), used by the graph's seal and search. Test: `tenant-encryption.spec.ts`.
+- **Failed items recorded only drizzle's query text** (Postgres's reason sits in `cause`, cut off at 2000 chars), so one failed `brain_content` insert can't be diagnosed. Fix: `brain/error-message.ts` puts the innermost cause first (with code/detail); graph and wiki failures use it. The failed items retry (up to 5 attempts), so the next try shows the reason.
+
+**Then fixed (same night, before the release):**
+- Wiki language: one language for the whole wiki, the company language (Settings → Members) when set, else the company owner's (`brain/wiki/language.ts`; prompt uses `outputLanguageInstruction`). Pages written before stay in their language until `brain.wiki_rebuild`.
+- The company page is an overview that links the detail pages, never a copy of them (writer instructions, `brain/wiki/write-system.ts`; code, not the stored conventions page, so existing installs get it).
+- New read tool `brain.intake_failures` (admin): failed items with source, ref, version, attempts, still retried or not, and the error; no titles or text. Closes the parity gap.
+- Graph entity quality (product/organisation duplicates, members linked to person mentions, file names as entities, empty extraction on long files): see the graph entry above.
+
+**Still open:** throughput (about 10 items per pass; messages take hours on a first backfill). Duplicates already on production need `brain.entity_merge`.
+
+## 2026-12-04 — Wishes round 4: 18 open wishes + board defaults, translations by area (plan `plan/wishes-2026-12-03-round-4.md`; owner: "check both MCPs … then fix them and also don't expose the shipped contributions by default")
+
+- **Why it was needed:** every wish filed after round 3 (shipped in v0.5.56 at 01:26 on 12-03) had never been picked up. Nothing was lost in git; they simply weren't started.
+- **Merged (7 streams, worktrees):** S1 `314b088d`, S2 `d32c9cd6`, S3 `6d7e57ef`, S4 `824c7a6e`, S5 `9049a6e9`, S7 `d7be5cbc`, S6 (this merge), plus integration fixes `342d2617` and the regenerated surface/contract locks.
+  - **Drive (S1):** mobile list scrolls sideways with the name pinned (730c7a46); "Sort loose files" in royal blue (a8561995); the Drive layout makes 2 round trips instead of 6, and search starts alongside the listing (bb02dfb3).
+  - **Uploads (S2):** a busy server (408/429/5xx) no longer fails the whole batch; files wait and resend (2f1f8623). A folder listing that breaks off keeps what it read (a85fa3a4). Uploads stream to disk through `@fastify/busboy`, at most `DRIVE_UPLOAD_CONCURRENCY` (4) at once, otherwise 429 + Retry-After (6e912c6d; incident steps 6 + 7).
+  - **Navigation (S3):** AI Co-workers and Brand are tabs under Company; Company brain and Brand are out of Settings; old URLs still work (d432ec2c, 86953958, 8a2ddc1d).
+  - **Brain, messages, reminders (S4):** the Company brain page scrolls (f05239eb); reading on one device clears the badge and closes notifications on the others via a clear push + `pushed_at` (migration 0233) (0c009f9c); one Done ends every open occurrence and closes its notifications (562a9a75).
+  - **Recap (S5):** a daily recap per member in the bell + push without chat-gateway, from code-selected facts and one gateway call, on by default, `recap.settings_get/set` + `recap.run_now`, migration 0234 (b91e73fa).
+  - **Mail + board (S6):** managed-mode sends name the sender's domain identity (`FromEmailAddressIdentityArn`), so a stray address identity outside the tenant can't refuse mail (bbbecbe6). Every wish list (MCP, HTTP API, board, All installs) shows requested + in progress by default; shipped loads on demand (owner wish, in the board's approval queue).
+  - **Translations (all streams, 42cd9784):** about 4,100 new keys en + de ("du"); the locale switch after sign-in is fixed (`localeToAdopt`); an AST guard (`src/lib/i18n/hardcoded-text.spec.ts`, `TRANSLATED_SCOPES`) fails on new hard-coded text in covered files.
+- **Removed (announced):** the "All N done" button on reminders (Done does it now); the owner-only Telegram recap (never switchable). The `reminders.complete` default is now all occurrences. `chat-gateway.owner-messenger` has no user left.
+- **Decisions (owner may veto):** uploads stream to disk (reverses the 12-03 `formData()` decision); Brand lives under Company; the recap goes through notifications and needs a time zone (member's own, else a company zone, never a silent UTC); `listProposals` defaults to open only; the board API returns the board page's shape; the new `\u0000` split for sentences with an inline link (Drive).
+- **Not built:** 52436cb1 "delete brand material". Material saves nothing, so there's nothing to delete; probably means removing the Material tab, which needs an owner yes.
+- **Open:** a real send from o.yan@ after release (or delete the stray SES address identity `o.yan@cerberusblue.com` in eu-north-1); iPhone check of silent clear pushes; staging `.part` sweep for uploads; server-side tool sentences are still English; helpers outside the covered files (presence, date ranges, approvals labels) are still English.
+
+## 2026-12-03 (late night) — v0.5.59 on os.cerberusblue.com: the update's watch failed on a slot race; finished by hand
+
+- **What happened:** the 23:02 update from Settings → Updates deployed 0.5.59 fine (health-gated, "Your company is running"). Then the 30-minute watch failed at once: "expected one live os slot after the cut-over, found 0". The automatic rollback refused to go below the downgrade floor (the database was left alone), and it pointed `/opt/ee/ee.mjs` back at the 0.5.56 ee. The site stayed up throughout. The safety-copy restore (ROLLBACK.txt) was **not** run: it would have thrown away everything written since 22:02.
+- **Root cause (pre-existing ee race, not the 0.5.59 changes):** during an update two things deploy at once, the installer process (`ee bootstrap` → `reconcile`) and the ee daemon still running the old code. After the installer had health-checked the new slot a, the daemon restarted it (23:06:07; `ee.service` reload at 23:06:05). The installer retired slot b at 23:06:09 while a was still starting (active again at 23:06:16), and `boxWatchProbe` (`ee/src/upgrade-watch.ts:150`) samples `systemctl is-active` exactly once, at 23:06:12, so it found 0 active slots. The 13:59 update had the same double restart, but before the health check, so it passed.
+- **Fixed by hand:** pointed `/opt/ee/ee.mjs` at the 0.5.59 ee (`ee.previous.mjs` → 0.5.56) and restarted only `ee.service`. Slot a (0.5.59) kept running, `/healthz` ok, public 302. `/var/lib/ee/upgrade.json` still records this job as failed.
+- **Next (ee):** (1) the running daemon must not reconcile while an installer holds the box: share the install hold with reconcile, not just the watchdog; (2) the watch must wait for the live slot (active, or activating within a deadline), not sample it once; (3) when the watch fails but the new release is healthy and the floor blocks the rollback, don't point ee back at an ee older than what's running.
+
+## 2026-12-03 (night) — Incident: os.cerberusblue.com hung ~2 h after repeated Drive uploads (report `plan/incident-2026-12-03-cerberus-pool-exhaustion.md`)
+
+- **What broke:** v0.5.56 on `ee-os-b` stopped answering ~19:15 CET. Process alive at 0 % CPU, Postgres idle, host healthy. All 10 pooled DB connections were pinned by requests that never finished (each request reserves a connection for its whole lifetime, including reading the upload body), and nothing has a timeout, so everything waited forever. Memory hit the 2 G cgroup cap 632 times (uploads buffer ~2–3× file size). Restarted 21:27, healthy since.
+- **Fix plan (not started):** P0 lazy per-request reservation + body read before DB, acquire deadline → 503, body stall deadline → 408, separate pool for background ticks; P1 streamed uploads to disk + server-side upload cap (429/Retry-After), `/healthz` that touches the pool, ee restarts a hung slot and notifies the owner, a health read tool; P2 `DB_POOL_MAX=20` stopgap + runbook.
+- **Decision to announce:** step 6 reverses the 12-03 choice "platform `formData()` over a custom parser". Streaming to disk is needed to bound memory.
+- **Shipped to main (not pushed, not released):** P0 steps 1–5 + `/healthz` (merge `65dd0fb8`; `[db-pool]` `8934d33f`, `e7dc8d30`) and the ee watchdog, step 9 (merge `a8ecdf68`; `[ee-watchdog]` `11e26d8c`).
+  - The request connection is now reserved on the first query (`src/lib/server/db/request-db.ts`).
+  - Waiting for a connection has a 10 s deadline → 503 (`pool-gate.ts`, `DB_POOL_ACQUIRE_TIMEOUT_MS`).
+  - Upload bodies have a 30 s idle deadline → 408 (`src/lib/server/http/body-deadline.ts`, 6 upload routes).
+  - Background work gets its own pool (`DB_BACKGROUND_POOL_MAX`, default 10). The first gate run with 3 failed: agent runs hold a connection across each LLM call (`db-scoped-complete.ts` `withDbUser`) and ran out of the 3. Follow-up: stop pinning a connection across LLM calls.
+  - `/healthz` reserves a connection with a 2 s deadline and runs `select 1`.
+  - The ee watchdog (`ee/src/watchdog.ts`) probes a workload's `ee.json` `watchdog.path`: 3 failures → restart the slot, grace period, exponential backoff, paused during installs and upgrades.
+  - Repro `src/lib/server/db/pool-exhaustion.pg.spec.ts` (6 cases) hung on the old code and passes now. Unit 12,632 passed, ee 766 passed, check 0 errors, lint 0 errors. E2e not run.
+- **Behaviour changes:** overload gives a 503 within 10 s instead of hanging; a stalled upload ends with a 408 after 30 s; up to `DB_POOL_MAX` + `DB_BACKGROUND_POOL_MAX` (20) connections. Work a request started that calls `getDb()` **after** the request has ended now throws `RequestDbEndedError`. It used to run on a connection already given back, which could carry someone else's session.
+- **Decision: watchdog rollout in two releases.** ee's `ee.json` contract is strict, so the old ee on a box would reject a `watchdog` key. This release ships the ee watchdog + `/healthz`. The next release adds `"watchdog": { "path": "/healthz" }` to the root `ee.json`. Until then os is not watched.
+- **Next:** P1 step 6 (stream uploads to disk) + 7 (upload cap, 429), step 10 (notify on `workload.watchdog_restarted`), step 11 (health read tool), step 12 (`DB_POOL_MAX=20` on cerberus), step 13 (runbook). Watchdog backoff memory resets on ee restart (could be seeded from the journal).
+
+## 2026-12-03 — Merge origin (Drive uploads + loading, v0.5.57 bump) into the brain-wiki main; release v0.5.58
+
+- Merged origin/main (17 commits: Drive uploads never lock, constant-read listings, `drive_blob_ref` storage counter) into local main (brain wiki W1–W5, 34 commits, unpushed).
+- **Decision: migration renumber.** Both sides used idx 227. The pushed `0227_drive_blob_ref` keeps 227; the unreleased brain-wiki migrations move up one: `0228_brain_intake`, `0229_company_graph`, `0230_company_wiki`, `0231_wiki_search`, `0232_wiki_lint` (files, journal, `enable_rls.sql` comments). Safe because none of them had shipped anywhere.
+- `modules/drive/official.ts` keeps both: the tick runs blob sweep + brain reconcile, plus the brain backfill and the `drive_memory_reindex` job handler. Host surface regenerated.
+- Origin's `[release] v0.5.57` bump was never tagged; this merge ships as **v0.5.58**.
+
+## 2026-12-03 — Brain wiki W6: benchmark blocked on a model key (main @ local, 33 commits ahead of origin, not pushed)
+
+- **Ready:** `npm run eval:brain` static passes on main after `npm run module:build -- --all`, matching the ratchet: 18/22 reachable and the 5 known leaks.
+- **Blocked:** the real-model runs need `PLATFORM_LLM_*`. `.env` has `OPENROUTER_API_KEY=` empty, and the shell has no key, so all four arms stopped before measuring anything.
+- **To run** (owner): set a key, then `/private/tmp/…/scratchpad/w6.sh` or, per arm:
+  `PLATFORM_LLM_PROVIDER=openrouter PLATFORM_LLM_BASE_URL=$OPENROUTER_BASE_URL PLATFORM_LLM_API_KEY=<key> PLATFORM_LLM_MODEL_CHAT='~deepseek/deepseek-flash-latest' PLATFORM_LLM_MODEL_EMBEDDING='qwen/qwen3-embedding-8b' npm run eval:brain -- --mode chat --provider platform --arm a0|graph|wiki|hybrid --only K01,…,K22,O01,…,O10`
+- **Not pushed:** `npm run push` runs the gate including e2e, and e2e runs only on the owner's "commit push and release".
+- **Then:** the owner picks the production turn context (`PRODUCTION_BRAIN_TURN_CONTEXT` in `src/lib/server/boot.ts`) from the numbers, and the shadow kinds get their log review.
+
+## 2026-12-03 — Brain wiki W4: the query path and eval arms (merge `2d1adaf8`, integrated onto W2 + W5)
+
+- **Turn context:** `wikiTurnContext(reader, 6000)` = the overview page + the index grouped by kind, as pure structure with no model. Past the budget it goes two-level: per-kind counts, the most recent lines, and `brain.wiki_index {kind}`.
+- **Turn context in production stays off:** `PRODUCTION_BRAIN_TURN_CONTEXT = 'none'` in `src/lib/server/boot.ts`, pinned by a test. The owner picks the default at W6; switching is one line. Eval runs set `brainTurnContext: 'wiki'` explicitly.
+- **`brain.wiki_search`:** lexical over title + index line + body (decrypt-then-rank, shared with W5's recall as `store.rankOpened`) + vector over page embeddings (`brain_wiki_page_embedding`, migration 0230, per page version) → RRF. No plaintext page text in any column; a spec pins it.
+- **Citations through pages:** `brain.wiki_read` returns per section the cited sources the reader may see (module/kind/id, version, ref, title).
+- **`brain.wiki_file_answer`:**
+  - every citation must be a live page or a company item, or it is refused before any model call;
+  - then Jev `brain.wiki_file_worthy` (shadow, acted on);
+  - then one write (`brain.wiki_file`) into a `topic/<title>` page.
+  - Nothing calls it on its own yet; the brain reaches it through `ee`.
+- **Eval arms:** `wiki` (backfill → compile, capped at $5 → embed → search), `graph` (W2), and `hybrid` (RRF of both). All three require `--mode chat --provider platform`.
+- **Pass order per tick:** compile → embed changed pages → nightly lint.
+- **Integration:** a separate agent merged the branch onto main and moved wiki_search to sealed text. 0230 is unreleased, so it was edited to drop its plaintext full-text index. `query.pg.spec` now takes the wiki pg-spec advisory lock, so the three wiki pg specs no longer deadlock in parallel.
+
+## 2026-12-03 — Brain wiki W5: lint, corrections, revert; the wiki sealed at rest (merge `d7e6df52`)
+
+- **Sealing** (migration `0231`): page and revision title, index line and body are encrypted with the company key, bound to table, row and column. The tick seals older rows, and an unsealed value fails loud.
+  - Slugs, kinds and entity keys stay plain because they are keys. A slug carries title words.
+  - Lexical recall decrypts the live index lines and ranks them with Postgres full-text search, passing the text as a parameter. There is no stored tsvector, which would be plaintext at rest.
+- **Nightly lint:** once per company night, at the owner's consolidation time (default 02:00 UTC), with a $1 cap on model writes.
+  - **Structure checks, no model:** orphan pages and hubs are logged; links to a renamed person page are repointed (`brain_wiki_alias`); sections without a live source are removed or rewritten; a stale source count or index line is written again.
+  - **Jev, all shadow and acted on:**
+    - `brain.wiki_deserves_page`: a missing slug linked from 2 or more pages gets a page written;
+    - `brain.wiki_contradicts` runs across linked pages;
+    - `brain.wiki_gap` (owner / outcome / status / none) asks one fixed-wording question through `questions.ask` to the owner of the page's newest source. It is asked once per page and gap, ever, and never shows the wiki.
+- **Tools:**
+  - `brain.wiki_correct({slug, statement})` for members: the correction becomes an intake item (`brain`/`correction`, company audience, owned by the person) that supersedes the old claim and survives a rebuild;
+  - `brain.wiki_revert({slug, version})` for admins: it refuses a revision that would bring back a withdrawn source;
+  - rebuild re-queues items in the order they happened.
+- **Merge:** resolved the decision-kinds spec and the generated contracts. 254 brain/memory/job-queue/boot-wiring tests pass, `check` has 0 errors, migrations lint clean.
+- **Open:**
+  - the journal has 0231 after 0229, and 0230 is W4's (in flight);
+  - the new lint kinds need a log review before any is enforced.
+
+## 2026-12-03 — Brain wiki W2: the company graph, CB5 (merge `6b55cf40`)
+
+- **Schema** (migration `0228_company_graph`):
+  - `brain_entity`: 9 closed kinds in `src/lib/server/brain/graph/kinds.ts`. One Acme for the whole company, readable by every member;
+  - `brain_entity_alias` and `brain_resolution_log`;
+  - `brain_content`: one row per intake item, text sealed with the company key, embedding, tsvector, and `access_keys` (`u:<id>` / `*`, GIN);
+  - `brain_activity` (13 closed verbs, observations only) and `brain_content_entity`;
+  - RLS: content, mentions and activity are read only through access keys;
+  - AGE graph `company_brain` as a projection, with `$reader_keys` required on every read;
+  - excluded from the company export, because it is rebuilt from `brain_item`.
+- **Pipeline:**
+  - **Resolution:** members first by id or email, with no model; then key → alias → up to 3 embedding candidates → Jev `brain.entity_same` per candidate (all `different` → a new entity).
+  - **Extraction:** one gateway call in JSON mode with the closed kinds and verbs. Off-catalog values throw; empty is valid.
+  - **Compiler:** a third step of `tickBrainIntake`, at most 10 items and 120 model calls per tick.
+- **Search:** `companyBrainSearch` runs vector (iterative scan) + lexical + entity-seeded candidates, fused by RRF, then the existing reranker. Access is filtered before ranking (`brainAccessCondition`), and a spec pins every read to it.
+- **Tools:** `brain.search`, `brain.entity_list`, `brain.entity_get` (members); `brain.entity_merge` (admin, refuses to merge two members).
+- **Eval arm `graph`:** backfill, then compile until the queue is empty, then `brain.search` per member. It runs only with `--mode chat --provider platform`, since extraction needs a real model. **Not run yet** (the W6 run).
+- **Orchestrator changes at merge:**
+  - `brain.entity_same` was declared `enforced` with no reviewed log. Set to `shadow` and acted on through Jev's observed choice, the same as the wiki kinds, because the graph is in shadow too.
+  - Conflicts with W3 resolved: journal 228 → 229, tools, kinds, RLS, export rules, schema index; contracts regenerated.
+  - Gate: brain/job-queue/boot-wiring specs pass (113), `check` has 0 errors, migrations lint clean.
+- **Skipped for now (as planned):** Leiden communities, salience, prune and repair, query expansion. Co-mention edges are capped at 12 entities per item.
+
+## 2026-12-03 — Brain wiki W3: the company wiki, store + compiler (merge `b96fbf06`)
+
+- **Schema** (migration `0229_company_wiki`):
+  - `brain_wiki_page` has a slug, kind, index_line, body, entity_key and `deleted_at`, so a slug can come back;
+  - `brain_wiki_revision` is append-only (cause, item, run, cost);
+  - also `brain_wiki_citation`, `brain_wiki_log` and `brain_wiki_schema`, with the default seeded by code;
+  - RLS: members read, only the admin pool writes. All five tables are in the company export, because a rebuild costs model calls and loses history.
+- **Compile** (`src/lib/server/brain/wiki/compile.ts`):
+  - candidates come from entity keys, pages already citing the item, the top 8 lexical matches on index lines, and the overview;
+  - Jev decides through `brain.wiki_touches`, `brain.wiki_new_page`, `brain.wiki_source_page` and `brain.wiki_contradicts`. All four are shadow and acted on, because the wiki itself is in shadow;
+  - one gateway write per page (`brain.wiki_compile`). Code renders and validates; a bad link or citation stores nothing;
+  - a non-company or deleted item is forgotten. Each section citing it is rewritten from its remaining live sources, and a section without one is removed;
+  - it runs on the job-queue tick, at most 10 items and $0.50 per tick.
+- **People:**
+  - `person/<name>` holds name, position and reports-to;
+  - `role/<title>` holds the holders and the accountabilities;
+  - both are built by code from the org chart (`org.chart`), with no model and no activity.
+- **Tools:**
+  - members: `brain.wiki_index`, `brain.wiki_read`, `brain.wiki_log`, `brain.wiki_history`;
+  - admins: `brain.wiki_rebuild`, `brain.wiki_schema_get`, `brain.wiki_schema_set`;
+  - no UI.
+- **Decisions (owner may veto):**
+  - the wiki's Jev and model calls are paid by the company owner;
+  - page kinds are fixed in code; the schema page describes them but doesn't add new ones.
+- **Open:**
+  - the profile has no skills, education or contact fields, so person pages use only name, title, accountabilities and reports-to. **The owner wanted those stable facts, so the fields need to exist in the profile first.**
+  - The wiki text isn't sealed yet (it goes into W5).
+  - The spend cap counts only reported cost.
+  - Next: W4 (query path + eval arms) and W5 (lint, corrections, sealing), running in parallel. W2 (graph) is still running.
+
+## 2026-12-03 — Brain wiki W1b: Drive + Messages report into the brain; intake text sealed (merge `6ff0e11c`)
+
+- **Drive** (`modules/drive/brain-report.ts`, kind `file`):
+  - reports Markdown, CSV, text and office files through the existing parsers;
+  - audience comes from the grants on the file and the folders above it: a company grant → company; people or groups → members; none → owner;
+  - trash and delete send a delete report; restoring sends a higher version.
+- **Messages** (`modules/messages/brain-report.ts`, kind `message`): one item per message with a body. Public channel → company; private channel and DM → members.
+- **Both report through a reconcile** on their module tick (at most once a minute, `brain/intake/reconcile.ts`), not at each write site. Access changes happen outside both modules, in the access contract and group membership. A change without a timestamp is sent at the stored version + 1.
+- **Sealing:** `brain_item` title and text are encrypted with the company key, bound to their row and column. Earlier plaintext rows are sealed by the first tick, and an unsealed value fails loud.
+- **Decisions (owner may veto):** GitHub source mirrors and HTML pages are not reported, so the wiki doesn't see code. Over-size text (more than 25 MB, or more than 1 MB of text) is skipped, not cut short.
+- **Open:**
+  - the reconcile reads every Drive file and every message id each minute, which is fine at one company's size;
+  - message markup and mentions are stored raw;
+  - `src/lib/server/brain/intake/test-intake.ts` is a test helper living in `src/lib`.
+
+## 2026-12-03 — Brain wiki W1a: the intake spine (merge `35b3d693`)
+
+- **Shipped (on the branch):**
+  - contract `src/lib/server/brain/intake/types.ts` (`BrainItem`, `BrainItemReport` upsert | delete, audience company | members | owner; only company items may feed the wiki);
+  - manifest `brain?: { kinds }` (kernel type + published schema); Memory declares `document`, `project`, Website `page`, `doc`;
+  - migration `0227_brain_intake` (idx 227): `brain_item` + `brain_item_consumer_state`, RLS read by audience, no write policy;
+  - door `src/lib/server/brain/intake/port.ts`: `reportToBrain`, `nextItemsFor`, `markProcessed`, `brainIntakeStatus`;
+  - reporters: Memory documents at their write sites, Memory projects by a reconcile on each tick, Website pages through a store wrapper;
+  - admin tools `brain.intake_backfill` + `brain.intake_status` (Memory owns the `brain` namespace);
+  - `brain.meta_level` (shared | abstract | private) in shadow, run per company item version on the tick.
+- **Decisions:**
+  - reports are applied synchronously by `reportToBrain` (a cheap idempotent upsert), with no job type and no enum migration. The slow part (`brain.meta_level`, the project reconcile) runs as `tickBrainIntake` on the global job-queue tick. `brain_item_consumer_state` is each compiler's queue;
+  - the intake writes through the admin pool (like the drain), so a member's request can report a narrowing they are no longer in the audience of;
+  - a deletion (or company → private) empties the stored title and text and keeps a tombstone until both compilers saw it. A later, higher version revives it. Reconcile deletes are versioned at the intake's version + 1;
+  - Memory projects have about 30 write sites over canonical_entity, so they are reconciled by `updated_at` on every tick instead of being reported at each site (a lag of up to one tick);
+  - a failed report fails the write loud (no silent gap); `brain.intake_backfill` repairs it;
+  - `brain_item` and its queue are excluded from the company export: they are derived and rebuilt by the backfill;
+  - the decision-kind catalog spec now accepts a kind whose module is a tool namespace a registered module owns (`brain` → Memory).
+- **Open:**
+  - W1b reporters (Drive, Messages public channels) are still to do;
+  - no cost-per-item roll-up yet: the per-decision cost is in decision_log;
+  - `reportToBrain` does not check the kind against the manifest's `brain.kinds` at runtime. Specs pin each reporter's kinds to its manifest instead.
+- **Pre-existing failures on main (not from this branch):** pg/integration specs fail against the shared test DB because it carries tables and columns from other branches (export rules, decisions, coworkers, memory-access, reminders, messages). Reproduced on a clean main checkout.
+
+## 2026-12-03 — Brain wiki W0: benchmark first (merge `a7f47129`; owner: "go start building it … sub agents on low … you're on your own")
+
+- **Shipped** (`65a1fdf0`, `80056e0e`):
+  - the Overview suite (O01–O10): whole-company questions answered only from company-shared fixture content. The fixture gains `drive-projects`, `drive-customers` and `msg-general-pricing`, and existing gold is unchanged;
+  - `--arm a0|graph|wiki|hybrid` (`evals/brain/arms.ts`). An unbuilt arm fails loud, with no fallback;
+  - static recall@10 per suite and per question type (overview / multi-hop / needle / asker-only), with the ratchet in `A0_FULL_RECALL_AT_10`.
+- **A0 baseline** (static, no model):
+
+  | Suite | Mean recall@10 | All gold in top 10 | Recall over all evidence |
+  |---|---|---|---|
+  | Knows | 47% | 9/22 | 88% |
+  | Overview | 38% | 3/10 | 92% |
+
+  - By question type: overview 44%, multi-hop 63%, needle 45%, asker-only 38%.
+  - A0's order is the crawl order, not ranked by the question, so this is a floor. The arms rank by the question.
+- **What broke and was fixed:**
+  - Since progressive disclosure (`9955e381`), the member crawl saw only the brain's 17 pinned tools. It never called through `ee`, so Knows reach read 6/22.
+  - The crawl now uses `listAgentReach`: everything the brain reaches for the person. The existing ratchet holds exactly again: 18/22 reachable, the 5 known admin-override leaks, no new ones.
+  - The fix is the measurement, not the ratchet.
+- **Open:** `evals/brain/*.pg.spec.ts` fails under vitest on main ("Co-workers module is not loaded": the official module bundle isn't loaded in the vitest boot). This was already the case before W0. `npm run eval:brain` runs the same checks standalone and passes.
+
+## 2026-12-03 — Company brain: the wiki (Karpathy's LLM Wiki) next to the company graph, planned (owner: "start the implementation of using an LLM wiki … integrated in the company brain module")
+
+- **Plan:** `plan/phase-brain-wiki.md`, milestones W0–W6. No code changed.
+- **Owner decisions:**
+  - one company wiki, with no personal or group wikis;
+  - the wiki is for the brain, not for people to read. There is no app page; people reach it only through the assistant, to correct it;
+  - the brain writes the wiki and people correct it by telling the brain;
+  - Status pages (M3) stay separate, with no overlap;
+  - the wiki is built alongside the company graph (CB5), and the two are benchmarked.
+- **Clarified for the owner:**
+  - the EigenMesh graph is there and used in retrieval: AGE entities and relations, neighbours, Leiden communities, through community, entity and neighbour candidates, without live traversal, the same as EigenMesh;
+  - it is per person. CB5's company-scale graph and CB6's module reporting were never started, because the wish rounds took the capacity;
+  - EigenMesh's post-copy retrieval work (query expansion, relevance floor, thought ANN) isn't ported. It is now part of W2.
+- **Orchestrator decisions (owner may veto):**
+  - the wiki lives in Postgres at company scope (not in Drive, since it isn't for reading);
+  - it is fed only by content shared with the whole company, plus activity edges and corrections. Mail, calls, DMs and private content are graph-only;
+  - **owner:** the wiki tracks the work (projects, outcomes, stakeholders, thoughts, roles), not the people doing it. People appear only as owners and role holders. A person page holds stable profile facts only (job, skills, education, contact details), built by code and never with activity. Personal data goes on it only if the person made it company-visible in their profile;
+  - any member may correct; admins revert and rebuild;
+  - the tools sit under `brain.*` in the memory module.
+- **Next:** W0 (Overview suite + `--arm` flag + A0 baseline) and W1 (intake spine), on the owner's go.
+## 2026-12-03 — Drive: uploads never lock, files upload at every width, listings load in constant reads (owner: "it only allows uploads of folders … locking the UI while the file uploads is absolutely terrible … make sensible decisions and fix everything"; branch `drive-fixes`, 3 low-effort streams)
+
+- **Folder-only report:** probed in Chromium with the real CSS at 390/768/1023/1280 px: below 1024 px the files button had no name at all (icon only, no aria-label, no tooltip) while the folder button explained itself; inputs and refs were correct, nothing overlapped, iOS ignores `webkitdirectory`. Fixed by one primary **Upload** (files, labelled at every width, tooltip "Upload files") with **▾ Files… / Folder…**, drops anywhere on the Drive view; component specs click it at 390/768/1280 px and assert a multi-file, non-directory picker; `drive.e2e.ts` checks the file chooser.
+- **Never locks (`75094061`, `7acf3086`, `699972d1`):** `src/lib/drive/upload-manager.ts` (one per tab on `globalThis`, because every Drive page is its own island bundle): uploads return at once, 3 in parallel, per-byte progress over XHR, Cancel/Retry, a name clash holds only that file; non-modal tray; each row appears when its file lands; only `drive:listing` / `drive:storage` reload (one per batch, at most every 5 s) — no `invalidateAll()` anywhere in the browser's actions; leave-page warning only while uploads run; uploads survive changing folders and leaving Drive.
+- **Listings in constant reads (`965cbad7`, `090479de`, `4899bd92`, migration 0227):** visibility and rights decided in batch (`effectiveLevels`, `grantedResources`, `foldersWithAncestors` recursive CTE, one grants read for `describeItems`); `sharedWithMe` reads only granted items instead of scanning the whole company. Reads per load (member overview + row details): 2,276 at 20 items / 220,076 at 2,000 → 47 at either. Equivalence spec runs the old per-item algorithm as the oracle.
+- **Storage used:** `drive_blob_ref(sha256, size, refs)` kept exact by statement-level AFTER triggers on `drive_file` / `drive_revision` (backfilled once); `storageBytes` sums that table instead of grouping both tables on every navigation.
+- **Lean upload request (`d5d52617`, `250b80e7`, `6d507f7b`, `922fc21d`):** one access walk for the target, name clash by a targeted lookup, PDF content date reads head + tail (+ the Info object the trailer names) instead of stringifying the whole file, Memory re-index after a save runs on the job queue (`drive_memory_reindex`, deduplicated, 5 attempts), 413 early by Content-Length; platform multipart parser kept (a hand-written one was built and dropped: correctness over ~1× file size of memory).
+- **Behaviour changes (announced):** uploads disable nothing; the progress strip and failure list became the tray; files upload 3 at a time; "Upload folder" moved into Upload ▾; create/move/archive/bulk reload only the listing and storage figure; a saved Memory document's search text updates on the next queue tick (up to ~60 s) instead of inside the save.
+- **Decisions (owner may veto):** (1) **first database triggers in the repo** — the storage counter must be exact for every writer (uploads, source writer, cascades) without touching each path; (2) the upload manager lives on a versioned `globalThis` key so it outlives island bundles; (3) platform `formData()` over a custom parser (~2× file size peak memory at the 100 MB limit).
+- **Open:** the clash dialog is still modal (only that file waits); `trash()` and the Archived view still scan per item (off the main loads); a request carrying many files in one body is capped at one file's limit; S3 storage and encryption format v2 are evaluated (per-file keys, chunked AES-GCM, HMAC object names, BlobStore S3 backend with local cache) and wait for the owner's four decisions (operator access, search text encryption, self-hosted scope, lost keys).
+
+## 2026-12-03 — Wishes round 12-03: 30 wishes from os.cerberusblue.com + ee-one, 12 low-effort streams (plan `plan/wishes-2026-12-03.md`; owner: "get the latest round of contributions … use sub agents … on low … commit, deploy and cut a release")
+
+Owner answers before leaving are in the plan (env-variable work ships; former members without name for GDPR; Memory → Projects as a GTD view; brain behind the Ask bar + Cmd-K; dashboard = the inbox with patterns + lightning questions from eigenMesh).
+
+**Merged on main** (each stream its own branch, merged `--no-ff`):
+- `6c96cb35` app env variables: delete / reveal / copy (owner's 12-01 work, committed on their go).
+- H `e26c6b13` — 8aaccd6b brand extraction 500 (reasoning model spent the 2048-token budget; now 16k + the error says why); 95027aca style cascade fixed for light/dark (`html:root` specificity, light-only sets stay out of dark), `members.get/set_my_appearance` (0221).
+- E2 `d1c2cc9e` — 979238f6 Company → Org chart is the organigram; fa5b939b the 404 was module islands' `resolve` shim keeping `(nucleus)` in URLs; 32b03bf4 Co-workers tab out of Company; f869112e members see their own AI usage (`settings.my_ai_usage` `breakdown`).
+- B `8a3f1ed5` — b932e322 Cmd-K finds features, modules, people, contacts, Company brain (`search.quick`, `GET /api/search`).
+- F `6e90114c` — 1f63200c a call set up in Calls lands in the calendar (new `calendar.call-events` port) + Join on the done screen; 8dc2591e call summaries back (were offered only to whoever had the Brain on — now every participant, from the transcript they can already read); e0a8b4c8 KW/Week in day + week view; 81f565fd hide the calendar's right panel.
+- A1 `af42340a` — 9a507e8b tool steps fold into one line; d7d763fb the panel reopens its chat by session id after navigation/reload; 7cab338c a running turn keeps going in the background and shows "Working…" (in-process tracking, polled every 2 s); automatic session titles (gateway task `assistant.session_title`).
+- E1 `f0191f0a` — f3bd0f54 **former member without name** (replaces v0.5.54's "Ana Silva (former member)"): "Former member" everywhere incl. the conversation title/participants; removal blanks former_member name/email, call chat/transcript/attendee copies, other members' person entities (exact name/email/alias) + graph node, picture file; 0219 does the same for earlier removals (graph labels of those update on next sync). 1fa4af6f company language (admin) + own language (member wins) (0220). 7b53e519 Take a photo (camera) for the profile picture.
+- A2 `e3c2e3ea` — e4b3ffab compaction thresholds explicit + "Earlier messages summarized" marker (pi-durable already summarized); 8ec921d9 `assistant.follow_up_schedule/list/cancel` (0217) + prompt: no "I'll tell you" without scheduling; cbf80678 no unprompted website setup (removed: first-chat website suggestion, onboarding agenda/website offer, overview's "Website setup: Not started" row; founding still opens when asked).
+- D `d25bc092` + `0df3d324` + `6aff1854` — 57d4249f dashboard is the inbox: Needs you (+ questions to me), Messages, AI co-workers, Calls, Today (only if something is on), Email, Drive, Company brain (lightning question + patterns); per-person hide/show/reorder (`dashboard.inbox`, `dashboard.sections`, `dashboard.set_sections`, 0218). **Removed:** Ask tile, Apps chart tile, Recent activity tile (still at Assistant › Activity), the top shortcut row, module cards with switches (Settings → Plugins, admins only), old hide-a-tile system (`dashboard_hidden_tiles` column unread, contract later). 62a04948 "See all wishes" with a royal-blue underline.
+- M `63c7d7f4` — brain patterns + lightning questions ported from eigenMesh (`memory.patterns`, `memory.lightning_next`, `memory.lightning_answer`; 0222, 0223; stored per person per UTC day, encrypted). Eigen's pattern `kind` and the `file` card dropped (closed-set → would need Jev).
+- C `6ec1f7d9` — b3333130/1010d6d6 sidebar **Memory → Projects** (Tasks = everything assigned to me via `memory.my_work`, Projects); Company brain page behind the Ask bar's brain icon + Settings link; Questions moved to Messages; Brand out of the sidebar (Settings link); Calls label translated (it already had an entry — likely switched off on the reporter's box). **Removed tabs:** Reminders (due ones show in Tasks, "Manage reminders" link), Questions, "What the brain knows"; bare `/m/memory` lands on Tasks.
+- G `74d647d1` — 49a4c24a "Sent by AI" from the posting principal (0225); b6c29603 new-message/new-channel dialogs fit the viewport.
+- G2 `ba675ec5` — 80e2808a share a Drive file in a chat (`messages.share_file`, offers access to members who lack it); dd630b61/c55abde6 PDF scroller pinned (`inset:0`, Safari grew the stretched flex child), pptx viewer stacks on phones (reading only).
+
+**Integration fixes:** journal union by tag (idx = file number; I briefly renumbered and reverted — history identical), parity/surface/contract regenerated, dashboard `Pathname` typing, specs taught about appearance/language/member AI usage/new member tools, Sent-by-AI at the 13px floor, app-shell swipe spec checks "no offset left" (220 ms ease raced the poll under full-suite load).
+
+**Decisions (owner may veto):** call summaries open to every participant; instant calls also land in the calendar; panel-hidden pref per browser; member "style" = light/dark/system (company style stays admin); `members.*` namespace for language/appearance tools; follow-ups are time-based check-ins, push only; "Today" = UTC day; dashboard Drive section = top-level + shared-with-me (no `drive.recent` yet).
+
+**Merged with round 3 from another session (`d6113985`, `9971400f`):** after my gate went green, origin/main turned out to carry "wishes round 3" (v0.5.55 release commit, untagged), built the same evening for 8 of the same ee-one wishes. Rule taken: the released implementation wins wherever both built the same wish — chat runs + reopen + model-written titles (7cab338c, d7d763fb; my running-turns/session-title dropped), compaction (e4b3ffab: their Compact action + marker; my thresholds/marker dropped), call summaries (8dc2591e: their `calls.transcript_summary`; my widened Brain recap dropped), Drive file links in Messages (80e2808a: their `file_link_id` + `messages.file_access`; my `messages.share_file` + Drive "Share in chat" button dropped — never released), Drive viewers (dd630b61, c55abde6: theirs), co-workers out of Company (32b03bf4: theirs, with the redirect). Kept from mine on top: tool calls folded (9a507e8b), follow-ups (8ec921d9), no website nudges (cbf80678), call → calendar + Join, KW, hide calendar panel, Sent by AI, dialog overflow, and everything else above. My migrations renumbered after theirs: 0219 follow-ups, 0220 dashboard sections, 0221 former member GDPR, 0222 company language, 0223 appearance, 0224 brain pattern digest, 0225 lightning card, 0226 message sent_by. Origin's own `check` errors fixed on the way (duplicate `createdAt` in conversation-index, crash-child/file-index fixtures missing the new harness deps, `AttachmentView.link`). Released as **v0.5.56** (v0.5.55 stays the other session's).
+
+**Released v0.5.56 (`59dea212`, tag pushed 2026-12-03 02:26):** CI gate + upgrade rehearsal + 80/80 e2e green; GitHub release workflow started. The release gate caught two real bugs, fixed in `59dea212`: the Ask bar's brain link never navigated (focusing it opened the ⌘K spotlight, whose jump swallowed the click — links no longer open it), and `memory.my_work` failed the whole Tasks page when a source refused the person (handovers for a non-member) — now listed under unavailable. e2e specs follow Projects/Brand/Drive changes. **Boards:** 19 os.cerberusblue.com + 10 ee-one wishes marked shipped with "v0.5.56" notes.
+
+**Not done / open:** free text naming a removed person is not rewritten (needs a model pass); Stop doesn't abort a server-side turn; follow-ups have no bell entry/UI; PDF/pptx fixes need a real Safari/iPhone look; agent API keys still can't post messages (unchanged rule); visual review of the new dashboard/Projects/Cmd-K pending (owner rule).
+## 2026-12-02 (evening) — Wishes round 3: 8 ee-one wishes, 5 streams (plan `plan/wishes-2026-12-02-round-3.md`; owner: "Take the latest batch of contributions, make a plan, use subagents on low, and make sensible decisions. I'll be away")
+
+- **Read** ee-one's board over MCP: 8 new wishes (all 2026-12-02), marked in progress at the start. os.cerberusblue.com was not read (no MCP access from this machine). Worked from a clean worktree at origin/main (`../ee-wishes-r3`); the main checkout (detached, uncommitted `eslint.config.js`) was not touched.
+- **A, chat runs (`b6cafff3`):** 7cab338c + d7d763fb. The server never cancelled a turn; the page did: switching chats aborted the fetch, and coming back showed only stored rows with no sign the turn still ran. New in-process `running-turns` record (marked before the streamed turn, released after the reply is saved); `AssistantConversation.running` and `RunSummary.running`; a returning page shows "Working in the background…", polls the transcript every 1 s (plain timer) until the reply lands; History marks running chats.
+- **B, compaction + names (`2a17641a`, migration 0217):** e4b3ffab — automatic compaction already ran (pi-durable near the 128k budget, our `beforeCompact` summary through the gateway). New: `assistant.conversation_compact` (own chat only) + Compact button; a quiet transcript marker wherever a summary was written (manual or automatic); 7cab338c part 2 — the model names a chat after the first exchange and after each compaction (`durable_conversations.ai_title`); a hand-set name always wins and is never overwritten.
+- **C, call summaries (`93aac6a5`):** 8dc2591e. No code regression: summaries were only ever offered to whoever switched the Company Brain on, and on ee-one nobody did in any of the 13 calls since 2026-11-20 (live data over MCP). The "Recap … Not available" card is the daily Telegram digest, a different feature. New `calls.transcript_summary`: after a call, every company member who joined (the existing transcript read rule; guests excluded) can summarize the whole transcript + call chat, written only on click, kept per person; Brain recaps unchanged. "No transcript for this call" when there is none.
+- **D, Drive viewers (`8624153b`):** dd630b61 + c55abde6. One cause: both viewers were `flex: 1` in Drive's preview box without a fixed height, so they grew to content height (PDF ~8400px with nothing to scroll; slides centred far down the thumbnail column, so a click "did nothing"). Viewers keep their 78vh; the slide thumbnails scroll on their own on desktop and become a horizontal strip under the slide on phones.
+- **E, share + polish (`9a15f036`, `8020bf0a`, migration 0218):** 80e2808a — Messages can share a Drive file as a link (`messages.post` `file_link_id`, `messages.file_access`, composer picker, link card); readers who can't open it see that; the sharer sees who can't and may click "Share it with them (can view)" (`drive.share_many`), never automatic. 32b03bf4 — Co-workers leaves the Company settings menu; `/settings/coworkers/**` 308-redirects to `/coworkers/**`.
+- **Removed (announced):** the Settings → Co-workers page (the main-menu AI Co-workers page has everything it had).
+- **Behaviour changes (announced):** leaving a chat never stops its reply; a chat running in the background can't send or Stop until it ends; chats get model-written names (existing unnamed chats on their next exchange) and a Compact button; every call participant with a transcript gets "Make summary".
+- **Decisions (owner may veto):** (1) transcript summaries for Brain-off calls are offered to members who can already read the transcript, so nobody sees more than before; cost only on click. (2) Session names: only after the first exchange and after compaction, no heuristic for "topic moved". (3) The transcript summary is stored in `call_brain_recap` (no migration); the table name no longer fits. (4) Commits from this machine use the repo's existing `fixture <fixture@eigen>` identity (local git config) instead of the machine's hostname.
+- **Open:** Stop still only stops the page listening; the server finishes the turn (as before) — a real server-side cancel is not built. The running-turns record lives in one process (fine for one server per company). Calls UI has no German strings (pre-existing). A deleted transcript keeps summaries already made from it (same as Brain recaps). "Share in Messages" from Drive's file menu not built (needs a conversation picker). Not checked on a real iPhone/Android.
+
+## 2026-12-02 — v0.5.54 released (wishes round 2)
+Owner: "always cut a release after a contribution integration!" — now standing rule: every contribution round ends with a `v*` tag.
+- **`v0.5.54` (`30bf354a`)**, cut from a clean worktree at origin/main (the main checkout still carries the owner's uncommitted env-variable work). Release gate: upgrade rehearsal + 80 e2e green; GitHub release workflow started.
+- **Gate fixes on the way (`88ff424a`):** two e2e specs still asserted pre-round-2 behaviour. `agent-runs-live.e2e.ts` looked for the History row as a `/assistant/<id>` link; my own chats now reopen in the panel (b1790492), so it clicks the row and checks the chat. `calls.e2e.ts` three-person call had the last person hang up; under a88020a2 the call ends for them when the second-to-last leaves, so it now checks the "call ended" screen and closes the tab.
+- **Gate infra:** in a worktree, `docker compose` names the project after the folder and collides with the running `eigen-enterprise-db`; run the gate with `COMPOSE_PROJECT_NAME=eigenenterprise`.
+- **Boards:** the 19 ee-one and 1 os.cerberusblue.com notes from round 2 now say "Released in v0.5.54".
+
+## 2026-12-01 (late) — Wishes round 2: ee-one + os.cerberusblue.com boards, 10 streams (plan `plan/wishes-2026-12-01-round-2.md`; owner: "integrate the next round of contributions from both mcps … subagents on low. mark them as done when you finish")
+
+- **Read** both boards over MCP: ee-one 18 new, cerberusblue 2 new local (the hub mirrors ee-one; light mode from another install shipped earlier). Both servers run v0.5.53, so last round's in-progress wishes were marked **shipped** (ee-one 24, cerberusblue 7). Still in progress on cerberusblue: c05c3a40 (company plugins) and df14e05a (Google/Outlook calendar sync).
+- **A, assistant (`39387ef6`, `68bc8908`):** b1790492 History reopens your own past chat as the real, continuable chat (was the run's event feed); new read tools `assistant.conversation_list` / `conversation_get`; the run view has "Continue in chat". 16732ac7 Cmd-K eases into its active state (180 ms, none under reduced motion); the hint reads ⌘K on Apple, Ctrl+K / Strg+K elsewhere.
+- **B, brain memory (`db93e4da`, `6761a239`):** 128d641d Jev kind `memory.worth_keeping` (keep/skip, ≥0.6) runs alongside each streamed chat turn; a keep saves the person's own words through the brain's capture path, unless the brain already called `memory.capture_thought`. 390d1756 the Ask pill shows a brain instead of the star, a "+1" per saved memory and a "Saved to memory" toast (stream line `memory.saved`).
+- **C, calls (`2073cb6b`):** a88020a2 a hang-up ends a ringing call only when at most one person is left (an invited guest leaving a 1:1 no longer ends it for both). d5767e13: every live call already offers guest invites + Copy link (no code change).
+- **D, sidebar (`79952da5`):** 89aa9432 collapse = icon rail (labels, tooltips, unread dot, expand from the rail). 8ac386b0 the user footer stays inside the sidebar; its menus open upward, portaled above the page.
+- **E, dashboard (`4d051d6e`, `cf56d7a1`):** 52296ec4 one Needs you (the counter tile removed, its count moved into the section heading). ab07738a Recap requires `chat-gateway`, which registers only where it is already on — so it could never be switched on; module cards and Settings → Plugins now say "Not available on this server" and offer no switch-on. 08491748 module-card switches: green on, coral off.
+- **F, memory UI (`a674c7b5`):** ddbc87b4 the eigenmesh "Your memory, not theirs" overlay is gone. 017f9ff5 Got it hides a finished assigned task (band disappears when empty). 7703e12c one page scroll (no `overscroll-none`, no inner assigned-tasks scroller).
+- **G, people (`115fb959`, `49d978e5`, `5cd3646c`, migrations 0215, 0216):** 830cd748 Edit + Delete on every contact row. 81f2b4a7 `members.remove` records `former_member`; messages, mentions, tasks, handovers, questions, proposals and contacts show "Ana Silva (former member)". 979cad5c backup email in Settings → Account (confirmed by code), sign-in can send the code there; `members.*_my_backup_email` tools.
+- **H, tool dates (`c2cc57dc`):** 537acc00 / a18e48b2 the MCP + agent-loop embedding sanitizer rebuilt a Date from its own keys (`{}`); it now follows `toJSON`, so every tool's dates come out as ISO strings.
+- **I, updates copy (`5116818e`):** a0c605ec the watch step says the server checks the new version by itself; nothing to do, the page can close.
+- **J, app usage (`c10c6fa8`, `0ca019ad`):** 2e591a0e `website.app_usage` + a Usage card: memory now/peak and traffic in/out per app from systemd (ee `GET /v1/usage/<app>`); an unreadable figure says why, never zero.
+- **Removed (announced):** the dashboard "Waiting on you" counter tile (+ `dot-matrix.svelte`); the Memory first-run overlay (`capture-onboarding-overlay.svelte`, `completeOnboarding`/`skipOnboarding` actions, e2e helper `completeOnboardingOverlay`); the 2026-11-11 rule "any hang-up in a 1:1 ends it for both" (now: ends when ≤1 left).
+- **Decisions (owner may veto):** (1) proactive memory stores the person's words, not a model summary; `done` waits for the save. (2) Traffic = systemd IP accounting since the live slot started (resets on redeploy, includes outbound calls); `IPAccounting=yes` only on app-tier units, so each app redeploys once on the new ee and os/modules don't. (3) Former names live in their own table (the user row is still deleted, and their memory content still cascades away, as before). (4) A backup sign-in with no confirmed backup sends nothing (same answer either way). (5) Board: the new wishes are marked shipped with a "next update" note (owner: "mark them as done").
+- **Open:** no usage history (24 h / 30 d); the update countdown needs a watch end time from ee; the chat-gateway root cause (register it while off, or drop Recap's hard requirement) is a product call; former-member names not yet in calendar/drive revisions/calls; sign-in notices English only; the UI changes (rail, switch colours, brain +1) were not looked at by the owner yet.
+- **Not merged into the main checkout:** it carries the owner's uncommitted env-variable work (same files as J and the contract lock). This round was gated and pushed from `.claude/worktrees/wishes-r2`; the main checkout's `main` needs a pull after that work is committed (expect a contract-lock regenerate and small merges in the app page/daemon).
+## 2026-12-02 — os.cerberusblue.com moves to eigenEnterprise Mail (owner: "move it to our ses account. but just for cerberus")
+
+- **Decision (exception to `managed-mail.md` D1):** production leaves its own SES account (eu-central-1) for our SES account (234768039527, eu-north-1, production access granted), as a one-off. Other self-hosted installs stay as D1 says; no code change.
+- **AWS, by hand with eigenEnterprise Cloud's own `SesMailProvider`** (the box is self-hosted, not enrolled, so no automatic setup): tenant `ee-cerberusblue`, config sets `ee-cerberusblue` + `-tracking`, SNS topics `ee-cerberusblue-mail-events` / `-inbound` → `https://os.cerberusblue.com/api/mail/ses-*`, IAM user `ee-cerberusblue` (scoped `ee-mail` policy), identity `cerberusblue.com` (Easy DKIM, MAIL FROM `mail.cerberusblue.com`, sending only: receiving stays on Microsoft 365, no receipt rule).
+- **Box:** the ten `EE_MAIL_*` declared in one company-repo commit (`ce0ecea`), then set with `ee secret set`; one redeploy, healthy.
+- **Caveat:** nothing syncs this box's domains. A new sending domain on cerberus has to be added to the tenant by hand (`syncDomains('cerberusblue', …)`).
+- **Switched 16:50:** DKIM verified (~75 min after the records went in) → own-SES row deleted (backup `/root/owlery_settings-backup-20261202-1649.sql` on the box: restoring it is the way back; the own account is untouched) → `managed_mail_sender` = hello@cerberusblue.com (written directly: `email.sender_set_default` needs approval on cerberus) → both SNS subscriptions confirmed → test mail **delivered** (event came back over SNS), reputation reads `mode: managed`.
+- **Gap found:** no tool or UI removes saved own-SES credentials (only the e2e harness's `forgetSettings`); switching an install from own SES to eigenEnterprise Mail needs one.
+- **Owner's DNS follow-up:** delete the `mail.cerberusblue.com` MX to `feedback-smtp.eu-central-1.amazonses.com` and the three old DKIM CNAMEs (`3xr7…`, `xk44…`, `kv4w…`).
+
+## 2026-12-01 — App env variables: delete, show, copy; a wide value field (owner: "env vars in app settings have to be deletable … value input field is not tiny … make the var copyable and able to display the secret after saving it")
+
+- **Shipped (uncommitted, awaiting the owner's look):** (1) ee: `DELETE /v1/secrets` (erases the value and undeclares it, so the next deploy doesn't fail on a missing value; app restarts health-gated) and `POST /v1/secrets/reveal` (answers the value), both journaled (`secret.deleted` / `secret.revealed`, never the value) — `ee/src/daemon.ts`, specs in `ee/src/daemon.spec.ts`. (2) Registry tools `website.app_env_delete` (admin + agent, agent approval-gated, risk `public`) and `website.app_env_reveal` (human admin only) — `modules/website/apps/tools.ts`; contract lock + SDK regenerated; ui-parity mapped (`?/envDelete`, `?/envReveal`). (3) App settings card: per variable copy-name, Show/Hide with copy-value, Delete with a confirm; the value input now takes the row (the name field was `w-full` and squeezed it).
+- **Decisions (owner may veto):** (1) **Behaviour change, announced:** values were "stored sealed, never shown again"; an owner can now read an app's variable back. (2) Only `tier: app` workloads: ee refuses reveal/delete on `os`, modules and `_` scopes (claim hashes, deploy keys, Postgres passwords), and the tools refuse ee-owned names (`EE_API_KEY`, `DATABASE_URL`, …). (3) The agent never reads a value back (reveal is human-only); it may delete only through the approval gate, like setting. (4) Needs the new ee binary: against an older ee the two calls answer 404 and the page shows that error.
+
 ## 2026-12-01 — Test smarter: the release gate's e2e runs what a change reaches, by line (owner: "how is testing still taking 30 mins?", "test smarter not more"; branch `smarter-gate`)
 
 - **Why 30 min:** the plain push gate was already ~1 min; the time was the release gate (`v*` tag): browser e2e 11–13 min on 2 workers, and every release-gate e2e run since the cache existed ran **all** files (`selections.tsv`): new migrations (10×), `messages/*.json` (2×), the lockfile (3×), forced full runs (5×). A failed gate re-ran all 48 files; v0.5.52 + v0.5.53 each paid that, twice. Even without those triggers, file-level records picked 41 of 46 files for the member first-run change: every journey passes through `app-shell.svelte` / the home page.
@@ -47,6 +457,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **v0.5.53 (`54aca807`, ws-fixes e2e):** member first-run (`2878cbee`) landed red — `first-run-continue`/`first-run-secondary` spread button-only attrs into the button|link Button (svelte-check); now typed `ButtonProps`. `ws-fixes.e2e.ts` still expected an invited member in Messages; it now lands in the member welcome on `/` and skips it (same change the session made to `team-invite-passkey.e2e.ts`). GitHub ssh :22 timed out from this machine — pushed over `ssh.github.com:443`.
 - **v0.5.53 tag gate, 2 more real fixes:** (1) `ws-fixes.e2e.ts` never made its founder the owner (set `admin`), so on a fresh shard DB with no owner the member welcome's org chart threw (`coworkers: The company has no owner`) and `/` 500'd — the founder now takes ownership via `becomeCompanyOwner` (restored after). (2) Module embeds now set `data-hydrated` on their element once the island took over its html (`module-embed-island.svelte`, component-tested); `contribute-phone-home.e2e.ts` waits for it before clicking the board — the click landed on the not-yet-live server render while `embed-board.js` still loaded.
 - **e2e global setup waits out the cold Vite load:** it runs outside the test runner, so it had Playwright's 5 s expect default (specs get 15 s) on the run's coldest page; under a loaded machine (another gate running, load 33) the `/signup` hydration timed out and the whole gate failed before any spec. It now loads `/signup` once with a 180 s budget before signing up the shard owner.
+- **Islands say when they are live (`data-hydrated`):** `createIslandMount` takes `hydratedOn` and sets `data-hydrated` once the module entry owns its html, clearing it while another entry re-hydrates (a navigation to another page of a module, e.g. /drive → /drive/folder/… loads `drive-folder-p-id.js`, prints its server html first). Both hosts mark their `[data-island]` element. e2e `gotoHydrated` now also waits for every island (`islandsHydrated`, also used after in-page navigation): the Drive uploads set files on the not-yet-live input. `team-invite-passkey.e2e.ts` resets company mail first (its no-mail premise; with mail set up an invite is emailed by design, and an earlier spec in the shard had left it configured).
 
 ## 2026-12-01 — Wishes round: ee-one + os.cerberusblue.com boards, 8 streams (plan `plan/wishes-2026-12-01.md`; owner: "integrate them, use subagents on low, take decisions on your own")
 

@@ -3,6 +3,8 @@
   import type { EventDraft } from '../../../form'
   import type { OccurrenceDto, Visibility } from '../../../types'
   import type { actions, load } from './+page.server'
+  import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
+  import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
   import { onMount } from 'svelte'
   import { enhance } from '$app/forms'
   import { goto } from '$app/navigation'
@@ -14,6 +16,7 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps as ModulePageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import { editDraft, newDraft, proposalDraft } from '../../../form'
   import { VISIBILITIES, VISIBILITY_COPY } from '../../../types'
@@ -29,6 +32,8 @@
   } from '../../../ui/layout'
   import ProposalCard from '../../../ui/proposal-card.svelte'
   import ReminderSetting from '../../../ui/reminder-setting.svelte'
+  import { parseSidePanelHidden, sidePanelKey, sidePanelValue } from '../../../ui/side-panel'
+  import SyncSettings from '../../../ui/sync-settings.svelte'
   import WeekNumbersToggle from '../../../ui/week-numbers-toggle.svelte'
 
   /**
@@ -77,8 +82,16 @@
     if (p) show(proposalDraft(p, data.defaultVisibility as Visibility))
   }
 
+  /** Wish 81f565fd: the right-hand panel hidden for a calendar-only view (this browser, per person). */
+  let sidePanelHidden = $state(false)
+  function toggleSidePanel() {
+    sidePanelHidden = !sidePanelHidden
+    if (me) localStorage.setItem(sidePanelKey(me.id), sidePanelValue(sidePanelHidden))
+  }
+
   // Edit from the mail (a link with ?proposal=): the dialog opens once the page shows.
   onMount(() => {
+    if (me) sidePanelHidden = parseSidePanelHidden(localStorage.getItem(sidePanelKey(me.id)))
     if (data.editProposal) editProposal(data.editProposal)
   })
   const oncreate = (day: string, time: string | null) =>
@@ -109,25 +122,37 @@
   const reminderError = $derived(
     form && 'action' in form && form.action === 'reminder' ? shownErrorOf(form) : null,
   )
+  const syncError = $derived(
+    form && 'action' in form && form.action === 'sync' ? shownErrorOf(form) : null,
+  )
   const weekNumbersError = $derived(
     form && 'action' in form && form.action === 'weekNumbers' ? shownErrorOf(form) : null,
   )
   const selectClass = 'border-input bg-background h-8 rounded-md border px-2 text-xs'
+  const previousLabel: Record<View, () => string> = {
+    day: m.calendar_page_previous_day,
+    week: m.calendar_page_previous_week,
+    month: m.calendar_page_previous_month,
+  }
+  const nextLabel: Record<View, () => string> = {
+    day: m.calendar_page_next_day,
+    week: m.calendar_page_next_week,
+    month: m.calendar_page_next_month,
+  }
 </script>
 
-<svelte:head><title>{docTitle('Calendar')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.calendar_title())}</title></svelte:head>
 
 <PageFrame testid="calendar-area">
-  <PageHeader title="Calendar" part="calendar">
+  <PageHeader title={m.calendar_title()} part="calendar">
     {#snippet info()}
       <p>
-        Your appointments, and when colleagues are free. Colleagues see only what you choose per
-        event.
+        {m.calendar_page_info()}
       </p>
     {/snippet}
     {#snippet actions()}
-      <Button variant="outline" href={resolve('/m/calendar/booking')} data-testid="calendar-booking-pages">Booking pages</Button>
-      <Button onclick={() => oncreate(data.date, null)} data-testid="calendar-new">New event</Button
+      <Button variant="outline" href={resolve('/m/calendar/booking')} data-testid="calendar-booking-pages">{m.calendar_booking_pages()}</Button>
+      <Button onclick={() => oncreate(data.date, null)} data-testid="calendar-new">{m.calendar_new_event()}</Button
       >
     {/snippet}
   </PageHeader>
@@ -138,21 +163,22 @@
         href={href(data.view, shiftDate(data.view, data.date, -1))}
         variant="outline"
         size="sm"
-        aria-label="Previous {data.view}">‹</Button
+        aria-label={previousLabel[data.view]()}>‹</Button
       >
-      <Button href={href(data.view, data.today)} variant="outline" size="sm">Today</Button>
+      <Button href={href(data.view, data.today)} variant="outline" size="sm">{m.calendar_page_today()}</Button>
       <Button
         href={href(data.view, shiftDate(data.view, data.date, 1))}
         variant="outline"
         size="sm"
-        aria-label="Next {data.view}">›</Button
+        aria-label={nextLabel[data.view]()}>›</Button
       >
       <h2 class="ml-2 text-sm font-semibold" data-testid="calendar-heading">
         {data.heading}
-        {#if data.weekNumbers && data.view !== 'month'}
+        {#if data.view !== 'month'}
+          <!-- Wish e0a8b4c8: the ISO week always shows in the day and week views ("KW 49" / "Week 49"). -->
           <span
             class="ml-1.5 rounded border border-border px-1.5 py-0.5 text-[13px] font-normal text-muted-foreground tabular-nums"
-            data-testid="calendar-week-number">Week {isoWeek(data.days[0])}</span
+            data-testid="calendar-week-number">{m.calendar_week_label({ week: isoWeek(data.days[0]) })}</span
           >
         {/if}
       </h2>
@@ -167,7 +193,20 @@
       >
         <WeekNumbersToggle on={data.weekNumbers} />
       </form>
-      <nav class="flex rounded-md border border-border p-0.5" aria-label="Calendar view">
+      <Button
+        variant="outline"
+        size="sm"
+        aria-pressed={sidePanelHidden}
+        aria-label={sidePanelHidden ? m.calendar_side_panel_show() : m.calendar_side_panel_hide()}
+        title={sidePanelHidden ? m.calendar_side_panel_show() : m.calendar_side_panel_hide()}
+        onclick={toggleSidePanel}
+        data-testid="calendar-side-panel-toggle"
+        >{#if sidePanelHidden}<PanelRightOpen class="size-4" aria-hidden="true" />{:else}<PanelRightClose
+            class="size-4"
+            aria-hidden="true"
+          />{/if}</Button
+      >
+      <nav class="flex rounded-md border border-border p-0.5" aria-label={m.calendar_page_view_nav()}>
         {#each VIEWS as v (v)}
           <a
             href={href(v, data.date)}
@@ -175,7 +214,7 @@
             class="rounded px-3 py-1 text-xs {data.view === v
               ? 'bg-muted font-medium text-foreground'
               : 'text-muted-foreground hover:text-foreground'}"
-            data-testid="calendar-view-{v}">{VIEW_LABELS[v]}</a
+            data-testid="calendar-view-{v}">{VIEW_LABELS[v]()}</a
           >
         {/each}
       </nav>
@@ -189,12 +228,12 @@
       aria-labelledby="calendar-proposals-heading"
       data-testid="calendar-proposals"
     >
-      <h2 id="calendar-proposals-heading" class="text-sm font-semibold">From your mail</h2>
+      <h2 id="calendar-proposals-heading" class="text-sm font-semibold">{m.calendar_page_from_mail()}</h2>
       <div class="grid gap-2 md:grid-cols-2">
         {#each data.proposals as p (p.id)}
           <ProposalCard
             proposal={p}
-            heading="Appointment found in your mail"
+            heading={m.calendar_page_proposal_heading()}
             onedit={() => editProposal(p.id)}
             mailHref={mailHrefOf(p.mail)}
           />
@@ -203,7 +242,7 @@
     </section>
   {/if}
 
-  <div class="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+  <div class="mt-4 grid gap-6 {sidePanelHidden ? '' : 'lg:grid-cols-[minmax(0,1fr)_18rem]'}">
     <div class="min-w-0">
       {#key `${data.view}:${data.date}`}
         <CalendarViews
@@ -222,11 +261,11 @@
         />
       {/key}
       <p class="mt-2 text-xs text-muted-foreground">
-        Times in {data.timeZone.replaceAll('_', ' ')}.
+        {m.calendar_page_times_in({ zone: data.timeZone.replaceAll('_', ' ') })}
       </p>
     </div>
 
-    <aside class="grid content-start gap-6">
+    <aside class="grid content-start gap-6" hidden={sidePanelHidden} data-testid="calendar-side-panel">
       <AvailabilityPanel
         members={data.members}
         selected={data.availability.selected}
@@ -246,7 +285,7 @@
         data-testid="calendar-preferences"
       >
         <label for="calendar-default-visibility" class="text-sm font-semibold"
-          >New events by default</label
+          >{m.calendar_page_default_visibility()}</label
         >
         <div class="flex flex-wrap items-center gap-2">
           <select
@@ -255,18 +294,25 @@
             class={selectClass}
             value={data.defaultVisibility}
           >
-            {#each VISIBILITIES as v (v)}<option value={v}>{VISIBILITY_COPY[v].label}</option
+            {#each VISIBILITIES as v (v)}<option value={v}>{VISIBILITY_COPY[v].label()}</option
               >{/each}
           </select>
-          <Button type="submit" variant="outline" size="sm">Save</Button>
+          <Button type="submit" variant="outline" size="sm">{m.calendar_save()}</Button>
         </div>
         <p class="text-xs text-muted-foreground">
-          {VISIBILITY_COPY[data.defaultVisibility as Visibility].colleagues}
+          {VISIBILITY_COPY[data.defaultVisibility as Visibility].colleagues()}
         </p>
         {#if prefsError}<ErrorNotice {...prefsError} class="text-xs" />{/if}
       </form>
 
       <ReminderSetting minutes={data.reminderMinutes} error={reminderError} />
+
+      <SyncSettings
+        connections={data.sync.connections}
+        providers={data.sync.providers}
+        connected={data.sync.connected}
+        error={syncError}
+      />
     </aside>
   </div>
 </PageFrame>

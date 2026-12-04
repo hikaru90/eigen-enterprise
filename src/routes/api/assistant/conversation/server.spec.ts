@@ -11,6 +11,15 @@ const { roleMock, providerReadyMock, loadConversationMock, loadApprovalStatusesM
     loadApprovalStatusesMock: vi.fn(async () => ({})),
   }),
 )
+const { sessionOfMock, loadSessionMock, accessMock } = vi.hoisted(() => ({
+  sessionOfMock: vi.fn(async (): Promise<unknown> => ({ ok: true, sessionId: 's-old' })),
+  loadSessionMock: vi.fn(async () => ({ sessionId: 's-old', messages: [] as unknown[] })),
+  accessMock: vi.fn(async (): Promise<unknown> => ({ ok: true, userId: 'u1' })),
+}))
+vi.mock('$lib/server/agent-runs/access', () => ({ runViewAccess: accessMock }))
+vi.mock('$lib/server/agent-runs/source', () => ({
+  agentRunsSource: () => ({ chatSessionOf: sessionOfMock }),
+}))
 
 vi.mock('$lib/server/db', () => ({ getDb: () => ({}) }))
 vi.mock('$lib/server/auth/user-role', () => ({
@@ -20,6 +29,7 @@ vi.mock('$lib/server/auth/user-role', () => ({
 vi.mock('$lib/server/llm/provider-ready', () => ({ isCompanyProviderReady: providerReadyMock }))
 vi.mock('$lib/server/chat/current-conversation', () => ({
   loadCurrentConversation: loadConversationMock,
+  loadConversationOfSession: loadSessionMock,
   loadApprovalStatuses: loadApprovalStatusesMock,
   loadPendingApprovalsByTool: async () => ({}),
 }))
@@ -34,8 +44,10 @@ function modeFetch(res: { ok: boolean; body?: unknown }) {
 async function call(
   user: { id: string } | null,
   fetch = modeFetch({ ok: true, body: { mode: 'ask' } }),
+  search = '',
 ) {
-  const res = (await GET({ locals: { user }, fetch } as never)) as Response
+  const url = new URL(`http://x/api/assistant/conversation${search}`)
+  const res = (await GET({ locals: { user }, fetch, url } as never)) as Response
   return { status: res.status, body: (await res.json()) as Record<string, unknown>, fetch }
 }
 
@@ -72,6 +84,16 @@ describe('GET /api/assistant/conversation', () => {
       ],
       providerReady: true,
     })
+  })
+
+  it('says whether a turn of the session still runs on the server (wish 7cab338c)', async () => {
+    const { markTurnRunning } = await import('$lib/server/chat/running-turns')
+    loadConversationMock.mockResolvedValue({ sessionId: 's-run', messages: [] })
+    expect((await call({ id: 'u1' })).body.running).toBe(false)
+    const release = markTurnRunning('s-run')
+    expect((await call({ id: 'u1' })).body.running).toBe(true)
+    release()
+    expect((await call({ id: 'u1' })).body.running).toBe(false)
   })
 
   it('starts empty when the member has no saved conversation', async () => {
@@ -132,5 +154,38 @@ describe('GET /api/assistant/conversation', () => {
         approvalMode: { status: 'unavailable' },
       })
     }
+  })
+
+  it('opens one of my past chats from History as the chat itself (wish b1790492)', async () => {
+    loadSessionMock.mockResolvedValueOnce({
+      sessionId: 's-old',
+      messages: [{ role: 'user', content: 'the bakery site', metadata: null }],
+    })
+    const { status, body } = await call({ id: 'u1' }, undefined, '?run=7')
+    expect(status).toBe(200)
+    expect(sessionOfMock).toHaveBeenCalledWith('u1', 7)
+    expect(loadSessionMock).toHaveBeenCalledWith(expect.anything(), 'u1', 's-old')
+    expect(loadConversationMock).not.toHaveBeenCalled()
+    expect(body).toMatchObject({
+      sessionId: 's-old',
+      turns: [{ role: 'user', content: 'the bakery site' }],
+    })
+  })
+
+  it("refuses someone else's run, a bad id and a non-member", async () => {
+    sessionOfMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      error: 'Only the member who had this conversation can open it as a chat.',
+    })
+    expect((await call({ id: 'u1' }, undefined, '?run=8')).status).toBe(403)
+    expect((await call({ id: 'u1' }, undefined, '?run=abc')).status).toBe(400)
+    accessMock.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      error: 'Forbidden: company members only',
+    })
+    expect((await call({ id: 'u1' }, undefined, '?run=7')).status).toBe(403)
+    expect(loadSessionMock).not.toHaveBeenCalled()
   })
 })

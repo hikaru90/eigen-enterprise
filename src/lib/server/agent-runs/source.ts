@@ -1,3 +1,4 @@
+import { isTurnRunning } from '$lib/server/chat/running-turns'
 import type { RunSummary } from '$lib/agent-runs/feed'
 import { runTitle } from '$lib/agent-runs/titles'
 import { sessionIdOfConversationKey } from '$lib/kernel/engines/durable'
@@ -5,13 +6,16 @@ import {
   DbDurableConversationIndex,
   type DurableConversationIndex,
 } from '$lib/server/agent/conversation-index'
-import { openedDurableHarness, type DurableHarnessBox } from '$lib/server/agent/durable-harness'
+import {
+  openedDurableHarness,
+  type CompactOutcome,
+  type DurableHarnessBox,
+} from '$lib/server/agent/durable-harness'
 import type { AgentEventStream } from '$lib/server/agent/pi-durable'
 
 /** A rename's outcome: the renamed run, or why not (403: not the owner). */
 export type RenameRunResult =
-  | { ok: true; run: RunSummary }
-  | { ok: false; status: 403 | 404; error: string }
+  { ok: true; run: RunSummary } | { ok: false; status: 403 | 404; error: string }
 
 /**
  * The D8 run view's read port over the durable agent: the run list comes from
@@ -28,13 +32,31 @@ export type AgentRunsSource = {
    * `llm_user_id`) may; the title must already be validated (renameRunBody).
    */
   rename(viewerUserId: string, runId: number, title: string): Promise<RenameRunResult>
+  /**
+   * The chat session behind one of the viewer's own chat runs (opening it
+   * again as the chat). Someone else's run or a background task is refused.
+   */
+  chatSessionOf(viewerUserId: string, runId: number): Promise<ChatSessionResult>
   /** The run's live event stream, or null when the index has no such run. */
   watch(runId: number): Promise<AgentEventStream | null>
+  /**
+   * Compact one of the viewer's own chats now (wish e4b3ffab), by its chat session id: older
+   * turns become a summary in the agent's context; the transcript keeps every message.
+   */
+  compact(viewerUserId: string, sessionId: string): Promise<CompactChatResult>
 }
+
+/** A manual compaction's outcome, or why not (404: no such chat of the viewer's yet). */
+export type CompactChatResult =
+  { ok: true; outcome: CompactOutcome } | { ok: false; status: 403 | 404; error: string }
+
+/** The chat session id of a run, or why not (403: not the viewer's own chat). */
+export type ChatSessionResult =
+  { ok: true; sessionId: string } | { ok: false; status: 403 | 404; error: string }
 
 export function createAgentRunsSource(deps: {
   index: DurableConversationIndex
-  harness: () => Promise<Pick<DurableHarnessBox, 'events'>>
+  harness: () => Promise<Pick<DurableHarnessBox, 'events' | 'compact'>>
   /** Display names for the chatting members' user ids (missing ids are unknown). */
   memberNames?: (userIds: string[]) => Promise<ReadonlyMap<string, string>>
   /** A chat's first message per chat session id (missing ids have none yet). */
@@ -59,9 +81,11 @@ export function createAgentRunsSource(deps: {
         id: row.id,
         conversationKey: row.conversationKey,
         agentId: row.agentId,
-        // A member's own name always wins; derived titles are read-time only.
+        // A member's own name always wins, then the model-written name (wish 7cab338c);
+        // the derived title is read-time only.
         title:
           row.userTitle ??
+          row.aiTitle ??
           runTitle({
             conversationKey: row.conversationKey,
             background: row.runPrincipalId !== null,
@@ -69,6 +93,8 @@ export function createAgentRunsSource(deps: {
             topic: row.runPrincipalId === null ? (topics.get(sessionOf(row)) ?? null) : null,
           }),
         renamable: row.llmUserId === viewerUserId,
+        chat: row.runPrincipalId === null,
+        running: row.runPrincipalId === null && isTurnRunning(sessionOf(row)),
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       }))
@@ -91,6 +117,34 @@ export function createAgentRunsSource(deps: {
       const run = (await list(viewerUserId)).find((r) => r.id === runId)
       if (!run) throw new Error(`run ${runId} vanished right after its rename`)
       return { ok: true, run }
+    },
+    async chatSessionOf(viewerUserId, runId) {
+      const row = (await deps.index.listConversations()).find((r) => r.id === runId)
+      if (!row) return { ok: false, status: 404, error: `unknown run ${runId}` }
+      if (row.runPrincipalId !== null) {
+        return { ok: false, status: 403, error: 'A background task is no chat to continue.' }
+      }
+      if (row.llmUserId !== viewerUserId) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Only the member who had this conversation can open it as a chat.',
+        }
+      }
+      return { ok: true, sessionId: sessionIdOfConversationKey(row.agentId, row.conversationKey) }
+    },
+    async compact(viewerUserId, sessionId) {
+      const row = (await deps.index.listConversations()).find(
+        (r) => r.runPrincipalId === null && sessionIdOfConversationKey(r.agentId, r.conversationKey) === sessionId,
+      )
+      if (!row) {
+        return { ok: false, status: 404, error: `no conversation with the agent for chat ${sessionId} yet` }
+      }
+      if (row.llmUserId !== viewerUserId) {
+        return { ok: false, status: 403, error: 'Only the member who had this conversation can compact it.' }
+      }
+      const box = await deps.harness()
+      return { ok: true, outcome: await box.compact(row.piConversationId) }
     },
     async watch(runId) {
       const row = (await deps.index.listConversations()).find((r) => r.id === runId)

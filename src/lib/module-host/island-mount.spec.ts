@@ -9,6 +9,7 @@ describe('island mount', () => {
   it('does nothing on a sync after destroy (an invalidation that removed its component)', async () => {
     const mount = createIslandMount({
       target: () => ({}) as HTMLElement,
+      hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
       current: () => ({
         client: '/_modules/m/1.0.0/client/embed-x.js',
         html: '',
@@ -21,6 +22,36 @@ describe('island mount', () => {
     await mount.sync()
     expect(hydrate).toHaveBeenCalledTimes(1)
   })
+
+  it('marks the island data-hydrated only while its entry owns the html: cleared on another entry until that one hydrated', async () => {
+    const marker = { dataset: {} as Record<string, string> } as unknown as HTMLElement
+    const target = { innerHTML: '' } as HTMLElement
+    let client = '/_modules/drive/1.0.0/client/drive.js'
+    const seenWhileHydrating: (string | undefined)[] = []
+    hydrate.mockImplementation(() => {
+      seenWhileHydrating.push(marker.dataset.hydrated)
+      return { update: vi.fn(), destroy: vi.fn() }
+    })
+    const mount = createIslandMount({
+      target: () => target,
+      hydratedOn: () => marker,
+      current: () => ({ client, html: '<p>server</p>', props: { data: {}, form: null } as never }),
+    })
+    expect(marker.dataset.hydrated).toBeUndefined()
+    await mount.sync()
+    expect(marker.dataset.hydrated).toBe('true')
+    // Same entry: an update in place keeps it live.
+    await mount.sync()
+    expect(marker.dataset.hydrated).toBe('true')
+    // Another page of the module: its server html is not live until the new entry hydrated it.
+    client = '/_modules/drive/1.0.0/client/drive-folder-p-id.js'
+    await mount.sync()
+    expect(seenWhileHydrating).toEqual([undefined, undefined])
+    expect(marker.dataset.hydrated).toBe('true')
+    mount.destroy()
+    expect(marker.dataset.hydrated).toBeUndefined()
+    hydrate.mockImplementation(() => ({ update: vi.fn(), destroy: vi.fn() }))
+  })
 })
 
 describe('syncAllIslands (a host-page refresh reaches every live island)', () => {
@@ -31,6 +62,7 @@ describe('syncAllIslands (a host-page refresh reaches every live island)', () =>
       hydrate.mockImplementationOnce(() => ({ update, destroy: vi.fn() }))
       const mount = createIslandMount({
         target: () => ({}) as HTMLElement,
+        hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
         current: () => ({
           client: '/_modules/m/1.0.0/client/embed-x.js',
           html: '',
@@ -66,6 +98,7 @@ describe('syncIslandsOnHistory (Back/Forward reaches every live island)', () => 
     hydrate.mockImplementationOnce(() => ({ update, destroy: vi.fn() }))
     const mount = createIslandMount({
       target: () => ({}) as HTMLElement,
+      hydratedOn: () => ({ dataset: {} }) as unknown as HTMLElement,
       current: () => ({
         client: '/_modules/m/1.0.0/client/page.js',
         html: '',

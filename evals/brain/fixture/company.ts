@@ -43,6 +43,8 @@ export const COMPANY: CompanyFixture = {
         { id: 'msg-general-deck', marker: 'FJ-2207', author: 'martin', minutesAgo: 3 * DAY, text: 'Pitch deck v3 is in Drive (Pitch deck v3.pptx). The Northstar investor meeting is confirmed — see the calendar. Tracking this as FJ-2207.' },
         { id: 'msg-general-brand', marker: 'FJ-3318', author: 'priya', minutesAgo: 2 * DAY, text: 'Brand refresh is done: primary colour Fjord Blue #1F4E79, accent Amber #F2A93B, headings in Inter. Details in the Brand guide doc (ticket FJ-3318).' },
         { id: 'msg-general-portal', marker: 'FJ-4120', author: 'jonas', minutesAgo: 1 * DAY, text: 'Acme portal: staging deploy is done and the login fix shipped (FJ-4120). Production rollout planned after the pilot starts.' },
+        // W0 (plan/phase-brain-wiki.md): a company-wide decision for the Overview suite.
+        { id: 'msg-general-pricing', marker: 'FJ-5502', author: 'martin', minutesAgo: 4 * DAY, text: 'Pricing decision from the leadership meeting (FJ-5502): our list price is $40 per seat per month, annual terms only — from December 1 we stop offering monthly plans to new customers.' },
       ],
     },
     {
@@ -187,6 +189,43 @@ export const COMPANY: CompanyFixture = {
         { title: 'Traction', bullets: ['14 paying customers', '€18k monthly recurring revenue', 'Acme pilot starting in January'] },
         { title: 'The ask', bullets: ['€1.2M seed to grow the team from 4 to 9', 'Deck reference PD3-ALDER'] },
       ],
+    },
+    // W0 (plan/phase-brain-wiki.md): company-shared overviews the Overview suite asks about.
+    {
+      id: 'drive-projects',
+      marker: 'PRJ-BRD-26',
+      owner: 'martin',
+      name: 'Projects.md',
+      grant: 'everyone',
+      kind: 'md',
+      content: [
+        '# Fjordlight projects (board PRJ-BRD-26)',
+        '',
+        '| project | owner | status | outcome |',
+        '|---|---|---|---|',
+        '| Acme rollout | Ony Okafor | pilot starts January 5 | 25 seats agreed |',
+        '| Acme portal | Jonas Berg | on staging | — none yet |',
+        '| Onboarding redesign | Priya Raman | design review this week | — none yet |',
+        '| Seed round | Martin Vale | Northstar Ventures meeting booked | — none yet |',
+        '| Brightline Dental website | Priya Raman | delivered | launched in October |',
+      ].join('\n'),
+    },
+    {
+      id: 'drive-customers',
+      marker: 'CUS-LST-14',
+      owner: 'ony',
+      name: 'Customers.md',
+      grant: 'everyone',
+      kind: 'md',
+      content: [
+        '# Our customers (list CUS-LST-14)',
+        '',
+        '14 paying customers in total, mostly small agencies and studios.',
+        '',
+        '- Acme — our largest deal: 25 seats, pilot from January 5; account owner Ony.',
+        '- Brightline Dental — website delivered in October; account owner Priya.',
+        '- Holmen Logistics — 6 seats since last spring; renewal due in March; account owner Ony.',
+      ].join('\n'),
     },
     {
       id: 'drive-acme-proposal',

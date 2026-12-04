@@ -25,6 +25,8 @@ export type ModuleOverview = {
   counts: OverviewCount[]
   /** A plain sentence when results can't be shown (never server error text). */
   note: string | null
+  /** A module it requires is not on this server (e.g. Recap without the chat gateway's Telegram bot): it cannot be switched on here. */
+  unavailable: boolean
 }
 
 export type OverviewAction = { at: string; text: string; ok: boolean }
@@ -88,13 +90,13 @@ const journeyLabel: Record<JourneyStatus, string> = {
 
 export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>): ResultSource {
   return async ({ registry, ctx }) => {
-    const journey: OverviewResult = {
-      label: 'Website setup (in chat)',
-      detail: journeyLabel[await journeyStatus()],
-      href: null,
-    }
+    const status = await journeyStatus()
+    // cbf80678 (owner 2026-12-03): a setup that never started is not advertised —
+    // the founding journey only shows once the owner asked for it.
+    const journey: OverviewResult[] =
+      status === 'not_started' ? [] : [{ label: 'Website setup (in chat)', detail: journeyLabel[status], href: null }]
     if (!registry.get(APP_LIST_TOOL)) {
-      return { resultsTitle: 'Apps', results: [journey], note: 'Apps not available yet' }
+      return { resultsTitle: 'Apps', results: journey, note: 'Apps not available yet' }
     }
     const list = appListOutput.parse(await registry.execute(APP_LIST_TOOL, {}, ctx))
     const apps = list.services.map((s) => ({
@@ -106,7 +108,7 @@ export function websiteResultSource(journeyStatus: () => Promise<JourneyStatus>)
     const healthy = list.services.filter((s) => s.status === 'healthy').length
     return {
       resultsTitle: 'Apps',
-      results: [journey, ...apps],
+      results: [...journey, ...apps],
       counts: [
         { label: 'Apps', value: list.services.length },
         { label: 'Healthy', value: healthy },
@@ -170,7 +172,10 @@ function legacyToolText(deps: OverviewDeps, tool: string): string {
 export type ModuleOverviewDeps = Pick<
   OverviewDeps,
   'registry' | 'ctx' | 'canReadResults' | 'resultSources'
->
+> & {
+  /** Whether a module is registered on this server's kernel (a required one may not be). */
+  isRegistered: (moduleId: string) => boolean
+}
 
 /** One module's entry: identity, activation, and its results when readable. */
 export async function moduleOverview(
@@ -183,6 +188,7 @@ export async function moduleOverview(
     name: manifest.name,
     description: ownerModuleBlurb(manifest.id, manifest.description ?? ''),
     active,
+    unavailable: (manifest.requires ?? []).some((id) => !deps.isRegistered(id)),
   }
   const source = deps.resultSources[manifest.id]
   if (!active || !source)
@@ -206,10 +212,14 @@ export async function moduleOverview(
 
 export async function buildOverview(deps: OverviewDeps): Promise<Overview> {
   const modules: ModuleOverview[] = []
+  const registered = new Set(deps.manifests.map((m) => m.id))
+  const isRegistered = (id: string) => registered.has(id)
   for (const manifest of deps.manifests) {
     // Internal modules are the agent's own machinery: no owner-facing card.
     if (manifest.internal === true) continue
-    modules.push(await moduleOverview(manifest, deps.activations.get(manifest.id) === true, deps))
+    modules.push(
+      await moduleOverview(manifest, deps.activations.get(manifest.id) === true, { ...deps, isRegistered }),
+    )
   }
 
   const actions: OverviewAction[] = []

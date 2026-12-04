@@ -5,6 +5,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { BoughtDomain, DomainState } from '$lib/domains/contract'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * A bought domain on its way (plan/managed-domains.md): paid → registered →
@@ -23,11 +24,11 @@
     onfailed?: (error: string) => void
   } = $props()
 
-  const STEPS: { state: Exclude<DomainState, 'failed'>; label: string }[] = [
-    { state: 'charging', label: 'Payment' },
-    { state: 'registering', label: 'Registration' },
-    { state: 'configuring', label: 'DNS and email records' },
-    { state: 'active', label: 'Ready' },
+  const STEPS: { state: Exclude<DomainState, 'failed'>; label: () => string }[] = [
+    { state: 'charging', label: () => m.domains_step_payment() },
+    { state: 'registering', label: () => m.domains_step_registration() },
+    { state: 'configuring', label: () => m.domains_step_records() },
+    { state: 'active', label: () => m.domains_step_ready() },
   ]
   const ORDER: Record<DomainState, number> = {
     charging: 0,
@@ -51,21 +52,20 @@
         const body = raw as { domains?: BoughtDomain[] } | null
         if (!res.ok) {
           error = shownErrorOf(raw) ?? {
-            error: `Reading the domain’s state failed (HTTP ${res.status}).`,
+            error: m.domains_progress_read_failed({ status: res.status }),
             agent: null,
           }
           if (!stopped) timer = setTimeout(() => void poll(), pollMs)
           return
         }
         if (!Array.isArray(body?.domains))
-          throw new Error('The domain list came back empty-handed.')
+          throw new Error(m.domains_progress_list_empty())
         const found = body.domains.find((d) => d.name === name)
-        if (!found)
-          throw new Error(`${name} is not in the company’s domains (yet). Try again in a moment.`)
+        if (!found) throw new Error(m.domains_progress_not_found({ name }))
         error = null
         domain = found
         if (found.state === 'active') return onactive?.()
-        if (found.state === 'failed') return onfailed?.(found.error ?? 'The registration failed.')
+        if (found.state === 'failed') return onfailed?.(found.error ?? m.domains_registration_failed())
       } catch (err) {
         error = { error: err instanceof Error ? err.message : String(err), agent: null }
       }
@@ -85,11 +85,13 @@
     <ErrorNotice
       class="mt-4 leading-relaxed"
       testid="domain-failed"
-      error={`${domain.error ?? 'The registration failed.'} Nothing stays charged for a failed registration.`}
-      attempted={`Registering the bought domain ${name} (the control plane charges, registers and sets up DNS)`}
+      error={m.domains_failed_nothing_charged({
+        error: domain.error ?? m.domains_registration_failed(),
+      })}
+      attempted={m.domains_attempted_register_bought({ name })}
     />
   {:else}
-    <ol class="mt-4 space-y-2.5" aria-label="Progress">
+    <ol class="mt-4 space-y-2.5" aria-label={m.domains_progress_label()}>
       {#each STEPS as step, i (step.state)}
         <li
           class="flex items-center gap-3 text-sm {i <= current
@@ -105,14 +107,12 @@
           {:else}
             <span class="size-4" aria-hidden="true"></span>
           {/if}
-          {step.label}
+          {step.label()}
         </li>
       {/each}
     </ol>
     <p class="mt-4 text-xs text-muted-foreground" role="status">
-      {domain?.state === 'active'
-        ? `${name} is ready.`
-        : 'This takes a few minutes. It finishes on its own; nothing to do in your DNS.'}
+      {domain?.state === 'active' ? m.domains_ready({ name }) : m.domains_takes_minutes()}
     </p>
   {/if}
   {#if error}
@@ -120,7 +120,7 @@
       class="mt-3 leading-relaxed"
       error={error.error}
       agent={error.agent}
-      attempted={`Following the registration of ${name}`}
+      attempted={m.domains_attempted_follow({ name })}
     />
   {/if}
 </div>

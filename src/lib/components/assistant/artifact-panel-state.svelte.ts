@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 /**
  * The artifact beside the chat (plan/phase-artifacts.md): when the assistant
  * creates or changes an artifact (a tool step's `artifact`), the panel opens
@@ -56,7 +57,7 @@ export class ArtifactPanel {
     this.error = null
     try {
       const res = await this.#fetch(`/api/drive/artifacts/${encodeURIComponent(fileId)}`)
-      if (!res.ok) throw new Error(await messageOf(res, 'The artifact could not be opened.'))
+      if (!res.ok) throw new Error(await messageOf(res, m.chat_artifact_open_failed()))
       const body = (await res.json()) as ViewBody
       if (seq !== this.#seq) return
       this.view = { fileId, name: body.artifact.name, kind: body.artifact.kind, slideCount: body.artifact.slideCount, viewUrl: body.viewUrl }
@@ -65,7 +66,7 @@ export class ArtifactPanel {
       if (seq !== this.#seq) return
       console.error('[assistant] artifact load failed', err)
       this.status = 'failed'
-      this.error = err instanceof Error ? err.message : 'The artifact could not be opened.'
+      this.error = err instanceof Error ? err.message : m.chat_artifact_open_failed()
     }
   }
 
@@ -80,12 +81,12 @@ export class ArtifactPanel {
 
   /** Export PDF: saved in Drive next to the artifact (= artifacts.export_pdf). */
   exportPdf(): Promise<void> {
-    return this.#export('pdf', 'The PDF could not be made.')
+    return this.#export('pdf', m.chat_artifact_pdf_failed())
   }
 
   /** Export PowerPoint (decks): saved in Drive next to the deck (= artifacts.export_pptx). */
   exportPptx(): Promise<void> {
-    return this.#export('pptx', 'The PowerPoint file could not be made.')
+    return this.#export('pptx', m.chat_artifact_pptx_failed())
   }
 
   async #export(format: 'pdf' | 'pptx', failure: string): Promise<void> {

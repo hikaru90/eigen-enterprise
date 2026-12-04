@@ -13,6 +13,7 @@ import type {
   CallBrainDto,
   BrainAnswerDto,
   CallTokenDto,
+  CallCalendarPlacement,
 } from '$lib/calls/wire'
 import {
   brainListening,
@@ -143,6 +144,8 @@ export type CallsDeps = {
   brainAnswers: BrainAnswerStore
   /** The call's chat (./chat.ts): what the people in it write to each other. */
   chat: CallChatStore
+  /** Wish 1f63200c: places a call set up here in its host's calendar (Calendar's port in the live wiring). */
+  calendar: CallsCalendar
   now?: () => Date
   newId?: () => string
 }
@@ -187,6 +190,22 @@ export const MAX_CHUNK_AGE_MS = 6 * 60 * 60_000
 /** A chunk recorded before the call ended is still taken this long after it ended (the last chunk, a retry). */
 export const LATE_CHUNK_MS = 30 * 60_000
 
+/** A call set up here, as its host's calendar event (wish 1f63200c). */
+export type CallCalendarEvent = {
+  callId: string
+  title: string
+  startsAt: Date
+  endsAt: Date
+  timeZone: string
+  /** The colleagues invited: guests of the event, so it is in their calendars too. */
+  memberIds: string[]
+}
+
+/** Calendar as Calls reaches it: 'off' when Calendar is not running on this server; a refusal throws. */
+export type CallsCalendar = {
+  place(userId: string, event: CallCalendarEvent): Promise<'placed' | 'off'>
+}
+
 /** What Calls needs from company mail (companyMail() from $lib/server/mail in the live wiring). */
 export type CallsMail = {
   isConfigured(): Promise<boolean>
@@ -214,6 +233,8 @@ export type ScheduleInput = {
   inviteLater?: boolean
   /** The host's IANA time zone: the invitation shows times in it. */
   timeZone: unknown
+  /** Booked for a calendar event (Calendar's Add call): the event already carries it, so it is not placed again. */
+  fromCalendarEvent?: boolean
 }
 
 /** What a LiveKit webhook means for a call (webhook.ts maps the signed event to this). */
@@ -379,6 +400,19 @@ export function createCallsService(d: CallsDeps) {
     const heard = heardSegments(rec, await d.transcripts.list(rec.call.id), at)
     const written = heardChat(rec, await allChat(rec.call.id), at)
     return heardTranscriptText(mergeTurns(heardTurns(heard), chatTurns(written)), new Date(view.answeredAt ?? view.startedAt))
+  }
+
+  /**
+   * Wish 1f63200c: the call set up here goes into its host's calendar. The call stands
+   * whatever the calendar says: a refusal is reported in the result (and logged), never swallowed.
+   */
+  async function placeInCalendar(userId: string, event: CallCalendarEvent): Promise<CallCalendarPlacement> {
+    try {
+      return { state: await d.calendar.place(userId, event) }
+    } catch (err) {
+      console.error('[calls] placing a call in its host’s calendar failed', { callId: event.callId, err })
+      return { state: 'failed', error: err instanceof Error ? err.message : String(err) }
+    }
   }
 
   /** Every line of a call's chat (paged through the store). */
@@ -885,7 +919,17 @@ export function createCallsService(d: CallsDeps) {
       const res = await d.store.insert(rec)
       if (!res.ok) throw new Error(`calls: a meeting insert was refused as a context clash (${id})`)
       const sent = await sendInvitations(rec, host, guests, links, timeZone)
-      return { call: dto(rec, people), ...sent }
+      const calendar = input.fromCalendarEvent
+        ? undefined
+        : await placeInCalendar(host.id, {
+            callId: id,
+            title,
+            startsAt: window.start,
+            endsAt: window.end,
+            timeZone,
+            memberIds: invitees,
+          })
+      return { call: dto(rec, people), ...sent, ...(calendar ? { calendar } : {}) }
     },
 
     /**
@@ -1273,13 +1317,41 @@ export function createCallsService(d: CallsDeps) {
     },
 
     /**
+     * The summary of an ended call's whole transcript (wish 8dc2591e): for a
+     * member who was in the call (the transcript's own read rule) and did not
+     * switch the Brain on (they get the Brain recap). Written on this request,
+     * kept for them (the same per-person slot as the recap), posted nowhere.
+     */
+    async transcriptSummary(userId: string, id: string): Promise<{ summary: string }> {
+      await brainMember(userId)
+      const rec = await visible(userId, id)
+      const p = rec.participants.find((x) => x.userId === userId)
+      if (!p || p.joinedAt === null) throw new CallsError('forbidden', 'only people who were in the call can read its transcript')
+      if (isLive(rec.call.state)) throw new CallsError('conflict', 'the summary is there once the call is over')
+      if (brainTurnedOnBy(rec).includes(userId)) throw new CallsError('conflict', 'you switched the Company Brain on in this call: make its recap (calls.brain_recap)')
+      const view = dto(rec, await peopleById())
+      const said = heardTranscriptText(mergeTurns(heardTurns(await d.transcripts.list(id)), chatTurns(await allChat(id))), new Date(view.answeredAt ?? view.startedAt))
+      if (said.trim() === '') throw new CallsError('conflict', 'No transcript for this call')
+      const summary = (await d.brain.recap({ userId, callTitle: rec.call.title, people: peopleInCall(view), heard: said, whole: true })).trim()
+      if (summary === '') throw new Error(`calls: the model gave an empty call summary (${id})`)
+      await d.brainAnswers.saveRecap(id, userId, summary, now())
+      return { summary }
+    },
+
+    /**
      * My /calls rows' summary (wish 397dfda6): per call I may recap (over, and I
      * switched the Company Brain on in it) the recap I already made, or null —
      * then the row offers "Make summary". Calls I may not recap are absent.
      */
     async recapsForList(userId: string, calls: CallDto[]): Promise<Record<string, string | null>> {
-      const offered = calls
-        .filter((c) => !isLive(c.state) && c.brain.turnedOnBy.includes(userId))
+      // The Brain recap for whoever switched it on; for everyone else who was in it, the summary of
+      // its transcript (wish 8dc2591e) — offered only where there is one.
+      const ended = calls.filter((c) => !isLive(c.state))
+      const joined = ended.filter((c) => !c.brain.turnedOnBy.includes(userId) && c.participants.some((p) => p.userId === userId && p.joinedAt !== null))
+      const ids = joined.map((c) => c.id)
+      const [said, written] = await Promise.all([d.transcripts.countByCall(ids), d.chat.countByCall(ids)])
+      const offered = ended
+        .filter((c) => c.brain.turnedOnBy.includes(userId) || (said.get(c.id) ?? 0) + (written.get(c.id) ?? 0) > 0)
         .map((c) => c.id)
       const kept = await d.brainAnswers.recapsFor(userId, offered)
       return Object.fromEntries(offered.map((id) => [id, kept.get(id) ?? null]))

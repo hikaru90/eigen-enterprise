@@ -6,7 +6,7 @@ import {
   liveContactsDeps,
   personActor,
 } from '../../../../http'
-import { listContacts, logContact, normaliseTag, shareChoices } from '../../../../service'
+import { deleteContact, listContacts, logContact, normaliseTag, shareChoices } from '../../../../service'
 
 /**
  * /m/email/people: the people you know — every contact you may see, filtered
@@ -46,6 +46,20 @@ export const actions = {
       async () => {
         await logContact(await liveContactsDeps(), actor, id, formLogInput(form))
         return { action: 'log' as const, id }
+      },
+      id,
+    )
+  },
+  /** "Delete" on a row (Contribute 830cd748): the same rule as the contact's own page. */
+  delete: async ({ locals, request }) => {
+    const actor = personActor(locals.user)
+    const form = await request.formData()
+    const id = typeof form.get('id') === 'string' ? (form.get('id') as string) : ''
+    return contactsAction(
+      'delete',
+      async () => {
+        await deleteContact(await liveContactsDeps(), actor, id)
+        return { action: 'delete' as const, id }
       },
       id,
     )

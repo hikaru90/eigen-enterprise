@@ -3,6 +3,7 @@
   import { authClient } from '$lib/auth-client'
   import { Button } from '$lib/components/ui/button'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Create your passkey" right after an account is made from a link (invite, claim): the way back
@@ -40,13 +41,13 @@
         error =
           ('code' in res.error && res.error.code === 'canceled') ||
           /cancel/i.test(res.error.message ?? '')
-            ? 'The passkey prompt was cancelled. Try again.'
-            : res.error.message || 'The passkey could not be created.'
+            ? m.auth_passkey_cancelled_retry()
+            : res.error.message || m.auth_passkey_not_created()
         return
       }
       window.location.href = resolve(doneHref)
     } catch (err) {
-      error = err instanceof Error ? err.message : 'The passkey could not be created.'
+      error = err instanceof Error ? err.message : m.auth_passkey_not_created()
     } finally {
       busy = false
     }
@@ -55,8 +56,8 @@
 
 <div class="space-y-4" data-testid="{testId}-passkey-step">
   <p class="text-xs">
-    Your device saves the passkey and unlocks it with your fingerprint, face or device PIN. No
-    password, no code by email. Signed in as <strong>{email}</strong>.
+    {m.auth_passkey_explain()}
+    {m.auth_passkey_signed_in_as()} <strong>{email}</strong>.
   </p>
   <Button
     type="button"
@@ -65,7 +66,7 @@
     disabled={busy}
     data-testid="{testId}-create-passkey"
   >
-    {busy ? 'Waiting for your device…' : 'Create a passkey'}
+    {busy ? m.auth_passkey_waiting_device() : m.auth_passkey_create()}
   </Button>
   {#if error}
     <ErrorNotice
@@ -85,7 +86,7 @@
       <a
         href={resolve(doneHref)}
         class="underline underline-offset-4"
-        data-testid="{testId}-skip-confirm">Continue without a passkey</a
+        data-testid="{testId}-skip-confirm">{m.auth_passkey_continue_without()}</a
       >
     </div>
   {:else}
@@ -94,7 +95,7 @@
         type="button"
         class="underline underline-offset-4"
         onclick={() => (confirmSkip = true)}
-        data-testid="{testId}-skip-passkey">Skip for now</button
+        data-testid="{testId}-skip-passkey">{m.auth_passkey_skip()}</button
       >
     </p>
   {/if}

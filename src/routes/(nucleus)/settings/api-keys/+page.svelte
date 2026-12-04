@@ -11,6 +11,7 @@
   import * as Dialog from '$lib/components/ui/dialog'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   let { data }: { data: PageData } = $props()
@@ -41,7 +42,7 @@
   )
 
   function formatRelativeTime(date: Date | null): string {
-    if (!date) return 'Never used'
+    if (!date) return m.settings_apikeys_never_used()
     const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
     const diffMs = new Date(date).getTime() - Date.now()
     const diffSec = Math.round(diffMs / 1000)
@@ -77,7 +78,7 @@
   async function generateKey() {
     const trimmed = keyName.trim()
     if (!trimmed) {
-      error = 'Please enter a name for this key.'
+      error = m.settings_apikeys_name_required()
       return
     }
     generating = true
@@ -90,7 +91,7 @@
         body: JSON.stringify({ name: trimmed, mailSend: keyMailSend, mcp: keyMcp }),
       })
       if (!res.ok) {
-        const text = await res.text().catch(() => 'Unknown error')
+        const text = await res.text().catch(() => m.settings_apikeys_unknown_error())
         throw new Error(text)
       }
       const result = await res.json()
@@ -131,7 +132,7 @@
       body: JSON.stringify(patch),
     })
     if (!res.ok) {
-      error = `Could not change the key (${res.status})`
+      error = m.settings_apikeys_change_failed({ status: res.status })
       return
     }
     keys = keys.map((k) => (k.id === id ? { ...k, ...patch } : k))
@@ -151,7 +152,7 @@
         method: 'DELETE',
         credentials: 'include',
       })
-      if (!res.ok) throw new Error('Failed to delete key')
+      if (!res.ok) throw new Error(m.settings_apikeys_delete_failed())
       keys = keys.filter((k) => k.id !== keyToDelete!.id)
       confirmDeleteOpen = false
       keyToDelete = null
@@ -164,28 +165,26 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('API keys', 'Settings')}</title>
+  <title>{docTitle(m.settings_section_api_keys(), m.settings_title())}</title>
 </svelte:head>
 
 <div class="space-y-6">
   <header>
-    <h2 class="text-base font-semibold tracking-tight">API keys</h2>
-    <p class="mt-1 text-sm text-foreground/60">Connect other tools to your company's data.</p>
+    <h2 class="text-base font-semibold tracking-tight">{m.settings_section_api_keys()}</h2>
+    <p class="mt-1 text-sm text-foreground/60">{m.settings_apikeys_intro()}</p>
   </header>
 
   <!-- Usage instructions -->
   <div class="rounded-sm border border-black/10 px-4 py-3 dark:border-white/10 space-y-3">
     <div>
-      <p class="text-xs font-medium text-foreground">Connect to MCP tools</p>
+      <p class="text-xs font-medium text-foreground">{m.settings_apikeys_mcp_title()}</p>
       <p class="text-muted-foreground mt-1 text-xs leading-relaxed">
-        Eigen exposes a Model Context Protocol (MCP) server that lets AI assistants like Claude,
-        Cursor, and other MCP-compatible clients read and write your memory. Add the configuration
-        below to your client's MCP settings.
+        {m.settings_apikeys_mcp_body()}
       </p>
     </div>
 
     <div class="space-y-1.5">
-      <p class="text-xs font-medium text-foreground">Endpoint</p>
+      <p class="text-xs font-medium text-foreground">{m.settings_apikeys_endpoint()}</p>
       <code
         class="block text-xs font-mono break-all rounded-sm bg-black/5 dark:bg-white/5 px-2 py-1.5 text-foreground"
         >{$page.url.origin}{base}/api/mcp</code
@@ -193,7 +192,7 @@
     </div>
 
     <div class="space-y-1.5">
-      <p class="text-xs font-medium text-foreground">Header</p>
+      <p class="text-xs font-medium text-foreground">{m.settings_apikeys_header()}</p>
       <code
         class="block text-xs font-mono rounded-sm bg-black/5 dark:bg-white/5 px-2 py-1.5 text-foreground"
         >Authorization: Bearer &lt;your-api-key&gt;</code
@@ -201,7 +200,7 @@
     </div>
 
     <div class="space-y-1.5">
-      <p class="text-xs font-medium text-foreground">Example (Claude Desktop)</p>
+      <p class="text-xs font-medium text-foreground">{m.settings_apikeys_example()}</p>
       <pre
         class="text-xs font-mono leading-relaxed rounded-sm bg-black/5 dark:bg-white/5 px-2 py-1.5 text-foreground overflow-x-auto">{`{
   "mcpServers": {
@@ -220,14 +219,14 @@
     class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] border border-black/10 bg-card"
   >
     <Card.Header>
-      <Card.Title class="text-sm">Generate API key</Card.Title>
+      <Card.Title class="text-sm">{m.settings_apikeys_generate_title()}</Card.Title>
       <Card.Description class="text-muted-foreground text-xs">
-        Create a key to connect MCP tools to your account. You will only see the full key once.
+        {m.settings_apikeys_generate_description()}
       </Card.Description>
     </Card.Header>
     <Card.Content>
       <Button variant="outline" size="sm" class="rounded-[4px]" onclick={openDialog}>
-        Generate new key
+        {m.settings_apikeys_generate_new()}
       </Button>
     </Card.Content>
   </Card.Root>
@@ -236,11 +235,11 @@
     class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] border border-black/10 bg-card"
   >
     <Card.Header>
-      <Card.Title class="text-sm">Your API keys</Card.Title>
+      <Card.Title class="text-sm">{m.settings_apikeys_yours()}</Card.Title>
     </Card.Header>
     <Card.Content>
       {#if allKeys.length === 0}
-        <p class="text-muted-foreground text-xs">No API keys yet.</p>
+        <p class="text-muted-foreground text-xs">{m.settings_apikeys_empty()}</p>
       {:else}
         <div class="space-y-2">
           {#each allKeys as key (key.id)}
@@ -254,11 +253,11 @@
                     {key.keyPrefix}
                   </p>
                 {:else}
-                  <p class="text-muted-foreground text-xs italic">No key generated</p>
+                  <p class="text-muted-foreground text-xs italic">{m.settings_apikeys_no_key()}</p>
                 {/if}
                 {#if key.createdAt}
                   <p class="text-muted-foreground text-xs">
-                    Created {new Date(key.createdAt).toLocaleDateString()}
+                    {m.settings_apikeys_created({ date: new Date(key.createdAt).toLocaleDateString() })}
                   </p>
                 {/if}
                 <p
@@ -267,8 +266,8 @@
                     : 'text-muted-foreground'}"
                 >
                   {key.lastUsedAt
-                    ? `Last used ${formatRelativeTime(key.lastUsedAt)}`
-                    : 'Never used'}
+                    ? m.settings_apikeys_last_used({ when: formatRelativeTime(key.lastUsedAt) })
+                    : m.settings_apikeys_never_used()}
                 </p>
               </div>
               <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
@@ -285,13 +284,13 @@
                   checked={key.mailSend}
                   onchange={(e) => void setScope(key.id, { mailSend: e.currentTarget.checked })}
                 />
-                Can send mail
+                {m.settings_apikeys_can_send_mail()}
               </label>
               <button
                 type="button"
                 class="ml-2 shrink-0 rounded-sm p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950"
                 onclick={() => confirmDelete(key.id, key.name)}
-                aria-label="Delete key"
+                aria-label={m.settings_apikeys_delete_key()}
               >
                 <Trash2 class="size-3.5" strokeWidth={1.75} />
               </button>
@@ -316,16 +315,16 @@
   <Dialog.Content class="max-w-sm rounded-[4px]">
     {#if !generatedKey}
       <Dialog.Header>
-        <Dialog.Title>New API key</Dialog.Title>
-        <Dialog.Description>Give this key a name so you can identify it later.</Dialog.Description>
+        <Dialog.Title>{m.settings_apikeys_new_title()}</Dialog.Title>
+        <Dialog.Description>{m.settings_apikeys_new_description()}</Dialog.Description>
       </Dialog.Header>
 
       <div class="space-y-1.5">
-        <Label for="key-name" class="text-xs">Key name</Label>
+        <Label for="key-name" class="text-xs">{m.settings_apikeys_key_name()}</Label>
         <Input
           id="key-name"
           class="rounded-[4px] text-xs h-8"
-          placeholder="e.g. cursor, claude"
+          placeholder={m.settings_apikeys_key_name_placeholder()}
           bind:value={keyName}
           onkeydown={(e) => {
             if (e.key === 'Enter') void generateKey()
@@ -335,11 +334,11 @@
         />
         <label class="flex items-center gap-1.5 pt-1 text-xs">
           <input type="checkbox" bind:checked={keyMcp} disabled={generating} />
-          MCP access (/api/mcp: the memory tools for an agent)
+          {m.settings_apikeys_mcp_access()}
         </label>
         <label class="flex items-center gap-1.5 pt-1 text-xs">
           <input type="checkbox" bind:checked={keyMailSend} disabled={generating} />
-          Can send mail (POST /api/mail/send, sends at once, no approval)
+          {m.settings_apikeys_mail_access()}
         </label>
         {#if error}
           <ErrorNotice
@@ -358,7 +357,7 @@
           onclick={closeDialog}
           disabled={generating}
         >
-          Cancel
+          {m.settings_apikeys_cancel()}
         </Button>
         <Button
           size="sm"
@@ -366,14 +365,14 @@
           onclick={() => void generateKey()}
           disabled={generating}
         >
-          {generating ? 'Generating...' : 'Generate'}
+          {generating ? m.settings_apikeys_generating() : m.settings_apikeys_generate()}
         </Button>
       </Dialog.Footer>
     {:else}
       <Dialog.Header>
-        <Dialog.Title>Your new API key</Dialog.Title>
+        <Dialog.Title>{m.settings_apikeys_your_new_title()}</Dialog.Title>
         <Dialog.Description>
-          Copy this key now — you won't be able to see it again.
+          {m.settings_apikeys_copy_now()}
         </Dialog.Description>
       </Dialog.Header>
 
@@ -387,7 +386,7 @@
             type="button"
             class="absolute right-1.5 top-1.5 rounded-sm p-1 text-muted-foreground hover:bg-black/10 dark:hover:bg-white/10"
             onclick={() => void copyKey()}
-            aria-label="Copy key"
+            aria-label={m.settings_apikeys_copy_key()}
           >
             {#if copied}
               <Check class="size-4 text-green-500" strokeWidth={2} />
@@ -397,12 +396,12 @@
           </button>
         </div>
         <p class="text-xs text-amber-600 dark:text-amber-400">
-          This key will not be shown again after you close this dialog.
+          {m.settings_apikeys_not_shown_again()}
         </p>
       </div>
 
       <Dialog.Footer>
-        <Button size="sm" class="rounded-[4px]" onclick={closeDialog}>Done</Button>
+        <Button size="sm" class="rounded-[4px]" onclick={closeDialog}>{m.settings_apikeys_done()}</Button>
       </Dialog.Footer>
     {/if}
   </Dialog.Content>
@@ -412,9 +411,9 @@
 <Dialog.Root bind:open={confirmDeleteOpen}>
   <Dialog.Content class="max-w-sm rounded-[4px]">
     <Dialog.Header>
-      <Dialog.Title>Delete API key</Dialog.Title>
+      <Dialog.Title>{m.settings_apikeys_delete_title()}</Dialog.Title>
       <Dialog.Description>
-        Are you sure you want to delete "{keyToDelete?.name}"? This action cannot be undone.
+        {m.settings_apikeys_delete_confirm({ name: keyToDelete?.name ?? '' })}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
@@ -428,7 +427,7 @@
         }}
         disabled={deleting}
       >
-        Cancel
+        {m.settings_apikeys_cancel()}
       </Button>
       <Button
         variant="destructive"
@@ -437,7 +436,7 @@
         onclick={() => void deleteKey()}
         disabled={deleting}
       >
-        {deleting ? 'Deleting...' : 'Delete'}
+        {deleting ? m.settings_apikeys_deleting() : m.settings_apikeys_delete()}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>

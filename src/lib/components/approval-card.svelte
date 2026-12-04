@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ApprovalDecision } from '$lib/chat/approvals-client'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
 
   type Props = {
     /** The gated action in plain words. */
@@ -18,10 +19,10 @@
 
   let { action, tool, status, canDecide, deciding, error, ondecide }: Props = $props()
 
-  const decidedLabel: Record<'approved' | 'denied' | 'unavailable', string> = {
-    approved: 'Approved',
-    denied: 'Denied',
-    unavailable: 'This request can no longer be decided here.',
+  const decidedLabel: Record<'approved' | 'denied' | 'unavailable', () => string> = {
+    approved: () => m.ui_approval_approved(),
+    denied: () => m.ui_approval_denied(),
+    unavailable: () => m.ui_approval_unavailable(),
   }
 </script>
 
@@ -29,9 +30,9 @@
   class="my-2 rounded-2xl border-2 border-black bg-white px-4 py-3 text-black"
   data-testid="approval-card"
 >
-  <p class="text-xs font-medium tracking-[0.2em] text-black/60 uppercase">Needs your approval</p>
+  <p class="text-xs font-medium tracking-[0.2em] text-black/60 uppercase">{m.ui_approval_needs_you()}</p>
   <p class="mt-1 text-sm font-medium wrap-break-word">{action}</p>
-  <p class="text-xs text-black/50 wrap-break-word">{tool} · has not run yet</p>
+  <p class="text-xs text-black/50 wrap-break-word">{m.ui_approval_not_run_yet({ tool })}</p>
 
   {#if status === 'pending'}
     {#if canDecide}
@@ -42,7 +43,7 @@
           disabled={deciding}
           onclick={() => ondecide('approved')}
         >
-          Approve
+          {m.ui_approval_approve()}
         </button>
         <button
           type="button"
@@ -50,15 +51,15 @@
           disabled={deciding}
           onclick={() => ondecide('denied')}
         >
-          Deny
+          {m.ui_approval_deny()}
         </button>
       </div>
     {:else}
-      <p class="mt-2 text-xs text-black/60">Waiting for the owner to decide.</p>
+      <p class="mt-2 text-xs text-black/60">{m.ui_approval_waiting()}</p>
     {/if}
   {:else}
     <p class="mt-2 text-xs font-medium" data-testid="approval-card-decision">
-      {decidedLabel[status]}
+      {decidedLabel[status]()}
     </p>
   {/if}
 

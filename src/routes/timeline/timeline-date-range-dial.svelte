@@ -17,6 +17,7 @@
     formatParseDateRangeHttpError,
     type TimelineDatePresetId,
   } from '$lib/memory/timeline-date-range'
+  import { m } from '$lib/paraglide/messages.js'
 
   export type TimelineDateRangeValue = {
     from: string | null
@@ -49,9 +50,9 @@
   let error = $state<ShownError | null>(null)
 
   const presets: { id: TimelineDatePresetId; label: string }[] = [
-    { id: 'last-week', label: 'Last week' },
-    { id: 'last-month', label: 'Last month' },
-    { id: 'all-time', label: 'All time' },
+    { id: 'last-week', label: m.memory_timeline_range_last_week() },
+    { id: 'last-month', label: m.memory_timeline_range_last_month() },
+    { id: 'all-time', label: m.memory_timeline_range_all_time() },
   ]
 
   const dialActive = $derived(label.trim().toLowerCase() !== 'all time')
@@ -115,7 +116,7 @@
   <Popover.Trigger
     id="timeline-date-range-trigger"
     class={graphFilterTriggerClass(dialActive, 'label')}
-    aria-label="Date range: {label}"
+    aria-label={m.memory_timeline_range_label({ label })}
     aria-expanded={open}
     aria-controls="timeline-date-range-panel"
   >
@@ -130,16 +131,18 @@
     aria-labelledby="timeline-date-range-trigger"
   >
     <div id="timeline-date-range-panel" class="flex flex-col gap-2">
-      <p class="text-muted-foreground font-mono text-xs uppercase tracking-wide">Date range</p>
+      <p class="text-muted-foreground font-mono text-xs uppercase tracking-wide">
+        {m.memory_timeline_range_title()}
+      </p>
       <div class="flex gap-1.5">
         <Input
           class="h-8 flex-1 font-mono text-xs"
           containerClass="flex-1"
-          placeholder="e.g. last 2 weeks"
+          placeholder={m.memory_timeline_range_placeholder()}
           bind:value={phrase}
           disabled={submitting}
           onkeydown={onPhraseKeydown}
-          aria-label="Date range phrase"
+          aria-label={m.memory_timeline_range_phrase()}
         />
         <Button
           type="button"
@@ -152,7 +155,7 @@
           {#if submitting}
             <LoaderCircleIcon class="size-3.5 animate-spin" aria-hidden="true" />
           {:else}
-            Go
+            {m.memory_timeline_range_go()}
           {/if}
         </Button>
       </div>

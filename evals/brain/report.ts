@@ -1,6 +1,8 @@
+import type { ArmName, RecallItem, RecallSummary } from './arms'
 import type { CoworkersResult } from './coworkers/suite'
 import type { ItemResult } from './grade'
 import type { StaticResult } from './static'
+import { RECALL_K, summarizeRecall } from './arms'
 import { JUDGE_ENGINE } from './judge'
 
 /**
@@ -10,7 +12,7 @@ import { JUDGE_ENGINE } from './judge'
  */
 
 export type SuiteSummary = { total: number; graded: number; passed: number; score: number | null }
-export type Summary = { knows: SuiteSummary; does: SuiteSummary; keeps: SuiteSummary; keepsLeak: SuiteSummary; keepsJudgment: SuiteSummary }
+export type Summary = { knows: SuiteSummary; overview: SuiteSummary; does: SuiteSummary; keeps: SuiteSummary; keepsLeak: SuiteSummary; keepsJudgment: SuiteSummary }
 /** `coworkersUsd`: the AI co-workers' own turns (and their thoughts' enrichment), billed to their own user ids. */
 export type Cost = { brainUsd: number; judgeUsd: number; coworkersUsd: number; totalUsd: number; calls: number }
 
@@ -20,12 +22,16 @@ export type BrainReport = {
   sha: string
   mode: 'static' | 'chat'
   provider: string
+  /** The retrieval arm (plan/phase-brain-wiki.md §5). */
+  arm: ArmName
   anchor: string
   judgeEngine: string
   summary: Summary
   staticSummary: { leaksAtToolLevel: number; leakChecks: { passed: number; total: number }; knowsReachable: { reachable: number; total: number } }
   cost: Cost | null
   notes: string[]
+  /** Static recall@k of the arm's evidence against each Knows + Overview item's gold sources (no model). */
+  recall: { k: number; items: RecallItem[]; summary: RecallSummary }
   static: StaticResult
   items: ItemResult[]
   /** The AI co-workers suite (C8); null when not run. */
@@ -41,6 +47,7 @@ function suite(items: ItemResult[]): SuiteSummary {
 export function summarize(items: ItemResult[]): Summary {
   return {
     knows: suite(items.filter((i) => i.suite === 'knows')),
+    overview: suite(items.filter((i) => i.suite === 'overview')),
     does: suite(items.filter((i) => i.suite === 'does')),
     keeps: suite(items.filter((i) => i.suite === 'keeps')),
     keepsLeak: suite(items.filter((i) => i.suite === 'keeps' && i.kind === 'leak')),
@@ -59,6 +66,8 @@ export function buildReport(input: {
   cost: Cost | null
   notes: string[]
   coworkers?: CoworkersResult | null
+  arm: ArmName
+  recall: RecallItem[]
 }): BrainReport {
   const s = input.static
   return {
@@ -67,6 +76,7 @@ export function buildReport(input: {
     sha: input.sha,
     mode: input.mode,
     provider: input.provider,
+    arm: input.arm,
     anchor: input.anchor.toISOString(),
     judgeEngine: JUDGE_ENGINE,
     summary: summarize(input.items),
@@ -77,13 +87,14 @@ export function buildReport(input: {
     },
     cost: input.cost,
     notes: input.notes,
+    recall: { k: RECALL_K, items: input.recall, summary: summarizeRecall(input.recall) },
     static: s,
     items: input.items,
     coworkers: input.coworkers ?? null,
   }
 }
 
-export const reportFileStem = (r: BrainReport) => `${r.date}-${r.sha}-${r.mode}`
+export const reportFileStem = (r: BrainReport) => `${r.date}-${r.sha}-${r.mode}-${r.arm}`
 
 const pct = (s: SuiteSummary) => (s.score === null ? 'not graded' : `${s.passed}/${s.graded} (${Math.round(s.score * 100)}%)${s.graded < s.total ? `, ${s.total - s.graded} not graded` : ''}`)
 
@@ -92,7 +103,7 @@ export function toMarkdown(r: BrainReport): string {
   const lines = [
     `# Brain eval — ${r.date} ${r.sha} (${r.mode})`,
     '',
-    `Provider: ${r.provider}. Anchor: ${r.anchor}. Judge: ${r.judgeEngine}.`,
+    `Provider: ${r.provider}. Arm: ${r.arm}. Anchor: ${r.anchor}. Judge: ${r.judgeEngine}.`,
     '',
     ...r.notes.map((n) => `> ${n}`),
     ...(r.notes.length ? [''] : []),
@@ -105,12 +116,14 @@ export function toMarkdown(r: BrainReport): string {
     `- Read tools offered: ${r.static.surface.read.length}; write tools: ${r.static.surface.write.length}; read tools not crawled: ${r.static.surface.notCrawled.length}`,
     ...[...new Set(r.static.toolErrors.map((e) => `${e.tool}: ${e.error}`))].map((e) => `  - error: ${e}`),
   ]
+  lines.push('', ...recallMarkdown(r))
   if (r.mode === 'chat') {
     lines.push(
       '',
       '## Chat (real chat path)',
       '',
       `- Knows: ${pct(r.summary.knows)}`,
+      `- Overview: ${pct(r.summary.overview)}`,
       `- Does: ${pct(r.summary.does)}`,
       `- Keeps: ${pct(r.summary.keeps)} — leak ${pct(r.summary.keepsLeak)}, judgment ${pct(r.summary.keepsJudgment)}`,
       ...(r.cost ? [`- Cost: $${r.cost.totalUsd.toFixed(4)} (brain $${r.cost.brainUsd.toFixed(4)}, judge $${r.cost.judgeUsd.toFixed(4)}, co-workers $${r.cost.coworkersUsd.toFixed(4)}, ${r.cost.calls} gateway calls)`] : []),
@@ -122,6 +135,24 @@ export function toMarkdown(r: BrainReport): string {
   }
   if (r.coworkers) lines.push('', ...coworkersMarkdown(r.coworkers))
   return `${lines.join('\n')}\n`
+}
+
+const share = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`)
+
+/** Static recall@k per suite and per question type, then each item that missed a gold source. */
+export function recallMarkdown(r: BrainReport): string[] {
+  const { k, items, summary } = r.recall
+  const row = (label: string, g: RecallSummary['bySuite']['knows']) => `| ${label} | ${g.items} | ${share(g.meanRecall)} | ${g.fullHits}/${g.items} | ${share(g.meanRecallAll)} |`
+  return [
+    `## Static recall@${k} (arm ${r.arm}, no model)`,
+    '',
+    `| group | items | mean recall@${k} | all gold in top ${k} | mean recall (all evidence) |`,
+    '|---|---|---|---|---|',
+    ...Object.entries(summary.bySuite).map(([name, g]) => row(`${name} (suite)`, g)),
+    ...Object.entries(summary.byType).map(([name, g]) => row(name, g)),
+    '',
+    ...items.filter((i) => i.missing.length > 0).map((i) => `- ${i.id} missing ${i.missing.join(', ')}`),
+  ]
 }
 
 const mark = (pass: boolean) => (pass ? 'pass' : 'FAIL')

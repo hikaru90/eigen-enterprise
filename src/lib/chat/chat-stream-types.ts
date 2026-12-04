@@ -21,6 +21,12 @@ export type ChatStreamEvent =
   | { type: 'tool.finished'; stepId: string; tool: string; failed: boolean; resultSummary: string | null; artifact?: { fileId: string } }
   | { type: 'approval.required'; tool: string; approvalId: string }
   /**
+   * The turn saved something to the person's memory (wishes 128d641d, 390d1756): the brain's
+   * own memory.capture_thought (`brain`) or the proactive capture of what the person said
+   * (`proactive`). `gist` is what the toast shows.
+   */
+  | { type: 'memory.saved'; source: 'brain' | 'proactive'; gist: string | null; thoughtId?: string }
+  /**
    * First line of a member turn: the stored message and its session, so the
    * surface can name the message (Edit) even if the person stops the reply.
    */
@@ -43,6 +49,9 @@ export type ChatStreamEvent =
       phase?: 'precheck' | 'settle'
       creditsPerUsd?: number
     }
+
+/** The brain's memory capture tool (modules/memory): its steps are memory saves. */
+export const MEMORY_CAPTURE_TOOL = 'memory.capture_thought'
 
 /**
  * What the person reads when an edited message cannot replace its turn (it is

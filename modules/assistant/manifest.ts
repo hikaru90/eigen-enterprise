@@ -2,7 +2,16 @@ import type { ModuleManifest } from '$lib/kernel/modules'
 
 export const ASSISTANT_MODULE_ID = 'assistant'
 
-export const ASSISTANT_TOOL_NAMES = ['assistant.conversation_rename'] as const
+export const ASSISTANT_TOOL_NAMES = [
+  'assistant.conversation_list',
+  'assistant.conversation_get',
+  'assistant.conversation_rename',
+  'assistant.conversation_compact',
+  // Wish 8ec921d9: the brain keeps "I'll tell you when …" (follow-up-tools.ts).
+  'assistant.follow_up_schedule',
+  'assistant.follow_up_list',
+  'assistant.follow_up_cancel',
+] as const
 
 /**
  * The Assistant (owner, 2026-11-12: every sidebar entry is a plugin, the
@@ -16,8 +25,8 @@ export const ASSISTANT_TOOL_NAMES = ['assistant.conversation_rename'] as const
  * Not in it — the core, which other plugins use (decision log, round 5):
  * the durable agent engine and its runs (/api/agent/**), the kernel registry,
  * approvals (/api/approvals), the company activity log (/assistant/activity)
- * and speech (/api/tts, dictation). Its one tool names a person's own
- * conversation (assistant.conversation_rename); the agent's other hands are
+ * and speech (/api/tts, dictation). Its tools list the conversations, read a
+ * person's own chat back and name it (assistant.conversation_*); the agent's other hands are
  * the other plugins' tools and the internal orchestrator module.
  */
 export const assistantManifest: ModuleManifest = {

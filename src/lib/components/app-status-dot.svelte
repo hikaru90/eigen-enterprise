@@ -1,7 +1,13 @@
 <script lang="ts">
+  import { m } from '$lib/paraglide/messages.js'
+
   let { status }: { status: 'healthy' | 'deploying' | 'failed' } = $props()
   const label = $derived(
-    status === 'healthy' ? 'Healthy' : status === 'deploying' ? 'Deploying' : 'Failed',
+    status === 'healthy'
+      ? m.modules_app_healthy()
+      : status === 'deploying'
+        ? m.modules_app_stage_deploying()
+        : m.modules_app_stage_failed(),
   )
   const color = $derived(
     status === 'healthy'

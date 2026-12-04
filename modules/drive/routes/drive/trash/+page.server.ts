@@ -1,8 +1,10 @@
 import type { PageServerLoad } from '$lib/module-kit/types'
+import { DRIVE_LISTING } from '../../../invalidation'
 import { driveService, drivePage, requestActor } from '../../../seam'
 
 /** Trash: what you (or others, in what you can change) moved to the trash. */
 export const load = (async (event) => {
+  event.depends(DRIVE_LISTING)
   const actor = requestActor(event)
   const drive = await driveService()
   return drivePage(async () => {

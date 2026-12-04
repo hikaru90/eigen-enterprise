@@ -108,7 +108,7 @@
         >
         {#if profile?.canManage}
           <a
-            href="{resolve('/settings/coworkers')}#coworker-{c.id}"
+            href="{resolve('/coworkers')}#coworker-{c.id}"
             class="text-sm font-medium underline-offset-4 hover:underline"
             data-testid="coworker-profile-edit">Change in Settings → Co-workers</a
           >

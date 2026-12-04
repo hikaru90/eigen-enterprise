@@ -30,6 +30,8 @@ export const messageConversationMembers = pgTable(
     lastReadAt: timestamp('last_read_at', { withTimezone: true }),
     /** Last heartbeat while the person had this conversation open (push suppression). */
     viewingAt: timestamp('viewing_at', { withTimezone: true }),
+    /** Last new-message push to the person's devices (migration 0233): a later read clears them all (wish 0c009f9c). */
+    pushedAt: timestamp('pushed_at', { withTimezone: true }),
     joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.conversationId, t.userId], name: 'message_conversation_members_pk' })],
@@ -52,6 +54,8 @@ export const messages = pgTable('messages', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   /** A call line (0123): how a DM/channel call ended; null for ordinary messages. One per call. */
   call: jsonb('call').$type<{ callId: string; outcome: 'ended' | 'missed' | 'declined'; durationSeconds: number | null }>(),
+  /** Written by AI (0225, wish 49a4c24a): the principal at post time; null = the author typed it. */
+  sentBy: jsonb('sent_by').$type<{ kind: 'assistant' | 'coworker'; agentId: string | null }>(),
 }, (t) => [
   /** Keyword search inside a conversation (0207). */
   index('messages_body_fts_idx').using('gin', sql`to_tsvector('simple', ${t.body})`),
@@ -111,6 +115,8 @@ export const messageAttachments = pgTable(
     size: bigint('size', { mode: 'number' }).notNull(),
     /** Set: this file is the message's dictated voice recording, this long (0156). Null for ordinary files. */
     voiceDurationMs: integer('voice_duration_ms'),
+    /** A Drive file shared as a link (0220, Contribute 80e2808a), not uploaded into the conversation's folder. */
+    link: boolean('link').default(false).notNull(),
   },
   (t) => [primaryKey({ columns: [t.messageId, t.fileId], name: 'message_attachments_pk' })],
 )

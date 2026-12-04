@@ -14,7 +14,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
   const notify = vi.fn(async () => {})
   const deps: AssignedTaskDeps = {
     store: memoryAssignedTaskStore(),
-    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people },
+    directory: { get: async (id) => people.find((p) => p.id === id) ?? null, list: async () => people, formerName: async () => null },
     notify,
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')
@@ -32,7 +32,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
 
 describe('tasks.* tools', () => {
   it('the memory module owns the tasks namespace and lists every task tool', () => {
-    expect(memoryManifest.toolNamespaces).toEqual(['memory', 'tasks', 'reminders', 'questions', 'handover'])
+    expect(memoryManifest.toolNamespaces).toEqual(['memory', 'tasks', 'reminders', 'questions', 'handover', 'brain'])
     for (const name of TASK_TOOL_NAMES) expect(memoryManifest.tools).toContain(name)
   })
 

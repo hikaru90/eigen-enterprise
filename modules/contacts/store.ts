@@ -124,6 +124,8 @@ export type DirectoryGroup = { id: string; name: string; memberIds: string[] }
 /** Display names of the people in the company, and its groups. */
 export type Directory = {
   names(): Promise<Map<string, string>>
+  /** Removed members' label ("Former member" (no name kept: GDPR, wish f3bd0f54), Contribute 81f2b4a7): never a member again. */
+  formerNames(): Promise<ReadonlyMap<string, string>>
   groups(): Promise<DirectoryGroup[]>
 }
 

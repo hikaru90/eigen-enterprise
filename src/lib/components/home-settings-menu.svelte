@@ -15,6 +15,7 @@
   import AudioDevicesSettings from '$lib/components/audio-devices-settings.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import * as Popover from '$lib/components/ui/popover'
+  import { m } from '$lib/paraglide/messages.js'
   import { isStandalone } from '$lib/pwa/install'
   import InstallAppDialog from '$lib/pwa/install-app-dialog.svelte'
   import { isSoundEnabled, setSoundEnabled } from '$lib/sound/boot-sound'
@@ -31,6 +32,13 @@
    * speed and volume, "Install app" (hidden inside the installed app), and
    * sign out.
    */
+
+  /**
+   * Where the menu floats (wish 8ac386b0): it sits at the foot of the sidebar,
+   * so it opens upward over everything (portaled, above the page panel);
+   * from the collapsed rail it opens to the right, beside the rail.
+   */
+  let { side = 'top' }: { side?: 'top' | 'right' } = $props()
 
   let menuOpen = $state(false)
   let signingOut = $state(false)
@@ -91,16 +99,18 @@
 <Popover.Root bind:open={menuOpen} onOpenChange={(open) => open && syncMenu()}>
   <Popover.Trigger
     class="text-muted-foreground hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-1 -ring"
-    aria-label="Your preferences"
+    aria-label={m.nav_menu_preferences()}
     data-testid="home-settings-trigger"
   >
     <UserCog class="pointer-events-none size-5 shrink-0" aria-hidden="true" strokeWidth={1.75} />
   </Popover.Trigger>
   <Popover.Content
     align="end"
-    side="bottom"
-    sideOffset={6}
-    class="w-56 gap-1 overflow-hidden pt-2 pb-2"
+    {side}
+    sideOffset={8}
+    collisionPadding={8}
+    class="z-50 max-h-[calc(100dvh-1rem)] w-56 gap-1 overflow-x-hidden overflow-y-auto pt-2 pb-2"
+    data-testid="home-settings-menu"
   >
     {#if !runningAsApp}
       <button
@@ -110,7 +120,7 @@
         data-testid="install-app"
       >
         <Download class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        Install app
+        {m.nav_menu_install_app()}
       </button>
     {/if}
     <div class="bg-border my-1 h-px"></div>
@@ -125,10 +135,10 @@
     >
       {#if soundOn}
         <Volume2 class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        Sound on
+        {m.nav_menu_sound_on()}
       {:else}
         <VolumeX class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-        Sound off
+        {m.nav_menu_sound_off()}
       {/if}
     </button>
     <button
@@ -138,7 +148,7 @@
       data-testid="voice-toggle"
     >
       <Speech class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      {voiceOn ? 'Voice on' : 'Voice off'}
+      {voiceOn ? m.nav_menu_voice_on() : m.nav_menu_voice_off()}
     </button>
     <button
       type="button"
@@ -148,7 +158,7 @@
       data-testid="audio-devices-toggle"
     >
       <AudioLines class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      <span class="flex-1">Audio devices</span>
+      <span class="flex-1">{m.nav_menu_audio_devices()}</span>
       <ChevronDown
         class="size-3.5 shrink-0 opacity-60 transition-transform {devicesOpen ? 'rotate-180' : ''}"
         strokeWidth={1.75}
@@ -165,7 +175,7 @@
       data-testid="voice-playback-toggle"
     >
       <SlidersHorizontal class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
-      <span class="flex-1">Voice speed and volume</span>
+      <span class="flex-1">{m.nav_menu_voice_playback()}</span>
       <ChevronDown
         class="size-3.5 shrink-0 opacity-60 transition-transform {playbackOpen ? 'rotate-180' : ''}"
         strokeWidth={1.75}
@@ -187,7 +197,7 @@
       {:else}
         <LogOut class="size-4 shrink-0 opacity-80" strokeWidth={1.75} />
       {/if}
-      Sign out
+      {m.nav_menu_sign_out()}
     </button>
     {#if lockout}
       <div
@@ -200,13 +210,13 @@
           <a
             href={resolve('/settings/passkeys')}
             class="underline underline-offset-4"
-            onclick={() => (menuOpen = false)}>Add a passkey</a
+            onclick={() => (menuOpen = false)}>{m.nav_menu_add_passkey()}</a
           >
           <button
             type="button"
             class="underline underline-offset-4"
             onclick={() => void signOut(true)}
-            data-testid="sign-out-anyway">Sign out anyway</button
+            data-testid="sign-out-anyway">{m.nav_menu_sign_out_anyway()}</button
           >
         </p>
       </div>
@@ -215,7 +225,7 @@
       <ErrorNotice
         class="mt-1 px-2 text-xs leading-relaxed"
         {error}
-        attempted="Signing out from your preferences menu"
+        attempted={m.nav_menu_sign_out_attempted()}
       />
     {/if}
   </Popover.Content>

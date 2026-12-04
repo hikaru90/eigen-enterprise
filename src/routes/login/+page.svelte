@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { docTitle } from '$lib/shell/title'
-  import PublicFrame from '$lib/components/page/public-frame.svelte'
   import type { ActionData } from './$types'
   import type { PageData } from './$types'
   import { enhance } from '$app/forms'
@@ -9,9 +7,12 @@
   import AuthCodeStep from '$lib/components/auth-code-step.svelte'
   import AuthSocialButtons from '$lib/components/auth-social-buttons.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import PublicFrame from '$lib/components/page/public-frame.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Card from '$lib/components/ui/card'
   import { Label } from '$lib/components/ui/label'
+  import { m } from '$lib/paraglide/messages.js'
+  import { docTitle } from '$lib/shell/title'
   import { emailCodeRequestSchema } from '$lib/validation/auth'
 
   /** Passwordless sign-in: email → 6-digit code (Better Auth emailOTP). */
@@ -25,9 +26,11 @@
   const demo = $derived(data.demoGuest ?? null)
   const teamFormHasError = $derived(Boolean(form && 'message' in form && form.message))
   const teamSignInOpen = $derived(Boolean(data.teamSignIn || teamFormHasError || data.oauthError))
-  const pageTitle = $derived(demo && !data.unclaimed ? `Explore ${demo.companyName}` : 'Sign in')
+  const pageTitle = $derived(
+    demo && !data.unclaimed ? m.auth_demo_explore({ company: demo.companyName }) : m.auth_sign_in(),
+  )
   const pageSubtitle = $derived(
-    demo && !data.unclaimed ? 'One-click demo — no email or password needed.' : null,
+    demo && !data.unclaimed ? m.auth_demo_subtitle() : null,
   )
 
   /** Passkey: the machine's credential, registered from Settings → Passkeys. */
@@ -40,13 +43,12 @@
     try {
       const res = await authClient.signIn.passkey()
       if (res?.error) {
-        passkeyError =
-          'No passkey on this device for this app — sign in with a code once, then add one in Settings → Passkeys.'
+        passkeyError = m.auth_passkey_none()
         return
       }
       window.location.href = resolve('/')
     } catch {
-      passkeyError = 'The passkey prompt was cancelled.'
+      passkeyError = m.auth_passkey_cancelled()
     } finally {
       passkeyBusy = false
     }
@@ -72,26 +74,30 @@
           message={'notice' in form ? form.notice : undefined}
           error={'message' in form ? form.message : undefined}
           agent={'agent' in form ? form.agent : null}
+          backup={'backup' in form && form.backup === true}
         />
       {:else}
         {#if demo}
           <div class="space-y-3" data-testid="demo-welcome-card">
             <p class="text-foreground text-xs leading-relaxed">
-              Step inside <span class="font-medium">{demo.companyName}</span> as
-              <span class="font-medium">{demo.guestName}</span> to explore projects, messages,
-              contacts, calendar, Drive, and the company website.
+              {m.auth_demo_step_inside_before()}
+              <span class="font-medium">{demo.companyName}</span>
+              {m.auth_demo_step_inside_as()}
+              <span class="font-medium">{demo.guestName}</span>
+              {m.auth_demo_step_inside_after()}
             </p>
             <p class="text-muted-foreground text-xs leading-relaxed">
               {#if demo.aiCallsPerIp > 0}
-                Includes up to {demo.aiCallsPerIp} AI {demo.aiCallsPerIp === 1 ? 'call' : 'calls'} per
-                day from your network.
+                {demo.aiCallsPerIp === 1
+                  ? m.auth_demo_ai_calls_one({ count: demo.aiCallsPerIp })
+                  : m.auth_demo_ai_calls_other({ count: demo.aiCallsPerIp })}
               {:else}
-                Browse and edit freely — AI calls are turned off in this demo.
+                {m.auth_demo_ai_off()}
               {/if}
             </p>
             <form method="post" action="?/enterDemo" use:enhance class="space-y-2">
               <Button type="submit" class="w-full rounded-[4px]" data-testid="demo-enter">
-                Explore {demo.companyName}
+                {m.auth_demo_explore({ company: demo.companyName })}
               </Button>
               {#if form && 'demoError' in form && form.demoError}
                 <ErrorNotice
@@ -120,7 +126,7 @@
               <p
                 class="text-muted-foreground absolute inset-x-0 top-1/2 -translate-y-1/2 bg-card px-2 text-center text-xs mx-auto w-fit"
               >
-                or
+                {m.auth_or()}
               </p>
             </div>
           {/if}
@@ -134,7 +140,7 @@
             }}
           >
             <div class="space-y-1">
-              <Label for="email">Email</Label>
+              <Label for="email">{m.auth_email_label()}</Label>
               <input
                 id="email"
                 type="email"
@@ -148,7 +154,15 @@
                 <p id="email-error" class="text-destructive text-xs">{emailError}</p>
               {/if}
             </div>
-            <Button type="submit" class="w-full rounded-[4px]">Send code</Button>
+            <Button type="submit" class="w-full rounded-[4px]">{m.auth_send_code()}</Button>
+            <!-- Contribute 979cad5c: the main mailbox is out of reach — the same code, to the confirmed backup address. -->
+            <button
+              type="submit"
+              name="to"
+              value="backup"
+              class="text-muted-foreground block w-full text-center text-xs underline-offset-2 hover:underline"
+              data-testid="send-code-backup">{m.login_send_code_backup()}</button
+            >
             {#if form && 'message' in form && form.message}
               <ErrorNotice
                 class="text-xs"
@@ -166,7 +180,7 @@
             onclick={signInWithPasskey}
             disabled={passkeyBusy}
           >
-            {passkeyBusy ? 'Waiting for your passkey…' : 'Sign in with a passkey'}
+            {passkeyBusy ? m.auth_passkey_waiting() : m.auth_passkey_sign_in()}
           </Button>
           {#if passkeyError}
             <ErrorNotice
@@ -178,16 +192,16 @@
 
           {#if data.openJoin}
             <p class="text-muted-foreground text-center text-xs" data-testid="auth-join-link">
-              Not a member yet?
+              {m.auth_not_member_yet()}
               <a href={resolve('/signup')} class="text-foreground underline-offset-2 hover:underline"
-                >Join</a
+                >{m.auth_join()}</a
               >
             </p>
           {:else if data.signupOpen && !demo}
             <p class="text-muted-foreground text-center text-xs" data-testid="auth-signup-link">
-              Don't have an account?
+              {m.auth_no_account()}
               <a href={resolve('/signup')} class="text-foreground underline-offset-2 hover:underline"
-                >Sign up</a
+                >{m.auth_sign_up()}</a
               >
             </p>
           {/if}
@@ -199,7 +213,7 @@
               class="text-muted-foreground hover:text-foreground cursor-pointer text-center text-xs select-none"
               data-testid="team-sign-in-toggle"
             >
-              Team sign in
+              {m.auth_team_sign_in()}
             </summary>
             <div class="mt-4 space-y-4">
               {@render teamSignInContent()}

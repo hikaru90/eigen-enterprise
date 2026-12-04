@@ -57,7 +57,10 @@ const idInput = z.object({ reminder_id: reminderId }).strict()
 const completeInput = z
   .object({
     reminder_id: reminderId,
-    all: z.boolean().optional().describe('Tick off every open occurrence, not only the oldest.'),
+    all: z
+      .boolean()
+      .optional()
+      .describe('Default true: one Done ticks off every open occurrence. false ticks off only the oldest.'),
   })
   .strict()
 const snoozeInput = z
@@ -176,7 +179,7 @@ export function createReminderTools(opts: ReminderToolDeps = {}): ToolDescriptor
     {
       ...base,
       name: 'reminders.complete',
-      summary: 'Tick off the oldest open occurrence of a due reminder (or every open one with all: true); it leaves Needs you once none is open.',
+      summary: 'Done: tick off every open occurrence of a due reminder (only the oldest with all: false); it leaves Needs you and its notifications close on every device.',
       auditClass: 'mutate',
       activity: named('Ticked off', 'Ticked off a reminder'),
       inputSchema: completeInput,

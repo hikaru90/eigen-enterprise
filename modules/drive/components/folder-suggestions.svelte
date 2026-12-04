@@ -7,6 +7,7 @@
   import { driveApi, type FolderSuggestion } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "Suggested folders" (wish b6549cf1): loose files at the top of My drive, each with the
@@ -21,9 +22,7 @@
   let busy = $state(false)
   let error = $state<ShownError | null>(null)
   let notice = $state<string | null>(null)
-  let attempted = $state('Loading folder suggestions')
-
-  const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
+  let attempted = $state<string>(m.drive_suggest_attempted_load())
 
   async function run(what: string, work: () => Promise<void>) {
     error = null
@@ -40,7 +39,7 @@
   }
 
   onMount(() => {
-    void run('Loading folder suggestions', async () => {
+    void run(m.drive_suggest_attempted_load(), async () => {
       suggestions = (await driveApi.folderSuggestions()).suggestions
       loaded = true
     })
@@ -48,29 +47,44 @@
 
   function refresh() {
     open = true
-    void run('Looking for folders for loose files', async () => {
+    void run(m.drive_suggest_attempted_refresh(), async () => {
       const out = await driveApi.refreshFolderSuggestions()
       suggestions = out.suggestions
-      if (out.folders === 0) notice = 'You have no folders yet to sort into.'
-      else if (out.considered === 0) notice = 'No loose files to sort.'
-      else if (out.suggestions.length === 0) notice = `Looked at ${files(out.considered)}: none clearly belongs in one of your folders.`
-      else notice = `Looked at ${files(out.considered)}${out.more ? ' (the newest; look again for the rest)' : ''}.`
+      if (out.folders === 0) notice = m.drive_suggest_no_folders()
+      else if (out.considered === 0) notice = m.drive_suggest_no_loose_files()
+      else if (out.suggestions.length === 0)
+        notice =
+          out.considered === 1
+            ? m.drive_suggest_none_fit_one()
+            : m.drive_suggest_none_fit_many({ count: out.considered })
+      else if (out.more)
+        notice =
+          out.considered === 1
+            ? m.drive_suggest_looked_at_newest_one()
+            : m.drive_suggest_looked_at_newest_many({ count: out.considered })
+      else
+        notice =
+          out.considered === 1
+            ? m.drive_suggest_looked_at_one()
+            : m.drive_suggest_looked_at_many({ count: out.considered })
     })
   }
 
   function accept(ids: string[]) {
-    void run('Moving files into their suggested folders', async () => {
+    void run(m.drive_suggest_attempted_accept(), async () => {
       const out = await driveApi.acceptFolderSuggestions(ids)
-      const done = new Set(out.moved.map((m) => m.id))
+      const done = new Set(out.moved.map((x) => x.id))
       suggestions = suggestions.filter((s) => !done.has(s.id))
       await invalidateAll()
       const failed = out.errors.map((e) => e.error).join(' ')
-      notice = `Moved ${files(out.moved.length)}.${failed ? ` ${failed}` : ''}`
+      const moved =
+        out.moved.length === 1 ? m.drive_suggest_moved_one() : m.drive_suggest_moved_many({ count: out.moved.length })
+      notice = `${moved}${failed ? ` ${failed}` : ''}`
     })
   }
 
   function dismiss(id: string) {
-    void run('Dismissing a folder suggestion', async () => {
+    void run(m.drive_suggest_attempted_dismiss(), async () => {
       const out = await driveApi.dismissFolderSuggestions([id])
       const gone = new Set(out.dismissed)
       suggestions = suggestions.filter((s) => !gone.has(s.id))
@@ -78,18 +92,19 @@
   }
 </script>
 
-<section class="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3" aria-label="Suggested folders" data-testid="drive-folder-suggestions">
+<section class="mx-4 mt-3 flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3 sm:mx-6" aria-label={m.drive_suggest_title()} data-testid="drive-folder-suggestions">
   <div class="flex flex-wrap items-center gap-2 text-sm">
     <FolderInputIcon class="size-4 text-primary" aria-hidden="true" />
     <button type="button" class="font-medium" onclick={() => (open = !open)} aria-expanded={open} data-testid="drive-folder-suggestions-toggle">
-      Suggested folders{loaded ? ` (${suggestions.length})` : ''}
+      {loaded ? m.drive_suggest_title_count({ count: suggestions.length }) : m.drive_suggest_title()}
     </button>
     <span class="flex-1"></span>
     {#if open && suggestions.length > 1}
-      <Button size="sm" onclick={() => accept(suggestions.map((s) => s.id))} disabled={busy} data-testid="drive-folder-suggestions-accept-all">Accept all</Button>
+      <Button size="sm" onclick={() => accept(suggestions.map((s) => s.id))} disabled={busy} data-testid="drive-folder-suggestions-accept-all">{m.drive_suggest_accept_all()}</Button>
     {/if}
-    <Button size="sm" variant="outline" onclick={refresh} disabled={busy} data-testid="drive-folder-suggestions-refresh">
-      {busy ? 'Working…' : 'Sort loose files'}
+    <!-- Royal blue (the website's blue accent, --tone-blue): the feature is easy to miss otherwise (wish a8561995). -->
+    <Button size="sm" class="bg-(--tone-blue) text-white hover:bg-(--tone-blue)/90" onclick={refresh} disabled={busy} data-testid="drive-folder-suggestions-refresh">
+      {busy ? m.drive_suggest_working() : m.drive_suggest_sort()}
     </Button>
   </div>
 
@@ -102,15 +117,15 @@
 
   {#if open}
     <p class="text-xs text-muted-foreground">
-      The decision model compares each loose file’s name, type and date with your folders — not its content. Nothing moves until you accept.
+      {m.drive_suggest_explainer()}
     </p>
     {#if suggestions.length > 0}
       <ul class="flex flex-col divide-y divide-border/60 rounded-md border border-border">
         {#each suggestions as s (s.id)}
           <li class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-testid="drive-folder-suggestion">
             <span class="min-w-0 flex-1 truncate"><span class="font-medium">{s.file.name}</span> → {s.folderPath}</span>
-            <Button size="sm" onclick={() => accept([s.id])} disabled={busy} data-testid="drive-folder-suggestion-accept">Accept</Button>
-            <Button size="sm" variant="ghost" onclick={() => dismiss(s.id)} disabled={busy} data-testid="drive-folder-suggestion-dismiss">Dismiss</Button>
+            <Button size="sm" onclick={() => accept([s.id])} disabled={busy} data-testid="drive-folder-suggestion-accept">{m.drive_suggest_accept()}</Button>
+            <Button size="sm" variant="ghost" onclick={() => dismiss(s.id)} disabled={busy} data-testid="drive-folder-suggestion-dismiss">{m.drive_suggest_dismiss()}</Button>
           </li>
         {/each}
       </ul>

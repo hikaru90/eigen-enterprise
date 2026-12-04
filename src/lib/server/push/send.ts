@@ -11,6 +11,12 @@ export type PushNotificationPayload = {
   badge?: number
 }
 
+/**
+ * Closes the notifications with this tag on every device and sets the badge when given (wishes
+ * 0c009f9c, 562a9a75: read or done on one device, gone on all — src/lib/pwa/sw-core.ts).
+ */
+export type PushClearPayload = { clear: string; badge?: number }
+
 const GONE_STATUS = new Set([404, 410])
 
 export type SendPushResult = {
@@ -22,7 +28,7 @@ export type SendPushResult = {
 
 export async function sendPushToUser(
   userId: string,
-  payload: PushNotificationPayload,
+  payload: PushNotificationPayload | PushClearPayload,
   options: { deviceId?: string } = {},
 ): Promise<SendPushResult> {
   configureWebPush()
@@ -36,13 +42,18 @@ export async function sendPushToUser(
     throw new Error(`No push subscription with id ${options.deviceId} for this account`)
   }
 
-  const body = JSON.stringify({
-    title: payload.title,
-    body: payload.body,
-    url: payload.url ?? '/',
-    tag: payload.tag ?? 'eigen-test',
-    ...(payload.badge !== undefined ? { badge: payload.badge } : {}),
-  })
+  const badge = payload.badge !== undefined ? { badge: payload.badge } : {}
+  const body = JSON.stringify(
+    'clear' in payload
+      ? { clear: payload.clear, ...badge }
+      : {
+          title: payload.title,
+          body: payload.body,
+          url: payload.url ?? '/',
+          tag: payload.tag ?? 'eigen-test',
+          ...badge,
+        },
+  )
 
   const result: SendPushResult = { sent: 0, failed: 0, removed: 0, errors: [] }
 

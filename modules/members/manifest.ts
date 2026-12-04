@@ -13,9 +13,19 @@ export const MEMBERS_TOOL_NAMES = [
   'members.remove',
   'members.get_open_join',
   'members.set_open_join',
+  'members.get_company_language',
+  'members.set_company_language',
+  'members.get_my_language',
+  'members.set_my_language',
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
+  'members.get_my_backup_email',
+  'members.set_my_backup_email',
+  'members.verify_my_backup_email',
+  'members.remove_my_backup_email',
+  'members.get_my_appearance',
+  'members.set_my_appearance',
 ] as const
 
 /**

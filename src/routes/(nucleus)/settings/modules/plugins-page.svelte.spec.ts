@@ -14,6 +14,7 @@ const row = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   tools: [`${id}.list`, `${id}.send`],
   requires: [] as Ref[],
   requiredBy: [] as Ref[],
+  unavailable: false,
   ...over,
 })
 
@@ -41,6 +42,20 @@ describe('Settings → Plugins page', () => {
     await expect.element(page.getByTestId('plugin-drive').getByTestId('plugin-state')).toHaveTextContent('Off')
     await expect.element(page.getByTestId('plugin-switch-messages')).toHaveAttribute('aria-checked', 'true')
     await expect.element(page.getByTestId('plugin-switch-drive')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('a plugin this server cannot run says so and has no working switch (wish ab07738a)', async () => {
+    const recap = row('recap', 'Recap', {
+      active: false,
+      unavailable: true,
+      requires: [{ id: 'chat-gateway', name: 'chat-gateway', active: false }],
+    })
+    render(PluginsPage, props(null, [...PLUGINS, recap]))
+    await expect
+      .element(page.getByTestId('plugin-unavailable-recap'))
+      .toHaveTextContent('Not available on this server')
+    await expect.element(page.getByTestId('plugin-recap')).not.toHaveTextContent('Needs chat-gateway')
+    await expect.element(page.getByTestId('plugin-switch-recap')).toBeDisabled()
   })
 
   it('shows the core as one line that cannot be switched off, and no company group while there is none', async () => {

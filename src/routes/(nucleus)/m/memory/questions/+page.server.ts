@@ -137,6 +137,14 @@ export const actions: Actions = {
       text: text(form, 'text') ?? '',
     })
   },
+  edit_answer: async ({ locals, request }) => {
+    const form = await request.formData()
+    const id = idOf(form)
+    return run(signedIn(locals), id, 'questions.edit_answer', {
+      answer_id: text(form, 'answer_id') ?? '',
+      text: text(form, 'text') ?? '',
+    })
+  },
   close: async ({ locals, request }) => {
     const id = idOf(await request.formData())
     return run(signedIn(locals), id, 'questions.close', { question_id: id })

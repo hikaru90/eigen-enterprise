@@ -16,6 +16,10 @@ export type RunSummary = {
   title: string
   /** The viewer owns this conversation and may rename it (Contribute 495e40bb). */
   renamable: boolean
+  /** A member's chat (not a background task): the owner can open it again as the chat itself. */
+  chat: boolean
+  /** A chat whose turn is still running on the server (wish 7cab338c): History marks it working. */
+  running: boolean
   createdAt: string
   updatedAt: string
 }

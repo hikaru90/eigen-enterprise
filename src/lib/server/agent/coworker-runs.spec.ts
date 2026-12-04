@@ -90,6 +90,8 @@ async function fixture() {
     mirrorResumedChatTurn: async (turn: ResumedChatTurn) => {
       throw new Error(`unexpected chat mirror of ${turn.conversationKey}`)
     },
+    onChatExchange: async () => {},
+    onChatCompacted: async () => {},
   }
   const engine = new DurableLoopEngine({
     harness: {

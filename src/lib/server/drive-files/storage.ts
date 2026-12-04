@@ -1,7 +1,7 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID, type DecipherGCM } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { link, mkdir, open, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 /**
@@ -113,6 +113,32 @@ export type BlobStore = {
   removeIfOlderThan(sha256: string, before: Date): Promise<boolean>
 }
 
+/**
+ * Bytes on their way into the store (an upload streamed from its request):
+ * hashed as they arrive and kept in <root>/staging, sealed under a one-off key
+ * that lives only in this object, so they are never on disk in the clear.
+ * Nothing is in the store until `commit`; whoever stages must commit or
+ * discard (a process that dies leaves a .part file behind, unreadable).
+ */
+export type StagedBlob = {
+  /** The SHA-256 of the plaintext: the name it is stored under. */
+  readonly sha256: string
+  readonly size: number
+  /** Moves the bytes into the store, sealed under the Drive key, streamed (bytes already stored: refreshes that blob). Once. */
+  commit(): Promise<{ created: boolean }>
+  /** Every plaintext byte at once, for the few readers that need them all (a photo's recorded date). */
+  read(): Promise<Uint8Array>
+  /** Throws the staged bytes away; after commit there is nothing left to throw away. */
+  discard(): Promise<void>
+}
+
+/** A blob store that also takes bytes as a stream (Drive uploads: memory stays flat whatever the file's size). */
+export type StagingBlobStore = BlobStore & {
+  stage(source: AsyncIterable<Uint8Array>): Promise<StagedBlob>
+}
+
+export const STAGING_DIR = 'staging'
+
 const isMissing = (err: unknown) => (err as NodeJS.ErrnoException).code === 'ENOENT'
 
 /** Where a blob lives under a store root (the layout above); refuses anything but a sha256. */
@@ -152,7 +178,7 @@ async function legacyPlain(root: string, sha: string, bytes: Uint8Array): Promis
   return bytes
 }
 
-export function diskBlobStore(root: string, key: Buffer): BlobStore {
+export function diskBlobStore(root: string, key: Buffer): StagingBlobStore {
   if (key.length !== 32) throw new Error('the Drive blob key must be 32 bytes')
   const pathOf = (sha: string) => blobPath(root, sha)
   const has = async (sha: string) => {
@@ -207,6 +233,9 @@ export function diskBlobStore(root: string, key: Buffer): BlobStore {
     stream(sha) {
       return streamBlob(root, key, sha)
     },
+    stage(source) {
+      return stageBlob(root, key, source)
+    },
     has,
     async remove(sha) {
       await rm(pathOf(sha), { force: true })
@@ -254,6 +283,149 @@ export function diskBlobStore(root: string, key: Buffer): BlobStore {
   }
 }
 
+/** Staged bytes are sealed under a one-off AES-256-CTR key (the sha256 checked at commit is their integrity). */
+const STAGE_CIPHER = 'aes-256-ctr'
+
+/**
+ * Where staged bytes go on commit: `refresh` answers whether the blob is stored
+ * already (and refreshes its time, as put does, for the blob sweep's grace
+ * period); `write` stores the sealed bytes (SEAL_MAGIC | iv | ciphertext |
+ * tag, exactly `sealedLength` bytes) under `sha` all-or-nothing: it hands
+ * `pipeInto` the stream they go to (one pipeline from the staging file, so
+ * memory stays flat); that pipeline fails before the tag when the staged
+ * bytes changed.
+ */
+export type BlobSink = {
+  refresh(sha: string): Promise<boolean>
+  write(sha: string, pipeInto: (destination: NodeJS.WritableStream) => Promise<void>, sealedLength: number): Promise<void>
+}
+
+/** The sealed size of `plainSize` bytes (sealBlob's layout). */
+export const sealedLengthOf = (plainSize: number) => SEAL_MAGIC.length + IV_BYTES + plainSize + TAG_BYTES
+
+function diskSink(root: string): BlobSink {
+  return {
+    async refresh(sha) {
+      try {
+        const at = new Date()
+        await utimes(blobPath(root, sha), at, at)
+        return true
+      } catch (err) {
+        if (isMissing(err)) return false
+        throw err
+      }
+    },
+    async write(sha, pipeInto) {
+      const target = blobPath(root, sha)
+      await mkdir(dirname(target), { recursive: true })
+      const tmp = `${target}.${randomUUID()}.tmp`
+      try {
+        await pipeInto(createWriteStream(tmp, { flags: 'wx', mode: 0o600 }))
+        // Write-then-rename: a crash never leaves a half blob under its final name.
+        await rename(tmp, target)
+      } catch (err) {
+        await rm(tmp, { force: true })
+        throw err
+      }
+    },
+  }
+}
+
+function stageBlob(root: string, key: Buffer, source: AsyncIterable<Uint8Array>): Promise<StagedBlob> {
+  return stageBlobTo(join(root, STAGING_DIR), key, source, diskSink(root))
+}
+
+/**
+ * Stages bytes under `stagingDir` (sealed under a one-off key) and commits them
+ * into `sink`: the disk store's own blobs, or an object store (s3-store.ts).
+ */
+export async function stageBlobTo(stagingDir: string, key: Buffer, source: AsyncIterable<Uint8Array>, sink: BlobSink): Promise<StagedBlob> {
+  const dir = stagingDir
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, `${randomUUID()}.part`)
+  const oneOff = randomBytes(32)
+  const iv = randomBytes(16)
+  const hash = createHash('sha256')
+  let size = 0
+  const cipher = createCipheriv(STAGE_CIPHER, oneOff, iv)
+  const out = createWriteStream(path, { flags: 'wx', mode: 0o600 })
+  try {
+    await pipeline(
+      source,
+      async function* (src: AsyncIterable<Uint8Array>) {
+        for await (const chunk of src) {
+          hash.update(chunk)
+          size += chunk.byteLength
+          yield cipher.update(chunk)
+        }
+        const last = cipher.final()
+        if (last.length) yield last
+      },
+      out,
+    )
+  } catch (err) {
+    // The file may still be opening when the source fails: remove it once it is closed.
+    if (!out.closed) await new Promise<void>((done) => out.once('close', () => done()))
+    await rm(path, { force: true })
+    throw err
+  }
+  const sha = hash.digest('hex')
+  let state: 'staged' | 'committed' | 'discarded' = 'staged'
+  const decrypted = () => [createReadStream(path), createDecipheriv(STAGE_CIPHER, oneOff, iv)] as const
+  const stillStaged = () => {
+    if (state !== 'staged') throw new Error(`the staged blob ${sha} was already ${state}`)
+  }
+  return {
+    sha256: sha,
+    size,
+    async commit() {
+      stillStaged()
+      if (await sink.refresh(sha)) {
+        state = 'committed'
+        await rm(path, { force: true })
+        return { created: false }
+      }
+      const sealIv = randomBytes(IV_BYTES)
+      const seal = createCipheriv('aes-256-gcm', key, sealIv)
+      seal.setAAD(aadOf(sha))
+      const check = createHash('sha256')
+      const pipeInto = (destination: NodeJS.WritableStream) => pipeline(
+        ...decrypted(),
+        async function* (src: AsyncIterable<Buffer>) {
+          yield Buffer.concat([SEAL_MAGIC, sealIv])
+          for await (const chunk of src) {
+            check.update(chunk)
+            yield seal.update(chunk)
+          }
+          // Checked before the tag: a changed staging file never becomes a complete blob.
+          if (check.digest('hex') !== sha)
+            throw new Error(`the staged bytes for ${sha} changed on disk before they were stored; nothing was stored`)
+          yield seal.final()
+          yield seal.getAuthTag()
+        },
+        destination,
+      )
+      await sink.write(sha, pipeInto, sealedLengthOf(size))
+      state = 'committed'
+      await rm(path, { force: true })
+      return { created: true }
+    },
+    async read() {
+      stillStaged()
+      const parts: Buffer[] = []
+      await pipeline(...decrypted(), async (src: AsyncIterable<Buffer>) => {
+        for await (const chunk of src) parts.push(chunk)
+      })
+      return new Uint8Array(Buffer.concat(parts))
+    },
+    async discard() {
+      if (state === 'committed') return
+      state = 'discarded'
+      await rm(path, { force: true })
+    },
+  }
+}
+
 async function readHead(path: string, n: number): Promise<Buffer> {
   const fh = await open(path, 'r')
   try {
@@ -282,22 +454,40 @@ async function* streamBlob(root: string, key: Buffer, sha: string): AsyncIterabl
     if (h.digest('hex') !== sha) throw new Error(`Drive blob ${sha} is not sealed and its bytes do not match its name (damaged)`)
     return
   }
-  if (head.length < SEAL_MAGIC.length + IV_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob`)
-  const d = createDecipheriv('aes-256-gcm', key, head.subarray(SEAL_MAGIC.length))
-  d.setAAD(aadOf(sha))
-  let tail = Buffer.alloc(0)
-  for await (const chunk of createReadStream(path, { start: SEAL_MAGIC.length + IV_BYTES })) {
-    const all = Buffer.concat([tail, chunk as Buffer])
+  yield* unsealStream(key, sha, createReadStream(path) as AsyncIterable<Buffer>)
+}
+
+/**
+ * Unseals a sealed blob's bytes as they arrive (from disk or an object store):
+ * the trailing tag is held back, and a changed or foreign blob errors at the end.
+ */
+export async function* unsealStream(key: Buffer, sha: string, chunks: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
+  const headLen = SEAL_MAGIC.length + IV_BYTES
+  let d: DecipherGCM | null = null
+  let pending = Buffer.alloc(0)
+  for await (const raw of chunks) {
+    let all = Buffer.concat([pending, Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength)])
+    if (!d) {
+      if (all.length < headLen) {
+        pending = all
+        continue
+      }
+      if (!isSealed(all)) throw new Error(`Drive blob ${sha} is not a sealed blob`)
+      d = createDecipheriv('aes-256-gcm', key, all.subarray(SEAL_MAGIC.length, headLen))
+      d.setAAD(aadOf(sha))
+      all = all.subarray(headLen)
+    }
     if (all.length <= TAG_BYTES) {
-      tail = all
+      pending = all
       continue
     }
-    tail = all.subarray(all.length - TAG_BYTES)
+    pending = all.subarray(all.length - TAG_BYTES)
     const out = d.update(all.subarray(0, all.length - TAG_BYTES))
     if (out.length) yield out
   }
-  if (tail.length !== TAG_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob (cut short)`)
-  d.setAuthTag(tail)
+  if (!d) throw new Error(`Drive blob ${sha} is not a sealed blob`)
+  if (pending.length !== TAG_BYTES) throw new Error(`Drive blob ${sha} is not a sealed blob (cut short)`)
+  d.setAuthTag(pending)
   let last: Buffer
   try {
     last = d.final()

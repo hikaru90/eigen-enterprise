@@ -2,11 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import type { DriveItem, DriveOrigin } from '$lib/drive/api'
+import { DRIVE_UPLOADS_KEY } from '$lib/drive/drive-uploads'
 import DriveBrowser from './drive-browser.svelte'
 
-const { gotoMock, invalidateAllMock, api } = vi.hoisted(() => ({
+const { gotoMock, invalidateAllMock, invalidateMock, send, api } = vi.hoisted(() => ({
   gotoMock: vi.fn(),
   invalidateAllMock: vi.fn(),
+  invalidateMock: vi.fn(),
+  /** The upload endpoint, one file per request (what xhrUpload sends). */
+  send: vi.fn(),
   api: {
     archive: vi.fn(),
     unarchive: vi.fn(),
@@ -17,7 +21,15 @@ const { gotoMock, invalidateAllMock, api } = vi.hoisted(() => ({
     readText: vi.fn(),
   },
 }))
-vi.mock('$app/navigation', () => ({ goto: gotoMock, invalidateAll: invalidateAllMock, afterNavigate: vi.fn() }))
+vi.mock('$app/navigation', () => ({
+  goto: gotoMock,
+  invalidate: invalidateMock,
+  invalidateAll: invalidateAllMock,
+  afterNavigate: vi.fn(),
+}))
+vi.mock('$lib/drive/upload-xhr', () => ({
+  xhrUpload: (...args: unknown[]) => send(...args),
+}))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 vi.mock('$lib/drive/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('$lib/drive/api')>()
@@ -76,6 +88,8 @@ describe('drive-browser: the full-width listing', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.resetAllMocks()
+    // A fresh tab: no uploads from an earlier test.
+    delete (globalThis as Record<symbol, unknown>)[DRIVE_UPLOADS_KEY]
   })
 
   it('lists items with owner initials and name, size, and a sharing badge where the viewer may know', async () => {
@@ -295,7 +309,9 @@ describe('drive-browser: the full-width listing', () => {
     await page.getByRole('button', { name: 'Archive Projects' }).click()
     expect(api.archive).toHaveBeenCalledWith(expect.objectContaining({ type: 'folder', id: 'f1' }))
     await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('Archived “Projects”. Find it under Archived.')
-    expect(invalidateAllMock).toHaveBeenCalled()
+    // Only the listing (and the storage figure) reload, not the whole page.
+    expect(invalidateMock).toHaveBeenCalledWith('drive:listing')
+    expect(invalidateAllMock).not.toHaveBeenCalled()
   })
 
   it('search results mark archived items and offer Unarchive instead of Archive', async () => {
@@ -310,10 +326,10 @@ describe('drive-browser: the full-width listing', () => {
 
   it('a folder created in this view takes files dropped from the desktop at once (no reload)', async () => {
     api.createFolder.mockResolvedValue(newFolder)
-    api.upload.mockResolvedValue({ uploaded: [image], errors: [] })
+    send.mockResolvedValue({ uploaded: [{ ...image, id: 'a1', name: 'a.txt', outcome: 'created' }], errors: [], conflicts: [] })
     const view = render(DriveBrowser, { props: { company: null, folderId: null, items: [image], canEdit: true } })
-    // invalidateAll brings the new listing, as the page's load would.
-    invalidateAllMock.mockImplementation(async () => {
+    // invalidate(drive:listing) brings the new listing, as the page's load would.
+    invalidateMock.mockImplementation(async () => {
       view.rerender({ folderId: null, items: [newFolder, image], canEdit: true })
     })
     await page.getByTestId('drive-new-folder-button').click()
@@ -328,10 +344,10 @@ describe('drive-browser: the full-width listing', () => {
     fire(target, 'dragover', files)
     await expect.element(page.getByTestId('drive-drop-overlay')).toHaveTextContent('Drop to upload to Fresh')
     fire(target, 'drop', files)
-    await expect.poll(() => api.upload.mock.calls.length).toBe(1)
-    expect(api.upload.mock.calls[0]![0]).toBe('f-new')
-    expect(api.upload.mock.calls[0]![1].map((f: File) => f.name)).toEqual(['a.txt'])
-    await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('Uploaded 1 file to Fresh.')
+    await expect.poll(() => send.mock.calls.length).toBe(1)
+    expect(send.mock.calls[0]![0]).toBe('f-new')
+    expect((send.mock.calls[0]![1] as File).name).toBe('a.txt')
+    await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 1 file to Fresh.')
   })
 
   it('New → Spreadsheet (.xlsx) creates an empty workbook here (drive.create_document kind xlsx) and opens it', async () => {
@@ -349,15 +365,15 @@ describe('drive-browser: the full-width listing', () => {
   })
 
   it('files dropped on the pane but not on a folder still upload here', async () => {
-    api.upload.mockResolvedValue({ uploaded: [image], errors: [] })
+    send.mockResolvedValue({ uploaded: [{ ...image, outcome: 'created' }], errors: [], conflicts: [] })
     render(DriveBrowser, { props: { company: null, folderId: 'f0', path: [{ id: 'f0', name: 'Top' }], items: [folder, image], canEdit: true } })
     const files = desktopFiles('b.txt')
     fire(rowNamed('mood.png'), 'dragenter', files)
     fire(rowNamed('mood.png'), 'dragover', files)
     await expect.element(page.getByTestId('drive-drop-overlay')).toHaveTextContent('Drop to upload to Top')
     fire(rowNamed('mood.png'), 'drop', files)
-    await expect.poll(() => api.upload.mock.calls.length).toBe(1)
-    expect(api.upload.mock.calls[0]![0]).toBe('f0')
+    await expect.poll(() => send.mock.calls.length).toBe(1)
+    expect(send.mock.calls[0]![0]).toBe('f0')
   })
 
   it('a Drive item dragged onto a folder (also one created in this view) moves into it', async () => {
@@ -378,7 +394,7 @@ describe('drive-browser: the full-width listing', () => {
     fire(rowNamed('Fresh'), 'drop', data)
     await expect.poll(() => api.move.mock.calls.length).toBe(1)
     expect(api.move).toHaveBeenCalledWith(expect.objectContaining({ type: 'file', id: 'i1' }), 'f-new')
-    expect(api.upload).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
     await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('Moved “mood.png” to Fresh.')
   })
 
@@ -393,16 +409,20 @@ describe('drive-browser: the full-width listing', () => {
     await expect.element(page.getByTestId('drive-drop-overlay')).toHaveTextContent('Drop to upload to My drive')
   })
 
-  it('Upload folder recreates the folder tree here and uploads each file into its folder, with progress', async () => {
+  it('Upload ▾ Folder… recreates the folder tree here and uploads each file into its folder, with progress', async () => {
     let n = 0
     api.createFolder.mockImplementation(async (_parent: string | null, name: string) => ({ ...folder, id: `d${++n}`, name }))
     let release!: () => void
     const held = new Promise<void>((ok) => (release = ok))
-    api.upload.mockImplementation(async (_folderId: string | null, files: File[]) => {
-      if (files[0]!.name === 'b.txt') await held
-      return { uploaded: files.map((f) => ({ ...image, name: f.name, outcome: 'created' })), errors: [], conflicts: [] }
+    send.mockImplementation(async (_folderId: string | null, f: File, _mode: string, progress: (l: number, t: number) => void) => {
+      if (f.name === 'b.txt') {
+        progress(1, 2)
+        await held
+      }
+      return { uploaded: [{ ...image, id: `u-${f.name}`, name: f.name, outcome: 'created' }], errors: [], conflicts: [] }
     })
     render(DriveBrowser, { props: { company: null, folderId: 'f0', path: [{ id: 'f0', name: 'Top' }], items: [], canEdit: true } })
+    await page.getByTestId('drive-upload-more').click()
     await expect.element(page.getByTestId('drive-upload-folder')).toBeInTheDocument()
     const input = page.getByTestId('drive-upload-folder-input').element() as HTMLInputElement
     expect(input.webkitdirectory).toBe(true)
@@ -410,35 +430,42 @@ describe('drive-browser: the full-width listing', () => {
       ['a.txt', 'Trip/a.txt'],
       ['b.txt', 'Trip/day 2/b.txt'],
     ].map(([name, rel]) => {
-      const f = new File(['x'], name!)
+      const f = new File(['xx'], name!)
       Object.defineProperty(f, 'webkitRelativePath', { value: rel })
       return f
     })
     Object.defineProperty(input, 'files', { value: picked, configurable: true })
     input.dispatchEvent(new Event('change', { bubbles: true }))
 
-    await expect.element(page.getByTestId('drive-upload-progress')).toHaveTextContent('Uploading 2 of 2 files · Trip/day 2/b.txt')
+    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('1 of 2 uploaded')
+    const b = page.getByTestId('drive-upload-job').elements().find((el) => el.getAttribute('data-name') === 'b.txt')!
+    expect(b.getAttribute('data-status')).toBe('uploading')
+    expect(b.textContent).toContain('Trip/day 2/b.txt')
+    expect(b.textContent).toContain('50 %')
+    // The folder that landed here shows up at once.
+    await expect.element(page.getByTestId('drive-row').first()).toHaveAttribute('data-name', 'Trip')
     release()
-    await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('Uploaded 2 files in 2 folders.')
+    await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 2 files in 2 folders.')
+    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('2 of 2 uploaded')
     expect(api.createFolder.mock.calls).toEqual([
       ['f0', 'Trip'],
       ['d1', 'day 2'],
     ])
-    expect(api.upload.mock.calls.map(([id, files]) => [id, files.map((f: File) => f.name)])).toEqual([
-      ['d1', ['a.txt']],
-      ['d2', ['b.txt']],
+    expect(send.mock.calls.map(([id, f]) => [id, (f as File).name])).toEqual([
+      ['d1', 'a.txt'],
+      ['d2', 'b.txt'],
     ])
-    expect(page.getByTestId('drive-upload-progress').elements()).toHaveLength(0)
-    expect(invalidateAllMock).toHaveBeenCalled()
+    await expect.poll(() => invalidateMock.mock.calls.map(([k]) => k)).toEqual(['drive:listing', 'drive:storage'])
+    expect(invalidateAllMock).not.toHaveBeenCalled()
   })
 
   it('a folder dropped from the desktop onto a folder row lands inside it; what didn’t upload is listed by path', async () => {
     let n = 0
     api.createFolder.mockImplementation(async (_parent: string | null, name: string) => ({ ...folder, id: `d${++n}`, name }))
-    api.upload.mockImplementation(async (_folderId: string | null, files: File[]) =>
-      files[0]!.name === 'huge.bin'
+    send.mockImplementation(async (_folderId: string | null, f: File) =>
+      f.name === 'huge.bin'
         ? { uploaded: [], errors: ['“huge.bin” is 120 MB; files can be at most 100 MB.'], conflicts: [] }
-        : { uploaded: [{ ...image, name: files[0]!.name, outcome: 'created' }], errors: [], conflicts: [] },
+        : { uploaded: [{ ...image, name: f.name, outcome: 'created' }], errors: [], conflicts: [] },
     )
     const kid = (name: string) =>
       ({ isFile: true, isDirectory: false, name, file: (ok: (f: File) => void) => ok(new File(['x'], name)) }) as unknown as FileSystemEntry
@@ -468,24 +495,24 @@ describe('drive-browser: the full-width listing', () => {
       fire(rowNamed('Projects'), 'dragover', data)
       await expect.element(page.getByTestId('drive-drop-target')).toHaveTextContent('Upload here')
       fire(rowNamed('Projects'), 'drop', data)
-      await expect.element(page.getByTestId('drive-notice')).toHaveTextContent('Uploaded 1 file in 1 folder to Projects.')
+      await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 1 file in 1 folder to Projects.')
     } finally {
       DataTransferItem.prototype.webkitGetAsEntry = original
     }
     expect(api.createFolder).toHaveBeenCalledWith('f1', 'Photos')
-    expect(api.upload.mock.calls.map(([id, files]) => [id, files[0].name])).toEqual([
+    expect(send.mock.calls.map(([id, f]) => [id, (f as File).name])).toEqual([
       ['d1', 'one.jpg'],
       ['d1', 'huge.bin'],
     ])
-    await expect.element(page.getByTestId('drive-upload-failures')).toHaveTextContent('1 item wasn’t uploaded:')
-    await expect
-      .element(page.getByTestId('drive-upload-failure'))
-      .toHaveTextContent('Photos/huge.bin — “huge.bin” is 120 MB; files can be at most 100 MB.')
+    await expect.element(page.getByTestId('drive-upload-summary')).toHaveTextContent('1 of 2 uploaded · 1 not uploaded')
+    const huge = page.getByTestId('drive-upload-job').elements().find((el) => el.getAttribute('data-name') === 'huge.bin')!
+    expect(huge.getAttribute('data-status')).toBe('failed')
+    expect(huge.textContent).toContain('Photos/huge.bin')
+    expect(huge.textContent).toContain('“huge.bin” is 120 MB; files can be at most 100 MB.')
   })
 
   it('uploading a name that is already here asks first: Replace sends it as a new version, Cancel leaves the next one out (bug f45acdef)', async () => {
-    api.upload.mockImplementation(async (_folderId: string | null, files: File[], onConflict: string) => {
-      const f = files[0]!
+    send.mockImplementation(async (_folderId: string | null, f: File, onConflict: string) => {
       if (onConflict === 'fail' && f.name !== 'new.txt')
         return {
           uploaded: [],
@@ -505,13 +532,14 @@ describe('drive-browser: the full-width listing', () => {
     await expect.element(dialog).toHaveTextContent('“plan.md” already exists in Top.')
     await page.getByTestId('drive-upload-conflict-cancel').click()
     await expect
-      .element(page.getByTestId('drive-notice'))
-      .toHaveTextContent('Uploaded 1 file. Replaced 1 file with a new version (the old one stays in its history). Left out 1 file that is already there.')
-    expect(api.upload.mock.calls.map(([id, files, mode]) => [id, files[0].name, mode])).toEqual([
+      .element(page.getByTestId('drive-upload-note'))
+      .toHaveTextContent('Uploaded 1 file. Replaced 1 file with a new version (the old one stays in its history). Left out 1 file already there.')
+    // Three at once: the clashes wait for their answers, new.txt doesn't wait for them.
+    expect(send.mock.calls.map(([id, f, mode]) => [id, (f as File).name, mode])).toEqual([
       ['f0', 'mood.png', 'fail'],
-      ['f0', 'mood.png', 'replace'],
       ['f0', 'new.txt', 'fail'],
       ['f0', 'plan.md', 'fail'],
+      ['f0', 'mood.png', 'replace'],
     ])
     expect(page.getByTestId('drive-upload-conflict').elements()).toHaveLength(0)
   })
@@ -711,5 +739,99 @@ describe('drive-browser: unified overview origins and filter pills', () => {
     })
     expect(page.getByTestId('drive-filter-bar').elements()).toHaveLength(0)
     expect(page.getByTestId('drive-origin-badge').elements()).toHaveLength(0)
+  })
+})
+
+describe('drive-browser on a phone (wish 730c7a46)', () => {
+  const long = (i: number): DriveItem & { canEdit: boolean; canManage: boolean; origin: DriveOrigin; originLabel: string } => ({
+    ...image,
+    id: `cad-${i}`,
+    name: `Angebot-CAD-Zeichnung-${i}-final.dwg`,
+    mime: 'application/octet-stream',
+    canEdit: true,
+    canManage: true,
+    origin: 'mine',
+    originLabel: 'My drive',
+  })
+  /** A one-finger flick across `el` (touch events, as a phone sends them). */
+  const flick = (el: Element, from: number, to: number) => {
+    const at = (x: number) => new Touch({ identifier: 3, target: el, clientX: x, clientY: 200 })
+    for (const [type, x] of [
+      ['touchstart', from],
+      ['touchmove', (from + to) / 2],
+      ['touchend', to],
+    ] as const) {
+      const t = at(x)
+      el.dispatchEvent(
+        new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true }),
+      )
+    }
+  }
+  const overview = (items: DriveItem[]) => ({
+    props: { company: null, folderId: null, root: { label: 'Overview', href: '/drive' }, items, canEdit: true },
+  })
+
+  beforeEach(async () => {
+    localStorage.clear()
+    vi.resetAllMocks()
+    delete (globalThis as Record<symbol, unknown>)[DRIVE_UPLOADS_KEY]
+    await page.viewport(390, 800)
+  })
+
+  it('the list scrolls sideways inside itself and the file name stays in view', async () => {
+    render(DriveBrowser, overview([long(1), long(2)]))
+    const scroller = page.getByTestId('drive-dropzone').element() as HTMLElement
+    const name = page.getByRole('link', { name: 'Angebot-CAD-Zeichnung-1-final.dwg', exact: true }).element()
+    expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth)
+    // The name gets room of its own instead of being squeezed to nothing beside the badges and actions.
+    expect(name.getBoundingClientRect().width).toBeGreaterThan(100)
+    scroller.scrollLeft = scroller.scrollWidth
+    await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0)
+    const box = scroller.getBoundingClientRect()
+    const shown = name.getBoundingClientRect()
+    // Scrolled all the way to the actions, the checkbox and the name are still there (sticky).
+    expect(shown.left).toBeGreaterThanOrEqual(box.left)
+    expect(shown.left).toBeLessThan(box.left + 120)
+  })
+
+  it('a sideways swipe on the list scrolls it; the shell only gets it when there is nothing left to scroll that way', async () => {
+    const { container } = render(DriveBrowser, overview([long(1)]))
+    // The shell's side-swipe (app-shell.svelte) on the page around the listing.
+    const onswipe = vi.fn()
+    const { sideSwipe } = await import('$lib/gestures/side-swipe-action')
+    const handle = sideSwipe(container as HTMLElement, { onswipe })
+    try {
+      const scroller = page.getByTestId('drive-dropzone').element() as HTMLElement
+      const row = page.getByTestId('drive-row').element()
+      // At its start: a swipe left scrolls the list on, so it is the list's.
+      flick(row, 300, 60)
+      expect(onswipe).not.toHaveBeenCalled()
+      // Nothing to scroll back: a swipe right is the shell's (it opens the drawer).
+      flick(row, 60, 300)
+      expect(onswipe).toHaveBeenCalledWith('right')
+      onswipe.mockClear()
+      scroller.scrollLeft = scroller.scrollWidth
+      await expect.poll(() => scroller.scrollLeft).toBeGreaterThan(0)
+      flick(row, 60, 300)
+      expect(onswipe).not.toHaveBeenCalled()
+      flick(row, 300, 60)
+      expect(onswipe).toHaveBeenCalledWith('left')
+    } finally {
+      if (handle) handle.destroy?.()
+    }
+  })
+
+  it('"Sort loose files" stands out in royal blue (the website’s blue accent, wish a8561995)', async () => {
+    const { default: FolderSuggestions } = await import('./folder-suggestions.svelte')
+    render(FolderSuggestions)
+    const sort = page.getByTestId('drive-folder-suggestions-refresh')
+    await expect.element(sort).toHaveClass(/(^|\s)bg-\(--tone-blue\)(\s|$)/)
+    await expect.element(sort).toHaveClass(/(^|\s)text-white(\s|$)/)
+  })
+
+  it('the path (the listing’s title) takes its own line above the search and buttons', async () => {
+    render(DriveBrowser, overview([long(1)]))
+    await expect.element(page.getByTestId('drive-path')).toHaveClass(/(^|\s)basis-full(\s|$)/)
+    await expect.element(page.getByTestId('drive-path')).toHaveClass(/(^|\s)sm:basis-auto(\s|$)/)
   })
 })

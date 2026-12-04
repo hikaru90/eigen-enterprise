@@ -53,7 +53,7 @@ export type CompanyPresenceEnv = {
   /** The tab: leaving the page closes the feed before the browser aborts it (that abort is no outage). */
   /** Read in connect() only (the browser, after mount), never while rendering on the server. */
   win: () => Pick<EventTarget, 'addEventListener' | 'removeEventListener'>
-  fetch: (input: string) => Promise<Response>
+  fetch: (input: string, init?: { signal?: AbortSignal }) => Promise<Response>
   /** The sidebar entry's name for an area id (`Dashboard` for the dashboard); null for one I have no entry for. */
   areaName: (area: string) => string | null
 }
@@ -84,6 +84,8 @@ export class CompanyPresence {
   #retry: ReturnType<typeof setTimeout> | undefined
   #failures = 0
   #stopped = true
+  /** The people list request in flight, cancelled when the page is left. */
+  #directoryAbort: AbortController | null = null
   #win: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> | null = null
 
   constructor(private readonly env: CompanyPresenceEnv) {}
@@ -165,12 +167,14 @@ export class CompanyPresence {
     clearTimeout(this.#retry)
     this.#source?.close()
     this.#source = null
+    this.#directoryAbort?.abort()
   }
 
   /** Back from the back/forward cache: the feed was closed on the way out, open it again. */
   readonly #onPageShow = (e: Event) => {
     if (this.#stopped || this.#source || !(e as PageTransitionEvent).persisted) return
     this.#start()
+    if (!this.#directory) void this.#loadDirectory()
   }
 
   /** Reopen a stream the browser gave up on (visible / online again); a live one is left alone. */
@@ -188,6 +192,7 @@ export class CompanyPresence {
     clearTimeout(this.#retry)
     this.#source?.close()
     this.#source = null
+    this.#directoryAbort?.abort()
   }
 
   /** One frame from the stream (exposed for tests). */
@@ -204,8 +209,10 @@ export class CompanyPresence {
     if (this.#loading) return
     this.#loading = true
     this.changes.notify()
+    const leaving = new AbortController()
+    this.#directoryAbort = leaving
     try {
-      const res = await this.env.fetch(PEOPLE_ROUTE)
+      const res = await this.env.fetch(PEOPLE_ROUTE, { signal: leaving.signal })
       const body = (await res.json().catch(() => null)) as { people?: DirectoryPerson[]; error?: string } | null
       if (!res.ok || !body?.people) {
         throw new Error(body?.error ?? `HTTP ${res.status}`)
@@ -215,10 +222,13 @@ export class CompanyPresence {
       this.#directoryError = null
       this.changes.notify()
     } catch (err) {
+      // Cancelled because the page was left (or closed): nothing failed, so nothing to report.
+      if (leaving.signal.aborted) return
       this.#directoryError = `The people list could not be loaded: ${reason(err)}`
       this.changes.notify()
       console.error('[presence] people directory:', this.#directoryError)
     } finally {
+      if (this.#directoryAbort === leaving) this.#directoryAbort = null
       this.#loading = false
       this.changes.notify()
     }

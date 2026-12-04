@@ -387,9 +387,12 @@ test('three-person channel call: two accept, everyone sees two remote videos, al
   await expectRemoteVideo(catCall, [ann.name])
   expect((await stored(callId)).state).toBe('active')
 
+  // Ann leaves: Cy would be alone, and one person is not a call — it ends for Cy too (wish a88020a2).
   await hangUp(annCall)
-  await hangUp(catCall)
+  const ended = catCall.getByTestId('call-ended')
+  await expect(ended).toHaveAttribute('data-reason', 'call_over')
   await expect.poll(async () => (await stored(callId)).state).toBe('ended')
+  await Promise.all([catCall.waitForEvent('close'), ended.getByTestId('call-back').click()])
 
   for (const m of [ann, ben, cat]) {
     await openMessages(m.page)

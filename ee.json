@@ -11,6 +11,7 @@
     ["node", "scripts/bootstrap-production-ops.mjs"]
   ],
   "health": "/api/health",
+  "watchdog": { "path": "/healthz" },
   "services": ["postgres"],
   "capabilities": ["chromium"]
 }

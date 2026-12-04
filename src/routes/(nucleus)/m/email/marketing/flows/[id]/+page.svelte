@@ -16,6 +16,7 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const initial = untrack(() => data.flow)
@@ -45,18 +46,18 @@
     form && form.action === action ? (form as { ok?: boolean; error?: string }) : null
   const statusError = $derived(shownErrorOf(feedback('status')))
   const saveError = $derived(shownErrorOf(feedback('save')))
-  const STATUS: Record<string, string> = {
-    draft: 'Draft — not running',
-    active: 'Running',
-    paused: 'Paused',
+  const STATUS: Record<string, () => string> = {
+    draft: m.email_flow_status_draft_long,
+    active: m.email_flow_status_active,
+    paused: m.coworkers_rhythm_paused,
   }
-  const EVENT: Record<string, string> = {
-    entered: 'Joined the flow',
-    email_sent: 'Mail sent',
-    waiting: 'Waiting',
-    completed: 'Finished',
-    exited: 'Left the flow',
-    error: 'Problem',
+  const EVENT: Record<string, () => string> = {
+    entered: m.email_flow_event_entered,
+    email_sent: m.email_flow_event_email_sent,
+    waiting: m.email_flow_event_waiting,
+    completed: m.email_flow_event_completed,
+    exited: m.email_flow_event_exited,
+    error: m.email_flow_event_error,
   }
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -64,35 +65,35 @@
     stepId ? steps.findIndex((s) => s.id === stepId) + 1 || null : null
   function detailText(d: Record<string, unknown> | null): string {
     if (!d) return ''
-    if (typeof d.until === 'string') return `until ${when(d.until)}`
+    if (typeof d.until === 'string') return m.email_flow_until({ when: when(d.until) })
     if (typeof d.message === 'string') return d.message
     if (typeof d.reason === 'string') return d.reason
     return ''
   }
 </script>
 
-<svelte:head><title>{docTitle('Flows', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_flows_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
   <a
     class="text-[13px] text-muted-foreground hover:text-foreground"
-    href={resolve('/m/email/marketing/flows')}>← Back to flows</a
+    href={resolve('/m/email/marketing/flows')}>{m.email_flow_back()}</a
   >
   <div class="mt-2 flex flex-wrap items-center gap-3">
     <h2 class="text-base font-semibold tracking-tight">{data.flow.name}</h2>
     <span
       class="rounded-full border border-border px-2 py-0.5 text-xs font-medium"
-      data-testid="flow-status">{STATUS[data.flow.status]}</span
+      data-testid="flow-status">{STATUS[data.flow.status]?.()}</span
     >
     {#if isAdmin}
       <form method="POST" action="?/status" use:enhance>
         {#if data.flow.status === 'active'}
           <input type="hidden" name="status" value="paused" />
-          <Button type="submit" size="sm" variant="outline" data-testid="flow-pause">Pause</Button>
+          <Button type="submit" size="sm" variant="outline" data-testid="flow-pause">{m.coworkers_rhythm_pause()}</Button>
         {:else}
           <input type="hidden" name="status" value="active" />
           <Button type="submit" size="sm" data-testid="flow-activate"
-            >{data.flow.status === 'paused' ? 'Resume' : 'Start the flow'}</Button
+            >{data.flow.status === 'paused' ? m.coworkers_rhythm_resume() : m.email_flow_start()}</Button
           >
         {/if}
       </form>
@@ -117,7 +118,7 @@
   >
     <input type="hidden" name="steps" value={stepsJson} />
     <div class="grid gap-1.5">
-      <Label for="flow-name">Name</Label>
+      <Label for="flow-name">{m.coworkers_field_name()}</Label>
       <Input id="flow-name" name="name" bind:value={name} required disabled={!isAdmin} />
     </div>
 
@@ -125,7 +126,7 @@
       <li class="flex items-start gap-3 rounded-lg border border-border px-4 py-3">
         <UserPlus class="mt-1.5 size-4 shrink-0 text-muted-foreground" />
         <div class="grid flex-1 gap-1.5">
-          <Label for="flow-list">When someone joins</Label>
+          <Label for="flow-list">{m.email_flow_when_joins()}</Label>
           <select
             id="flow-list"
             name="listId"
@@ -133,7 +134,7 @@
             disabled={!isAdmin}
             class="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
           >
-            <option value="">Choose a list</option>
+            <option value="">{m.email_flow_choose_list()}</option>
             {#each data.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
           </select>
         </div>
@@ -147,7 +148,7 @@
           {#if step.type === 'wait'}
             <Clock class="mt-1.5 size-4 shrink-0 text-muted-foreground" />
             <div class="flex flex-1 flex-wrap items-center gap-2 text-sm">
-              <span>Wait</span>
+              <span>{m.email_flow_wait()}</span>
               <Input
                 type="number"
                 min="1"
@@ -155,32 +156,32 @@
                 class="h-8 w-20"
                 bind:value={step.amount}
                 disabled={!isAdmin}
-                aria-label="How long"
+                aria-label={m.email_flow_how_long()}
               />
               <select
                 bind:value={step.unit}
                 disabled={!isAdmin}
                 class="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
-                aria-label="Unit"
+                aria-label={m.email_flow_unit()}
               >
-                <option value="minutes">minutes</option>
-                <option value="hours">hours</option>
-                <option value="days">days</option>
+                <option value="minutes">{m.email_flow_unit_minutes()}</option>
+                <option value="hours">{m.email_flow_unit_hours()}</option>
+                <option value="days">{m.email_flow_unit_days()}</option>
               </select>
             </div>
           {:else}
             <Mail class="mt-1.5 size-4 shrink-0 text-muted-foreground" />
             <div class="flex flex-1 flex-wrap items-center gap-2 text-sm">
-              <span>Send</span>
+              <span>{m.wish_composer_send()}</span>
               <select
                 bind:value={step.templateId}
                 disabled={!isAdmin}
                 class="h-8 min-w-40 rounded-md border border-input bg-transparent px-2 text-sm"
-                aria-label="Template"
+                aria-label={m.email_source_template()}
               >
                 {#each data.templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
               </select>
-              <span>from</span>
+              <span>{m.email_flow_from()}</span>
               <select
                 value={step.from ?? ''}
                 onchange={(e) => {
@@ -189,9 +190,9 @@
                 }}
                 disabled={!isAdmin}
                 class="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
-                aria-label="Sender"
+                aria-label={m.email_flow_sender()}
               >
-                <option value="">the default sender</option>
+                <option value="">{m.email_flow_default_sender()}</option>
                 {#each data.senders as s (s)}<option value={s}>{s}</option>{/each}
               </select>
             </div>
@@ -204,7 +205,7 @@
                 variant="ghost"
                 class="size-7"
                 onclick={() => move(i, -1)}
-                aria-label="Move up"><ArrowUp class="size-3.5" /></Button
+                aria-label={m.email_flow_move_up()}><ArrowUp class="size-3.5" /></Button
               >
               <Button
                 type="button"
@@ -212,7 +213,7 @@
                 variant="ghost"
                 class="size-7"
                 onclick={() => move(i, 1)}
-                aria-label="Move down"><ArrowDown class="size-3.5" /></Button
+                aria-label={m.email_flow_move_down()}><ArrowDown class="size-3.5" /></Button
               >
               <Button
                 type="button"
@@ -220,7 +221,7 @@
                 variant="ghost"
                 class="size-7"
                 onclick={() => steps.splice(i, 1)}
-                aria-label="Remove step"><Trash class="size-3.5" /></Button
+                aria-label={m.email_flow_remove_step()}><Trash class="size-3.5" /></Button
               >
             </div>
           {/if}
@@ -236,37 +237,37 @@
           size="sm"
           onclick={addSend}
           disabled={data.templates.length === 0}
-          data-testid="flow-add-send">+ Send a template</Button
+          data-testid="flow-add-send">{m.email_flow_add_send()}</Button
         >
         <Button
           type="button"
           variant="outline"
           size="sm"
           onclick={addWait}
-          data-testid="flow-add-wait">+ Wait</Button
+          data-testid="flow-add-wait">{m.email_flow_add_wait()}</Button
         >
       </div>
       {#if data.templates.length === 0}
         <p class="text-xs text-muted-foreground">
-          To send mail, <a class="underline underline-offset-4" href={resolve('/m/email/templates')}
-            >create a template</a
-          > first.
+          {m.email_flow_need_template()} <a class="underline underline-offset-4" href={resolve('/m/email/templates')}
+            >{m.email_flow_create_template_link()}</a
+          > {m.email_mailboxes_first()}
         </p>
       {/if}
       <div class="flex items-center gap-2">
-        <Button type="submit" disabled={busy} data-testid="flow-save">Save</Button>
+        <Button type="submit" disabled={busy} data-testid="flow-save">{m.graph_save()}</Button>
         <Button
           type="submit"
           formaction="?/delete"
           variant="ghost"
           class="ml-auto text-destructive"
           onclick={(e) => {
-            if (!confirm(`Delete the flow “${name}”?`)) e.preventDefault()
-          }}>Delete</Button
+            if (!confirm(m.email_flow_delete_confirm({ name }))) e.preventDefault()
+          }}>{m.graph_delete()}</Button
         >
       </div>
       {#if feedback('save')?.ok}<p class="text-sm" role="status" data-testid="flow-saved">
-          Saved.
+          {m.email_saved()}
         </p>{/if}
       {#if saveError}<ErrorNotice {...saveError} />{/if}
     {/if}
@@ -274,10 +275,10 @@
 
   <div class="flex min-w-0 flex-col gap-8">
     <section aria-labelledby="people-heading">
-      <h3 id="people-heading" class="text-sm font-medium">People in this flow</h3>
+      <h3 id="people-heading" class="text-sm font-medium">{m.email_flow_people()}</h3>
       {#if data.enrollments.length === 0}
         <p class="mt-2 text-sm text-muted-foreground">
-          Nobody yet. People join when they subscribe to the list while the flow runs.
+          {m.email_flow_people_empty()}
         </p>
       {:else}
         <ul
@@ -289,12 +290,12 @@
               <span class="min-w-0 flex-1 truncate">{e.email}</span>
               <span class="text-xs text-muted-foreground" data-testid="enrollment-state">
                 {e.status === 'completed'
-                  ? 'Finished'
+                  ? m.email_flow_event_completed()
                   : e.status === 'exited'
-                    ? 'Left the flow'
+                    ? m.email_flow_event_exited()
                     : e.waitUntil
-                      ? `Waiting until ${when(e.waitUntil)}`
-                      : `At step ${e.stepIndex + 1}`}
+                      ? m.email_flow_waiting_until({ when: when(e.waitUntil) })
+                      : m.email_flow_at_step({ step: e.stepIndex + 1 })}
               </span>
             </li>
           {/each}
@@ -302,19 +303,19 @@
       {/if}
     </section>
     <section aria-labelledby="log-heading">
-      <h3 id="log-heading" class="text-sm font-medium">What happened</h3>
+      <h3 id="log-heading" class="text-sm font-medium">{m.email_log_what_happened()}</h3>
       {#if data.log.length === 0}
-        <p class="mt-2 text-sm text-muted-foreground">Nothing yet.</p>
+        <p class="mt-2 text-sm text-muted-foreground">{m.email_nothing_yet()}</p>
       {:else}
         <ol class="mt-2 flex flex-col gap-2 text-sm" data-testid="flow-log">
           {#each data.log as l (l.id)}
             <li class="flex flex-wrap gap-x-2" data-testid={`flow-log-${l.event}`}>
               <span class="w-36 shrink-0 text-xs text-muted-foreground">{when(l.at)}</span>
               <span class={l.event === 'error' ? 'text-destructive' : ''}
-                >{EVENT[l.event] ?? l.event}</span
+                >{EVENT[l.event]?.() ?? l.event}</span
               >
               {#if stepNo(l.stepId)}<span class="text-muted-foreground"
-                  >· step {stepNo(l.stepId)}</span
+                  >· {m.email_flow_step({ step: stepNo(l.stepId) ?? '' })}</span
                 >{/if}
               {#if l.email}<span class="text-muted-foreground">· {l.email}</span>{/if}
               {#if detailText(l.detail)}<span class="text-muted-foreground"

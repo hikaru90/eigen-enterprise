@@ -106,7 +106,8 @@ function exifTakenAt(exif: Buffer): Date | null {
 async function imageTakenAt(bytes: Uint8Array): Promise<Date | null> {
   let exif: Buffer | undefined
   try {
-    exif = (await sharp(Buffer.from(bytes)).metadata()).exif
+    // A view, not a copy: sharp reads only the header it needs.
+    exif = (await sharp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)).metadata()).exif
   } catch {
     // Not an image sharp can read: it records no date we can see.
     return null
@@ -118,8 +119,20 @@ async function imageTakenAt(bytes: Uint8Array): Promise<Date | null> {
 const PDF_CREATION = /\/CreationDate\s*\(([^)]*)\)/g
 const XMP_CREATE = /xmp:CreateDate(?:="([^"]*)"|>([^<]*)<)/g
 
-function pdfCreatedAt(bytes: Uint8Array): Date | null {
-  const text = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1')
+/**
+ * Where a PDF keeps its dates: the Info dictionary sits near the start
+ * (linearized files) or before the trailer at the end (most writers and every
+ * incremental update), XMP metadata usually right after the catalog. So only
+ * the first and last PDF_WINDOW bytes are read, plus the Info object the
+ * trailer points at through a classic xref table when it lies elsewhere: an
+ * upload is answered without turning the whole file into a string on the one
+ * Node thread (a 50 MB PDF took 15–35 ms of blocked event loop before).
+ */
+export const PDF_WINDOW = 64 * 1024
+
+const latin1Of = (b: Buffer, from: number, to: number) => b.toString('latin1', Math.max(0, from), Math.min(b.length, to))
+
+function dateIn(text: string): Date | null {
   for (const m of text.matchAll(PDF_CREATION)) {
     const at = parsePdfDate(m[1]!)
     if (at) return at
@@ -131,9 +144,57 @@ function pdfCreatedAt(bytes: Uint8Array): Date | null {
   return null
 }
 
+/** The Info object's text when the trailer names it and a classic xref table gives its offset, else null. */
+function infoObjectText(buf: Buffer, tail: string): string | null {
+  const info = /\/Info\s+(\d+)\s+(\d+)\s+R/.exec(tail)
+  const start = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(tail)
+  if (!info || !start) return null
+  const xrefAt = Number(start[1])
+  if (!Number.isSafeInteger(xrefAt) || xrefAt >= buf.length) return null
+  const objNum = Number(info[1])
+  // A classic table: "xref", then sections "first count" of 20-byte entries "oooooooooo ggggg n".
+  const table = latin1Of(buf, xrefAt, xrefAt + PDF_WINDOW)
+  if (!table.startsWith('xref')) return null
+  let at = 4
+  const section = /\s*(\d+)\s+(\d+)\s*\r?\n/y
+  for (;;) {
+    section.lastIndex = at
+    const s = section.exec(table)
+    if (!s) return null
+    const first = Number(s[1])
+    const count = Number(s[2])
+    at = section.lastIndex
+    if (objNum >= first && objNum < first + count) {
+      const entry = table.slice(at + (objNum - first) * 20, at + (objNum - first) * 20 + 18)
+      const m = /^(\d{10}) (\d{5}) n$/.exec(entry)
+      if (!m) return null
+      const offset = Number(m[1])
+      return offset < buf.length ? latin1Of(buf, offset, offset + 4096) : null
+    }
+    at += count * 20
+    if (at >= table.length) return null
+  }
+}
+
+function pdfCreatedAt(bytes: Uint8Array): Date | null {
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (buf.length <= 2 * PDF_WINDOW) return dateIn(buf.toString('latin1'))
+  const tail = latin1Of(buf, buf.length - PDF_WINDOW, buf.length)
+  // In file order, as a whole-file scan would meet them.
+  const found = dateIn(latin1Of(buf, 0, PDF_WINDOW)) ?? dateIn(tail)
+  if (found) return found
+  const infoText = infoObjectText(buf, tail)
+  return infoText ? dateIn(infoText) : null
+}
+
+/** Whether contentDateOf reads anything for this type (photos and PDFs); for every other file it never looks at a byte. */
+export const contentDateReadsBytes = (mime: string): boolean =>
+  (mime.startsWith('image/') && mime !== 'image/svg+xml') || mime === 'application/pdf'
+
 /** The date the file records about itself, or null (see the module comment). */
 export async function contentDateOf(bytes: Uint8Array, mime: string): Promise<ContentDate | null> {
-  if (mime.startsWith('image/') && mime !== 'image/svg+xml') {
+  if (!contentDateReadsBytes(mime)) return null
+  if (mime.startsWith('image/')) {
     const at = await imageTakenAt(bytes)
     return at ? { at, kind: 'taken' } : null
   }

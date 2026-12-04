@@ -4,6 +4,7 @@ import Brain from '@lucide/svelte/icons/brain'
 import Building2 from '@lucide/svelte/icons/building-2'
 import CalendarDays from '@lucide/svelte/icons/calendar-days'
 import Contact from '@lucide/svelte/icons/contact'
+import FolderKanban from '@lucide/svelte/icons/folder-kanban'
 import Globe from '@lucide/svelte/icons/globe'
 import HardDrive from '@lucide/svelte/icons/hard-drive'
 import Mail from '@lucide/svelte/icons/mail'
@@ -24,7 +25,9 @@ const ICONS: Record<string, Component> = {
   website: Globe,
   email: Mail,
   brand: Palette,
-  memory: Brain,
+  // The Memory module's entry is Projects (wish b3333130); the brain mark stays the Ask bar's.
+  memory: FolderKanban,
+  brain: Brain,
   drive: HardDrive,
   calendar: CalendarDays,
   calls: Video,

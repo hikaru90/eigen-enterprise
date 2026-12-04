@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { HUB_CONTRIBUTION_KEYS, HUB_PATHS, hubContributionV1 } from '$lib/contribute/contract'
-import { registerUser } from './test-helpers'
+import { islandsHydrated, registerUser } from './test-helpers'
 
 /**
  * Contribute phone-home (plan/contribute-phone-home.md §6 step 5): the owner
@@ -193,7 +193,7 @@ test('Contribute phone-home: on by default, scrubbed and signed to the central b
     await owner.goto('/contribute')
     await hydrated(owner)
     // The board is the module's embed: its buttons work once the island took over its html.
-    await expect(owner.locator('[data-embed="contribute.board"]')).toHaveAttribute('data-hydrated', 'true')
+    await islandsHydrated(owner)
     const row = owner.getByTestId('contribute-row').filter({ hasText: `e2e-${stamp}` })
     await expect(row.getByTestId('contribute-share-state')).toHaveText('Shared')
     await row.getByRole('button', { name: 'Show what was sent' }).click()

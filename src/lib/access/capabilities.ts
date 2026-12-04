@@ -51,12 +51,14 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   // The company's domains belong with its name: the same people manage them.
   { prefix: '/settings/domains', capability: 'company.manage' },
   { prefix: '/settings/members', capability: 'members.manage' },
-  { prefix: '/settings/coworkers', capability: 'coworkers.manage' },
-  { prefix: '/settings/ai-usage', capability: 'ai_usage.view' },
+  // No /settings/ai-usage guard (f869112e): every member opens it — the owner and admins see the
+  // company's usage (ai_usage.view), a member their own (settings.my_ai_usage).
   // No /settings/approvals guard (owner, 2026-11-27, Contribute a8494cc2): the
   // approval-mode settings page was removed; the mode is picked under the chat
   // composer, and PUT /api/approvals/mode keeps its own admin check.
   { prefix: '/settings/backups', capability: 'backups.manage' },
+  // Where Drive keeps its files (disk or an S3 bucket, plan/phase-drive-storage.md): owner and admins.
+  { prefix: '/settings/drive-storage', capability: 'company.manage' },
   { prefix: '/settings/export', capability: 'export.manage' },
   { prefix: '/settings/updates', capability: 'updates.manage' },
   { prefix: '/settings/modules', capability: 'modules.manage' },

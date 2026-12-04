@@ -14,3 +14,17 @@ export function normalizeUiLocale(value: string): Locale {
   }
   return 'en'
 }
+
+/**
+ * The language the open page must switch to, or null. `rendered` is the
+ * language the server rendered the page in (`<html lang>`); `preferred` is the
+ * signed-in person's language (their own, else the company default). They
+ * differ on the first load after the layout load set the language cookie (new
+ * device, sign-in, company default changed): that page was rendered in the old
+ * language and only a reload renders it in the preferred one.
+ */
+export function localeToAdopt(rendered: string, preferred: string | null): Locale | null {
+  if (preferred === null) return null
+  const want = normalizeUiLocale(preferred)
+  return normalizeUiLocale(rendered) === want ? null : want
+}

@@ -3,6 +3,7 @@ import { approvalActionLabel } from '$lib/chat/approval-copy'
 import { toolLabel } from '$lib/chat/chat-stream-types'
 import type { ChatProgressEvent } from '$lib/chat/consume-chat-ndjson'
 import type { PersistedChatMessage } from '$lib/chat/normalize-messages'
+import { m } from '$lib/paraglide/messages.js'
 import type { ToolStepStatus } from '$lib/tool-steps/summary'
 import { storedAttachmentMetas, type AssistantAttachmentMeta } from './attachments'
 
@@ -68,11 +69,22 @@ export type NucleusApprovalTurn = {
   action: string
 }
 
+/**
+ * Where the agent's context was compacted (wish e4b3ffab): older turns became a summary for
+ * the model. The transcript keeps every message; this is only a quiet marker line.
+ */
+export type NucleusCompactionTurn = { role: 'compaction' }
+
+export function compactionTurn(): NucleusCompactionTurn {
+  return { role: 'compaction' }
+}
+
 export type NucleusTurn =
   | NucleusConversationTurn
   | NucleusReasoningTurn
   | NucleusToolPreviewTurn
   | NucleusApprovalTurn
+  | NucleusCompactionTurn
 
 export type NucleusChatEntry = NucleusTurn & { key: string }
 
@@ -256,7 +268,9 @@ export function nucleusTurnsFromPersisted(
     if (m.role !== 'assistant') continue
     const variant = m.metadata?.variant
     const tool = typeof m.metadata?.tool === 'string' ? m.metadata.tool : null
-    if (variant === undefined || variant === null) {
+    if (variant === 'compaction') {
+      out.push(compactionTurn())
+    } else if (variant === undefined || variant === null) {
       const turn = assistantTurnFromResponse(m.content, storedReplyCost(m))
       if (turn) out.push(turn)
     } else if (variant === 'thinking') {
@@ -303,6 +317,8 @@ export function statusLabelForProgressEvent(event: ChatProgressEvent): string | 
       return null
     case 'turn.accepted':
       return null
+    case 'memory.saved':
+      return null
     case 'agent_progress':
       return event.label
     case 'tool_call':
@@ -311,6 +327,6 @@ export function statusLabelForProgressEvent(event: ChatProgressEvent): string | 
     case 'tool_progress':
       return event.label || toolLabel(event.tool)
     case 'tool_result':
-      return 'Preparing your reply…'
+      return m.chat_preparing_reply()
   }
 }

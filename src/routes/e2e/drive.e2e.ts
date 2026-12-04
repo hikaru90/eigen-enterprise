@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib'
-import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import postgres from 'postgres'
-import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from './test-helpers'
+import { expect, test, type BrowserContext, type Page } from './e2e-test'
+import { completeProfileViaApi, gotoHydrated, islandsHydrated, profileNames, registerUser } from './test-helpers'
 
 /**
  * Drive core (plan/phase-workspace.md D1) with TWO members in two browser
@@ -144,13 +144,21 @@ test('Drive: two members — create, upload, share view → edit, preview, renam
   await expect(a).toHaveURL(/\/drive\/folder\//)
   const folderUrl = a.url()
   await expect(a.getByTestId('drive-path')).toContainText('Projects')
+  // The folder page is another island entry: its server html shows before it is live.
+  await islandsHydrated(a)
 
-  // Upload a PDF and an image (multiple at once).
-  await a.getByTestId('drive-upload-input').setInputFiles([
+  // Upload a PDF and an image (multiple at once) through the Upload button: it opens the
+  // multi-file picker, never the folder picker (owner, 2026-12-03: "it only allows uploads of folders").
+  const [chooser] = await Promise.all([a.waitForEvent('filechooser'), a.getByTestId('drive-upload').click()])
+  expect(chooser.isMultiple()).toBe(true)
+  expect(await chooser.element().evaluate((el) => (el as HTMLInputElement).webkitdirectory)).toBe(false)
+  await chooser.setFiles([
     { name: 'brief.pdf', mimeType: 'application/pdf', buffer: pdfBytes() },
     { name: 'mood.png', mimeType: 'image/png', buffer: pngBytes() },
   ])
-  await expect(a.getByTestId('drive-notice')).toHaveText('Uploaded 2 files.')
+  // In the background: the page stays usable, the tray reports, the rows appear.
+  await expect(a.getByTestId('drive-upload-note')).toHaveText('Uploaded 2 files.')
+  await expect(a.getByTestId('drive-upload-summary')).toContainText('2 of 2 uploaded')
   await expect(row(a, 'brief.pdf')).toBeVisible()
   await expect(row(a, 'mood.png')).toBeVisible()
 

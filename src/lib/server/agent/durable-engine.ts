@@ -9,7 +9,10 @@ import {
   DbDurableConversationIndex,
   type DurableConversationIndex,
 } from './conversation-index'
+import { nameConversation } from './conversation-title'
+import { dbScopedGatewayComplete } from './db-scoped-complete'
 import {
+  defaultOutputLanguage,
   getDurableHarness,
   type DurableHarnessDeps,
   type ResumedChatTurn,
@@ -65,12 +68,29 @@ export function createDurableEngine(options: DurableEngineFactoryOptions): {
   startBackgroundRun: (input: BackgroundRunInput) => Promise<BackgroundRunHandle>
 } {
   const index = options.index ?? defaultConversationIndex()
+  // Wish 7cab338c: chat names go through the same gateway call as the conversation (cost attached).
+  const naming = {
+    complete: options.complete ?? dbScopedGatewayComplete,
+    language: defaultOutputLanguage,
+    index,
+  }
   const deps: DurableHarnessDeps = {
     env: options.env ?? process.env,
     index,
     ...(options.complete === undefined ? {} : { complete: options.complete }),
     runAsPrincipal: options.runAsPrincipal,
     mirrorResumedChatTurn: options.mirrorResumedChatTurn ?? defaultChatMirror,
+    // Only the person's assistant chats are named (a co-worker thread or a Telegram session is not).
+    onChatExchange: async ({ row, person, reply }) => {
+      const { isAssistantChat } = await import('$lib/server/chat/mirror-durable-turn')
+      if (!(await isAssistantChat(row))) return
+      await nameConversation(naming, row, { kind: 'exchange', person, reply })
+    },
+    onChatCompacted: async ({ row, summary }) => {
+      const { markChatCompaction } = await import('$lib/server/chat/mirror-durable-turn')
+      if ((await markChatCompaction(row)) === 'not_a_chat') return
+      await nameConversation(naming, row, { kind: 'summary', summary })
+    },
   }
   const startBackgroundRun = async (input: BackgroundRunInput) => {
     const box = await getDurableHarness(deps)

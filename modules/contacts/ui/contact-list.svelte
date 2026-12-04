@@ -1,8 +1,11 @@
 <script lang="ts">
+  /* eslint-disable svelte/no-navigation-without-resolve -- Edit links add the #details anchor to resolve() */
   import type { ChangeSharing } from '../client'
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
+  import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
-  import { relativeDays, visibilityLabel } from '../types'
+  import { m } from '$lib/paraglide/messages.js'
+  import { relativeDays, visibilityLabel } from './labels'
   import ChannelLinks from './channel-links.svelte'
   import SharingBar from './sharing-bar.svelte'
 
@@ -14,12 +17,17 @@
    * With `sharing` (Contribute 9d28020a): a checkbox on every row, "Select
    * all" for the contacts shown (the current tag and search), and an action
    * bar for the selected ones — Share with… / Make private in one call.
+   *
+   * Every row has Edit (the contact's details); with `deletable` (Contribute
+   * 830cd748) the rows the person may delete — their own, or any for the
+   * owner and admins — also have Delete (asks first; posts `?/delete`).
    */
   let {
     contacts,
     today,
     empty,
     sharing = null,
+    deletable = false,
   }: {
     contacts: readonly ContactDto[]
     today: string
@@ -29,6 +37,7 @@
       change: ChangeSharing
       onchanged: () => void | Promise<void>
     } | null
+    deletable?: boolean
   } = $props()
 
   let picked = $state<string[]>([])
@@ -49,18 +58,22 @@
     picked = on ? contacts.map((c) => c.id) : []
   }
 
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
   async function done(result: SharingResult): Promise<void> {
     const notYours = result.skipped.filter((s) => s.reason === 'not_yours')
     const gone = result.skipped.length - notYours.length
-    const parts = [`Changed ${plural(result.changed.length, 'contact', 'contacts')}.`]
+    const changed = result.changed.length
+    const parts = [
+      changed === 1 ? m.contacts_sharing_changed_one({ count: changed }) : m.contacts_sharing_changed_other({ count: changed }),
+    ]
     if (notYours.length > 0) {
+      const names = notYours.map((s) => s.name).join(', ')
       parts.push(
-        `Skipped ${plural(notYours.length, 'contact that isn’t yours', 'contacts that aren’t yours')}: ${notYours.map((s) => s.name).join(', ')} — only the person who added them, the owner and admins can change who sees them.`,
+        notYours.length === 1
+          ? m.contacts_sharing_skipped_one({ count: notYours.length, names })
+          : m.contacts_sharing_skipped_other({ count: notYours.length, names }),
       )
     }
-    if (gone > 0) parts.push(`${plural(gone, 'contact was', 'contacts were')} no longer there.`)
+    if (gone > 0) parts.push(gone === 1 ? m.contacts_sharing_gone_one({ count: gone }) : m.contacts_sharing_gone_other({ count: gone }))
     report = parts.join(' ')
     // What wasn't changed stays selected, so nothing is silently dropped.
     picked = picked.filter((id) => !result.changed.includes(id))
@@ -81,7 +94,7 @@
           onchange={(e) => toggleAll((e.currentTarget as HTMLInputElement).checked)}
           data-testid="contacts-select-all"
         />
-        Select all {contacts.length}
+        {m.contacts_select_all({ count: contacts.length })}
       </label>
       {#if report}<p class="text-xs text-muted-foreground" role="status" data-testid="contacts-sharing-report">
           {report}
@@ -95,7 +108,7 @@
           <input
             type="checkbox"
             class="mt-1 shrink-0"
-            aria-label={`Select ${c.name}`}
+            aria-label={m.drive_select_row({ name: c.name })}
             checked={selected.includes(c.id)}
             onchange={(e) => toggle(c.id, (e.currentTarget as HTMLInputElement).checked)}
             data-testid="contact-select"
@@ -109,10 +122,36 @@
                 <span class="text-xs text-muted-foreground">{[c.title, c.organisation].filter(Boolean).join(' · ')}</span>
               {/if}
             </div>
-            <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>
+            <span class="flex items-baseline gap-3">
+              <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>
+              <a
+                class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                href={resolve(`/m/email/people/${c.id}`) + '#details'}
+                aria-label={m.contacts_edit_name({ name: c.name })}
+                data-testid="contact-edit">{m.graph_edit()}</a
+              >
+              {#if deletable && c.canManage}
+                <form
+                  method="POST"
+                  action="?/delete"
+                  class="inline"
+                  use:enhance={({ cancel }) => {
+                    if (!confirm(m.contacts_delete_confirm({ name: c.name }))) cancel()
+                  }}
+                >
+                  <input type="hidden" name="id" value={c.id} />
+                  <button
+                    type="submit"
+                    class="text-xs text-destructive hover:underline"
+                    aria-label={m.contacts_delete_name({ name: c.name })}
+                    data-testid="contact-delete-row">{m.graph_delete()}</button
+                  >
+                </form>
+              {/if}
+            </span>
           </div>
           {#if c.tags.length > 0}
-            <ul class="flex flex-wrap gap-1.5" aria-label="Tags">
+            <ul class="flex flex-wrap gap-1.5" aria-label={m.questions_tags_label()}>
               {#each c.tags as tag (tag)}
                 <li class="rounded-full border border-border px-2 py-0.5 text-xs">{tag}</li>
               {/each}
@@ -121,7 +160,7 @@
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <ChannelLinks channels={c.channels} limit={3} />
             {#if c.lastContactedOn}
-              <span class="text-xs text-muted-foreground">Last in touch {relativeDays(daysSince(c.lastContactedOn))}</span>
+              <span class="text-xs text-muted-foreground">{m.contacts_last_in_touch_when({ when: relativeDays(daysSince(c.lastContactedOn)) })}</span>
             {/if}
           </div>
         </div>

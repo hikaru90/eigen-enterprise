@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * The boot sequence's opening (phase-2e), ONE piece for every first run:
@@ -14,7 +15,7 @@
     act,
     greeting,
     motion,
-    continueLabel = 'Continue',
+    continueLabel = m.member_welcome_continue(),
     onadvance,
   }: {
     act: 'boot' | 'hello'

@@ -141,9 +141,9 @@ test('Traces phone-home: the owner’s notice, a run with a name and an email se
     // The co-worker service looks the owner up among production accounts, and those have a profile.
     await sql()`update "user" set account_kind = 'production' where id = ${ourOwner!}`
     await completeProfileViaApi(owner, profileNames(`Olga Owner${stamp.toString(36)}`))
-    await owner.goto('/settings/coworkers')
+    await owner.goto('/coworkers')
     await hydrated(owner)
-    await action(owner, '/settings/coworkers?/create', {
+    await action(owner, '/coworkers?/create', {
       template_id: 'marketing-manager',
       name: cwName,
       title: 'Head of Launches',
@@ -155,7 +155,7 @@ test('Traces phone-home: the owner’s notice, a run with a name and an email se
     const channel = await owner.request.post('/api/messages/channels', { data: { name: `signals-${stamp}`, private: true, userIds: [cw!.id] } })
     expect(channel.status(), await channel.text()).toBe(200)
     const conversationId = ((await channel.json()) as { conversation: { id: string } }).conversation.id
-    await action(owner, '/settings/coworkers?/rhythmCreate', {
+    await action(owner, '/coworkers?/rhythmCreate', {
       user_id: cw!.id,
       weekdays_sent: '1',
       weekdays: 'MO',
@@ -165,7 +165,7 @@ test('Traces phone-home: the owner’s notice, a run with a name and an email se
       conversation_id: conversationId,
     })
     const [rhythm] = await sql()<{ id: string }[]>`select id from coworker_rhythm where coworker_user_id = ${cw!.id}`
-    await action(owner, '/settings/coworkers?/rhythmRunNow', { user_id: cw!.id, rhythm_id: rhythm!.id })
+    await action(owner, '/coworkers?/rhythmRunNow', { user_id: cw!.id, rhythm_id: rhythm!.id })
     await expect
       .poll(async () => (await sql()<{ n: number }[]>`select count(*)::int as n from coworker_run where coworker_user_id = ${cw!.id} and ended_at is not null`)[0]!.n, {
         timeout: 60_000,

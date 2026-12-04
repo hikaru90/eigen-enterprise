@@ -75,7 +75,7 @@ test('Memory → Projects → Roadmap: pinned, migrated, add · start · ship ·
   const shipped = admin.getByTestId('roadmap-shipped')
 
   await test.step('the board holds the migrated roadmap', async () => {
-    await expect(admin).toHaveTitle(/^Roadmap · Memory · /)
+    await expect(admin).toHaveTitle(/^Roadmap · Projects · /)
     await expect(admin.getByTestId('memory-tab-projects')).toHaveAttribute('aria-current', 'page')
     await expect(admin.getByRole('heading', { level: 2, name: 'Roadmap' })).toBeVisible()
     await expect(admin.getByTestId('roadmap-system-badge')).toBeVisible()

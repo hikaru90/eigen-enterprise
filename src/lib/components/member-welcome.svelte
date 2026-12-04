@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { m as msg } from '$lib/paraglide/messages.js'
+
   export type MemberHandoff = 'brain' | 'messages'
 
   /** Ends the first-run server-side (POST /api/onboarding/member-welcome) and says where the handoff goes. */
@@ -9,9 +11,9 @@
       error?: string
     } | null
     if (!res.ok)
-      throw new Error(body?.error ?? `Saving that the welcome is done failed (HTTP ${res.status}).`)
+      throw new Error(body?.error ?? msg.welcome_member_finish_failed({ status: res.status }))
     if (body?.handoff !== 'brain' && body?.handoff !== 'messages')
-      throw new Error('The server did not say where the welcome hands off to.')
+      throw new Error(msg.welcome_member_no_handoff())
     return body.handoff
   }
 </script>

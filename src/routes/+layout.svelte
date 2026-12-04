@@ -25,13 +25,14 @@
     document.body.dataset.eigenHydrated = 'true'
   })
   import type { AuthorLayerMeta } from '$lib/graph/graph-author-layers'
-  import { getLocale, setLocale } from '$lib/paraglide/runtime'
+  import { localeToAdopt } from '$lib/i18n/ui-locale'
+  import { setLocale } from '$lib/paraglide/runtime'
   import { startPushNavigationFromServiceWorker } from '$lib/push/navigation-from-sw'
   import { syncPushSubscriptionOnStart } from '$lib/push/sync'
   import { registerServiceWorker } from '$lib/pwa/register'
   import { initCurrentUserViewStore } from '$lib/stores/current-user-view.svelte'
   import { startThoughtSync } from '$lib/stores/thought-sync'
-  import { startThemeSync } from '$lib/theme/theme'
+  import { adoptAccountTheme, startThemeSync } from '$lib/theme/theme'
 
   let { children } = $props()
 
@@ -115,11 +116,22 @@
       startThoughtSync()
     }
 
-    const preferredUiLocale = (page.data as { preferredUiLocale?: string | null }).preferredUiLocale
-    if (preferredUiLocale && getLocale() !== preferredUiLocale) {
-      setLocale(preferredUiLocale as 'en' | 'de')
+    // Compare with the language the server rendered in, not getLocale(): the
+    // layout load may have just set the cookie, so getLocale() already reads the
+    // new language while this page still shows the old one (setLocale would
+    // see no change and never reload).
+    const adopt = localeToAdopt(
+      document.documentElement.lang,
+      (page.data as { preferredUiLocale?: string | null }).preferredUiLocale ?? null,
+    )
+    if (adopt) {
+      setLocale(adopt, { reload: false })
+      location.reload()
     }
 
+    adoptAccountTheme(
+      (page.data as { appearance?: 'light' | 'dark' | 'system' | null }).appearance ?? null,
+    )
     const stopThemeSync = startThemeSync()
     return () => {
       stopPushNavigation()

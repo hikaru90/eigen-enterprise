@@ -135,12 +135,12 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
   let cwId = ''
   let familyShown = ''
 
-  await test.step('1. Settings → Co-workers: create one from a template', async () => {
-    await gotoHydrated(page, '/settings/coworkers')
-    await expect(page.getByRole('heading', { level: 2 })).toBeVisible()
+  await test.step('1. AI Co-workers (main menu; Settings → Co-workers left, 32b03bf4): create one from a template', async () => {
+    await gotoHydrated(page, '/coworkers')
+    await page.getByTestId('coworkers-add-button').click()
     await shot(page, '01-coworkers-empty-form')
 
-    const form = page.getByTestId('coworker-create-form')
+    const form = page.getByTestId('coworkers-create-dialog').getByTestId('coworker-create-form')
     await form.locator('[data-testid="coworker-template"][value="marketing-manager"]').check()
     // The template fills the card; each field stays editable.
     await expect(form.getByTestId('new-coworker-title')).toHaveValue('Marketing Manager')
@@ -168,7 +168,8 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await shot(page, '02-coworkers-form-filled')
 
     await form.getByTestId('coworker-create').click()
-    await expect(page.getByTestId('coworker-create-feedback')).toHaveAttribute('data-kind', 'done', { timeout: 30_000 })
+    await expect(page.getByTestId('coworker-create-page-feedback')).toHaveAttribute('data-kind', 'done', { timeout: 30_000 })
+    await page.getByTestId('coworkers-tab-manage').click()
 
     const card = page.getByTestId('coworker-card').filter({ hasText: cwName })
     await expect(card).toHaveCount(1)
@@ -180,8 +181,8 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await expect(card.getByTestId('coworker-handle')).toHaveAttribute('data-handle', cwHandle)
     await expect(card.getByTestId('coworker-handle')).toContainText(`@${cwHandle}`)
     await expect(card).toContainText(ownerName)
-    // The form is cleared for the next one.
-    await expect(form.getByTestId('new-coworker-name')).toHaveValue('')
+    // The dialog closed after the create.
+    await expect(page.getByTestId('coworkers-create-dialog')).toHaveCount(0)
     await shot(page, '03-coworkers-created')
   })
 
@@ -229,9 +230,11 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     await expect(page.getByTestId('pickup-notice')).not.toBeChecked()
     await shot(page, '05-profile')
 
-    // Edit: its daily cap, from the manage link (Settings → Co-workers).
+    // Edit: its daily cap, from the manage link: the main menu’s AI Co-workers page opens on
+    // the co-workers list at its card (Settings → Co-workers is gone).
     await page.getByTestId('profile-manage').click()
-    await expect(page).toHaveURL(/\/settings\/coworkers$/)
+    await expect(page).toHaveURL(new RegExp(`/coworkers#coworker-${cwId}$`))
+    await expect(page.getByTestId('coworkers-tab-manage')).toHaveAttribute('aria-selected', 'true')
     const card = page.locator(`[data-testid="coworker-card"][data-id="${cwId}"]`)
     await card.getByTestId('coworker-edit').click()
     const edit = card.getByTestId('coworker-edit-form')
@@ -324,7 +327,7 @@ test('owner creates an AI co-worker and meets it in the org chart, its profile, 
     const row = page.locator('[data-testid="member-row"][data-kind="coworker"]').filter({ hasText: cwName })
     await expect(row).toHaveCount(1)
     await expect(row.getByTestId('ai-mark')).toBeVisible()
-    await expect(row.getByTestId('member-coworker-link')).toHaveAttribute('href', '/settings/coworkers')
+    await expect(row.getByTestId('member-coworker-link')).toHaveAttribute('href', '/coworkers')
     await expect(row.getByTestId('member-role-select')).toHaveCount(0)
     await expect(row.getByTestId('member-remove')).toHaveCount(0)
     await expect(row).not.toContainText('coworker.invalid')

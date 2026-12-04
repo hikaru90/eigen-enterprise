@@ -4,16 +4,11 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
-  import {
-    CONTACT_LIMITS,
-    PIPELINE_STAGES,
-    STAGE_INFO,
-    VIA_LABELS,
-    VIA_TYPES,
-    relativeDays,
-  } from '../types'
+  import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
+  import { STAGE_LABEL, VIA_LABEL, relativeDays } from './labels'
   import LogContactForm from './log-contact-form.svelte'
 
   /**
@@ -103,10 +98,15 @@
   function flags(i: PipelineItem): string[] {
     const out: string[] = []
     if (i.review.staleWaiting && i.review.daysWaiting !== null)
-      out.push(`Waiting ${i.review.daysWaiting} days`)
+      out.push(m.contacts_waiting_days({ count: i.review.daysWaiting }))
     if (i.review.overdue && i.review.daysFromToday !== null)
-      out.push(`${STAGE_INFO[i.stage].dateLabel} ${relativeDays(i.review.daysFromToday)}`)
-    if (i.review.missingNextStep) out.push('No next step')
+      out.push(
+        m.contacts_flag_overdue({
+          label: STAGE_LABEL[i.stage].dateLabel(),
+          when: relativeDays(i.review.daysFromToday),
+        }),
+      )
+    if (i.review.missingNextStep) out.push(m.contacts_flag_no_next_step())
     return out
   }
 
@@ -120,7 +120,7 @@
   data-testid="pipeline-review"
 >
   <div class="flex flex-wrap items-baseline justify-between gap-2">
-    <h3 id="pipeline-review-title" class="text-sm font-medium">Weekly review</h3>
+    <h3 id="pipeline-review-title" class="text-sm font-medium">{m.chat_briefing_title_weekly()}</h3>
     <Button
       type="button"
       size="sm"
@@ -128,33 +128,36 @@
       aria-pressed={reviewOnly}
       onclick={() => (reviewOnly = !reviewOnly)}
       data-testid="pipeline-review-toggle"
-      >{reviewOnly ? 'Show everyone' : 'Show only what needs a look'}</Button
+      >{reviewOnly ? m.contacts_review_show_all() : m.contacts_review_show_needed()}</Button
     >
   </div>
   <ul class="flex flex-wrap gap-x-6 gap-y-1 text-sm" data-testid="pipeline-review-counts">
     <li class={pipeline.review.waitingTooLong > 0 ? 'text-destructive' : 'text-muted-foreground'}>
-      {pipeline.review.waitingTooLong} waiting longer than {pipeline.review.waitingDays} days
+      {m.contacts_review_waiting({
+        count: pipeline.review.waitingTooLong,
+        days: pipeline.review.waitingDays,
+      })}
     </li>
     <li class={pipeline.review.overdue > 0 ? 'text-destructive' : 'text-muted-foreground'}>
-      {pipeline.review.overdue} past their day
+      {m.contacts_review_overdue({ count: pipeline.review.overdue })}
     </li>
     <li class={pipeline.review.nextWithoutStep > 0 ? 'text-foreground' : 'text-muted-foreground'}>
-      {pipeline.review.nextWithoutStep} of our moves without a next step
+      {m.contacts_review_no_step({ count: pipeline.review.nextWithoutStep })}
     </li>
     <li class={pipeline.review.inbox > 0 ? 'text-foreground' : 'text-muted-foreground'}>
-      {pipeline.review.inbox} in the inbox to process
+      {m.contacts_review_inbox({ count: pipeline.review.inbox })}
     </li>
   </ul>
 </section>
 
 {#if total === 0}
   <p class="mt-4 text-sm text-muted-foreground" data-testid="pipeline-empty">
-    No contacts yet. Add the people you know and they start in the inbox.
+    {m.contacts_pipeline_empty()}
   </p>
 {/if}
 
 {#each pipeline.groups as group, n (group.stage)}
-  {@const info = STAGE_INFO[group.stage]}
+  {@const info = STAGE_LABEL[group.stage]}
   {@const items = sortRows(shown(group.items), sort, sortColumns)}
   <section
     class="mt-6 rounded-lg border {dragOver === group.stage
@@ -174,9 +177,9 @@
     >
       <div class="min-w-0">
         <h3 id={`pipeline-${group.stage}-title`} class="text-sm font-medium">
-          {n + 1} · {info.label} <span class="font-normal text-muted-foreground">— {info.gtd}</span>
+          {n + 1} · {info.label()} <span class="font-normal text-muted-foreground">— {info.gtd()}</span>
         </h3>
-        <p class="text-xs text-muted-foreground">{info.hint}</p>
+        <p class="text-xs text-muted-foreground">{info.hint()}</p>
       </div>
       <span class="text-xs text-muted-foreground" data-testid="pipeline-group-count"
         >{group.items.length}</span
@@ -184,7 +187,7 @@
     </header>
     {#if items.length === 0}
       <p class="px-4 py-3 text-xs text-muted-foreground">
-        {reviewOnly && group.items.length > 0 ? 'Nothing here needs a look.' : 'Nobody here.'}
+        {reviewOnly && group.items.length > 0 ? m.contacts_group_nothing_needed() : m.contacts_group_nobody()}
       </p>
     {:else}
       <div class="overflow-x-auto">
@@ -192,50 +195,50 @@
           <thead class="text-left text-xs text-muted-foreground">
             <tr>
               <SortableHead
-                label="Who"
+                label={m.contacts_col_who()}
                 sortKey="who"
                 {sort}
                 class="px-2 py-2 pl-4"
                 onsort={sortBy}
               />
               <SortableHead
-                label="Last contacted"
+                label={m.contacts_col_last()}
                 sortKey="last"
                 {sort}
                 class="px-2 py-2"
                 onsort={sortBy}
               />
               <SortableHead
-                label="Held by"
+                label={m.contacts_col_owner()}
                 sortKey="owner"
                 {sort}
                 class="px-2 py-2"
                 onsort={sortBy}
               />
-              <SortableHead label="Via" sortKey="via" {sort} class="px-2 py-2" onsort={sortBy} />
+              <SortableHead label={m.contacts_col_via()} sortKey="via" {sort} class="px-2 py-2" onsort={sortBy} />
               <SortableHead
-                label="Latest status"
+                label={m.contacts_col_status()}
                 sortKey="status"
                 {sort}
                 class="px-2 py-2"
                 onsort={sortBy}
               />
               <SortableHead
-                label="Next step"
+                label={m.contacts_field_next_step()}
                 sortKey="step"
                 {sort}
                 class="px-2 py-2"
                 onsort={sortBy}
               />
               <SortableHead
-                label={info.dateLabel}
+                label={info.dateLabel()}
                 sortKey="date"
                 {sort}
                 class="px-2 py-2"
                 onsort={sortBy}
               />
               <SortableHead
-                label="List"
+                label={m.org_view_list()}
                 sortKey="list"
                 {sort}
                 class="px-2 py-2 pr-4"
@@ -264,7 +267,7 @@
                     </div>{/if}
                   {#if i.stage === 'waiting' && i.review.daysWaiting !== null && !i.review.staleWaiting}
                     <div class="text-xs text-muted-foreground">
-                      Waiting {i.review.daysWaiting} days
+                      {m.contacts_waiting_days({ count: i.review.daysWaiting })}
                     </div>
                   {/if}
                   {#if rowFlags.length > 0}
@@ -274,18 +277,18 @@
                   {/if}
                   {#if errors[i.id]}<ErrorNotice
                       error={errors[i.id]!}
-                      attempted={`Saving a change to ${i.name} on the pipeline`}
+                      attempted={m.contacts_attempted_pipeline({ name: i.name })}
                       class="text-xs"
                     />{/if}
                 </td>
                 <td class="{cell} whitespace-nowrap text-xs text-muted-foreground">
-                  {i.lastContactedOn ? relativeDays(daysSince(i.lastContactedOn)) : 'Not yet'}
+                  {i.lastContactedOn ? relativeDays(daysSince(i.lastContactedOn)) : m.contacts_not_yet()}
                   {#if logOpen !== i.id}
                     <div>
                       <button
                         type="button"
                         class="underline underline-offset-2 hover:text-foreground"
-                        onclick={() => (logOpenId = i.id)}>Log contact</button
+                        onclick={() => (logOpenId = i.id)}>{m.contacts_log_contact()}</button
                       >
                     </div>
                   {/if}
@@ -293,11 +296,11 @@
                 <td class={cell}>
                   <select
                     class={control}
-                    aria-label={`Who holds ${i.name}`}
+                    aria-label={m.contacts_owner_aria({ name: i.name })}
                     value={i.ownerId ?? ''}
                     onchange={onfield(i.id, 'ownerId')}
                   >
-                    <option value="">Nobody yet</option>
+                    <option value="">{m.contacts_owner_nobody()}</option>
                     {#each pipeline.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
                     {#if i.ownerId && !pipeline.people.some((p) => p.id === i.ownerId)}<option
                         value={i.ownerId}>{i.ownerName}</option
@@ -307,20 +310,20 @@
                 <td class={cell}>
                   <select
                     class={control}
-                    aria-label={`How we are in touch with ${i.name}`}
+                    aria-label={m.contacts_via_aria({ name: i.name })}
                     value={i.via ?? ''}
                     onchange={onfield(i.id, 'via')}
                   >
                     <option value="">—</option>
-                    {#each VIA_TYPES as v (v)}<option value={v}>{VIA_LABELS[v]}</option>{/each}
+                    {#each VIA_TYPES as v (v)}<option value={v}>{VIA_LABEL[v]()}</option>{/each}
                   </select>
                 </td>
                 <td class={cell}>
                   <input
                     class={control}
-                    aria-label={`Latest status with ${i.name}`}
+                    aria-label={m.contacts_status_aria({ name: i.name })}
                     maxlength={CONTACT_LIMITS.latestStatus}
-                    placeholder="Where things stand"
+                    placeholder={m.contacts_status_placeholder()}
                     value={i.latestStatus ?? ''}
                     onchange={onfield(i.id, 'latestStatus')}
                   />
@@ -328,9 +331,9 @@
                 <td class={cell}>
                   <input
                     class={control}
-                    aria-label={`Next step with ${i.name}`}
+                    aria-label={m.contacts_step_aria({ name: i.name })}
                     maxlength={CONTACT_LIMITS.nextStep}
-                    placeholder={i.stage === 'next' ? 'The concrete next step' : 'Optional'}
+                    placeholder={i.stage === 'next' ? m.contacts_step_placeholder_next() : m.contacts_optional()}
                     value={i.nextStep ?? ''}
                     onchange={onfield(i.id, 'nextStep')}
                   />
@@ -339,7 +342,7 @@
                   <input
                     class={control}
                     type="date"
-                    aria-label={`${info.dateLabel} (${i.name})`}
+                    aria-label={m.contacts_date_aria({ label: info.dateLabel(), name: i.name })}
                     value={i.nextFollowUpOn ?? ''}
                     onchange={onfield(i.id, 'nextFollowUpOn')}
                   />
@@ -347,11 +350,11 @@
                 <td class="{cell} pr-4">
                   <select
                     class={control}
-                    aria-label={`List for ${i.name}`}
+                    aria-label={m.contacts_list_aria({ name: i.name })}
                     value={i.stage}
                     onchange={onfield(i.id, 'stage')}
                   >
-                    {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_INFO[s].label}</option
+                    {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_LABEL[s].label()}</option
                       >{/each}
                   </select>
                 </td>

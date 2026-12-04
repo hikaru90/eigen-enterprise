@@ -19,6 +19,7 @@ export class FileIndex implements DurableConversationIndex {
       runPrincipalId: input.runPrincipalId ?? null,
       runTools: input.runTools ?? null,
       userTitle: null,
+      aiTitle: null,
       id: rows.length + 1,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -51,6 +52,14 @@ export class FileIndex implements DurableConversationIndex {
     const row = rows.find((r) => r.id === id)
     if (!row) return false
     row.userTitle = title
+    writeFileSync(this.path, JSON.stringify(rows))
+    return true
+  }
+  async setAiTitle(id: number, title: string) {
+    const rows = this.rows()
+    const row = rows.find((r) => r.id === id)
+    if (!row || row.userTitle !== null) return false
+    row.aiTitle = title
     writeFileSync(this.path, JSON.stringify(rows))
     return true
   }

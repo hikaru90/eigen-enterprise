@@ -7,11 +7,12 @@
   import { Button } from '$lib/components/ui/button'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
-  import { relativeDays, visibilityText } from '../../../../../types'
   import ChannelLinks from '../../../../../ui/channel-links.svelte'
   import ContactForm from '../../../../../ui/contact-form.svelte'
   import ContactHistory from '../../../../../ui/contact-history.svelte'
+  import { relativeDays, visibilityText } from '../../../../../ui/labels'
   import LogContactForm from '../../../../../ui/log-contact-form.svelte'
 
   /** /m/email/people/[id]: one person — who can see them, log a contact, their history, edit, share, delete. */
@@ -31,29 +32,39 @@
     )
 </script>
 
-<svelte:head><title>{docTitle(c.name, 'Contacts')}</title></svelte:head>
+<svelte:head><title>{docTitle(c.name, m.contacts_title())}</title></svelte:head>
 
 <a class="text-sm text-muted-foreground hover:text-foreground" href={resolve('/m/email/people')}
-  >← All contacts</a
+  >{m.contacts_back_to_all()}</a
 >
 <div class="mt-3">
   <SectionHeader
     title={c.name}
     description={[c.title, c.organisation].filter(Boolean).join(' · ') || null}
-  />
+  >
+    {#snippet actions()}
+      <!-- Contribute 830cd748: edit and delete are reachable from the top, not only at the bottom. -->
+      <Button variant="outline" size="sm" href="#details" data-testid="contact-edit-jump">{m.graph_edit()}</Button>
+      {#if c.canManage}
+        <Button variant="outline" size="sm" href="#delete" data-testid="contact-delete-jump"
+          >{m.graph_delete()}</Button
+        >
+      {/if}
+    {/snippet}
+  </SectionHeader>
 </div>
 
 <div class="mt-5 grid max-w-2xl gap-4">
   <aside
     role="note"
-    aria-label="Who can see this contact"
+    aria-label={m.contacts_who_can_see_this()}
     class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm"
     data-testid="contact-visibility"
   >
     <p>
       {visibilityText(c)}
       {#if !c.own}<span class="block text-xs text-muted-foreground"
-          >Added by {c.createdByName}.</span
+          >{m.contacts_added_by({ name: c.createdByName })}</span
         >{/if}
     </p>
     {#if c.canManage}
@@ -62,7 +73,7 @@
           <form method="POST" action="?/share" use:enhance>
             <input type="hidden" name="shared" value="true" />
             <Button type="submit" variant="outline" size="sm" data-testid="contact-share-toggle"
-              >Share with the whole team</Button
+              >{m.contacts_share_with_team()}</Button
             >
           </form>
         {/if}
@@ -70,7 +81,7 @@
           <form method="POST" action="?/share" use:enhance>
             <input type="hidden" name="shared" value="false" />
             <Button type="submit" variant="outline" size="sm" data-testid="contact-make-private"
-              >Make private</Button
+              >{m.contacts_make_private()}</Button
             >
           </form>
         {/if}
@@ -83,7 +94,7 @@
 
   <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]" data-testid="contact-summary">
     {#if c.tags.length > 0}
-      <dt class="text-muted-foreground">Tags</dt>
+      <dt class="text-muted-foreground">{m.questions_tags_label()}</dt>
       <dd class="flex flex-wrap gap-1.5">
         {#each c.tags as tag (tag)}<span
             class="rounded-full border border-border px-2 py-0.5 text-xs">{tag}</span
@@ -91,33 +102,33 @@
       </dd>
     {/if}
     {#if c.whyRelevant}
-      <dt class="text-muted-foreground">Why they matter</dt>
+      <dt class="text-muted-foreground">{m.contacts_field_why_relevant()}</dt>
       <dd class="whitespace-pre-line">{c.whyRelevant}</dd>
     {/if}
     {#if c.metHow}
-      <dt class="text-muted-foreground">Where you met</dt>
+      <dt class="text-muted-foreground">{m.contacts_where_you_met()}</dt>
       <dd class="whitespace-pre-line">{c.metHow}</dd>
     {/if}
-    <dt class="text-muted-foreground">Last in touch</dt>
+    <dt class="text-muted-foreground">{m.contacts_field_last_contacted()}</dt>
     <dd>
       {c.lastContactedOn
         ? `${c.lastContactedOn} (${relativeDays(days(c.lastContactedOn))})`
-        : 'Not logged yet'}
+        : m.contacts_not_logged_yet()}
     </dd>
-    <dt class="text-muted-foreground">Next follow-up</dt>
+    <dt class="text-muted-foreground">{m.contacts_field_next_follow_up()}</dt>
     <dd data-testid="contact-next">
       {#if c.nextFollowUpOn}
         {c.nextFollowUpOn} ({relativeDays(days(c.nextFollowUpOn))}){#if c.nextStep}: {c.nextStep}{/if}
       {:else}
-        None set
+        {m.contacts_none_set()}
       {/if}
     </dd>
   </dl>
 </div>
 
 <SectionHeader
-  title="Log a contact"
-  description="You were in touch: say when, and what comes next (or nothing)."
+  title={m.contacts_log_title()}
+  description={m.contacts_log_description()}
 />
 <div class="mt-3 max-w-2xl">
   {#key c.updatedAt}
@@ -132,8 +143,8 @@
 </div>
 
 <SectionHeader
-  title="History"
-  description="Everything with them, newest first: what you logged and mail you can read."
+  title={m.contacts_history_title()}
+  description={m.contacts_history_description()}
   testid="contact-history-section"
 />
 <div class="mt-3 max-w-2xl">
@@ -144,7 +155,8 @@
   />
 </div>
 
-<SectionHeader title="Details" testid="contact-edit-section" />
+<div id="details" class="scroll-mt-4"></div>
+<SectionHeader title={m.contacts_details_title()} testid="contact-edit-section" />
 <div class="mt-3">
   <!-- Re-rendered from what is stored after every change (a failed save keeps what you typed). -->
   {#key c.updatedAt}
@@ -152,28 +164,29 @@
       contact={c}
       suggestedTags={data.tags}
       action="?/save"
-      submitLabel="Save"
+      submitLabel={m.graph_save()}
       error={errorFor('save')}
       agent={shownFor('save')?.agent ?? null}
     />
   {/key}
-  {#if saved}<p class="mt-2 text-sm text-muted-foreground" role="status">Saved.</p>{/if}
+  {#if saved}<p class="mt-2 text-sm text-muted-foreground" role="status">{m.notes_saved()}</p>{/if}
 </div>
 
 {#if c.canManage}
+  <div id="delete" class="scroll-mt-4"></div>
   <SectionHeader
-    title="Delete"
-    description="Removes this contact for everyone who can see it. This can’t be undone."
+    title={m.graph_delete()}
+    description={m.contacts_delete_description()}
   />
   <form
     method="POST"
     action="?/delete"
     class="mt-3"
     use:enhance={({ cancel }) => {
-      if (!confirm(`Delete ${c.name} from Contacts? This can’t be undone.`)) cancel()
+      if (!confirm(m.contacts_delete_confirm({ name: c.name }))) cancel()
     }}
   >
-    <Button type="submit" variant="destructive" data-testid="contact-delete">Delete contact</Button>
+    <Button type="submit" variant="destructive" data-testid="contact-delete">{m.contacts_delete_contact()}</Button>
     {#if deleteError}<ErrorNotice {...deleteError} class="mt-2" />{/if}
   </form>
 {/if}

@@ -6,7 +6,8 @@
   import FirstRunFrame from '$lib/components/first-run-frame.svelte'
   import MemberWelcome, { type MemberHandoff } from '$lib/components/member-welcome.svelte'
   import WelcomeWizard from '$lib/components/welcome-wizard.svelte'
-  import { saveHiddenTiles } from '$lib/dashboard/save-tiles'
+  import { saveSections } from '$lib/dashboard/save-sections'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import Dashboard from './dashboard.svelte'
 
@@ -49,7 +50,7 @@
   }
 </script>
 
-<svelte:head><title>{docTitle(data.dashboard ? 'Dashboard' : 'Welcome')}</title></svelte:head>
+<svelte:head><title>{docTitle(data.dashboard ? m.dashboard_doc_title() : m.dashboard_doc_title_welcome())}</title></svelte:head>
 
 {#if data.memberFirstRun}
   <!-- The member first-run: a person who joined, on their first arrival. -->
@@ -81,11 +82,10 @@
     dashboard={data.dashboard}
     greetingName={data.greetingName}
     companyName={data.shell.companyName}
-    navItems={data.shell.nav.items}
     capabilities={data.shell.capabilities}
     providerMissing={data.providerMissing}
     mailMissing={data.needsMail}
-    hiddenTiles={data.hiddenTiles}
-    saveHiddenTiles={(hidden) => saveHiddenTiles(fetch, hidden)}
+    saveSections={(prefs) => saveSections(fetch, prefs)}
+    brainLive
   />
 {/if}

@@ -46,6 +46,12 @@ export function createIslandMount(opts: {
   current: () => IslandMountSource
   /** An island-own host API (an embed's); absent, the island uses `window.__eigenIslandHost`. */
   host?: IslandHostApi
+  /**
+   * The element that carries `data-hydrated="true"` while the island's entry owns its html.
+   * Until then (first load, or another entry's fresh server html after a navigation) the markup
+   * takes no input: anything waiting to click or pick a file waits for this.
+   */
+  hydratedOn: () => HTMLElement
 }): { sync: () => Promise<void>; destroy: () => void } {
   let instance: IslandInstance | null = null
   let entryUrl: string | null = null
@@ -63,6 +69,7 @@ export function createIslandMount(opts: {
       return
     }
     const target = opts.target()
+    delete opts.hydratedOn().dataset.hydrated
     if (instance) {
       instance.destroy()
       instance = null
@@ -74,6 +81,7 @@ export function createIslandMount(opts: {
     instance = opts.host
       ? entry.hydrate(target, next.props, opts.host)
       : entry.hydrate(target, next.props)
+    opts.hydratedOn().dataset.hydrated = 'true'
   }
 
   function sync(): Promise<void> {
@@ -92,6 +100,7 @@ export function createIslandMount(opts: {
       live.delete(sync)
       instance?.destroy()
       instance = null
+      if (entryUrl !== null) delete opts.hydratedOn().dataset.hydrated
     },
   }
 }

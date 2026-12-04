@@ -65,9 +65,10 @@ test('every area page wears the one page header', async ({ page, context }) => {
     ['/', /^Welcome back/, null],
     ['/m/website', 'Website', 'website-nav'],
     ['/m/email', 'Email', null],
-    ['/brand', 'Brand', 'brand-nav'],
+    // Brand is a Company section (8a2ddc1d): the Company header, Brand's own tabs below it.
+    ['/brand', 'Company', 'brand-nav'],
     ['/assistant', 'Your company brain', 'assistant-area-nav'],
-    ['/m/memory', 'Memory', 'memory-nav'],
+    ['/m/memory', 'Projects', 'memory-nav'],
     ['/settings', 'Settings', 'settings-nav'],
   ]
   const lefts: Record<string, number> = {}
@@ -125,7 +126,8 @@ test('every area page wears the one page header', async ({ page, context }) => {
   // Plain words for the owner.
   await page.goto('/')
   await expect(page.locator('body')).not.toContainText(/kernel|GTD|hybrid retrieval/)
-  await expect(page.getByTestId('overview-modules-hint')).not.toContainText('available')
+  // Wish 57d4249f: the dashboard is the inbox; no module tiles or switches on it.
+  await expect(page.getByTestId('dashboard-section-needs_you')).toBeVisible()
   // Email: personal mail (the inbox) first (/m/email lands there); the company's automatic pending + sent mail under
   // Transactional mail (owner and admins); the developer recipe is the API section under Setup.
   await page.goto('/m/email')

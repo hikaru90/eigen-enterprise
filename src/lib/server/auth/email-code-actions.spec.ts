@@ -39,6 +39,28 @@ describe('requestCode', () => {
     })
   })
 
+  it('"to my backup address": the same code call, run in the backup scope; the answer never says whether one is set (Contribute 979cad5c)', async () => {
+    const { backupDeliveryScope } = await import('./backup-delivery')
+    let scoped: unknown = 'not called'
+    sendVerificationOTPMock.mockImplementation(async () => {
+      scoped = backupDeliveryScope.getStore()
+      return { success: true }
+    })
+    const out = await requestCode(event({ email: 'Owner@Kindred.Test', to: 'backup' }), { requireTerms: false })
+    expect(sendVerificationOTPMock).toHaveBeenCalledWith({ body: { email: 'owner@kindred.test', type: 'sign-in' } })
+    expect(scoped).toEqual({ email: 'owner@kindred.test' })
+    expect(out).toEqual({
+      step: 'code',
+      email: 'owner@kindred.test',
+      backup: true,
+      notice: 'If owner@kindred.test has a confirmed backup email address, we sent the 6-digit code there.',
+    })
+    // Without the choice: no scope.
+    await requestCode(event({ email: 'owner@kindred.test' }), { requireTerms: false })
+    expect(scoped).toBeUndefined()
+    sendVerificationOTPMock.mockReset()
+  })
+
   it('signup requires accepting the terms before any email is sent', async () => {
     sendVerificationOTPMock.mockClear()
     const out = (await requestCode(event({ email: 'a@b.co' }), { requireTerms: true })) as {

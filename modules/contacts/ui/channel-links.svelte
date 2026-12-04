@@ -1,7 +1,8 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- mailto:, tel: and external profile links, never app routes */
   import type { Channel } from '../types'
-  import { CHANNEL_LABELS, channelHref } from '../types'
+  import { channelHref } from '../types'
+  import { CHANNEL_LABEL } from './labels'
 
   /** A contact's channels: mail, call or open the profile; values that aren't links show as text. */
   let { channels, limit }: { channels: readonly Channel[]; limit?: number } = $props()
@@ -13,7 +14,7 @@
     {#each shown as c, i (i)}
       {@const href = channelHref(c)}
       <li class="min-w-0">
-        <span class="text-muted-foreground">{CHANNEL_LABELS[c.type]}</span>
+        <span class="text-muted-foreground">{CHANNEL_LABEL[c.type]()}</span>
         {#if href}
           <a
             class="break-all underline-offset-2 hover:underline"

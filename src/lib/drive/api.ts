@@ -158,21 +158,28 @@ export type RevisionDiff = {
   text: string
 }
 
+/** A failed Drive response (its status and parsed JSON body, null when it had none) as the error `call` throws. */
+export function driveApiErrorOf(status: number, body: unknown): DriveApiError {
+  const b = (body && typeof body === 'object' ? body : null) as {
+    code?: string
+    holder?: LockHolder
+    running?: AppPreview
+  } | null
+  const shown = shownErrorOf(body)
+  return new DriveApiError(
+    shown?.error ?? `Drive request failed (${status}).`,
+    status,
+    b?.code ?? null,
+    b?.holder ?? null,
+    b?.running ?? null,
+    shown?.agent ?? null,
+  )
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
-  const body = (await res.json().catch(() => null)) as
-    (T & { error?: string; code?: string; holder?: LockHolder; running?: AppPreview }) | null
-  if (!res.ok) {
-    const shown = shownErrorOf(body)
-    throw new DriveApiError(
-      shown?.error ?? `Drive request failed (${res.status}).`,
-      res.status,
-      body?.code ?? null,
-      body?.holder ?? null,
-      body?.running ?? null,
-      shown?.agent ?? null,
-    )
-  }
+  const body = (await res.json().catch(() => null)) as T | null
+  if (!res.ok) throw driveApiErrorOf(res.status, body)
   return body as T
 }
 const send = (method: string, body: unknown): RequestInit => ({

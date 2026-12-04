@@ -1,4 +1,7 @@
 import { raceWithTimeout } from '$lib/server/async/race-with-timeout'
+import { tickBrainIntake } from '$lib/server/brain/intake/tick'
+import { startBrainPass } from '$lib/server/brain/lane'
+import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
 import { pluginOn } from '$lib/server/plugins/background'
 import { tickCalendarReminders } from './calendar-reminders-tick'
 import { tickContributeShare } from './contribute-share-tick'
@@ -43,7 +46,11 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   }
   // GitHub repos syncs on its own 60 s tick (an official module: modules/repos start()/stop()).
   // Reminders before people's events (plan/calendar.md K3), while Calendar is on.
-  if (await pluginOn('calendar', 'calendar reminders')) await tickCalendarReminders()
+  if (await pluginOn('calendar', 'calendar reminders and sync')) {
+    await tickCalendarReminders()
+    // Google / Microsoft sync (K5/K6): the module tick only starts a bounded pass in the background.
+    await moduleTick('calendar')?.()
+  }
   // Drive is a system module: its unreferenced-blob sweep runs hourly, plugin or not. Drive is an
   // official module, so it provides the sweep as its module tick from start() (modules/drive/blobs-tick.ts).
   await moduleTick('drive')?.()
@@ -56,6 +63,17 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   await moduleTick('coworkers')?.()
   // What's happening on the dashboard: the brain's daily digest of observable activity (wish 75a4e570).
   await tickPatterns()
+  // Messages reconciles its messages into the company brain's intake (modules/messages/brain-report.ts),
+  // provided as its module tick from start(); it throttles itself to once a minute and logs its own failures.
+  await moduleTick('messages')?.()
+  // The company brain (plan/phase-brain-wiki.md): the intake (W1: project reconcile, brain.meta_level
+  // in shadow, the graph compiler) then the wiki (W3: people pages, the ingest compiler under its
+  // spend cap). On its own lane (../brain/lane.ts): a pass takes minutes of model calls and must
+  // never hold this tick; while one runs, this tick starts none.
+  startBrainPass(async () => {
+    await tickBrainIntake()
+    await tickBrainWiki()
+  })
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0
   const shouldHeartbeat = tickCount % HEARTBEAT_EVERY_TICKS === 0
   const shouldInspectBacklog = hasActivity || shouldHeartbeat || drain.claimed === 0

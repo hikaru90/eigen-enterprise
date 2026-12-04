@@ -1,9 +1,9 @@
 import type { Conversation } from './store'
 import { z } from 'zod'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { actsAsMember, isViaBrain } from '$lib/kernel/principals'
+import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
+import type { SentBy } from '$lib/ports/messages'
 import { MESSAGES_MODULE_ID } from './manifest'
-import { MAX_QUERY, searchMessages } from './search'
 import {
   presenceFor,
   setDoNotDisturb,
@@ -13,15 +13,18 @@ import {
   type ShareWherePort,
   type WhereDrivePort,
 } from './presence'
+import { MAX_QUERY, searchMessages } from './search'
 import {
   conversationMembers,
   createChannel,
   deleteMessage,
   editMessage,
+  fileLinkAccess,
   listConversations,
   listMessages,
   listThread,
   markRead,
+  membersWithoutFileAccess,
   MessagesError,
   messagePage,
   openDm,
@@ -105,8 +108,10 @@ const postInput = z
     reply_to_id: uuid.optional(),
     attachment_ids: z.array(z.string()).optional(),
     voice_clips: z.array(z.object({ file_id: z.string(), duration_ms: z.number() }).strict()).optional(),
+    file_link_id: z.string().min(1).optional(),
   })
   .strict()
+const fileAccessInput = messageInput
 const editInput = z.object({ message_id: uuid, body: z.string() }).strict()
 const reactInput = z.object({ message_id: uuid, emoji: z.string().min(1) }).strict()
 const dndInput = z.object({ do_not_disturb: z.boolean() }).strict()
@@ -132,6 +137,12 @@ async function liveWhereDrive(): Promise<WhereDrivePort> {
 
 async function liveCoworkers(): Promise<CoworkerPresencePort> {
   return (await import('./coworker-presence')).coworkerPresenceVia((await import('./typing')).typingBoard())
+}
+
+function liveReadElsewhere(d: MessagesDeps, userId: string, conversationId: string): void {
+  import('./live')
+    .then(({ pushReadElsewhere }) => pushReadElsewhere(d, userId, conversationId))
+    .catch((err) => console.error('[messages] clearing read notifications failed', { conversationId, err }))
 }
 
 function livePush(d: MessagesDeps, c: Conversation, m: MessageDto): void {
@@ -166,11 +177,23 @@ export const MEMBER_TOOLS = [
   'messages.thread',
   'messages.search',
   'messages.members',
+  'messages.file_access',
   'messages.open_dm',
   'messages.post',
   'messages.react',
   'messages.mark_read',
 ] as const
+
+/**
+ * Who actually wrote a post (wish 49a4c24a), from the principal — structured provenance,
+ * never the text: the brain acting for the person is the assistant; an AI co-worker posts
+ * as itself. A person at their own keyboard (session, CLI, a module acting for them) is null.
+ */
+export function sentByOf(p: ToolPrincipal): SentBy | null {
+  if (isViaBrain(p)) return { kind: 'assistant', agentId: p.agentId }
+  if (p.kind === 'coworker') return { kind: 'coworker', agentId: p.agentId ?? null }
+  return null
+}
 
 function personId(ctx: ToolContext): string {
   if (!isPerson(ctx)) throw new MessagesError('forbidden', 'only a person can do this in Messages')
@@ -215,7 +238,7 @@ export function createMessagesTools(
     summary: string,
     activity: string,
     inputSchema: S,
-    run: (userId: string, d: MessagesDeps, input: z.infer<S>) => Promise<unknown>,
+    run: (userId: string, d: MessagesDeps, input: z.infer<S>, ctx: ToolContext) => Promise<unknown>,
   ): ToolDescriptor {
     return {
       name,
@@ -227,7 +250,7 @@ export function createMessagesTools(
       permission: PERSON,
       handler: async (ctx, input) => {
         const userId = (MEMBER_TOOLS as readonly string[]).includes(name) ? memberId(ctx) : personId(ctx)
-        const out = await run(userId, await deps(), inputSchema.parse(input))
+        const out = await run(userId, await deps(), inputSchema.parse(input), ctx)
         return out ?? { ok: true }
       },
     }
@@ -307,6 +330,18 @@ export function createMessagesTools(
       }),
     },
     {
+      name: 'messages.file_access',
+      module: MESSAGES_MODULE_ID,
+      summary:
+        'The Drive files a message shares as links (message_id): whether you may open each (canOpen), and — when you shared it — which members may not (membersWithoutAccess). Nothing changes; sharing stays drive.share_many.',
+      auditClass: 'read',
+      inputSchema: fileAccessInput,
+      permission: PERSON,
+      handler: async (ctx, input) => ({
+        files: await fileLinkAccess(await deps(), memberId(ctx), fileAccessInput.parse(input).message_id),
+      }),
+    },
+    {
       name: 'messages.presence',
       module: MESSAGES_MODULE_ID,
       summary:
@@ -364,18 +399,21 @@ export function createMessagesTools(
     ),
     write(
       'messages.post',
-      'Post a message (Markdown) to a conversation you may write in; parent_id makes it a thread reply, reply_to_id quotes a message. DMs, @mentions and thread participants get a push.',
+      'Post a message (Markdown) to a conversation you may write in; parent_id makes it a thread reply, reply_to_id quotes a message. file_link_id shares any Drive file you may open as a link (a card; nobody gains access): the answer then names members_without_access, the members who cannot open it — share it with them through drive.share_many if they should. DMs, @mentions and thread participants get a push.',
       'Posted a message',
       postInput,
-      async (userId, d, i) => {
+      async (userId, d, i, ctx) => {
         const { message, conversation, parent } = await postMessage(d, userId, i.conversation_id, i.body, {
+          sentBy: sentByOf(ctx.principal),
           parentId: i.parent_id ?? null,
           replyToId: i.reply_to_id ?? null,
           attachmentIds: i.attachment_ids ?? [],
           voiceClips: (i.voice_clips ?? []).map((v) => ({ fileId: v.file_id, durationMs: v.duration_ms })),
+          fileLinkId: i.file_link_id ?? null,
         })
         push(d, conversation, message)
-        return { message, parent }
+        if (i.file_link_id === undefined) return { message, parent }
+        return { message, parent, members_without_access: await membersWithoutFileAccess(d, conversation, i.file_link_id, userId) }
       },
     ),
     write('messages.edit', 'Edit one of your own messages.', 'Edited a message', editInput, async (userId, d, i) => {
@@ -398,7 +436,9 @@ export function createMessagesTools(
       async (userId, d, i) => ({ message: await toggleReaction(d, userId, i.message_id, i.emoji) }),
     ),
     write('messages.mark_read', 'Mark a conversation read.', 'Marked a conversation read', conversationInput, async (userId, d, i) => {
-      await markRead(d, userId, i.conversation_id)
+      const { clearPushes } = await markRead(d, userId, i.conversation_id)
+      // Read here, gone on every device (wish 0c009f9c).
+      if (clearPushes) liveReadElsewhere(d, userId, i.conversation_id)
     }),
     write(
       'messages.set_do_not_disturb',

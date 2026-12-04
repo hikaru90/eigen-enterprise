@@ -73,6 +73,12 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   session: excluded('sign-in sessions; they only work on this server'),
   verification: excluded('one-time sign-in codes; they expire in minutes'),
   member_invite: fullWith('token_hash'),
+  // A person's backup sign-in address (0217): the pending code's hash is a secret.
+  user_backup_email: fullWith('code_hash'),
+  // A person's light/dark/system choice (0221).
+  user_appearance: full,
+  // Removed members' kept names (0216): who did what after they left.
+  former_member: full,
   member_open_join: full,
   company_join: full,
   demo_guest_access: full,
@@ -268,6 +274,25 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['user_title'],
   ),
   // Derived from the Memory tables above (rebuilt from them), or run logs.
+  // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
+  brain_item: excluded('derived from the modules’ own tables (the brain’s intake copy); rebuilt by brain.intake_backfill'),
+  brain_item_consumer_state: excluded('the compilers’ work queue over brain_item; rebuilt with it'),
+  // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
+  brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_resolution_log: excluded('the company graph’s resolution log; rebuilt by the graph compiler'),
+  brain_content: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_content_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  brain_activity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
+  // The company wiki (0229): compiled by the brain from company items, but its pages, revisions and
+  // conventions cost model calls to rebuild and carry the history people's corrections land in, so the
+  // company takes them along (plan/phase-brain-wiki.md §3.2). Only company-audience content feeds it.
+  brain_wiki_page: full,
+  brain_wiki_revision: full,
+  brain_wiki_citation: full,
+  brain_wiki_log: full,
+  brain_wiki_schema: full,
+  brain_wiki_page_embedding: excluded('derived from the wiki pages (search vectors); the wiki pass embeds them again'),
   thought_neighbor: excluded('derived from Memory (nearest neighbours); rebuilt from thought'),
   entity_top_thoughts: excluded('derived from Memory (ranking cache)'),
   entity_resolution_log: excluded('derived from Memory (how mentions were matched)'),
@@ -369,7 +394,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     [
       'id', 'owner_id', 'starts_at', 'ends_at', 'time_zone', 'all_day', 'call_id', 'visibility', 'status', 'source',
       'external_id', 'etag', 'rrule', 'exdates', 'recurrence_ends_at', 'recurrence_id', 'original_start',
-      'created_by', 'created_at', 'updated_at',
+      'created_by', 'created_at', 'updated_at', 'sync_connection_id', 'sync_external_id', 'sync_etag',
+      'sync_remote_updated_at',
     ],
     ['title', 'notes', 'location'],
   ),
@@ -381,6 +407,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees'],
   ),
   calendar_preferences: full,
+  calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
+  calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
+  calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),
 
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -
   call: meta(
@@ -424,6 +453,15 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The brain's company digest every member reads (observations, counts per person × module).
   pattern_digest: full,
   calendar_reminders_sent: full,
+  // The daily recap (0234): the switch and the company time zone are settings; a member's recap is
+  // their own space (written from what they may see), so its text and error are content.
+  recap_member_settings: full,
+  recap_company_settings: full,
+  recap_deliveries: meta(
+    always,
+    ['id', 'member_id', 'local_day', 'time_zone', 'window_start', 'window_end', 'status', 'attempts', 'created_at', 'updated_at'],
+    ['body', 'error'],
+  ),
 
   // --- Mail reputation (0189): sending health the owner reads in the app -----
   mail_reputation_checks: full,

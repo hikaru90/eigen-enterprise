@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { m } from '$lib/paraglide/messages.js'
   import { initialsOf } from '$lib/profile/profile'
 
   /**
@@ -32,7 +33,7 @@
   let failed = $state<string | null>(null)
   const px = $derived(AVATAR_PX[size])
   const showImage = $derived(Boolean(image) && failed !== image)
-  const label = $derived(name?.trim() || 'Unknown person')
+  const label = $derived(name?.trim() || m.ui_avatar_unknown_person())
   const fontPx = $derived(Math.max(9, Math.round(px * 0.38)))
 </script>
 

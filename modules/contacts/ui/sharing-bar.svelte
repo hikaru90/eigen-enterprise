@@ -4,6 +4,7 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { ContactsRequestError } from '../client'
 
   /**
@@ -79,7 +80,7 @@
 <div
   class="sticky bottom-4 z-10 grid gap-3 rounded-lg border border-border bg-background px-4 py-3 shadow-sm"
   role="region"
-  aria-label="Selected contacts"
+  aria-label={m.contacts_selected_aria()}
   data-testid="contacts-action-bar"
 >
   {#if picking}
@@ -87,14 +88,14 @@
       <label class="flex items-start gap-2 text-sm">
         <input type="checkbox" class="mt-1" bind:checked={team} data-testid="share-team" />
         <span
-          >Whole team <span class="block text-xs text-muted-foreground"
-            >Everyone in the company, including people who join later.</span
+          >{m.contacts_visibility_team()} <span class="block text-xs text-muted-foreground"
+            >{m.contacts_team_hint()}</span
           ></span
         >
       </label>
       {#if choices.groups.length > 0}
         <fieldset class="grid gap-1.5">
-          <legend class="text-xs font-medium text-muted-foreground">Groups</legend>
+          <legend class="text-xs font-medium text-muted-foreground">{m.questions_groups()}</legend>
           <div class="flex flex-wrap gap-x-4 gap-y-1.5">
             {#each choices.groups as g (g.id)}
               <label class="flex items-center gap-2 text-sm">
@@ -115,7 +116,7 @@
         </fieldset>
       {/if}
       <fieldset class="grid gap-1.5">
-        <legend class="text-xs font-medium text-muted-foreground">People</legend>
+        <legend class="text-xs font-medium text-muted-foreground">{m.questions_people()}</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-1.5">
           {#each choices.people as p (p.id)}
             <label class="flex items-center gap-2 text-sm">
@@ -135,15 +136,16 @@
           size="sm"
           disabled={busy || nothingPicked}
           onclick={share}
-          data-testid="share-confirm">Share {count} {count === 1 ? 'contact' : 'contacts'}</Button
+          data-testid="share-confirm"
+          >{count === 1 ? m.contacts_share_count_one({ count }) : m.contacts_share_count_other({ count })}</Button
         >
-        <Button size="sm" variant="ghost" onclick={() => (picking = false)}>Cancel</Button>
+        <Button size="sm" variant="ghost" onclick={() => (picking = false)}>{m.graph_cancel()}</Button>
       </div>
     </div>
   {/if}
 
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <span class="text-sm font-medium" data-testid="contacts-selected-count">{count} selected</span>
+    <span class="text-sm font-medium" data-testid="contacts-selected-count">{m.drive_selected_count({ count })}</span>
     <div class="flex flex-wrap items-center gap-2">
       <Button
         size="sm"
@@ -151,17 +153,17 @@
         disabled={busy}
         onclick={openPicker}
         aria-expanded={picking}
-        data-testid="contacts-share-with">Share with…</Button
+        data-testid="contacts-share-with">{m.contacts_share_with()}</Button
       >
       <Button
         size="sm"
         variant="outline"
         disabled={busy}
         onclick={makePrivate}
-        data-testid="contacts-make-private">Make private</Button
+        data-testid="contacts-make-private">{m.contacts_make_private()}</Button
       >
-      <Button size="sm" variant="ghost" disabled={busy} onclick={onclear}>Clear</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onclick={onclear}>{m.contacts_clear_selection()}</Button>
     </div>
   </div>
-  {#if error}<ErrorNotice {...error} attempted="Changing who sees the chosen contacts" />{/if}
+  {#if error}<ErrorNotice {...error} attempted={m.contacts_attempted_sharing()} />{/if}
 </div>

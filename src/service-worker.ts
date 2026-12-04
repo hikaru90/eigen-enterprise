@@ -5,6 +5,7 @@
 import { build, files, version } from '$service-worker'
 import { base64UrlToBytes } from '$lib/push/keys'
 import {
+  clearNotifications,
   fetchStrategy,
   notificationFor,
   notificationTarget,
@@ -91,13 +92,14 @@ async function setBadge(count: number): Promise<void> {
 
 sw.addEventListener('push', (event) => {
   const payload = parsePushPayload(event.data)
+  const badge = payload.badge !== undefined ? setBadge(payload.badge) : Promise.resolve()
+  // Read or done on another device (wishes 0c009f9c, 562a9a75): its notifications close here too.
+  if ('clear' in payload) {
+    event.waitUntil(Promise.all([clearNotifications(sw.registration, payload.clear), badge]))
+    return
+  }
   const { title, options } = notificationFor(payload)
-  event.waitUntil(
-    Promise.all([
-      sw.registration.showNotification(title, options),
-      payload.badge !== undefined ? setBadge(payload.badge) : Promise.resolve(),
-    ]),
-  )
+  event.waitUntil(Promise.all([sw.registration.showNotification(title, options), badge]))
 })
 
 /** Focus an open window of the app and take it there; otherwise open one. */

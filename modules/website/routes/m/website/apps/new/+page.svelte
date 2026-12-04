@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import type { PageProps } from '$lib/module-kit/types'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
   import RepoConnectSteps from '../../../../../components/repo-connect-steps.svelte'
 
@@ -14,17 +15,19 @@
   const nativeError = shownErrorOf(form)
 </script>
 
-<svelte:head><title>{docTitle('Add an app', 'Website')}</title></svelte:head>
+<svelte:head
+  ><title>{docTitle(m.website_new_app_title(), m.wish_area_website())}</title></svelte:head
+>
 
 <div class="max-w-3xl">
   <a
     href={resolve('/m/website')}
     class="mt-6 inline-block text-xs text-muted-foreground hover:underline"
-    data-testid="back-link">← Back to apps</a
+    data-testid="back-link">{m.website_back_to_apps_arrow()}</a
   >
-  <h2 class="mt-2 text-base font-semibold tracking-tight">Connect a GitHub repository</h2>
+  <h2 class="mt-2 text-base font-semibold tracking-tight">{m.website_connect_github_repo()}</h2>
   <p class="mt-1 text-sm text-muted-foreground">
-    Connect your repository, verify access, then configure your app.
+    {m.website_new_app_description()}
   </p>
 
   <div class="mt-8">

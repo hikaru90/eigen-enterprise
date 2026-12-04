@@ -1,9 +1,10 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * Passwordless step 2 (shared by /signup and /login): enter the 6-digit code
@@ -15,6 +16,7 @@
     error,
     agent = null,
     askName = false,
+    backup = false,
   }: {
     email: string
     message?: string | undefined
@@ -23,6 +25,8 @@
     agent?: AgentReport | null
     /** Open join on /signup: the person gives their name with the code, like the invite page. */
     askName?: boolean
+    /** The code went to the backup address (Contribute 979cad5c): "Send a new code" sends it there again. */
+    backup?: boolean
   } = $props()
 
   /** A literal `{6}` in markup would be read as a Svelte expression. */
@@ -42,7 +46,7 @@
   {/if}
   {#if askName}
     <div class="space-y-1">
-      <Label for="name">Your name</Label>
+      <Label for="name">{m.auth_your_name()}</Label>
       <input
         id="name"
         name="name"
@@ -55,7 +59,7 @@
     </div>
   {/if}
   <div class="space-y-1">
-    <Label for="code">Code</Label>
+    <Label for="code">{m.auth_code_label()}</Label>
     <input
       id="code"
       name="code"
@@ -67,7 +71,7 @@
       class="border-input bg-card text-foreground h-11 w-full border px-2.5 text-center font-mono text-lg tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
     />
   </div>
-  <Button type="submit" class="w-full rounded-[4px]">Continue</Button>
+  <Button type="submit" class="w-full rounded-[4px]">{m.auth_code_continue()}</Button>
   {#if error}
     <ErrorNotice
       class="text-xs"
@@ -81,7 +85,8 @@
 <form method="post" action="?/sendCode" use:enhance class="text-center">
   <input type="hidden" name="email" value={email} />
   <input type="hidden" name="acceptTerms" value="on" />
+  {#if backup}<input type="hidden" name="to" value="backup" />{/if}
   <button type="submit" class="text-muted-foreground text-xs underline-offset-2 hover:underline">
-    Send a new code
+    {m.auth_code_resend()}
   </button>
 </form>

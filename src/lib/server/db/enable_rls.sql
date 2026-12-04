@@ -414,6 +414,15 @@ CREATE POLICY reminders_isolation ON reminders
   USING (user_id = current_setting('app.current_user_id', true))
   WITH CHECK (user_id = current_setting('app.current_user_id', true));
 
+-- The assistant's scheduled follow-ups (migration 0217, wish 8ec921d9).
+ALTER TABLE assistant_follow_ups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE assistant_follow_ups FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS assistant_follow_ups_isolation ON assistant_follow_ups;
+CREATE POLICY assistant_follow_ups_isolation ON assistant_follow_ups
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
 ALTER TABLE entity_top_thoughts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_top_thoughts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS entity_top_thoughts_isolation ON entity_top_thoughts;
@@ -686,3 +695,125 @@ CREATE POLICY thought_team_question_read ON thought
         )
     )
   );
+
+-- A person's brain patterns (migration 0222) and lightning questions (migration 0223).
+ALTER TABLE brain_pattern_digest ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_pattern_digest FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_pattern_digest_isolation ON brain_pattern_digest;
+CREATE POLICY brain_pattern_digest_isolation ON brain_pattern_digest
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
+ALTER TABLE lightning_card ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lightning_card FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS lightning_card_isolation ON lightning_card;
+CREATE POLICY lightning_card_isolation ON lightning_card
+  FOR ALL
+  USING (user_id = current_setting('app.current_user_id', true))
+  WITH CHECK (user_id = current_setting('app.current_user_id', true));
+
+-- The brain's intake (drizzle/0228_brain_intake.sql; keep identical): a member reads an item only
+-- when its audience admits them; only the kernel's intake (admin pool) writes; the consumer queues
+-- are the compilers' alone.
+ALTER TABLE brain_item ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_item FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_item_audience_read ON brain_item;
+CREATE POLICY brain_item_audience_read ON brain_item
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND (
+      audience->>'kind' = 'company'
+      OR owner_user_id = current_setting('app.current_user_id', true)
+      OR (audience->>'kind' = 'members' AND (audience->'userIds') ? current_setting('app.current_user_id', true))
+    )
+  );
+
+ALTER TABLE brain_item_consumer_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_item_consumer_state FORCE ROW LEVEL SECURITY;
+
+-- The company graph (drizzle/0229_company_graph.sql; keep identical): entities and aliases are
+-- readable by every signed-in member; content, mentions and activity only through their access
+-- keys (u:<user id>, '*'); the resolution log is the compiler's alone. Only the compiler writes.
+ALTER TABLE brain_entity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_entity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_entity_member_read ON brain_entity;
+CREATE POLICY brain_entity_member_read ON brain_entity
+  FOR SELECT
+  USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+ALTER TABLE brain_entity_alias ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_entity_alias FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_entity_alias_member_read ON brain_entity_alias;
+CREATE POLICY brain_entity_alias_member_read ON brain_entity_alias
+  FOR SELECT
+  USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+ALTER TABLE brain_resolution_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_resolution_log FORCE ROW LEVEL SECURITY;
+
+ALTER TABLE brain_content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_content FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_content_access_read ON brain_content;
+CREATE POLICY brain_content_access_read ON brain_content
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
+ALTER TABLE brain_content_entity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_content_entity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_content_entity_access_read ON brain_content_entity;
+CREATE POLICY brain_content_entity_access_read ON brain_content_entity
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
+ALTER TABLE brain_activity ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_activity FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_activity_access_read ON brain_activity;
+CREATE POLICY brain_activity_access_read ON brain_activity
+  FOR SELECT
+  USING (
+    coalesce(current_setting('app.current_user_id', true), '') <> ''
+    AND access_keys && ARRAY['u:' || current_setting('app.current_user_id', true), '*']
+  );
+
+-- The company wiki (drizzle/0230_company_wiki.sql; keep identical): every signed-in member reads;
+-- only the compiler and the admin tools write (admin pool).
+ALTER TABLE brain_wiki_page ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_page FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_page_member_read ON brain_wiki_page;
+CREATE POLICY brain_wiki_page_member_read ON brain_wiki_page FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_revision ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_revision FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_revision_member_read ON brain_wiki_revision;
+CREATE POLICY brain_wiki_revision_member_read ON brain_wiki_revision FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_citation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_citation FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_citation_member_read ON brain_wiki_citation;
+CREATE POLICY brain_wiki_citation_member_read ON brain_wiki_citation FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_log FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_log_member_read ON brain_wiki_log;
+CREATE POLICY brain_wiki_log_member_read ON brain_wiki_log FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_schema ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_schema FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_schema_member_read ON brain_wiki_schema;
+CREATE POLICY brain_wiki_schema_member_read ON brain_wiki_schema FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_page_embedding ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_page_embedding FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding;
+CREATE POLICY brain_wiki_page_embedding_member_read ON brain_wiki_page_embedding FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+
+-- The company wiki's aliases and lint marks (drizzle/0232_wiki_lint.sql; keep identical).
+ALTER TABLE brain_wiki_alias ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_alias FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS brain_wiki_alias_member_read ON brain_wiki_alias;
+CREATE POLICY brain_wiki_alias_member_read ON brain_wiki_alias FOR SELECT USING (coalesce(current_setting('app.current_user_id', true), '') <> '');
+ALTER TABLE brain_wiki_lint_mark ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_wiki_lint_mark FORCE ROW LEVEL SECURITY;

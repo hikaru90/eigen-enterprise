@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatAiEur } from '$lib/ai-usage/billing'
   import { formatAiUsd, usageMeter, usageSentence, type AiUsageToday } from '$lib/ai-usage/usage'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * A person's AI use today against the company's daily cap per member (proposal 30a8d920),
@@ -43,17 +44,17 @@
         </span>
         {meter.spent} / {meter.cap}
       {:else}
-        {meter.spent} today
+        {m.ui_ai_usage_spent_today({ spent: meter.spent })}
       {/if}
     </span>
   </span>
 {:else}
   <div class="space-y-2" data-testid={testid} data-zone={meter.kind === 'capped' ? meter.zone : meter.kind}>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-      <span class="font-medium">Your AI use today</span>
+      <span class="font-medium">{m.ui_ai_usage_title()}</span>
       <span class={['tabular-nums', red ? 'text-destructive' : 'text-foreground']}>
         {#if meter.kind === 'capped'}
-          {meter.spent} of {meter.cap}
+          {m.ui_ai_usage_spent_of_cap({ spent: meter.spent, cap: meter.cap })}
         {:else}
           {meter.spent}
         {/if}
@@ -63,7 +64,7 @@
       <div
         class="relative h-2 overflow-hidden rounded-full bg-muted"
         role="meter"
-        aria-label="Your AI use today against the daily cap"
+        aria-label={m.ui_ai_usage_meter_label()}
         aria-valuemin={0}
         aria-valuemax={usage.capUsd ?? 0}
         aria-valuenow={Math.min(usage.spentUsd, usage.capUsd ?? 0)}
@@ -79,25 +80,30 @@
       </div>
       <p class={['text-sm', red ? 'text-destructive' : 'text-muted-foreground']} data-testid="{testid}-note">
         {#if meter.zone === 'over'}
-          The daily cap is reached. Your AI requests wait until {resets} (midnight UTC).
+          {m.ui_ai_usage_cap_reached({ resets })}
         {:else}
-          {meter.left} left today; the count starts again at {resets} (midnight UTC).
+          {m.ui_ai_usage_left_today({ left: meter.left, resets })}
         {/if}
       </p>
     {:else if meter.kind === 'exempt'}
       <p class="text-sm text-muted-foreground" data-testid="{testid}-note">
-        Owners and admins have no daily cap. Members can use up to {meter.cap} a day.
+        {m.ui_ai_usage_exempt({ cap: meter.cap })}
       </p>
     {:else}
       <p class="text-sm text-muted-foreground" data-testid="{testid}-note">
-        The company has no daily AI cap per member.
+        {m.ui_ai_usage_no_cap()}
       </p>
     {/if}
     {#if usage.invoiced}
       {@const inv = usage.invoiced}
       <p class="text-sm text-muted-foreground" data-testid="{testid}-invoiced">
-        eigenInference today: {formatAiEur(inv.invoicedEur)} invoiced ({formatAiUsd(inv.providerUsd)} provider cost × {inv.billing.markup}, at 1 USD =
-        {inv.billing.usdToEur} EUR of {inv.billing.rateDay}).
+        {m.ui_ai_usage_invoiced({
+          invoiced: formatAiEur(inv.invoicedEur),
+          provider: formatAiUsd(inv.providerUsd),
+          markup: inv.billing.markup,
+          rate: inv.billing.usdToEur,
+          day: inv.billing.rateDay,
+        })}
       </p>
     {/if}
   </div>

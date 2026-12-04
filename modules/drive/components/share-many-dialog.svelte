@@ -146,7 +146,7 @@
         testid="drive-share-many-error"
         error={error.error}
         agent={error.agent}
-        attempted="Sharing several Drive items at once"
+        attempted={m.drive_share_many_attempted()}
       />{/if}
     <Dialog.Footer>
       <Button variant="outline" onclick={close}>{m.drive_share_many_cancel()}</Button>

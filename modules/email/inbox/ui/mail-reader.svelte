@@ -13,8 +13,8 @@
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
-  import { FOLDER_LABELS } from '../view'
-  import { fileSize, fullWhen, moveActions, personFull, personLabel } from './display'
+  import { m } from '$lib/paraglide/messages.js'
+  import { FOLDER_NAMES, fileSize, fullWhen, moveActions, personFull, personLabel } from './display'
 
   /**
    * The open thread (oldest first). Actions apply to the opened mail and go
@@ -56,7 +56,7 @@
   }
 
   const moves = $derived(moveActions(reader.folder))
-  const recipients = (m: ReaderMessage) => [...m.to, ...m.cc].map(personFull).join(', ')
+  const recipients = (msg: ReaderMessage) => [...msg.to, ...msg.cc].map(personFull).join(', ')
   const linkClass =
     'inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/60'
 </script>
@@ -84,18 +84,18 @@
     <a
       href={backHref}
       class="mr-1 inline-flex items-center gap-1 rounded-md text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 md:hidden"
-      data-testid="inbox-back"><ArrowLeft class="size-4" aria-hidden="true" />Back to list</a
+      data-testid="inbox-back"><ArrowLeft class="size-4" aria-hidden="true" />{m.email_inbox_back_to_list()}</a
     >
-    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Actions for this mail">
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label={m.email_inbox_reader_actions()}>
       {#if compose}
         <a href={compose.reply} class={linkClass} data-testid="inbox-reply"
-          ><Reply class="size-4" aria-hidden="true" />Reply</a
+          ><Reply class="size-4" aria-hidden="true" />{m.drive_sheet_comment_reply()}</a
         >
         <a href={compose.replyAll} class={linkClass} data-testid="inbox-reply-all"
-          ><ReplyAll class="size-4" aria-hidden="true" />Reply all</a
+          ><ReplyAll class="size-4" aria-hidden="true" />{m.email_inbox_reply_all()}</a
         >
         <a href={compose.forward} class={linkClass} data-testid="inbox-forward"
-          ><Forward class="size-4" aria-hidden="true" />Forward</a
+          ><Forward class="size-4" aria-hidden="true" />{m.email_inbox_forward()}</a
         >
       {/if}
       {#each moves as move (move.folder)}
@@ -112,14 +112,14 @@
         </form>
       {/each}
       {#if reader.unread}
-        {@render flagForm('read', 'Mark read', 'inbox-mark-read')}
+        {@render flagForm('read', m.email_inbox_mark_read(), 'inbox-mark-read')}
       {:else}
-        {@render flagForm('unread', 'Mark unread', 'inbox-mark-unread')}
+        {@render flagForm('unread', m.email_inbox_mark_unread(), 'inbox-mark-unread')}
       {/if}
       {#if reader.starred}
-        {@render flagForm('unstar', 'Unstar', 'inbox-unstar', true)}
+        {@render flagForm('unstar', m.email_inbox_unstar(), 'inbox-unstar', true)}
       {:else}
-        {@render flagForm('star', 'Star', 'inbox-star', true)}
+        {@render flagForm('star', m.email_inbox_star(), 'inbox-star', true)}
       {/if}
       {@render extra?.()}
     </div>
@@ -128,7 +128,7 @@
   {#if error}<ErrorNotice
       {error}
       {agent}
-      attempted="Changing the open mail in the inbox"
+      attempted={m.email_inbox_reader_attempted()}
       class="px-4 pt-3"
       testid="inbox-reader-error"
     />{/if}
@@ -140,11 +140,11 @@
       tabindex="-1"
       class="text-base font-semibold tracking-tight outline-none"
     >
-      {reader.subject || '(no subject)'}
+      {reader.subject || m.email_inbox_no_subject()}
     </h3>
     <p class="mt-0.5 text-xs text-muted-foreground">
-      In {FOLDER_LABELS[reader.folder]}{reader.messages.length > 1
-        ? ` · ${reader.messages.length} mails in this conversation`
+      {m.email_inbox_reader_in_folder({ folder: FOLDER_NAMES[reader.folder]() })}{reader.messages.length > 1
+        ? ` · ${m.email_inbox_reader_thread_count({ count: reader.messages.length })}`
         : ''}
     </p>
   </div>
@@ -155,83 +155,82 @@
       data-testid="inbox-images-blocked"
     >
       <span class="text-muted-foreground"
-        >Remote images are blocked, so the sender can't see that you opened this mail.</span
+        >{m.email_inbox_images_blocked()}</span
       >
       <Button href={imagesHref} size="sm" variant="outline" data-testid="inbox-show-images"
-        >Show images</Button
+        >{m.email_inbox_show_images()}</Button
       >
     </div>
   {/if}
 
-  <ol class="flex flex-col gap-4 px-4 py-4" aria-label="Mails in this conversation">
-    {#each reader.messages as m (m.id)}
+  <ol class="flex flex-col gap-4 px-4 py-4" aria-label={m.email_inbox_thread_label()}>
+    {#each reader.messages as msg (msg.id)}
       <li
         class="rounded-lg border border-border"
-        data-testid={`inbox-thread-${m.id}`}
-        aria-current={m.id === reader.id ? 'true' : undefined}
+        data-testid={`inbox-thread-${msg.id}`}
+        aria-current={msg.id === reader.id ? 'true' : undefined}
       >
         <header
           class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border px-4 py-2.5"
         >
           <span class="min-w-0">
-            <span class="block truncate text-sm font-medium" title={personFull(m.from)}
-              >{personLabel(m.from)}
-              <span class="font-normal text-muted-foreground">&lt;{m.from.address}&gt;</span></span
+            <span class="block truncate text-sm font-medium" title={personFull(msg.from)}
+              >{personLabel(msg.from)}
+              <span class="font-normal text-muted-foreground">&lt;{msg.from.address}&gt;</span></span
             >
-            {#if recipients(m)}<span class="block truncate text-xs text-muted-foreground"
-                >To {recipients(m)}</span
+            {#if recipients(msg)}<span class="block truncate text-xs text-muted-foreground"
+                >{m.email_inbox_reader_to({ recipients: recipients(msg) })}</span
               >{/if}
-            {#if m.bcc.length > 0}<span
+            {#if msg.bcc.length > 0}<span
                 class="block truncate text-xs text-muted-foreground"
-                data-testid="inbox-bcc">Bcc {m.bcc.map(personFull).join(', ')}</span
+                data-testid="inbox-bcc">{m.email_inbox_reader_bcc({ recipients: msg.bcc.map(personFull).join(', ') })}</span
               >{/if}
           </span>
           <span class="flex items-center gap-2 text-xs text-muted-foreground">
-            {#if m.id !== reader.id && m.folder !== reader.folder}<span
-                class="rounded-full border border-border px-1.5">{FOLDER_LABELS[m.folder]}</span
+            {#if msg.id !== reader.id && msg.folder !== reader.folder}<span
+                class="rounded-full border border-border px-1.5">{FOLDER_NAMES[msg.folder]()}</span
               >{/if}
-            <time datetime={m.receivedAt}>{fullWhen(m.receivedAt)}</time>
+            <time datetime={msg.receivedAt}>{fullWhen(msg.receivedAt)}</time>
           </span>
         </header>
-        {#if m.body.kind === 'html'}
+        {#if msg.body.kind === 'html'}
           <iframe
-            title={`Mail from ${personLabel(m.from)}`}
+            title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             referrerpolicy="no-referrer"
-            srcdoc={m.body.srcdoc}
+            srcdoc={msg.body.srcdoc}
             class="block h-[28rem] w-full rounded-b-lg bg-white"
             data-testid="inbox-html-body"
           ></iframe>
-        {:else if m.body.kind === 'text'}
+        {:else if msg.body.kind === 'text'}
           <pre
             class="overflow-x-auto px-4 py-3 font-sans text-sm break-words whitespace-pre-wrap"
-            data-testid="inbox-text-body">{m.body.text}</pre>
+            data-testid="inbox-text-body">{msg.body.text}</pre>
         {:else}
-          <p class="px-4 py-3 text-sm text-muted-foreground">This mail has no text.</p>
+          <p class="px-4 py-3 text-sm text-muted-foreground">{m.email_inbox_no_text()}</p>
         {/if}
-        {#if m.attachments.length > 0}
+        {#if msg.attachments.length > 0}
           <ul
             class="flex flex-wrap gap-2 border-t border-border px-4 py-2.5"
-            aria-label="Attachments"
+            aria-label={m.email_inbox_attachments()}
             data-testid="inbox-attachments"
           >
-            {#each m.attachments as a (a.id)}
+            {#each msg.attachments as a (a.id)}
               <li>
                 {#if a.blocked}
                   <span
                     class="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-2 py-1 text-xs text-destructive"
                     data-testid={`inbox-attachment-blocked-${a.id}`}
                   >
-                    <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · Blocked: Amazon found
-                    a virus
+                    <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_attachment_virus()}
                   </span>
                 {:else if !a.kept}
                   <span
                     class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
-                    title="Attachments of mail sent from here aren’t kept, so they can’t be downloaded yet."
+                    title={m.email_inbox_attachment_not_kept_title()}
                     data-testid={`inbox-attachment-not-kept-${a.id}`}
                     ><Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
-                    <span>{fileSize(a.sizeBytes)} · sent, not kept here</span></span
+                    <span>{fileSize(a.sizeBytes)} · {m.email_inbox_attachment_not_kept()}</span></span
                   >
                 {:else}
                   <a

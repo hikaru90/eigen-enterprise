@@ -38,10 +38,12 @@ describe('createAgentRunsSource', () => {
     expect(runs.map((r) => r.id)).toEqual([1, 2])
     expect(Object.keys(runs[0]).sort()).toEqual([
       'agentId',
+      'chat',
       'conversationKey',
       'createdAt',
       'id',
       'renamable',
+      'running',
       'title',
       'updatedAt',
     ])
@@ -49,6 +51,15 @@ describe('createAgentRunsSource', () => {
     expect(runs.map((r) => r.title)).toEqual(['Chat with Ada Park', 'Chat with a team member'])
     expect(JSON.stringify(runs)).not.toMatch(/prov-secret|user-a|user-b/)
     expect(typeof runs[0].createdAt).toBe('string')
+  })
+
+  it('marks a chat whose turn still runs on the server (wish 7cab338c)', async () => {
+    const { markTurnRunning } = await import('$lib/server/chat/running-turns')
+    const source = createAgentRunsSource({ index: await seeded(), harness: vi.fn() })
+    const release = markTurnRunning('b')
+    const running = Object.fromEntries((await source.list('viewer')).map((r) => [r.conversationKey, r.running]))
+    release()
+    expect(running).toEqual({ 'orchestrator:a': false, 'orchestrator:b': true })
   })
 
   it('titles a chat after its first message when there is one', async () => {
@@ -73,7 +84,7 @@ describe('createAgentRunsSource', () => {
     const index = await seeded()
     const fake = fakeEventStream()
     const events = vi.fn(async () => fake.stream)
-    const source = createAgentRunsSource({ index, harness: async () => ({ events }) })
+    const source = createAgentRunsSource({ index, harness: async () => ({ events, compact: vi.fn() }) })
     expect(await source.watch(2)).toBe(fake.stream)
     expect(events).toHaveBeenCalledWith(42)
   })
@@ -85,20 +96,44 @@ describe('createAgentRunsSource', () => {
     expect(await source.watch(99)).toBeNull()
     expect(harness).not.toHaveBeenCalled()
   })
-  it('marks only the viewer\'s own conversations renamable', async () => {
+  it("marks only the viewer's own conversations renamable", async () => {
     const index = await seeded()
     const source = createAgentRunsSource({ index, harness: vi.fn() })
     const runs = await source.list('user-b')
     expect(Object.fromEntries(runs.map((r) => [r.id, r.renamable]))).toEqual({ 1: false, 2: true })
   })
 
-  it('renames the owner\'s conversation; the name wins over every derived title', async () => {
+  it('wish 7cab338c: the model-written name replaces the first-message title; the member’s own name beats it', async () => {
+    const index = await seeded()
+    const chatTopics = vi.fn(async () => new Map([['b', 'Build me a bakery site']]))
+    const source = createAgentRunsSource({ index, harness: vi.fn(), chatTopics })
+    await index.setAiTitle(2, 'Bakery website launch')
+    expect((await source.list('user-b')).find((r) => r.id === 2)!.title).toBe('Bakery website launch')
+    await source.rename('user-b', 2, 'My bakery')
+    expect((await source.list('user-b')).find((r) => r.id === 2)!.title).toBe('My bakery')
+  })
+
+  it("wish e4b3ffab: compacts the viewer's own chat by its session id; someone else's or an unknown one is refused", async () => {
+    const index = await seeded()
+    const compact = vi.fn(async () => 'compacted' as const)
+    const source = createAgentRunsSource({ index, harness: async () => ({ events: vi.fn(), compact }) })
+    expect(await source.compact('user-b', 'b')).toEqual({ ok: true, outcome: 'compacted' })
+    expect(compact).toHaveBeenCalledWith('42')
+    expect(await source.compact('user-a', 'b')).toMatchObject({ ok: false, status: 403 })
+    expect(await source.compact('user-b', 'zzz')).toMatchObject({ ok: false, status: 404 })
+    expect(compact).toHaveBeenCalledTimes(1)
+  })
+
+  it("renames the owner's conversation; the name wins over every derived title", async () => {
     const index = await seeded()
     const chatTopics = vi.fn(async () => new Map([['b', 'Build me a bakery site']]))
     const source = createAgentRunsSource({ index, harness: vi.fn(), chatTopics })
     const before = (await index.listConversations()).find((r) => r.id === 2)!.updatedAt
     const result = await source.rename('user-b', 2, 'Bakery website')
-    expect(result).toMatchObject({ ok: true, run: { id: 2, title: 'Bakery website', renamable: true } })
+    expect(result).toMatchObject({
+      ok: true,
+      run: { id: 2, title: 'Bakery website', renamable: true },
+    })
     // Renaming is not activity: the list order (updated_at) stays.
     expect((await index.listConversations()).find((r) => r.id === 2)!.updatedAt).toEqual(before)
     // Read-time auto titles (first message) never replace a member's name.
@@ -106,7 +141,7 @@ describe('createAgentRunsSource', () => {
     expect(runs.find((r) => r.id === 2)!.title).toBe('Bakery website')
   })
 
-  it('refuses to rename another member\'s conversation and leaves it as it was', async () => {
+  it("refuses to rename another member's conversation and leaves it as it was", async () => {
     const index = await seeded()
     const source = createAgentRunsSource({ index, harness: vi.fn() })
     expect(await source.rename('user-a', 2, 'Hijacked')).toEqual({
@@ -125,5 +160,29 @@ describe('createAgentRunsSource', () => {
       status: 404,
       error: 'unknown run 99',
     })
+  })
+
+  it("names the chat session behind the viewer's own chat run (opening it again as the chat)", async () => {
+    const index = await seeded()
+    await index.recordConversation({
+      conversationKey: 'orchestrator:bg',
+      agentId: 'orchestrator',
+      task: 'assistant.turn',
+      llmUserId: 'user-b',
+      piConversationId: '43',
+      providerSessionId: 'p',
+      runPrincipalId: 'agent-x',
+    })
+    const source = createAgentRunsSource({ index, harness: vi.fn() })
+    const runs = await source.list('user-b')
+    expect(Object.fromEntries(runs.map((r) => [r.id, r.chat]))).toEqual({
+      1: true,
+      2: true,
+      3: false,
+    })
+    expect(await source.chatSessionOf('user-b', 2)).toEqual({ ok: true, sessionId: 'b' })
+    expect(await source.chatSessionOf('user-a', 2)).toMatchObject({ ok: false, status: 403 })
+    expect(await source.chatSessionOf('user-b', 3)).toMatchObject({ ok: false, status: 403 })
+    expect(await source.chatSessionOf('user-b', 99)).toMatchObject({ ok: false, status: 404 })
   })
 })

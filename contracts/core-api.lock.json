@@ -129,6 +129,21 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.sync_conflict"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.sync_connected"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.sync_disconnected"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.week_numbers_set"
     },
     {
@@ -335,6 +350,11 @@
       "module": "repos",
       "payload": null,
       "type": "repos.synced"
+    },
+    {
+      "module": "website",
+      "payload": null,
+      "type": "substrate.watchdog_restarted"
     },
     {
       "module": "kernel",
@@ -844,6 +864,90 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "session_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.conversation_compact",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.conversation_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.conversation_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "run_id": {
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
@@ -867,6 +971,736 @@
       "permission": {
         "roles": [
           "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.follow_up_cancel",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.follow_up_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "check": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "in_minutes": {
+            "maximum": 43200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check"
+        ],
+        "type": "object"
+      },
+      "module": "assistant",
+      "name": "assistant.follow_up_schedule",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.entity_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "person",
+              "project",
+              "organisation",
+              "deal",
+              "artifact",
+              "decision",
+              "commitment",
+              "product",
+              "role"
+            ],
+            "type": "string"
+          },
+          "labelContains": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.entity_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "fromId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "intoId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromId",
+          "intoId"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.entity_merge",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.intake_backfill",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "consumer": {
+            "enum": [
+              "graph",
+              "wiki"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.intake_failures",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.intake_status",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "k": {
+            "default": 10,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.search",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "description": "The page the correction is about (from brain.wiki_index / brain.wiki_read).",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statement": {
+            "description": "What is true, in the person’s words (e.g. \"Acme pays 40 EUR per seat since December\").",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "statement"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_correct",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "page": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "page"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "item": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "item"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "citations",
+          "question"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_file_answer",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_history",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "company",
+              "project",
+              "outcome",
+              "stakeholder",
+              "topic",
+              "product",
+              "role",
+              "person",
+              "source",
+              "glossary"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_index",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_log",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slugs": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "slugs"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_read",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_rebuild",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_revert",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_schema_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 50000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_schema_set",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "k": {
+            "default": 8,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "brain.wiki_search",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
           "member"
         ]
       }
@@ -2797,6 +3631,64 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "provider": {
+            "description": "google (Google Calendar) or microsoft (Microsoft 365 / Outlook)",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.connect_start",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.connections_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "duration_minutes": {
             "description": "slot length in minutes",
             "maximum": 240,
@@ -3032,6 +3924,41 @@
       },
       "module": "calendar",
       "name": "calendar.delete_event",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "description": "google (Google Calendar) or microsoft (Microsoft 365 / Outlook)",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.disconnect",
       "output": null,
       "permission": {
         "roles": [
@@ -3355,6 +4282,38 @@
       },
       "module": "calendar",
       "name": "calendar.settings_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "description": "one provider; leave out for all connected calendars",
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.sync_now",
       "output": null,
       "permission": {
         "roles": [
@@ -4148,6 +5107,37 @@
       },
       "module": "calls",
       "name": "calls.transcript_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "type": "object"
+      },
+      "module": "calls",
+      "name": "calls.transcript_summary",
       "output": null,
       "permission": {
         "roles": [
@@ -5391,7 +6381,7 @@
         "properties": {
           "status": {
             "default": "open",
-            "description": "\"open\" (default) = requested + in_progress; \"all\" = everything incl. shipped and declined",
+            "description": "\"open\" (default) = requested + in_progress. Shipped and declined never come back unless you name them: \"shipped\", \"declined\", or \"all\" (everything).",
             "enum": [
               "requested",
               "in_progress",
@@ -8916,6 +9906,426 @@
       },
       "auditClass": "read",
       "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.inbox",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "recaps": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "callId": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "recap": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "callId",
+                        "href",
+                        "recap",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "upcoming": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "callId": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "callId",
+                        "href",
+                        "state",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "recaps",
+                  "upcoming"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "coworkers": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "work": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "coworkerId": {
+                          "type": "string"
+                        },
+                        "coworkerName": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "runId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "trigger": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "coworkerId",
+                        "coworkerName",
+                        "href",
+                        "runId",
+                        "status",
+                        "trigger"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "work"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drive": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "added": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "newest": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fileId": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "fileId",
+                        "href",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "added",
+                  "newest"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "newest": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "messageId": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "from",
+                        "href",
+                        "messageId",
+                        "subject"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "unread": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "newest",
+                  "unread"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "conversations": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "conversationId": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "unread": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "author",
+                        "conversationId",
+                        "href",
+                        "text",
+                        "title",
+                        "unread"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "unread": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "conversations",
+                  "unread"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "today": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "events": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "allDay": {
+                          "type": "boolean"
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "end": {
+                          "type": "string"
+                        },
+                        "href": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "ownerName": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "allDay",
+                        "at",
+                        "end",
+                        "href",
+                        "key",
+                        "ownerName",
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "date",
+                  "events"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "calls",
+          "coworkers",
+          "drive",
+          "email",
+          "messages",
+          "today"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
         "properties": {},
         "type": "object"
       },
@@ -9122,6 +10532,169 @@
           "items",
           "windowEnd",
           "windowStart"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.sections",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hidden",
+          "order"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hidden",
+          "order"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "dashboard.set_sections",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "enum": [
+                "needs_you",
+                "messages",
+                "coworkers",
+                "calls",
+                "today",
+                "email",
+                "drive",
+                "brain"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hidden",
+          "order"
         ],
         "type": "object"
       },
@@ -18322,6 +19895,220 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_get",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_migrate_start",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_migrate_status",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bucket": {
+            "description": "The bucket name.",
+            "maxLength": 255,
+            "minLength": 3,
+            "type": "string"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The S3 API endpoint for a non-AWS provider (Hetzner, R2, MinIO). Omit for AWS S3."
+          },
+          "path_style": {
+            "description": "Path-style addressing (MinIO and some providers need it). Default false.",
+            "type": "boolean"
+          },
+          "prefix": {
+            "description": "A folder inside the bucket for this company (optional).",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "region": {
+            "description": "The bucket region (e.g. eu-central-1; for Hetzner fsn1, nbg1 or hel1; for R2 \"auto\").",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The secret access key. Omit to keep the saved one. Never shown again."
+          }
+        },
+        "required": [
+          "access_key_id",
+          "bucket",
+          "region"
+        ],
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_set_s3",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "access_key_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bucket": {
+            "description": "The bucket name.",
+            "maxLength": 255,
+            "minLength": 3,
+            "type": "string"
+          },
+          "endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The S3 API endpoint for a non-AWS provider (Hetzner, R2, MinIO). Omit for AWS S3."
+          },
+          "path_style": {
+            "description": "Path-style addressing (MinIO and some providers need it). Default false.",
+            "type": "boolean"
+          },
+          "prefix": {
+            "description": "A folder inside the bucket for this company (optional).",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "region": {
+            "description": "The bucket region (e.g. eu-central-1; for Hetzner fsn1, nbg1 or hel1; for R2 \"auto\").",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "secret_access_key": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The secret access key. Omit to keep the saved one. Never shown again."
+          }
+        },
+        "type": "object"
+      },
+      "module": "drive",
+      "name": "drive.storage_test",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "older_than_days": {
             "maximum": 3650,
@@ -23176,6 +24963,94 @@
         "type": "object"
       },
       "module": "members",
+      "name": "members.get_company_language",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.get_my_appearance",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.get_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.get_my_language",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
       "name": "members.get_open_join",
       "output": null,
       "permission": {
@@ -23426,6 +25301,126 @@
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.remove_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "locale": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_company_language",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "theme": {
+            "enum": [
+              "light",
+              "dark",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_my_appearance",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
         "properties": {
           "name": {
             "maxLength": 80,
@@ -23440,6 +25435,46 @@
       },
       "module": "members",
       "name": "members.set_my_called",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en",
+                  "de"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.set_my_language",
       "output": null,
       "permission": {
         "roles": [
@@ -23581,6 +25616,36 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "module": "members",
+      "name": "members.verify_my_backup_email",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },
@@ -24516,6 +26581,374 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "answer": {
+            "description": "One of the card’s answers: do → done | not_now; sort → done | drop | keep | not_now; unblock → yes | someday | finished | not_now.",
+            "enum": [
+              "done",
+              "drop",
+              "keep",
+              "not_now",
+              "yes",
+              "someday",
+              "finished"
+            ],
+            "type": "string"
+          },
+          "card_id": {
+            "description": "The card id from memory.lightning_next.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "card_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.lightning_answer",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "card": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "items": {
+                      "enum": [
+                        "done",
+                        "drop",
+                        "keep",
+                        "not_now",
+                        "yes",
+                        "someday",
+                        "finished"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "do",
+                      "sort",
+                      "unblock"
+                    ],
+                    "type": "string"
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "suggestedStep": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "task": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "thoughtId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "thoughtId",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answers",
+                  "id",
+                  "kind",
+                  "project",
+                  "suggestedStep",
+                  "task",
+                  "text",
+                  "why"
+                ],
+                "type": "object"
+              },
+              "remaining": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "state": {
+                "const": "card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "card",
+              "remaining",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "clear",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "limit",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.lightning_next",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "card": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "items": {
+                      "enum": [
+                        "done",
+                        "drop",
+                        "keep",
+                        "not_now",
+                        "yes",
+                        "someday",
+                        "finished"
+                      ],
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "do",
+                      "sort",
+                      "unblock"
+                    ],
+                    "type": "string"
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "suggestedStep": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "task": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "thoughtId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "thoughtId",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "answers",
+                  "id",
+                  "kind",
+                  "project",
+                  "suggestedStep",
+                  "task",
+                  "text",
+                  "why"
+                ],
+                "type": "object"
+              },
+              "remaining": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "state": {
+                "const": "card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "card",
+              "remaining",
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "clear",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "limit",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "text_file_id": {
             "description": "The document’s Drive file id (memory.list_text_files).",
             "minLength": 1,
@@ -24867,6 +27300,29 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.my_work",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
@@ -24912,6 +27368,190 @@
       "module": "memory",
       "name": "memory.order_project_task",
       "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.patterns",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {
+                "type": "string"
+              },
+              "day": {
+                "type": "string"
+              },
+              "insight": {
+                "type": "string"
+              },
+              "patterns": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "distillation": {
+                      "type": "string"
+                    },
+                    "graph": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "edges": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "predicate": {
+                                "type": "string"
+                              },
+                              "sourceId": {
+                                "type": "string"
+                              },
+                              "targetId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "predicate",
+                              "sourceId",
+                              "targetId"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "nodes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "type"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "edges",
+                        "nodes"
+                      ],
+                      "type": "object"
+                    },
+                    "thoughtIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "distillation",
+                    "graph",
+                    "thoughtIds",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "status": {
+                "const": "ok",
+                "type": "string"
+              },
+              "thoughtPreviews": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "summary"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "windowDays": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "createdAt",
+              "day",
+              "insight",
+              "patterns",
+              "status",
+              "thoughtPreviews",
+              "windowDays"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "status": {
+                "const": "empty",
+                "type": "string"
+              },
+              "windowDays": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "day",
+              "status",
+              "windowDays"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "permission": {
         "roles": [
           "admin",
@@ -26146,6 +28786,37 @@
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.file_access",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
         "properties": {},
         "type": "object"
       },
@@ -26277,6 +28948,10 @@
           "conversation_id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "file_link_id": {
+            "minLength": 1,
             "type": "string"
           },
           "parent_id": {
@@ -27446,7 +30121,8 @@
                     "question",
                     "task",
                     "task_update",
-                    "coworker"
+                    "coworker",
+                    "recap"
                   ],
                   "type": "string"
                 },
@@ -27590,6 +30266,46 @@
             },
             "type": "array"
           },
+          "serverAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "server",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -27599,6 +30315,7 @@
           "mentions",
           "releases",
           "reminders",
+          "serverAlerts",
           "unread"
         ],
         "type": "object"
@@ -27662,7 +30379,8 @@
                     "question",
                     "task",
                     "task_update",
-                    "coworker"
+                    "coworker",
+                    "recap"
                   ],
                   "type": "string"
                 },
@@ -27806,6 +30524,46 @@
             },
             "type": "array"
           },
+          "serverAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "server",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -27815,6 +30573,7 @@
           "mentions",
           "releases",
           "reminders",
+          "serverAlerts",
           "unread"
         ],
         "type": "object"
@@ -28544,6 +31303,45 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_id": {
+            "description": "The answer id (answers[].id in questions.get / questions.list).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "description": "The new answer text; replaces the old one.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_id",
+          "text"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "questions.edit_answer",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "additionalProperties": false,
@@ -28640,7 +31438,7 @@
       "approval": {
         "always": false,
         "gated": false,
-        "risk": null
+        "risk": "internal"
       },
       "auditClass": "mutate",
       "input": {
@@ -28650,11 +31448,342 @@
       },
       "module": "recap",
       "name": "recap.run_now",
-      "output": null,
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "no_time_zone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "not_due",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "status": {
+                "const": "already",
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "status": {
+                "const": "empty",
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "push": {
+                "enum": [
+                  "sent",
+                  "no_device",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "const": "sent",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day",
+              "push",
+              "status",
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "permission": {
         "roles": [
           "admin",
+          "member",
           "owner"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "recap",
+      "name": "recap.settings_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "canSetCompanyTimeZone": {
+            "type": "boolean"
+          },
+          "companyTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "sent",
+                      "empty",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "day",
+                  "error",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendsFrom": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeZoneFrom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "you",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSetCompanyTimeZone",
+          "companyTimeZone",
+          "enabled",
+          "last",
+          "sendsFrom",
+          "timeZone",
+          "timeZoneFrom"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "companyTimeZone": {
+            "description": "Owner/admin: the IANA time zone (e.g. Europe/Berlin) the recap uses for members who set none of their own.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Your own daily recap on (true) or off (false).",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "module": "recap",
+      "name": "recap.settings_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "canSetCompanyTimeZone": {
+            "type": "boolean"
+          },
+          "companyTimeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "sent",
+                      "empty",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "day",
+                  "error",
+                  "status"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sendsFrom": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timeZoneFrom": {
+            "anyOf": [
+              {
+                "enum": [
+                  "you",
+                  "company"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "canSetCompanyTimeZone",
+          "companyTimeZone",
+          "enabled",
+          "last",
+          "sendsFrom",
+          "timeZone",
+          "timeZoneFrom"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
         ]
       }
     },
@@ -28669,7 +31798,7 @@
         "additionalProperties": false,
         "properties": {
           "all": {
-            "description": "Tick off every open occurrence, not only the oldest.",
+            "description": "Default true: one Done ticks off every open occurrence. false ticks off only the oldest.",
             "type": "boolean"
           },
           "reminder_id": {
@@ -29458,6 +32587,91 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "search.quick",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "feature",
+                    "module",
+                    "person",
+                    "brain"
+                  ],
+                  "type": "string"
+                },
+                "subtitle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "href",
+                "id",
+                "kind",
+                "subtitle",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "from": {
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
@@ -29692,6 +32906,7 @@
                           "brain",
                           "decisions",
                           "calls",
+                          "recap",
                           "contacts",
                           "calendar",
                           "handover",
@@ -29796,6 +33011,7 @@
                     "brain",
                     "decisions",
                     "calls",
+                    "recap",
                     "contacts",
                     "calendar",
                     "handover",
@@ -30489,9 +33705,22 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "breakdown": {
+            "type": "boolean"
+          },
+          "from": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
           "reply_message_id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
             "type": "string"
           }
         },
@@ -30502,6 +33731,496 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "breakdown": {
+            "additionalProperties": false,
+            "properties": {
+              "billing": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "currency": {
+                        "const": "EUR",
+                        "type": "string"
+                      },
+                      "markup": {
+                        "maximum": 10,
+                        "minimum": 1,
+                        "type": "number"
+                      },
+                      "rateDay": {
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "type": "string"
+                      },
+                      "usdToEur": {
+                        "exclusiveMinimum": 0,
+                        "maximum": 10,
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "currency",
+                      "markup",
+                      "rateDay",
+                      "usdToEur"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "daily": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "costUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "invoicedEur": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "products": {
+                      "additionalProperties": {
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "productsEur": {
+                      "additionalProperties": {
+                        "minimum": 0,
+                        "type": "number"
+                      },
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "costUsd",
+                    "date",
+                    "products"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "models": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cachedTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "calls": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "completionTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "costUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "invoicedEur": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "promptTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "providerUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "cachedTokens",
+                    "calls",
+                    "completionTokens",
+                    "costUsd",
+                    "model",
+                    "promptTokens"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "people": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cachedTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "calls": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "completionTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "costUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "invoicedEur": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "kind": {
+                      "enum": [
+                        "person",
+                        "coworker"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "products": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "cachedTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "calls": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "completionTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "costUsd": {
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "id": {
+                            "enum": [
+                              "assistant",
+                              "coworkers",
+                              "memory",
+                              "brain",
+                              "decisions",
+                              "calls",
+                              "recap",
+                              "contacts",
+                              "calendar",
+                              "handover",
+                              "repos",
+                              "branding",
+                              "website",
+                              "drive",
+                              "contribute",
+                              "email",
+                              "speech",
+                              "setup",
+                              "unattributed"
+                            ],
+                            "type": "string"
+                          },
+                          "invoicedEur": {
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "promptTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "providerUsd": {
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "cachedTokens",
+                          "calls",
+                          "completionTokens",
+                          "costUsd",
+                          "id",
+                          "label",
+                          "promptTokens"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "promptTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "providerUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "userId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cachedTokens",
+                    "calls",
+                    "completionTokens",
+                    "costUsd",
+                    "kind",
+                    "name",
+                    "products",
+                    "promptTokens",
+                    "userId"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "products": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cachedTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "calls": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "completionTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "costUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "id": {
+                      "enum": [
+                        "assistant",
+                        "coworkers",
+                        "memory",
+                        "brain",
+                        "decisions",
+                        "calls",
+                        "recap",
+                        "contacts",
+                        "calendar",
+                        "handover",
+                        "repos",
+                        "branding",
+                        "website",
+                        "drive",
+                        "contribute",
+                        "email",
+                        "speech",
+                        "setup",
+                        "unattributed"
+                      ],
+                      "type": "string"
+                    },
+                    "invoicedEur": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "promptTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "providerUsd": {
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "tasks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "cachedTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "calls": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "completionTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "costUsd": {
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "invoicedEur": {
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "promptTokens": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "providerUsd": {
+                            "minimum": 0,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "cachedTokens",
+                          "calls",
+                          "completionTokens",
+                          "costUsd",
+                          "id",
+                          "label",
+                          "promptTokens"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "cachedTokens",
+                    "calls",
+                    "completionTokens",
+                    "costUsd",
+                    "id",
+                    "label",
+                    "promptTokens",
+                    "tasks"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "totals": {
+                "additionalProperties": false,
+                "properties": {
+                  "cachedTokens": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "calls": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "completionTokens": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "costUsd": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "invoicedEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "promptTokens": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "providerUsd": {
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "cachedTokens",
+                  "calls",
+                  "completionTokens",
+                  "costUsd",
+                  "promptTokens"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "billing",
+              "daily",
+              "from",
+              "models",
+              "people",
+              "products",
+              "to",
+              "totals"
+            ],
+            "type": "object"
+          },
           "capApplies": {
             "type": "boolean"
           },
@@ -31058,6 +34777,27 @@
       },
       "module": "website",
       "name": "substrate.domain_remove",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "website",
+      "name": "substrate.health",
       "output": null,
       "permission": {
         "roles": [
@@ -32211,6 +35951,75 @@
           "name": {
             "pattern": "^[a-z][a-z0-9-]{1,30}$",
             "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "website",
+      "name": "website.app_env_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[A-Z_][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]{1,30}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "website",
+      "name": "website.app_env_reveal",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "public"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "pattern": "^[A-Z_][A-Z0-9_]*$",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]{1,30}$",
+            "type": "string"
           },
           "value": {
             "maxLength": 16384,
@@ -32710,6 +36519,36 @@
       "permission": {
         "roles": [
           "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[a-z][a-z0-9-]{1,30}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "module": "website",
+      "name": "website.app_usage",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
         ]
       }
     },

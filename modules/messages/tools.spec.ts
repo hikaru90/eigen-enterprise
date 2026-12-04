@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coworkerPrincipal } from '$lib/kernel/principals'
+import { coworkerPrincipal, delegatedPrincipal } from '$lib/kernel/principals'
 import type { ToolContext } from '$lib/kernel/types'
 import { PresenceTracker } from '$lib/server/presence/tracker'
 import { MESSAGES_TOOL_NAMES, MESSAGES_WRITE_TOOLS } from './manifest'
@@ -161,6 +161,41 @@ describe('messages.* write tools (the person acts with their own access)', () =>
     expect(message.attachments).toHaveLength(1)
   })
 
+  it('shares a Drive file as a link (80e2808a): an in-app card, and who of the members cannot open it', async () => {
+    const { run, drive } = await writeSetup()
+    const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
+    drive.folders.push({ id: 'bea-private', parentId: null, name: 'Bea', grants: [{ subject: { kind: 'user', userId: 'bea' }, level: 'manage' }] })
+    drive.files.push({ id: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', size: 42, folderId: 'bea-private', ownerId: 'bea' })
+
+    const posted = (await run('messages.post', 'bea', { conversation_id: conversation.id, body: '', file_link_id: 'f-plan' })) as {
+      message: Msg & { attachments: Array<{ fileId: string; name: string; mime: string; link: boolean }> }
+      members_without_access: Array<{ id: string; name: string }>
+    }
+    expect(posted.message.attachments).toEqual([expect.objectContaining({ fileId: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', link: true })])
+    // Never widened silently: Carl is named, nothing was shared.
+    expect(posted.members_without_access).toEqual([{ id: 'carl', name: 'Carl Member' }])
+
+    // Carl sees the card and that he cannot open it; Bea (the sharer) sees who cannot.
+    expect(await run('messages.file_access', 'carl', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', canOpen: false, membersWithoutAccess: [] }],
+    })
+    expect(await run('messages.file_access', 'bea', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', canOpen: true, membersWithoutAccess: [{ id: 'carl', name: 'Carl Member' }] }],
+    })
+    // Once the file is shared with him (Drive sharing), he can.
+    drive.folders.find((x) => x.id === 'bea-private')!.grants!.push({ subject: { kind: 'user', userId: 'carl' }, level: 'view' })
+    expect(await run('messages.file_access', 'carl', { message_id: posted.message.id })).toMatchObject({ files: [{ canOpen: true }] })
+  })
+
+  it('links only a file the sharer may open, once per message, never also attached', async () => {
+    const { run, drive } = await writeSetup()
+    const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
+    drive.folders.push({ id: 'carl-private', parentId: null, name: 'Carl', grants: [{ subject: { kind: 'user', userId: 'carl' }, level: 'manage' }] })
+    drive.files.push({ id: 'f-carl', name: 'Carl.txt', mime: 'text/plain', size: 1, folderId: 'carl-private', ownerId: 'carl' })
+    await expect(run('messages.post', 'bea', { conversation_id: conversation.id, body: 'x', file_link_id: 'f-carl' })).rejects.toThrow(/file not found/)
+    await expect(run('messages.post', 'carl', { conversation_id: conversation.id, body: 'x', file_link_id: 'f-carl', attachment_ids: ['f-carl'] })).rejects.toThrow(/attached once/)
+  })
+
   it('do not disturb on and off', async () => {
     const { run } = await writeSetup()
     expect(await run('messages.set_do_not_disturb', 'bea', { do_not_disturb: true })).toMatchObject({ presence: { doNotDisturb: true } })
@@ -218,6 +253,7 @@ describe('messages.* for an AI co-worker (plan/phase-ai-coworkers.md C3: a membe
         'messages.thread',
         'messages.search',
         'messages.members',
+        'messages.file_access',
         'messages.open_dm',
         'messages.post',
         'messages.react',
@@ -294,5 +330,32 @@ describe('messages.search', () => {
     await expect(f.tools['messages.search'].handler(human('owner'), { conversation_id: f.dm.id, query: 'dm' })).rejects.toMatchObject({
       code: 'not_found',
     })
+  })
+})
+
+describe('messages.post discloses who actually wrote it (wish 49a4c24a: "Sent by AI")', () => {
+  type Sent = { message: { id: string; sentBy: { kind: string; agentId: string | null } | null } }
+
+  it('the brain posting for a person is stored and read back as sent by the assistant', async () => {
+    const f = await writeSetup()
+    const general = await createChannel(f.deps, 'owner', { name: 'general', private: false })
+    const brain = delegatedPrincipal({ id: 'bea', roles: ['member'] }, 'agent-brain')
+    const out = (await f.tools['messages.post'].handler({ principal: brain, requestId: 'r' }, { conversation_id: general.id, body: 'drafted for Bea' })) as Sent
+    expect(out.message.sentBy).toEqual({ kind: 'assistant', agentId: 'agent-brain' })
+    const read = (await f.run('messages.read', 'carl', { conversation_id: general.id })) as { messages: Sent['message'][] }
+    expect(read.messages.at(-1)?.sentBy).toEqual({ kind: 'assistant', agentId: 'agent-brain' })
+  })
+
+  it('an AI co-worker posting is sent by a co-worker; a person typing it themselves is not marked', async () => {
+    const f = await writeSetup()
+    addCoworker(f, { id: 'cw-mkt', slug: 'marketing', name: 'Marketing' })
+    const general = await createChannel(f.deps, 'owner', { name: 'general', private: false })
+    const cw = (await f.tools['messages.post'].handler(
+      { principal: coworkerPrincipal('cw-mkt', 'coworker-cw-mkt'), requestId: 'r' },
+      { conversation_id: general.id, body: 'kick-off' },
+    )) as Sent
+    expect(cw.message.sentBy).toEqual({ kind: 'coworker', agentId: 'coworker-cw-mkt' })
+    const own = (await f.run('messages.post', 'bea', { conversation_id: general.id, body: 'me' })) as Sent
+    expect(own.message.sentBy).toBeNull()
   })
 })

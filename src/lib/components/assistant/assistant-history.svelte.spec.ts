@@ -17,6 +17,8 @@ const mine: RunSummary = {
   agentId: 'orchestrator',
   title: 'Kannst du mir bitte helfen, eine Website für meine Bäckerei',
   renamable: true,
+  chat: true,
+  running: false,
   createdAt: '2026-11-03T10:00:00.000Z',
   updatedAt: '2026-11-04T09:30:00.000Z',
 }
@@ -26,6 +28,7 @@ const theirs: RunSummary = {
   conversationKey: 'orchestrator:s-2',
   title: 'Chat with Ada Park',
   renamable: false,
+  running: true,
 }
 
 type Patch = { url: string; body: unknown }
@@ -42,7 +45,11 @@ function controller(): AssistantController {
     }
     throw new Error(`unexpected fetch ${url}`)
   })
-  return { fetch, newConversation: vi.fn() } as unknown as AssistantController
+  return {
+    fetch,
+    newConversation: vi.fn(),
+    openConversation: vi.fn(),
+  } as unknown as AssistantController
 }
 
 const titles = () => page.getByTestId('assistant-history-title')
@@ -53,10 +60,18 @@ describe('assistant-history.svelte rename', () => {
     patchResponse = () => Response.json({ run: { ...mine, title: 'Bäckerei-Website' } })
   })
 
-  it('offers rename only on the viewer\'s own conversations', async () => {
+  it("offers rename only on the viewer's own conversations", async () => {
     render(AssistantHistory, { assistant: controller() })
     await expect.element(titles().nth(1)).toHaveTextContent('Chat with Ada Park')
     expect(page.getByTestId('assistant-history-rename').elements()).toHaveLength(1)
+  })
+
+  it('marks a chat whose turn still runs on the server as working (wish 7cab338c)', async () => {
+    render(AssistantHistory, { assistant: controller() })
+    await expect.element(titles().nth(1)).toHaveTextContent('Chat with Ada Park')
+    const marks = page.getByTestId('assistant-history-running')
+    expect(marks.elements()).toHaveLength(1)
+    await expect.element(marks).toHaveTextContent('Working…')
   })
 
   it('pencil → field with the current name, Enter saves the trimmed name', async () => {
@@ -104,6 +119,29 @@ describe('assistant-history.svelte rename', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('Only the member who had this conversation can rename it.')
-    await expect.element(page.getByRole('textbox', { name: 'Conversation name' })).toHaveValue('Mine')
+    await expect
+      .element(page.getByRole('textbox', { name: 'Conversation name' }))
+      .toHaveValue('Mine')
+  })
+})
+
+describe('assistant-history.svelte open (wish b1790492)', () => {
+  beforeEach(() => {
+    patches = []
+  })
+
+  it('my own chat opens back in the panel as the real chat, not the event list', async () => {
+    const assistant = controller()
+    render(AssistantHistory, { assistant })
+    await page.getByRole('button', { name: mine.title }).click()
+    expect(assistant.openConversation).toHaveBeenCalledWith(7)
+  })
+
+  it("someone else's conversation is no chat I can continue: it stays a link to its run view", async () => {
+    render(AssistantHistory, { assistant: controller() })
+    const link = page.getByRole('link', { name: /Chat with Ada Park/ })
+    await expect.element(link).toBeInTheDocument()
+    expect(link.element().getAttribute('href')).toMatch(/assistant/)
+    expect(page.getByRole('link', { name: new RegExp(mine.title) }).elements()).toHaveLength(0)
   })
 })

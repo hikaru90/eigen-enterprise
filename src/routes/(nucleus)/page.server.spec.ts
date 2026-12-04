@@ -62,8 +62,6 @@ vi.mock('$lib/server/onboarding/member-first-run', async (orig) => ({
   inviterIdFor: inviterIdMock,
 }))
 vi.mock('$lib/server/overview/sources', () => ({ foundingCompanyName: companyNameMock }))
-const hiddenTilesMock = vi.hoisted(() => vi.fn(async () => ['apps']))
-vi.mock('$lib/server/dashboard/hidden-tiles', () => ({ getHiddenTiles: hiddenTilesMock }))
 
 /** Stand-in for event.fetch against GET /api/approvals/mode (built by another workstream). */
 function modeFetch(res: { ok: boolean; body?: unknown }) {
@@ -120,16 +118,22 @@ describe('nucleus page server load', () => {
     mailConfiguredMock.mockResolvedValue(true)
     inviterIdMock.mockResolvedValue('owner')
     companyNameMock.mockResolvedValue('Cerberus Blue')
-    orgChartRunMock.mockResolvedValue({
+    orgChartRunMock.mockImplementation(async (_user: unknown, tool: string) => {
+      if (tool === 'dashboard.inbox') return INBOX
+      if (tool === 'dashboard.sections') return { hidden: ['drive'], order: [] }
+      return ORG_CHART
+    })
+    _dashboardDeps.run = orgChartRunMock as never
+  })
+  const ORG_CHART = {
       people: [
         { id: 'owner', name: 'Olga Owner', image: null, kind: 'human', title: 'CEO' },
         { id: 'cw1', name: 'Mara', image: null, kind: 'coworker', title: null },
         { id: 'm1', name: 'Bea New', image: null, kind: 'human', title: null },
         { id: 'a1', name: 'Al', image: null, kind: 'human', title: null },
       ],
-    })
-    _dashboardDeps.run = orgChartRunMock as never
-  })
+    }
+  const INBOX = { messages: { unread: 0, conversations: [] }, coworkers: null, calls: null, today: null, email: null, drive: null }
 
   it('a managed box asks for the domain and the sender too (no keys) until a sender exists; buying where EE_DOMAINS_* is set', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
@@ -376,9 +380,9 @@ describe('nucleus page server load', () => {
   it('the dashboard loads only once the first-run flows are done', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(false)
     const first = await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
-    expect(first).toMatchObject({ showWelcome: true, dashboard: null, hiddenTiles: [] })
+    expect(first).toMatchObject({ showWelcome: true, dashboard: null })
     expect(loadDashboardMock).not.toHaveBeenCalled()
-    expect(hiddenTilesMock).not.toHaveBeenCalled()
+    expect(orgChartRunMock).not.toHaveBeenCalledWith(expect.anything(), 'dashboard.inbox', {})
 
     isCompanyProviderReadyMock.mockResolvedValue(true)
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
@@ -392,11 +396,13 @@ describe('nucleus page server load', () => {
         backup: null,
         update: null,
         signalsNotice: { embed: 'traces.signals-notice' },
+        // Wish 57d4249f: the inbox sections and this person's section choice, through the registry as them.
+        inbox: INBOX,
+        sections: { hidden: ['drive'], order: [] },
       },
-      // The tiles this person closed (Contribute 06894ad7), from their preference.
-      hiddenTiles: ['apps'],
     })
-    expect(hiddenTilesMock).toHaveBeenCalledWith('u1')
+    expect(orgChartRunMock).toHaveBeenCalledWith({ id: 'u1' }, 'dashboard.inbox', {})
+    expect(orgChartRunMock).toHaveBeenCalledWith({ id: 'u1' }, 'dashboard.sections', {})
     expect(loadEmbedMock).toHaveBeenCalledWith(expect.objectContaining({ url: new URL('https://os.test/') }), 'traces.signals-notice')
     // Got it is the embed's own action now (/_embed/traces/signals-notice ?/signalsNoticeSeen).
     expect('signalsNoticeSeen' in actions).toBe(false)
@@ -443,6 +449,25 @@ describe('nucleus page actions', () => {
       decisionId: QUESTION,
     })
     expect(run).toHaveBeenCalledWith({ id: 'u1' }, 'decisions.answer', { decision_id: QUESTION, choice: 'yes' })
+  })
+
+  it('setSections: hiding or reordering a section is dashboard.set_sections as the signed-in person (wish 57d4249f)', async () => {
+    const run = vi.fn(async () => ({ hidden: ['drive'], order: ['email'] }))
+    _dashboardDeps.run = run as never
+    await expect(actions.setSections(post({ sections: JSON.stringify({ hidden: ['drive'], order: ['email'] }) }))).resolves.toEqual({
+      action: 'setSections',
+      ok: true,
+    })
+    expect(run).toHaveBeenCalledWith({ id: 'u1' }, 'dashboard.set_sections', { hidden: ['drive'], order: ['email'] })
+  })
+
+  it('setSections: a refusal comes back as the tool’s sentence (400)', async () => {
+    _dashboardDeps.run = (async () => {
+      throw new KernelError('invalid_input', 'order names "email" twice')
+    }) as never
+    const out = (await actions.setSections(post({ sections: '{"hidden":[],"order":["email","email"]}' }))) as unknown as { status: number; data: { error: string } }
+    expect(out.status).toBe(400)
+    expect(out.data.error).toBe('order names "email" twice')
   })
 
   it('decisionAnswer: a refusal comes back as the tool’s sentence (400)', async () => {

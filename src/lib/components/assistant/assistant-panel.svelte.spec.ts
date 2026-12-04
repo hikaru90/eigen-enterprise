@@ -25,6 +25,8 @@ const children = createRawSnippet(() => ({ render: () => '<p>Page body</p>' }))
 type Call = { url: string; body: unknown }
 let calls: Call[] = []
 let conversation: Record<string, unknown>
+/** Scripted reads of the current conversation, one per request (empty: `conversation`). */
+let conversationReads: Array<Record<string, unknown>> = []
 /** The person's AI use today (GET /api/assistant/usage → settings.my_ai_usage); null: the read fails. */
 let usageToday: Record<string, unknown> | null
 /** Scripted /api/chat replies, one per request (empty: the echo reply below). */
@@ -51,7 +53,19 @@ function stubFetch(): void {
         url,
         body: formBody ?? (init?.body instanceof Blob ? init.body : init?.body ? JSON.parse(String(init.body)) : null),
       })
-      if (url === '/api/assistant/conversation') return Response.json(conversation)
+      if (url === '/api/assistant/conversation') {
+        return Response.json(conversationReads.shift() ?? conversation)
+      }
+      if (url === '/api/assistant/conversation?run=9') {
+        return Response.json({
+          ...conversation,
+          sessionId: 's-old',
+          turns: [
+            { role: 'user', content: 'Plan the autumn menu' },
+            { role: 'assistant', content: 'Pumpkin bread first.' },
+          ],
+        })
+      }
       if (url === '/api/assistant/usage') {
         return usageToday ? Response.json(usageToday) : new Response('{}', { status: 500 })
       }
@@ -100,6 +114,16 @@ function stubFetch(): void {
               createdAt: '2026-11-03T10:00:00.000Z',
               updatedAt: '2026-11-04T09:30:00.000Z',
             },
+            {
+              id: 9,
+              conversationKey: 'orchestrator:s-old',
+              agentId: 'orchestrator',
+              title: 'Plan the autumn menu',
+              renamable: true,
+              chat: true,
+              createdAt: '2026-10-03T10:00:00.000Z',
+              updatedAt: '2026-10-04T09:30:00.000Z',
+            },
           ],
         })
       }
@@ -146,11 +170,13 @@ const spotlightBackdrop = () => page.getByTestId('assistant-spotlight-backdrop')
 
 beforeEach(() => {
   calls = []
+  conversationReads = []
   chatReplies = []
   routeReplies = []
   conversation = {
     sessionId: 's-1',
     turns: [{ role: 'assistant', content: 'Welcome back — your website next?' }],
+    running: false,
     providerReady: true,
     isAdmin: false,
     approvalMode: null,
@@ -291,6 +317,15 @@ describe('the spotlight (Contribute ccb12fab)', () => {
     await expect.element(page.getByTestId('assistant-spotlight-hint')).toHaveTextContent('Esc')
   })
 
+  it('eases into the active state: the field and the dim fade in, briefly (wish 16732ac7)', async () => {
+    renderShell()
+    await openFromOpener()
+    const field = getComputedStyle(spotlight().element())
+    expect(field.animationName).toBe('assistant-spotlight-in')
+    expect(parseFloat(field.animationDuration)).toBeLessThanOrEqual(0.2)
+    expect(getComputedStyle(spotlightBackdrop().element()).animationName).toBe('assistant-spotlight-dim')
+  })
+
   it('clicking the pill opens it too', async () => {
     renderShell()
     await barInput().click()
@@ -359,7 +394,7 @@ describe('assistant panel', () => {
     await expect
       .element(page.getByTestId('assistant-tab-history'))
       .toHaveAttribute('aria-selected', 'true')
-    const item = page.getByTestId('assistant-history-item')
+    const item = page.getByTestId('assistant-history-item').first()
     await expect.element(item).toHaveTextContent('Build me a bakery site')
     // A conversation opens its linkable run view.
     await expect.element(item).toHaveAttribute('href', '/(nucleus)/assistant/[id]')
@@ -372,6 +407,74 @@ describe('assistant panel', () => {
       .toHaveAttribute('href', '/assistant/activity')
     await page.getByTestId('assistant-tab-chat').click()
     await expect.element(page.getByText('Welcome back — your website next?')).toBeInTheDocument()
+  })
+
+  it('a turn still running on the server shows as working, and its reply appears when it ends (wish 7cab338c / d7d763fb)', async () => {
+    conversationReads = [
+      { ...conversation, turns: [{ role: 'user', content: 'Draft the newsletter' }], running: true },
+      {
+        ...conversation,
+        turns: [
+          { role: 'user', content: 'Draft the newsletter' },
+          { role: 'assistant', content: 'Here is the newsletter draft.' },
+        ],
+        running: false,
+      },
+    ]
+    await openPanel()
+    await expect.element(page.getByText('Draft the newsletter')).toBeInTheDocument()
+    await expect.element(page.getByTestId('assistant-busy')).toHaveTextContent('Working in the background…')
+    // The page cannot stop a turn it does not stream; it runs on on the server.
+    await expect.element(page.getByTestId('assistant-send')).toBeDisabled()
+    await expect
+      .element(page.getByText('Here is the newsletter draft.'), { timeout: 4000 })
+      .toBeInTheDocument()
+    expect(page.getByTestId('assistant-busy').elements()).toHaveLength(0)
+    expect(page.getByText('Draft the newsletter').elements()).toHaveLength(1)
+  })
+
+  it('opening another chat while a turn streams never says it stopped (the server keeps working on it)', async () => {
+    chatReplies = [
+      () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(
+                new TextEncoder().encode(
+                  `${JSON.stringify({ type: 'turn.accepted', sessionId: 's-1', messageId: 'm-1' })}\n`,
+                ),
+              )
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/x-ndjson' } },
+        ),
+    ]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('Write a long report')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByTestId('assistant-busy')).toBeInTheDocument()
+    await page.getByTestId('assistant-tab-history').click()
+    await page.getByRole('button', { name: /Plan the autumn menu/ }).click()
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+    expect(page.getByText('Stopped.').elements()).toHaveLength(0)
+    expect(page.getByTestId('assistant-busy').elements()).toHaveLength(0)
+  })
+
+  it('History opens a past chat of mine back as the real chat, and continuing it continues that conversation (wish b1790492)', async () => {
+    await openPanel()
+    await page.getByTestId('assistant-tab-history').click()
+    await page.getByRole('button', { name: /Plan the autumn menu/ }).click()
+    await expect
+      .element(page.getByTestId('assistant-tab-chat'))
+      .toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Pumpkin bread first.')).toBeInTheDocument()
+    expect(page.getByText('Welcome back — your website next?').elements()).toHaveLength(0)
+    await page.getByTestId('assistant-composer-input').fill('And a cake?')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('You said: And a cake?')).toBeInTheDocument()
+    expect(calls.find((c) => c.url === '/api/chat')?.body).toEqual({ message: 'And a cake?', sessionId: 's-old' })
+    // A full page load in this tab comes back to the chat that was open.
+    expect(JSON.parse(sessionStorage.getItem(PANEL_SESSION_KEY)!)).toMatchObject({ tab: 'chat', run: 9 })
   })
 
   it('resizes by dragging its left edge, within 320px and 60% of the window, and remembers it', async () => {
@@ -555,6 +658,24 @@ describe('assistant panel', () => {
     await expect.element(steps.nth(1)).toHaveAttribute('data-status', 'failed')
     await expect.element(steps.nth(1)).toHaveTextContent(/subject is required/)
     await expect.element(page.getByTestId('assistant-reply-cost')).toHaveTextContent('$0.0042 · 1.2k tokens')
+  })
+
+  it('a memory the turn saved floats a +1 off the brain in the Ask pill and toasts its gist (wish 390d1756)', async () => {
+    chatReplies = [
+      () =>
+        ndjson([
+          { type: 'memory.saved', source: 'proactive', gist: 'Acme renews in March', thoughtId: 't-1' },
+          { type: 'done', response: 'Noted.', sessionId: 's-1', messageId: 'm-2' },
+        ]),
+    ]
+    await openPanel()
+    await expect.element(page.getByTestId('assistant-bar-brain')).toBeInTheDocument()
+    await page.getByTestId('assistant-composer-input').fill('Acme renews in March, draft the mail')
+    await page.getByTestId('assistant-send').click()
+    await expect.element(page.getByText('Noted.')).toBeInTheDocument()
+    await expect.element(page.getByTestId('memory-plus-one')).toHaveTextContent('+1')
+    await expect.element(page.getByTestId('memory-toast')).toHaveTextContent('Saved to memory')
+    await expect.element(page.getByTestId('memory-toast-gist')).toHaveTextContent('Acme renews in March')
   })
 
   it('the header shows today’s AI use against the cap, red from 80 %, linking to the settings', async () => {

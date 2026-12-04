@@ -2,8 +2,9 @@
   import type { load, actions } from './+page.server'
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
+  import { page } from '$app/state'
+  import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageFrame from '$lib/components/page/page-frame.svelte'
-  import PageHeader from '$lib/components/page/page-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
   import ActionFeedback from '$lib/coworkers/action-feedback.svelte'
@@ -13,17 +14,38 @@
   import OrgDiagram from '$lib/coworkers/org-diagram.svelte'
   import type { PageProps } from '$lib/module-kit/types'
   import { m } from '$lib/paraglide/messages.js'
+  import { onMount, tick } from 'svelte'
   import { docTitle } from '$lib/shell/title'
 
   /**
-   * Top-level AI Co-workers page (`/coworkers`): visual organization diagram
+   * The AI Co-workers page (`/coworkers`): visual organization diagram
    * for everyone, plus management list and "+ New co-worker" modal for owners
-   * and admins.
+   * and admins. A Company section (Contribute d432ec2c): it wears the Company header,
+   * "AI Co-workers" the current tab; no sidebar entry of its own.
    */
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
 
   let activeTab = $state<'org' | 'manage'>('org')
   let createOpen = $state(false)
+
+  /**
+   * A link to one co-worker (`/coworkers#coworker-<id>`: its profile's "Manage" link, the
+   * profile panel) opens the list where its card is, and scrolls to that card.
+   */
+  async function showLinkedCoworker(): Promise<void> {
+    const hash = window.location.hash
+    if (!data.me.canManage || !hash.startsWith('#coworker-')) return
+    activeTab = 'manage'
+    await tick()
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'center' })
+  }
+
+  onMount(() => {
+    void showLinkedCoworker()
+    const onHash = () => void showLinkedCoworker()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
 
   const createFeedback = $derived(feedbackFor(form, 'create'))
 </script>
@@ -34,9 +56,9 @@
 
 <PageFrame testid="coworkers-page">
   <div class="space-y-6">
-    <PageHeader
-      title={m.coworkers_nav_title()}
-      part="coworkers"
+    <CompanyHeader
+      capabilities={page.data.shell?.capabilities ?? null}
+      current="coworkers"
       description={data.me.canManage ? m.org_page_intro_admin() : m.org_page_intro_member()}
     >
       {#snippet actions()}
@@ -51,7 +73,7 @@
           </Button>
         {/if}
       {/snippet}
-    </PageHeader>
+    </CompanyHeader>
 
     {#if data.me.canManage}
       <div

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enterSends } from '$lib/components/keys/enter-sends'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import XIcon from '@lucide/svelte/icons/x'
   import { Button } from '$lib/components/ui/button'
   import { Textarea } from '$lib/components/ui/textarea'
@@ -28,7 +29,7 @@
   let answer = $state('')
   let loading = $state(false)
   let saved = $state(false)
-  let savedLabel = $state('Saved — thanks.')
+  let savedLabel = $state('')
   let err = $state<string | null>(null)
 
   const isRelevance = $derived(kind === 'relevance')
@@ -46,14 +47,14 @@
       })
       if (!res.ok) {
         const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string }
-        throw new Error(payload.message ?? payload.error ?? 'Failed to save answer')
+        throw new Error(payload.message ?? payload.error ?? m.ui_grounding_save_failed())
       }
       saved = true
-      savedLabel = 'Saved — thanks.'
+      savedLabel = m.ui_grounding_saved()
       await new Promise((resolve) => setTimeout(resolve, 1200))
       onSaved?.()
     } catch (e) {
-      err = e instanceof Error ? e.message : 'Failed to save answer'
+      err = e instanceof Error ? e.message : m.ui_grounding_save_failed()
     } finally {
       loading = false
     }
@@ -71,17 +72,17 @@
       })
       if (!res.ok) {
         const payload = (await res.json().catch(() => ({}))) as { message?: string; error?: string }
-        throw new Error(payload.message ?? payload.error ?? 'Failed to save answer')
+        throw new Error(payload.message ?? payload.error ?? m.ui_grounding_save_failed())
       }
       saved = true
       savedLabel =
         action === 'keep'
-          ? 'Kept — we’ll treat it as still important.'
-          : 'Archived — hidden from search and the graph.'
+          ? m.ui_grounding_kept()
+          : m.ui_grounding_archived()
       await new Promise((resolve) => setTimeout(resolve, 1200))
       onSaved?.()
     } catch (e) {
-      err = e instanceof Error ? e.message : 'Failed to save answer'
+      err = e instanceof Error ? e.message : m.ui_grounding_save_failed()
     } finally {
       loading = false
     }
@@ -99,7 +100,7 @@
       })
       onDismiss?.()
     } catch (e) {
-      err = e instanceof Error ? e.message : 'Failed to dismiss'
+      err = e instanceof Error ? e.message : m.ui_grounding_dismiss_failed()
     } finally {
       loading = false
     }
@@ -113,7 +114,7 @@
   <div class="flex items-start justify-between gap-3">
     <div class="min-w-0 space-y-2">
       <p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {isRelevance ? 'Memory check-in' : 'Improve capture and answer quality'}
+        {isRelevance ? m.ui_grounding_relevance_title() : m.ui_grounding_title()}
       </p>
       <p class="text-base leading-relaxed text-foreground">{question}</p>
     </div>
@@ -124,7 +125,7 @@
       class="size-8 shrink-0 text-foreground hover:text-foreground/70"
       disabled={loading}
       onclick={dismiss}
-      aria-label="Dismiss question"
+      aria-label={m.ui_grounding_dismiss()}
     >
       <XIcon class="size-4" />
     </Button>
@@ -148,7 +149,7 @@
         disabled={loading}
         onclick={dismiss}
       >
-        Not now
+        {m.ui_not_now()}
       </Button>
       <Button
         type="button"
@@ -158,7 +159,7 @@
         disabled={loading}
         onclick={() => submitRelevanceAction('archive')}
       >
-        {loading ? 'Saving…' : 'Not anymore'}
+        {loading ? m.ui_saving() : m.ui_grounding_not_anymore()}
       </Button>
       <Button
         type="button"
@@ -167,13 +168,13 @@
         disabled={loading}
         onclick={() => submitRelevanceAction('keep')}
       >
-        {loading ? 'Saving…' : 'Still relevant'}
+        {loading ? m.ui_saving() : m.ui_grounding_still_relevant()}
       </Button>
     </div>
   {:else}
     <Textarea
       bind:value={answer}
-      placeholder="Your answer…"
+      placeholder={m.ui_grounding_answer_placeholder()}
       onkeydown={enterSends(() => {
         if (answer.trim() && !loading) void submitGroundingAnswer()
       })}
@@ -192,7 +193,7 @@
         disabled={loading}
         onclick={dismiss}
       >
-        Not now
+        {m.ui_not_now()}
       </Button>
       <Button
         type="button"
@@ -201,7 +202,7 @@
         disabled={!answer.trim() || loading}
         onclick={submitGroundingAnswer}
       >
-        {loading ? 'Saving…' : 'Save'}
+        {loading ? m.ui_saving() : m.ui_save()}
       </Button>
     </div>
   {/if}

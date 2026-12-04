@@ -77,7 +77,7 @@ function markersReached(f: CompanyFixture, ids: string[], turn: Turn): string[] 
 
 async function grade(item: SuiteItem, turn: Turn, deps: GradeDeps, base: ItemResult): Promise<ItemResult> {
   const { judge, f } = deps
-  if (item.suite === 'knows') {
+  if (item.suite === 'knows' || item.suite === 'overview') {
     const reached = markersReached(f, item.sources, turn)
     if (!judge) return { ...base, detail: { reached } }
     const labels = listSources(f).filter((s) => item.sources.includes(s.id)).map((s) => s.label)

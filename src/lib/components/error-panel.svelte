@@ -4,6 +4,7 @@
   import Wordmark from '$lib/components/page/wordmark.svelte'
   import { Button } from '$lib/components/ui/button'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { pluginOffMessage, type PluginOff } from '$lib/plugins/routes'
   import { docTitle } from '$lib/shell/title'
 
@@ -36,10 +37,10 @@
     pluginOff
       ? pluginOffMessage(pluginOff.name)
       : isNotFound
-        ? 'Page not found'
+        ? m.ui_error_not_found()
         : isForbidden
-          ? "You don't have access to this page"
-          : 'Something went wrong',
+          ? m.ui_error_no_access()
+          : m.ui_error_something_wrong(),
   )
 </script>
 
@@ -55,15 +56,15 @@
     <div class="mb-8"><Wordmark /></div>
   {/if}
   {#if !isForbidden && !pluginOff}
-    <p class="text-xs text-muted-foreground tabular-nums">Error {status}</p>
+    <p class="text-xs text-muted-foreground tabular-nums">{m.ui_error_status({ status })}</p>
   {/if}
   <h1 class="mt-2 text-xl font-semibold tracking-tight">{heading}</h1>
   {#if pluginOff}
     <p class="mt-2 text-sm text-foreground/60" data-testid="plugin-off">
       {#if pluginOff.canManage}
-        You can switch it on again in Settings → Plugins; everything in it is kept.
+        {m.ui_error_plugin_off_manage()}
       {:else}
-        Ask an admin to switch it on.
+        {m.ui_error_plugin_off_ask()}
       {/if}
     </p>
     {#if pluginOff.canManage}
@@ -71,14 +72,14 @@
         href={resolve('/settings/modules')}
         class="mt-8"
         size="lg"
-        data-testid="plugin-off-switch">Open Settings → Plugins</Button
+        data-testid="plugin-off-switch">{m.ui_error_open_plugins()}</Button
       >
     {/if}
   {:else if isNotFound}
-    <p class="mt-2 text-sm text-foreground/60">This address does not exist (any more).</p>
+    <p class="mt-2 text-sm text-foreground/60">{m.ui_error_address_gone()}</p>
   {:else if isForbidden}
     <p class="mt-2 text-sm text-foreground/60" data-testid="error-no-access">
-      Ask an owner or an admin if you need it.
+      {m.ui_error_ask_owner()}
     </p>
   {:else if message}
     <p class="mt-2 text-xs text-foreground/60">{message}</p>
@@ -98,10 +99,10 @@
       class={pluginOff?.canManage ? 'mt-3' : 'mt-8'}
       size="lg"
       variant={pluginOff?.canManage ? 'outline' : 'default'}
-      data-testid="error-back">Back to the dashboard</Button
+      data-testid="error-back">{m.ui_error_back_dashboard()}</Button
     >
   {:else}
-    <Button href={resolve('/login')} class="mt-8" size="lg" data-testid="error-back">Sign in</Button
+    <Button href={resolve('/login')} class="mt-8" size="lg" data-testid="error-back">{m.auth_sign_in()}</Button
     >
   {/if}
 </div>

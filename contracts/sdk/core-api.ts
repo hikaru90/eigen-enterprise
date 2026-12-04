@@ -94,10 +94,159 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "assistant.conversation_compact": {
+    input: {
+      "session_id": string
+    }
+    output: unknown
+  }
+  "assistant.conversation_get": {
+    input: {
+      "run_id": number
+    }
+    output: unknown
+  }
+  "assistant.conversation_list": {
+    input: Record<string, never>
+    output: unknown
+  }
   "assistant.conversation_rename": {
     input: {
       "run_id": number
       "title": string
+    }
+    output: unknown
+  }
+  "assistant.follow_up_cancel": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "assistant.follow_up_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "assistant.follow_up_schedule": {
+    input: {
+      "at"?: string
+      "check": string
+      "in_minutes"?: number
+      "session_id"?: string
+    }
+    output: unknown
+  }
+  "brain.entity_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "brain.entity_list": {
+    input: {
+      "kind"?: "person" | "project" | "organisation" | "deal" | "artifact" | "decision" | "commitment" | "product" | "role"
+      "labelContains"?: string
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.entity_merge": {
+    input: {
+      "fromId": string
+      "intoId": string
+    }
+    output: unknown
+  }
+  "brain.intake_backfill": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.intake_failures": {
+    input: {
+      "consumer"?: "graph" | "wiki"
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.intake_status": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.search": {
+    input: {
+      "k"?: number
+      "query": string
+    }
+    output: unknown
+  }
+  "brain.wiki_correct": {
+    input: {
+      "slug": string
+      "statement": string
+    }
+    output: unknown
+  }
+  "brain.wiki_file_answer": {
+    input: {
+      "answer": string
+      "citations": Array<({
+        "page": string
+      }) | ({
+        "item": string
+      })>
+      "question": string
+    }
+    output: unknown
+  }
+  "brain.wiki_history": {
+    input: {
+      "slug": string
+    }
+    output: unknown
+  }
+  "brain.wiki_index": {
+    input: {
+      "kind"?: "company" | "project" | "outcome" | "stakeholder" | "topic" | "product" | "role" | "person" | "source" | "glossary"
+    }
+    output: unknown
+  }
+  "brain.wiki_log": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "brain.wiki_read": {
+    input: {
+      "slugs": Array<string>
+    }
+    output: unknown
+  }
+  "brain.wiki_rebuild": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_revert": {
+    input: {
+      "slug": string
+      "version": number
+    }
+    output: unknown
+  }
+  "brain.wiki_schema_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.wiki_schema_set": {
+    input: {
+      "body": string
+    }
+    output: unknown
+  }
+  "brain.wiki_search": {
+    input: {
+      "k"?: number
+      "query": string
     }
     output: unknown
   }
@@ -446,6 +595,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.connect_start": {
+    input: {
+      "provider": "google" | "microsoft"
+    }
+    output: unknown
+  }
+  "calendar.connections_list": {
+    input: Record<string, never>
+    output: unknown
+  }
   "calendar.create_booking_page": {
     input: {
       "duration_minutes": number
@@ -487,6 +646,12 @@ export type CoreApiTools = {
     input: {
       "id": string
       "occurrence_start"?: string
+    }
+    output: unknown
+  }
+  "calendar.disconnect": {
+    input: {
+      "provider": "google" | "microsoft"
     }
     output: unknown
   }
@@ -546,6 +711,12 @@ export type CoreApiTools = {
   }
   "calendar.settings_get": {
     input: Record<string, never>
+    output: unknown
+  }
+  "calendar.sync_now": {
+    input: {
+      "provider"?: "google" | "microsoft"
+    }
     output: unknown
   }
   "calendar.update_booking_page": {
@@ -689,6 +860,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "calls.transcript_delete": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.transcript_summary": {
     input: {
       "call_id": string
     }
@@ -1473,6 +1650,81 @@ export type CoreApiTools = {
       "updatedAt": string
     }
   }
+  "dashboard.inbox": {
+    input: Record<string, never>
+    output: {
+      "calls": ({
+        "recaps": Array<{
+          "at": string | null
+          "callId": string
+          "href": string
+          "recap": string
+          "title": string
+        }>
+        "upcoming": Array<{
+          "at": string | null
+          "callId": string
+          "href": string
+          "state": string
+          "title": string
+        }>
+      }) | null
+      "coworkers": ({
+        "work": Array<{
+          "at": string | null
+          "coworkerId": string
+          "coworkerName": string
+          "href": string
+          "runId": string
+          "status": string
+          "trigger": string
+        }>
+      }) | null
+      "drive": ({
+        "added": number
+        "newest": Array<{
+          "at": string | null
+          "fileId": string
+          "href": string
+          "name": string
+        }>
+      }) | null
+      "email": ({
+        "newest": Array<{
+          "at": string | null
+          "from": string
+          "href": string
+          "messageId": string
+          "subject": string
+        }>
+        "unread": number
+      }) | null
+      "messages": ({
+        "conversations": Array<{
+          "at": string | null
+          "author": string | null
+          "conversationId": string
+          "href": string
+          "text": string | null
+          "title": string
+          "unread": number
+        }>
+        "unread": number
+      }) | null
+      "today": ({
+        "date": string
+        "events": Array<{
+          "allDay": boolean
+          "at": string | null
+          "end": string
+          "href": string
+          "key": string
+          "ownerName": string
+          "title": string
+        }>
+      }) | null
+    }
+  }
   "dashboard.patterns": {
     input: Record<string, unknown>
     output: {
@@ -1511,6 +1763,23 @@ export type CoreApiTools = {
       }>
       "windowEnd": string | null
       "windowStart": string | null
+    }
+  }
+  "dashboard.sections": {
+    input: Record<string, never>
+    output: {
+      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+    }
+  }
+  "dashboard.set_sections": {
+    input: {
+      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+    }
+    output: {
+      "hidden": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
+      "order": Array<"needs_you" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "brain">
     }
   }
   "decisions.answer": {
@@ -3000,6 +3269,42 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "drive.storage_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_migrate_start": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_migrate_status": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "drive.storage_set_s3": {
+    input: {
+      "access_key_id": string
+      "bucket": string
+      "endpoint"?: string | null
+      "path_style"?: boolean
+      "prefix"?: string
+      "region": string
+      "secret_access_key"?: string | null
+    }
+    output: unknown
+  }
+  "drive.storage_test": {
+    input: {
+      "access_key_id"?: string
+      "bucket"?: string
+      "endpoint"?: string | null
+      "path_style"?: boolean
+      "prefix"?: string
+      "region"?: string
+      "secret_access_key"?: string | null
+    }
+    output: unknown
+  }
   "drive.suggest_archive": {
     input: {
       "older_than_days"?: number
@@ -3883,6 +4188,22 @@ export type CoreApiTools = {
       }
     }
   }
+  "members.get_company_language": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "members.get_my_appearance": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "members.get_my_backup_email": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "members.get_my_language": {
+    input: Record<string, never>
+    output: unknown
+  }
   "members.get_open_join": {
     input: Record<string, never>
     output: unknown
@@ -3931,9 +4252,37 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "members.remove_my_backup_email": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "members.set_company_language": {
+    input: {
+      "locale": "en" | "de"
+    }
+    output: unknown
+  }
+  "members.set_my_appearance": {
+    input: {
+      "theme": "light" | "dark" | "system"
+    }
+    output: unknown
+  }
+  "members.set_my_backup_email": {
+    input: {
+      "email": string
+    }
+    output: unknown
+  }
   "members.set_my_called": {
     input: {
       "name": string
+    }
+    output: unknown
+  }
+  "members.set_my_language": {
+    input: {
+      "locale": ("en" | "de") | null
     }
     output: unknown
   }
@@ -3961,6 +4310,12 @@ export type CoreApiTools = {
     input: {
       "role": "admin" | "member"
       "user_id": string
+    }
+    output: unknown
+  }
+  "members.verify_my_backup_email": {
+    input: {
+      "code": string
     }
     output: unknown
   }
@@ -4135,6 +4490,63 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "memory.lightning_answer": {
+    input: {
+      "answer": "done" | "drop" | "keep" | "not_now" | "yes" | "someday" | "finished"
+      "card_id": string
+    }
+    output: ({
+      "card": {
+        "answers": Array<"done" | "drop" | "keep" | "not_now" | "yes" | "someday" | "finished">
+        "id": string
+        "kind": "do" | "sort" | "unblock"
+        "project": ({
+          "id": string
+          "label": string
+        }) | null
+        "suggestedStep": string | null
+        "task": ({
+          "thoughtId": string
+          "title": string
+        }) | null
+        "text": string
+        "why": string
+      }
+      "remaining": number
+      "state": "card"
+    }) | ({
+      "state": "clear"
+    }) | ({
+      "state": "limit"
+    })
+  }
+  "memory.lightning_next": {
+    input: Record<string, never>
+    output: ({
+      "card": {
+        "answers": Array<"done" | "drop" | "keep" | "not_now" | "yes" | "someday" | "finished">
+        "id": string
+        "kind": "do" | "sort" | "unblock"
+        "project": ({
+          "id": string
+          "label": string
+        }) | null
+        "suggestedStep": string | null
+        "task": ({
+          "thoughtId": string
+          "title": string
+        }) | null
+        "text": string
+        "why": string
+      }
+      "remaining": number
+      "state": "card"
+    }) | ({
+      "state": "clear"
+    }) | ({
+      "state": "limit"
+    })
+  }
   "memory.link_text_file": {
     input: {
       "text_file_id": string
@@ -4202,6 +4614,10 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "memory.my_work": {
+    input: Record<string, never>
+    output: unknown
+  }
   "memory.order_project_task": {
     input: {
       "after_thought_id"?: string | null
@@ -4211,6 +4627,41 @@ export type CoreApiTools = {
       "thought_id": string
     }
     output: unknown
+  }
+  "memory.patterns": {
+    input: Record<string, never>
+    output: ({
+      "createdAt": string
+      "day": string
+      "insight": string
+      "patterns": Array<{
+        "distillation": string
+        "graph": {
+          "edges": Array<{
+            "predicate": string
+            "sourceId": string
+            "targetId": string
+          }>
+          "nodes": Array<{
+            "id": string
+            "label": string
+            "type": string
+          }>
+        }
+        "thoughtIds": Array<string>
+        "title": string
+      }>
+      "status": "ok"
+      "thoughtPreviews": Array<{
+        "id": string
+        "summary": string
+      }>
+      "windowDays": number
+    }) | ({
+      "day": string
+      "status": "empty"
+      "windowDays": number
+    })
   }
   "memory.pause_scheduled_task": {
     input: {
@@ -4439,6 +4890,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "messages.file_access": {
+    input: {
+      "message_id": string
+    }
+    output: unknown
+  }
   "messages.list_channels": {
     input: Record<string, never>
     output: unknown
@@ -4466,6 +4923,7 @@ export type CoreApiTools = {
       "attachment_ids"?: Array<string>
       "body": string
       "conversation_id": string
+      "file_link_id"?: string
       "parent_id"?: string
       "reply_to_id"?: string
       "voice_clips"?: Array<{
@@ -4693,7 +5151,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
         "title": string
         "unread": boolean
       }>
@@ -4721,6 +5179,15 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
+      "serverAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "server"
         "title": string
         "unread": boolean
       }>
@@ -4737,7 +5204,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
         "title": string
         "unread": boolean
       }>
@@ -4765,6 +5232,15 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
+      "serverAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "server"
         "title": string
         "unread": boolean
       }>
@@ -4893,6 +5369,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "questions.edit_answer": {
+    input: {
+      "answer_id": string
+      "text": string
+    }
+    output: unknown
+  }
   "questions.get": {
     input: {
       "question_id": string
@@ -4913,7 +5396,59 @@ export type CoreApiTools = {
   }
   "recap.run_now": {
     input: Record<string, never>
-    output: unknown
+    output: ({
+      "status": "off"
+    }) | ({
+      "status": "no_time_zone"
+    }) | ({
+      "status": "not_due"
+    }) | ({
+      "day": string
+      "status": "already"
+    }) | ({
+      "day": string
+      "status": "empty"
+    }) | ({
+      "day": string
+      "push": "sent" | "no_device" | "failed"
+      "status": "sent"
+      "text": string
+    })
+  }
+  "recap.settings_get": {
+    input: Record<string, never>
+    output: {
+      "canSetCompanyTimeZone": boolean
+      "companyTimeZone": string | null
+      "enabled": boolean
+      "last": ({
+        "day": string
+        "error": string | null
+        "status": "pending" | "sent" | "empty" | "failed"
+      }) | null
+      "sendsFrom": string
+      "timeZone": string | null
+      "timeZoneFrom": ("you" | "company") | null
+    }
+  }
+  "recap.settings_set": {
+    input: {
+      "companyTimeZone"?: string
+      "enabled"?: boolean
+    }
+    output: {
+      "canSetCompanyTimeZone": boolean
+      "companyTimeZone": string | null
+      "enabled": boolean
+      "last": ({
+        "day": string
+        "error": string | null
+        "status": "pending" | "sent" | "empty" | "failed"
+      }) | null
+      "sendsFrom": string
+      "timeZone": string | null
+      "timeZoneFrom": ("you" | "company") | null
+    }
   }
   "reminders.complete": {
     input: {
@@ -5060,6 +5595,21 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "search.quick": {
+    input: {
+      "limit"?: number
+      "query": string
+    }
+    output: {
+      "results": Array<{
+        "href": string
+        "id": string
+        "kind": "feature" | "module" | "person" | "brain"
+        "subtitle": string | null
+        "title": string
+      }>
+    }
+  }
   "settings.ai_usage_overview": {
     input: {
       "from"?: string
@@ -5104,7 +5654,7 @@ export type CoreApiTools = {
           "calls": number
           "completionTokens": number
           "costUsd": number
-          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
           "invoicedEur"?: number
           "label": string
           "promptTokens": number
@@ -5119,7 +5669,7 @@ export type CoreApiTools = {
         "calls": number
         "completionTokens": number
         "costUsd": number
-        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+        "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
         "invoicedEur"?: number
         "label": string
         "promptTokens": number
@@ -5240,9 +5790,93 @@ export type CoreApiTools = {
   }
   "settings.my_ai_usage": {
     input: {
+      "breakdown"?: boolean
+      "from"?: string
       "reply_message_id"?: string
+      "to"?: string
     }
     output: {
+      "breakdown"?: {
+        "billing": ({
+          "currency": "EUR"
+          "markup": number
+          "rateDay": string
+          "usdToEur": number
+        }) | null
+        "daily": Array<{
+          "costUsd": number
+          "date": string
+          "invoicedEur"?: number
+          "products": Record<string, number>
+          "productsEur"?: Record<string, number>
+        }>
+        "from": string | null
+        "models": Array<{
+          "cachedTokens": number
+          "calls": number
+          "completionTokens": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "model": string | null
+          "promptTokens": number
+          "providerUsd"?: number
+        }>
+        "people": Array<{
+          "cachedTokens": number
+          "calls": number
+          "completionTokens": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "kind": "person" | "coworker"
+          "name": string
+          "products": Array<{
+            "cachedTokens": number
+            "calls": number
+            "completionTokens": number
+            "costUsd": number
+            "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+            "invoicedEur"?: number
+            "label": string
+            "promptTokens": number
+            "providerUsd"?: number
+          }>
+          "promptTokens": number
+          "providerUsd"?: number
+          "userId": string
+        }>
+        "products": Array<{
+          "cachedTokens": number
+          "calls": number
+          "completionTokens": number
+          "costUsd": number
+          "id": "assistant" | "coworkers" | "memory" | "brain" | "decisions" | "calls" | "recap" | "contacts" | "calendar" | "handover" | "repos" | "branding" | "website" | "drive" | "contribute" | "email" | "speech" | "setup" | "unattributed"
+          "invoicedEur"?: number
+          "label": string
+          "promptTokens": number
+          "providerUsd"?: number
+          "tasks": Array<{
+            "cachedTokens": number
+            "calls": number
+            "completionTokens": number
+            "costUsd": number
+            "id": string | null
+            "invoicedEur"?: number
+            "label": string
+            "promptTokens": number
+            "providerUsd"?: number
+          }>
+        }>
+        "to": string | null
+        "totals": {
+          "cachedTokens": number
+          "calls": number
+          "completionTokens": number
+          "costUsd": number
+          "invoicedEur"?: number
+          "promptTokens": number
+          "providerUsd"?: number
+        }
+      }
       "capApplies": boolean
       "capUsd": number | null
       "invoiced"?: {
@@ -5337,6 +5971,10 @@ export type CoreApiTools = {
     input: {
       "host": string
     }
+    output: unknown
+  }
+  "substrate.health": {
+    input: Record<string, never>
     output: unknown
   }
   "substrate.secret_set": {
@@ -5544,6 +6182,20 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "website.app_env_delete": {
+    input: {
+      "key": string
+      "name": string
+    }
+    output: unknown
+  }
+  "website.app_env_reveal": {
+    input: {
+      "key": string
+      "name": string
+    }
+    output: unknown
+  }
   "website.app_env_set": {
     input: {
       "key": string
@@ -5633,6 +6285,12 @@ export type CoreApiTools = {
       "branch"?: string
       "name": string
       "repo"?: string
+    }
+    output: unknown
+  }
+  "website.app_usage": {
+    input: {
+      "name": string
     }
     output: unknown
   }
@@ -5763,7 +6421,31 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "artifacts.export_pptx",
   "artifacts.read",
   "artifacts.update",
+  "assistant.conversation_compact",
+  "assistant.conversation_get",
+  "assistant.conversation_list",
   "assistant.conversation_rename",
+  "assistant.follow_up_cancel",
+  "assistant.follow_up_list",
+  "assistant.follow_up_schedule",
+  "brain.entity_get",
+  "brain.entity_list",
+  "brain.entity_merge",
+  "brain.intake_backfill",
+  "brain.intake_failures",
+  "brain.intake_status",
+  "brain.search",
+  "brain.wiki_correct",
+  "brain.wiki_file_answer",
+  "brain.wiki_history",
+  "brain.wiki_index",
+  "brain.wiki_log",
+  "brain.wiki_read",
+  "brain.wiki_rebuild",
+  "brain.wiki_revert",
+  "brain.wiki_schema_get",
+  "brain.wiki_schema_set",
+  "brain.wiki_search",
   "brand.corpus_get",
   "brand.corpus_list",
   "brand.corpus_similar",
@@ -5803,9 +6485,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.add_call",
   "calendar.booking_pages",
   "calendar.bookings",
+  "calendar.connect_start",
+  "calendar.connections_list",
   "calendar.create_booking_page",
   "calendar.create_event",
   "calendar.delete_event",
+  "calendar.disconnect",
   "calendar.dismiss_proposal",
   "calendar.free_busy",
   "calendar.invite_to_call",
@@ -5815,6 +6500,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.set_default_visibility",
   "calendar.set_reminder",
   "calendar.settings_get",
+  "calendar.sync_now",
   "calendar.update_booking_page",
   "calendar.update_event",
   "calls.brain_recap",
@@ -5831,6 +6517,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.schedule",
   "calls.start",
   "calls.transcript_delete",
+  "calls.transcript_summary",
   "calls.transcription_set",
   "chat-gateway.allowlist_add",
   "chat-gateway.allowlist_list",
@@ -5876,8 +6563,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "coworkers.runs",
   "coworkers.templates",
   "coworkers.update",
+  "dashboard.inbox",
   "dashboard.patterns",
   "dashboard.patterns_refresh",
+  "dashboard.sections",
+  "dashboard.set_sections",
   "decisions.answer",
   "decisions.kinds",
   "decisions.label",
@@ -5987,6 +6677,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.sheet_validation_clear",
   "drive.sheet_validation_set",
   "drive.sheet_write",
+  "drive.storage_get",
+  "drive.storage_migrate_start",
+  "drive.storage_migrate_status",
+  "drive.storage_set_s3",
+  "drive.storage_test",
   "drive.suggest_archive",
   "drive.summarize_revision_diff",
   "drive.trash",
@@ -6091,6 +6786,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.release_rollback",
   "kernel.release_status",
   "kernel.whoami",
+  "members.get_company_language",
+  "members.get_my_appearance",
+  "members.get_my_backup_email",
+  "members.get_my_language",
   "members.get_open_join",
   "members.group_create",
   "members.group_delete",
@@ -6099,11 +6798,17 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "members.invite",
   "members.list",
   "members.remove",
+  "members.remove_my_backup_email",
+  "members.set_company_language",
+  "members.set_my_appearance",
+  "members.set_my_backup_email",
   "members.set_my_called",
+  "members.set_my_language",
   "members.set_my_name",
   "members.set_my_picture",
   "members.set_open_join",
   "members.set_role",
+  "members.verify_my_backup_email",
   "memory.answer_check_in",
   "memory.apply_project_review",
   "memory.assign_thought_project",
@@ -6127,6 +6832,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.get_text_file",
   "memory.get_thought",
   "memory.intake",
+  "memory.lightning_answer",
+  "memory.lightning_next",
   "memory.link_text_file",
   "memory.list_agent_projects",
   "memory.list_archived_thoughts",
@@ -6138,7 +6845,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.list_thought_categories",
   "memory.list_thought_notes",
   "memory.list_thoughts",
+  "memory.my_work",
   "memory.order_project_task",
+  "memory.patterns",
   "memory.pause_scheduled_task",
   "memory.relink_thought",
   "memory.rename_project",
@@ -6168,6 +6877,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "messages.create_channel",
   "messages.delete",
   "messages.edit",
+  "messages.file_access",
   "messages.list_channels",
   "messages.mark_read",
   "messages.members",
@@ -6214,10 +6924,13 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "questions.answer",
   "questions.ask",
   "questions.close",
+  "questions.edit_answer",
   "questions.get",
   "questions.list",
   "questions.tags",
   "recap.run_now",
+  "recap.settings_get",
+  "recap.settings_set",
   "reminders.complete",
   "reminders.create",
   "reminders.delete",
@@ -6239,6 +6952,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "roadmap.add_item",
   "roadmap.list_items",
   "roadmap.update_item",
+  "search.quick",
   "settings.ai_usage_overview",
   "settings.get",
   "settings.logo_recrop",
@@ -6252,6 +6966,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.backup_status",
   "substrate.domain_add",
   "substrate.domain_remove",
+  "substrate.health",
   "substrate.secret_set",
   "substrate.status",
   "tasks.assign",
@@ -6280,6 +6995,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "website.app_diagnose",
   "website.app_domain_remove",
   "website.app_domain_set",
+  "website.app_env_delete",
+  "website.app_env_reveal",
   "website.app_env_set",
   "website.app_get",
   "website.app_list",
@@ -6288,6 +7005,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "website.app_mail_enable",
   "website.app_remove",
   "website.app_suggest_contract",
+  "website.app_usage",
   "website.create_page",
   "website.delete_page",
   "website.found_company",

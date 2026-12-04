@@ -32,6 +32,7 @@ export {
   grantsBody,
   itemType,
   parseBody,
+  refuseOversizeBody,
   requestActor,
   suggestBody,
 } from './http'
@@ -60,6 +61,31 @@ export {
   type PreviewKind,
 } from './preview'
 export { DRIVE_MODULE_ID } from './manifest'
+// Upload bodies are streamed to disk and capped per process (incident 2026-12-03, P1 steps 6 and 7).
+export {
+  NotMultipartError,
+  readMultipartUpload,
+  uploadSlots,
+  UploadsBusyError,
+  uploadsBusyResponse,
+} from './upload-stream'
+// A big file goes up in parts, appended to one staged file (wish 39774b9d).
+export { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+export {
+  liveUploadSessions,
+  MAX_UPLOAD_PART_BYTES,
+  sessionOwner,
+  UPLOAD_PART_BYTES,
+  UploadSessionError,
+  uploadSessionErrorResponse,
+} from './upload-session-http'
+// Upload bodies get an idle deadline (incident 2026-12-03): a body that stops sending is aborted with 408.
+export {
+  readBodyWithIdleDeadline,
+  REQUEST_BODY_IDLE_TIMEOUT_MS,
+  RequestBodyStalledError,
+  requestBodyStalledResponse,
+} from '$lib/server/http/body-deadline'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'

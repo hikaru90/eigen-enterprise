@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import type { BackupRun } from '$lib/server/ee/client'
   import { docTitle } from '$lib/shell/title'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
@@ -129,7 +130,11 @@
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   const result = (r: BackupRun) =>
-    r.status === 'succeeded' ? 'Succeeded' : r.status === 'failed' ? 'Failed' : 'Running…'
+    r.status === 'succeeded'
+      ? m.settings_backups_result_succeeded()
+      : r.status === 'failed'
+        ? m.settings_backups_result_failed()
+        : m.settings_backups_result_running()
 
   async function copyCode(code: string) {
     await navigator.clipboard.writeText(code)
@@ -145,14 +150,12 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Backups', 'Settings')}</title>
+  <title>{docTitle(m.settings_section_backups(), m.settings_title())}</title>
 </svelte:head>
 
-<h2 class="text-base font-semibold tracking-tight">Backups</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.settings_section_backups()}</h2>
 <p class="mt-1 text-sm text-foreground/60">
-  Every night the server copies the company — database, Drive files, the agent's memory and the
-  server's own settings — to a storage bucket you choose. Everything is encrypted on this server
-  before it leaves; the bucket only ever sees scrambled data.
+  {m.settings_backups_intro()}
 </p>
 
 {#if !backups.managed}
@@ -160,8 +163,7 @@
     class="mt-8 rounded-lg border border-border px-4 py-3 text-sm text-foreground/60"
     data-testid="backups-unmanaged"
   >
-    Backups are run by the server this company is installed on. This copy of eigenEnterprise is not
-    running on such a server, so there is nothing to set up here.
+    {m.settings_backups_unmanaged()}
   </p>
 {:else if status}
   {#if recoveryCode}
@@ -169,36 +171,29 @@
       class="mt-8 space-y-3 rounded-lg border-2 border-amber-500/70 p-4"
       data-testid="backups-recovery-code"
     >
-      <h3 class="text-sm font-semibold">Store your company recovery code safely</h3>
+      <h3 class="text-sm font-semibold">{m.settings_backups_code_title()}</h3>
       {#if data.hostingKeepsKey}
         <p class="text-xs text-foreground/70" data-testid="backups-recovery-code-hosted">
-          It is the one recovery code of your company: the same code also unlocks the company's
-          encrypted data, and it restores the company from its backups on any server. Your hosting
-          provider also keeps an encrypted copy of the backup key, so it can restore the company
-          after a server failure; your recovery code still restores it too, with or without the
-          provider. It is shown <strong>only this once</strong> here: put it in your password manager
-          or print it and keep it somewhere safe.
+          {m.settings_backups_code_hosted_before()} <strong>{m.settings_backups_code_only_once()}</strong>
+          {m.settings_backups_code_after()}
         </p>
       {:else}
         <p class="text-xs text-foreground/70">
-          Without it, your backups can't be read — not by you, not by us, not by anyone. It is the
-          one recovery code of your company: the same code also unlocks the company's encrypted
-          data. If this server is ever lost, you will need it to bring the company back. It is shown <strong
-            >only this once</strong
-          > here: put it in your password manager or print it and keep it somewhere safe.
+          {m.settings_backups_code_before()} <strong>{m.settings_backups_code_only_once()}</strong>
+          {m.settings_backups_code_after()}
         </p>
       {/if}
       <div class="flex gap-2">
         <input
           readonly
           value={recoveryCode}
-          aria-label="Recovery code"
+          aria-label={m.settings_backups_code_label()}
           data-testid="backups-recovery-code-value"
           class="border-input bg-card h-9 min-w-0 flex-1 border px-2.5 font-mono text-xs tracking-wide"
           onfocus={(e) => e.currentTarget.select()}
         />
         <button type="button" class={secondary} onclick={() => copyCode(recoveryCode)}
-          >{copied ? 'Copied' : 'Copy'}</button
+          >{copied ? m.settings_backups_copied() : m.settings_backups_copy()}</button
         >
       </div>
       <label class="flex items-center gap-2 text-xs">
@@ -207,34 +202,34 @@
           bind:checked={codeStored}
           data-testid="backups-recovery-code-stored"
         />
-        I have stored the recovery code somewhere safe
+        {m.settings_backups_code_stored()}
       </label>
       <button
         type="button"
         class={primary}
         disabled={!codeStored}
         onclick={() => (codeDismissed = true)}
-        data-testid="backups-recovery-code-done">Done</button
+        data-testid="backups-recovery-code-done">{m.settings_backups_done()}</button
       >
     </section>
   {:else}
     <!-- Status -->
     <section class="mt-8 space-y-3" data-testid="backups-status">
-      <h3 class="text-sm font-semibold">Status</h3>
+      <h3 class="text-sm font-semibold">{m.settings_backups_status()}</h3>
       <div
         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
       >
         <p class="text-sm" data-testid="backups-health" data-state={status.health.state}>
           {#if status.health.state === 'unconfigured'}
-            Backups are not set up yet. Until they are, a broken server means lost data.
+            {m.settings_backups_health_unconfigured()}
           {:else if status.health.state === 'ok'}
-            Backups are working. Last good backup: {when(status.health.lastSuccessAt)}.
+            {m.settings_backups_health_ok({ when: when(status.health.lastSuccessAt) })}
           {:else if status.health.state === 'running'}
-            A backup is running now…
+            {m.settings_backups_health_running()}
           {:else if status.health.state === 'failed'}
-            <span class="text-red-700">The last backup failed: {status.health.error}</span>
+            <span class="text-red-700">{m.settings_backups_health_failed({ error: status.health.error })}</span>
           {:else}
-            <span class="text-red-700">No backup ran last night — {status.health.message}.</span>
+            <span class="text-red-700">{m.settings_backups_health_missed({ message: status.health.message })}</span>
           {/if}
         </p>
         {#if status.configured}
@@ -254,7 +249,7 @@
               type="submit"
               class={primary}
               disabled={running || busy === 'run'}
-              data-testid="backups-run-now">{running ? 'Backing up…' : 'Back up now'}</button
+              data-testid="backups-run-now">{running ? m.settings_backups_backing_up() : m.settings_backups_back_up_now()}</button
             >
           </form>
         {/if}
@@ -269,8 +264,10 @@
       {/if}
       {#if status.schedule}
         <p class="text-xs text-foreground/60">
-          Runs every night at {pad(status.schedule.hour)}:{pad(status.schedule.minute)} UTC and keeps
-          {status.retentionDays} days of backups.
+          {m.settings_backups_schedule({
+            time: `${pad(status.schedule.hour)}:${pad(status.schedule.minute)}`,
+            days: status.retentionDays ?? '',
+          })}
         </p>
       {/if}
     </section>
@@ -278,40 +275,40 @@
     <!-- Last runs -->
     {#if status.runs.length > 0}
       <section class="mt-10 space-y-3" data-testid="backups-runs">
-        <h3 class="text-sm font-semibold">Last runs</h3>
+        <h3 class="text-sm font-semibold">{m.settings_backups_last_runs()}</h3>
         <div class="overflow-x-auto rounded-lg border border-border">
           <table class="w-full text-left text-xs">
             <thead class="text-muted-foreground">
               <tr class="border-b border-border">
                 <SortableHead
-                  label="Started"
+                  label={m.settings_backups_col_started()}
                   sortKey="started"
                   {sort}
                   class="px-3 py-2"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Result"
+                  label={m.settings_backups_col_result()}
                   sortKey="result"
                   {sort}
                   class="px-3 py-2"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Uploaded"
+                  label={m.settings_backups_col_uploaded()}
                   sortKey="uploaded"
                   {sort}
                   class="px-3 py-2"
                   onsort={sortBy}
                 />
                 <SortableHead
-                  label="Took"
+                  label={m.settings_backups_col_took()}
                   sortKey="took"
                   {sort}
                   class="px-3 py-2"
                   onsort={sortBy}
                 />
-                <SortableHead label="How" sortKey="how" {sort} class="px-3 py-2" onsort={sortBy} />
+                <SortableHead label={m.settings_backups_col_how()} sortKey="how" {sort} class="px-3 py-2" onsort={sortBy} />
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -325,7 +322,7 @@
                   </td>
                   <td class="px-3 py-2 tabular-nums">{size(r.bytesUploaded)}</td>
                   <td class="px-3 py-2 tabular-nums">{duration(r.durationMs)}</td>
-                  <td class="px-3 py-2">{r.trigger === 'scheduled' ? 'Nightly' : 'By hand'}</td>
+                  <td class="px-3 py-2">{r.trigger === 'scheduled' ? m.settings_backups_nightly() : m.settings_backups_by_hand()}</td>
                 </tr>
               {/each}
             </tbody>
@@ -337,18 +334,18 @@
     <!-- Backups in the bucket: check one, or restore it -->
     {#if snapshots}
       <section class="mt-10 space-y-3" data-testid="backups-snapshots">
-        <h3 class="text-sm font-semibold">Backups you can restore</h3>
+        <h3 class="text-sm font-semibold">{m.settings_backups_restorable()}</h3>
         {#if restoring && job}
           <p
             class="rounded-lg border border-amber-500/70 px-4 py-3 text-xs"
             data-testid="backups-restoring"
           >
-            A restore of the backup from {snapshotWhen(job.startedAt)} is running.
+            {m.settings_backups_restoring({ when: snapshotWhen(job.startedAt) })}
             <a
               href={resolve('/(nucleus)/settings/backups/restore/[snapshot]', {
                 snapshot: job.snapshotId,
               })}
-              class="underline">See its progress</a
+              class="underline">{m.settings_backups_see_progress()}</a
             >.
           </p>
         {/if}
@@ -356,24 +353,23 @@
           <ErrorNotice
             class="text-xs"
             testid="backups-snapshots-error"
-            error={`The bucket could not be read, so the backups in it can't be shown: ${snapshots.error}`}
+            error={m.settings_backups_bucket_unreadable({ error: snapshots.error })}
             agent={snapshots.agent}
           />
         {:else if snapshots.snapshots.length === 0}
-          <p class="text-xs text-foreground/60">There are no finished backups in the bucket yet.</p>
+          <p class="text-xs text-foreground/60">{m.settings_backups_no_snapshots()}</p>
         {:else}
           <p class="text-xs text-foreground/60">
-            <strong>Check</strong> downloads a backup and makes sure every file in it can be read
-            and is unchanged — nothing on this server is touched. <strong>Restore</strong> replaces the
-            whole company with that backup.
+            <strong>{m.settings_backups_check_word()}</strong> {m.settings_backups_check_explained()}
+            <strong>{m.settings_backups_restore_word()}</strong> {m.settings_backups_restore_explained()}
           </p>
           <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full text-left text-xs">
               <thead class="text-muted-foreground">
                 <tr class="border-b border-border">
-                  <th class="px-3 py-2 font-medium">Taken</th>
-                  <th class="px-3 py-2 font-medium">Last check</th>
-                  <th class="px-3 py-2 font-medium"><span class="sr-only">Actions</span></th>
+                  <th class="px-3 py-2 font-medium">{m.settings_backups_col_taken()}</th>
+                  <th class="px-3 py-2 font-medium">{m.settings_backups_col_last_check()}</th>
+                  <th class="px-3 py-2 font-medium"><span class="sr-only">{m.settings_backups_col_actions()}</span></th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border">
@@ -389,15 +385,16 @@
                       {#if !mine}
                         <span class="text-muted-foreground">—</span>
                       {:else if mine.status === 'running'}
-                        Checking…
+                        {m.settings_backups_checking()}
                       {:else if mine.status === 'succeeded' && mine.checked}
-                        <span class="text-eigen-green">OK</span>:
-                        {mine.checked.files.length} file(s) and {mine.checked.blobs} Drive file(s) ({size(
-                          mine.checked.files.reduce((n, f) => n + f.size, 0) +
-                            mine.checked.blobBytes,
-                        )}) decrypt and match.
+                        <span class="text-eigen-green">{m.settings_backups_check_ok()}</span>:
+                        {m.settings_backups_check_detail({
+                          files: mine.checked.files.length,
+                          blobs: mine.checked.blobs,
+                          size: size(mine.checked.files.reduce((n, f) => n + f.size, 0) + mine.checked.blobBytes),
+                        })}
                       {:else}
-                        <span class="text-red-700">Failed:</span>
+                        <span class="text-red-700">{m.settings_backups_check_failed()}</span>
                         <span class="text-foreground/70">{mine.error}</span>
                       {/if}
                     </td>
@@ -420,7 +417,7 @@
                             type="submit"
                             class="h-8 border border-border px-2.5 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
                             disabled={checking || restoring || running || checkBusy !== null}
-                            data-testid="backups-check">Check</button
+                            data-testid="backups-check">{m.settings_backups_check_word()}</button
                           >
                         </form>
                         <a
@@ -428,7 +425,7 @@
                             snapshot: snap.id,
                           })}
                           class="inline-flex h-8 items-center border border-border px-2.5 text-xs hover:border-red-700"
-                          data-testid="backups-restore">Restore…</a
+                          data-testid="backups-restore">{m.settings_backups_restore_link()}</a
                         >
                       </div>
                     </td>
@@ -453,11 +450,10 @@
     <!-- Setup -->
     <section class="mt-10 space-y-3" data-testid="backups-setup">
       <h3 class="text-sm font-semibold">
-        {status.configured ? 'Storage bucket' : 'Set up backups'}
+        {status.configured ? m.settings_backups_storage_bucket() : m.settings_backups_set_up()}
       </h3>
       <p class="text-xs text-foreground/60">
-        Any S3-compatible storage works: Amazon S3, Hetzner Object Storage, Backblaze B2, MinIO.
-        Create a bucket and an access key for it with your provider, then enter them here.
+        {m.settings_backups_setup_body()}
       </p>
       <form
         method="post"
@@ -481,7 +477,7 @@
         }}
       >
         <div class="space-y-1">
-          <label class="text-xs" for="b-endpoint">Endpoint</label>
+          <label class="text-xs" for="b-endpoint">{m.settings_backups_endpoint()}</label>
           <input
             id="b-endpoint"
             name="endpoint"
@@ -493,7 +489,7 @@
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="space-y-1">
-            <label class="text-xs" for="b-region">Region</label>
+            <label class="text-xs" for="b-region">{m.settings_backups_region()}</label>
             <input
               id="b-region"
               name="region"
@@ -504,11 +500,11 @@
             />
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-bucket">Bucket</label>
+            <label class="text-xs" for="b-bucket">{m.settings_backups_bucket()}</label>
             <input id="b-bucket" name="bucket" class={input} required bind:value={bucket} />
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-prefix">Folder in the bucket (optional)</label>
+            <label class="text-xs" for="b-prefix">{m.settings_backups_prefix()}</label>
             <input
               id="b-prefix"
               name="prefix"
@@ -518,19 +514,19 @@
             />
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-addressing">Addressing</label>
+            <label class="text-xs" for="b-addressing">{m.settings_backups_addressing()}</label>
             <select
               id="b-addressing"
               name="addressing"
               class="border-input bg-card h-9 w-full border px-2 text-xs"
               bind:value={addressing}
             >
-              <option value="path">Path-style (MinIO, most providers)</option>
-              <option value="virtual">Virtual-host (Amazon S3)</option>
+              <option value="path">{m.settings_backups_addressing_path()}</option>
+              <option value="virtual">{m.settings_backups_addressing_virtual()}</option>
             </select>
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-access">Access key</label>
+            <label class="text-xs" for="b-access">{m.settings_backups_access_key()}</label>
             <input
               id="b-access"
               name="accessKeyId"
@@ -541,7 +537,7 @@
             />
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-secret">Secret key</label>
+            <label class="text-xs" for="b-secret">{m.settings_backups_secret_key()}</label>
             <input
               id="b-secret"
               name="secretAccessKey"
@@ -549,14 +545,14 @@
               class={input}
               required={!status.configured}
               autocomplete="off"
-              placeholder={status.configured ? 'Unchanged' : ''}
+              placeholder={status.configured ? m.settings_backups_unchanged() : ''}
               bind:value={secretAccessKey}
             />
           </div>
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="space-y-1">
-            <label class="text-xs" for="b-hour">Back up every night at</label>
+            <label class="text-xs" for="b-hour">{m.settings_backups_hour()}</label>
             <select
               id="b-hour"
               name="hour"
@@ -569,7 +565,7 @@
             </select>
           </div>
           <div class="space-y-1">
-            <label class="text-xs" for="b-retention">Keep backups for (days)</label>
+            <label class="text-xs" for="b-retention">{m.settings_backups_retention()}</label>
             <input
               id="b-retention"
               name="retentionDays"
@@ -583,8 +579,7 @@
           </div>
         </div>
         <p class="text-xs text-muted-foreground">
-          The exact minute is picked at random, so not every company hits its storage at the same
-          moment.
+          {m.settings_backups_minute_random()}
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <button
@@ -594,7 +589,7 @@
             disabled={busy !== null}
             data-testid="backups-test"
           >
-            {busy === 'test' ? 'Testing…' : 'Test connection'}
+            {busy === 'test' ? m.settings_backups_testing() : m.settings_backups_test_connection()}
           </button>
           <button
             type="submit"
@@ -603,18 +598,18 @@
             data-testid="backups-save"
           >
             {busy === 'save'
-              ? 'Saving…'
+              ? m.settings_backups_saving()
               : status.configured
-                ? 'Save changes'
-                : 'Save and turn on backups'}
+                ? m.settings_backups_save_changes()
+                : m.settings_backups_save_and_turn_on()}
           </button>
           {#if !tested}
-            <span class="text-xs text-muted-foreground">Test the connection first.</span>
+            <span class="text-xs text-muted-foreground">{m.settings_backups_test_first()}</span>
           {/if}
         </div>
         {#if feedback('test')?.ok && tested}
           <p class="text-xs text-eigen-green" data-testid="backups-test-ok">
-            Connection works: ee wrote, read back and deleted a test file.
+            {m.settings_backups_test_ok()}
           </p>
         {:else if feedback('test')?.error}
           <ErrorNotice
@@ -634,47 +629,41 @@
             attempted="Saving the backup settings"
           />
         {:else if feedback('save')?.ok && !recoveryCode}
-          <p class="text-xs text-foreground/60" data-testid="backups-saved">Saved.</p>
+          <p class="text-xs text-foreground/60" data-testid="backups-saved">{m.settings_backups_saved()}</p>
         {/if}
       </form>
     </section>
 
     <!-- How to restore -->
     <section class="mt-10 space-y-2 pb-10" data-testid="backups-restore-help">
-      <h3 class="text-sm font-semibold">How to restore</h3>
+      <h3 class="text-sm font-semibold">{m.settings_backups_how_to_restore()}</h3>
       <p class="text-xs text-foreground/70">
-        On this server: choose <strong>Restore…</strong> next to a backup above. It replaces the whole
-        company with that backup, after checking every file.
+        {m.settings_backups_restore_here_before()} <strong>{m.settings_backups_restore_link()}</strong>
+        {m.settings_backups_restore_here_after()}
       </p>
       {#if data.hostingKeepsKey}
         <p class="text-xs text-foreground/70" data-testid="backups-restore-help-hosted">
-          Your hosting provider keeps an encrypted copy of the backup key and can restore the
-          company for you after a server failure. You can also do it yourself with your recovery
-          code:
+          {m.settings_backups_restore_hosted()}
         </p>
       {/if}
-      <p class="text-xs text-foreground/70">If this server is lost:</p>
+      <p class="text-xs text-foreground/70">{m.settings_backups_if_lost()}</p>
       <ol class="list-decimal space-y-1.5 pl-5 text-xs text-foreground/70">
         <li>
-          Get a fresh server and install eigenEnterprise on it, the same way as the first time.
+          {m.settings_backups_step_fresh()}
         </li>
         <li>
-          On the new server, run <code class="font-mono">ee restore --snapshot latest</code> with
-          your bucket's details (<code class="font-mono"
+          {m.settings_backups_step_run_before()} <code class="font-mono">ee restore --snapshot latest</code>
+          {m.settings_backups_step_run_middle()}<code class="font-mono"
             >--endpoint --region --bucket --prefix --access-key-id</code
-          >). It asks for the secret key and then for your company recovery code (<code
-            class="font-mono">EE1-…</code
-          >).
+          >{m.settings_backups_step_run_after()}<code class="font-mono">EE1-…</code
+          >{m.settings_backups_step_run_end()}
         </li>
         <li>
-          The server downloads the backup, checks every file, and puts back the database, Drive, the
-          agent's memory and its own settings. Then it starts the company again — the same people,
-          messages and files.
+          {m.settings_backups_step_download()}
         </li>
         <li>
-          To check a backup without restoring anything, run <code class="font-mono"
-            >ee restore --verify</code
-          >.
+          {m.settings_backups_step_verify_before()} <code class="font-mono">ee restore --verify</code
+          >{m.settings_backups_step_verify_after()}
         </li>
       </ol>
     </section>

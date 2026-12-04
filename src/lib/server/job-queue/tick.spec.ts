@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, patternsTickMock } = vi.hoisted(() => ({
+const { recoverMock, ensureMock, drainMock, snapshotMock, emailTickMock, pluginOnMock, shareTickMock, tracesTickMock, domainsTickMock, rhythmsTickMock, calendarTickMock, calendarSyncTickMock, patternsTickMock, brainIntakeTickMock, messagesBrainTickMock, brainWikiTickMock } = vi.hoisted(() => ({
   patternsTickMock: vi.fn(async () => {}),
+  brainIntakeTickMock: vi.fn(async () => {}),
+  brainWikiTickMock: vi.fn(async () => {}),
   calendarTickMock: vi.fn(async () => {}),
+  calendarSyncTickMock: vi.fn(async () => {}),
   domainsTickMock: vi.fn(async () => {}),
   rhythmsTickMock: vi.fn(async () => {}),
+  messagesBrainTickMock: vi.fn(async () => {}),
   shareTickMock: vi.fn(async () => {}),
   tracesTickMock: vi.fn(async () => {}),
   recoverMock: vi.fn(),
@@ -41,10 +45,17 @@ vi.mock('./calendar-reminders-tick', () => ({
 }))
 // AI co-workers (an official module) provide their rhythms' pass as their module tick from start().
 vi.mock('./module-ticks', () => ({
-  moduleTick: (id: string) => (id === 'coworkers' ? rhythmsTickMock : null),
+  moduleTick: (id: string) =>
+    id === 'coworkers' ? rhythmsTickMock : id === 'messages' ? messagesBrainTickMock : id === 'calendar' ? calendarSyncTickMock : null,
 }))
 vi.mock('./patterns-tick', () => ({
   tickPatterns: patternsTickMock,
+}))
+vi.mock('$lib/server/brain/intake/tick', () => ({
+  tickBrainIntake: brainIntakeTickMock,
+}))
+vi.mock('$lib/server/brain/wiki/tick', () => ({
+  tickBrainWiki: brainWikiTickMock,
 }))
 vi.mock('$lib/server/plugins/background', () => ({
   pluginOn: pluginOnMock,
@@ -115,6 +126,12 @@ describe('tickGlobalJobQueue', () => {
     expect(rhythmsTickMock).toHaveBeenCalledOnce()
     // What's happening is core: its daily digest check runs on every tick (wish 75a4e570).
     expect(patternsTickMock).toHaveBeenCalledOnce()
+    // The company brain's intake (plan/phase-brain-wiki.md W1) runs on every tick.
+    expect(brainIntakeTickMock).toHaveBeenCalledOnce()
+    // Messages' brain reconcile (its module tick) runs on every tick; it throttles itself.
+    expect(messagesBrainTickMock).toHaveBeenCalledOnce()
+    // The company wiki's compiler (W3) runs on every tick, after the intake.
+    expect(brainWikiTickMock).toHaveBeenCalledOnce()
     expect(pluginOnMock).not.toHaveBeenCalledWith('coworkers', expect.anything())
     expect(pluginOnMock).toHaveBeenCalledWith('memory', 'overnight consolidation')
     expect(pluginOnMock).toHaveBeenCalledWith('email', 'email background work (DNS checks, scheduled sends, flows)')
@@ -129,13 +146,33 @@ describe('tickGlobalJobQueue', () => {
     expect(domainsTickMock).toHaveBeenCalledOnce()
   })
 
-  it('sends calendar reminders while Calendar is on, never while it is off', async () => {
+  // Live, 2026-12-03: brain passes took minutes inside the tick, so every other job waited.
+  it('never waits for the company brain: a running pass holds no tick, and no second pass starts beside it', async () => {
+    let finish: () => void = () => {}
+    brainIntakeTickMock.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+    const { tickGlobalJobQueue } = await import('./tick')
+    const { runningBrainPass } = await import('$lib/server/brain/lane')
+    await tickGlobalJobQueue()
+    await tickGlobalJobQueue()
+    expect(drainMock).toHaveBeenCalledTimes(2)
+    expect(brainIntakeTickMock).toHaveBeenCalledOnce()
+    expect(brainWikiTickMock).not.toHaveBeenCalled()
+    finish()
+    await runningBrainPass()
+    expect(brainWikiTickMock).toHaveBeenCalledOnce()
+    await tickGlobalJobQueue()
+    expect(brainIntakeTickMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends calendar reminders and starts calendar sync while Calendar is on, never while it is off', async () => {
     const { tickGlobalJobQueue } = await import('./tick')
     await tickGlobalJobQueue()
     expect(calendarTickMock).toHaveBeenCalledOnce()
-    expect(pluginOnMock).toHaveBeenCalledWith('calendar', 'calendar reminders')
+    expect(calendarSyncTickMock).toHaveBeenCalledOnce()
+    expect(pluginOnMock).toHaveBeenCalledWith('calendar', 'calendar reminders and sync')
     pluginOnMock.mockImplementation(async (plugin: string) => plugin !== 'calendar')
     await tickGlobalJobQueue()
     expect(calendarTickMock).toHaveBeenCalledOnce()
+    expect(calendarSyncTickMock).toHaveBeenCalledOnce()
   })
 })

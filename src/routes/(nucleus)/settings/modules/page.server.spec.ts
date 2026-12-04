@@ -198,12 +198,40 @@ describe('Settings → Plugins (owner and admins)', () => {
     ])
   })
 
+  it('a plugin that needs a module this server does not run is unavailable (wish ab07738a)', async () => {
+    // chat-gateway registers only where it is already on: here it is not.
+    holder.kernel.modules.register({
+      id: 'needs-gateway',
+      name: 'Needs the gateway',
+      version: '0.0.1',
+      requires: ['chat-gateway'],
+      tools: [],
+      permissions: { roles: ['admin'] },
+    })
+    const data = await loaded()
+    expect(plugin(data, 'email').unavailable).toBe(false)
+    expect(data.plugins.some((p) => p.id === 'chat-gateway')).toBe(false)
+    expect(plugin(data, 'needs-gateway')).toMatchObject({ active: false, unavailable: true })
+  })
+
+  it('the daily recap needs no other module any more and is on (wish b91e73fa: it could never be switched on)', async () => {
+    expect(plugin(await loaded(), 'recap')).toMatchObject({ active: true, requires: [], unavailable: false })
+  })
+
   it('lists the Assistant as an official plugin with its owner-facing line and its one tool; it switches off and on', async () => {
     expect(plugin(await loaded(), 'assistant')).toMatchObject({
       name: 'Your company brain',
       origin: 'official',
       active: true,
-      tools: ['assistant.conversation_rename'],
+      tools: [
+        'assistant.conversation_list',
+        'assistant.conversation_get',
+        'assistant.conversation_rename',
+        'assistant.conversation_compact',
+        'assistant.follow_up_schedule',
+        'assistant.follow_up_list',
+        'assistant.follow_up_cancel',
+      ],
       requires: [],
       requiredBy: [],
     })

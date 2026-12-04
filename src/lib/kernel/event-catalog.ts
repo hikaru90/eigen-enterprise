@@ -45,6 +45,8 @@ export const CORE_EVENTS = {
   'backup.alert': { module: 'backups', payload: null },
   'backup.run_failed': { module: 'backups', payload: null },
   'backup.run_succeeded': { module: 'backups', payload: null },
+  // The server: ee's watchdog restarted a hung slot (src/lib/server/substrate/watchdog-notice.ts).
+  'substrate.watchdog_restarted': { module: 'website', payload: null },
   // Members: access grants, groups, open join.
   'access.grants_set': { module: 'members', payload: null },
   'members.group_created': { module: 'members', payload: null },
@@ -67,6 +69,9 @@ export const CORE_EVENTS = {
   'calendar.proposal_filed': { module: 'calendar', payload: null },
   'calendar.reminder_set': { module: 'calendar', payload: null },
   'calendar.week_numbers_set': { module: 'calendar', payload: null },
+  'calendar.sync_connected': { module: 'calendar', payload: null },
+  'calendar.sync_disconnected': { module: 'calendar', payload: null },
+  'calendar.sync_conflict': { module: 'calendar', payload: null },
   // Chat gateway (Telegram).
   'gateway.telegram.denied': { module: 'chat-gateway', payload: null },
   'gateway.telegram.message': { module: 'chat-gateway', payload: null },

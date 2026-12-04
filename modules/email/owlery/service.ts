@@ -31,6 +31,8 @@ export type OwlerySettings = SesCredentials & { emailFrom: string } & OwleryEven
   mode: MailMode
   /** The SES tenant every send names (managed mode), else null. */
   tenant: string | null
+  /** Managed mode: the AWS account whose domain identities every send pins (from the events topic ARN), else null. */
+  accountId: string | null
 }
 
 export type OwleryStatus =
@@ -129,6 +131,29 @@ function sandboxMessage(recipient: string): string {
   )
 }
 
+/** The AWS account of eigenEnterprise Mail: the fifth field of its events topic ARN (arn:aws:sns:<region>:<account>:<name>). */
+function managedAccountId(managed: ManagedMailConfig): string {
+  const parts = managed.eventsTopicArn.split(':')
+  const account = parts[4] ?? ''
+  if (parts.length < 6 || parts[0] !== 'arn' || !/^\d{12}$/.test(account)) {
+    throw new Error(`EE_MAIL_EVENTS_TOPIC_ARN is not an SNS topic ARN with an AWS account id: ${managed.eventsTopicArn}`)
+  }
+  return account
+}
+
+/**
+ * Managed mode: the ARN of the sender's domain identity, which the control plane associated with
+ * the company's tenant. Pinning it keeps Amazon from authorizing the send against an address
+ * identity of the same address that exists in the account but not in the tenant (bbbecbe6:
+ * "Tenant not associated with resources [identity/o.yan@cerberusblue.com]"). Own SES: undefined.
+ */
+function pinnedIdentity(s: OwlerySettings, fromAddress: string): { fromIdentityArn: string } | Record<string, never> {
+  if (s.mode !== 'managed') return {}
+  if (!s.accountId) throw new Error('eigenEnterprise Mail settings carry no AWS account id')
+  const domain = fromAddress.slice(fromAddress.lastIndexOf('@') + 1).toLowerCase()
+  return { fromIdentityArn: `arn:aws:ses:${s.region}:${s.accountId}:identity/${domain}` }
+}
+
 /** `"Display Name" <address>` (quotes and backslashes escaped), or the bare address. */
 export function formatFrom(address: string, displayName: string | null): string {
   if (!displayName?.trim()) return address
@@ -195,6 +220,7 @@ export class OwleryService implements CompanyMail {
           trackingConfigSet: row.trackingConfigSet,
           mode: 'own' as const,
           tenant: null,
+          accountId: null,
         }
       : managed
         ? {
@@ -211,6 +237,7 @@ export class OwleryService implements CompanyMail {
             trackingConfigSet: managed.trackingConfigSet,
             mode: 'managed' as const,
             tenant: managed.tenant,
+            accountId: managedAccountId(managed),
           }
         : null
     this.cache = { at: now, value }
@@ -385,6 +412,7 @@ export class OwleryService implements CompanyMail {
         raw: input.raw,
         ...(configurationSet ? { configurationSet } : {}),
         ...(s.tenant ? { tenantName: s.tenant } : {}),
+        ...pinnedIdentity(s, fromAddress),
         tags: { [WEBMAIL_TAG]: '1' },
       }))
     } catch (err) {
@@ -464,6 +492,7 @@ export class OwleryService implements CompanyMail {
         ...(configurationSet ? { configurationSet } : {}),
         ...(row.headers && row.headers.length > 0 ? { headers: row.headers } : {}),
         ...(s.tenant ? { tenantName: s.tenant } : {}),
+        ...pinnedIdentity(s, row.fromAddress),
         tags: { [LOG_ID_TAG]: row.id },
       })
       await this.deps.log.updateMessage(row.id, { status: 'sent', sesMessageId: messageId })

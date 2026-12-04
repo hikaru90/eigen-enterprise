@@ -1,6 +1,5 @@
 import type { AssistantAttachment } from './attachments'
 import type { ApprovalModeState, AssistantConversation } from './types'
-import { ArtifactPanel } from './artifact-panel-state.svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { AiUsageToday } from '$lib/ai-usage/usage'
 import {
@@ -14,6 +13,8 @@ import {
   consumeChatNdjsonStream,
   ChatStreamError,
 } from '$lib/chat/consume-chat-ndjson'
+import { m } from '$lib/paraglide/messages.js'
+import { ArtifactPanel } from './artifact-panel-state.svelte'
 import {
   assistantTurnFromResponse,
   failedTurn,
@@ -23,6 +24,7 @@ import {
   withApprovalStatus,
   withRunningStepsStopped,
   withToolStepFinished,
+  compactionTurn,
   type NucleusChatEntry,
   type NucleusTurn,
 } from './nucleus-chat'
@@ -45,6 +47,12 @@ type ChatRequestBody =
   | { bootstrap: true; onboardingHandoff: true; sessionId?: string }
   | { bootstrap: true; approvalContinuation: string; sessionId?: string }
 
+/** While a turn runs on the server without this page, the chat reads it again this often. */
+export const BACKGROUND_POLL_MS = 1000
+
+/** What the chat says while a turn runs on the server that this page no longer streams. */
+export const backgroundStatus = (): string => m.chat_background_status()
+
 export type ConversationLoad = 'idle' | 'loading' | 'ready' | 'failed'
 
 /** How an edited message went: sent, refused (the conversation stays as it was), or the turn failed. */
@@ -55,6 +63,9 @@ type StreamTurn = {
   userKey: string
   replaced?: { at: number; entries: NucleusChatEntry[] }
 }
+
+/** One memory the chat saved (wish 390d1756): `id` counts the saves, so each plays its +1 and toast once. */
+export type MemorySave = { id: number; source: 'brain' | 'proactive'; gist: string | null }
 
 /**
  * The company agent's chat (moved from `/` into the assistant panel, polish
@@ -77,6 +88,14 @@ export class AssistantChat {
   approvalErrors = $state<Record<string, string>>({})
   /** Bumped on "New conversation": the view remounts its composer state. */
   generation = $state(0)
+  /** The past chat opened from History (its run id); null: the current conversation. */
+  run = $state<number | null>(null)
+  /**
+   * A turn of this conversation runs on the server, but not in this page's
+   * stream (the person left the chat while it worked, wish 7cab338c): the
+   * chat shows it working and reads the transcript again until it ends.
+   */
+  background = $state(false)
   /**
    * The person's AI use today against the daily cap (GET /api/assistant/usage →
    * settings.my_ai_usage): null until read; read again after every reply.
@@ -84,6 +103,13 @@ export class AssistantChat {
   usage = $state<AiUsageToday | null>(null)
   /** The last usage read failed (the meter says so instead of showing a stale amount). */
   usageFailed = $state(false)
+  /** A Compact request is running (wish e4b3ffab). */
+  compacting = $state(false)
+  /** How the last Compact went, when it did not add a marker: nothing to compact yet, or it failed. */
+  compactResult = $state<'nothing_to_compact' | 'failed' | null>(null)
+  /** The latest memory a turn saved (memory.saved stream lines): the brain's +1 and the toast. */
+  memorySaved = $state<MemorySave | null>(null)
+  #memorySaves = 0
 
   /** The artifact the assistant created or changed, open beside the chat (plan/phase-artifacts.md). */
   readonly artifact: ArtifactPanel
@@ -101,6 +127,11 @@ export class AssistantChat {
   #sentFiles = new SvelteMap<string, AssistantAttachment[]>()
   #abort: AbortController | null = null
   #loading: Promise<void> | null = null
+  /** Bumped per load: a load that was overtaken (another chat opened meanwhile) is dropped. */
+  #loadSeq = 0
+  /** The conversation URL last loaded (what a background turn's poll reads again). */
+  #url = ''
+  #pollTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(deps: AssistantChatDeps) {
     this.#deps = deps
@@ -143,7 +174,9 @@ export class AssistantChat {
   /** Read the person's AI use today (the meter); a failure is shown, never a stale amount. */
   async refreshUsage(): Promise<void> {
     try {
-      const res = await this.#deps.fetch('/api/assistant/usage', { headers: { accept: 'application/json' } })
+      const res = await this.#deps.fetch('/api/assistant/usage', {
+        headers: { accept: 'application/json' },
+      })
       if (!res.ok) throw new Error(`usage read failed: HTTP ${res.status}`)
       this.usage = (await res.json()) as AiUsageToday
       this.usageFailed = false
@@ -158,10 +191,33 @@ export class AssistantChat {
   ensureLoaded(): Promise<void> {
     if (this.load === 'ready') return Promise.resolve()
     if (this.#loading) return this.#loading
-    this.#loading = this.#fetchConversation().finally(() => {
-      this.#loading = null
+    return this.#startLoad(
+      this.run === null
+        ? '/api/assistant/conversation'
+        : `/api/assistant/conversation?run=${this.run}`,
+    )
+  }
+
+  /**
+   * Open a past chat of this person from History (wish b1790492) as the chat
+   * itself: its transcript replaces the one shown, and the next message
+   * continues that conversation (its session).
+   */
+  openRun(runId: number): Promise<void> {
+    this.reset()
+    this.run = runId
+    this.load = 'idle'
+    return this.#startLoad(`/api/assistant/conversation?run=${runId}`)
+  }
+
+  #startLoad(url: string, replace = false): Promise<void> {
+    const seq = ++this.#loadSeq
+    this.#url = url
+    const loading = this.#fetchConversation(url, seq, replace).finally(() => {
+      if (this.#loading === loading) this.#loading = null
     })
-    return this.#loading
+    this.#loading = loading
+    return loading
   }
 
   /** Retry after a failed load. */
@@ -170,16 +226,19 @@ export class AssistantChat {
     return this.ensureLoaded()
   }
 
-  async #fetchConversation(): Promise<void> {
-    this.load = 'loading'
+  async #fetchConversation(url: string, seq: number, replace: boolean): Promise<void> {
+    // A background turn's poll keeps the transcript on screen while it reads.
+    if (!replace) this.load = 'loading'
     try {
-      const res = await this.#deps.fetch('/api/assistant/conversation', {
+      const res = await this.#deps.fetch(url, {
         headers: { accept: 'application/json' },
       })
       if (!res.ok) throw new Error(`conversation load failed: HTTP ${res.status}`)
       const body = (await res.json()) as AssistantConversation
-      // Live turns that arrived before the load finished stay after the saved ones.
-      const live = this.entries
+      if (seq !== this.#loadSeq) return
+      // Live turns that arrived before the load finished stay after the saved ones
+      // (a poll replaces the transcript: nothing streams live meanwhile).
+      const live = replace ? [] : this.entries
       this.entries = []
       for (const turn of body.turns) this.#append(turn)
       for (const entry of live) this.entries.push(entry)
@@ -189,12 +248,45 @@ export class AssistantChat {
       this.isAdmin = body.isAdmin
       this.approvalMode = body.approvalMode
       this.load = 'ready'
+      this.#followBackground(body.running)
       this.#changed()
-      void this.refreshUsage()
+      if (!this.background) void this.refreshUsage()
     } catch (err) {
+      if (seq !== this.#loadSeq) return
+      this.#endBackground()
       console.error('[assistant] conversation load failed', err)
       this.load = 'failed'
     }
+  }
+
+  /**
+   * The loaded conversation's turn still runs on the server: show it working
+   * and read the transcript again shortly; once it ended, the chat is free.
+   * A turn this page streams itself is shown by its stream, not here.
+   */
+  #followBackground(running: boolean): void {
+    if (running && this.#abort === null) {
+      this.background = true
+      this.busy = true
+      this.status = backgroundStatus()
+      const seq = this.#loadSeq
+      this.#pollTimer = setTimeout(() => {
+        this.#pollTimer = null
+        if (seq === this.#loadSeq) void this.#startLoad(this.#url, true)
+      }, BACKGROUND_POLL_MS)
+    } else if (this.background) {
+      this.#endBackground()
+    }
+  }
+
+  /** Stop following a background turn (it ended, or another chat opened); the turn itself runs on. */
+  #endBackground(): void {
+    if (this.#pollTimer !== null) clearTimeout(this.#pollTimer)
+    this.#pollTimer = null
+    if (!this.background) return
+    this.background = false
+    this.busy = false
+    this.status = null
   }
 
   /**
@@ -216,7 +308,11 @@ export class AssistantChat {
    * and, on the server, in what the model sees — then the request runs again.
    * A refusal (the message is no longer editable) puts the conversation back.
    */
-  async resend(key: string, text: string, attachments: AssistantAttachment[] = []): Promise<ResendOutcome> {
+  async resend(
+    key: string,
+    text: string,
+    attachments: AssistantAttachment[] = [],
+  ): Promise<ResendOutcome> {
     const message = text.trim()
     if ((!message && attachments.length === 0) || this.busy) return 'refused'
     const at = this.entries.findIndex((e) => e.key === key)
@@ -269,9 +365,16 @@ export class AssistantChat {
     await this.#stream({ bootstrap: true, onboardingHandoff: true })
   }
 
-  /** A fresh chat session: the next message starts a new conversation. */
+  /**
+   * A fresh chat session: the next message starts a new conversation. A turn
+   * still running in the chat left behind runs on on the server (wish
+   * 7cab338c): this page only stops listening to it; coming back shows it.
+   */
   reset(): void {
-    this.stop()
+    this.#deps.cancelSpeak()
+    this.#abort?.abort()
+    this.#endBackground()
+    this.run = null
     this.entries = []
     this.#sentFiles.clear()
     this.sessionId = null
@@ -282,9 +385,43 @@ export class AssistantChat {
     this.#changed()
   }
 
+  /** The explicit Stop of the turn this page streams. */
   stop(): void {
     this.#deps.cancelSpeak()
     this.#abort?.abort()
+  }
+
+  /**
+   * Compact this conversation now (wish e4b3ffab; POST /api/assistant/conversation/compact =
+   * assistant.conversation_compact): older turns become a summary in the agent's context, and
+   * the transcript gets the quiet marker. Every message stays visible.
+   */
+  async compact(): Promise<void> {
+    const sessionId = this.sessionId
+    if (!sessionId || this.busy || this.compacting) return
+    this.compacting = true
+    this.compactResult = null
+    try {
+      const res = await this.#deps.fetch('/api/assistant/conversation/compact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      })
+      if (!res.ok) {
+        console.error('[assistant] compact failed', { status: res.status, body: await res.text() })
+        this.compactResult = 'failed'
+        return
+      }
+      const body = (await res.json()) as { outcome?: unknown }
+      if (body.outcome === 'compacted') this.#append(compactionTurn())
+      else if (body.outcome === 'nothing_to_compact') this.compactResult = 'nothing_to_compact'
+      else throw new Error(`compact answered an unknown outcome: ${JSON.stringify(body.outcome)}`)
+    } catch (err) {
+      console.error('[assistant] compact failed', err)
+      this.compactResult = 'failed'
+    } finally {
+      this.compacting = false
+    }
   }
 
   /**
@@ -305,8 +442,8 @@ export class AssistantChat {
         ...this.approvalErrors,
         [approvalId]:
           err instanceof ApprovalRequestFailed && err.status === 409
-            ? 'This request was already decided.'
-            : 'That did not go through. Please try again.',
+            ? m.chat_approval_already_decided()
+            : m.chat_approval_failed(),
       }
       return
     } finally {
@@ -351,6 +488,13 @@ export class AssistantChat {
             if (turn && generation === this.generation) this.#accepted(turn.userKey, event)
             return
           }
+          if (event.type === 'memory.saved') {
+            if (generation === this.generation) {
+              this.#memorySaves += 1
+              this.memorySaved = { id: this.#memorySaves, source: event.source, gist: event.gist }
+            }
+            return
+          }
           if (event.type === 'tool_result' && event.tool === 'answer_question') {
             answerPreview = event.preview
           }
@@ -382,7 +526,7 @@ export class AssistantChat {
     } catch (err) {
       if (generation !== this.generation) return 'failed'
       if ((err as Error)?.name === 'AbortError') {
-        this.#append(failedTurn('Stopped.'))
+        this.#append(failedTurn(m.chat_stopped()))
       } else {
         console.error('[assistant] chat stream failed', err)
         // No raw error text reaches the user (code <-> harness <-> user).

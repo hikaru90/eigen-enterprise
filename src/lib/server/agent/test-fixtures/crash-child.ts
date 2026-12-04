@@ -25,6 +25,8 @@ const deps = {
   mirrorResumedChatTurn: async () => {
     throw new Error('crash child never mirrors')
   },
+  onChatExchange: async () => {},
+  onChatCompacted: async () => {},
 }
 
 if (mode === 'background') {

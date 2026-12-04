@@ -1,3 +1,4 @@
+import { m } from '$lib/paraglide/messages.js'
 /**
  * The one door in the Ask bar (plan/concept-memory-one-door.md M1): what the person types or
  * says goes to memory.route_input (POST /api/assistant/route) first. Jev decides; only a
@@ -78,7 +79,7 @@ export class OneDoor {
     }
     const data = (await res.json().catch(() => null)) as (RouteResult & { error?: string }) | { error?: string } | null
     if (!res.ok || !data || !('outcome' in data)) {
-      this.state = { kind: 'failed', text, error: data?.error ?? `The brain could not take this in (HTTP ${res.status}).` }
+      this.state = { kind: 'failed', text, error: data?.error ?? m.brain_take_in_failed({ status: res.status }) }
       return
     }
     if (data.outcome === 'chat') {

@@ -1,11 +1,14 @@
 import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import type { EmbedPayload } from '$lib/module-host/embed'
+import { m } from '$lib/paraglide/messages.js'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
 /**
  * The app shell's navigation (phase-cohesion rule 1, phase-workspace W-7,
- * polish P-1/P-2): one fixed order — Messages, AI Co-workers, Calls, Calendar,
- * Website, Email, Brand, Memory, Drive, Company, Settings. The assistant is not a nav
+ * polish P-1/P-2): one fixed order — Messages, Calls, Calendar,
+ * Website, Email, Projects (the Memory module, wish b3333130), Drive, Company, Settings.
+ * AI Co-workers and Brand have no entry of their own (wishes d432ec2c, 8a2ddc1d, 95027aca):
+ * both are Company sections ($lib/shell/company-nav), Company is current on their pages. The assistant is not a nav
  * entry: it is the shell's top bar and panel on every page. The dashboard at
  * `/` is the company badge at the top of the sidebar, not an entry either.
  * Module entries come from the module registry (name + activation state); a
@@ -42,13 +45,32 @@ export { moduleHref }
  * page in the plugin route map ($lib/plugins/routes) — the same map the
  * plugin gate reads, so a dimmed entry leads to its switched-off page.
  */
-const FIXED_ORDER = ['messages', 'calls', 'calendar', 'website', 'email', 'brand', 'memory', 'drive'] as const
+const FIXED_ORDER = ['messages', 'calls', 'calendar', 'website', 'email', 'memory', 'drive'] as const
 
-const COWORKERS_NAV: ShellNavItem = {
-  id: 'coworkers',
-  name: 'AI Co-workers',
-  href: '/coworkers',
-  active: true,
+/**
+ * Plugins with no sidebar entry although they have pages (wish 95027aca):
+ * Brand is a Company section (8a2ddc1d) and reached from ⌘K; Company is the
+ * current entry on its pages.
+ */
+export const NOT_IN_SIDEBAR = ['brand'] as const
+
+/**
+ * Entry names that are not the manifest's (en + de messages): Memory is
+ * "Projects" — the GTD view of tasks and projects the brain derives from
+ * thoughts (wish b3333130); Calls says what it is in German too (8961da08).
+ */
+const NAMES: Readonly<Record<string, () => string>> = {
+  memory: () => m.nav_projects(),
+  calls: () => m.nav_calls(),
+}
+
+/**
+ * Pages that live under one plugin's address but belong to another entry:
+ * the questions page stays at /m/memory/questions, but questions left
+ * Projects for Messages (wish b3333130).
+ */
+const EXTRA_MATCH: Readonly<Record<string, readonly string[]>> = {
+  messages: ['/m/memory/questions'],
 }
 
 /**
@@ -84,7 +106,7 @@ function companyItem(capabilities: Capabilities): ShellNavItem[] {
   const match = companySections(capabilities)
     .map((s) => s.href)
     .filter((h) => h !== href)
-  return [{ id: 'company', name: 'Company', href, active: true, ...(match.length > 0 ? { match } : {}) }]
+  return [{ id: 'company', name: m.nav_company(), href, active: true, ...(match.length > 0 ? { match } : {}) }]
 }
 
 export function buildShellNav(
@@ -92,31 +114,31 @@ export function buildShellNav(
   activations: Map<string, boolean>,
   capabilities: Capabilities,
 ): ShellNav {
-  const inShell: readonly string[] = IN_SHELL
+  const hidden: readonly string[] = [...IN_SHELL, ...NOT_IN_SIDEBAR]
   const visible = manifests.filter(
-    (m) => m.internal !== true && !(m.id in NESTED_IN) && !inShell.includes(m.id),
+    (mf) => mf.internal !== true && !(mf.id in NESTED_IN) && !hidden.includes(mf.id),
   )
-  const moduleItem = (m: ManifestLike): ShellNavItem => {
-    const match = nestedMatch(m.id)
+  const moduleItem = (mf: ManifestLike): ShellNavItem => {
+    const match = [...nestedMatch(mf.id), ...(EXTRA_MATCH[mf.id] ?? [])]
     return {
-      id: m.id,
-      name: m.name,
-      href: PLUGIN_ROUTES[m.id]?.page ?? moduleHref(m.id),
-      active: activations.get(m.id) === true,
+      id: mf.id,
+      name: NAMES[mf.id]?.() ?? mf.name,
+      href: PLUGIN_ROUTES[mf.id]?.page ?? moduleHref(mf.id),
+      active: activations.get(mf.id) === true,
       ...(match.length > 0 ? { match } : {}),
     }
   }
-  const known = (id: string): ShellNavItem[] => visible.filter((m) => m.id === id).map(moduleItem)
+  const known = (id: string): ShellNavItem[] => visible.filter((mf) => mf.id === id).map(moduleItem)
   const fixed: readonly string[] = FIXED_ORDER
-  const others = visible.filter((m) => !fixed.includes(m.id)).map(moduleItem)
+  const others = visible.filter((mf) => !fixed.includes(mf.id)).map(moduleItem)
 
   const items: ShellNavItem[] = [
-    ...known('messages'),
-    COWORKERS_NAV,
-    ...FIXED_ORDER.filter((id) => id !== 'messages').flatMap(known),
+    // No AI Co-workers entry (Contribute d432ec2c): it is a Company section, Company is current on /coworkers.
+    ...FIXED_ORDER.flatMap(known),
     ...others,
     ...companyItem(capabilities),
-    { id: 'settings', name: 'Settings', href: '/settings', active: true },
+    // Brand's pages belong to Company now (8a2ddc1d), not Settings.
+    { id: 'settings', name: m.nav_settings(), href: '/settings', active: true },
   ]
   return { items: items.filter((item) => canOpen(capabilities, item.href)) }
 }

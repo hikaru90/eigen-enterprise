@@ -5,11 +5,12 @@
   import SendingKeys from '$lib/components/email/sending-keys.svelte'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps = $props()
   /** The key just created (shown once) fills the example; otherwise the env var. */
   let createdKey = $state<string | null>(null)
-  const from = $derived(data.sender ?? 'hello@yourcompany.com')
+  const from = $derived(data.sender ?? m.email_ses_from_placeholder())
   const curl = $derived(
     `curl -X POST ${data.endpoint} \\\n` +
       `  -H "Authorization: Bearer ${createdKey ?? '$EE_API_KEY'}" \\\n` +
@@ -23,76 +24,59 @@
       `  }'`,
   )
 
-  const FIELDS: [string, string, string][] = [
-    ['to', 'required', 'One recipient address.'],
-    ['subject', 'required*', 'The subject line.'],
-    [
-      'text',
-      'required*',
-      'The plain-text body. Without html, ee builds a simple html version from it.',
-    ],
-    ['html', 'optional', 'The html body.'],
-    [
-      'from',
-      'optional',
-      'One of your senders (Email › Senders). Leave it out to use the default sender.',
-    ],
-    ['replyTo', 'optional', 'Where replies go.'],
-    [
-      'scheduledAt',
-      'optional',
-      'Send later: an ISO time like 2026-12-01T09:00:00Z, within 30 days.',
-    ],
-    [
-      'templateId',
-      'optional',
-      'Send a saved template (Email › Templates) instead of subject, text and html.',
-    ],
+  const required = () => m.email_api_required()
+  const requiredUnlessTemplate = () => `${m.email_api_required()}*`
+  const optional = () => m.email_api_optional()
+  const FIELDS: [string, () => string, () => string][] = [
+    ['to', required, m.email_api_field_to],
+    ['subject', requiredUnlessTemplate, m.email_api_field_subject],
+    ['text', requiredUnlessTemplate, m.email_api_field_text],
+    ['html', optional, m.email_api_field_html],
+    ['from', optional, m.email_api_field_from],
+    ['replyTo', optional, m.email_api_field_reply_to],
+    ['scheduledAt', optional, m.email_api_field_scheduled_at],
+    ['templateId', optional, m.email_api_field_template_id],
     [
       'variables',
-      'optional',
-      'With a templateId: its {{ variables }} as text, like { "firstName": "Ada" }.',
+      optional,
+      () =>
+        m.email_api_field_variables({
+          variables: '{{ variables }}',
+          example: '{ "firstName": "Ada" }',
+        }),
     ],
-    [
-      'idempotencyKey',
-      'optional',
-      'Any unique text per mail. Retrying with the same key never sends twice (24 hours).',
-    ],
+    ['idempotencyKey', optional, m.email_api_field_idempotency_key],
   ]
-  const ANSWERS: [string, string][] = [
+  const ANSWERS: [string, () => string][] = [
     [
       '200',
-      '{ "id", "status": "sent" | "scheduled" | "suppressed", "to" } — the id is the entry in Email › Logs.',
+      () =>
+        m.email_api_answer_200({
+          shape: '{ "id", "status": "sent" | "scheduled" | "suppressed", "to" }',
+        }),
     ],
-    ['400', 'Something in the body is wrong; "fields" says what.'],
-    ['401 / 403', 'The key is missing, revoked, or may not send mail.'],
-    [
-      '404 / 422',
-      'The templateId does not exist, or a variable is missing ("missing" lists them).',
-    ],
-    ['429', 'More than 60 mails a minute from one key; wait the Retry-After seconds.'],
-    [
-      '502 / 503',
-      'Amazon refused the mail, or email is not connected yet; "message" says why in plain words.',
-    ],
+    ['400', m.email_api_answer_400],
+    ['401 / 403', m.email_api_answer_401],
+    ['404 / 422', m.email_api_answer_404],
+    ['429', m.email_api_answer_429],
+    ['502 / 503', m.email_api_answer_502],
   ]
 </script>
 
-<svelte:head><title>{docTitle('API', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_api_doc_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Send email from your app"
-  description="Your website, shop or script can send mail as your company with one HTTPS request. It goes through the same senders, suppression list and logs as everything else."
+  title={m.email_api_title()}
+  description={m.email_api_description()}
 />
 
 <div class="mt-6 grid max-w-4xl gap-8">
   <section aria-labelledby="step-key" data-testid="api-step-key">
     <h3 id="step-key" class="text-sm font-medium">
-      <span class="text-muted-foreground">1.</span> Create a sending key
+      <span class="text-muted-foreground">1.</span> {m.email_api_step_key()}
     </h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      A key is a password for your app: whoever has it can send mail as your company, nothing else.
-      Make one per app, so you can revoke one without touching the others.
+      {m.email_api_step_key_hint()}
     </p>
     <div class="mt-3">
       <SendingKeys canManage={data.email.isAdmin} onCreated={(k) => (createdKey = k)} />
@@ -101,17 +85,14 @@
 
   <section aria-labelledby="step-send" data-testid="api-step-send">
     <h3 id="step-send" class="text-sm font-medium">
-      <span class="text-muted-foreground">2.</span> Send a mail
+      <span class="text-muted-foreground">2.</span> {m.email_api_step_send()}
     </h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      Run this in a terminal to try it{createdKey
-        ? ' — it already contains your new key'
-        : ' (put your key in EE_API_KEY first)'}. Your app sends the same request with its HTTP
-      library.
+      {createdKey ? m.email_api_step_send_hint_key() : m.email_api_step_send_hint_env()}
     </p>
     {#if !data.sender}
       <p class="mt-2 text-sm text-destructive">
-        Connect Amazon SES under Setup › Account first; until then the request answers 503.
+        {m.email_api_not_connected()}
       </p>
     {/if}
     <div class="relative mt-3">
@@ -119,35 +100,35 @@
         class="overflow-x-auto rounded-lg bg-muted px-4 py-3 pr-12 font-mono text-xs leading-relaxed"
         data-testid="api-curl">{curl}</pre>
       <div class="absolute top-2 right-2">
-        <CopyButton value={curl} label="Copy the example" testid="api-curl-copy" />
+        <CopyButton value={curl} label={m.email_api_copy_example()} testid="api-curl-copy" />
       </div>
     </div>
     <p class="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-      Endpoint: <code class="font-mono">{data.endpoint}</code>
-      <CopyButton value={data.endpoint} label="Copy the endpoint" />
+      {m.email_api_endpoint()} <code class="font-mono">{data.endpoint}</code>
+      <CopyButton value={data.endpoint} label={m.email_api_copy_endpoint()} />
     </p>
   </section>
 
   <section aria-labelledby="step-check">
     <h3 id="step-check" class="text-sm font-medium">
-      <span class="text-muted-foreground">3.</span> Check it arrived
+      <span class="text-muted-foreground">3.</span> {m.email_api_step_check()}
     </h3>
     <p class="mt-1 text-sm text-muted-foreground">
-      Every mail appears in <a class="underline underline-offset-4" href={resolve('/m/email/logs')}
-        >Logs</a
-      > with what happened to it — delivered, bounced, opened.
+      {m.email_api_step_check_before()} <a class="underline underline-offset-4" href={resolve('/m/email/logs')}
+        >{m.email_logs_title()}</a
+      > {m.email_api_step_check_after()}
     </p>
   </section>
 
   <section aria-labelledby="ref-heading" class="border-t border-border pt-6">
-    <h3 id="ref-heading" class="text-sm font-medium">Reference</h3>
-    <p class="mt-1 text-xs text-muted-foreground">* unless you send a templateId.</p>
+    <h3 id="ref-heading" class="text-sm font-medium">{m.email_api_reference()}</h3>
+    <p class="mt-1 text-xs text-muted-foreground">{m.email_api_unless_template()}</p>
     <div class="mt-3 overflow-x-auto rounded-lg border border-border">
       <table class="w-full text-left text-sm">
         <thead class="border-b border-border text-xs text-muted-foreground">
           <tr
-            ><th class="px-4 py-2 font-medium">Field</th><th class="px-4 py-2 font-medium"></th><th
-              class="px-4 py-2 font-medium">What it is</th
+            ><th class="px-4 py-2 font-medium">{m.email_api_field()}</th><th class="px-4 py-2 font-medium"></th><th
+              class="px-4 py-2 font-medium">{m.email_api_what_it_is()}</th
             ></tr
           >
         </thead>
@@ -155,8 +136,8 @@
           {#each FIELDS as [name, need, what] (name)}
             <tr>
               <td class="px-4 py-2 font-mono text-xs">{name}</td>
-              <td class="px-4 py-2 text-xs text-muted-foreground">{need}</td>
-              <td class="px-4 py-2 text-muted-foreground">{what}</td>
+              <td class="px-4 py-2 text-xs text-muted-foreground">{need()}</td>
+              <td class="px-4 py-2 text-muted-foreground">{what()}</td>
             </tr>
           {/each}
         </tbody>
@@ -166,13 +147,12 @@
       {#each ANSWERS as [code, what] (code)}
         <div class="flex gap-4">
           <dt class="w-20 shrink-0 font-mono text-xs leading-5">{code}</dt>
-          <dd class="text-muted-foreground">{what}</dd>
+          <dd class="text-muted-foreground">{what()}</dd>
         </div>
       {/each}
     </dl>
     <p class="mt-4 text-sm text-muted-foreground">
-      Building with a coding agent? Point it at <code class="font-mono">{data.howtoUrl}</code> — it explains
-      the same request for agents.
+      {m.email_api_agent_before()} <code class="font-mono">{data.howtoUrl}</code> {m.email_api_agent_after()}
     </p>
   </section>
 </div>

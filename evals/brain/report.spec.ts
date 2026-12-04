@@ -1,3 +1,4 @@
+import type { RecallItem } from './arms'
 import type { ItemResult } from './grade'
 import type { StaticResult } from './static'
 import { describe, expect, it } from 'vitest'
@@ -49,13 +50,30 @@ describe('the eval report', () => {
   })
 
   it('a static (no-model) report carries the tool-level scores', () => {
-    const r = buildReport({ mode: 'static', provider: 'none', sha: 'abc1234', date: '2026-11-20', anchor: new Date('2026-11-20T10:00:00Z'), items: [], static: STATIC, cost: null, notes: [] })
+    const r = buildReport({ mode: 'static', provider: 'none', sha: 'abc1234', date: '2026-11-20', anchor: new Date('2026-11-20T10:00:00Z'), items: [], static: STATIC, cost: null, notes: [], arm: 'a0', recall: [] })
     expect(r.staticSummary).toEqual({ leaksAtToolLevel: 1, leakChecks: { passed: 1, total: 2 }, knowsReachable: { reachable: 0, total: 1 } })
-    expect(reportFileStem(r)).toBe('2026-11-20-abc1234-static')
+    expect(reportFileStem(r)).toBe('2026-11-20-abc1234-static-a0')
+  })
+
+  it('carries the arm and its static recall@10, per suite and per question type, into JSON and markdown', () => {
+    const recall: RecallItem[] = [
+      { id: 'K1', suite: 'knows', qtype: 'needle', asker: 'jonas', gold: ['a'], hit: ['a'], missing: [], recall: 1, recallAll: 1 },
+      { id: 'O1', suite: 'overview', qtype: 'overview', asker: 'jonas', gold: ['a', 'b'], hit: ['a'], missing: ['b'], recall: 0.5, recallAll: 1 },
+    ]
+    const r = buildReport({ mode: 'static', provider: 'none', sha: 'abc1234', date: '2026-11-20', anchor: new Date('2026-11-20T10:00:00Z'), items: [], static: STATIC, cost: null, notes: [], arm: 'a0', recall })
+    expect(r.arm).toBe('a0')
+    expect(r.recall.k).toBe(10)
+    expect(r.recall.summary.bySuite.overview.meanRecall).toBe(0.5)
+    expect(reportFileStem(r)).toBe('2026-11-20-abc1234-static-a0')
+    const md = toMarkdown(r)
+    expect(md).toContain('## Static recall@10 (arm a0, no model)')
+    expect(md).toContain('| overview (suite) | 1 | 50% | 0/1 | 100% |')
+    expect(md).toContain('| needle | 1 | 100% | 1/1 | 100% |')
+    expect(md).toContain('- O1 missing b')
   })
 
   it('the markdown says what was measured and what was not', () => {
-    const r = buildReport({ mode: 'static', provider: 'none', sha: 'abc1234', date: '2026-11-20', anchor: new Date('2026-11-20T10:00:00Z'), items: [], static: STATIC, cost: null, notes: ['baseline not measured: no provider'] })
+    const r = buildReport({ mode: 'static', provider: 'none', sha: 'abc1234', date: '2026-11-20', anchor: new Date('2026-11-20T10:00:00Z'), items: [], static: STATIC, cost: null, notes: ['baseline not measured: no provider'], arm: 'a0', recall: [] })
     const md = toMarkdown(r)
     expect(md).toContain('# Brain eval — 2026-11-20 abc1234 (static)')
     expect(md).toContain('Leak tests at tool level: 1/2 pass')

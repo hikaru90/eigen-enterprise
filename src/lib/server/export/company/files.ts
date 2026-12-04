@@ -3,6 +3,7 @@ import type postgres from 'postgres'
 import { join } from 'node:path'
 import { env } from '$lib/server/env/private-env'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
+import { driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
 import { DM_FILE } from './rules'
 
 /**
@@ -69,7 +70,8 @@ async function present(blobs: BlobStore, sha: string, what: string): Promise<() 
 export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<ExportFile> {
   const root = resolveDriveStorageDir(env)
   const key = driveBlobKey(env)
-  const drive = diskBlobStore(root, key)
+  // Drive's own blobs: the disk or, once S3 is saved, the bucket (live-storage.ts). The side stores stay on disk.
+  const drive = driveBlobStoreVia(sql, env)
   const folders = await sql<DriveFolderRow[]>`SELECT id, parent_id, name FROM drive_folder WHERE trashed_at IS NULL`
   const live = await sql.unsafe<(DriveFileRow & { sha256: string })[]>(
     `SELECT t.id, t.folder_id, t.name, t.sha256 FROM drive_file t

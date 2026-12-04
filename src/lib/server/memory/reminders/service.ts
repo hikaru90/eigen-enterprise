@@ -13,8 +13,10 @@ import { dueOccurrences, nextOccurrence, ReminderScheduleError, validateSchedule
  * reminder with the oldest open occurrence and how many are open.
  *
  * The state is one mark per reminder, `handledThrough`: every occurrence at or
- * before it is handled. Ticking off moves it to the oldest open occurrence (or
- * the latest, with `all`). Pausing stops occurrences; resuming starts from
+ * before it is handled. Ticking off (Done) moves it to the latest open occurrence:
+ * one Done ends what is due, however many were missed (wish 562a9a75); with
+ * `all: false` only the oldest is ticked off. The alarm's notifications then
+ * close on every device (clearAlarm). Pausing stops occurrences; resuming starts from
  * now, so what fell in the pause is skipped, not owed. A changed rhythm
  * (weekdays, time, zone) likewise starts from now; a changed title or note
  * leaves what is due alone. What is due is computed on read; only the alarm
@@ -25,6 +27,12 @@ export type ReminderDeps = {
   store: ReminderStore
   /** The person's time zone (Settings), for a reminder created without one. */
   timeZoneOf: (userId: string) => Promise<string>
+  /**
+   * Closes the reminder's alarm notifications on all of the person's devices (a clear push for
+   * the tag `reminder-<id>`, wish 562a9a75): sent once nothing pushed is calling for them any
+   * more — done, snoozed, paused or deleted.
+   */
+  clearAlarm: (userId: string, reminderId: string) => Promise<void>
   now?: () => Date
   newId?: () => string
 }
@@ -61,6 +69,8 @@ export class ReminderError extends Error {
 }
 
 export const REMINDERS_URL = '/m/memory/reminders'
+/** One notification per reminder: each alarm replaces the last (same tag) and a clear closes it. */
+export const reminderAlarmTag = (reminderId: string) => `reminder-${reminderId}`
 export const REMINDER_LIMIT = 100
 const TITLE_MAX = 200
 const NOTE_MAX = 2000
@@ -108,6 +118,19 @@ function view(r: Reminder, now: Date): ReminderView {
     nextAt: active ? nextOccurrence(scheduleOf(r), now).toISOString() : null,
     due: due ? { oldestAt: due.oldest.toISOString(), latestAt: due.latest.toISOString(), count: due.count } : null,
     snoozedUntil: r.snoozedUntil && r.snoozedUntil.getTime() > now.getTime() ? r.snoozedUntil.toISOString() : null,
+  }
+}
+
+/** An alarm went out for an occurrence that is still open (alarm.ts records notifiedAt). */
+const alarmed = (r: Reminder) => r.notifiedAt !== null && r.notifiedAt.getTime() > r.handledThrough.getTime()
+
+/** Its notifications close on the person's devices; a failed clear never undoes the change. */
+async function clearAlarmOf(d: ReminderDeps, r: Reminder): Promise<void> {
+  if (!alarmed(r)) return
+  try {
+    await d.clearAlarm(r.userId, r.id)
+  } catch (err) {
+    console.error('[reminders] clearing the alarm notifications failed', { reminderId: r.id, message: err instanceof Error ? err.message : String(err) })
   }
 }
 
@@ -193,7 +216,9 @@ export async function updateReminder(
 export async function pauseReminder(d: ReminderDeps, userId: string, id: string): Promise<ReminderView> {
   const r = await own(d, userId, id)
   if (r.status === 'paused') throw new ReminderError('conflict', `'${r.title}' is already paused.`)
-  return patch(d, userId, id, { status: 'paused', snoozedUntil: null })
+  const out = await patch(d, userId, id, { status: 'paused', snoozedUntil: null })
+  await clearAlarmOf(d, r)
+  return out
 }
 
 export async function resumeReminder(d: ReminderDeps, userId: string, id: string): Promise<ReminderView> {
@@ -205,10 +230,11 @@ export async function resumeReminder(d: ReminderDeps, userId: string, id: string
 export async function deleteReminder(d: ReminderDeps, userId: string, id: string): Promise<{ id: string; title: string }> {
   const r = await own(d, userId, id)
   if (!(await d.store.delete(userId, id))) throw new ReminderError('not_found', 'Reminder not found.')
+  await clearAlarmOf(d, r)
   return { id: r.id, title: r.title }
 }
 
-/** Tick off the oldest open occurrence (or all open ones); a running snooze ends. */
+/** Done: tick off every open occurrence (only the oldest with `all: false`); a running snooze ends. */
 export async function completeReminder(d: ReminderDeps, userId: string, id: string, opts: { all?: boolean } = {}): Promise<ReminderView> {
   const r = await own(d, userId, id)
   const at = nowOf(d)
@@ -217,7 +243,10 @@ export async function completeReminder(d: ReminderDeps, userId: string, id: stri
     const next = r.status === 'active' ? ` The next one is ${nextOccurrence(scheduleOf(r), at).toISOString()}.` : ''
     throw new ReminderError('conflict', `Nothing is due on '${r.title}'.${next}`)
   }
-  return patch(d, userId, id, { handledThrough: opts.all ? due.latest : due.oldest, snoozedUntil: null }, { ifHandledThrough: r.handledThrough })
+  const all = opts.all ?? true
+  const out = await patch(d, userId, id, { handledThrough: all ? due.latest : due.oldest, snoozedUntil: null }, { ifHandledThrough: r.handledThrough })
+  if (out.due === null) await clearAlarmOf(d, r)
+  return out
 }
 
 /** Hide the reminder from Needs you for `minutes`, or until an instant (ISO 8601) — within 30 days. */
@@ -238,7 +267,10 @@ export async function snoozeReminder(d: ReminderDeps, userId: string, id: string
     if (until.getTime() <= at.getTime()) throw new ReminderError('invalid', 'A snooze must end in the future.')
   }
   if (until.getTime() - at.getTime() > SNOOZE_MAX_MS) throw new ReminderError('invalid', 'A snooze lasts at most 30 days; pause the reminder for longer.')
-  return patch(d, userId, id, { snoozedUntil: until })
+  const out = await patch(d, userId, id, { snoozedUntil: until })
+  // The alarm rings again when the snooze ends (owedAlarm); until then its notification goes.
+  await clearAlarmOf(d, r)
+  return out
 }
 
 /**

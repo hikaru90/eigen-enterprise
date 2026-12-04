@@ -13,6 +13,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Textarea } from '$lib/components/ui/textarea'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { fileSize } from './display'
 
   /**
@@ -38,12 +39,12 @@
     agent?: AgentReport | null
   } = $props()
 
-  const TITLES = {
-    new: 'New mail',
-    reply: 'Reply',
-    replyAll: 'Reply all',
-    forward: 'Forward',
-  } as const
+  const TITLES: Record<ComposeDraft['mode'], () => string> = {
+    new: m.email_inbox_new_mail,
+    reply: m.drive_sheet_comment_reply,
+    replyAll: m.email_inbox_reply_all,
+    forward: m.email_inbox_forward,
+  }
 
   // The form starts from the draft once; later reloads of the page's data never overwrite what was typed.
   // svelte-ignore state_referenced_locally
@@ -116,18 +117,18 @@
         type="button"
         class="min-w-0 flex-1 truncate text-left text-sm font-semibold"
         onclick={() => (size = 'normal')}
-        aria-label="Restore"
-        ><span id="compose-heading">{subject.trim() || TITLES[draft.mode]}</span></button
+        aria-label={m.drive_bulk_restore()}
+        ><span id="compose-heading">{subject.trim() || TITLES[draft.mode]()}</span></button
       >
     {:else}
       <h3 id="compose-heading" class="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">
-        {TITLES[draft.mode]}
+        {TITLES[draft.mode]()}
       </h3>
       <Button
         type="button"
         size="icon-sm"
         variant="ghost"
-        aria-label="Minimise"
+        aria-label={m.email_inbox_compose_minimise()}
         onclick={() => (size = 'minimised')}><Minus aria-hidden="true" /></Button
       >
       <Button
@@ -135,14 +136,14 @@
         size="icon-sm"
         variant="ghost"
         class="hidden md:inline-flex"
-        aria-label={size === 'large' ? 'Shrink' : 'Expand'}
+        aria-label={size === 'large' ? m.email_inbox_compose_shrink() : m.email_inbox_compose_expand()}
         onclick={() => (size = size === 'large' ? 'normal' : 'large')}
         >{#if size === 'large'}<Minimize2 aria-hidden="true" />{:else}<Maximize2
             aria-hidden="true"
           />{/if}</Button
       >
     {/if}
-    <Button href={discardHref} size="icon-sm" variant="ghost" aria-label="Close"
+    <Button href={discardHref} size="icon-sm" variant="ghost" aria-label={m.graph_close()}
       ><X aria-hidden="true" /></Button
     >
   </header>
@@ -167,7 +168,7 @@
       <ErrorNotice
         {error}
         {agent}
-        attempted="Sending a mail from the inbox"
+        attempted={m.email_inbox_compose_attempted()}
         testid="compose-error"
       />
     {/if}
@@ -176,7 +177,7 @@
     <input type="hidden" name="parentId" value={draft.parentId ?? ''} />
 
     <div class={fieldClass}>
-      <label for="compose-from" class={labelClass}>From</label>
+      <label for="compose-from" class={labelClass}>{m.email_inbox_compose_from()}</label>
       {#if draft.mode === 'new' && draft.fromChoices.length > 1}
         <select
           id="compose-from"
@@ -198,7 +199,7 @@
     </div>
 
     <div class={fieldClass}>
-      <label for="compose-to" class={labelClass}>To</label>
+      <label for="compose-to" class={labelClass}>{m.email_inbox_compose_to()}</label>
       <Input
         dictation={false}
         id="compose-to"
@@ -211,7 +212,7 @@
       />
     </div>
     <div class={fieldClass}>
-      <label for="compose-cc" class={labelClass}>Cc</label>
+      <label for="compose-cc" class={labelClass}>{m.email_inbox_compose_cc()}</label>
       <div class="flex min-w-0 items-center gap-2">
         <Input
           dictation={false}
@@ -230,14 +231,14 @@
             onclick={revealBcc}
             aria-controls="compose-bcc-row"
             aria-expanded="false"
-            data-testid="compose-show-bcc">Bcc</Button
+            data-testid="compose-show-bcc">{m.email_inbox_compose_bcc()}</Button
           >
         {/if}
       </div>
     </div>
     {#if showBcc}
       <div class={fieldClass} id="compose-bcc-row">
-        <label for="compose-bcc" class={labelClass}>Bcc</label>
+        <label for="compose-bcc" class={labelClass}>{m.email_inbox_compose_bcc()}</label>
         <Input
           dictation={false}
           id="compose-bcc"
@@ -253,7 +254,7 @@
       <input type="hidden" name="bcc" value={bcc} />
     {/if}
     <div class={fieldClass}>
-      <label for="compose-subject" class={labelClass}>Subject</label>
+      <label for="compose-subject" class={labelClass}>{m.email_inbox_compose_subject()}</label>
       <Input
         id="compose-subject"
         name="subject"
@@ -264,7 +265,7 @@
       />
     </div>
 
-    <label for="compose-body" class="sr-only">Message</label>
+    <label for="compose-body" class="sr-only">{m.coworkers_message()}</label>
     <Textarea
       id="compose-body"
       name="body"
@@ -278,7 +279,7 @@
     {#if draft.forwarded.length > 0 || draft.notForwarded.length > 0}
       <ul
         class="flex flex-wrap gap-2"
-        aria-label="Forwarded attachments"
+        aria-label={m.email_inbox_compose_forwarded_attachments()}
         data-testid="compose-forwarded"
       >
         {#each draft.forwarded as a, i (i)}
@@ -294,14 +295,14 @@
             class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground"
             data-testid="compose-not-forwarded"
           >
-            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · not included: {a.reason}
+            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename} · {m.email_inbox_compose_not_included({ reason: a.reason })}
           </li>
         {/each}
       </ul>
     {/if}
 
     <div class="grid gap-1">
-      <label for="compose-attachments" class={labelClass}>Attach files (up to 25 MB together)</label
+      <label for="compose-attachments" class={labelClass}>{m.email_inbox_compose_attach()}</label
       >
       <input
         id="compose-attachments"
@@ -318,12 +319,12 @@
         type="submit"
         size="sm"
         disabled={busy || draft.blocked !== null}
-        data-testid="compose-send">{busy ? 'Sending…' : 'Send'}</Button
+        data-testid="compose-send">{busy ? m.email_inbox_compose_sending() : m.wish_composer_send()}</Button
       >
       <Button href={discardHref} size="sm" variant="outline" data-testid="compose-discard"
-        >Discard</Button
+        >{m.email_inbox_compose_discard()}</Button
       >
-      {#if busy}<span class="text-xs text-muted-foreground" role="status">Sending…</span>{/if}
+      {#if busy}<span class="text-xs text-muted-foreground" role="status">{m.email_inbox_compose_sending()}</span>{/if}
     </div>
   </form>
 </section>

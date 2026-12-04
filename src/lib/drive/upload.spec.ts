@@ -1,15 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { DriveApiError, type DriveItem } from './api'
-import {
-  collectDropped,
-  entriesFromPicked,
-  planUpload,
-  runUpload,
-  type ConflictDecision,
-  type DropSource,
-  type UploadApi,
-  type UploadConflict,
-} from './upload'
+import { describe, expect, it } from 'vitest'
+import { collectDropped, entriesFromPicked, planUpload, type DropSource } from './upload'
 
 const file = (name: string, relative = '', size = 1) => {
   const f = new File([new Uint8Array(size)], name)
@@ -18,7 +8,7 @@ const file = (name: string, relative = '', size = 1) => {
 }
 
 /** A directory entry as the browser's drop hands it out (readEntries in batches, then an empty one). */
-function dir(name: string, kids: FileSystemEntry[], batch = 2): FileSystemDirectoryEntry {
+function dir(name: string, kids: FileSystemEntry[], batch = 2, failAfter?: number): FileSystemDirectoryEntry {
   return {
     isDirectory: true,
     isFile: false,
@@ -26,83 +16,25 @@ function dir(name: string, kids: FileSystemEntry[], batch = 2): FileSystemDirect
     createReader: () => {
       let at = 0
       return {
-        readEntries: (ok: (e: FileSystemEntry[]) => void) => {
+        readEntries: (ok: (e: FileSystemEntry[]) => void, err: (e: Error) => void) => {
+          if (failAfter !== undefined && at >= failAfter) return queueMicrotask(() => err(new Error('NotFoundError')))
           const out = kids.slice(at, at + batch)
           at += batch
-          queueMicrotask(() => ok(out))
+          // As Chrome: a later macrotask, never all in the first call.
+          setTimeout(() => ok(out), 0)
         },
       }
     },
   } as unknown as FileSystemDirectoryEntry
 }
-function fileEntry(name: string, fail?: string): FileSystemFileEntry {
+function fileEntry(name: string, fail?: string, size = 1): FileSystemFileEntry {
   return {
     isDirectory: false,
     isFile: true,
     name,
     file: (ok: (f: File) => void, err: (e: Error) => void) =>
-      queueMicrotask(() => (fail ? err(new Error(fail)) : ok(file(name)))),
+      queueMicrotask(() => (fail ? err(new Error(fail)) : ok(file(name, '', size)))),
   } as unknown as FileSystemFileEntry
-}
-
-const folderItem = (id: string, name: string): DriveItem => ({
-  type: 'folder',
-  id,
-  name,
-  parentId: null,
-  ownerId: 'u1',
-  updatedAt: '2026-11-19T00:00:00.000Z',
-  trashedAt: null,
-})
-
-/** A file item the fake server says landed. */
-const landed = (name: string, outcome: 'created' | 'replaced' | 'kept_both' = 'created') => ({
-  ...folderItem(`u-${name}`, name),
-  type: 'file' as const,
-  outcome,
-})
-
-/** For runs where no name is taken: being asked is a test failure. */
-const noClash = async (c: UploadConflict): Promise<ConflictDecision> => {
-  throw new Error(`unexpected clash on ${c.path}`)
-}
-
-function fakeApi(taken: string[] = []): UploadApi & {
-  created: Array<[string | null, string]>
-  sent: Array<[string | null, string]>
-  modes: string[]
-} {
-  let n = 0
-  const created: Array<[string | null, string]> = []
-  const sent: Array<[string | null, string]> = []
-  const modes: string[] = []
-  return {
-    created,
-    sent,
-    modes,
-    createFolder: async (parentId, name) => {
-      created.push([parentId, name])
-      return folderItem(`d${++n}`, name)
-    },
-    upload: async (folderId, files, onConflict) => {
-      const uploaded = []
-      const conflicts = []
-      for (const f of files) {
-        sent.push([folderId, f.name])
-        modes.push(`${f.name}:${onConflict}`)
-        const clash = taken.includes(f.name)
-        if (clash && onConflict === 'fail')
-          conflicts.push({
-            name: f.name,
-            error: `“${f.name}” already exists in Reports.`,
-            existing: { ...folderItem(`old-${f.name}`, f.name), type: 'file' as const },
-          })
-        else if (clash && onConflict === 'keep_both') uploaded.push(landed(`${f.name} (2)`, 'kept_both'))
-        else uploaded.push(landed(f.name, clash ? 'replaced' : 'created'))
-      }
-      return { uploaded, errors: [], conflicts }
-    },
-  }
 }
 
 describe('entriesFromPicked', () => {
@@ -157,134 +89,40 @@ describe('collectDropped', () => {
   })
 })
 
-describe('runUpload', () => {
-  it('recreates the tree under the target, then uploads each file on its own into its folder, with progress', async () => {
-    const api = fakeApi()
-    const progress = vi.fn()
-    const plan = planUpload(entriesFromPicked([file('a', 'T/a'), file('b', 'T/sub/b'), file('c')]))
-    const out = await runUpload(plan, 'target', api, noClash, progress)
-    expect(api.created).toEqual([
-      ['target', 'T'],
-      ['d1', 'sub'],
-    ])
-    expect(api.sent).toEqual([
-      ['d1', 'a'],
-      ['d2', 'b'],
-      ['target', 'c'],
-    ])
-    expect(out).toEqual({ uploaded: 3, replaced: 0, skipped: [], folders: 2, failures: [], stopped: null })
-    expect(api.modes).toEqual(['a:fail', 'b:fail', 'c:fail'])
-    expect(progress).toHaveBeenCalledWith({ done: 0, total: 3, current: 'Creating folder T/sub' })
-    expect(progress).toHaveBeenCalledWith({ done: 1, total: 3, current: 'T/sub/b' })
-    expect(progress).toHaveBeenLastCalledWith({ done: 3, total: 3, current: '' })
+describe('a dropped CAD folder arrives whole (wish a85fa3a4)', () => {
+  const paths = (plan: { files: Array<{ file: File; dirs: string[] }> }) =>
+    plan.files.map((e) => [...e.dirs, e.file.name].join('/')).sort()
+
+  it('reads every batch Chrome hands out (100 at a time): 250 files in one folder, 130 in a subfolder, empty files included', async () => {
+    const top = Array.from({ length: 250 }, (_, i) => fileEntry(`part-${i}.step`, undefined, i % 5 === 0 ? 0 : 10))
+    const sub = Array.from({ length: 130 }, (_, i) => fileEntry(`bolt-${i}.ipt`))
+    const plan = await collectDropped([{ kind: 'dir', entry: dir('Machine', [...top, dir('bolts', sub, 100)], 100) }])
+    expect(plan.files).toHaveLength(380)
+    expect(new Set(paths(plan)).size).toBe(380)
+    expect(plan.files.filter((e) => e.file.size === 0)).toHaveLength(50)
+    expect(plan.folders.map((d) => d.join('/'))).toEqual(['Machine', 'Machine/bolts'])
+    expect(plan.failures).toEqual([])
   })
 
-  it('names each file the server turned down (too large, bad name) and carries on with the rest', async () => {
-    const api = fakeApi()
-    api.upload = async (folderId, files) => {
-      const f = files[0]!
-      if (f.name === 'huge.bin')
-        return { uploaded: [], errors: ['“huge.bin” is 120 MB; files can be at most 100 MB.'], conflicts: [] }
-      if (f.name === 'giant.bin')
-        throw new DriveApiError('Drive request failed (413).', 413, null, null)
-      return { uploaded: [landed(f.name)], errors: [], conflicts: [] }
-    }
-    const plan = planUpload(
-      entriesFromPicked([
-        file('huge.bin', 'T/huge.bin'),
-        file('giant.bin', 'T/giant.bin', 2048),
-        file('ok.txt', 'T/ok.txt'),
-      ]),
-    )
-    const out = await runUpload(plan, null, api, noClash)
-    expect(out.uploaded).toBe(1)
-    expect(out.stopped).toBeNull()
-    expect(out.failures).toEqual([
-      { path: 'T/huge.bin', reason: '“huge.bin” is 120 MB; files can be at most 100 MB.' },
-      {
-        path: 'T/giant.bin',
-        reason: '“giant.bin” is 2.0 KB, more than the server takes in one upload.',
-      },
-    ])
+  it('walks deep nesting and folders that hold only folders', async () => {
+    let inner: FileSystemEntry = dir('7', [fileEntry('deep.dwg')])
+    for (let depth = 6; depth >= 1; depth--) inner = dir(String(depth), [inner as FileSystemDirectoryEntry])
+    const plan = await collectDropped([{ kind: 'dir', entry: dir('Project', [inner, fileEntry('top.dwg')]) }])
+    expect(paths(plan)).toEqual(['Project/1/2/3/4/5/6/7/deep.dwg', 'Project/top.dwg'])
+    expect(plan.folders).toHaveLength(8)
   })
 
-  it('a folder that can’t be created: it and everything in it are reported, its siblings still go up', async () => {
-    const api = fakeApi()
-    const create = api.createFolder
-    api.createFolder = async (parentId, name) => {
-      if (name === 'bad')
-        throw new DriveApiError('A name can’t contain / or \\.', 400, 'invalid', null)
-      return create(parentId, name)
-    }
-    const plan = planUpload(
-      entriesFromPicked([file('a', 'T/bad/a'), file('b', 'T/bad/deep/b'), file('c', 'T/c')]),
-    )
-    const out = await runUpload(plan, null, api, noClash)
-    expect(api.sent).toEqual([['d1', 'c']])
-    expect(out.failures).toEqual([
-      { path: 'T/bad', reason: 'Couldn’t create this folder: A name can’t contain / or \\.' },
-      { path: 'T/bad/a', reason: 'not uploaded: its folder “T/bad” couldn’t be created' },
-      { path: 'T/bad/deep/b', reason: 'not uploaded: its folder “T/bad” couldn’t be created' },
-    ])
-    expect(out.stopped).toBeNull()
+  it('a folder whose listing breaks off midway keeps what was read and says the rest couldn’t be read', async () => {
+    const kids = Array.from({ length: 5 }, (_, i) => fileEntry(`f${i}.stl`))
+    const plan = await collectDropped([{ kind: 'dir', entry: dir('Scans', kids, 2, 4) }])
+    expect(paths(plan)).toEqual(['Scans/f0.stl', 'Scans/f1.stl', 'Scans/f2.stl', 'Scans/f3.stl'])
+    expect(plan.failures).toEqual([{ path: 'Scans', reason: 'Couldn’t read this folder: NotFoundError' }])
   })
 
-  it('stops at a refusal that isn’t about one file (no access, server down) and lists every file not uploaded', async () => {
-    const api = fakeApi()
-    api.upload = async () => {
-      throw new DriveApiError('You can’t add files here.', 403, 'forbidden', null)
-    }
-    const plan = planUpload(entriesFromPicked([file('a'), file('b')]))
-    const out = await runUpload(plan, 'f1', api, noClash)
-    expect(out.stopped).toBe('You can’t add files here.')
-    expect(out.failures).toEqual([
-      { path: 'a', reason: 'You can’t add files here.' },
-      { path: 'b', reason: 'not uploaded: the upload stopped' },
-    ])
-  })
-
-  it('a name already there asks, with the file that is there; replace and keep both send it again as decided', async () => {
-    const api = fakeApi(['a.txt', 'b.txt'])
-    const asked: UploadConflict[] = []
-    const answers: ConflictDecision[] = [
-      { choice: 'replace', all: false },
-      { choice: 'keep_both', all: false },
-    ]
-    const plan = planUpload(entriesFromPicked([file('a.txt'), file('new.txt'), file('b.txt')]))
-    const out = await runUpload(plan, 'reports', api, async (c) => {
-      asked.push(c)
-      return answers.shift()!
-    })
-    expect(asked.map((c) => [c.path, c.existing.id, c.message, c.more])).toEqual([
-      ['a.txt', 'old-a.txt', '“a.txt” already exists in Reports.', true],
-      ['b.txt', 'old-b.txt', '“b.txt” already exists in Reports.', false],
-    ])
-    expect(api.modes).toEqual(['a.txt:fail', 'a.txt:replace', 'new.txt:fail', 'b.txt:fail', 'b.txt:keep_both'])
-    expect(out).toMatchObject({ uploaded: 2, replaced: 1, skipped: [], failures: [], stopped: null })
-  })
-
-  it('cancel leaves that file out (named, not a failure); the rest still go up', async () => {
-    const api = fakeApi(['a.txt'])
-    const plan = planUpload(entriesFromPicked([file('a.txt'), file('b.txt')]))
-    const out = await runUpload(plan, null, api, async () => ({ choice: 'skip', all: false }))
-    expect(api.modes).toEqual(['a.txt:fail', 'b.txt:fail'])
-    expect(out).toMatchObject({ uploaded: 1, replaced: 0, skipped: ['a.txt'], failures: [] })
-  })
-
-  it('“apply to all” answers every later clash without asking again', async () => {
-    const api = fakeApi(['a.txt', 'b.txt', 'c.txt'])
-    const ask = vi.fn(async (): Promise<ConflictDecision> => ({ choice: 'replace', all: true }))
-    const plan = planUpload(entriesFromPicked([file('a.txt'), file('b.txt'), file('new.txt'), file('c.txt')]))
-    const out = await runUpload(plan, null, api, ask)
-    expect(ask).toHaveBeenCalledTimes(1)
-    expect(api.modes).toEqual(['a.txt:fail', 'a.txt:replace', 'b.txt:replace', 'new.txt:replace', 'c.txt:replace'])
-    expect(out).toMatchObject({ uploaded: 1, replaced: 3, skipped: [] })
-
-    const skipping = fakeApi(['a.txt', 'b.txt'])
-    const skipAll = vi.fn(async (): Promise<ConflictDecision> => ({ choice: 'skip', all: true }))
-    const out2 = await runUpload(planUpload(entriesFromPicked([file('a.txt'), file('new.txt'), file('b.txt')])), null, skipping, skipAll)
-    expect(skipAll).toHaveBeenCalledTimes(1)
-    expect(skipping.modes).toEqual(['a.txt:fail', 'new.txt:fail', 'b.txt:fail'])
-    expect(out2).toMatchObject({ uploaded: 1, replaced: 0, skipped: ['a.txt', 'b.txt'] })
+  it('the folder picker: every picked file keeps its folders, empty files and 500 files alike', () => {
+    const picked = Array.from({ length: 500 }, (_, i) => file(`p${i}.step`, `CAD/${i % 2 ? 'a/b' : 'c'}/p${i}.step`, i % 7 ? 3 : 0))
+    const plan = planUpload(entriesFromPicked(picked))
+    expect(plan.files).toHaveLength(500)
+    expect(plan.folders.map((d) => d.join('/'))).toEqual(['CAD', 'CAD/c', 'CAD/a', 'CAD/a/b'])
   })
 })

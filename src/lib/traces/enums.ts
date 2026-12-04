@@ -32,6 +32,7 @@ export const JOB_TYPES = [
   'calendar_mail_proposal',
   'company_export',
   'module_hub_summarize',
+  'drive_memory_reindex',
 ] as const
 
 /** The steps an upgrade can end in (ee/src/upgrade-job.ts OUTCOME_STEPS). */

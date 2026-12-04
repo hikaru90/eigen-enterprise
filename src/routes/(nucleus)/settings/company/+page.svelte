@@ -16,6 +16,7 @@
   import LogoCropper from '$lib/components/settings/logo-cropper.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
+  import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
 
   /**
@@ -54,7 +55,7 @@
   let fileInput: HTMLInputElement | undefined = $state()
   const uploading = $derived(logoLocal?.kind === 'uploading')
 
-  const UNREACHABLE = 'The logo did not reach the server. Check the connection and try again.'
+  const UNREACHABLE = m.settings_company_logo_unreachable()
 
   /** A picked, dropped or pasted file: refused, cropped first (raster) or uploaded as it is (SVG). */
   function logoArrived(file: File) {
@@ -67,7 +68,7 @@
     if (!isCroppableLogoType(bareLogoType(file.type))) {
       const body = new FormData()
       body.set('logo', file)
-      void send('uploadLogo', body, `Uploading ${file.name}…`)
+      void send('uploadLogo', body, m.settings_company_logo_uploading({ name: file.name }))
       return
     }
     stopCropping()
@@ -87,9 +88,9 @@
     let saved: boolean
     if (cropping.file) {
       body.set('logo', cropping.file)
-      saved = await send('uploadLogo', body, `Uploading ${cropping.file.name}…`)
+      saved = await send('uploadLogo', body, m.settings_company_logo_uploading({ name: cropping.file.name }))
     } else {
-      saved = await send('recropLogo', body, 'Saving the new crop…')
+      saved = await send('recropLogo', body, m.settings_company_logo_saving_crop())
     }
     // A refusal or a lost connection keeps the frame as it was, to try again.
     if (saved) stopCropping()
@@ -170,15 +171,14 @@
 </script>
 
 <svelte:head>
-  <title>{docTitle('Company')}</title>
+  <title>{docTitle(m.nav_company())}</title>
 </svelte:head>
 
 <svelte:document onpaste={onPaste} />
 
-<h2 class="text-base font-semibold tracking-tight">Company</h2>
+<h2 class="text-base font-semibold tracking-tight">{m.nav_company_profile()}</h2>
 <p class="mt-1 text-sm text-foreground/60">
-  The company's name and logo, shown at the top left of the app, on invites and wherever the company
-  is named.
+  {m.settings_company_intro()}
 </p>
 
 <div class="mt-8 max-w-2xl space-y-6" data-testid="settings-company">
@@ -193,36 +193,35 @@
     data-testid="company-name-form"
   >
     <label class="block space-y-1.5">
-      <span class="text-sm font-medium">Company name</span>
+      <span class="text-sm font-medium">{m.settings_company_name()}</span>
       <Input
         name="name"
         value={name}
         required
         maxlength={MAX_COMPANY_NAME_LENGTH}
         autocomplete="organization"
-        placeholder="Your company"
+        placeholder={m.nav_shell_your_company()}
         data-testid="company-name-input"
       />
     </label>
-    <Button type="submit" size="sm" data-testid="company-name-save">Save name</Button>
+    <Button type="submit" size="sm" data-testid="company-name-save">{m.settings_company_save_name()}</Button>
     {#if nameResult?.error}
       <ErrorNotice
         class="text-xs"
         error={nameResult.error}
         agent={'agent' in nameResult ? nameResult.agent : null}
-        attempted="Saving the company name"
+        attempted={m.settings_company_save_name_attempted()}
       />
     {:else if nameResult?.ok}
-      <p class="text-xs text-foreground/60" role="status">Saved.</p>
+      <p class="text-xs text-foreground/60" role="status">{m.settings_company_saved()}</p>
     {/if}
   </form>
 
   <section class="space-y-4 rounded-lg border border-border p-4" data-testid="company-logo">
     <div>
-      <h3 class="text-sm font-medium">Logo</h3>
+      <h3 class="text-sm font-medium">{m.settings_company_logo()}</h3>
       <p class="text-xs text-foreground/60">
-        PNG, JPEG, SVG or WebP, up to {MAX_LOGO_BYTES / 1024} KB. Without a logo the app shows the name's
-        first letter.
+        {m.settings_company_logo_help({ kb: MAX_LOGO_BYTES / 1024 })}
       </p>
     </div>
     {#if cropping}
@@ -236,7 +235,7 @@
     {/if}
     <div
       role="group"
-      aria-label="Logo: drop an image here"
+      aria-label={m.settings_company_logo_drop_label()}
       hidden={cropping !== null}
       class="flex items-center gap-3 rounded-md border border-dashed p-3 {dragging
         ? 'border-ring bg-muted'
@@ -249,7 +248,7 @@
       {#if data.company.logo}
         <img
           src={data.company.logo.url}
-          alt="Company logo"
+          alt={m.settings_company_logo_alt()}
           class="size-12 shrink-0 rounded-md border border-border object-contain"
           data-testid="company-logo-preview"
         />
@@ -280,10 +279,10 @@
           onclick={() => fileInput?.click()}
           data-testid="company-logo-upload"
         >
-          {data.company.logo ? 'Replace logo' : 'Upload logo'}
+          {data.company.logo ? m.settings_company_logo_replace() : m.settings_company_logo_upload()}
         </Button>
         <p class="text-xs text-muted-foreground">
-          Or drop an image here, or paste one (⌘V / Ctrl+V).
+          {m.settings_company_logo_drop_hint()}
         </p>
       </div>
     </div>
@@ -296,7 +295,7 @@
             variant="outline"
             disabled={uploading}
             onclick={adjustCrop}
-            data-testid="company-logo-adjust">Adjust crop</Button
+            data-testid="company-logo-adjust">{m.settings_company_logo_adjust()}</Button
           >
         {/if}
         <form
@@ -312,7 +311,7 @@
             size="sm"
             variant="ghost"
             disabled={uploading}
-            data-testid="company-logo-remove">Remove logo</Button
+            data-testid="company-logo-remove">{m.settings_company_logo_remove()}</Button
           >
         </form>
       </div>
@@ -325,24 +324,22 @@
       <ErrorNotice
         class="text-xs"
         error={logoLocal.error}
-        attempted="Uploading the company logo (checked in the browser before sending)"
+        attempted={m.settings_company_logo_refused_attempted()}
       />
     {:else if logoResult?.error}
       <ErrorNotice
         class="text-xs"
         error={logoResult.error}
         agent={'agent' in logoResult ? logoResult.agent : null}
-        attempted="Uploading or cropping the company logo"
+        attempted={m.settings_company_logo_attempted()}
       />
     {:else if logoResult?.ok}
       <p class="text-xs text-foreground/60" role="status">
-        {logoResult.action === 'removeLogo' ? 'Logo removed.' : 'Logo saved.'}
+        {logoResult.action === 'removeLogo' ? m.settings_company_logo_removed() : m.settings_company_logo_saved()}
       </p>
     {/if}
     <p class="text-xs text-muted-foreground" data-testid="company-logo-mac-hint">
-      On a Mac, if the file picker won't open your folders: allow it in System Settings → Privacy
-      &amp; Security → Files and Folders → Google Chrome. Dropping or pasting an image works without
-      that.
+      {m.settings_company_logo_mac_hint()}
     </p>
   </section>
 

@@ -8,20 +8,15 @@
    * There is no item hidden from the owner and admins. Shown on demand in the
    * Drive's "?" popover next to its title (Contribute 19fc700d, b732961f).
    */
+  import { m } from '$lib/paraglide/messages.js'
 </script>
 
 <section aria-labelledby="drive-privacy-title" class="space-y-1.5" data-testid="drive-privacy-note">
-  <h2 id="drive-privacy-title" class="font-medium text-foreground">Who can see your Drive</h2>
+  <h2 id="drive-privacy-title" class="font-medium text-foreground">{m.drive_privacy_title()}</h2>
   <ul class="list-disc space-y-1 pl-4">
-    <li>
-      A folder or file you create is private until you share it: only you, the company owner and admins can see
-      it.
-    </li>
-    <li>
-      Share it with specific people, a group or the whole company, and choose whether they can view, edit or manage
-      it. Sharing a folder shares everything inside it.
-    </li>
-    <li>The company’s agent can read and list Drive files with admin rights.</li>
-    <li>There is no way to make a folder hidden from the owner and admins.</li>
+    <li>{m.drive_privacy_private_until_shared()}</li>
+    <li>{m.drive_privacy_share_levels()}</li>
+    <li>{m.drive_privacy_agent_reads()}</li>
+    <li>{m.drive_privacy_no_hidden()}</li>
   </ul>
 </section>

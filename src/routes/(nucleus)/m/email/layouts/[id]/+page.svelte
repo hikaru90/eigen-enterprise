@@ -10,6 +10,7 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const initial = untrack(() => data.layout)
@@ -38,7 +39,7 @@
     })
     const next = (await res
       .json()
-      .catch(() => ({ error: `Preview failed (HTTP ${res.status}).` }))) as typeof preview
+      .catch(() => ({ error: m.email_preview_failed({ status: res.status }) }))) as typeof preview
     if (mine === seq) preview = next
   }
   function edited() {
@@ -53,12 +54,12 @@
   const saveError = $derived(shownErrorOf(feedback('save')) ?? shownErrorOf(feedback('delete')))
 </script>
 
-<svelte:head><title>{docTitle('Layouts', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_layouts_title(), m.wish_area_email())}</title></svelte:head>
 
 <div class="mt-8">
   <a
     class="text-[13px] text-muted-foreground hover:text-foreground"
-    href={resolve('/m/email/layouts')}>← Back to layouts</a
+    href={resolve('/m/email/layouts')}>{m.email_layout_back()}</a
   >
 </div>
 
@@ -78,11 +79,11 @@
   <div class="flex min-w-0 flex-col gap-4">
     <div class="grid gap-3 sm:grid-cols-[1fr_auto]">
       <div class="grid gap-1.5">
-        <Label for="layout-name">Name</Label>
+        <Label for="layout-name">{m.coworkers_field_name()}</Label>
         <Input id="layout-name" name="name" bind:value={name} required />
       </div>
       <div class="grid gap-1.5">
-        <Label for="layout-format">Format</Label>
+        <Label for="layout-format">{m.email_format()}</Label>
         <select
           id="layout-format"
           name="format"
@@ -99,7 +100,7 @@
       </div>
     </div>
     <div class="grid gap-1.5">
-      <Label for="layout-body">Source</Label>
+      <Label for="layout-body">{m.email_source()}</Label>
       <textarea
         id="layout-body"
         name="body"
@@ -110,12 +111,12 @@
         oninput={edited}
         data-testid="layout-body"></textarea>
       <p class="text-xs text-muted-foreground">
-        Put <code class="font-mono">{'{{ content }}'}</code> exactly once: each template goes there.
+        {m.email_layout_put()} <code class="font-mono">{'{{ content }}'}</code> {m.email_layout_put_after()}
       </p>
     </div>
     {#if data.usedBy.length > 0}
       <p class="text-xs text-muted-foreground">
-        Used by {#each data.usedBy as t, i (t.id)}{i > 0 ? ', ' : ''}<a
+        {m.email_layout_used_by()} {#each data.usedBy as t, i (t.id)}{i > 0 ? ', ' : ''}<a
             class="underline underline-offset-4"
             href={resolve(`/m/email/templates/${t.id}`)}>{t.name}</a
           >{/each}.
@@ -123,19 +124,19 @@
     {/if}
     {#if data.email.isAdmin}
       <div class="flex items-center gap-2">
-        <Button type="submit" disabled={busy} data-testid="layout-save">Save</Button>
+        <Button type="submit" disabled={busy} data-testid="layout-save">{m.graph_save()}</Button>
         <Button
           type="submit"
           formaction="?/delete"
           variant="ghost"
           class="ml-auto text-destructive"
           onclick={(e) => {
-            if (!confirm(`Delete the layout “${name}”?`)) e.preventDefault()
-          }}>Delete</Button
+            if (!confirm(m.email_layout_delete_confirm({ name }))) e.preventDefault()
+          }}>{m.graph_delete()}</Button
         >
       </div>
       {#if feedback('save')?.ok}<p class="text-sm" role="status" data-testid="layout-saved">
-          Saved.
+          {m.email_saved()}
         </p>{/if}
       {#if saveError}
         <ErrorNotice {...saveError} />
@@ -144,19 +145,19 @@
   </div>
 
   <div class="flex min-w-0 flex-col gap-4">
-    <h3 class="text-sm font-medium">Preview</h3>
+    <h3 class="text-sm font-medium">{m.email_preview()}</h3>
     {#if previewError}<ErrorNotice
         {...previewError}
-        attempted="Rendering the layout preview"
+        attempted={m.email_layout_preview_attempted()}
       />{/if}
     {#each preview.problems ?? [] as p (p)}<p class="font-mono text-xs text-destructive">
         {p}
       </p>{/each}
     {#if preview.missing && preview.missing.length > 0}<p class="text-xs text-muted-foreground">
-        Needs a value: {preview.missing.join(', ')}
+        {m.email_needs_value({ names: preview.missing.join(', ') })}
       </p>{/if}
     <iframe
-      title="Layout preview"
+      title={m.email_layout_preview_title()}
       class="h-[32rem] w-full rounded-lg border border-border bg-white"
       sandbox=""
       srcdoc={preview.html ?? ''}

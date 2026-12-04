@@ -10,7 +10,7 @@ import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/modul
 import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
 import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../../../modules/orchestrator/brain'
-import { bootApp } from './boot'
+import { bootApp, PRODUCTION_BRAIN_TURN_CONTEXT } from './boot'
 
 /**
  * The official modules (Contacts, plan/phase-module-releases.md step 3), registered from source as
@@ -30,6 +30,12 @@ async function loadOfficialModules(
  * production incident "unknown tool: kernel.module_activate": the web
  * server's kernel never registered the admin tools (only the CLI did).
  */
+describe('bootApp — the brain turn context (plan/phase-brain-wiki.md W4)', () => {
+  it('production turns carry the wiki block (owner chose hybrid, 2026-12-04)', () => {
+    expect(PRODUCTION_BRAIN_TURN_CONTEXT).toBe('wiki')
+  })
+})
+
 describe('bootApp — production wiring', () => {
   it('the web kernel carries the admin tools and offers them to the orchestrator', async () => {
     const activations = new InMemoryActivationStore()
@@ -331,6 +337,15 @@ const NO_BRAIN_REACH = [
 
 /** What a member (no admin role) reaches through the brain — as themselves, under their own access checks. */
 const MEMBER_KEEPS_VIA_BRAIN = [
+  // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki,
+  // corrects it on the member's word (W5), searches it and files durable answers back (W4, company-shared citations only).
+  'brain.wiki_correct',
+  'brain.wiki_file_answer',
+  'brain.wiki_history',
+  'brain.wiki_index',
+  'brain.wiki_log',
+  'brain.wiki_read',
+  'brain.wiki_search',
   // C7: which events a co-worker notices, and what became of them (counts only).
   'coworkers.event_subscriptions_get',
   'coworkers.get',
@@ -348,9 +363,26 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   // Wish 75a4e570: What's happening on the dashboard, read and refreshed by every member.
   'dashboard.patterns',
   'dashboard.patterns_refresh',
+  // Wish 57d4249f: the dashboard as the person's inbox, and their own section choice.
+  'dashboard.inbox',
+  'dashboard.sections',
+  'dashboard.set_sections',
+  // Wish b932e322: quick search (the ⌘K spotlight) for every member.
+  'search.quick',
   'org.chart',
   'org.set_position',
+  // W2: the company graph's reads, as the member (access keys before ranking).
+  'brain.search',
+  'brain.entity_list',
+  'brain.entity_get',
+  'assistant.conversation_get',
+  'assistant.conversation_list',
+  'assistant.conversation_compact',
   'assistant.conversation_rename',
+  // Wish 8ec921d9: follow-ups keep the assistant's "I'll tell you when …".
+  'assistant.follow_up_cancel',
+  'assistant.follow_up_list',
+  'assistant.follow_up_schedule',
   // Wish 7478dbe4: artifacts (pages + decks in Drive) for every member.
   'artifacts.create',
   'artifacts.export_pdf',
@@ -382,8 +414,11 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'brand.social_post_upload',
   'calendar.accept_proposal',
   'calendar.add_call',
+  'calendar.connect_start',
+  'calendar.connections_list',
   'calendar.create_event',
   'calendar.delete_event',
+  'calendar.disconnect',
   'calendar.dismiss_proposal',
   'calendar.free_busy',
   'calendar.list',
@@ -392,6 +427,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calendar.set_default_visibility',
   'calendar.set_reminder',
   'calendar.settings_get',
+  'calendar.sync_now',
   'calendar.update_event',
   'calls.brain_recap',
   'calls.brain_set',
@@ -405,6 +441,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calls.schedule',
   'calls.start',
   'calls.transcript_delete',
+  'calls.transcript_summary',
   'calls.transcription_set',
   'contacts.create',
   'contacts.delete',
@@ -543,10 +580,19 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'handover.remove_entry',
   'handover.update_entry',
   'kernel.whoami',
+  'members.get_my_backup_email',
+  'members.get_my_appearance',
+  'members.set_my_appearance',
+  // Wish 1fa4af6f: a member's own language (null follows the company's).
+  'members.get_my_language',
+  'members.set_my_language',
   'members.group_list',
+  'members.remove_my_backup_email',
+  'members.set_my_backup_email',
   'members.set_my_called',
   'members.set_my_name',
   'members.set_my_picture',
+  'members.verify_my_backup_email',
   'memory.answer_check_in',
   'memory.apply_project_review',
   'memory.assign_thought_project',
@@ -570,6 +616,8 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'memory.get_text_file',
   'memory.get_thought',
   'memory.intake',
+  'memory.lightning_answer',
+  'memory.lightning_next',
   'memory.link_text_file',
   'memory.list_agent_projects',
   'memory.list_archived_thoughts',
@@ -580,7 +628,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'memory.list_text_files',
   'memory.list_thought_notes',
   'memory.list_thoughts',
+  'memory.my_work',
   'memory.order_project_task',
+  'memory.patterns',
   'memory.pause_scheduled_task',
   'memory.relink_thought',
   'memory.rename_project',
@@ -609,6 +659,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'messages.create_channel',
   'messages.delete',
   'messages.edit',
+  'messages.file_access',
   'messages.list_channels',
   'messages.mark_read',
   'messages.members',
@@ -635,9 +686,13 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'questions.answer',
   'questions.ask',
   'questions.close',
+  'questions.edit_answer',
   'questions.get',
   'questions.list',
   'questions.tags',
+  'recap.run_now',
+  'recap.settings_get',
+  'recap.settings_set',
   'reminders.complete',
   'reminders.create',
   'reminders.delete',
@@ -661,7 +716,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
  * CB3 announced change: the tools a non-admin member reached through the brain
  * (the old admin agent identity) and no longer does — the admins' tools. Not
  * in this composition, lost the same way: chat-gateway.status (owner/admin, when
- * that module is on). recap.run_now (an official module, always registered now) is listed.
+ * that module is on). The recap's tools are a member's own since wish b91e73fa (their own daily recap).
  */
 const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.avatar_upload',
@@ -678,6 +733,14 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'coworkers.rhythm_update',
   'coworkers.update',
   'agent.list',
+  'brain.intake_backfill',
+  'brain.intake_status',
+  'brain.intake_failures',
+  'brain.entity_merge',
+  'brain.wiki_rebuild',
+  'brain.wiki_revert',
+  'brain.wiki_schema_get',
+  'brain.wiki_schema_set',
   'brand.corpus_get',
   'brand.corpus_list',
   'brand.corpus_similar',
@@ -737,6 +800,12 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'domains.set_target',
   'drive.app_run',
   'drive.app_stop',
+  // Where Drive keeps its files (disk or S3): owner and admins; saving and the copy are a person's own act.
+  'drive.storage_get',
+  'drive.storage_migrate_start',
+  'drive.storage_migrate_status',
+  'drive.storage_set_s3',
+  'drive.storage_test',
   'email.contact_add',
   'email.contact_lists',
   'email.contact_remove',
@@ -815,10 +884,12 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'members.group_create',
   'members.group_delete',
   'members.group_update',
+  'members.get_company_language',
   'members.get_open_join',
   'members.invite',
   'members.list',
   'members.remove',
+  'members.set_company_language',
   'members.set_open_join',
   'members.set_role',
   // U2: building, running and removing the company's own modules is the admins' (and the agent's for them).
@@ -834,7 +905,6 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'modules.test',
   'modules.write_file',
   'owlery.status',
-  'recap.run_now',
   'repo.merge',
   'repo.read_file',
   'repo.run',
@@ -860,6 +930,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'substrate.backup_status',
   'substrate.domain_add',
   'substrate.domain_remove',
+  'substrate.health',
   'substrate.secret_set',
   'substrate.status',
   'website.activity',
@@ -868,6 +939,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'website.app_diagnose',
   'website.app_domain_remove',
   'website.app_domain_set',
+  'website.app_env_delete',
+  'website.app_env_reveal',
   'website.app_env_set',
   'website.app_get',
   'website.app_list',
@@ -876,6 +949,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'website.app_mail_enable',
   'website.app_remove',
   'website.app_suggest_contract',
+  'website.app_usage',
   'website.create_page',
   'website.delete_page',
   'website.found_company',

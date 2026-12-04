@@ -36,6 +36,17 @@
     formError?: ({ questionId: string } & ShownError) | null
   } = $props()
 
+  /** The answer being edited inline (its id) and the draft text; null = none. */
+  let editingAnswer = $state<string | null>(null)
+  let answerDraft = $state('')
+  function startEdit(a: { id: string; text: string }) {
+    editingAnswer = a.id
+    answerDraft = a.text
+  }
+  function cancelEdit() {
+    editingAnswer = null
+  }
+
   /** The ask form's audience choice and tag field (view state only). */
   let askOf = $state<'company' | 'chosen'>('company')
   let tagText = $state('')
@@ -320,9 +331,63 @@
               data-testid="question-answers"
             >
               {#each q.answers as a (a.id)}
-                <li class="text-sm wrap-break-word">
-                  <span class="font-medium">{a.author.name}</span>
-                  <span class="whitespace-pre-line">{a.text}</span>
+                <li class="text-sm wrap-break-word" data-testid="question-answer-item">
+                  {#if editingAnswer === a.id}
+                    <form
+                      method="POST"
+                      action="?/edit_answer"
+                      use:enhance={() =>
+                        async ({ result, update }) => {
+                          await update({ reset: false })
+                          if (result.type === 'success') editingAnswer = null
+                        }}
+                      class="flex min-w-0 flex-col gap-1.5"
+                      data-testid="question-answer-edit-form"
+                    >
+                      <input type="hidden" name="question_id" value={q.id} />
+                      <input type="hidden" name="answer_id" value={a.id} />
+                      <label class="sr-only" for="answer-edit-{a.id}"
+                        >{m.questions_answer_edit_label()}</label
+                      >
+                      <Textarea
+                        id="answer-edit-{a.id}"
+                        name="text"
+                        required
+                        maxlength={4000}
+                        rows={2}
+                        bind:value={answerDraft}
+                        data-testid="question-answer-edit-text"
+                      />
+                      <div class="flex gap-1.5">
+                        <button type="submit" class={soft} data-testid="question-answer-save"
+                          >{m.questions_answer_save()}</button
+                        >
+                        <button
+                          type="button"
+                          class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                          onclick={cancelEdit}
+                          data-testid="question-answer-cancel">{m.questions_answer_cancel()}</button
+                        >
+                      </div>
+                    </form>
+                  {:else}
+                    <span class="font-medium">{a.author.name}</span>
+                    <span class="whitespace-pre-line" data-testid="question-answer-body"
+                      >{a.text}</span
+                    >
+                    {#if a.editedAt}<span
+                        class="text-xs text-muted-foreground"
+                        data-testid="question-answer-edited">({m.questions_answer_edited()})</span
+                      >{/if}
+                    {#if a.mine && q.status === 'open'}
+                      <button
+                        type="button"
+                        class="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        onclick={() => startEdit(a)}
+                        data-testid="question-answer-edit">{m.questions_answer_edit()}</button
+                      >
+                    {/if}
+                  {/if}
                 </li>
               {/each}
             </ul>

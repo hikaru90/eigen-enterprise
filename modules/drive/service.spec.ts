@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -443,6 +443,60 @@ describe('resolveMaxUploadBytes', () => {
     expect(() => resolveMaxUploadBytes({ DRIVE_MAX_UPLOAD_BYTES: '10MB' })).toThrow(
       /positive whole number/,
     )
+  })
+})
+
+describe('drive: an upload streamed to disk (incident 2026-12-03, step 6)', () => {
+  async function* chunks(bytes: Uint8Array, size = 7) {
+    for (let at = 0; at < bytes.byteLength; at += size) yield bytes.subarray(at, at + size)
+  }
+  const staging = async (dir: string) => readdir(join(dir, 'staging')).catch(() => [])
+  async function setupWithDir(max = 1024) {
+    const s = await setup(max)
+    return { ...s, dir: dirs[dirs.length - 1]! }
+  }
+
+  it('stores staged bytes as the file (the same as uploading the bytes), and leaves nothing staged', async () => {
+    const { drive, dir } = await setupWithDir()
+    const staged = await drive.stageUpload(chunks(text('a part, streamed')))
+    const up = await drive.upload(alice, null, { name: 'part.step', staged, mime: 'application/octet-stream' }, 'fail')
+    expect(up).toMatchObject({ name: 'part.step', size: 16, outcome: 'created' })
+    expect(new TextDecoder().decode((await drive.readFile(alice, up.id)).bytes)).toBe('a part, streamed')
+    expect(await staging(dir)).toEqual([])
+  })
+
+  it('never reads a staged CAD file into memory (no recorded date to look for); a staged PDF is read for its date', async () => {
+    const { drive } = await setupWithDir()
+    const cad = await drive.stageUpload(chunks(text('solid part')))
+    let reads = 0
+    const watched = { ...cad, sha256: cad.sha256, size: cad.size, read: () => (reads++, cad.read()) }
+    await drive.upload(alice, null, { name: 'part.dwg', staged: watched, mime: null }, 'fail')
+    expect(reads).toBe(0)
+    const pdf = await drive.stageUpload(chunks(text('%PDF-1.4\n<< /CreationDate (D:19870512093000Z) >>\n%%EOF')))
+    const letter = await drive.upload(alice, null, { name: 'letter.pdf', staged: pdf, mime: 'application/pdf' }, 'fail')
+    expect(letter.dated).toEqual({ at: new Date('1987-05-12T09:30:00.000Z'), kind: 'created' })
+  })
+
+  it('a refused staged upload (too large, name taken) stores nothing and discards what was staged', async () => {
+    const { drive, blobs, dir } = await setupWithDir(10)
+    const big = await drive.stageUpload(chunks(new Uint8Array(11)))
+    await expect(drive.upload(alice, null, { name: 'big.bin', staged: big, mime: null }, 'fail')).rejects.toMatchObject({ code: 'too_large' })
+    expect(await blobs.has(big.sha256)).toBe(false)
+    await drive.upload(alice, null, { name: 'a.txt', bytes: text('one'), mime: null }, 'fail')
+    const clash = await drive.stageUpload(chunks(text('two')))
+    await expect(drive.upload(alice, null, { name: 'a.txt', staged: clash, mime: null }, 'fail')).rejects.toMatchObject({ code: 'conflict' })
+    expect(await blobs.has(clash.sha256)).toBe(false)
+    expect(await staging(dir)).toEqual([])
+  })
+
+  it('replace and keep_both take staged bytes too', async () => {
+    const { drive } = await setupWithDir()
+    const first = await drive.upload(alice, null, { name: 'a.txt', bytes: text('one'), mime: null }, 'fail')
+    const replaced = await drive.upload(alice, null, { name: 'a.txt', staged: await drive.stageUpload(chunks(text('two'))), mime: null }, 'replace')
+    expect(replaced).toMatchObject({ id: first.id, outcome: 'replaced', size: 3 })
+    expect(new TextDecoder().decode((await drive.readFile(alice, first.id)).bytes)).toBe('two')
+    const both = await drive.upload(alice, null, { name: 'a.txt', staged: await drive.stageUpload(chunks(text('three'))), mime: null }, 'keep_both')
+    expect(both).toMatchObject({ name: 'a (2).txt', outcome: 'kept_both' })
   })
 })
 
@@ -1166,5 +1220,75 @@ describe('drive: unified overview (listOverview)', () => {
       ownerName: 'GitHub',
     })
     expect(described[`folder:${active.id}`]).toBeDefined()
+  })
+})
+
+describe('drive: an upload does only the work it needs (upload speed)', () => {
+  it('checks the target folder once: one access walk, not one in upload and another in addFile', async () => {
+    const { drive, access } = await setup()
+    const folder = await drive.createFolder(alice, null, 'F')
+    const calls: string[] = []
+    const canAccess = access.canAccess.bind(access)
+    access.canAccess = async (userId, ref, level) => {
+      calls.push(`${ref.resourceType}:${level}`)
+      return canAccess(userId, ref, level)
+    }
+    await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('a'), mime: 'text/plain' }, 'fail')
+    expect(calls).toEqual(['folder:view', 'folder:edit'])
+  })
+
+  it('finds a name clash with a lookup by name, never by loading every file in the folder', async () => {
+    const { drive, store } = await setup()
+    const folder = await drive.createFolder(alice, null, 'F')
+    for (const n of ['a.txt', 'b.txt', 'c.txt'])
+      await drive.upload(alice, folder.id, { name: n, bytes: text(n), mime: 'text/plain' }, 'fail')
+    store.children = async () => {
+      throw new Error('upload must not list the folder')
+    }
+    const named: Array<[string | null, string | null, string, string | undefined]> = []
+    const lookup = store.liveFilesNamed.bind(store)
+    store.liveFilesNamed = async (folderId, ownerId, name, prefix) => {
+      named.push([folderId, ownerId, name, prefix])
+      return lookup(folderId, ownerId, name, prefix)
+    }
+    await drive.upload(alice, folder.id, { name: 'd.txt', bytes: text('d'), mime: 'text/plain' }, 'fail')
+    await expect(
+      drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('x'), mime: 'text/plain' }, 'fail'),
+    ).rejects.toMatchObject({ code: 'conflict' })
+    expect(await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('y'), mime: 'text/plain' }, 'keep_both')).toMatchObject({ name: 'a (2).txt' })
+    expect(await drive.upload(alice, folder.id, { name: 'a.txt', bytes: text('z'), mime: 'text/plain' }, 'replace')).toMatchObject({ name: 'a.txt', outcome: 'replaced' })
+    expect(named.map((n) => n[2])).toEqual(['d.txt', 'a.txt', 'a.txt', 'a.txt'])
+    expect(named.every(([f, o]) => f === folder.id && o === null)).toBe(true)
+  })
+
+  it('at the top level the lookup is scoped to the actor’s own My drive', async () => {
+    const { drive, store } = await setup()
+    await drive.upload(bob, null, { name: 'a.txt', bytes: text('bob'), mime: 'text/plain' }, 'fail')
+    const named: Array<string | null> = []
+    const lookup = store.liveFilesNamed.bind(store)
+    store.liveFilesNamed = async (folderId, ownerId, name, prefix) => {
+      named.push(ownerId)
+      return lookup(folderId, ownerId, name, prefix)
+    }
+    expect(await drive.upload(alice, null, { name: 'a.txt', bytes: text('alice'), mime: 'text/plain' }, 'fail')).toMatchObject({ outcome: 'created' })
+    expect(named).toEqual(['alice'])
+  })
+
+  it('still tells onContentSaved once when an upload replaces a file', async () => {
+    const { store, blobs, access } = await setup()
+    const saved: string[] = []
+    const drive = createDriveService({
+      store,
+      blobs,
+      access,
+      maxUploadBytes: 1024,
+      locks: memoryEditLockStore(),
+      onContentSaved: async (f) => {
+        saved.push(f.id)
+      },
+    })
+    const f = await drive.upload(alice, null, { name: 'n.md', bytes: text('# a'), mime: 'text/markdown' }, 'fail')
+    await drive.upload(alice, null, { name: 'n.md', bytes: text('# b'), mime: 'text/markdown' }, 'replace')
+    expect(saved).toEqual([f.id])
   })
 })

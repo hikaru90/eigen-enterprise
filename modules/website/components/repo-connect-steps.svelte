@@ -73,6 +73,7 @@
   import * as Select from '$lib/components/ui/select'
   import { Switch } from '$lib/components/ui/switch'
   import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import { appHost, appSlug, freeName } from '../apps/host'
   import { parseGitHubRepo } from '../github/repo-url'
   import AppBuildForm from './app-build-form.svelte'
@@ -208,8 +209,7 @@
         JSON.stringify({ repo: key.repo, keyId: key.keyId, publicKey: key.publicKey }),
       )
     } catch {
-      storageError =
-        'Your browser could not save this deploy-key setup. Keep this page open until you connect the repository or cancel and delete the key.'
+      storageError = m.website_repo_storage_save_failed()
     }
   }
 
@@ -217,8 +217,7 @@
     try {
       sessionStorage.removeItem(pendingStorageKey())
     } catch {
-      storageError =
-        'Your browser could not clear the saved deploy-key setup. The server action succeeded; the saved setup may still appear after a refresh.'
+      storageError = m.website_repo_storage_clear_failed()
     }
   }
 
@@ -229,7 +228,7 @@
     repoUrl = key.repo
     step = 2
     if (resumed)
-      notice = `Resumed unfinished deploy-key setup for ${key.repo}. Check access to continue, or cancel and delete the key.`
+      notice = m.website_repo_resumed_setup({ repo: key.repo })
   }
 
   onMount(() => {
@@ -274,8 +273,7 @@
         return
       }
     } catch {
-      storageError =
-        'The saved deploy-key setup could not be read. Keep the original setup page open to finish connecting or delete the unused key.'
+      storageError = m.website_repo_storage_read_failed()
     }
     if (!data.repoHint) return
     const requestedBranch = data.branchHint
@@ -288,7 +286,10 @@
     else {
       repoUrl = data.repoHint
       if (requestedBranch != null) {
-        notice = `${data.repoHint} (${requestedBranch}) is not connected. Choose a connected branch below, or connect the repository and select that branch.`
+        notice = m.website_repo_hint_not_connected({
+          repo: data.repoHint,
+          branch: requestedBranch,
+        })
       }
     }
   })
@@ -405,8 +406,7 @@
         savePending(key)
       } else {
         stepError = {
-          error:
-            'The server did not return a valid deploy-key setup. No key was shown; check the server before creating another.',
+          error: m.website_repo_invalid_key_setup(),
           agent: null,
         }
       }
@@ -553,24 +553,30 @@
   }
 
   const authLabel = (r: RepoRowView) =>
-    r.authKind === 'deploy_key' ? 'private, deploy key' : r.visibility
+    r.authKind === 'deploy_key' ? m.website_repo_auth_deploy_key() : visibilityLabel(r.visibility)
+  const visibilityLabel = (v: 'public' | 'private') =>
+    v === 'public' ? m.website_repo_visibility_public() : m.website_repo_visibility_private()
+  const stepLabels = () => [
+    m.website_repo_step_repository(),
+    m.website_repo_step_access(),
+    m.website_repo_step_app(),
+  ]
 </script>
 
 {#snippet deployKeyCard(repoName: string)}
   {#if !keyPending}
     {#if !data.managed}
       <p class="text-sm text-muted-foreground">
-        A deployment server is needed to generate and store a private repository’s deploy key.
-        Connect this stack to a server installed with ee, then return here.
+        {m.website_repo_key_needs_server()}
       </p>
     {/if}
     <form method="POST" action="?/deployKeyCreate" use:enhance={keyCreateSubmit}>
       <input type="hidden" name="repo" value={repoName} />
-      <Button type="submit" disabled={!data.managed}>Create a deploy key</Button>
+      <Button type="submit" disabled={!data.managed}>{m.website_repo_key_create()}</Button>
     </form>
   {:else}
     <div class="rounded-md border p-4">
-      <Label for="public-key">Public key</Label>
+      <Label for="public-key">{m.website_repo_key_public()}</Label>
       <textarea
         id="public-key"
         readonly
@@ -585,7 +591,7 @@
         class="mt-2"
         onclick={() => copyPublicKey(keyPending?.publicKey ?? '')}
       >
-        {copied ? 'Copied' : 'Copy key'}
+        {copied ? m.website_copied() : m.website_repo_key_copy()}
       </Button>
       <ol class="mt-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>
@@ -593,29 +599,30 @@
             class="underline"
             rel="external noopener noreferrer"
             target="_blank"
-            href={keyPending.addKeyUrl}>Open the repo's deploy keys on GitHub</a
-          > (Settings → Deploy keys → Add deploy key).
+            href={keyPending.addKeyUrl}>{m.website_repo_key_step_open()}</a
+          >
+          {m.website_repo_key_step_open_path()}
         </li>
-        <li>Give it any title, and paste the key into “Key”.</li>
-        <li>Leave “Allow write access” off. This server only needs to read.</li>
-        <li>Click “Add key”, then come back and click “Check access”.</li>
+        <li>{m.website_repo_key_step_paste()}</li>
+        <li>{m.website_repo_key_step_readonly()}</li>
+        <li>{m.website_repo_key_step_check()}</li>
       </ol>
       <div class="mt-4 flex flex-wrap gap-2">
         <form method="POST" action="?/deployKeyCheck" use:enhance={keyCheckSubmit}>
           <input type="hidden" name="repo" value={keyPending.repo} />
           <input type="hidden" name="keyId" value={keyPending.keyId} />
           <input type="hidden" name="publicKey" value={keyPending.publicKey} />
-          <Button type="submit">Check access</Button>
+          <Button type="submit">{m.website_repo_key_check_access()}</Button>
         </form>
         <form method="POST" action="?/deployKeyCancel" use:enhance={keyCancelSubmit}>
           <input type="hidden" name="repo" value={keyPending.repo} />
           <input type="hidden" name="keyId" value={keyPending.keyId} />
           <input type="hidden" name="publicKey" value={keyPending.publicKey} />
-          <Button type="submit" variant="ghost">Cancel and delete the key</Button>
+          <Button type="submit" variant="ghost">{m.website_repo_key_cancel_delete()}</Button>
         </form>
       </div>
       {#if keyBranches}
-        <p class="mt-4 text-xs text-muted-foreground">GitHub accepted the key.</p>
+        <p class="mt-4 text-xs text-muted-foreground">{m.website_repo_key_accepted()}</p>
         {@render branchPicker(keyPending.repo, keyPending.keyId, keyPending.publicKey)}
       {/if}
     </div>
@@ -634,7 +641,7 @@
     <input type="hidden" name="publicKey" value={publicKeyValue} />
     <input type="hidden" name="branch" value={branch} />
     <div class="flex flex-col gap-1">
-      <span class="text-sm">Branch</span>
+      <span class="text-sm">{m.website_repo_branch()}</span>
       <Select.Root
         type="single"
         value={branch}
@@ -642,19 +649,19 @@
           if (typeof v === 'string' && v !== '') branch = v
         }}
       >
-        <Select.Trigger class="min-w-48" aria-label="Branch">
-          {branch || 'Pick a branch'}
+        <Select.Trigger class="min-w-48" aria-label={m.website_repo_branch()}>
+          {branch || m.website_repo_pick_branch()}
         </Select.Trigger>
         <Select.Content>
           {#each branches as b (b)}
             <Select.Item value={b}>
-              {b}{inspected && b === inspected.defaultBranch ? ' (default)' : ''}
+              {b}{inspected && b === inspected.defaultBranch ? m.website_repo_branch_default_suffix() : ''}
             </Select.Item>
           {/each}
         </Select.Content>
       </Select.Root>
     </div>
-    <Button type="submit">Continue</Button>
+    <Button type="submit">{m.member_welcome_continue()}</Button>
   </form>
 {/snippet}
 
@@ -662,8 +669,12 @@
   <ErrorNotice {...data.appsError} />
 {/if}
 
-<ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps" data-testid="step-header">
-  {#each ['Repository', 'Access', 'App'] as label, i (label)}
+<ol
+  class="flex flex-wrap gap-x-4 gap-y-1 text-xs"
+  aria-label={m.website_repo_steps_label()}
+  data-testid="step-header"
+>
+  {#each stepLabels() as label, i (i)}
     <li
       class={step === i + 1 ? 'font-medium text-foreground' : 'text-muted-foreground'}
       aria-current={step === i + 1 ? 'step' : undefined}
@@ -707,15 +718,17 @@
     data-testid="step-repository"
   >
     <div>
-      <h2 id="step-repo-heading" class="text-base font-semibold">1 · Repository</h2>
-      <p class="mt-0.5 text-sm text-muted-foreground">Where the app's code comes from.</p>
+      <h2 id="step-repo-heading" class="text-base font-semibold">
+        1 · {m.website_repo_step_repository()}
+      </h2>
+      <p class="mt-0.5 text-sm text-muted-foreground">{m.website_repo_step_repository_hint()}</p>
     </div>
 
     <div>
-      <h3 class="text-[13px] font-medium">Already connected</h3>
+      <h3 class="text-[13px] font-medium">{m.website_repo_already_connected()}</h3>
       {#if data.repos.length === 0}
         <p class="mt-1 text-sm text-muted-foreground">
-          Connect a public or private GitHub repository below.
+          {m.website_repo_none_connected()}
         </p>
       {:else}
         <ul class="mt-2 divide-y rounded-md border">
@@ -734,13 +747,13 @@
               </span>
               <Badge variant="secondary">{authLabel(r)}</Badge>
               {#if r.used}
-                <Badge variant="outline">in use by {r.usedBy}</Badge>
+                <Badge variant="outline">{m.website_repo_in_use_by({ name: r.usedBy ?? '' })}</Badge>
               {/if}
               <Button
                 type="button"
                 size="sm"
                 data-testid={`use-${r.fullName}`}
-                onclick={() => useConnected(r)}>Use</Button
+                onclick={() => useConnected(r)}>{m.website_repo_use()}</Button
               >
               {#if !r.used}
                 <form method="POST" action="?/disconnect" use:enhance={disconnectSubmit}>
@@ -750,7 +763,10 @@
                     type="submit"
                     size="sm"
                     variant="ghost"
-                    aria-label="Disconnect {r.fullName} ({r.branch})">Disconnect</Button
+                    aria-label={m.website_repo_disconnect_label({
+                      repo: r.fullName,
+                      branch: r.branch,
+                    })}>{m.website_repo_disconnect()}</Button
                   >
                 </form>
               {/if}
@@ -761,21 +777,19 @@
     </div>
 
     <div>
-      <h3 class="text-sm font-medium">Connect a GitHub repository</h3>
+      <h3 class="text-sm font-medium">{m.website_connect_github_repo()}</h3>
       <RadioGroup class="mt-3 flex flex-wrap gap-5" bind:value={visibility}>
         <div class="flex items-center gap-2">
           <RadioGroupItem value="public" id="visibility-public" />
-          <Label for="visibility-public">Public repository</Label>
+          <Label for="visibility-public">{m.website_repo_public_repository()}</Label>
         </div>
         <div class="flex items-center gap-2">
           <RadioGroupItem value="private" id="visibility-private" />
-          <Label for="visibility-private">Private repository</Label>
+          <Label for="visibility-private">{m.website_repo_private_repository()}</Label>
         </div>
       </RadioGroup>
       <p class="mt-2 text-xs text-muted-foreground">
-        {visibility === 'public'
-          ? 'Connect by URL. No account access or key needed.'
-          : 'Generate a read-only deploy key, add it to this repository on GitHub, then verify access.'}
+        {visibility === 'public' ? m.website_repo_public_hint() : m.website_repo_private_hint()}
       </p>
       <form
         method="POST"
@@ -784,7 +798,7 @@
         class="mt-2 flex flex-wrap items-end gap-2"
       >
         <Label class="min-w-64 flex-1" for="repo-link">
-          Repository link
+          {m.website_repo_link_label()}
           <Input
             dictation={false}
             id="repo-link"
@@ -800,22 +814,22 @@
           type="submit"
           data-testid="check-link"
           disabled={visibility === 'private' && !data.managed}
-          >{visibility === 'private' ? 'Generate deploy key' : 'Find repository'}</Button
+          >{visibility === 'private'
+            ? m.website_repo_generate_key()
+            : m.website_repo_find_repository()}</Button
         >
       </form>
       {#if visibility === 'private' && !data.managed}
         <p class="mt-3 text-sm text-muted-foreground">
-          A deployment server is needed to generate and store a private repository’s deploy key.
-          Connect this stack to a server installed with ee, then return here.
+          {m.website_repo_key_needs_server()}
         </p>
       {/if}
       {#if privateRepo}
         <div class="mt-4 flex flex-col gap-3 rounded-md border p-4" data-testid="private-key-path">
           <div>
-            <Badge>Private repo — it needs a deploy key</Badge>
+            <Badge>{m.website_repo_private_needs_key()}</Badge>
             <p class="mt-2 text-sm text-muted-foreground">
-              GitHub won't show {privateRepo} without a key. Create one, add it to the repo on GitHub,
-              and this server can read it — read-only, nothing else.
+              {m.website_repo_private_invisible({ repo: privateRepo })}
             </p>
           </div>
           {@render deployKeyCard(privateRepo)}
@@ -825,13 +839,12 @@
 
     <details class="rounded-lg border p-4">
       <summary class="cursor-pointer text-sm font-medium"
-        >Advanced: connect through a GitHub App</summary
+        >{m.website_repo_advanced_app()}</summary
       >
       <div class="mt-3">
         {#if !data.github.installed}
           <p class="mt-1 text-sm text-muted-foreground">
-            Want to pick from your GitHub repositories instead? Connect the GitHub App here. Public
-            links and deploy keys need no app.
+            {m.website_repo_advanced_app_hint()}
           </p>
           <div class="mt-3">
             <GitHubAppConnect github={data.github} manifest={data.githubManifest} />
@@ -839,16 +852,16 @@
         {:else if data.availableError}
           <ErrorNotice class="mt-1" {...data.availableError} />
         {:else if data.available && data.available.length === 0}
-          <p class="mt-1 text-sm text-muted-foreground">The app cannot see any repositories yet.</p>
+          <p class="mt-1 text-sm text-muted-foreground">{m.website_repo_app_sees_none()}</p>
         {:else if data.available}
           <ul class="mt-2 divide-y rounded-md border">
             {#each data.available as r (r.fullName)}
               <li class="flex min-w-0 items-center gap-3 px-3 py-2.5">
                 <span class="min-w-0 flex-1 truncate text-sm">{r.fullName}</span>
-                <Badge variant="secondary">{r.visibility}</Badge>
+                <Badge variant="secondary">{visibilityLabel(r.visibility)}</Badge>
                 <form method="POST" action="?/inspect" use:enhance={inspectSubmit}>
                   <input type="hidden" name="repo" value={r.fullName} />
-                  <Button type="submit" size="sm" variant="outline">Choose</Button>
+                  <Button type="submit" size="sm" variant="outline">{m.website_repo_choose()}</Button>
                 </form>
               </li>
             {/each}
@@ -857,7 +870,7 @@
             <a
               class="mt-2 inline-block text-sm underline"
               rel="external"
-              href={data.github.manageUrl}>Add more repos on GitHub</a
+              href={data.github.manageUrl}>{m.website_repo_add_more_on_github()}</a
             >
           {/if}
         {/if}
@@ -873,20 +886,20 @@
     data-testid="step-access"
   >
     <div>
-      <h2 id="step-access-heading" class="text-base font-semibold">2 · Access</h2>
+      <h2 id="step-access-heading" class="text-base font-semibold">
+        2 · {m.website_repo_step_access()}
+      </h2>
       <p class="mt-0.5 text-sm text-muted-foreground">
-        Allow read-only access to {keyPending?.repo ?? inspected?.fullName}.
+        {m.website_repo_access_hint({ repo: keyPending?.repo ?? inspected?.fullName ?? '' })}
       </p>
     </div>
 
     {#if keyPending || access === 'deploy_key'}
-      <Badge data-testid="access-badge">Private repo — it needs a deploy key</Badge>
+      <Badge data-testid="access-badge">{m.website_repo_private_needs_key()}</Badge>
       {@render deployKeyCard(keyPending?.repo ?? inspected?.fullName ?? '')}
     {:else}
       <Badge variant="secondary" data-testid="access-badge">
-        {access === 'public'
-          ? 'Public repo — no key needed'
-          : 'Private repo — the GitHub App can read it'}
+        {access === 'public' ? m.website_repo_access_public() : m.website_repo_access_app()}
       </Badge>
       {@render branchPicker(inspected?.fullName ?? '', '', '')}
     {/if}
@@ -898,11 +911,11 @@
       disabled={keyPending !== null}
       onclick={backFromAccess}
     >
-      Choose a different repo
+      {m.website_repo_choose_different()}
     </Button>
     {#if keyPending}
       <p class="text-xs text-muted-foreground">
-        To change repositories, cancel and delete the unused key first.
+        {m.website_repo_change_cancel_first()}
       </p>
     {/if}
   </section>
@@ -915,20 +928,23 @@
     data-testid="step-app"
   >
     <div>
-      <h2 id="step-app-heading" class="text-base font-semibold">3 · App</h2>
+      <h2 id="step-app-heading" class="text-base font-semibold">
+        3 · {m.website_repo_step_app()}
+      </h2>
       <p class="mt-0.5 text-sm text-muted-foreground">
-        {connected.repo} ({connected.branch}) — name it, say what it is, deploy.
+        {m.website_repo_app_hint({ repo: connected.repo, branch: connected.branch })}
       </p>
     </div>
 
     {#if !data.managed}
       <div class="rounded-lg border bg-muted/30 p-4" data-testid="not-managed">
-        <h3 class="font-medium">Connect a deployment server</h3>
+        <h3 class="font-medium">{m.website_repo_connect_server()}</h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          {connected.repo} is connected. To build and run this app, this stack needs a server installed
-          with ee. Your repository is saved; you can return to deploy it when the server is ready.
+          {m.website_repo_connected_needs_server({ repo: connected.repo })}
         </p>
-        <a class="mt-3 inline-block text-sm underline" href={resolve('/m/website')}>Back to apps</a>
+        <a class="mt-3 inline-block text-sm underline" href={resolve('/m/website')}
+          >{m.website_back_to_apps()}</a
+        >
       </div>
     {/if}
     <form method="POST" action="?/deploy" use:enhance={deploySubmit} class="flex flex-col gap-4">
@@ -937,7 +953,7 @@
         <input type="hidden" name="branch" value={connected.branch} />
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
-            <Label for="app-name">App name</Label>
+            <Label for="app-name">{m.website_repo_app_name()}</Label>
             <Input
               dictation={false}
               id="app-name"
@@ -949,7 +965,9 @@
             />
           </div>
           <div class="flex flex-col gap-1">
-            <Label for="app-host">Domains {kind === 'web' ? '' : '(optional)'}</Label>
+            <Label for="app-host"
+              >{kind === 'web' ? m.website_domains() : m.website_repo_domains_optional()}</Label
+            >
             <Input
               dictation={false}
               id="app-host"
@@ -957,20 +975,18 @@
               value={host}
               oninput={(e) => onHostInput(e.currentTarget.value)}
               placeholder={data.consoleHost
-                ? 'chosen from this server’s address'
-                : 'for example app.example.com, www.app.example.com'}
+                ? m.website_repo_host_placeholder_derived()
+                : m.website_repo_host_placeholder_example()}
               required={kind === 'web'}
               autocomplete="off"
             />
             <p class="text-xs text-muted-foreground">
-              {kind === 'web'
-                ? 'Where the app will be served. Several domains: separate them with commas; the first is the main address. Leave what is suggested unless you own the domain.'
-                : 'A back-end service has no public address.'}
+              {kind === 'web' ? m.website_repo_host_hint_web() : m.website_repo_host_hint_backend()}
             </p>
           </div>
         </div>
         <div class="flex flex-col gap-1">
-          <span class="text-sm">Kind</span>
+          <span class="text-sm">{m.graph_drawer_kind()}</span>
           <RadioGroup
             class="flex flex-wrap gap-x-6 gap-y-2"
             value={kind}
@@ -980,11 +996,11 @@
           >
             <div class="flex items-center gap-2">
               <RadioGroupItem value="web" id="kind-web" />
-              <Label for="kind-web">Web app (gets an address)</Label>
+              <Label for="kind-web">{m.website_repo_kind_web()}</Label>
             </div>
             <div class="flex items-center gap-2">
               <RadioGroupItem value="backend" id="kind-backend" />
-              <Label for="kind-backend">Back-end service (no public address)</Label>
+              <Label for="kind-backend">{m.website_repo_kind_backend()}</Label>
             </div>
           </RadioGroup>
           <input type="hidden" name="kind" value={kind} />
@@ -992,19 +1008,18 @@
         {#if connected.auth === 'github_app'}
           <div class="flex items-center gap-2">
             <Switch id="auto-deploy" bind:checked={autoDeploy} />
-            <Label for="auto-deploy">Deploy automatically on every push to this branch</Label>
+            <Label for="auto-deploy">{m.website_repo_auto_deploy()}</Label>
             <input type="hidden" name="autoDeploy" value={autoDeploy ? 'on' : ''} />
           </div>
         {:else}
           <p class="text-xs text-muted-foreground">
-            This repo isn't connected through the GitHub App, so it's deployed by hand (Redeploy);
-            there is no push-to-deploy.
+            {m.website_repo_manual_deploy_hint()}
           </p>
         {/if}
         <details class="rounded-lg border p-4">
-          <summary class="cursor-pointer text-sm font-medium">Build settings</summary>
+          <summary class="cursor-pointer text-sm font-medium">{m.website_build_settings()}</summary>
           <p class="my-3 text-xs text-muted-foreground">
-            Use the repository’s ee.json, or configure the build commands here.
+            {m.website_repo_build_settings_hint()}
           </p>
           <AppBuildForm
             nodeVersions={data.catalog?.runtimes.node ?? []}
@@ -1014,7 +1029,7 @@
         </details>
         <div>
           <Button type="submit" disabled={!data.managed || deploying}>
-            {deploying ? 'Starting…' : 'Deploy'}
+            {deploying ? m.website_starting() : m.website_activity_kind_deploy()}
           </Button>
         </div>
       </fieldset>
@@ -1027,12 +1042,12 @@
         href={resolve(`/m/website/apps/${liveName}`)}
         data-testid="open-app"
       >
-        Open {liveName}
+        {m.website_repo_open_app({ name: liveName })}
       </a>
     {/if}
 
     <Button type="button" variant="ghost" class="self-start" onclick={backFromApp}>
-      {pickedDirect ? 'Choose a different repo' : 'Back to access'}
+      {pickedDirect ? m.website_repo_choose_different() : m.website_repo_back_to_access()}
     </Button>
   </section>
 {/if}

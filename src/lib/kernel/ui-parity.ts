@@ -63,16 +63,19 @@ const noEffect = (reason: string): UiParity => ({ noEffect: reason })
 
 // ─── humanOnly: the short list, each with its reason ────────────────────────
 const SIGN_IN = 'Sign-in, sign-up and account identity: a person proves who they are.'
-const PROVIDER_SECRET = 'Provider credentials or OAuth: a person types, pastes or exchanges a secret.'
+const PROVIDER_SECRET =
+  'Provider credentials or OAuth: a person types, pastes or exchanges a secret.'
 const API_KEYS = 'API keys: credentials are minted and revoked by a person, never by the agent.'
 const GITHUB_TOKEN = 'A GitHub token: a credential a person pastes.'
 const INTEGRATION =
   'An external integration (webhook endpoint or connected agent) with its own signing secret or callback token.'
 const BACKUP_STORAGE = 'Backup storage credentials (S3 bucket keys), typed and tested by the owner.'
 const RESTORE = 'Replaces the whole company’s data (the running app included) with a snapshot.'
-const WIPE = 'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
+const WIPE =
+  'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
 const MONEY = 'Spends money: buys a domain at a price the owner accepted, with registrant data.'
-const CONSENT_HUB = 'Consent to send company data outside the company (the central Contribute board).'
+const CONSENT_HUB =
+  'Consent to send company data outside the company (the central Contribute board).'
 const APPROVAL_MODE = 'The approval mode is the agent’s own leash: the agent must never loosen it.'
 const CALL_PRESENCE = 'A person’s own presence in a live call: their device’s media session.'
 const CALL_CONSENT = 'Consent to transcribe one’s own voice in a call.'
@@ -89,7 +92,8 @@ const E2E = 'Dev/e2e harness only (refused outside the harness).'
 const PUBLIC = 'A public visitor or mail recipient (no account): a link or form outside the app.'
 const API_KEY_ENDPOINT = 'An API-key endpoint for deployed apps and external callers (no session).'
 const AGENT_CALLBACK = 'A connected external agent reporting back with its callback token.'
-const SPEECH = 'Speech plumbing: audio to text or text to audio; it returns media and changes nothing.'
+const SPEECH =
+  'Speech plumbing: audio to text or text to audio; it returns media and changes nothing.'
 const PUSH = 'Push-notification plumbing for this device.'
 const HEARTBEAT = 'A realtime heartbeat from an open tab (presence, what is on screen).'
 const EDIT_LOCK = 'The browser editor’s session lock (acquire, heartbeat, release), not an action.'
@@ -102,7 +106,8 @@ const VIEW_STATE = 'The person’s own view state (what their screen shows); no 
 const MEMBER_FIRST_RUN =
   'The person’s own first run: their welcome stamp, and the brain’s fixed greeting as the first turn of their own chat; no company effect.'
 const PREVIEW = 'A preview: renders or checks a draft; nothing is saved or sent.'
-const AI_DRAFT = 'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
+const AI_DRAFT =
+  'An AI reading or suggestion for the page; nothing is saved (the agent reasons on its own).'
 
 export const UI_PARITY: Record<string, UiParity> = {
   // ─── Calendar's proposal card on a mail in Email › Inbox (the calendar.mail-proposal embed) ───
@@ -122,7 +127,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/calendar/booking ?/createBookingPage': tool('calendar.create_booking_page'),
   '/(nucleus)/m/calendar/booking ?/updateBookingPage': tool('calendar.update_booking_page'),
   '/(nucleus)/m/calendar/booking ?/setBookingActive': tool('calendar.update_booking_page'),
+  '/(nucleus)/m/calendar ?/connectCalendar': tool('calendar.connect_start'),
   '/(nucleus)/m/calendar ?/delete': tool('calendar.delete_event'),
+  '/(nucleus)/m/calendar ?/disconnectCalendar': tool('calendar.disconnect'),
+  '/(nucleus)/m/calendar ?/syncCalendar': tool('calendar.sync_now'),
   '/(nucleus)/m/calendar ?/dismissProposal': tool('calendar.dismiss_proposal'),
   '/(nucleus)/m/calendar ?/preferences': tool('calendar.set_default_visibility'),
   '/(nucleus)/m/calendar ?/reminder': tool('calendar.set_reminder'),
@@ -198,6 +206,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/mail/unsubscribe/[token] ?/default': transport(PUBLIC),
 
   // ─── Contacts (Email › People) ────────────────────────────────────────────
+  '/(nucleus)/m/email/people ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people ?/log': tool('contacts.log_contact'),
   '/(nucleus)/m/email/people/[id] ?/delete': tool('contacts.delete'),
   '/(nucleus)/m/email/people/[id] ?/log': tool('contacts.log_contact'),
@@ -215,13 +224,12 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/contacts/sharing POST': tool('contacts.share_many'),
 
   // ─── Memory ───────────────────────────────────────────────────────────────
-  '/(nucleus)/m/memory/capture ?/completeOnboarding': noEffect(VIEW_STATE),
-  '/(nucleus)/m/memory/capture ?/skipOnboarding': noEffect(VIEW_STATE),
   '/(nucleus)/m/memory/projects/roadmap ?/add': tool('roadmap.add_item'),
   '/(nucleus)/m/memory/projects/roadmap ?/update': tool('roadmap.update_item'),
   '/(nucleus)/m/memory/questions ?/answer': tool('questions.answer'),
   '/(nucleus)/m/memory/questions ?/ask': tool('questions.ask'),
   '/(nucleus)/m/memory/questions ?/close': tool('questions.close'),
+  '/(nucleus)/m/memory/questions ?/edit_answer': tool('questions.edit_answer'),
   '/(nucleus)/m/memory/reminders ?/complete': tool('reminders.complete'),
   '/(nucleus)/m/memory/reminders ?/create': tool('reminders.create'),
   '/(nucleus)/m/memory/reminders ?/delete': tool('reminders.delete'),
@@ -266,7 +274,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/thoughts/[thoughtId] PATCH': tool('memory.set_thought_status'),
   '/api/thoughts/[thoughtId]/text-files POST': tool('memory.link_text_file'),
   '/api/thoughts/[thoughtId]/text-files/[fileId] DELETE': tool('memory.unlink_text_file'),
-  '/api/timeline/parse-date-range POST': noEffect('A helper: parses a typed date range for the timeline filter.'),
+  '/api/timeline/parse-date-range POST': noEffect(
+    'A helper: parses a typed date range for the timeline filter.',
+  ),
   '/api/timeline/plan-week POST': noEffect(AI_DRAFT),
   '/api/timeline/projects POST': tool('memory.create_project'),
   '/api/timeline/projects/[entityId]/deadline POST': tool('memory.set_project_deadline'),
@@ -285,6 +295,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Website ──────────────────────────────────────────────────────────────
   '/(nucleus)/m/website/apps/[name] ?/deploy': tool('website.app_deploy'),
   '/(nucleus)/m/website/apps/[name] ?/env': tool('website.app_env_set'),
+  '/(nucleus)/m/website/apps/[name] ?/envDelete': tool('website.app_env_delete'),
+  '/(nucleus)/m/website/apps/[name] ?/envReveal': tool('website.app_env_reveal'),
   '/(nucleus)/m/website/apps/[name] ?/mailDisable': tool('website.app_mail_disable'),
   '/(nucleus)/m/website/apps/[name] ?/mailEnable': tool('website.app_mail_enable'),
   '/(nucleus)/m/website/apps/[name] ?/remove': tool('website.app_remove'),
@@ -364,6 +376,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/drive/items/[type]/[id]/grants PUT': tool('drive.set_sharing'),
   '/api/drive/items/[type]/[id]/restore POST': tool('drive.restore'),
   '/api/drive/upload POST': tool('drive.upload'),
+  // A big file in parts (wish 39774b9d): the same drive.upload, its bytes sent over several requests.
+  '/api/drive/upload/sessions POST': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id] PUT': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id] DELETE': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id]/finish POST': tool('drive.upload'),
 
   // ─── Messages ─────────────────────────────────────────────────────────────
   '/api/messages/channels POST': tool('messages.create_channel'),
@@ -387,6 +404,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/brain/answers/[answerId]/share POST': tool('calls.brain_share_answer'),
   '/api/calls/[id]/brain/ask POST': transport(CHAT),
   '/api/calls/[id]/brain/recap POST': tool('calls.brain_recap'),
+  '/api/calls/[id]/transcript/summary POST': tool('calls.transcript_summary'),
   '/api/calls/[id]/call-transcription POST': tool('calls.transcription_set'),
   '/api/calls/[id]/chat POST': tool('calls.chat_post'),
   '/api/calls/[id]/chat/images POST': tool('calls.chat_post_image'),
@@ -430,6 +448,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/assistant/attachments POST': transport(CHAT),
   '/api/assistant/route POST': tool('memory.route_input'),
   '/api/agent/runs/[id] PATCH': tool('assistant.conversation_rename'),
+  '/api/assistant/conversation/compact POST': tool('assistant.conversation_compact'),
   '/api/tts POST': transport(SPEECH),
   '/api/voice/transcribe POST': transport(SPEECH),
 
@@ -446,46 +465,52 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/coworkers ?/setPosition': tool('org.set_position'),
   '/(nucleus)/coworkers ?/update': tool('coworkers.update'),
   // Settings → Co-workers and the org chart (plan/phase-ai-coworkers.md C5): clients of coworkers.* / org.*.
-  '/(nucleus)/settings/coworkers ?/create': tool('coworkers.create'),
-  '/(nucleus)/settings/coworkers ?/disable': tool('coworkers.disable'),
-  '/(nucleus)/settings/coworkers ?/enable': tool('coworkers.enable'),
-  '/(nucleus)/settings/coworkers ?/remove': tool('coworkers.remove'),
   // C6: rhythms (Settings → Co-workers) and the Needs-you Got it (posted from the dashboard to the profile).
-  '/(nucleus)/settings/coworkers ?/rhythmCreate': tool('coworkers.rhythm_create'),
-  '/(nucleus)/settings/coworkers ?/rhythmDelete': tool('coworkers.rhythm_delete'),
-  '/(nucleus)/settings/coworkers ?/rhythmRunNow': tool('coworkers.rhythm_run_now'),
-  '/(nucleus)/settings/coworkers ?/rhythmUpdate': tool('coworkers.rhythm_update'),
   '/(nucleus)/settings/org/[id] ?/noticeSeen': tool('coworkers.notice_seen'),
   // C7: "Would pick up" on a co-worker's profile — which events it notices, and a person's mark on a shadow decision.
   '/(nucleus)/settings/org/[id] ?/eventSubscriptions': tool('coworkers.event_subscriptions_set'),
   '/(nucleus)/settings/org/[id] ?/labelDecision': tool('decisions.label'),
-  '/(nucleus)/settings/coworkers ?/update': tool('coworkers.update'),
   '/(nucleus)/settings/org ?/setPosition': tool('org.set_position'),
   // CB2: a decision question's answer buttons in the dashboard's Needs you.
   '/(nucleus) ?/decisionAnswer': tool('decisions.answer'),
   // Wish 75a4e570: What's happening's Refresh on the dashboard.
   '/(nucleus) ?/patternsRefresh': tool('dashboard.patterns_refresh'),
+  // Wish 57d4249f: hiding/showing and reordering the dashboard's sections.
+  '/(nucleus) ?/setSections': tool('dashboard.set_sections'),
   '/(nucleus)/settings/members ?/createGroup': tool('members.group_create'),
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),
   '/(nucleus)/settings/members ?/remove': tool('members.remove'),
+  '/(nucleus)/settings/members ?/setCompanyLanguage': tool('members.set_company_language'),
   '/(nucleus)/settings/members ?/setOpenJoin': tool('members.set_open_join'),
   '/(nucleus)/settings/members ?/setRole': tool('members.set_role'),
   '/(nucleus)/settings/members ?/updateGroup': tool('members.group_update'),
+  // Wishes 2026-12-03 stream M: a lightning question's one-tap answer (brain page, Projects, dashboard).
+  '/api/memory/lightning POST': tool('memory.lightning_answer'),
   '/api/onboarding/name POST': tool('members.set_my_called'),
   '/api/people/avatar/upload POST': tool('coworkers.avatar_upload'),
   '/api/profile PUT': tool('members.set_my_name'),
   '/api/profile/avatar POST': tool('members.set_my_picture'),
+  '/api/profile/appearance PUT': tool('members.set_my_appearance'),
 
   // ─── Settings and the kernel ──────────────────────────────────────────────
+  '/(nucleus)/settings ?/backupRemove': tool('members.remove_my_backup_email'),
+  '/(nucleus)/settings ?/backupSet': tool('members.set_my_backup_email'),
+  '/(nucleus)/settings ?/backupVerify': tool('members.verify_my_backup_email'),
   '/(nucleus)/settings ?/changeEmail': human(SIGN_IN),
-  '/(nucleus)/settings/backups ?/check': noEffect('Verifies one backup end to end (download, decrypt, hash); writes nothing.'),
+  '/(nucleus)/settings ?/setLanguage': tool('members.set_my_language'),
+  '/(nucleus)/settings/backups ?/check': noEffect(
+    'Verifies one backup end to end (download, decrypt, hash); writes nothing.',
+  ),
   '/(nucleus)/settings/backups ?/run': tool('kernel.backup_run'),
   '/(nucleus)/settings/export ?/delete': tool('kernel.export_delete'),
   '/(nucleus)/settings/export ?/start': tool('kernel.export_company'),
   '/(nucleus)/settings/backups ?/save': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups ?/test': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups/restore/[snapshot] ?/restore': human(RESTORE),
+  '/(nucleus)/settings/drive-storage ?/copy': tool('drive.storage_migrate_start'),
+  '/(nucleus)/settings/drive-storage ?/save': tool('drive.storage_set_s3'),
+  '/(nucleus)/settings/drive-storage ?/test': tool('drive.storage_test'),
   '/(nucleus)/settings/company ?/recropLogo': tool('settings.logo_recrop'),
   '/(nucleus)/settings/company ?/removeLogo': tool('settings.logo_remove'),
   '/(nucleus)/settings/company ?/saveName': tool('settings.update'),
@@ -522,9 +547,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/updates ?/update': tool('kernel.release_install'),
   '/api/approvals/[id] POST': tool('kernel.approvals_decide'),
   '/api/approvals/mode PUT': human(APPROVAL_MODE),
-  '/api/settings/dashboard-tiles PUT': noEffect(VIEW_STATE),
   '/api/settings/notifications PUT': tool('notifications.settings_set'),
   '/api/notifications POST': tool('notifications.mark_read'),
+  '/api/recap/settings PUT': tool('recap.settings_set'),
   '/api/activity POST': noEffect('A read: the person’s own model-call log and spend.'),
   '/api/keys POST': human(API_KEYS),
   '/api/keys/[id] DELETE': human(API_KEYS),
@@ -594,7 +619,13 @@ export function parityKind(entry: UiParity): ParityKind {
 /** plan/parity-debt.md, generated from the map (the spec keeps the file equal to this). */
 export function debtSummaryMarkdown(map: Record<string, UiParity> = UI_PARITY): string {
   const entries = Object.entries(map).sort(([a], [b]) => a.localeCompare(b))
-  const counts: Record<ParityKind, number> = { debt: 0, humanOnly: 0, noEffect: 0, tool: 0, transport: 0 }
+  const counts: Record<ParityKind, number> = {
+    debt: 0,
+    humanOnly: 0,
+    noEffect: 0,
+    tool: 0,
+    transport: 0,
+  }
   const byModule = new Map<DebtModule, { key: string; note: string }[]>()
   for (const [key, entry] of entries) {
     counts[parityKind(entry)] += 1
@@ -604,7 +635,9 @@ export function debtSummaryMarkdown(map: Record<string, UiParity> = UI_PARITY): 
       byModule.set(entry.debt, list)
     }
   }
-  const modules = [...byModule.entries()].sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
+  const modules = [...byModule.entries()].sort(
+    ([a, x], [b, y]) => y.length - x.length || a.localeCompare(b),
+  )
   const lines = [
     '# Parity debt: UI-only actions that must become registry actions',
     '',

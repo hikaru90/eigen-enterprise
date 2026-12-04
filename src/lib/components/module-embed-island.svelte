@@ -76,6 +76,8 @@
   })
   const mount = createIslandMount({
     target,
+    // The embed's `[data-embed]` element: `data-hydrated` once the module's entry owns its html.
+    hydratedOn: () => shell,
     current: () => ({ ...embed, props: { ...embed.props, form } }),
     host,
   })
@@ -83,11 +85,7 @@
   onMount(() => {
     // Back/Forward over a shallow entry (pushState) is no navigation: the island re-reads page.state.
     const stopHistory = syncIslandsOnHistory(window)
-    // `data-hydrated` once the module owns its html: until then the server render takes no
-    // clicks (the entry module may still be loading after the page itself hydrated).
-    void mount.sync().then(() => {
-      shell.dataset.hydrated = 'true'
-    })
+    void mount.sync()
     return () => {
       stopHistory()
       mount.destroy()

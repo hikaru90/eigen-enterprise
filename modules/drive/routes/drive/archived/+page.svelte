@@ -3,10 +3,11 @@
   import type { load } from './+page.server'
   import ArchivedView from '../../../components/archived-view.svelte'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data }: PageProps<typeof load> = $props()
 </script>
 
-<svelte:head><title>{docTitle('Archived', 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.drive_page_archived_title(), 'Drive')}</title></svelte:head>
 
 <ArchivedView groups={data.groups} suggestDays={data.suggestDays} />

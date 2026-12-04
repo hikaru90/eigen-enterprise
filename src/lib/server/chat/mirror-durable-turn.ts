@@ -49,3 +49,60 @@ export async function mirrorResumedChatTurn(
     return inserted.length > 0 ? 'mirrored' : 'duplicate'
   })
 }
+
+/** The chat_message variant of the quiet "older messages were summarized" marker (wish e4b3ffab). */
+export const COMPACTION_MARKER_VARIANT = 'compaction'
+
+/**
+ * Wish e4b3ffab: the place in a chat where the agent's context was compacted. The transcript
+ * keeps every message; this row only marks where older turns became a summary for the model.
+ * The summary itself is the model's context, not a chat bubble. `not_a_chat`: the
+ * conversation's session is no chat session of that user (nothing to mark).
+ */
+export async function markChatCompaction(conversation: {
+  conversationKey: string
+  agentId: string
+  llmUserId: string
+}): Promise<'marked' | 'not_a_chat'> {
+  const sessionId = sessionIdOfConversationKey(conversation.agentId, conversation.conversationKey)
+  return withDbUser(conversation.llmUserId, async (db) => {
+    const [session] = await db
+      .select({ id: chatSession.id })
+      .from(chatSession)
+      .where(
+        and(sql`${chatSession.id}::text = ${sessionId}`, eq(chatSession.userId, conversation.llmUserId)),
+      )
+      .limit(1)
+    if (!session) return 'not_a_chat'
+    await db.insert(chatMessage).values({
+      sessionId: session.id,
+      userId: conversation.llmUserId,
+      role: 'assistant',
+      content: '',
+      metadata: { variant: COMPACTION_MARKER_VARIANT },
+    })
+    return 'marked'
+  })
+}
+
+/**
+ * Whether a durable conversation is one of its person's assistant chats (a chat_session row of
+ * theirs), as opposed to e.g. a co-worker thread or a Telegram session. Structural: the row exists.
+ */
+export async function isAssistantChat(conversation: {
+  conversationKey: string
+  agentId: string
+  llmUserId: string
+}): Promise<boolean> {
+  const sessionId = sessionIdOfConversationKey(conversation.agentId, conversation.conversationKey)
+  return withDbUser(conversation.llmUserId, async (db) => {
+    const [session] = await db
+      .select({ id: chatSession.id })
+      .from(chatSession)
+      .where(
+        and(sql`${chatSession.id}::text = ${sessionId}`, eq(chatSession.userId, conversation.llmUserId)),
+      )
+      .limit(1)
+    return session !== undefined
+  })
+}

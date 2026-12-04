@@ -3,9 +3,9 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { AssistantController } from '$lib/components/assistant/assistant-controller.svelte'
-import type { TileId } from '$lib/dashboard/tiles'
+import type { Inbox } from '$lib/dashboard/inbox'
+import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { Dashboard } from '$lib/server/overview/dashboard'
-import { buildShellNav } from '$lib/shell/nav'
 import type { EmbedPayload } from '$lib/module-host/embed'
 import Harness from './dashboard-test-harness.svelte'
 
@@ -23,11 +23,7 @@ vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
  */
 
 const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
-const navItems = buildShellNav(
-  [{ id: 'website', name: 'Website' }],
-  new Map([['website', true]]),
-  capabilities,
-).items
+const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null }
 
 const dashboard: Dashboard = {
   backup: null,
@@ -40,6 +36,8 @@ const dashboard: Dashboard = {
   questionsForMe: [],
   moduleNotices: [],
   signalsNotice: null,
+  inbox: noInbox,
+  sections: { hidden: [], order: [] },
   overview: {
     modules: [
       {
@@ -51,6 +49,7 @@ const dashboard: Dashboard = {
         resultsTitle: 'Apps',
         counts: [],
         note: null,
+        unavailable: false,
       },
       {
         id: 'drive',
@@ -61,6 +60,7 @@ const dashboard: Dashboard = {
         resultsTitle: 'Files',
         counts: [],
         note: null,
+        unavailable: false,
       },
     ],
     actions: [],
@@ -80,7 +80,7 @@ const controller = () =>
 
 function renderDashboard(
   assistant: AssistantController | null,
-  tiles: { hiddenTiles?: TileId[]; saveHiddenTiles?: (hidden: TileId[]) => Promise<void> } = {},
+  opts: { sections?: SectionPrefs; saveSections?: (prefs: SectionPrefs) => Promise<void>; inbox?: Partial<Inbox>; memoryOn?: boolean } = {},
   notices: {
     mailMissing?: boolean
     tasks?: Dashboard['tasks']
@@ -95,10 +95,14 @@ function renderDashboard(
 ) {
   return render(Harness, {
     assistant,
-    hiddenTiles: tiles.hiddenTiles ?? [],
-    saveHiddenTiles: tiles.saveHiddenTiles ?? (async () => {}),
+    saveSections: opts.saveSections ?? (async () => {}),
     dashboard: {
       ...dashboard,
+      inbox: { ...noInbox, ...opts.inbox },
+      sections: opts.sections ?? { hidden: [], order: [] },
+      ...(opts.memoryOn
+        ? { overview: { ...dashboard.overview, modules: [...dashboard.overview.modules, { ...dashboard.overview.modules[0], id: 'memory', name: 'Memory' }] } }
+        : {}),
       ...(notices.tasks ? { tasks: notices.tasks } : {}),
       ...(notices.reminders ? { reminders: notices.reminders } : {}),
       ...(notices.coworkerNotices ? { coworkerNotices: notices.coworkerNotices } : {}),
@@ -110,7 +114,6 @@ function renderDashboard(
     },
     greetingName: 'Alex',
     companyName: 'Kindred',
-    navItems,
     capabilities,
     providerMissing: false,
     mailMissing: notices.mailMissing ?? false,
@@ -140,84 +143,119 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-mail-notice')).not.toBeInTheDocument()
   })
 
-  it('with the Assistant on: the ask box, the approval Review, the conversations link and the activity log', async () => {
+  it('with the Assistant on: the approval Review opens the panel', async () => {
     renderDashboard(controller())
-    await expect.element(page.getByTestId('dashboard-ask')).toBeInTheDocument()
     await expect.element(page.getByTestId('overview-approval-review')).toBeInTheDocument()
-    await expect
-      .element(page.getByTestId('dashboard-link-assistant'))
-      .toHaveAttribute('href', '/assistant')
-    await expect
-      .element(page.getByText('All activity'))
-      .toHaveAttribute('href', '/assistant/activity')
-    await expect
-      .element(page.getByTestId('overview-modules-hint'))
-      .toHaveTextContent('1 switched off — ask the company brain to turn it on')
   })
 
-  it('with the Assistant switched off: no ask box, no Review into the panel, no conversations link — the approvals and the activity log stay', async () => {
+  it('with the Assistant switched off: no Review into the panel — the approvals stay, with where to switch it on', async () => {
     renderDashboard(null)
     await expect.element(page.getByTestId('dashboard')).toBeInTheDocument()
-    await expect.element(page.getByTestId('dashboard-ask')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('overview-approval-review')).not.toBeInTheDocument()
     await expect.element(page.getByText('Publish the Home page')).toBeInTheDocument()
     await expect
       .element(page.getByTestId('overview-approvals-assistant-off'))
       .toHaveTextContent('Your company brain is switched off')
-    await expect.element(page.getByTestId('dashboard-link-assistant')).not.toBeInTheDocument()
-    await expect
-      .element(page.getByText('All activity'))
-      .toHaveAttribute('href', '/assistant/activity')
-    await expect
-      .element(page.getByTestId('overview-modules-hint'))
-      .toHaveTextContent(/^1 switched off$/)
   })
 
-  it('every tile closes with its ×; hidden tiles come back from "Hidden tiles"; each change is saved', async () => {
-    const save = vi.fn(async (_hidden: TileId[]) => {})
-    renderDashboard(controller(), { hiddenTiles: ['activity'], saveHiddenTiles: save })
-    // Hidden for this person (on every device): not on the board, offered back.
-    await expect.element(page.getByTestId('dashboard-activity')).not.toBeInTheDocument()
-    await expect.element(page.getByTestId('dashboard-hidden-tiles')).toHaveTextContent('Recent activity')
-
-    await page.getByRole('button', { name: 'Hide Apps' }).click()
-    await expect.element(page.getByTestId('overview-site-tile')).not.toBeInTheDocument()
-    expect(save).toHaveBeenLastCalledWith(['apps', 'activity'])
-
-    await page.getByRole('button', { name: 'Show Recent activity' }).click()
-    await expect.element(page.getByTestId('dashboard-activity')).toBeInTheDocument()
-    expect(save).toHaveBeenLastCalledWith(['apps'])
-    for (const name of ['Your company brain', 'Waiting on you', 'Recent activity', 'Approvals and warnings']) {
-      await expect.element(page.getByRole('button', { name: `Hide ${name}` })).toBeInTheDocument()
+  // Wish 57d4249f: no demo tiles, no module cards with on/off switches (Settings → Plugins, admins only).
+  it('holds no demo tiles and no module switches: no ask tile, no apps tile, no module cards', async () => {
+    renderDashboard(controller(), { inbox: { messages: { unread: 0, conversations: [] } } })
+    await expect.element(page.getByTestId('dashboard-section-messages')).toBeInTheDocument()
+    for (const gone of ['dashboard-ask', 'overview-site-tile', 'dashboard-activity', 'dashboard-quick-links', 'overview-modules-hint']) {
+      await expect.element(page.getByTestId(gone)).not.toBeInTheDocument()
     }
+    expect(page.getByRole('switch').elements()).toHaveLength(0)
   })
 
-  // Contribute f955f4ae: the "Needs you" tile anchors to #needs-you, which only
-  // exists inside the approvals section — with that tile hidden the link led nowhere.
-  it('the Needs you tile leads to the approvals section — restoring it when the person had hidden it', async () => {
-    const save = vi.fn(async (_hidden: TileId[]) => {})
-    renderDashboard(controller(), { hiddenTiles: ['approvals'], saveHiddenTiles: save })
-    // The tile itself is still on the board, but its anchor target is not rendered.
-    await expect.element(page.getByTestId('dashboard-needs-you-tile')).toBeInTheDocument()
-    await expect.element(page.getByTestId('overview-approvals')).not.toBeInTheDocument()
-    // Tapping it brings the approvals section back (and saves the shorter hidden list).
-    await page.getByTestId('dashboard-needs-you-tile').click()
-    await expect.element(page.getByTestId('overview-approvals')).toBeInTheDocument()
-    expect(save).toHaveBeenLastCalledWith([])
+  it('a section shows only while its module is on; each says plainly when there is nothing new', async () => {
+    renderDashboard(controller(), {
+      inbox: {
+        messages: { unread: 0, conversations: [] },
+        coworkers: { work: [] },
+        calls: { upcoming: [], recaps: [] },
+        email: { unread: 0, newest: [] },
+        drive: { added: 0, newest: [] },
+        today: { date: '2026-12-03', events: [] },
+      },
+    })
+    await expect.element(page.getByTestId('dashboard-messages-empty')).toHaveTextContent('No new messages')
+    await expect.element(page.getByTestId('dashboard-coworkers-empty')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-calls-empty')).toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-email-empty')).toHaveTextContent('No new mail')
+    await expect.element(page.getByTestId('dashboard-drive-empty')).toBeInTheDocument()
+    // Today with nothing on: no section at all. Memory off: no brain section.
+    await expect.element(page.getByTestId('dashboard-section-today')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-section-brain')).not.toBeInTheDocument()
   })
 
-  it('with approvals shown, the Needs you tile keeps its anchor into the section', async () => {
+  it('switched-off modules have no section', async () => {
     renderDashboard(controller())
-    await expect
-      .element(page.getByTestId('dashboard-needs-you-tile'))
-      .toHaveAttribute('href', '#needs-you')
+    for (const id of ['messages', 'coworkers', 'calls', 'today', 'email', 'drive']) {
+      await expect.element(page.getByTestId(`dashboard-section-${id}`)).not.toBeInTheDocument()
+    }
+    await expect.element(page.getByTestId('dashboard-section-needs_you')).toBeInTheDocument()
+  })
+
+  it('lists what I missed, each linked: unread messages, co-workers’ work, calls, today, mail and files', async () => {
+    renderDashboard(controller(), {
+      inbox: {
+        messages: { unread: 3, conversations: [{ conversationId: 'c1', title: 'general', unread: 3, author: 'Ben', text: 'hi', at: '2026-12-03T08:00:00.000Z', href: '/messages?c=c1' }] },
+        coworkers: { work: [{ runId: 'r1', coworkerId: 'w1', coworkerName: 'Rita', trigger: 'rhythm', status: 'done', at: '2026-12-02T10:00:00.000Z', href: '/messages?c=a&t=b' }] },
+        calls: {
+          upcoming: [{ callId: 'k1', title: 'Standup', state: 'active', at: '2026-12-03T09:00:00.000Z', href: '/calls/k1' }],
+          recaps: [{ callId: 'k2', title: 'Review', recap: 'We agreed.', at: '2026-12-02T10:00:00.000Z', href: '/calls/k2' }],
+        },
+        today: { date: '2026-12-03', events: [{ key: 'e1', title: 'Lunch', at: '2026-12-03T12:00:00.000Z', end: '2026-12-03T13:00:00.000Z', allDay: false, ownerName: 'Me', href: '/m/calendar?date=2026-12-03' }] },
+        email: { unread: 2, newest: [{ messageId: 'm1', from: 'a@x.io', subject: 'Offer', at: '2026-12-03T07:00:00.000Z', href: '/m/email/inbox?box=b1&m=m1' }] },
+        drive: { added: 1, newest: [{ fileId: 'f1', name: 'Plan.md', at: '2026-12-02T10:00:00.000Z', href: '/drive/file/f1' }] },
+      },
+    })
+    await expect.element(page.getByTestId('dashboard-message')).toHaveAttribute('href', '/messages?c=c1')
+    await expect.element(page.getByTestId('dashboard-message')).toHaveTextContent('Ben: hi')
+    await expect.element(page.getByTestId('dashboard-section-messages-count')).toHaveTextContent('3')
+    await expect.element(page.getByTestId('dashboard-coworker-work')).toHaveAttribute('href', '/messages?c=a&t=b')
+    await expect.element(page.getByTestId('dashboard-call')).toHaveTextContent('Live now')
+    await expect.element(page.getByTestId('dashboard-call-recap')).toHaveTextContent('We agreed.')
+    await expect.element(page.getByTestId('dashboard-today-event')).toHaveTextContent('Lunch')
+    await expect.element(page.getByTestId('dashboard-mail')).toHaveAttribute('href', '/m/email/inbox?box=b1&m=m1')
+    await expect.element(page.getByTestId('dashboard-email-unread')).toHaveTextContent('2 new')
+    await expect.element(page.getByTestId('dashboard-drive-file')).toHaveAttribute('href', '/drive/file/f1')
+  })
+
+  it('the Company brain section shows while Memory is on, with no captured thoughts', async () => {
+    renderDashboard(controller(), { memoryOn: true })
+    await expect.element(page.getByTestId('dashboard-section-brain')).toBeInTheDocument()
+    // Stream M's slot renders nothing without data.
+    await expect.element(page.getByTestId('dashboard-brain-slot')).not.toBeInTheDocument()
+  })
+
+  it('Customize hides and reorders sections; each change is saved as the whole choice', async () => {
+    const save = vi.fn(async (_prefs: SectionPrefs) => {})
+    renderDashboard(controller(), { saveSections: save, sections: { hidden: ['email'], order: [] }, inbox: { messages: { unread: 0, conversations: [] }, email: { unread: 0, newest: [] } } })
+    await expect.element(page.getByTestId('dashboard-section-email')).not.toBeInTheDocument()
+    await page.getByTestId('dashboard-customize').click()
+    await page.getByRole('button', { name: 'Hide Messages' }).click()
+    await expect.element(page.getByTestId('dashboard-section-messages')).not.toBeInTheDocument()
+    expect(save).toHaveBeenLastCalledWith({ hidden: ['email', 'messages'], order: [] })
+    await page.getByRole('button', { name: 'Show Email' }).click()
+    await expect.element(page.getByTestId('dashboard-section-email')).toBeInTheDocument()
+    await page.getByRole('button', { name: 'Move Email up' }).click()
+    expect(save.mock.lastCall?.[0].order.indexOf('email')).toBeLessThan(save.mock.lastCall?.[0].order.indexOf('messages') ?? -1)
+  })
+
+  it('Needs you is on the board once, with the count in its heading', async () => {
+    renderDashboard(controller())
+    expect(page.getByRole('heading', { name: /^Needs you/ }).elements()).toHaveLength(1)
+    await expect.element(page.getByTestId('dashboard-section-needs_you-count')).toHaveTextContent('1')
   })
 
   it('a change that could not be saved is undone and says so', async () => {
-    renderDashboard(controller(), { saveHiddenTiles: async () => Promise.reject(new Error('offline')) })
-    await page.getByRole('button', { name: 'Hide Apps' }).click()
-    await expect.element(page.getByRole('alert')).toHaveTextContent('Could not save your tiles: offline')
-    await expect.element(page.getByTestId('overview-site-tile')).toBeInTheDocument()
+    renderDashboard(controller(), { saveSections: async () => Promise.reject(new Error('offline')), inbox: { messages: { unread: 0, conversations: [] } } })
+    await page.getByTestId('dashboard-customize').click()
+    await page.getByRole('button', { name: 'Hide Messages' }).click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent('offline')
+    await expect.element(page.getByTestId('dashboard-section-messages')).toBeInTheDocument()
   })
 
   it('Needs you holds a task assigned to this person (who, due day, context; Open and Done) and news on one they assigned (Got it)', async () => {
@@ -284,11 +322,6 @@ describe('dashboard.svelte', () => {
     await expect.element(row.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/m/memory/reminders#reminder-r1')
     // 1 approval + 1 reminder waiting (one item however many occurrences are open).
     await expect.element(page.getByText('2 waiting on you')).toBeInTheDocument()
-  })
-
-  it('with the Assistant off, a hidden Assistant tile is not offered back', async () => {
-    renderDashboard(null, { hiddenTiles: ['ask'] })
-    await expect.element(page.getByTestId('dashboard-hidden-tiles')).not.toBeInTheDocument()
   })
 
   it("Needs you holds an AI co-worker's finished rhythm with Open (the post) and Got it (coworkers.notice_seen) — C6", async () => {

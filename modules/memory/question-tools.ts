@@ -45,6 +45,12 @@ const listInput = z
   })
   .strict()
 const idInput = z.object({ question_id: questionId }).strict()
+const editAnswerInput = z
+  .object({
+    answer_id: z.string().min(1).describe('The answer id (answers[].id in questions.get / questions.list).'),
+    text: z.string().min(1).max(4000).describe('The new answer text; replaces the old one.'),
+  })
+  .strict()
 const answerInput = z.object({ question_id: questionId, text: z.string().min(1).max(4000) }).strict()
 
 async function liveDeps(): Promise<TeamQuestionDeps> {
@@ -128,6 +134,24 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       handler: async (ctx, input) => {
         const i = answerInput.parse(input)
         return (await service()).answerQuestion(await deps(), await actor(ctx), i.question_id, i.text)
+      },
+    },
+    {
+      ...base,
+      name: 'questions.edit_answer',
+      summary:
+        'Change the text of an answer the person wrote to a team question, on their word; only the answer’s author, and only while the question is open (a closed question’s answers stay as they were). The answer shows as edited.',
+      auditClass: 'mutate',
+      // The answer itself stays out of the audit line.
+      activity: (input: z.infer<typeof editAnswerInput>, output: unknown) => {
+        const q = view(output)
+        const author = q?.answers.find((a) => a.id === input.answer_id)?.author.name
+        return q && author ? `${author} edited their answer to: ${short(q.text)}` : 'Edited an answer to a team question'
+      },
+      inputSchema: editAnswerInput,
+      handler: async (ctx, input) => {
+        const i = editAnswerInput.parse(input)
+        return (await service()).editAnswer(await deps(), await actor(ctx), i.answer_id, i.text)
       },
     },
     {

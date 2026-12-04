@@ -665,6 +665,63 @@ describe('website.app_env_set', () => {
   })
 })
 
+describe('website.app_env_reveal / website.app_env_delete', () => {
+  const withKey = async () => {
+    const t = await setup()
+    await t.run('website.app_deploy', {
+      repo: 'kindred/shop',
+      branch: 'main',
+      name: 'shop',
+      kind: 'web',
+      contract: form,
+    })
+    await t.run('website.app_env_set', { name: 'shop', key: 'API_KEY', value: 'sk-shop-1' })
+    return t
+  }
+  it('reveal answers the value to the owner, through ee with them as the author', async () => {
+    const { ee, run, tool } = await withKey()
+    expect(await run('website.app_env_reveal', { name: 'shop', key: 'API_KEY' })).toEqual({
+      name: 'shop',
+      key: 'API_KEY',
+      value: 'sk-shop-1',
+    })
+    expect(ee.calls.at(-1)).toEqual({
+      verb: 'revealSecret',
+      input: { workload: 'shop', name: 'API_KEY', author: 'human:u1' },
+    })
+    expect(tool('website.app_env_reveal').permission.roles).not.toContain('agent')
+  })
+  it('the agent never reads a value back', async () => {
+    const { run } = await withKey()
+    await expect(
+      run('website.app_env_reveal', { name: 'shop', key: 'API_KEY' }, agent),
+    ).rejects.toThrow(/owner/)
+  })
+  it('delete forgets the variable through ee; the name is gone from the app', async () => {
+    const { ee, run, tool } = await withKey()
+    expect(await run('website.app_env_delete', { name: 'shop', key: 'API_KEY' })).toEqual({
+      name: 'shop',
+      key: 'API_KEY',
+      applied: true,
+    })
+    expect(ee.calls.at(-1)).toEqual({
+      verb: 'deleteSecret',
+      input: { workload: 'shop', name: 'API_KEY', author: 'human:u1' },
+    })
+    const detail = (await run('website.app_get', { name: 'shop' })) as { env: string[] }
+    expect(detail.env).toEqual([])
+    expect(tool('website.app_env_delete').activity!({ name: 'shop', key: 'API_KEY' }, {})).toBe(
+      'Deleted API_KEY on shop',
+    )
+  })
+  it('ee-owned variables cannot be revealed or deleted', async () => {
+    const { run } = await withKey()
+    for (const t of ['website.app_env_reveal', 'website.app_env_delete'])
+      for (const key of ['EE_API_KEY', 'DATABASE_URL'])
+        await expect(run(t, { name: 'shop', key })).rejects.toThrow(new RegExp(key))
+  })
+})
+
 describe('"Allow this app to send email" (website.app_mail_enable / app_mail_disable)', () => {
   const deployShop = (run: Awaited<ReturnType<typeof setup>>['run']) =>
     run('website.app_deploy', {

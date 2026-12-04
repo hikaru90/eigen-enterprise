@@ -8,6 +8,7 @@ import { createReminderTools, REMINDER_TOOL_NAMES } from './reminder-tools'
 function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = { kind: 'assistant', userId: 'ony' }) {
   let now = new Date('2026-11-21T12:00:00Z') // Saturday
   const deps: ReminderDeps = {
+    clearAlarm: async () => {},
     store: memoryReminderStore(),
     timeZoneOf: async () => 'Europe/Berlin',
     now: () => now,
@@ -60,9 +61,10 @@ describe('reminders.* tools', () => {
     at('2026-11-27T10:00:00Z')
     const listed = (await tool('reminders.list').handler(agent, {})) as { reminders: ReminderView[] }
     expect(listed.reminders[0].due?.count).toBe(2)
-    expect(((await tool('reminders.complete').handler(agent, { reminder_id: r.id })) as ReminderView).due?.count).toBe(1)
+    expect(((await tool('reminders.complete').handler(agent, { reminder_id: r.id, all: false })) as ReminderView).due?.count).toBe(1)
     expect(((await tool('reminders.snooze').handler(agent, { reminder_id: r.id, minutes: 60 })) as ReminderView).snoozedUntil).toBe('2026-11-27T11:00:00.000Z')
-    expect(((await tool('reminders.complete').handler(agent, { reminder_id: r.id, all: true })) as ReminderView).due).toBeNull()
+    // One Done ends what is due (wish 562a9a75): every open occurrence unless all: false.
+    expect(((await tool('reminders.complete').handler(agent, { reminder_id: r.id })) as ReminderView).due).toBeNull()
     expect(((await tool('reminders.pause').handler(agent, { reminder_id: r.id })) as ReminderView).status).toBe('paused')
     expect(((await tool('reminders.resume').handler(agent, { reminder_id: r.id })) as ReminderView).status).toBe('active')
     expect(((await tool('reminders.update').handler(agent, { reminder_id: r.id, weekdays: ['TU'] })) as ReminderView).weekdays).toEqual(['TU'])

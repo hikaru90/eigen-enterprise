@@ -441,7 +441,7 @@
 </script>
 
 <div
-  class="relative flex h-full min-h-0 w-full flex-col overflow-hidden overscroll-none mx-auto max-w-5xl pt-4 sm:px-5"
+  class="relative flex h-full min-h-0 w-full flex-col overflow-hidden mx-auto max-w-5xl pt-4 sm:px-5"
 >
   <TemporalTimelineHeader {mode}>
     {#snippet titleActions()}

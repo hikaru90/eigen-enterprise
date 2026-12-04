@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { isAiTaskId, type AiTaskId } from '$lib/ai-usage/tasks'
 import type { AppDatabase } from '$lib/server/db'
 import { durableConversations, type DurableRunToolRecord } from '$lib/server/db/durable.schema'
@@ -29,6 +29,8 @@ export type DurableConversationRow = {
   runTools: DurableRunToolRecord[] | null
   /** The owning member's own name for the conversation; null until they rename it. */
   userTitle: string | null
+  /** The model-written name (wish 7cab338c); shown only while `userTitle` is null. */
+  aiTitle: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -68,6 +70,11 @@ export type DurableConversationIndex = {
   touch(id: number): Promise<void>
   /** Set the member-chosen name. Not activity: `updated_at` stays. False when no such row. */
   setUserTitle(id: number, title: string): Promise<boolean>
+  /**
+   * Set the model-written name (wish 7cab338c). Never over a member's own name: the write only
+   * lands while `user_title` is null. Not activity. False when no row took it.
+   */
+  setAiTitle(id: number, title: string): Promise<boolean>
 }
 
 function rowOf(record: typeof durableConversations.$inferSelect): DurableConversationRow {
@@ -83,6 +90,7 @@ function rowOf(record: typeof durableConversations.$inferSelect): DurableConvers
     runPrincipalId: record.runPrincipalId ?? null,
     runTools: record.runTools ?? null,
     userTitle: record.userTitle ?? null,
+    aiTitle: record.aiTitle ?? null,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -180,6 +188,16 @@ export class DbDurableConversationIndex implements DurableConversationIndex {
       .returning({ id: durableConversations.id })
     return updated.length > 0
   }
+
+  async setAiTitle(id: number, title: string): Promise<boolean> {
+    const db = await this.db()
+    const updated = await db
+      .update(durableConversations)
+      .set({ aiTitle: title })
+      .where(and(eq(durableConversations.id, id), isNull(durableConversations.userTitle)))
+      .returning({ id: durableConversations.id })
+    return updated.length > 0
+  }
 }
 
 /** In-memory double (unit tests; the shape DB-backed agents see). */
@@ -198,6 +216,7 @@ export class InMemoryDurableConversationIndex implements DurableConversationInde
       runPrincipalId: input.runPrincipalId ?? null,
       runTools: input.runTools ?? null,
       userTitle: null,
+      aiTitle: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     }
@@ -237,6 +256,13 @@ export class InMemoryDurableConversationIndex implements DurableConversationInde
     const row = this.rows.get(id)
     if (!row) return false
     row.userTitle = title
+    return true
+  }
+
+  async setAiTitle(id: number, title: string): Promise<boolean> {
+    const row = this.rows.get(id)
+    if (!row || row.userTitle !== null) return false
+    row.aiTitle = title
     return true
   }
 }

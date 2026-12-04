@@ -10,6 +10,7 @@
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
   import { driveApi, type DriveItem, type Unarchived } from '$lib/drive/api'
+  import { m } from '$lib/paraglide/messages.js'
   import MoveDialog from './move-dialog.svelte'
   import NameDialog from './name-dialog.svelte'
   import ShareDialog from './share-dialog.svelte'
@@ -31,8 +32,8 @@
 
   const unarchivedNotice = (out: Unarchived) =>
     out.stillIn
-      ? `Unarchived “${item.name}”. “${out.stillIn.name}”, the folder it is in, is still archived.`
-      : `Unarchived “${item.name}”.`
+      ? m.drive_action_unarchived_still_in({ name: item.name, folder: out.stillIn.name })
+      : m.drive_action_unarchived({ name: item.name })
 
   let renaming = $state(false)
   let moving = $state(false)
@@ -42,17 +43,17 @@
 
 <span class="inline-flex items-center gap-0.5" data-testid="drive-actions">
   {#if trashView}
-    <button class={btn} title="Restore" aria-label={`Restore ${item.name}`} data-testid="drive-restore" onclick={() => run(() => driveApi.restore(item), `Restored “${item.name}”.`)}>
+    <button class={btn} title={m.drive_action_restore()} aria-label={m.drive_action_restore_named({ name: item.name })} data-testid="drive-restore" onclick={() => run(() => driveApi.restore(item), m.drive_action_restored({ name: item.name }))}>
       <RotateCcwIcon class="size-4" />
     </button>
     {#if item.canManage}
       <button
         class={btn}
-        title="Delete forever"
-        aria-label={`Delete ${item.name} forever`}
+        title={m.drive_action_delete_forever()}
+        aria-label={m.drive_action_delete_forever_named({ name: item.name })}
         data-testid="drive-delete-forever"
         onclick={() => {
-          if (confirm(`Delete “${item.name}” forever? This can’t be undone.`)) void run(() => driveApi.deleteForever(item), `Deleted “${item.name}” forever.`)
+          if (confirm(m.drive_action_delete_forever_confirm({ name: item.name }))) void run(() => driveApi.deleteForever(item), m.drive_action_deleted_forever({ name: item.name }))
         }}
       >
         <XIcon class="size-4" />
@@ -60,40 +61,40 @@
     {/if}
   {:else}
     {#if item.type === 'file'}
-      <a class={btn} title="Download" aria-label={`Download ${item.name}`} href={`/api/drive/files/${item.id}/content?download=1`} data-testid="drive-download" download>
+      <a class={btn} title={m.drive_action_download()} aria-label={m.drive_action_download_named({ name: item.name })} href={`/api/drive/files/${item.id}/content?download=1`} data-testid="drive-download" download>
         <DownloadIcon class="size-4" />
       </a>
     {/if}
     {#if item.canEdit}
-      <button class={btn} title="Rename" aria-label={`Rename ${item.name}`} data-testid="drive-rename" onclick={() => (renaming = true)}>
+      <button class={btn} title={m.drive_action_rename()} aria-label={m.drive_action_rename_named({ name: item.name })} data-testid="drive-rename" onclick={() => (renaming = true)}>
         <PencilIcon class="size-4" />
       </button>
-      <button class={btn} title="Move" aria-label={`Move ${item.name}`} data-testid="drive-move" onclick={() => (moving = true)}>
+      <button class={btn} title={m.drive_action_move()} aria-label={m.drive_action_move_named({ name: item.name })} data-testid="drive-move" onclick={() => (moving = true)}>
         <FolderInputIcon class="size-4" />
       </button>
     {/if}
     {#if item.canManage}
-      <button class={btn} title="Share" aria-label={`Share ${item.name}`} data-testid="drive-share" onclick={() => (sharing = true)}>
+      <button class={btn} title={m.drive_action_share()} aria-label={m.drive_action_share_named({ name: item.name })} data-testid="drive-share" onclick={() => (sharing = true)}>
         <Share2Icon class="size-4" />
       </button>
     {/if}
     {#if item.canEdit}
       {#if item.archivedAt}
-        <button class={btn} title="Unarchive" aria-label={`Unarchive ${item.name}`} data-testid="drive-unarchive" onclick={() => run(() => driveApi.unarchive(item), unarchivedNotice)}>
+        <button class={btn} title={m.drive_action_unarchive()} aria-label={m.drive_action_unarchive_named({ name: item.name })} data-testid="drive-unarchive" onclick={() => run(() => driveApi.unarchive(item), unarchivedNotice)}>
           <ArchiveRestoreIcon class="size-4" />
         </button>
       {:else}
         <button
           class={btn}
-          title="Archive (hide from this view; it stays openable and searchable)"
-          aria-label={`Archive ${item.name}`}
+          title={m.drive_action_archive_hint()}
+          aria-label={m.drive_action_archive_named({ name: item.name })}
           data-testid="drive-archive"
-          onclick={() => run(() => driveApi.archive(item), `Archived “${item.name}”. Find it under Archived.`)}
+          onclick={() => run(() => driveApi.archive(item), m.drive_action_archived({ name: item.name }))}
         >
           <ArchiveIcon class="size-4" />
         </button>
       {/if}
-      <button class={btn} title="Move to trash" aria-label={`Move ${item.name} to trash`} data-testid="drive-trash" onclick={() => run(() => driveApi.trash(item), `Moved “${item.name}” to the trash.`)}>
+      <button class={btn} title={m.drive_action_trash()} aria-label={m.drive_action_trash_named({ name: item.name })} data-testid="drive-trash" onclick={() => run(() => driveApi.trash(item), m.drive_action_trashed({ name: item.name }))}>
         <TrashIcon class="size-4" />
       </button>
     {/if}
@@ -102,15 +103,15 @@
 
 {#if renaming}
   <NameDialog
-    title={`Rename ${item.type}`}
-    label="New name"
+    title={item.type === 'folder' ? m.drive_action_rename_folder_title() : m.drive_action_rename_file_title()}
+    label={m.drive_action_new_name()}
     initial={item.name}
-    submit={(name) => run(() => driveApi.rename(item, name), `Renamed to “${name}”.`)}
+    submit={(name) => run(() => driveApi.rename(item, name), m.drive_action_renamed({ name }))}
     onclose={() => (renaming = false)}
   />
 {/if}
 {#if moving}
-  <MoveDialog {item} submit={(folderId) => run(() => driveApi.move(item, folderId), `Moved “${item.name}”.`)} onclose={() => (moving = false)} />
+  <MoveDialog {item} submit={(folderId) => run(() => driveApi.move(item, folderId), m.drive_action_moved({ name: item.name }))} onclose={() => (moving = false)} />
 {/if}
 {#if sharing}
   <ShareDialog {item} onclose={() => (sharing = false)} />

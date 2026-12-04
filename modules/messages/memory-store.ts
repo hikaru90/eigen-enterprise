@@ -1,6 +1,6 @@
 import { THREAD_REPLIERS, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessageEvent, type MessagesStore, type NewEvent, type Person, type Reaction, type ThreadStats } from './store'
 
-type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null }
+type MemberRow = { lastReadAt: Date | null; viewingAt: Date | null; pushedAt?: Date | null }
 
 /** In-memory MessagesStore (tests). `onEvent` stands in for pg_notify. */
 export class MemoryMessagesStore implements MessagesStore {
@@ -39,6 +39,14 @@ export class MemoryMessagesStore implements MessagesStore {
   async listChannels() {
     return [...this.conversations.values()].filter((c) => c.kind === 'channel')
   }
+  async listConversations() {
+    return [...this.conversations.values()]
+  }
+  async brainSources() {
+    return [...this.messages.values()]
+      .filter((m) => m.deletedAt === null && m.body !== '')
+      .map((m) => ({ id: m.id, conversationId: m.conversationId, authorId: m.authorId, version: (m.editedAt ?? m.createdAt).getTime() }))
+  }
   async listDmsFor(userId: string) {
     return [...this.conversations.values()].filter((c) => c.kind === 'dm' && this.rows(c.id).has(userId))
   }
@@ -63,6 +71,13 @@ export class MemoryMessagesStore implements MessagesStore {
   async setLastRead(id: string, userId: string, at: Date) {
     const rows = this.rows(id)
     rows.set(userId, { viewingAt: null, ...rows.get(userId), lastReadAt: at })
+  }
+  async pushedAt(id: string, userId: string) {
+    return this.rows(id).get(userId)?.pushedAt ?? null
+  }
+  async setPushed(id: string, userId: string, at: Date) {
+    const rows = this.rows(id)
+    rows.set(userId, { lastReadAt: null, viewingAt: null, ...rows.get(userId), pushedAt: at })
   }
   async setViewing(userId: string, conversationId: string | null, at: Date) {
     for (const [cid, rows] of this.members) {
@@ -242,9 +257,14 @@ export class MemoryDirectory implements Directory {
   constructor(
     public people: Person[] = [],
     public roles = new Map<string, 'owner' | 'admin' | 'member'>(),
+    /** Removed members' kept names, labelled (Contribute 81f2b4a7). */
+    public former = new Map<string, string>(),
   ) {}
   async listPeople() {
     return this.people
+  }
+  async formerNames() {
+    return this.former
   }
   async role(userId: string) {
     return this.roles.get(userId) ?? null

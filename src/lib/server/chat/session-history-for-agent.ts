@@ -61,7 +61,13 @@ export function buildAgentHistoryFromSessionMessages(
     const meta = m.metadata ?? {}
     const variant = typeof meta.variant === 'string' ? meta.variant : undefined
 
-    if (variant === 'thinking' || variant === 'tool_executing' || variant === 'tool_progress') {
+    if (
+      variant === 'thinking' ||
+      variant === 'tool_executing' ||
+      variant === 'tool_progress' ||
+      // The "Earlier messages summarized" marker (wish e4b3ffab) is for the person, not a reply.
+      variant === 'context_compacted'
+    ) {
       continue
     }
 

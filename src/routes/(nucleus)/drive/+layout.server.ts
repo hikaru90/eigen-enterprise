@@ -1,12 +1,12 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
+import { count, eq } from 'drizzle-orm'
+import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
 import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
-import { driveFiles } from '$lib/server/drive-files/port'
-import { formatBytes } from '$lib/server/drive-files/limits'
-import type { DriveActor, DriveFilesPort } from '$lib/ports/drive'
-import { count, eq } from 'drizzle-orm'
 import { repoSources } from '$lib/server/db/repos.schema'
+import { formatBytes } from '$lib/server/drive-files/limits'
+import { driveFiles } from '$lib/server/drive-files/port'
 
 /** Drive's module id (an official module; the core never imports it). */
 const DRIVE_MODULE_ID = 'drive'
@@ -65,30 +65,43 @@ async function rootHrefOf(drive: DriveFilesPort, actor: DriveActor, pathname: st
  */
 export const load: LayoutServerLoad = async (event) => {
   if (!event.locals.user) throw redirect(302, '/login')
+  // Drive's uploads refresh the storage figure alone (modules/drive/invalidation.ts DRIVE_STORAGE).
+  event.depends('drive:storage')
   const kernel = await appKernel()
   const manifest = kernel.modules.get(DRIVE_MODULE_ID)
   if (!manifest) throw error(404, 'No such module')
-  const active = (await kernel.activations.get(DRIVE_MODULE_ID)) === true
   const actor: DriveActor = { kind: 'user', userId: event.locals.user.id }
-  const capabilities = await userCapabilities(event.locals.user.id)
-  const github =
+  // Every Drive page waits for this load (the page host awaits its parent): reads that don't
+  // depend on each other go out together (wish bb02dfb3), two round trips at most.
+  const github = userCapabilities(event.locals.user.id).then(async (capabilities) =>
     capabilities['repos.manage'] && kernel.modules.get(REPOS_MODULE_ID)
       ? { connectedRepos: await connectedRepoCount() }
-      : null
+      : null,
+  )
+  // Awaited below on every path; this only keeps a failure that lands while the activation read
+  // is still out from being reported as unhandled (the load then fails with that error anyway).
+  github.catch(() => {})
+  const active = (await kernel.activations.get(DRIVE_MODULE_ID)) === true
   // Switched off: the rail says "Not active" (its pages still open); Drive's port answers only
   // while Drive is on, so no storage line and no source sections then.
   if (!active)
     return {
-      github,
+      github: await github,
       drive: { name: manifest.name, active, storageUsed: null as string | null },
       sources: [],
       rootHref: null as string | null,
     }
   const drive = await driveFiles()
-  return {
+  const [githubData, storageBytes, sources, rootHref] = await Promise.all([
     github,
-    drive: { name: manifest.name, active, storageUsed: formatBytes(await drive.storageBytes()) as string | null },
-    sources: await drive.sourceRoots(actor),
-    rootHref: await rootHrefOf(drive, actor, event.url.pathname),
+    drive.storageBytes(),
+    drive.sourceRoots(actor),
+    rootHrefOf(drive, actor, event.url.pathname),
+  ])
+  return {
+    github: githubData,
+    drive: { name: manifest.name, active, storageUsed: formatBytes(storageBytes) as string | null },
+    sources,
+    rootHref,
   }
 }

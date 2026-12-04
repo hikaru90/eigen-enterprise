@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { DbHandle } from '$lib/kernel/db-stores'
 import type { AppDatabase } from '$lib/server/db/context'
 import { websiteContact, websiteContent } from '$lib/server/db/website.schema'
+import { withBrainReports } from './brain-report'
 
 export type WebsiteContentKind = 'page' | 'doc'
 export type WebsiteVisibility = 'private' | 'public'
@@ -316,5 +317,6 @@ export function defaultWebsiteStore(): WebsiteStore {
     if (scoped) return scoped
     return createScopedDrizzle(appSql)
   }
-  return new DbWebsiteStore(db)
+  // Every page write is reported to the company brain (brain-report.ts, plan/phase-brain-wiki.md W1).
+  return withBrainReports(new DbWebsiteStore(db))
 }

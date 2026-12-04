@@ -45,6 +45,8 @@ export type Attachment = {
   size: number
   /** Set: this file is the message's dictated voice recording, this long; null for ordinary files. */
   voiceDurationMs: number | null
+  /** Shared as a link (0220, Contribute 80e2808a): any Drive file, its access unchanged; false for files uploaded here. */
+  link: boolean
 }
 
 export type ThreadStats = {
@@ -72,6 +74,10 @@ export type MessagesStore = {
   lastReadAt(conversationId: string, userId: string): Promise<Date | null>
   /** Upserts the member row (public channels get one on first read). */
   setLastRead(conversationId: string, userId: string, at: Date): Promise<void>
+  /** When a new-message push last went to the person's devices for this conversation (null: never). */
+  pushedAt(conversationId: string, userId: string): Promise<Date | null>
+  /** Upserts the member row (a public channel's mentioned person may have none yet). */
+  setPushed(conversationId: string, userId: string, at: Date): Promise<void>
   /** Marks `conversationId` as being viewed by the user (null: viewing nothing). */
   setViewing(userId: string, conversationId: string | null, at: Date): Promise<void>
   viewersSince(conversationId: string, since: Date): Promise<string[]>
@@ -94,6 +100,10 @@ export type MessagesStore = {
   /** Live messages with a non-empty body and no embedding yet, newest first. */
   unembedded(conversationId: string, limit: number): Promise<Message[]>
   setEmbeddings(rows: { messageId: string; embedding: number[] }[]): Promise<void>
+  /** Every conversation, channels and DMs (the brain reconcile, brain-report.ts). */
+  listConversations(): Promise<Conversation[]>
+  /** Every live message with a non-empty body: id, conversation, author, and when its content last changed (ms). */
+  brainSources(): Promise<Array<{ id: string; conversationId: string; authorId: string; version: number }>>
   /** Newest-first page of TOP-LEVEL messages strictly older than `before` (by createdAt, then id). */
   listMessagesBefore(conversationId: string, before: Message | null, limit: number): Promise<Message[]>
   /** A thread's replies, oldest first. */
@@ -131,5 +141,7 @@ export type MessagesStore = {
 
 export type Directory = {
   listPeople(): Promise<Person[]>
+  /** Removed members' label ("Former member" (no name kept: GDPR, wish f3bd0f54)): for showing who wrote what only. */
+  formerNames(): Promise<ReadonlyMap<string, string>>
   role(userId: string): Promise<'owner' | 'admin' | 'member' | null>
 }

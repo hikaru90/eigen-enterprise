@@ -288,9 +288,9 @@ describe('merged module manifests', () => {
     expect(await activations.get('website')).toBe(true)
   })
 
-  it('the Assistant is an official plugin: one tool (renaming your own conversation), switched off by a person it stays off — the agent cannot switch it back on', async () => {
+  it('the Assistant is an official plugin: its conversation and follow-up tools, switched off by a person it stays off — the agent cannot switch it back on', async () => {
     const assistant = moduleManifests.find((m) => m.id === 'assistant')
-    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_rename'] })
+    expect(assistant).toMatchObject({ name: 'Your company brain', tools: ['assistant.conversation_list', 'assistant.conversation_get', 'assistant.conversation_rename', 'assistant.conversation_compact', 'assistant.follow_up_schedule', 'assistant.follow_up_list', 'assistant.follow_up_cancel'] })
     expect(assistant?.internal).toBeUndefined()
     const { kernel: k, activations } = kernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
@@ -321,8 +321,8 @@ describe('merged module manifests', () => {
     for (const name of APPROVAL_REQUIRED_TOOLS) expect(k.registry.get(name), name).toBeDefined()
   })
 
-  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
-    // Contacts, GitHub repos, Calendar, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
+  it('system modules are website, email, members, memory, brand, messages, drive, contribute, traces, calls, contacts, repos, calendar, recap, assistant, domains, coworkers and company-modules, and boot activates them', async () => {
+    // Contacts, GitHub repos, Calendar, Recap, Brand, Website, Drive and Messages are official modules (plan/phase-module-releases.md §10): their manifests say `system`.
     expect([...SYSTEM_MODULE_IDS]).toEqual([
       'email',
       'members',
@@ -355,6 +355,8 @@ describe('merged module manifests', () => {
         'contacts',
         'repos',
         'calendar',
+        // The daily recap (wish b91e73fa): it needs no other module now, so it is seeded on like the others.
+        'recap',
         'assistant',
         'domains',
         'coworkers',
@@ -414,12 +416,15 @@ describe('per-app domains (D-W2): human-only tools, never agent-gated', () => {
     'website.app_suggest_contract',
     'website.app_deploy',
     'website.app_env_set',
+    'website.app_env_delete',
+    'website.app_env_reveal',
     'website.app_remove',
     'website.app_auto_deploy',
     'website.app_domain_set',
     'website.app_domain_remove',
     'website.app_mail_enable',
     'website.app_mail_disable',
+    'website.app_usage',
   ]
 
   const agent: ToolContext = {

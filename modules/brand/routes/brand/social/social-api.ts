@@ -5,6 +5,7 @@ import type {
   UpdatePostInput,
 } from '../../../social/types'
 import { shownErrorOf } from '$lib/errors/agent-report'
+import { m } from '$lib/paraglide/messages.js'
 import { BrandRequestError } from '../brand-errors'
 
 /**
@@ -33,7 +34,7 @@ export type SocialApi = {
 
 async function read<T>(res: Response): Promise<T> {
   if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T
-  let message = `The request failed (HTTP ${res.status}).`
+  let message: string = m.brand_social_request_failed({ status: res.status })
   let body: unknown = null
   try {
     body = await res.json()

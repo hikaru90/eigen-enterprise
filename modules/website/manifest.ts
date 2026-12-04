@@ -41,10 +41,14 @@ export const websiteManifest: ModuleManifest = {
     'website.skip_founding',
     ...GITHUB_CONNECT_TOOL_NAMES,
     ...APP_TOOL_NAMES,
+    // Bandwidth + memory per app (apps/usage-tools.ts).
+    'website.app_usage',
     ...SUBSTRATE_TOOL_NAMES,
     ...GITHUB_TOOL_NAMES,
   ],
   permissions: { roles: ['admin', 'agent', 'service'] },
+  // Published pages and docs reach the company brain (brain-report.ts).
+  brain: { kinds: ['page', 'doc'] },
   approvalGated: [
     // Website founding journey: publishing is a public, owner-owned act — the journey's
     // website.publish_page artifacts gate here, surfacing as the chatbox approval card.

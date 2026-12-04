@@ -73,7 +73,7 @@
           me: data.user.id,
           open: () => new EventSource('/api/messages/presence/stream'),
           win: () => window,
-          fetch: (input) => fetch(input),
+          fetch: (input, init) => fetch(input, init),
           areaName: (area) =>
             area === DASHBOARD_AREA ? 'Dashboard' : (navItems.find((i) => i.id === area)?.name ?? null),
         })

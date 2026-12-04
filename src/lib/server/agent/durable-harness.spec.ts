@@ -117,6 +117,7 @@ function harnessDeps(
     index?: InMemoryDurableConversationIndex | FileIndex
     runAsPrincipal?: BackgroundToolExecutor
     mirrored?: ResumedChatTurn[]
+    exchanges?: Array<{ conversationKey: string; person: string; reply: string }>
   } = {},
 ) {
   return {
@@ -129,6 +130,10 @@ function harnessDeps(
       if (!options.mirrored) throw new Error(`unexpected chat mirror of ${turn.conversationKey}`)
       options.mirrored.push(turn)
     },
+    onChatExchange: async ({ row, person, reply }: { row: { conversationKey: string }; person: string; reply: string }) => {
+      options.exchanges?.push({ conversationKey: row.conversationKey, person, reply })
+    },
+    onChatCompacted: async () => {},
   }
 }
 
@@ -180,6 +185,37 @@ describe('agent state lock (D3: one owner per file)', () => {
 })
 
 describe('durable engine over real pi-durable', () => {
+  it('wish 7cab338c: a chat with no name is handed on for naming after its exchange; a named one is not', async () => {
+    const { complete } = scriptedGateway({ alice: [{ text: 'hello alice' }, { text: 'again' }] })
+    const index = new InMemoryDurableConversationIndex()
+    const exchanges: Array<{ conversationKey: string; person: string; reply: string }> = []
+    const deps = harnessDeps(complete, { index, exchanges })
+    const engine = new DurableLoopEngine({
+      harness: {
+        conversation: async (input) => (await getDurableHarness(deps)).engineHarness.conversation(input),
+        startBackgroundRun: async (input) => (await getDurableHarness(deps)).engineHarness.startBackgroundRun(input),
+      },
+      instructions: 'You are a test agent.',
+    })
+    const ctx = { ...engineCtx('alice', 'alice', []), ownerText: 'hi' } as EngineContext
+    await engine.run('s1', '[context]\n\nhi', ctx)
+    await vi.waitFor(() => expect(exchanges).toEqual([{ conversationKey: 'orchestrator:s1', person: 'hi', reply: 'hello alice' }]))
+    const row = (await index.resolveByConversationKey('orchestrator:s1'))!
+    await index.setUserTitle(row.id, 'Mine')
+    await engine.run('s1', 'more', engineCtx('alice', 'alice', []))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(exchanges).toHaveLength(1)
+  })
+
+  it('wish e4b3ffab: a manual compaction of a short conversation finds nothing to compact', async () => {
+    const { complete } = scriptedGateway({ alice: [{ text: 'hello alice' }] })
+    const { engine, index } = engineFor(complete)
+    await engine.run('s1', 'hi', engineCtx('alice', 'alice', []))
+    const row = (await index.resolveByConversationKey('orchestrator:s1'))!
+    const box = await getDurableHarness(harnessDeps(complete))
+    await expect(box.compact(row.piConversationId)).resolves.toBe('nothing_to_compact')
+  })
+
   it('answers a plain turn and indexes the conversation for billing attribution', async () => {
     const { complete, seen } = scriptedGateway({ alice: [{ text: 'hello alice' }] })
     const { engine, index } = engineFor(complete)

@@ -10,16 +10,17 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   let { data, form }: PageProps = $props()
   const createError = $derived(form?.action === 'create' ? shownErrorOf(form) : null)
 </script>
 
-<svelte:head><title>{docTitle('Layouts', 'Email')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.email_layouts_title(), m.wish_area_email())}</title></svelte:head>
 
 <SectionHeader
-  title="Layouts"
-  description={'A layout is the frame around your mails — logo or name, colours, fonts, footer — built from your brand. Templates go inside its {{ content }} slot, so one change restyles every mail.'}
+  title={m.email_layouts_title()}
+  description={m.email_layouts_description({ slot: '{{ content }}' })}
 />
 
 <div class="mt-5 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
@@ -33,16 +34,16 @@
         data-testid="layout-create"
       >
         <div class="grid min-w-56 flex-1 gap-1.5">
-          <Label for="layout-name">New layout</Label>
-          <Input id="layout-name" name="name" placeholder="e.g. Brand" />
+          <Label for="layout-name">{m.email_layouts_new()}</Label>
+          <Input id="layout-name" name="name" placeholder={m.email_layouts_name_placeholder()} />
         </div>
-        <Button type="submit">Create layout</Button>
+        <Button type="submit">{m.email_layouts_create()}</Button>
         {#if createError}<ErrorNotice {...createError} class="w-full" />{/if}
       </form>
     {/if}
     {#if data.layouts.length === 0}
       <p class="mt-6 text-sm text-muted-foreground" data-testid="layouts-empty">
-        No layouts yet. A new one starts from your brand.
+        {m.email_layouts_empty()}
       </p>
     {:else}
       <ul
@@ -58,7 +59,7 @@
             >
               <span class="min-w-0 flex-1 truncate text-sm font-medium">{l.name}</span>
               <span class="text-xs text-muted-foreground"
-                >{l.format.toUpperCase()} · {l.used} {l.used === 1 ? 'template' : 'templates'}</span
+                >{l.format.toUpperCase()} · {l.used === 1 ? m.email_layouts_used_one({ count: l.used }) : m.email_layouts_used_other({ count: l.used })}</span
               >
             </a>
           </li>

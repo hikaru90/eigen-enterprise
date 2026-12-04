@@ -13,6 +13,7 @@
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
+  import { m } from '$lib/paraglide/messages.js'
 
   /** GitHub repos: paste a read-only token, pick repos, see how each sync went. Admin only. */
   let { data, form }: PageProps<typeof load, typeof actions> = $props()
@@ -36,7 +37,7 @@
   const time = (iso: string | null) =>
     iso
       ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-      : 'not yet'
+      : m.modules_repos_not_yet()
   const clock = (iso: string) =>
     new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   const paused = (iso: string | null) => iso !== null && new Date(iso).getTime() > Date.now()
@@ -50,7 +51,7 @@
       if (
         syncing &&
         !confirm(
-          `Stop syncing ${fullName}? Its folder in Drive (GitHub / ${fullName}) will be deleted. The repo on GitHub is not touched.`,
+          m.modules_repos_confirm_stop({ repo: fullName }),
         )
       ) {
         const box = formElement.querySelector('input[type="checkbox"]') as HTMLInputElement | null
@@ -64,7 +65,11 @@
     ({ cancel }) => {
       if (
         !confirm(
-          `Remove the GitHub token of ${login}? ${count === 0 ? 'No repo syncs through it.' : `Its ${count} repo${count === 1 ? '' : 's'} stop syncing and their folders in Drive will be deleted.`} The repos on GitHub are not touched.`,
+          count === 0
+            ? m.modules_repos_confirm_remove_none({ login })
+            : count === 1
+              ? m.modules_repos_confirm_remove_one({ login })
+              : m.modules_repos_confirm_remove_other({ login, count }),
         )
       )
         cancel()
@@ -85,7 +90,7 @@
     if (
       select.value === 'docs' &&
       !confirm(
-        `Copy only the Markdown docs of ${fullName}? Every file that is not Markdown is removed from its Drive folder (GitHub / ${fullName} / ${branch}) on the next sync. The repo on GitHub is not touched.`,
+        m.modules_repos_confirm_docs_only({ repo: fullName, branch }),
       )
     ) {
       select.value = current
@@ -99,26 +104,29 @@
   }
 </script>
 
-<svelte:head><title>{docTitle('GitHub repos', 'Drive')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.modules_repos_title(), 'Drive')}</title></svelte:head>
 
 {#snippet steps()}
   <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
     <li>
-      On GitHub, open
+      {m.modules_repos_step_open()}
       <a class="underline" href={NEW_TOKEN_URL} target="_blank" rel="noopener noreferrer"
-        >Settings → Developer settings → Fine-grained tokens → Generate new token</a
+        >{m.modules_repos_step_open_link()}</a
       >.
     </li>
     <li>
-      <span class="text-foreground">Resource owner:</span> your account, or the organisation that owns
-      the repos. One token covers one owner; add another token for another owner.
+      <span class="text-foreground">{m.modules_repos_step_owner_label()}</span>
+      {m.modules_repos_step_owner()}
     </li>
-    <li><span class="text-foreground">Repository access:</span> Only select repositories.</li>
     <li>
-      <span class="text-foreground">Permissions:</span> Contents: Read-only and Pull requests: Read-only
-      (GitHub adds Metadata: Read-only). Nothing else.
+      <span class="text-foreground">{m.modules_repos_step_access_label()}</span>
+      {m.modules_repos_step_access()}
     </li>
-    <li>Generate the token, copy it and paste it below.</li>
+    <li>
+      <span class="text-foreground">{m.modules_repos_step_permissions_label()}</span>
+      {m.modules_repos_step_permissions()}
+    </li>
+    <li>{m.modules_repos_step_paste()}</li>
   </ol>
 {/snippet}
 
@@ -132,7 +140,7 @@
   >
     {#if tokenId}<input type="hidden" name="tokenId" value={tokenId} />{/if}
     <div class="grid min-w-72 flex-1 gap-1.5">
-      <Label for={`token-${action}-${tokenId ?? 'new'}`}>Fine-grained token</Label>
+      <Label for={`token-${action}-${tokenId ?? 'new'}`}>{m.modules_repos_token_label()}</Label>
       <Input
         id={`token-${action}-${tokenId ?? 'new'}`}
         name="token"
@@ -151,12 +159,12 @@
   <!-- Inside Drive (Drive → GitHub): the rail holds the area's one h1. -->
   <div class="-mt-8">
     <SectionHeader
-      title="GitHub repos"
-      description="Read-only copies of your GitHub repos in Drive: branches, pull requests, recent activity and every file of the default branch (or only the Markdown docs, per repo), kept in sync every 15 minutes. eigenEnterprise never writes to GitHub."
+      title={m.modules_repos_title()}
+      description={m.modules_repos_description()}
       testid="repos-header"
     >
       {#snippet actions()}
-        <StatusPill label={data.active ? 'Active' : 'Not active'} on={data.active} />
+        <StatusPill label={data.active ? m.modules_repos_active() : m.modules_repos_not_active()} on={data.active} />
       {/snippet}
     </SectionHeader>
   </div>
@@ -167,18 +175,17 @@
       role="status"
       data-testid="repos-summary-no-model"
     >
-      <span class="font-medium">No model is selected for summaries.</span>
+      <span class="font-medium">{m.modules_repos_no_model_title()}</span>
       <span class="text-muted-foreground">
-        The repos still sync into Drive; only the assistant's "What's going on" summary is missing.
-        The owner selects a model under <a class="underline" href={resolve('/settings/llm')}
-          >Settings → AI provider</a
+        {m.modules_repos_no_model_body()}
+        <a class="underline" href={resolve('/settings/llm')}>{m.modules_repos_no_model_link()}</a
         >.
       </span>
     </p>
   {/if}
 
   {#if feedback('removeToken')?.ok}
-    <p class="mt-4 text-sm text-muted-foreground" role="status">The token was removed.</p>
+    <p class="mt-4 text-sm text-muted-foreground" role="status">{m.modules_repos_token_removed()}</p>
   {/if}
   {#if failure('removeToken')}
     <ErrorNotice class="mt-4" {...failure('removeToken')!} />
@@ -191,11 +198,11 @@
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-          <h2 class="text-base font-semibold">Token of {t.login}</h2>
+          <h2 class="text-base font-semibold">{m.modules_repos_token_of({ login: t.login })}</h2>
           <p class="mt-0.5 text-sm text-muted-foreground" data-testid="repos-token-meta">
-            …{t.last4} · {t.expiresAt ? `expires ${date(t.expiresAt)}` : 'no expiry date'} · added {date(
-              t.createdAt,
-            )}
+            …{t.last4} · {t.expiresAt
+              ? m.modules_repos_expires({ date: date(t.expiresAt) })
+              : m.modules_repos_no_expiry()} · {m.modules_repos_added({ date: date(t.createdAt) })}
           </p>
         </div>
         <form
@@ -204,7 +211,7 @@
           use:enhance={confirmRemove(t.login, t.repos.length)}
         >
           <input type="hidden" name="tokenId" value={t.id} />
-          <Button type="submit" variant="ghost" size="sm">Remove token</Button>
+          <Button type="submit" variant="ghost" size="sm">{m.modules_repos_remove_token()}</Button>
         </form>
       </div>
 
@@ -217,18 +224,17 @@
       {:else if t.expired}
         <ErrorNotice
           class="mt-3"
-          error={`This token expired on ${date(t.expiresAt)}. Create a new one and paste it below.`}
+          error={m.modules_repos_token_expired({ date: date(t.expiresAt) })}
           attempted={`Syncing the GitHub repos of the token of ${t.login} (the token has expired; only a person can paste a new one)`}
         />
       {:else if t.expiresSoon}
         <p class="mt-3 text-sm text-amber-600 dark:text-amber-400" role="status">
-          This token expires on {date(t.expiresAt)}. Create a new one on GitHub and replace it
-          before then, or its repos stop syncing.
+          {m.modules_repos_token_expires_soon({ date: date(t.expiresAt) })}
         </p>
       {/if}
 
       {#if t.repos.length > 0}
-        <h3 class="mt-5 text-sm font-medium">Syncing</h3>
+        <h3 class="mt-5 text-sm font-medium">{m.modules_repos_syncing()}</h3>
         <ul class="mt-2 divide-y divide-border rounded-md border border-border">
           {#each t.repos as r (r.id)}
             <li
@@ -238,11 +244,11 @@
             >
               <span class="min-w-0 flex-1 truncate text-sm font-medium">{r.fullName}</span>
               <span class="text-xs text-muted-foreground">
-                Last synced {time(r.lastSyncedAt)}
+                {m.modules_repos_last_synced({ time: time(r.lastSyncedAt) })}
                 {#if paused(r.pausedUntil)}
-                  · Paused until {clock(r.pausedUntil!)} (GitHub's rate limit)
+                  · {m.modules_repos_paused_until({ time: clock(r.pausedUntil!) })}
                 {:else}
-                  · next {time(r.nextDueAt)}
+                  · {m.modules_repos_next({ time: time(r.nextDueAt) })}
                 {/if}
               </span>
               <form
@@ -252,7 +258,7 @@
                 class="flex items-center gap-2"
               >
                 <input type="hidden" name="repoId" value={r.repoId} />
-                <label for={`copy-mode-${r.id}`} class="text-xs text-muted-foreground">Copies</label
+                <label for={`copy-mode-${r.id}`} class="text-xs text-muted-foreground">{m.modules_repos_copies()}</label
                 >
                 <select
                   id={`copy-mode-${r.id}`}
@@ -262,18 +268,18 @@
                   onchange={(e) => changeCopyMode(e, r.fullName, r.defaultBranch, r.copyMode)}
                   data-testid={`repos-copy-mode-${r.fullName}`}
                 >
-                  <option value="all">All files</option>
-                  <option value="docs">Docs only</option>
+                  <option value="all">{m.modules_repos_all_files()}</option>
+                  <option value="docs">{m.modules_repos_docs_only()}</option>
                 </select>
               </form>
               <form method="POST" action="?/syncNow" use:enhance>
                 <input type="hidden" name="sourceId" value={r.id} />
-                <Button type="submit" size="sm" variant="outline">Sync now</Button>
+                <Button type="submit" size="sm" variant="outline">{m.modules_repos_sync_now()}</Button>
               </form>
               <p class="w-full text-xs text-muted-foreground">
-                In Drive under GitHub / {r.fullName} / {r.defaultBranch}: {r.copyMode === 'docs'
-                  ? 'the Markdown docs'
-                  : 'every file'} of {r.defaultBranch}.
+                {r.copyMode === 'docs'
+                  ? m.modules_repos_in_drive_docs({ repo: r.fullName, branch: r.defaultBranch })
+                  : m.modules_repos_in_drive_all({ repo: r.fullName, branch: r.defaultBranch })}
               </p>
               {#if r.lastError}
                 <ErrorNotice
@@ -286,19 +292,21 @@
                 <ErrorNotice
                   class="w-full text-xs"
                   testid="repos-summary-status"
-                  error={`Summary ${r.summary.writtenAt ? 'out of date' : 'missing'}: updating it failed ${time(r.summary.problem.at)}. ${r.summary.problem.message}`}
+                  error={r.summary.writtenAt
+                    ? m.modules_repos_summary_failed_stale({ time: time(r.summary.problem.at), message: r.summary.problem.message })
+                    : m.modules_repos_summary_failed_missing({ time: time(r.summary.problem.at), message: r.summary.problem.message })}
                   attempted={`Writing the assistant's summary of the GitHub repo ${r.fullName} after a sync`}
                 />
               {:else}
                 <p class="w-full text-xs text-muted-foreground" data-testid="repos-summary-status">
                   {#if r.summary.problem?.kind === 'no_model'}
-                    Summary {r.summary.writtenAt
-                      ? `from ${time(r.summary.writtenAt)}, out of date`
-                      : 'missing'}: no model is selected for summaries.
+                    {r.summary.writtenAt
+                      ? m.modules_repos_summary_no_model_stale({ time: time(r.summary.writtenAt) })
+                      : m.modules_repos_summary_no_model_missing()}
                   {:else if r.summary.writtenAt}
-                    Summary written by the assistant {time(r.summary.writtenAt)}.
+                    {m.modules_repos_summary_written({ time: time(r.summary.writtenAt) })}
                   {:else}
-                    No summary yet: the assistant writes one after a sync that finds changes.
+                    {m.modules_repos_summary_none()}
                   {/if}
                 </p>
               {/if}
@@ -314,10 +322,9 @@
           role="status"
           data-testid="repos-copy-mode-status"
         >
-          {feedback('setCopyMode')?.fullName} now copies {feedback('setCopyMode')?.copyMode ===
-          'docs'
-            ? 'only the Markdown docs'
-            : 'all files'}; the next sync applies it.
+          {feedback('setCopyMode')?.copyMode === 'docs'
+            ? m.modules_repos_copy_mode_docs({ repo: feedback('setCopyMode')?.fullName ?? '' })
+            : m.modules_repos_copy_mode_all({ repo: feedback('setCopyMode')?.fullName ?? '' })}
         </p>
       {/if}
       {#if failure('syncNow')}
@@ -325,26 +332,22 @@
       {:else if feedback('syncNow')?.ok}
         <p class="mt-2 text-sm text-muted-foreground" role="status">
           {feedback('syncNow')?.status === 'queued'
-            ? `${feedback('syncNow')?.fullName} is syncing already.`
-            : `Synced ${feedback('syncNow')?.fullName}.`}
+            ? m.modules_repos_syncing_already({ repo: feedback('syncNow')?.fullName ?? '' })
+            : m.modules_repos_synced({ repo: feedback('syncNow')?.fullName ?? '' })}
         </p>
       {/if}
 
       {#if !t.lastError && !t.expired}
-        <h3 class="mt-5 text-sm font-medium">Repos this token can see</h3>
+        <h3 class="mt-5 text-sm font-medium">{m.modules_repos_visible()}</h3>
         {#if t.visibleError}
           <ErrorNotice class="mt-2" {...t.visibleError} />
         {:else if t.visible.length === 0}
           <p class="mt-2 max-w-2xl text-sm text-muted-foreground" data-testid="repos-none-visible">
-            This token can't see any repo yet. If an organisation owns the repos, it may have to
-            approve fine-grained tokens first: an owner of the organisation approves it on GitHub
-            under the organisation's Settings → Personal access tokens → Pending requests. Check too
-            that you selected the repos when you created the token.
+            {m.modules_repos_none_visible()}
           </p>
         {:else}
           <p class="mt-1 text-xs text-muted-foreground">
-            Ticked repos sync into Drive under GitHub / owner / repo, read-only and visible to the
-            whole company.
+            {m.modules_repos_ticked_hint()}
           </p>
           <ul class="mt-2 divide-y divide-border rounded-md border border-border">
             {#each t.visible as v (v.id)}
@@ -369,9 +372,9 @@
                   <label for={`repo-${v.id}`} class="min-w-0 flex-1 truncate text-sm"
                     >{v.fullName}</label
                   >
-                  {#if v.private}<span class="text-xs text-muted-foreground">private</span>{/if}
+                  {#if v.private}<span class="text-xs text-muted-foreground">{m.modules_repos_private()}</span>{/if}
                   {#if v.archived}<span class="text-xs text-muted-foreground"
-                      >archived on GitHub</span
+                      >{m.modules_repos_archived()}</span
                     >{/if}
                 </form>
               </li>
@@ -384,12 +387,12 @@
       {/if}
 
       <details class="mt-5">
-        <summary class="cursor-pointer text-sm font-medium">Replace token</summary>
+        <summary class="cursor-pointer text-sm font-medium">{m.modules_repos_replace_token()}</summary>
         <p class="mt-2 text-sm text-muted-foreground">
-          Paste a new fine-grained token for {t.login}. The repos keep syncing with it.
+          {m.modules_repos_replace_hint({ login: t.login })}
         </p>
         {@render steps()}
-        {@render pasteForm('replaceToken', t.id, 'Replace token')}
+        {@render pasteForm('replaceToken', t.id, m.modules_repos_replace_token())}
         {#if failure('replaceToken')}
           <ErrorNotice class="mt-2" {...failure('replaceToken')!} />
         {/if}
@@ -399,16 +402,16 @@
 
   <section class="mt-6" data-testid="repos-add">
     <SectionHeader
-      title={data.tokens.length === 0 ? 'Connect GitHub' : 'Add a token for another owner'}
-      description="eigenEnterprise reads your repos with a fine-grained personal access token that can only read. Classic tokens are refused: they can change every repo you can."
+      title={data.tokens.length === 0 ? m.modules_repos_connect() : m.modules_repos_add_another()}
+      description={m.modules_repos_add_description()}
     />
     {@render steps()}
-    {@render pasteForm('addToken', null, 'Check and save')}
+    {@render pasteForm('addToken', null, m.modules_repos_check_and_save())}
     {#if failure('addToken')}
       <ErrorNotice class="mt-2" {...failure('addToken')!} />
     {:else if feedback('addToken')?.ok}
       <p class="mt-2 text-sm text-muted-foreground" role="status">
-        Connected the token of {feedback('addToken')?.login}. Tick the repos to sync.
+        {m.modules_repos_connected({ login: feedback('addToken')?.login ?? '' })}
       </p>
     {/if}
   </section>

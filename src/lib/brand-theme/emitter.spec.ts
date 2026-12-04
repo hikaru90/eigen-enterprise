@@ -32,25 +32,26 @@ describe('activeVisualSetCss (phase-2d M5 global :root override)', () => {
   const light = { '--background': '#e8ede5', '--foreground': '#111111' }
   const dark = { '--background': '#0b0f0c', '--foreground': '#eeeeee' }
 
-  it('emits a :root block, sorted and deterministic', () => {
+  it('emits a light-only block, sorted and deterministic', () => {
     const css = activeVisualSetCss({ ...light }, null)
     expect(css).toBe(
-      [':root {', '  --background: #e8ede5;', '  --foreground: #111111;', '}', ''].join('\n'),
+      ['html:root:not(.dark) {', '  --background: #e8ede5;', '  --foreground: #111111;', '}', ''].join('\n'),
     )
     expect(activeVisualSetCss(light, null)).toBe(activeVisualSetCss({ ...light }, null))
   })
 
   it('appends a .dark block when dark tokens exist', () => {
     const css = activeVisualSetCss(light, dark)
-    expect(css).toContain(':root {')
-    expect(css).toContain('.dark {')
-    expect(css.indexOf(':root {')).toBeLessThan(css.indexOf('.dark {'))
+    expect(css).toContain('html:root {')
+    expect(css).toContain('html:root.dark {')
+    expect(css.indexOf('html:root {')).toBeLessThan(css.indexOf('html:root.dark {'))
     expect(css).toContain('  --background: #0b0f0c;')
   })
 
-  it('omits the .dark block for null and for empty dark token sets', () => {
-    expect(activeVisualSetCss(light, null)).not.toContain('.dark')
-    expect(activeVisualSetCss(light, {})).not.toContain('.dark')
+  it('scopes a set without dark tokens to light mode (null and empty)', () => {
+    expect(activeVisualSetCss(light, null)).toContain('html:root:not(.dark) {')
+    expect(activeVisualSetCss(light, {})).toContain('html:root:not(.dark) {')
+    expect(activeVisualSetCss(light, null)).not.toContain('html:root.dark')
   })
 })
 
@@ -63,8 +64,8 @@ describe('activeVisualSetStyleTag (phase-2d M5 head injection)', () => {
     expect(tag.startsWith('<style>')).toBe(true)
     expect(tag.endsWith('</style>')).toBe(true)
     expect(tag.match(/<style>/g)).toHaveLength(1)
-    expect(tag).toContain(':root {')
-    expect(tag).toContain('.dark {')
+    expect(tag).toContain('html:root {')
+    expect(tag).toContain('html:root.dark {')
   })
 })
 
@@ -160,8 +161,8 @@ describe('activeVisualSetCss holds a brand set to WCAG 2.1 AA (Contribute b73604
 
   it('emits tokens that pass every pair, in light and in dark', () => {
     const cssText = activeVisualSetCss(lowContrast, darkTokens)
-    const light = parseBlock(cssText, ':root')
-    const dark = { ...light, ...parseBlock(cssText, '.dark') }
+    const light = parseBlock(cssText, 'html:root')
+    const dark = { ...light, ...parseBlock(cssText, 'html:root.dark') }
     for (const [mode, tokens] of [
       ['light', light],
       ['dark', dark],
@@ -173,7 +174,7 @@ describe('activeVisualSetCss holds a brand set to WCAG 2.1 AA (Contribute b73604
   })
 
   it('keeps the brand: surfaces and passing tokens are emitted byte-identical', () => {
-    const light = parseBlock(activeVisualSetCss(lowContrast, null), ':root')
+    const light = parseBlock(activeVisualSetCss(lowContrast, null), 'html:root:not(.dark)')
     for (const key of [
       '--background',
       '--card',
@@ -191,8 +192,8 @@ describe('activeVisualSetCss holds a brand set to WCAG 2.1 AA (Contribute b73604
   it('corrects a light-only role that fails in dark inside the .dark block', () => {
     // A dark input border passes on the light background but vanishes on the dark one.
     const cssText = activeVisualSetCss({ ...lowContrast, '--input': '#3f3f46' }, darkTokens)
-    expect(parseBlock(cssText, ':root')['--input']).toBe('#3f3f46')
-    const darkInput = parseBlock(cssText, '.dark')['--input']
+    expect(parseBlock(cssText, 'html:root')['--input']).toBe('#3f3f46')
+    const darkInput = parseBlock(cssText, 'html:root.dark')['--input']
     expect(darkInput).toBeDefined()
     expect(darkInput).not.toBe('#3f3f46')
   })
@@ -205,6 +206,6 @@ describe('activeVisualSetCss holds a brand set to WCAG 2.1 AA (Contribute b73604
       '--input': '#71717a',
       '--ring': '#52525b',
     }
-    expect(parseBlock(activeVisualSetCss(fine, null), ':root')).toEqual(fine)
+    expect(parseBlock(activeVisualSetCss(fine, null), 'html:root:not(.dark)')).toEqual(fine)
   })
 })

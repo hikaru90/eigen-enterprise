@@ -6,7 +6,7 @@ import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
 import { companyWith, onItem } from '$lib/test/company-presence-double'
 import DriveBrowser from './drive-browser.svelte'
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn(), afterNavigate: vi.fn() }))
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn(), invalidateAll: vi.fn(), afterNavigate: vi.fn() }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 
 const at = '2026-11-04T10:00:00.000Z'

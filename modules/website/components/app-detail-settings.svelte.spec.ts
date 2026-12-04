@@ -55,8 +55,10 @@ describe('app detail settings', () => {
     await expect.element(page.getByText('Domains', { exact: true })).toBeVisible()
     await expect.element(page.getByText('Build settings', { exact: true })).toBeVisible()
     // One "Environment variables & secrets" list, each name once: sealed, or declared but unset.
-    await expect.element(page.getByText(/^SHOP_REGION\s+sealed$/)).toBeVisible()
-    await expect.element(page.getByText(/^SHOP_SECRET\s+needed by the repo, not set$/)).toBeVisible()
+    const region = page.getByTestId('env-row').filter({ hasText: 'SHOP_REGION' })
+    const secret = page.getByTestId('env-row').filter({ hasText: 'SHOP_SECRET' })
+    await expect.element(region.getByText('sealed', { exact: true })).toBeVisible()
+    await expect.element(secret.getByText('needed by the repo, not set', { exact: true })).toBeVisible()
     await expect
       .element(page.getByText('Allow this app to send email', { exact: true }))
       .toBeVisible()

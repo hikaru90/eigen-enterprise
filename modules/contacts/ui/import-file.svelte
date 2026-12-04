@@ -5,6 +5,7 @@
   import { Button } from '$lib/components/ui/button'
   import { Label } from '$lib/components/ui/label'
   import type { AgentReport } from '$lib/errors/agent-report'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     CSV_SEPARATORS,
     CSV_TARGETS,
@@ -17,6 +18,7 @@
     type CsvTarget,
   } from '../import'
   import { IMPORT_MAX } from '../types'
+  import { CSV_SEPARATOR_LABEL, CSV_TARGET_LABEL } from './labels'
 
   /**
    * Import, step 1: pick a vCard (.vcf) or CSV file. It is read here, in the
@@ -86,7 +88,7 @@
     if (!picked) return
     const kind = kindOf(picked.name)
     if (!kind) {
-      readError = 'Pick a vCard (.vcf) or CSV (.csv) file.'
+      readError = m.contacts_import_pick_file()
       return
     }
     if (kind === 'csv' && picked.name.toLowerCase().endsWith('.tsv')) separator = '\t'
@@ -95,13 +97,13 @@
 
   function header(i: number): string {
     const h = headerRow ? (csvRows.rows[0]?.[i] ?? '').trim() : ''
-    return h === '' ? `Column ${i + 1}` : h
+    return h === '' ? m.contacts_import_column({ n: i + 1 }) : h
   }
 </script>
 
 <div class="grid max-w-3xl gap-4" data-testid="import-file">
   <div class="grid gap-1.5">
-    <Label for="import-file-input">File</Label>
+    <Label for="import-file-input">{m.contacts_import_file_label()}</Label>
     <input
       id="import-file-input"
       type="file"
@@ -111,12 +113,11 @@
       data-testid="import-file-input"
     />
     <p class="text-xs text-muted-foreground">
-      A vCard (.vcf, from your phone or address book) or a CSV table (.csv). Read here; nothing is
-      saved yet.
+      {m.contacts_import_file_hint()}
     </p>
     {#if readError}<ErrorNotice
         error={readError}
-        attempted="Reading a contacts file in the browser"
+        attempted={m.contacts_attempted_read_file()}
       />{/if}
   </div>
 
@@ -125,26 +126,26 @@
       class="grid gap-3 rounded-lg border border-border p-3"
       data-testid="import-csv-mapping"
     >
-      <legend class="px-1 text-sm font-medium">What the columns hold</legend>
+      <legend class="px-1 text-sm font-medium">{m.contacts_import_columns_legend()}</legend>
       <div class="flex flex-wrap items-center gap-4 text-sm">
         <label class="flex items-center gap-2">
-          Columns separated by
+          {m.contacts_import_separator()}
           <select
             class="border-input bg-card h-8 rounded-md border px-2 text-xs"
             bind:value={separator}
-            aria-label="Columns separated by"
+            aria-label={m.contacts_import_separator()}
           >
-            {#each CSV_SEPARATORS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
+            {#each CSV_SEPARATORS as s (s.value)}<option value={s.value}>{CSV_SEPARATOR_LABEL[s.value]()}</option>{/each}
           </select>
         </label>
         <label class="flex items-center gap-2">
           <input type="checkbox" bind:checked={headerRow} />
-          The first row holds the column names
+          {m.contacts_import_header_row()}
         </label>
       </div>
       {#if columns > 0}
         <p class="text-xs text-muted-foreground">
-          For each column, pick what it holds. Columns you leave at “Don’t import” are left out.
+          {m.contacts_import_columns_hint()}
         </p>
         <ul class="grid gap-2">
           {#each targets as target, i (i)}
@@ -158,12 +159,12 @@
                   >{sample
                     .map((r) => (r[i] ?? '').trim())
                     .filter((v) => v !== '')
-                    .join(' · ') || 'empty'}</span
+                    .join(' · ') || m.contacts_import_column_empty()}</span
                 >
               </div>
               <select
                 class="border-input bg-card h-8 rounded-md border px-2 text-xs"
-                aria-label={`What “${header(i)}” holds`}
+                aria-label={m.contacts_import_column_aria({ column: header(i) })}
                 value={target}
                 onchange={(e) => {
                   const next = [...targets]
@@ -171,7 +172,7 @@
                   mapping = next
                 }}
               >
-                {#each CSV_TARGETS as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+                {#each CSV_TARGETS as t (t.value)}<option value={t.value}>{CSV_TARGET_LABEL[t.value]()}</option>{/each}
               </select>
             </li>
           {/each}
@@ -184,13 +185,13 @@
     {#if read.problems.length > 0}
       <ErrorNotice
         error={read.problems.join(' ')}
-        attempted="Reading a contacts file in the browser (vCard or CSV with its column mapping)"
+        attempted={m.contacts_attempted_read_mapping()}
         testid="import-problems"
       />
     {:else if tooMany}
       <ErrorNotice
-        error={`That’s ${read.candidates.length} people; one import adds at most ${IMPORT_MAX}. Split the file.`}
-        attempted="Reading a contacts file in the browser"
+        error={m.contacts_import_too_many({ count: read.candidates.length, max: IMPORT_MAX })}
+        attempted={m.contacts_attempted_read_file()}
       />
     {/if}
     <form
@@ -210,16 +211,18 @@
         type="submit"
         disabled={read.candidates.length === 0 || tooMany}
         data-testid="import-check"
-        >Check {read.candidates.length} {read.candidates.length === 1 ? 'person' : 'people'}</Button
+        >{read.candidates.length === 1
+          ? m.contacts_import_check_one({ count: read.candidates.length })
+          : m.contacts_import_check_other({ count: read.candidates.length })}</Button
       >
       <span class="text-xs text-muted-foreground"
-        >Shows who is new and who you already have. Nothing is saved yet.</span
+        >{m.contacts_import_check_hint()}</span
       >
     </form>
   {/if}
   {#if error}<ErrorNotice
       {error}
       {agent}
-      attempted="Checking a contacts file against the contacts you have"
+      attempted={m.contacts_attempted_check()}
     />{/if}
 </div>

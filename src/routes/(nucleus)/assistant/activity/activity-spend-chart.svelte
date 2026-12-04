@@ -5,6 +5,7 @@
     type ActivitySpendBucketUnit,
   } from '$lib/activity/spend-chart'
   import * as Card from '$lib/components/ui/card'
+  import { m } from '$lib/paraglide/messages.js'
   import { totalCostUsdToCredits } from '$lib/pricing/credits'
 
   let {
@@ -156,9 +157,9 @@
   <Card.Header class="pb-2">
     <div class="flex items-center justify-between">
       <div>
-        <Card.Title class="text-sm">Spend overview</Card.Title>
+        <Card.Title class="text-sm">{m.chat_spend_title()}</Card.Title>
         <Card.Description class="text-muted-foreground text-xs">
-          Paid gateway spend in the selected range.
+          {m.chat_spend_line()}
         </Card.Description>
       </div>
     </div>
@@ -166,20 +167,20 @@
   <Card.Content class="px-2 pb-4">
     {#if !hasSpend}
       <p class="text-muted-foreground px-2 py-8 text-center text-xs">
-        No paid gateway spend in this range.
+        {m.chat_spend_none()}
       </p>
     {:else}
       <!-- Summary stats -->
       <div class="mb-4 grid grid-cols-2 gap-4 px-2 sm:grid-cols-5">
         <div class="rounded-md border border-border/50 bg-muted/30 p-3">
-          <div class="text-muted-foreground text-xs uppercase tracking-wide">Total Spend</div>
+          <div class="text-muted-foreground text-xs uppercase tracking-wide">{m.chat_spend_total()}</div>
           <div class="mt-1 font-mono text-sm font-semibold tabular-nums">
             {formatCredits(totalCredits)}
           </div>
           <div class="text-muted-foreground font-mono text-xs">{formatUsd(totalUsd)}</div>
         </div>
         <div class="rounded-md border border-border/50 bg-muted/30 p-3">
-          <div class="text-muted-foreground text-xs uppercase tracking-wide">Avg / Day</div>
+          <div class="text-muted-foreground text-xs uppercase tracking-wide">{m.chat_spend_avg_day()}</div>
           <div class="mt-1 font-mono text-sm font-semibold tabular-nums">
             {formatCredits(averageCreditsPerDay)}
           </div>
@@ -189,7 +190,7 @@
         </div>
         <div class="rounded-md border border-border/50 bg-muted/30 p-3">
           <div class="text-muted-foreground text-xs uppercase tracking-wide">
-            Avg Cost / Call
+            {m.chat_spend_avg_call()}
           </div>
           <div class="mt-1 font-mono text-sm font-semibold tabular-nums">
             {formatCredits(averageCreditsPerGroup)}
@@ -199,14 +200,14 @@
           </div>
         </div>
         <div class="rounded-md border border-border/50 bg-muted/30 p-3">
-          <div class="text-muted-foreground text-xs uppercase tracking-wide">Total Calls</div>
+          <div class="text-muted-foreground text-xs uppercase tracking-wide">{m.chat_spend_total_calls()}</div>
           <div class="mt-1 font-mono text-sm font-semibold tabular-nums">
             {totalCalls.toLocaleString()}
           </div>
         </div>
         <div class="rounded-md border border-border/50 bg-muted/30 p-3">
           <div class="text-muted-foreground text-xs uppercase tracking-wide">
-            Avg Calls / Day
+            {m.chat_spend_avg_calls_day()}
           </div>
           <div class="mt-1 font-mono text-sm font-semibold tabular-nums">
             {(() => {
@@ -221,11 +222,11 @@
       <div class="mb-2 flex items-center gap-4 px-2 text-xs">
         <div class="flex items-center gap-1.5">
           <span class="inline-block h-2.5 w-2.5 rounded-sm bg-foreground/55"></span>
-          <span class="text-muted-foreground">Total spend</span>
+          <span class="text-muted-foreground">{m.chat_spend_legend_total()}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="inline-block h-0.5 w-3 rounded bg-blue-500"></span>
-          <span class="text-muted-foreground">Avg cost / call</span>
+          <span class="text-muted-foreground">{m.chat_spend_legend_avg()}</span>
         </div>
       </div>
 
@@ -235,7 +236,7 @@
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           class="h-44 w-full"
           role="img"
-          aria-label="Spend chart"
+          aria-label={m.chat_spend_chart()}
         >
           {#each yTicks as tick, ti (ti)}
             {@const y = padTop + plotHeight - (tick / maxCredits) * plotHeight}
@@ -271,7 +272,7 @@
               onblur={() => (hoveredIndex = null)}
               tabindex="0"
               role="button"
-              aria-label="{bar.label}: {formatCredits(Number(bar.bucket.totalCostUsd))} credits"
+              aria-label={m.chat_spend_bar({ label: bar.label, credits: formatCredits(Number(bar.bucket.totalCostUsd)) })}
             />
             {#if index % step === 0 || index === bars.length - 1}
               <text
@@ -330,16 +331,18 @@
           >
             <div class="font-medium">{bar.label}</div>
             <div class="font-mono tabular-nums">
-              {formatCredits(Number(bar.bucket.totalCostUsd))} credits
+              {m.chat_spend_credits({ credits: formatCredits(Number(bar.bucket.totalCostUsd)) })}
             </div>
             <div class="text-muted-foreground font-mono text-xs">
               {formatUsd(Number(bar.bucket.totalCostUsd))}
             </div>
             <div class="text-muted-foreground">
-              {bar.bucket.callCount} call{bar.bucket.callCount === 1 ? '' : 's'}
+              {bar.bucket.callCount === 1
+                ? m.chat_spend_calls_one({ count: bar.bucket.callCount })
+                : m.chat_spend_calls_many({ count: bar.bucket.callCount })}
             </div>
             <div class="mt-1 border-t border-border pt-1 text-blue-500">
-              Avg/call: {formatCredits(linePoint.value)}
+              {m.chat_spend_avg_per_call({ credits: formatCredits(linePoint.value) })}
             </div>
           </div>
         {/if}

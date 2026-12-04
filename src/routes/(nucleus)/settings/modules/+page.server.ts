@@ -70,6 +70,11 @@ export type PluginRow = {
   requires: PluginRef[]
   /** Plugins that need it. */
   requiredBy: PluginRef[]
+  /**
+   * It needs a module this server does not run (not registered, e.g. chat-gateway, which registers only where it is
+   * already on): it cannot be switched on here (wish ab07738a).
+   */
+  unavailable: boolean
 }
 
 export type PluginsData = { plugins: PluginRow[]; core: { id: string; name: string }[] }
@@ -108,6 +113,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
         tools: m.tools,
         requires: m.requires.map(ref),
         requiredBy: m.requiredBy.map(ref),
+        unavailable: m.requires.some((id) => !byId.has(id)),
       })),
     // The central Contribute board, the module hub and the demo company seed are internal but
     // switched on only on one install each (the owner's, the demo box): where they are off, they

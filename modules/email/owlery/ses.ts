@@ -39,6 +39,12 @@ export type SesSendInput = {
   tags?: Record<string, string>
   /** eigenEnterprise Mail: the company's SES tenant (managed mode only). */
   tenantName?: string
+  /**
+   * FromEmailAddressIdentityArn: the identity Amazon authorizes the send against. Managed mode pins
+   * the sender's domain identity (the one associated with the tenant); without it Amazon prefers an
+   * address identity of the same address, which the tenant doesn't know (bbbecbe6).
+   */
+  fromIdentityArn?: string
 }
 
 /**
@@ -55,6 +61,12 @@ export type SesRawSendInput = {
   tags?: Record<string, string>
   /** eigenEnterprise Mail: the company's SES tenant (managed mode only). */
   tenantName?: string
+  /**
+   * FromEmailAddressIdentityArn: the identity Amazon authorizes the send against. Managed mode pins
+   * the sender's domain identity (the one associated with the tenant); without it Amazon prefers an
+   * address identity of the same address, which the tenant doesn't know (bbbecbe6).
+   */
+  fromIdentityArn?: string
 }
 
 /** What SES says about a domain identity (GetEmailIdentity), in its own words. */
@@ -189,6 +201,7 @@ export const awsSes: SesFactory = (c) => {
           ...(input.replyTo ? { ReplyToAddresses: [input.replyTo] } : {}),
           ...(input.configurationSet ? { ConfigurationSetName: input.configurationSet } : {}),
           ...(input.tenantName ? { TenantName: input.tenantName } : {}),
+          ...(input.fromIdentityArn ? { FromEmailAddressIdentityArn: input.fromIdentityArn } : {}),
           ...(tags.length > 0 ? { EmailTags: tags } : {}),
           Content: {
             Simple: {
@@ -218,6 +231,7 @@ export const awsSes: SesFactory = (c) => {
           },
           ...(input.configurationSet ? { ConfigurationSetName: input.configurationSet } : {}),
           ...(input.tenantName ? { TenantName: input.tenantName } : {}),
+          ...(input.fromIdentityArn ? { FromEmailAddressIdentityArn: input.fromIdentityArn } : {}),
           ...(tags.length > 0 ? { EmailTags: tags } : {}),
           Content: { Raw: { Data: input.raw } },
         }),

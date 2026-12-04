@@ -1,5 +1,9 @@
+import type { MyWorkResult } from '../../../../../../modules/memory/my-work-tools'
 import type { Actions, PageServerLoad } from './$types'
+import { randomUUID } from 'node:crypto'
 import { error, fail, redirect } from '@sveltejs/kit'
+import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
+import { appKernel } from '$lib/server/boot'
 import { errorReport } from '$lib/server/errors/report'
 import { assignedTaskDeps } from '$lib/server/memory/assigned-tasks/live'
 import {
@@ -12,13 +16,30 @@ import {
 import { loadTimelinePageData } from '../../../../timeline/timeline-page-load'
 
 /**
- * Memory › Tasks: the person's own tasks (the timeline, from their private
- * Memory) and the tasks assigned between members (assigned to them, and by
- * them) — the second list is a company-level record both people read.
+ * Projects › Tasks, the Projects area's landing (wish b3333130 + 1010d6d6):
+ * first everything assigned to me in one list (memory.my_work, run through the
+ * registry as me — the same read the CLI and the agent get), then the tasks
+ * assigned between members (assigned to me, and by me — a company-level record
+ * both people read, with its actions) and my own tasks (the timeline, from my
+ * private Memory).
  */
 export const load: PageServerLoad = async (event) => {
   const timeline = await loadTimelinePageData(event)
-  return { ...timeline, assigned: await listTasks(await assignedTaskDeps(), timeline.user.id) }
+  const [assigned, myWork] = await Promise.all([
+    listTasks(await assignedTaskDeps(), timeline.user.id),
+    myWorkOf(timeline.user.id),
+  ])
+  return { ...timeline, assigned, myWork }
+}
+
+async function myWorkOf(userId: string): Promise<MyWorkResult> {
+  const role = await getUserRole(userId)
+  if (!role) throw error(403, 'Only a member of this company has tasks here.')
+  const kernel = await appKernel()
+  return (await kernel.registry.execute('memory.my_work', {}, {
+    principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) },
+    requestId: randomUUID(),
+  })) as MyWorkResult
 }
 
 function signedIn(locals: App.Locals): string {

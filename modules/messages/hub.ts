@@ -4,6 +4,7 @@ import type { TypingFrame, TypingStream } from './typing'
 import {
   canUse,
   messageDtos,
+  peopleById,
   summarize,
   unreadFor,
   type MessagesDeps,
@@ -64,7 +65,7 @@ export class MessagesHub {
     if (!event.messageId || !(event.kind in ACTIONS)) return null
     const m = await d.store.getMessage(event.messageId)
     if (!m) return null
-    const people = new Map((await d.directory.listPeople()).map((p) => [p.id, p]))
+    const people = await peopleById(d)
     const parentRow = m.parentId ? await d.store.getMessage(m.parentId) : null
     const [message, parent] = await messageDtos(d, parentRow ? [m, parentRow] : [m], people)
     return {

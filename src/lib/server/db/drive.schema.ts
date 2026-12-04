@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, check, doublePrecision, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check,doublePrecision, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * Drive metadata (migration 0109, plan/phase-workspace.md D1 + W-5). Bytes
@@ -145,5 +145,59 @@ export const driveFolderSuggestion = pgTable(
     index('drive_folder_suggestion_owner_idx').on(t.ownerId, t.status),
     uniqueIndex('drive_folder_suggestion_pending_uq').on(t.ownerId, t.fileId).where(sql`${t.status} = 'pending'`),
     check('drive_folder_suggestion_status_check', sql`${t.status} in ('pending', 'accepted', 'dismissed')`),
+  ],
+)
+
+/**
+ * One row per blob a Drive file or revision points at (migration 0227): its
+ * size and how many rows point at it. Kept exact by triggers on drive_file and
+ * drive_revision (same transaction, cascades included); storageBytes() sums it.
+ */
+export const driveBlobRef = pgTable(
+  'drive_blob_ref',
+  {
+    sha256: text('sha256').primaryKey(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    refs: integer('refs').notNull(),
+  },
+  (t) => [check('drive_blob_ref_refs_check', sql`${t.refs} >= 0`)],
+)
+
+/**
+ * Where Drive keeps its bytes (migration 0235, plan/phase-drive-storage.md): one row 'drive'; no
+ * row or backend 'local' = the server's disk. 's3' = an S3-compatible bucket; secret_sealed is the
+ * secret access key sealed under a TENANT_MASTER_KEY-derived key. copy_* is the disk-to-bucket copy job.
+ */
+export const driveStorage = pgTable(
+  'drive_storage',
+  {
+    id: text('id').primaryKey().default('drive'),
+    backend: text('backend').notNull().default('local'),
+    bucket: text('bucket'),
+    region: text('region'),
+    endpoint: text('endpoint'),
+    prefix: text('prefix').notNull().default(''),
+    pathStyle: boolean('path_style').notNull().default(false),
+    accessKeyId: text('access_key_id'),
+    secretSealed: text('secret_sealed'),
+    updatedBy: text('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    copyState: text('copy_state').notNull().default('idle'),
+    copyTotal: integer('copy_total').notNull().default(0),
+    copyCopied: integer('copy_copied').notNull().default(0),
+    copySkipped: integer('copy_skipped').notNull().default(0),
+    copyFailed: integer('copy_failed').notNull().default(0),
+    copyError: text('copy_error'),
+    copyStartedAt: timestamp('copy_started_at', { withTimezone: true }),
+    copyFinishedAt: timestamp('copy_finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('drive_storage_one_row', sql`${t.id} = 'drive'`),
+    check('drive_storage_backend_check', sql`${t.backend} IN ('local', 's3')`),
+    check('drive_storage_copy_state_check', sql`${t.copyState} IN ('idle', 'running', 'done', 'failed')`),
+    check(
+      'drive_storage_s3_complete',
+      sql`${t.backend} <> 's3' OR (${t.bucket} IS NOT NULL AND ${t.region} IS NOT NULL AND ${t.accessKeyId} IS NOT NULL AND ${t.secretSealed} IS NOT NULL)`,
+    ),
   ],
 )

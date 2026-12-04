@@ -63,13 +63,12 @@ vi.mock('../../../modules/domains/live', () => ({
 
 import { load as brandEditor } from '../../../modules/brand/routes/brand/editor/[setId]/+page.server'
 import { load as brandExtract } from '../../../modules/brand/routes/brand/extract/+page.server'
-import { _coworkersDeps, load as coworkers } from '../../../modules/coworkers/routes/settings/coworkers/+page.server'
 import { load as domains } from '../../../modules/domains/routes/settings/domains/+page.server'
 import { load as driveGithub } from '../../../modules/repos/routes/drive/github/+page.server'
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
-import { _aiUsageDeps, load as aiUsage } from './settings/ai-usage/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
 import { load as company } from './settings/company/+page.server'
+import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
@@ -82,9 +81,8 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/company': { path: '/settings/company', load: company as Load },
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
   '/settings/members': { path: '/settings/members', load: members as Load },
-  '/settings/coworkers': { path: '/settings/coworkers', load: coworkers as Load },
-  '/settings/ai-usage': { path: '/settings/ai-usage', load: aiUsage as Load },
   '/settings/backups': { path: '/settings/backups', load: backups as Load },
+  '/settings/drive-storage': { path: '/settings/drive-storage', load: driveStorage as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
   '/settings/updates': { path: '/settings/updates', load: updates as Load },
@@ -130,11 +128,8 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
           throw new SubstrateUnavailableError('not on a box in this spec')
         },
       }) as never
-    _aiUsageDeps.run = (async () => ({})) as never
+    _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
-    // Settings → Co-workers reads coworkers.* / org.chart past its guard.
-    _coworkersDeps.run = (async (_user: unknown, tool: string) =>
-      tool === 'coworkers.list' ? { coworkers: [] } : tool === 'coworkers.templates' ? { templates: [] } : { people: [] }) as never
     _updatesDeps.client = () =>
       ({
         upgrade: async () => {
@@ -171,8 +166,8 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
 
   it('the settings tabs hold only sections they can open', () => {
     const tabs = settingsSections(member)
-    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'passkeys', 'api-keys'])
-    expect(companySections(member).map((t) => t.id)).toEqual(['org'])
+    expect(tabs.map((t) => t.id)).toEqual(['account', 'llm', 'ai-usage', 'passkeys', 'api-keys'])
+    expect(companySections(member).map((t) => t.id)).toEqual(['org', 'coworkers', 'brand'])
     for (const tab of [...tabs, ...companySections(member)]) expect(pageCapability(tab.href) === null || member[pageCapability(tab.href)!]).toBe(true)
   })
 
@@ -185,11 +180,10 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
     const hidden = [...new Set(ownerHrefs.filter((h) => !memberHrefs.has(h)))]
     expect(hidden.sort()).toEqual([
       '/m/website',
-      '/settings/ai-usage',
       '/settings/backups',
       '/settings/company',
-      '/settings/coworkers',
       '/settings/domains',
+      '/settings/drive-storage',
       '/settings/export',
       '/settings/members',
       '/settings/modules',

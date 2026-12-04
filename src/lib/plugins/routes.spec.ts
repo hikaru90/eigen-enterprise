@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import { officialManifestsFromSource, officialSourceIds } from '$lib/module-host/source'
-import { buildShellNav, IN_SHELL, NESTED_IN } from '$lib/shell/nav'
+import { buildShellNav, IN_SHELL, NESTED_IN, NOT_IN_SIDEBAR } from '$lib/shell/nav'
 import { chatGatewayManifest } from '../../../modules/chat-gateway/manifest'
 import { moduleManifests } from '../../../modules/index'
 import { allRoutePrefixes, PLUGIN_ROUTES, routeOwner } from './routes'
@@ -95,10 +95,11 @@ describe('plugin route map', () => {
     const coreIds = new Set(['coworkers', 'company', 'settings'])
     const entries = nav.items.filter((i) => !coreIds.has(i.id))
     const inShell: readonly string[] = IN_SHELL
+    const notInSidebar: readonly string[] = NOT_IN_SIDEBAR
     expect(entries.map((i) => i.id).sort()).toEqual(
       plugins
         .map((m) => m.id)
-        .filter((id) => !(id in NESTED_IN) && !inShell.includes(id))
+        .filter((id) => !(id in NESTED_IN) && !inShell.includes(id) && !notInSidebar.includes(id))
         .sort(),
     )
     for (const item of entries) {

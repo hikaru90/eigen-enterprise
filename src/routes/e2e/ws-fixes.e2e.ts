@@ -220,7 +220,7 @@ test('workspace fixes: name, invite landing, sidebar, read-first editing, paths,
   ).toBe(200)
   await a.goto('/drive/shared')
   await expect(a.getByTestId('drive-path-root')).toHaveText('Shared with me')
-  await a.getByRole('link', { name: 'Projects' }).click()
+  await a.getByTestId('drive-list').getByRole('link', { name: 'Projects' }).click()
   await expect(a.getByTestId('drive-path-root')).toHaveText('Shared with me')
   await expect(a.getByTestId('drive-path')).not.toContainText('My drive')
   await a.screenshot({ path: `${SHOTS}/07-anna-shared-folder-path.png` })

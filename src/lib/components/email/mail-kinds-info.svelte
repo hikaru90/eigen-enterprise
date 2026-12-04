@@ -2,6 +2,7 @@
   import InfoIcon from '@lucide/svelte/icons/info'
   import * as Popover from '$lib/components/ui/popover'
   import { MAIL_KIND_ORDER, MAIL_KINDS, type MailKind } from './mail-kinds'
+  import { m } from '$lib/paraglide/messages.js'
 
   /**
    * "What is the difference?" — the three kinds of mail and their rules, behind one info button (collapsed by
@@ -13,11 +14,11 @@
 <Popover.Root>
   <Popover.Trigger
     class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
-    aria-label="Personal, transactional, marketing: what is the difference?"
+    aria-label={m.email_kinds_trigger_label()}
     data-testid="mail-kinds-trigger"
   >
     <InfoIcon class="size-4 shrink-0" aria-hidden="true" strokeWidth={1.75} />
-    <span>Kinds of mail</span>
+    <span>{m.email_kinds_trigger()}</span>
   </Popover.Trigger>
   <Popover.Content
     align="end"
@@ -26,7 +27,7 @@
     class="max-h-[min(36rem,calc(100vh-6rem))] w-[min(28rem,calc(100vw-1.5rem))] gap-3 overflow-y-auto p-4 text-sm"
     data-testid="mail-kinds-panel"
   >
-    <p class="font-medium">Three kinds of mail, three sets of rules</p>
+    <p class="font-medium">{m.email_kinds_heading()}</p>
     {#each MAIL_KIND_ORDER as kind (kind)}
       <section
         class="rounded-md border p-3 {current === kind ? 'border-foreground/25 bg-muted/50' : 'border-border'}"
@@ -41,6 +42,6 @@
         </ul>
       </section>
     {/each}
-    <p class="text-xs text-muted-foreground">A plain-words summary, not legal advice.</p>
+    <p class="text-xs text-muted-foreground">{m.email_kinds_disclaimer()}</p>
   </Popover.Content>
 </Popover.Root>

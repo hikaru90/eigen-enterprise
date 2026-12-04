@@ -31,6 +31,9 @@ import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, type 
 import { boxRollbackDeps, lastUpgradeOutcome } from './rollback-box.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
+import { usageRoute, usageTarget } from './usage.ts'
+import { RESTORE_UNIT } from './backup/restore.ts'
+import { httpProbe, Watchdog, watchdogHeld, watchdogTargets, type ContractCache, type WatchdogDeps } from './watchdog.ts'
 
 /**
  * The control API (§3.1): typed verbs over a unix socket, readable only by root
@@ -38,8 +41,13 @@ import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps
  * There is no "run this" verb; every mutation is validate → commit → reconcile.
  */
 
+/** The daemon's reconcile waits for an installer in another process (not a reconcile failure). */
+export class ReconcileHeldError extends Error {}
+
 export class Ee {
   private queue: Promise<unknown> = Promise.resolve()
+  /** Work in the queue (running or waiting): the watchdog stays out of the way while it is not 0. */
+  private queued = 0
   readonly repo: CompanyRepo
   journal!: Journal
   lastReconcileError: string | null = null
@@ -53,6 +61,8 @@ export class Ee {
   readonly previews: PreviewService
   /** Module workloads (modules.ts, plan/phase-upgrades-u2.md §5). */
   readonly modules: ModuleService
+  /** Restarts a hung live slot (watchdog.ts); the daemon runs its steps. */
+  readonly watchdog: Watchdog
   /** The edge as the last reconcile rendered it from desired state (previews are added on load). */
   private edgeBase: CaddyInput | null = null
   private edgeQueue: Promise<unknown> = Promise.resolve()
@@ -65,6 +75,7 @@ export class Ee {
     upgradeDeps: Partial<UpgradeServiceDeps> = {},
     previewDeps: Partial<PreviewDeps> = {},
     moduleDeps: Partial<ModuleServiceDeps> = {},
+    watchdogDeps: Partial<WatchdogDeps> = {},
   ) {
     this.repo = new CompanyRepo(sys, PATHS.company)
     this.backups = new BackupService({
@@ -172,6 +183,36 @@ export class Ee {
       exclusive: (fn) => this.exclusive(fn),
       ...moduleDeps,
     })
+    const contracts: ContractCache = new Map()
+    this.watchdog = new Watchdog({
+      now: () => sys.now().getTime(),
+      targets: () => watchdogTargets(sys, this.journal, contracts),
+      probe: httpProbe,
+      run: (cmd, args) => sys.run(cmd, args),
+      busy: () => this.watchdogBusy(),
+      exclusive: (fn) => this.exclusive(fn),
+      record: async (type, workload, message, data) => {
+        emit(this.journal, sys, type, workload, message, data)
+        await saveJournal(sys, this.journal)
+      },
+      log: (line) => console.error(line),
+      ...watchdogDeps,
+    })
+  }
+
+  /**
+   * Why the watchdog must not probe or restart now: ee is applying a change (a deploy may be
+   * switching slots), an update or restore runs, or an install/upgrade in another process holds it.
+   */
+  async watchdogBusy(): Promise<string | null> {
+    if (this.queued > 0) return 'ee is applying a change (a deploy may be switching slots)'
+    const held = await watchdogHeld(this.sys, (line) => console.error(line))
+    if (held) return held
+    const active = async (unit: string) => (await this.sys.run('systemctl', ['is-active', '--quiet', unit])).code === 0
+    if (await active(UPGRADE_UNIT)) return 'an update from Settings → Updates is running'
+    if (await active(`${FLEET_UPGRADE_UNIT}.service`)) return 'the hosting provider is updating this server'
+    if (await active(RESTORE_UNIT)) return 'a restore is running'
+    return this.restore.busyNow()
   }
 
   /**
@@ -208,13 +249,18 @@ export class Ee {
 
   /** Serialize every mutation and reconcile; ee never runs two at once. */
   exclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn, fn)
+    this.queued++
+    const next = this.queue.then(fn, fn).finally(() => void this.queued--)
     this.queue = next.catch(() => undefined)
     return next
   }
 
   reconcile(): Promise<DesiredState> {
     return this.exclusive(async () => {
+      // An install/upgrade in another process is switching slots (ee bootstrap → reconcile):
+      // two reconcilers at once restart a slot the installer already health-checked (12-03).
+      const held = await watchdogHeld(this.sys, (line) => console.error(line), process.pid)
+      if (held) throw new ReconcileHeldError(`reconcile held off: ${held}; it runs again once that finishes`)
       try {
         const d = await reconcile({ sys: this.sys, repo: this.repo, journal: this.journal, secrets: this.secrets, edge: (input) => this.loadEdge(input) })
         this.lastReconcileError = null
@@ -339,6 +385,7 @@ function send(res: ServerResponse, status: number, data: unknown): void {
 const author = z.string().min(1).max(64)
 const domainInput = z.object({ host: routeSchema.shape.host, workload: z.string().regex(NAME), role: z.enum(['console', 'public', 'app']), author }).strict()
 const secretInput = z.object({ workload: z.string().regex(/^[a-z_][a-z0-9_-]{1,30}$/), name: z.string().regex(/^[A-Z_][A-Z0-9_]*$/), value: z.string().min(1).max(16384), author }).strict()
+const secretRefInput = secretInput.omit({ value: true })
 const appInput = z
   .object({
     name: z.string().regex(NAME),
@@ -384,6 +431,10 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
       if (url.pathname.startsWith('/v1/previews')) {
         const p = await previewRoute(ee.previews, route, () => body(req))
         if (p) return send(res, p.status, p.data)
+      }
+      if (url.pathname.startsWith('/v1/usage/')) {
+        const u = await usageRoute(ee.sys, route, async (n) => usageTarget(n, (await ee.repo.read()).workloads, ee.journal))
+        if (u) return send(res, u.status, u.data)
       }
       if (url.pathname.startsWith('/v1/modules')) {
         const m = await moduleRoute(ee.modules, route, url.searchParams, () => body(req))
@@ -463,6 +514,39 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
           const r = await ee.change(`secret: ${i.workload} declares ${i.name}`, i.author, (s) => ({
             ...s,
             workloads: s.workloads.map((w) => (w.name === i.workload ? { ...w, secrets: [...w.secrets, i.name] } : w)),
+          }))
+          return send(res, 200, { ok: true, reconcileError: r.reconcileError })
+        }
+        try {
+          await ee.reconcile()
+          return send(res, 200, { ok: true, reconcileError: null })
+        } catch (err) {
+          return send(res, 200, { ok: true, reconcileError: (err as Error).message })
+        }
+      }
+      if (route === 'POST /v1/secrets/reveal' || route === 'DELETE /v1/secrets') {
+        // An app's own variables only: system workloads (os, modules) and internal scopes hold
+        // ee-minted credentials that are never read back or removed by hand.
+        const i = secretRefInput.parse(await body(req))
+        if (i.workload.startsWith('_')) throw new HttpError(403, 'internal secret scopes are not readable or removable')
+        const desired = await ee.repo.read()
+        const target = desired.workloads.find((w) => w.name === i.workload)
+        if (!target) throw new HttpError(404, `no workload ${i.workload}`)
+        if (target.tier !== 'app') throw new HttpError(403, `${i.workload} is not an app; its secrets are not readable or removable`)
+        const value = ee.secrets.all()[i.workload]?.[i.name]
+        if (route === 'POST /v1/secrets/reveal') {
+          if (value === undefined) throw new HttpError(404, `${i.workload} has no secret ${i.name}`)
+          emit(ee.journal, ee.sys, 'secret.revealed', i.workload, `secret ${i.name} revealed to ${i.author}`)
+          return send(res, 200, { value })
+        }
+        if (value === undefined && !target.secrets.includes(i.name)) throw new HttpError(404, `${i.workload} has no secret ${i.name}`)
+        await ee.exclusive(() => ee.secrets.delete(i.workload, i.name))
+        emit(ee.journal, ee.sys, 'secret.deleted', i.workload, `secret ${i.name} deleted by ${i.author}`)
+        // Undeclare it too, so the next (health-gated) deploy runs without it instead of failing on a missing value.
+        if (target.secrets.includes(i.name)) {
+          const r = await ee.change(`secret: ${i.workload} drops ${i.name}`, i.author, (s) => ({
+            ...s,
+            workloads: s.workloads.map((w) => (w.name === i.workload ? { ...w, secrets: w.secrets.filter((n) => n !== i.name) } : w)),
           }))
           return send(res, 200, { ok: true, reconcileError: r.reconcileError })
         }

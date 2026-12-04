@@ -22,6 +22,7 @@
     openBootSequence,
     watchReducedMotion,
   } from '$lib/onboarding/boot-sequence'
+  import { m } from '$lib/paraglide/messages.js'
   import { isSoundEnabled, playActPulse, playConnectChime } from '$lib/sound/boot-sound'
   import { cancelSpeak, speak } from '$lib/speech/tts'
 
@@ -81,45 +82,37 @@
   type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'mind'
 
   type Line = { text: string; quiet?: boolean }
-  const BASE_LINES: Line[] = [
-    { text: 'This is the operating system for your company.' },
-    {
-      text: 'You talk. It builds — your website, your work — and it remembers everything. Nothing happens without your approval.',
-      quiet: true,
-    },
-    {
-      text: 'This is a modular system. A company is made of different parts that have to work together.',
-    },
-    {
-      text: 'I am the fabric that holds everything in place and makes all the parts work together.',
-    },
-    { text: "Let's start by building out your company." },
+  // Functions, not constants: every read follows the current locale.
+  const baseLines = (): Line[] => [
+    { text: m.welcome_line_os() },
+    { text: m.welcome_line_you_talk(), quiet: true },
+    { text: m.welcome_line_modular() },
+    { text: m.welcome_line_fabric() },
+    { text: m.welcome_line_start() },
   ]
-  const LOGIN_LINE: Line = {
-    text: "First, we need a way to log you in securely — so let's set up email for your login codes.",
-  }
+  const loginLine = (): Line => ({ text: m.welcome_line_login() })
 
-  const MIND_HEADING = 'Now, it needs a mind to think with.'
-  const MAIL_HEADING = 'Email for your login codes'
-  const DOMAIN_HEADING = 'Your company’s address on the internet.'
-  const SENDER_HEADING = 'Your sender address.'
+  const mindHeading = () => m.welcome_mind_heading()
+  const mailHeading = () => m.welcome_mail_heading()
+  const domainHeading = () => m.welcome_domain_heading()
+  const senderHeading = () => m.welcome_sender_heading()
 
   /** Common Amazon SES regions, in plain words. */
-  const SES_REGIONS: Array<{ id: string; label: string }> = [
-    { id: 'eu-central-1', label: 'Europe — Frankfurt (eu-central-1)' },
-    { id: 'eu-west-1', label: 'Europe — Ireland (eu-west-1)' },
-    { id: 'eu-west-2', label: 'Europe — London (eu-west-2)' },
-    { id: 'eu-west-3', label: 'Europe — Paris (eu-west-3)' },
-    { id: 'eu-north-1', label: 'Europe — Stockholm (eu-north-1)' },
-    { id: 'us-east-1', label: 'US East — N. Virginia (us-east-1)' },
-    { id: 'us-east-2', label: 'US East — Ohio (us-east-2)' },
-    { id: 'us-west-2', label: 'US West — Oregon (us-west-2)' },
-    { id: 'ca-central-1', label: 'Canada (ca-central-1)' },
-    { id: 'ap-south-1', label: 'Asia Pacific — Mumbai (ap-south-1)' },
-    { id: 'ap-southeast-1', label: 'Asia Pacific — Singapore (ap-southeast-1)' },
-    { id: 'ap-southeast-2', label: 'Asia Pacific — Sydney (ap-southeast-2)' },
-    { id: 'ap-northeast-1', label: 'Asia Pacific — Tokyo (ap-northeast-1)' },
-    { id: 'sa-east-1', label: 'South America — São Paulo (sa-east-1)' },
+  const sesRegions = (): Array<{ id: string; label: string }> => [
+    { id: 'eu-central-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_europe(), city: m.welcome_ses_city_frankfurt(), id: 'eu-central-1' }) },
+    { id: 'eu-west-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_europe(), city: m.welcome_ses_city_ireland(), id: 'eu-west-1' }) },
+    { id: 'eu-west-2', label: m.welcome_ses_region({ area: m.welcome_ses_area_europe(), city: m.welcome_ses_city_london(), id: 'eu-west-2' }) },
+    { id: 'eu-west-3', label: m.welcome_ses_region({ area: m.welcome_ses_area_europe(), city: m.welcome_ses_city_paris(), id: 'eu-west-3' }) },
+    { id: 'eu-north-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_europe(), city: m.welcome_ses_city_stockholm(), id: 'eu-north-1' }) },
+    { id: 'us-east-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_us_east(), city: m.welcome_ses_city_virginia(), id: 'us-east-1' }) },
+    { id: 'us-east-2', label: m.welcome_ses_region({ area: m.welcome_ses_area_us_east(), city: m.welcome_ses_city_ohio(), id: 'us-east-2' }) },
+    { id: 'us-west-2', label: m.welcome_ses_region({ area: m.welcome_ses_area_us_west(), city: m.welcome_ses_city_oregon(), id: 'us-west-2' }) },
+    { id: 'ca-central-1', label: m.welcome_ses_region_plain({ area: m.welcome_ses_area_canada(), id: 'ca-central-1' }) },
+    { id: 'ap-south-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_asia_pacific(), city: m.welcome_ses_city_mumbai(), id: 'ap-south-1' }) },
+    { id: 'ap-southeast-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_asia_pacific(), city: m.welcome_ses_city_singapore(), id: 'ap-southeast-1' }) },
+    { id: 'ap-southeast-2', label: m.welcome_ses_region({ area: m.welcome_ses_area_asia_pacific(), city: m.welcome_ses_city_sydney(), id: 'ap-southeast-2' }) },
+    { id: 'ap-northeast-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_asia_pacific(), city: m.welcome_ses_city_tokyo(), id: 'ap-northeast-1' }) },
+    { id: 'sa-east-1', label: m.welcome_ses_region({ area: m.welcome_ses_area_south_america(), city: m.welcome_ses_city_sao_paulo(), id: 'sa-east-1' }) },
   ]
 
   // Captured at boot on purpose: an invalidateAll refetch mid-flow (e.g. after
@@ -130,7 +123,7 @@
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
   const canBuy = setup?.canBuy ?? false
-  const lines: Line[] = askMail ? [...BASE_LINES, LOGIN_LINE] : BASE_LINES
+  const lines: Line[] = $derived(askMail ? [...baseLines(), loginLine()] : baseLines())
 
   let act = $state<Act>('boot')
   let lineIndex = $state(0)
@@ -195,12 +188,12 @@
     // The voice speaks the act as it appears (the Her layer); sound and voice
     // are independent toggles.
     if (next === 'hello') speak(greeting)
-    else if (next === 'name') speak('What should I call you?')
+    else if (next === 'name') speak(m.welcome_name_question())
     else if (next === 'lines') speak(lines[0].text)
     else if (next === 'domain')
-      speak(managedMail || canBuy ? DOMAIN_HEADING : 'First: you need your own domain.')
-    else if (next === 'mail') speak(managedMail ? SENDER_HEADING : MAIL_HEADING)
-    else if (next === 'mind') speak(MIND_HEADING)
+      speak(managedMail || canBuy ? domainHeading() : m.welcome_domain_own_heading())
+    else if (next === 'mail') speak(managedMail ? senderHeading() : mailHeading())
+    else if (next === 'mind') speak(mindHeading())
   }
 
   /** After the lines (and after email): the mind if missing, else the handoff. */
@@ -271,7 +264,7 @@
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null
-        throw new Error(body?.error ?? `Saving your name failed (HTTP ${res.status}).`)
+        throw new Error(body?.error ?? m.welcome_name_save_failed({ status: res.status }))
       }
       savedName = name
       advanceTo('lines')
@@ -297,7 +290,7 @@
       const res = await fetch('/api/onboarding/welcome', { method: 'POST' })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null
-        throw new Error(body?.error ?? `Saving setup state failed (HTTP ${res.status}).`)
+        throw new Error(body?.error ?? m.welcome_setup_save_failed({ status: res.status }))
       }
       completed = true
       await invalidateAll()
@@ -324,8 +317,8 @@
         error?: string
       } | null
       if (!res.ok)
-        throw new Error(body?.error ?? `Reading the company’s domains failed (HTTP ${res.status}).`)
-      if (!Array.isArray(body?.domains)) throw new Error('The domain list came back empty-handed.')
+        throw new Error(body?.error ?? m.welcome_domains_read_failed({ status: res.status }))
+      if (!Array.isArray(body?.domains)) throw new Error(m.welcome_domains_empty())
       const open =
         body.domains.find((d) => d.state === 'active') ??
         body.domains.find((d) => d.state !== 'failed')
@@ -383,8 +376,8 @@
         error?: string
       } | null
       if (!res.ok)
-        throw new Error(body?.error ?? `Saving the sender address failed (HTTP ${res.status}).`)
-      if (!body?.address) throw new Error('The server did not say which address it saved.')
+        throw new Error(body?.error ?? m.welcome_sender_save_failed({ status: res.status }))
+      if (!body?.address) throw new Error(m.welcome_sender_no_address())
       senderSet = { address: body.address, ready: body.ready === true }
       if (isSoundEnabled()) playConnectChime()
     } catch (err) {
@@ -422,12 +415,12 @@
       const body = (await res.json().catch(() => null)) as MailResponse | null
       if (res.status === 409 && body?.needs === 'verify_sender') {
         if (!body.emailFrom)
-          throw new Error('The server asked for sender verification without naming the address.')
+          throw new Error(m.welcome_mail_verify_no_address())
         mailVerifyAddress = body.emailFrom
         return
       }
-      if (!res.ok) throw new Error(body?.error ?? `Setting up email failed (HTTP ${res.status}).`)
-      if (!body?.testSentTo) throw new Error('The server did not say where the test email went.')
+      if (!res.ok) throw new Error(body?.error ?? m.welcome_mail_setup_failed({ status: res.status }))
+      if (!body?.testSentTo) throw new Error(m.welcome_mail_no_test_target())
       mailSentTo = body.testSentTo
       if (isSoundEnabled()) playConnectChime()
     } catch (err) {
@@ -466,7 +459,7 @@
     }
   })
 
-  const greeting = $derived(savedName ? `Hello, ${savedName}.` : 'Hello.')
+  const greeting = $derived(savedName ? m.member_welcome_hello({ name: savedName }) : m.member_welcome_hello_unnamed())
   const inputClass =
     'focus:border-black mt-1 h-10 w-full border-0 border-b border-black/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
 </script>
@@ -487,7 +480,7 @@
     {:else if act === 'name'}
       <div class="mx-auto max-w-md" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
         <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          What should I call you?
+          {m.welcome_name_question()}
         </h1>
         <form
           class="mt-8 flex flex-col items-center gap-4"
@@ -499,13 +492,13 @@
           <input
             bind:value={nameInput}
             type="text"
-            aria-label="Your name"
+            aria-label={m.welcome_name_label()}
             autocomplete="given-name"
             maxlength="80"
             class="focus:border-black h-11 w-full border-0 border-b border-black/25 bg-transparent px-1 text-center text-lg outline-none disabled:opacity-50"
             disabled={savingName}
           />
-          <FirstRunContinue type="submit" busy={savingName}>Continue</FirstRunContinue>
+          <FirstRunContinue type="submit" busy={savingName}>{m.member_welcome_continue()}</FirstRunContinue>
         </form>
         {#if nameError}
           <ErrorNotice
@@ -537,7 +530,7 @@
             class="mt-8"
             busy={completing}
           >
-            {isLastLine && lastLineBegins ? 'Begin' : 'Continue'}
+            {isLastLine && lastLineBegins ? m.welcome_begin() : m.member_welcome_continue()}
           </FirstRunContinue>
         </div>
       </div>
@@ -550,16 +543,13 @@
         {#if !managedMail && !canBuy}
           <!-- A self-hosted box: its own domain, verified through its own Amazon SES (the next act). -->
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
-            First: you need your own domain.
+            {m.welcome_domain_own_heading()}
           </h1>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
-            Email is sent from an address at your own domain — like hello@yourcompany.com. Amazon
-            only sends for a domain you prove is yours, and you prove it by adding a few DNS
-            records.
+            {m.welcome_domain_own_why()}
           </p>
           <p class="text-muted-foreground mt-3 text-sm text-balance">
-            So you need two things: a domain you own, and access to its DNS settings — usually where
-            you bought it (Namecheap, GoDaddy, Cloudflare, IONOS, …).
+            {m.welcome_domain_own_needs()}
           </p>
           <FirstRunContinue
             type="button"
@@ -567,11 +557,11 @@
             data-testid="onboarding-have-domain"
             class="mt-8"
           >
-            I have a domain and DNS access
+            {m.welcome_domain_have_access()}
           </FirstRunContinue>
         {:else if bought}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
-            {DOMAIN_HEADING}
+            {domainHeading()}
           </h1>
           <div class="mt-8">
             {#key bought.name}
@@ -594,7 +584,7 @@
               data-testid="onboarding-domain-retry"
               class="mt-8"
             >
-              Choose another name
+              {m.welcome_domain_choose_another()}
             </FirstRunContinue>
           {:else}
             <FirstRunContinue
@@ -603,21 +593,20 @@
               data-testid="onboarding-continue"
               class="mt-8"
             >
-              Continue
+              {m.member_welcome_continue()}
             </FirstRunContinue>
           {/if}
         {:else if domainChoice === 'buy'}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
-            Find your name.
+            {m.welcome_domain_find_name()}
           </h1>
           <div class="mt-8">
             <DomainBuy registrant={setup?.registrant ?? EMPTY_REGISTRANT} onbought={onBought} />
           </div>
         {:else if domainChoice === 'have'}
-          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">Your domain.</h1>
+          <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">{m.welcome_domain_yours()}</h1>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
-            Enter it; you then add a few DNS records where you manage it, and eigenEnterprise checks
-            them.
+            {m.welcome_domain_enter_hint()}
           </p>
           <div class="mt-8">
             <DomainConnect onconnected={(d) => (connected = d)} />
@@ -629,16 +618,15 @@
               data-testid="onboarding-continue"
               class="mt-8"
             >
-              Continue
+              {m.member_welcome_continue()}
             </FirstRunContinue>
           {/if}
         {:else}
           <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
-            {DOMAIN_HEADING}
+            {domainHeading()}
           </h1>
           <p class="text-muted-foreground mt-4 text-sm text-balance">
-            Your email, your sign-in codes and later your website live on your own domain — like
-            yourcompany.com.
+            {m.welcome_domain_why()}
           </p>
           <div class="mt-8 flex flex-col items-center gap-3">
             {#if canBuy}
@@ -648,7 +636,7 @@
                 data-testid="onboarding-domain-buy"
                 class="w-64"
               >
-                Buy one here
+                {m.welcome_domain_buy()}
               </FirstRunContinue>
             {/if}
             <Button
@@ -658,7 +646,7 @@
               onclick={() => (domainChoice = 'have')}
               data-testid="onboarding-have-domain"
             >
-              I already have one
+              {m.welcome_domain_have()}
             </Button>
           </div>
           {#if domainError}
@@ -677,7 +665,7 @@
               data-testid="onboarding-domain-skip"
               class="mt-8"
             >
-              Skip this step
+              {m.welcome_skip_step()}
             </FirstRunSecondary>
           </div>
         {/if}
@@ -689,12 +677,10 @@
         data-testid="onboarding-mail-no-domain"
       >
         <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {managedMail ? SENDER_HEADING : MAIL_HEADING}
+          {managedMail ? senderHeading() : mailHeading()}
         </h1>
         <p class="text-muted-foreground mt-4 text-sm text-balance">
-          Email goes out from an address at your own domain, so this step needs one. Go back to
-          {canBuy ? 'buy or connect' : 'add'} a domain — or continue without email for now and set it
-          up later in Settings.
+          {canBuy ? m.welcome_mail_needs_domain_buy() : m.welcome_mail_needs_domain_add()}
         </p>
         <FirstRunContinue
           type="button"
@@ -703,7 +689,7 @@
           class="mt-8"
           busy={completing}
         >
-          Continue
+          {m.member_welcome_continue()}
         </FirstRunContinue>
       </div>
     {:else if act === 'mail' && managedMail}
@@ -713,15 +699,15 @@
         data-testid="onboarding-mail-managed"
       >
         <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {SENDER_HEADING}
+          {senderHeading()}
         </h1>
         {#if senderSet}
           <p class="mt-8 text-center text-base text-balance" role="status">
-            Sign-in codes and the company’s mail go out from {senderSet.address}.
+            {m.welcome_sender_set({ address: senderSet.address })}
           </p>
           {#if !senderSet.ready}
             <p class="text-muted-foreground mt-3 text-center text-sm text-balance">
-              Sending starts as soon as {domainName} is verified — usually a few minutes.
+              {m.welcome_sender_pending({ domain: domainName ?? '' })}
             </p>
           {/if}
           <div class="text-center">
@@ -732,13 +718,12 @@
               class="mt-8"
               busy={completing}
             >
-              Continue
+              {m.member_welcome_continue()}
             </FirstRunContinue>
           </div>
         {:else}
           <p class="text-muted-foreground mt-3 text-center text-sm text-balance">
-            Sign-in codes and the company’s mail go out from this address. eigenEnterprise Mail
-            sends it — there are no keys to set up.
+            {m.welcome_sender_intro()}
           </p>
           <form
             class="mt-8 flex flex-col gap-5"
@@ -748,7 +733,7 @@
             }}
           >
             <label class="text-xs text-muted-foreground">
-              Sender address
+              {m.welcome_sender_label()}
               <span class="flex items-end gap-1">
                 <input
                   bind:value={senderLocal}
@@ -765,7 +750,7 @@
               </span>
             </label>
             <FirstRunContinue type="submit" class="mt-2" busy={senderSaving}>
-              Use this address
+              {m.welcome_sender_use()}
             </FirstRunContinue>
           </form>
           {#if senderError}
@@ -784,11 +769,11 @@
         data-testid="onboarding-mail"
       >
         <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {MAIL_HEADING}
+          {mailHeading()}
         </h1>
         {#if mailSentTo}
           <p class="mt-8 text-center text-base text-balance" role="status">
-            Test email sent to {mailSentTo}
+            {m.welcome_mail_test_sent({ to: mailSentTo })}
           </p>
           <div class="text-center">
             <FirstRunContinue
@@ -798,52 +783,47 @@
               class="mt-8"
               busy={completing}
             >
-              Continue
+              {m.member_welcome_continue()}
             </FirstRunContinue>
           </div>
         {:else}
           <p class="text-muted-foreground mt-3 text-center text-sm text-balance">
-            Your login codes are sent through Amazon SES — Amazon's email service. It takes a few
-            minutes:
+            {m.welcome_mail_ses_intro()}
           </p>
           <ol class="text-muted-foreground mt-4 list-decimal space-y-1 pl-5 text-sm">
-            <li>Create an Amazon Web Services account if you don't have one.</li>
+            <li>{m.welcome_mail_step_account()}</li>
             <li>
-              Open the
+              {m.welcome_mail_step_open()}
               <a
                 href="https://console.aws.amazon.com/ses/"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-foreground underline underline-offset-4">Amazon SES console</a
+                class="text-foreground underline underline-offset-4">{m.welcome_mail_step_open_link()}</a
               >.
             </li>
             <li>
-              Create a sender identity: choose “Create identity”, then “Domain”, and enter your
-              domain. Amazon shows a few DNS records — add them at your DNS provider and wait until
-              Amazon marks the domain as verified.
+              {m.welcome_mail_step_identity()}
             </li>
             <li>
-              Create the key this server sends with — in the
+              {m.welcome_mail_step_key()}
               <a
                 href="https://console.aws.amazon.com/iam/home#/users/create"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="text-foreground underline underline-offset-4">AWS user page</a
+                class="text-foreground underline underline-offset-4">{m.welcome_mail_step_key_link()}</a
               >:
               <ol class="mt-1 list-[lower-alpha] space-y-0.5 pl-5">
-                <li>Name the user “email-sender”, then Next.</li>
+                <li>{m.welcome_mail_step_key_name()}</li>
                 <li>
-                  Choose “Attach policies directly”, search “AmazonSESFullAccess”, tick it, then
-                  Next and Create user.
+                  {m.welcome_mail_step_key_policy()}
                 </li>
                 <li>
-                  Open the new user → “Security credentials” → “Create access key” → choose
-                  “Application running outside AWS” → Create.
+                  {m.welcome_mail_step_key_create()}
                 </li>
-                <li>Copy both values into the fields below.</li>
+                <li>{m.welcome_mail_step_key_copy()}</li>
               </ol>
             </li>
-            <li>Pick the region you opened SES in (shown top right in the AWS console).</li>
+            <li>{m.welcome_mail_step_region()}</li>
           </ol>
           <form
             class="mt-8 flex flex-col gap-5"
@@ -853,15 +833,15 @@
             }}
           >
             <label class="text-xs text-muted-foreground">
-              Region
+              {m.welcome_mail_region()}
               <select bind:value={mailRegion} class={inputClass} disabled={mailSaving}>
-                {#each SES_REGIONS as region (region.id)}
+                {#each sesRegions() as region (region.id)}
                   <option value={region.id}>{region.label}</option>
                 {/each}
               </select>
             </label>
             <label class="text-xs text-muted-foreground">
-              Access key ID
+              {m.welcome_mail_access_key_id()}
               <input
                 bind:value={mailAccessKeyId}
                 type="text"
@@ -872,7 +852,7 @@
               />
             </label>
             <label class="text-xs text-muted-foreground">
-              Secret access key
+              {m.welcome_mail_secret_key()}
               <input
                 bind:value={mailSecretAccessKey}
                 type="password"
@@ -883,27 +863,26 @@
               />
             </label>
             <label class="text-xs text-muted-foreground">
-              Send-from address
+              {m.welcome_mail_from()}
               <input
                 bind:value={mailFrom}
                 type="email"
                 required
-                placeholder="hello@yourcompany.com"
+                placeholder={m.welcome_mail_from_placeholder()}
                 class={inputClass}
                 disabled={mailSaving}
               />
             </label>
             {#if mailVerifyAddress}
               <p class="text-center text-sm leading-relaxed text-balance" role="status">
-                Amazon sent a verification email to {mailVerifyAddress}. Click the link in it, then
-                press Try again.
+                {m.welcome_mail_verify_sent({ address: mailVerifyAddress })}
               </p>
             {/if}
             <FirstRunContinue type="submit" class="mt-2" busy={mailSaving}>
               {#if mailVerifyAddress}
-                Try again
+                {m.welcome_mail_try_again()}
               {:else}
-                Send me a test email
+                {m.welcome_mail_send_test()}
               {/if}
             </FirstRunContinue>
           </form>
@@ -919,7 +898,7 @@
     {:else if act === 'mind'}
       <div class="mx-auto w-full max-w-lg" in:fly={{ y: 10 * motion, duration: 700 * motion }}>
         <h1 class="text-center text-2xl font-light tracking-tight text-balance sm:text-3xl">
-          {MIND_HEADING}
+          {mindHeading()}
         </h1>
         <div class="mt-8">
           <ProviderOnboarding {byokUiEnabled} embedded onconnected={onMindConnected} />
@@ -939,7 +918,7 @@
   <div class="mt-12 flex items-center gap-6">
     {#if act !== 'boot' && act !== 'hello' && (history.length > 0 || (act === 'lines' && lineIndex > 0))}
       <FirstRunSecondary type="button" onclick={goBack} data-testid="onboarding-back">
-        ← Back
+        ← {m.welcome_back()}
       </FirstRunSecondary>
     {/if}
     <FirstRunSecondary
@@ -948,7 +927,7 @@
       data-testid="skip-onboarding"
       busy={completing}
     >
-      Skip for now
+      {m.welcome_skip_for_now()}
     </FirstRunSecondary>
   </div>
 </div>

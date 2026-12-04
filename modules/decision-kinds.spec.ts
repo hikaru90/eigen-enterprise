@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { officialManifestsFromSource } from '$lib/module-host/source'
+import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { DECISION_KINDS } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
-import { officialManifestsFromSource } from '$lib/module-host/source'
 import { moduleManifests } from './index'
+import { brainMetaLevel } from './memory/brain-report'
+import { brainEntitySame } from '$lib/server/brain/graph/decision-kinds'
 import { memoryHandoverStatus } from './memory/decision-kinds'
 import { memoryInputRoute } from './memory/input-route'
+import { memoryWorthKeeping } from './memory/proactive-capture'
 import { tracesTraceValue } from './traces/decision-kinds'
 import { websitePageAudience } from './website/decision-kinds'
 
@@ -41,15 +45,54 @@ describe('the decision kinds catalog', () => {
     expect(driveFolderFit.task).toBe('drive.folder_suggest')
   })
 
+  it('declares Memory’s worth_keeping kind (proactive memory): keep | skip, enforced', () => {
+    expect(DECISION_KINDS.get('memory.worth_keeping')).toBe(memoryWorthKeeping)
+  })
+
   it('declares the traces trace_value kind (T1b): usage_meta | personal_or_content, enforced', () => {
     expect(DECISION_KINDS.get('traces.trace_value')).toBe(tracesTraceValue)
   })
 
-  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module', async () => {
+  it('declares the brain’s meta_level kind (W1): shared | abstract | private, in shadow, owned by Memory’s brain namespace', () => {
+    expect(DECISION_KINDS.get('brain.meta_level')).toBe(brainMetaLevel)
+    expect(brainMetaLevel.status).toBe('shadow')
+    expect(brainMetaLevel.choices).toEqual(['shared', 'abstract', 'private'])
+    expect(brainMetaLevel.lowConfidence).toBe(0)
+  })
+
+  it('declares the wiki compiler’s kinds (W3): touches, new page, source page, contradicts — shadow, in the brain namespace', () => {
+    expect(DECISION_KINDS.get('brain.wiki_touches')).toBe(brainWikiTouches)
+    expect(DECISION_KINDS.get('brain.wiki_new_page')).toBe(brainWikiNewPage)
+    expect(DECISION_KINDS.get('brain.wiki_source_page')).toBe(brainWikiSourcePage)
+    expect(DECISION_KINDS.get('brain.wiki_contradicts')).toBe(brainWikiContradicts)
+    // The nightly lint's kinds (W5): shadow, acted on like the compiler's.
+    expect(DECISION_KINDS.get('brain.wiki_deserves_page')).toBe(brainWikiDeservesPage)
+    expect(DECISION_KINDS.get('brain.wiki_gap')).toBe(brainWikiGap)
+    expect(brainWikiGap.choices).toEqual(['owner', 'outcome', 'status', 'none'])
+    for (const k of [brainWikiDeservesPage, brainWikiGap]) expect(k.status).toBe('shadow')
+    // Filing answers back (W4): yes | no, shadow, acted on like the rest.
+    expect(DECISION_KINDS.get('brain.wiki_file_worthy')).toBe(brainWikiFileWorthy)
+    expect(brainWikiFileWorthy.choices).toEqual(['yes', 'no'])
+    expect(brainWikiFileWorthy.status).toBe('shadow')
+    for (const k of [brainWikiTouches, brainWikiNewPage, brainWikiSourcePage, brainWikiContradicts]) expect(k.status).toBe('shadow')
+    expect(brainWikiNewPage.choices).toEqual(['project', 'outcome', 'stakeholder', 'topic', 'product', 'glossary', 'none'])
+    expect(brainWikiTouches.batch).toBeDefined()
+    expect(brainWikiContradicts.choices).toEqual(['consistent', 'supersedes', 'disputes'])
+  })
+
+  it('declares the company graph’s entity_same kind (W2): same | different, shadow (acted on: the graph is in shadow), never asks', () => {
+    expect(DECISION_KINDS.get('brain.entity_same')).toBe(brainEntitySame)
+    expect(brainEntitySame.status).toBe('shadow')
+    expect(brainEntitySame.choices).toEqual(['same', 'different'])
+    expect(brainEntitySame.lowConfidence).toBe(0)
+  })
+
+  it('every kind has a unique id, a status of shadow or enforced, and belongs to a registered module (or a tool namespace one owns)', async () => {
     const kinds = DECISION_KINDS.list()
     expect(new Set(kinds.map((k) => k.id)).size).toBe(kinds.length)
     // Official modules (traces …) load from their bundles; their manifests come from source here.
-    const moduleIds = new Set([...moduleManifests, ...(await officialManifestsFromSource())].map((m) => m.id))
+    const manifests = [...moduleManifests, ...(await officialManifestsFromSource())]
+    const moduleIds = new Set(manifests.flatMap((m) => [m.id, ...(m.toolNamespaces ?? [])]))
     for (const kind of kinds) {
       expect(DECISION_STATUSES).toContain(kind.status)
       expect(moduleIds.has(kind.module), `${kind.id}: module ${kind.module}`).toBe(true)

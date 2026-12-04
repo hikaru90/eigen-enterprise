@@ -210,10 +210,10 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     const hub = data.modules.find((m: { id: string }) => m.id === 'module-hub')
     expect(hub).toMatchObject({ name: 'Module hub', internal: true, active: false })
     expect(hub.tools).toEqual(expect.arrayContaining(['module_hub.list', 'module_hub.summarize']))
-    // Recap: registered (off until the owner switches it on), its tool reachable from the CLI.
+    // Recap (wish b91e73fa): needs no other module, self-seeded on (its manifest's `system`), its tools reachable from the CLI.
     const recap = data.modules.find((m: { id: string }) => m.id === 'recap')
-    expect(recap).toMatchObject({ name: 'Recap', active: false, requires: ['chat-gateway'] })
-    expect(recap.tools).toEqual(['recap.run_now'])
+    expect(recap).toMatchObject({ name: 'Recap', active: true, requires: [] })
+    expect(recap.tools).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now'])
     // Calendar: reachable, self-seeded on (its manifest's `system`), its writes gated.
     const calendar = data.modules.find((m: { id: string }) => m.id === 'calendar')
     expect(calendar).toMatchObject({ name: 'Calendar', active: true })
@@ -310,6 +310,10 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'decisions.label',
           'dashboard.patterns',
           'dashboard.patterns_refresh',
+          'search.quick',
+          'dashboard.inbox',
+          'dashboard.sections',
+          'dashboard.set_sections',
         ],
         active: true,
         core: true,

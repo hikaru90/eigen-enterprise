@@ -24,10 +24,11 @@
   import { shouldRejectDestructiveRecentSync } from '$lib/capture/reject-destructive-recent-sync'
   import { upsertRecentThoughtList } from '$lib/capture/upsert-recent-thought-list'
   import { logErrorToServer } from '$lib/client-log'
-  import CaptureOnboardingOverlay from '$lib/components/capture-onboarding-overlay.svelte'
   import CaptureRecentThoughts from '$lib/components/capture-recent-thoughts.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import GroundingQuestionCard from '$lib/components/grounding-question-card.svelte'
+  import BrainPatterns from '$lib/components/memory/brain-patterns.svelte'
+  import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import TellTheBrain from '$lib/components/tell-the-brain.svelte'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { Button } from '$lib/components/ui/button'
@@ -56,7 +57,6 @@
    */
   let { data }: { data: PageData } = $props()
 
-  const showOnboarding = $derived(!data.onboardingCompleted)
 
   type CheckInQuestionPayload =
     | { kind: 'grounding'; facetKey: string; question: string }
@@ -379,12 +379,12 @@
   })
 </script>
 
-<svelte:head><title>{docTitle(m.memory_tab_knows(), 'Memory')}</title></svelte:head>
+<svelte:head><title>{docTitle(m.memory_tab_knows(), m.brain_title())}</title></svelte:head>
 
-<div
-  class="flex min-h-[70dvh] w-full max-w-4xl flex-1 flex-col overflow-hidden overscroll-none pt-6 sm:px-3"
-  data-testid="brain-knows"
->
+<!-- One page scroll (wishes 7703e12c, f05239eb): the shell's content pane scrolls the whole
+     page. No fixed-height box with its own clipped scroller: with the Lightning card and
+     Patterns above it, that box left the list no room (on a phone, none at all). -->
+<div class="flex w-full max-w-4xl shrink-0 flex-col pt-6 pb-10 sm:px-3" data-testid="brain-knows">
   <div class="relative z-10 shrink-0 space-y-4 bg-background px-5">
     <TellTheBrain />
     <a
@@ -394,6 +394,8 @@
     >
       {m.memory_intake_open()}
     </a>
+    <LightningCard />
+    <BrainPatterns />
     {#if groundingQuestion && !groundingQuestionDismissed}
       {#if groundingQuestion.kind === 'relevance'}
         <GroundingQuestionCard
@@ -416,7 +418,7 @@
     {/if}
   </div>
 
-  <div class="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-6">
+  <div class="relative z-0 flex flex-col px-5 pt-6">
     {#if recentSyncError}
       <ErrorNotice
         class="mb-3"
@@ -431,7 +433,7 @@
         attempted="Opening, retrying or deleting a thought on Memory › What the brain knows (/m/memory/capture)"
       />
     {/if}
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div class="flex flex-col">
       <CaptureRecentThoughts
         thoughts={recentThoughts}
         {thoughtDetails}
@@ -455,10 +457,6 @@
     </div>
   </div>
 </div>
-
-{#if showOnboarding}
-  <CaptureOnboardingOverlay open={true} />
-{/if}
 
 <AlertDialog.Root
   bind:open={deleteDialogOpen}

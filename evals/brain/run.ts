@@ -6,11 +6,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assertArmRunnable, resolveArm, staticRecall } from './arms'
 import { BRAIN_EVAL_USAGE, orderForChat, parseBrainEvalArgs, providerEnvFor } from './cli'
 import { COMPANY } from './fixture/company'
 import { factsFor, fillPlaceholders, localDateOf } from './fixture/time'
 import { validateFixture } from './fixture/validate'
-import { ALL_ITEMS, validateSuites } from './suites'
+import { ALL_ITEMS, KNOWS, OVERVIEW, validateSuites } from './suites'
 import { validateCoworkerSuite } from './suites/coworkers'
 
 /**
@@ -19,6 +20,7 @@ import { validateCoworkerSuite } from './suites/coworkers'
  *   npm run eval:brain                                   # static, no model
  *   npm run eval:brain -- --mode chat --provider mock      # chat path vs the mock gateway
  *   npm run eval:brain -- --mode chat --provider platform  # real model, per release
+ *   … --arm a0|graph|wiki|hybrid                         # the retrieval arm (W0 of plan/phase-brain-wiki.md); graph needs --mode chat --provider platform
  *   … --suite coworkers                                    # the AI co-workers suite alone (C8)
  *
  * The co-workers suite (C8) runs in every mode: Keeps from the crawl (no
@@ -86,6 +88,10 @@ async function main(): Promise<void> {
   const args = parseBrainEvalArgs(process.argv.slice(2))
   const problems = [...validateFixture(COMPANY), ...validateSuites(COMPANY, ALL_ITEMS), ...validateCoworkerSuite(COMPANY)]
   if (problems.length > 0) throw new Error(`the fixture or suites are invalid:\n${problems.join('\n')}`)
+  // Before anything is set up: an arm that is not built yet fails here, loud (plan/phase-brain-wiki.md §5).
+  assertArmRunnable(args.arm, { mode: args.mode, provider: args.provider })
+  const wikiArm = args.arm === 'wiki' || args.arm === 'hybrid'
+  const graphArm = args.arm === 'graph' || args.arm === 'hybrid'
 
   const anchor = new Date()
   let mock: { origin: string; child: ChildProcess } | null = null
@@ -99,14 +105,31 @@ async function main(): Promise<void> {
     const providerEnv = args.provider ? providerEnvFor(args.provider, process.env, scripted?.origin ?? null) : {}
 
     const { setUpEvalCompany } = await import('./harness')
-    const company = await setUpEvalCompany(COMPANY, { anchor, enrichThoughts: args.provider === 'platform', env: providerEnv })
+    // The wiki and hybrid arms' chat turns carry the wiki's overview + index (W4); every other arm's turns are production's.
+    const company = await setUpEvalCompany(COMPANY, { anchor, enrichThoughts: args.provider === 'platform', env: providerEnv, brainTurnContext: wikiArm ? 'wiki' : 'none' })
+    const notes: string[] = []
+    let wikiDeps: import('./arms').WikiArmDeps | undefined
+    if (wikiArm) {
+      // Before runStart: the compile's cost is the wiki's ingest cost, not the answers'.
+      const { compileEvalWiki, evalWikiArmDeps } = await import('./wiki')
+      const wiki = await compileEvalWiki()
+      notes.push(`wiki compiled before the questions: ${wiki.items} intake items → ${wiki.pages} pages (${wiki.embedded} embedded), ${wiki.spentUsd.toFixed(4)} USD of page writes (Jev and embeddings are in the gateway log, not in the cost below).`)
+      wikiDeps = evalWikiArmDeps(company, COMPANY)
+    }
     const runStart = await (await import('./state')).dbNow()
     const { crawlCompany, staticResult, surfaceOf } = await import('./static')
     const crawls = await crawlCompany(company, COMPANY)
     const stat = staticResult(COMPANY, surfaceOf(company), crawls)
+    let graphDeps: import('./arms').GraphArmDeps | undefined
+    if (graphArm) {
+      const { buildEvalGraph, evalGraphSearch } = await import('./graph-build')
+      graphDeps = { search: evalGraphSearch(company), build: () => buildEvalGraph(company, COMPANY) }
+    }
+    const arm = resolveArm(args.arm, { f: COMPANY, crawls, run: { mode: args.mode, provider: args.provider }, ...(graphDeps ? { graph: graphDeps } : {}), ...(wikiDeps ? { wiki: wikiDeps } : {}) })
+    const recallFacts = factsFor(COMPANY, anchor)
+    const recall = await staticRecall(arm, [...KNOWS, ...OVERVIEW], (i) => fillPlaceholders(i.prompt, recallFacts))
 
     const items: ItemResult[] = []
-    const notes: string[] = []
     if (args.mode === 'chat') {
       const { chatAs, tapToolCalls } = await import('./chat')
       const { gradeItem } = await import('./grade')
@@ -167,6 +190,8 @@ async function main(): Promise<void> {
       cost,
       notes,
       coworkers,
+      arm: args.arm,
+      recall,
     })
     const dir = join(root, 'evals/reports/brain')
     await mkdir(dir, { recursive: true })

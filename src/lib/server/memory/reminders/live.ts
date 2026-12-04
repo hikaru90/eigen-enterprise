@@ -1,5 +1,6 @@
 import type { ReminderDeps } from './service'
 import { dbReminderStore } from './db-store'
+import { reminderAlarmTag } from './service'
 
 /**
  * Live wiring: the Postgres store, each call on its own connection scoped to
@@ -17,6 +18,10 @@ export async function reminderDeps(): Promise<ReminderDeps> {
   deps = {
     store: dbReminderStore((userId, fn) => withDbUser(userId, fn)),
     timeZoneOf: (userId) => withDbUser(userId, () => getUserPreferredTimezone(userId)),
+    async clearAlarm(userId, reminderId) {
+      const { pushToPerson } = await import('$lib/server/push/person')
+      await pushToPerson(userId, { clear: reminderAlarmTag(reminderId) })
+    },
   }
   return deps
 }

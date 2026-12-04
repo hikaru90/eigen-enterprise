@@ -212,3 +212,45 @@ describe('proposeCandidatesFromGuide', () => {
   })
 
 })
+
+describe('reasoning-model responses (wish 8aaccd6b)', () => {
+  it('gives reasoning models a budget that fits reasoning plus the seed block', async () => {
+    const chat = mockChat(() => validSeedsResponse())
+    await proposeCandidates({ chatCompletion: chat }, { userId: 'u', digest: 'd', priorRounds: [] })
+    for (const call of chat.mock.calls) {
+      expect((call[0] as { maxTokens: number }).maxTokens).toBeGreaterThanOrEqual(16_000)
+    }
+  })
+
+  it('reads structured content parts', async () => {
+    const chat = vi.fn(async () => ({
+      choices: [{ message: { role: 'assistant', content: [{ type: 'text', text: validSeedsResponse() }] } }],
+    })) as unknown as ChatCompletionFn
+    const candidates = await proposeCandidates({ chatCompletion: chat }, { userId: 'u', digest: 'd', priorRounds: [] })
+    expect(candidates.every((c) => !('error' in c))).toBe(true)
+  })
+
+  it('says the reasoning used the whole budget when content is null with finish_reason length', async () => {
+    const chat = vi.fn(async () => ({
+      choices: [
+        {
+          finish_reason: 'length',
+          message: { role: 'assistant', content: null, reasoning_content: 'Let me think about the colors…' },
+        },
+      ],
+      usage: { completion_tokens: 16_000 },
+    })) as unknown as ChatCompletionFn
+    await expect(
+      proposeCandidates({ chatCompletion: chat }, { userId: 'u', digest: 'd', priorRounds: [] }),
+    ).rejects.toThrow(/reasoning used the whole token budget/)
+  })
+
+  it('names the finish reason when the model returns no answer for another reason', async () => {
+    const chat = vi.fn(async () => ({
+      choices: [{ finish_reason: 'content_filter', message: { role: 'assistant', content: null } }],
+    })) as unknown as ChatCompletionFn
+    await expect(
+      proposeCandidates({ chatCompletion: chat }, { userId: 'u', digest: 'd', priorRounds: [] }),
+    ).rejects.toThrow(/no answer \(finish_reason: content_filter\)/)
+  })
+})
