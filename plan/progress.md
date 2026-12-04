@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Release v0.5.63 (round 7; tag on `8aa437ef`)
+
+- Push gate: three integration fixes — core-API contract lock, host-surface lock, dictation on the new DM questions field (dictation-coverage spec).
+- Tag gate: upgrade rehearsal GREEN. The first e2e run had `db:up` fail (a worktree-named compose project clashed with the running `eigen-enterprise-db`; re-ran with `COMPOSE_PROJECT_NAME=eigenenterprise`). Then 79 passed, 1 failed: `team-invite-passkey` hit ECONNRESET on `GET /api/auth/get-session`; nothing in this round touches auth. The re-run of the 3 selected files was green. GitHub release run 47345214677.
+- The tag push landed but `main` was rejected (another session pushed a plan doc); merged, pushed `main` at `e8e5a54e`.
+- **Not installed on any box** (owner: release only). Board: ee-one 76c66c6c, 8b82528d, f2b2174a, f62fc178 in progress "built in v0.5.63"; 29a13de3 part 1 (import open); cerberus 84eb1492 in progress. cerberus b9da619e left as is (website repo).
+- Main checkout: another session's uncommitted brain overview/maintenance work was present during the round; it is untouched, and the main checkout's local `main` is behind origin until that session pulls.
+
 ## 2026-12-04 — Round 7: five streams merged (plan `plan/wishes-2026-12-04-round-7.md`; owner: "get them from both machines through the MCP … sub agents on low … commit push and then cut a release")
 
 - **Owner decisions:** no deploy this round, release only (the MCP keys run as no person, so kernel.release_install can't be driven; owner installs from Settings → Updates). Brain port: export carries vectors + embedding-model manifest. Onboarding-with-email (cerberus b9da619e) is a website-repo problem, dropped.
