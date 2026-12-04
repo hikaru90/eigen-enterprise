@@ -64,6 +64,16 @@ describe('notification inbox', () => {
     expect(after.unread).toBe(1)
   })
 
+  it('a slot ee restarted comes in its own list (serverAlerts), unread until marked', async () => {
+    const alert: InboxSourceItem = { key: 'server:k1', kind: 'server', title: 'eigenEnterprise was restarted', detail: 'x', href: '/m/website/settings', at: '2026-11-06T00:00:00Z' }
+    const d = setup([item('a', '2026-11-01T00:00:00Z'), alert])
+    const inbox = await loadInbox(d, 'u')
+    expect(inbox.items.map((i) => i.key)).toEqual(['a'])
+    expect(inbox.serverAlerts.map((i) => [i.key, i.unread])).toEqual([['server:k1', true]])
+    const after = await markInboxRead(d, 'u', ['server:k1'])
+    expect(after.serverAlerts[0].unread).toBe(false)
+  })
+
   it('refuses keys that are not in the person’s inbox, and an empty list', async () => {
     const d = setup([item('a', '2026-11-01T00:00:00Z')])
     await expect(markInboxRead(d, 'u', ['nope'])).rejects.toThrow(InboxError)

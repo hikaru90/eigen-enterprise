@@ -327,8 +327,17 @@ export async function holdWatchdog<T>(
   }
 }
 
-/** Why the watchdog is held by another process, or null. */
-export async function watchdogHeld(sys: Pick<System, 'readFile' | 'exists' | 'remove'>, log: (line: string) => void): Promise<string | null> {
+/**
+ * Why the watchdog is held by another process, or null. The same hold keeps the daemon's
+ * reconcile out of the way (daemon.ts Ee.reconcile): an installer switching slots beside the
+ * daemon must not have them restarted under it. `selfPid` is the caller's own pid: the
+ * installer reconciles inside its own hold.
+ */
+export async function watchdogHeld(
+  sys: Pick<System, 'readFile' | 'exists' | 'remove'>,
+  log: (line: string) => void,
+  selfPid?: number,
+): Promise<string | null> {
   for (const name of WATCHDOG_HOLDS) {
     const file = watchdogHoldFile(name)
     const raw = await sys.readFile(file)
@@ -340,6 +349,7 @@ export async function watchdogHeld(sys: Pick<System, 'readFile' | 'exists' | 're
       // Never guess: an unreadable hold keeps the watchdog out of the way and says so.
       return `${file} is unreadable (${(err as Error).message.split('\n')[0]}); remove it once no install or upgrade runs`
     }
+    if (hold.pid === selfPid) continue
     if (await sys.exists(`/proc/${hold.pid}`)) return `an ${name} is running (pid ${hold.pid}, since ${hold.since})`
     log(`✗ watchdog: removing ${file}: its ${name} (pid ${hold.pid}, since ${hold.since}) is no longer running`)
     await sys.remove(file)

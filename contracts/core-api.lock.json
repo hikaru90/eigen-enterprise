@@ -337,6 +337,11 @@
       "type": "repos.synced"
     },
     {
+      "module": "website",
+      "payload": null,
+      "type": "substrate.watchdog_restarted"
+    },
+    {
       "module": "kernel",
       "payload": null,
       "type": "tool.executed"
@@ -29907,6 +29912,46 @@
             },
             "type": "array"
           },
+          "serverAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "server",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -29916,6 +29961,7 @@
           "mentions",
           "releases",
           "reminders",
+          "serverAlerts",
           "unread"
         ],
         "type": "object"
@@ -30124,6 +30170,46 @@
             },
             "type": "array"
           },
+          "serverAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "server",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "unread": {
             "type": "number"
           }
@@ -30133,6 +30219,7 @@
           "mentions",
           "releases",
           "reminders",
+          "serverAlerts",
           "unread"
         ],
         "type": "object"
@@ -34297,6 +34384,27 @@
       },
       "module": "website",
       "name": "substrate.domain_remove",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "website",
+      "name": "substrate.health",
       "output": null,
       "permission": {
         "roles": [

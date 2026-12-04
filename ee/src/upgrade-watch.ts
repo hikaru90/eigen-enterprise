@@ -132,24 +132,52 @@ export function edgeCounts(metrics: string): { total: number; errors: number } {
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
 
-/** The watch's probes on a real box. */
-export function boxWatchProbe(sys: Pick<System, 'run'>): WatchProbe {
+/** How long the watch waits for the live os slot to be active after the cut-over. */
+export const LIVE_SLOT_DEADLINE_MS = 60_000
+const LIVE_SLOT_POLL_MS = 2_000
+/** Unit states on the way to a settled one: the watch waits for these, never judges them. */
+const SETTLING = new Set(['activating', 'deactivating', 'reloading', 'refreshing'])
+
+/**
+ * The watch's probes on a real box. The live slot is found once, on the first sample: exactly
+ * one of a/b active and neither still starting or stopping. A slot restarted right after the
+ * cut-over (12-03: the daemon restarted it beside the installer) is waited for up to the deadline,
+ * never sampled once.
+ */
+export function boxWatchProbe(
+  sys: Pick<System, 'run'>,
+  clock: { now(): Date; sleep(ms: number): Promise<void> } = { now: () => new Date(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) },
+  liveSlotDeadlineMs: number = LIVE_SLOT_DEADLINE_MS,
+): WatchProbe {
   const show = async (unit: string): Promise<UnitSample> => {
     const active = (await sys.run('systemctl', ['is-active', unit])).stdout.trim()
     const restarts = Number((await sys.run('systemctl', ['show', '-p', 'NRestarts', '--value', unit])).stdout.trim()) || 0
     return { active, restarts }
   }
+  const findLive = async (): Promise<string> => {
+    const start = clock.now().getTime()
+    for (;;) {
+      const states: [string, string][] = []
+      for (const u of ['ee-os-a.service', 'ee-os-b.service']) states.push([u, (await sys.run('systemctl', ['is-active', u])).stdout.trim()])
+      const live = states.filter(([, st]) => st === 'active').map(([u]) => u)
+      const settling = states.some(([, st]) => SETTLING.has(st))
+      if (live.length === 1 && !settling) return live[0]!
+      const waited = clock.now().getTime() - start
+      if (!settling || waited >= liveSlotDeadlineMs) {
+        const seen = states.map(([u, st]) => `${u} ${st || 'unknown'}`).join(', ')
+        throw new Error(
+          `expected one live os slot after the cut-over, found ${live.length} (${seen})${settling ? ` after waiting ${Math.round(waited / 1000)}s` : ''}`,
+        )
+      }
+      await clock.sleep(Math.min(LIVE_SLOT_POLL_MS, liveSlotDeadlineMs - waited))
+    }
+  }
   let osUnit: string | null = null
   return {
     async sample(cutoverAt) {
       if (!ISO.test(cutoverAt)) throw new Error(`not a timestamp: ${cutoverAt}`)
-      if (!osUnit) {
-        // The slot the cut-over made live: the other one was retired right after it.
-        const live: string[] = []
-        for (const u of ['ee-os-a.service', 'ee-os-b.service']) if ((await show(u)).active === 'active') live.push(u)
-        if (live.length !== 1) throw new Error(`expected one live os slot after the cut-over, found ${live.length}`)
-        osUnit = live[0]!
-      }
+      // The slot the cut-over made live: the other one was retired right after it.
+      if (!osUnit) osUnit = await findLive()
       const metrics = await sys.run('curl', ['-fsS', '--max-time', '10', '--unix-socket', PATHS.caddyAdminSocket, 'http://localhost/metrics'])
       if (metrics.code !== 0) throw new Error(`Caddy's metrics: ${metrics.stderr.trim() || `curl exit ${metrics.code}`}`)
       const sql =

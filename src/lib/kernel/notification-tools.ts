@@ -70,11 +70,14 @@ const mentionItemSchema = inboxItemSchema.extend({ kind: z.literal('mention') })
 const reminderItemSchema = inboxItemSchema.extend({ kind: z.literal('reminder') })
 /** A newer platform release ready to install, for the owner and admins (additive: its own list). */
 const releaseItemSchema = inboxItemSchema.extend({ kind: z.literal('release') })
+/** A hung slot ee's watchdog restarted, for the owner (additive: its own list). */
+const serverItemSchema = inboxItemSchema.extend({ kind: z.literal('server') })
 const inboxSchema = z.object({
   items: z.array(inboxItemSchema),
   mentions: z.array(mentionItemSchema),
   reminders: z.array(reminderItemSchema),
   releases: z.array(releaseItemSchema),
+  serverAlerts: z.array(serverItemSchema),
   unread: z.number(),
 })
 export type InboxView = z.infer<typeof inboxSchema>

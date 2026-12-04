@@ -5,6 +5,7 @@ import type { ToolDescriptor } from '$lib/kernel/types'
 import { EeClient, SubstrateUnavailableError } from '$lib/server/ee/client'
 import { requireHuman } from '$lib/server/ee/human'
 import { AppUserError } from '../apps/contract'
+import type { PoolStats } from '$lib/server/db/pool-gate'
 
 /**
  * Kernel descriptors over ee's control API. Reads are open to the agent;
@@ -14,7 +15,20 @@ import { AppUserError } from '../apps/contract'
  * human principal as author.
  */
 
-export type SubstrateToolDeps = { client?: EeClient }
+export type SubstrateToolDeps = {
+  client?: EeClient
+  /** The app's DB pools now (request + background); default: the live gates in $lib/server/db. */
+  pools?: () => Promise<PoolStats[]>
+}
+
+const livePools = async (): Promise<PoolStats[]> => {
+  const { requestPoolGate, backgroundPoolGate } = await import('$lib/server/db')
+  return [requestPoolGate.stats(), backgroundPoolGate.stats()]
+}
+
+const WATCHDOG_EVENTS = new Set(['workload.watchdog_restarted', 'workload.watchdog_restart_failed', 'workload.watchdog_backoff'])
+/** How many of the newest watchdog events the health read shows. */
+const HEALTH_RESTARTS = 10
 
 /** The one kernel-side hostname rule ($lib/domains/hostname). */
 const HOST = hostnameSchema
@@ -35,6 +49,7 @@ const secretSetInput = z.object({
 
 export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescriptor[] {
   const client = deps.client ?? new EeClient()
+  const pools = deps.pools ?? livePools
 
   return [
     {
@@ -51,6 +66,39 @@ export function createSubstrateTools(deps: SubstrateToolDeps = {}): ToolDescript
         } catch (err) {
           if (err instanceof SubstrateUnavailableError) return { managed: false as const, reason: err.message }
           throw err
+        }
+      },
+    },
+    {
+      name: 'substrate.health',
+      module: WEBSITE_MODULE_ID,
+      summary:
+        'How the server is doing (owner/admin, read only): the app\'s database pools (request and background: in use / max / waiting), the last restarts of a hung slot by ee\'s watchdog, and each workload\'s live slot and last error from ee. Reports managed:false for the ee part when not running under ee (the pools are still shown).',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      permission: { roles: ['admin'] },
+      handler: async () => {
+        const poolView = (await pools()).map((p) => ({ pool: p.pool, inUse: p.inUse, max: p.size, waiting: p.waiting }))
+        let status
+        try {
+          status = await client.status()
+        } catch (err) {
+          if (err instanceof SubstrateUnavailableError) return { pools: poolView, managed: false as const, reason: err.message }
+          throw err
+        }
+        const watchdog: Array<{ time: string; type: string; workload: string; message: string }> = []
+        for (const w of status.workloads) {
+          for (const e of (await client.events(w.name)).events) {
+            if (WATCHDOG_EVENTS.has(e.type)) watchdog.push({ time: e.time, type: e.type, workload: e.workload ?? w.name, message: e.message })
+          }
+        }
+        watchdog.sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0))
+        return {
+          pools: poolView,
+          managed: true as const,
+          lastReconcileError: status.lastReconcileError,
+          slots: status.workloads.map((w) => ({ workload: w.name, live: w.live, lastError: w.lastError })),
+          watchdog: watchdog.slice(0, HEALTH_RESTARTS),
         }
       },
     },

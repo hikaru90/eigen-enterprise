@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { RESTORE_UNIT } from './backup/restore.ts'
 import { CAPABILITIES } from './capabilities.ts'
 import { EeUnreachableError, refusal, type Call } from './control-client.ts'
-import { revertEe } from './ee-slots.ts'
+import { eeSlots, revertEe } from './ee-slots.ts'
 import { loadJournal } from './journal.ts'
 import { PATHS } from './paths.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
@@ -21,6 +21,7 @@ import { boxWatchProbe, DEFAULT_WATCH, type WatchLimits } from './upgrade-watch.
 const OS_TARBALL = /^eigenenterprise-\d+\.\d+\.\d+-[0-9a-f]{12}-linux-(?:x64|arm64)\.tar\.gz$/
 /** How long the upgrade waits for an ee it put back to answer (the max-wait rule: one minute). */
 const EE_BACK_MS = 60_000
+const EE_POLL_MS = 2_000
 
 export type BoxTxOptions = {
   sys: System
@@ -84,26 +85,39 @@ export function boxTransactionDeps(o: BoxTxOptions): TransactionDeps {
     watchLimits: o.watchLimits ?? DEFAULT_WATCH,
     sleep,
     rollback: async (reason) => {
-      try {
-        return await askRollback(reason)
-      } catch (err) {
-        if (!(err instanceof EeUnreachableError)) throw err
+      // Ask the ee that runs now until it answers: it may only be restarting (an install restarts
+      // ee.service), and an ee that answers decides the rollback itself — the floor included.
+      const askUntil = async (): Promise<string | EeUnreachableError> => {
+        for (let i = 0; ; i++) {
+          try {
+            return await askRollback(reason)
+          } catch (err) {
+            if (!(err instanceof EeUnreachableError)) throw err
+            if (i * EE_POLL_MS >= EE_BACK_MS) return err
+          }
+          await sleep(EE_POLL_MS)
+        }
       }
+      const first = await askUntil()
+      if (typeof first === 'string') return first
       // The new ee itself does not answer: put the ee before it back, then ask that one.
+      const newer = (await eeSlots(sys)).current
       const back = await revertEe(sys)
       const restart = await sys.run('systemctl', ['restart', 'ee.service'])
       if (restart.code !== 0) throw new Error(`ee was pointed back at ${back}, but ee.service did not restart: ${restart.stderr.trim()}`)
-      const deadline = Date.now() + EE_BACK_MS
-      for (;;) {
-        try {
-          return await askRollback(reason)
-        } catch (err) {
-          if (!(err instanceof EeUnreachableError) || Date.now() >= deadline) {
-            throw new Error(`ee was pointed back at ${back}, which could not roll os back: ${(err as Error).message}`, { cause: err })
-          }
-        }
-        await sleep(2000)
+      let answer: string | EeUnreachableError
+      try {
+        answer = await askUntil()
+      } catch (err) {
+        // It answered and refused (the downgrade floor): os stays as it is, so ee must not stay
+        // older than what runs. The newer ee goes back in; the refusal is the job's reason.
+        await revertEe(sys)
+        const again = await sys.run('systemctl', ['restart', 'ee.service'])
+        const tail = again.code === 0 ? '' : ` (ee.service did not restart: ${again.stderr.trim()})`
+        throw new Error(`the ee before (${back}) refused the rollback: ${(err as Error).message}; ee stays at ${newer}${tail}`, { cause: err })
       }
+      if (typeof answer === 'string') return answer
+      throw new Error(`ee was pointed back at ${back}, which could not roll os back: ${answer.message}`, { cause: answer })
     },
     keepReleases: async (keep) => void (await pruneReleases(sys, keep)),
     moduleImpact: noModuleImpact,

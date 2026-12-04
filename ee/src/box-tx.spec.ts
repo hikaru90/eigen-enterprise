@@ -109,9 +109,9 @@ describe('the rollback ee asks the daemon for', () => {
   })
   it('a new ee that does not answer: the ee before it is put back (its A/B slot) and asked instead', async () => {
     const box = new Box()
-    let n = 0
+    // The 0.5.41 ee never answers; the 0.5.40 one does once it is linked and restarted.
     const call: Call = async () => {
-      if (n++ < 2) throw new EeUnreachableError('ee daemon unreachable')
+      if (box.links.get(EE_LINK)!.includes('0.5.41')) throw new EeUnreachableError('ee daemon unreachable')
       return { status: 200, data: { to: 'eigenenterprise-0.5.40-bbbbbbbbbbbb-linux-arm64.tar.gz' } }
     }
     expect(await boxTransactionDeps({ sys: box, call, sleep: async () => undefined }).rollback('ee.service crash-looped')).toMatch(/0\.5\.40/)
@@ -119,11 +119,35 @@ describe('the rollback ee asks the daemon for', () => {
     expect(box.links.get(EE_PREVIOUS)).toBe('/opt/ee/releases/eigenenterprise-0.5.41-aaaaaaaaaaaa/ee.mjs')
     expect(box.calls).toContain('systemctl restart ee.service')
   })
+  it('a new ee that is only restarting is waited for, not replaced (12-03: it then refused below the floor)', async () => {
+    const box = new Box()
+    let n = 0
+    const call: Call = async () => {
+      if (n++ < 3) throw new EeUnreachableError('ee daemon unreachable')
+      return { status: 409, data: { title: '0.5.40 is below the downgrade floor 0.5.41' } }
+    }
+    await expect(boxTransactionDeps({ sys: box, call, sleep: async () => undefined }).rollback('x')).rejects.toThrow('below the downgrade floor')
+    expect(box.links.get(EE_LINK)).toBe('/opt/ee/releases/eigenenterprise-0.5.41-aaaaaaaaaaaa/ee.mjs')
+    expect(box.calls).not.toContain('systemctl restart ee.service')
+  })
+  it('the ee put back refuses the rollback (the floor): the newer ee goes back in, never left on the older one', async () => {
+    const box = new Box()
+    const call: Call = async () => {
+      if (box.links.get(EE_LINK)!.includes('0.5.41')) throw new EeUnreachableError('ee daemon unreachable')
+      return { status: 409, data: { title: '0.5.40 is below the downgrade floor 0.5.41' } }
+    }
+    await expect(boxTransactionDeps({ sys: box, call, sleep: async () => undefined }).rollback('x')).rejects.toThrow(
+      /refused the rollback: 0\.5\.40 is below the downgrade floor 0\.5\.41; ee stays at .*0\.5\.41/,
+    )
+    expect(box.links.get(EE_LINK)).toBe('/opt/ee/releases/eigenenterprise-0.5.41-aaaaaaaaaaaa/ee.mjs')
+    expect(box.links.get(EE_PREVIOUS)).toBe('/opt/ee/releases/eigenenterprise-0.5.40-bbbbbbbbbbbb/ee.mjs')
+    expect(box.calls.filter((c) => c === 'systemctl restart ee.service')).toHaveLength(2)
+  })
   it('no earlier ee kept: fails loud', async () => {
     const box = new Box()
     box.links.delete(EE_PREVIOUS)
     const call: Call = async () => Promise.reject(new EeUnreachableError('ee daemon unreachable'))
-    await expect(boxTransactionDeps({ sys: box, call }).rollback('x')).rejects.toThrow(/no earlier ee is kept/)
+    await expect(boxTransactionDeps({ sys: box, call, sleep: async () => undefined }).rollback('x')).rejects.toThrow(/no earlier ee is kept/)
   })
 })
 

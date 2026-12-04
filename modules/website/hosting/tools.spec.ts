@@ -50,6 +50,82 @@ describe('substrate module', () => {
     expect(calls).toEqual([{ method: 'GET', path: '/v1/backups', body: undefined }])
   })
 
+  it('health shows the pools, the newest watchdog restarts and the live slots; admin only, a read', async () => {
+    const calls: string[] = []
+    const transport: EeTransport = async (method, path) => {
+      calls.push(`${method} ${path}`)
+      if (path === '/v1/status') {
+        return {
+          status: 200,
+          data: {
+            lastReconcileError: null,
+            workloads: [
+              { name: 'os', live: { release: 'r2', slot: 'a' }, lastError: null },
+              { name: 'shop', live: null, lastError: 'health gate failed' },
+            ],
+            events: [],
+          },
+        }
+      }
+      if (path === '/v1/events?workload=os') {
+        return {
+          status: 200,
+          data: {
+            workload: 'os',
+            events: [
+              { id: 'e1', time: '2026-12-04T10:00:00Z', type: 'workload.watchdog_restarted', workload: 'os', message: 'restarted ee-os-a.service: …', data: {} },
+              { id: 'e2', time: '2026-12-04T10:01:00Z', type: 'workload.deployed', workload: 'os', message: 'deployed', data: {} },
+              { id: 'e3', time: '2026-12-04T11:00:00Z', type: 'workload.watchdog_restarted', workload: 'os', message: 'restarted ee-os-b.service: …', data: {} },
+            ],
+          },
+        }
+      }
+      return { status: 200, data: { workload: 'shop', events: [] } }
+    }
+    const t = new Map(
+      createSubstrateTools({
+        client: new EeClient(transport),
+        pools: async () => [
+          { pool: 'request', size: 10, inUse: 4, waiting: 1 },
+          { pool: 'background', size: 10, inUse: 2, waiting: 0 },
+        ],
+      }).map((x) => [x.name, x]),
+    )
+    const tool = t.get('substrate.health')!
+    expect(tool.auditClass).toBe('read')
+    expect(tool.permission.roles).toEqual(['admin'])
+    expect(await tool.handler(human, {})).toEqual({
+      pools: [
+        { pool: 'request', inUse: 4, max: 10, waiting: 1 },
+        { pool: 'background', inUse: 2, max: 10, waiting: 0 },
+      ],
+      managed: true,
+      lastReconcileError: null,
+      slots: [
+        { workload: 'os', live: { release: 'r2', slot: 'a' }, lastError: null },
+        { workload: 'shop', live: null, lastError: 'health gate failed' },
+      ],
+      watchdog: [
+        { time: '2026-12-04T11:00:00Z', type: 'workload.watchdog_restarted', workload: 'os', message: 'restarted ee-os-b.service: …' },
+        { time: '2026-12-04T10:00:00Z', type: 'workload.watchdog_restarted', workload: 'os', message: 'restarted ee-os-a.service: …' },
+      ],
+    })
+    expect(calls.every((c) => c.startsWith('GET '))).toBe(true)
+  })
+
+  it('health off ee: the pools, and managed:false for the rest', async () => {
+    const t = new Map(
+      createSubstrateTools({
+        client: new EeClient(async () => {
+          const { SubstrateUnavailableError } = await import('$lib/server/ee/client')
+          throw new SubstrateUnavailableError('ENOENT')
+        }),
+        pools: async () => [{ pool: 'request', size: 10, inUse: 0, waiting: 0 }],
+      }).map((x) => [x.name, x]),
+    )
+    expect(await t.get('substrate.health')!.handler(human, {})).toMatchObject({ pools: [{ pool: 'request', inUse: 0, max: 10, waiting: 0 }], managed: false })
+  })
+
   it('a human adds a domain; the commit is authored by that human', async () => {
     const { calls, transport } = recordingTransport()
     await tools(transport).get('substrate.domain_add')!.handler(human, { host: 'Kindred.Digital', role: 'public' })
