@@ -135,4 +135,25 @@ describe('incoming-call-toast.svelte', () => {
     expect(client.decline).toHaveBeenCalledExactlyOnceWith('call-2')
     expect(open).not.toHaveBeenCalled()
   })
+
+  it('wish bfee466e: says it is an eigenEnterprise call, with labelled Join / Decline buttons', async () => {
+    const { live } = setup()
+    live.apply('call.ringing', ringing())
+    const toast = page.getByTestId('incoming-call')
+    await expect.element(toast.getByTestId('incoming-call-origin')).toHaveTextContent('eigenEnterprise call')
+    await expect.element(toast.getByRole('button', { name: 'Join' })).toBeVisible()
+    await expect.element(toast.getByRole('button', { name: 'Decline' })).toBeVisible()
+    await expect.element(page.getByRole('alertdialog', { name: 'Incoming eigenEnterprise call from Ben Example' })).toBeVisible()
+  })
+
+  it('wish bfee466e: pinned to the bottom right above dialogs (z-[60]) on any screen width; several calls stack', async () => {
+    const { live } = setup()
+    live.apply('call.ringing', ringing({ id: 'call-1' }))
+    live.apply('call.ringing', ringing({ id: 'call-2', startedByName: 'Cat Example' }))
+    await expect.poll(() => page.getByTestId('incoming-call').elements().length).toBe(2)
+    // Component specs run without Tailwind (vitest.browser.config.ts): the placement is read off the classes.
+    const classes = (page.getByTestId('incoming-calls').element() as HTMLElement).className.split(/\s+/)
+    expect(classes).toEqual(expect.arrayContaining(['fixed', 'right-0', 'bottom-0', 'z-[70]', 'items-end']))
+    expect(classes.filter((c) => /(^|:)(top-|inset-)/.test(c))).toEqual([]) // never moved to the top on phones
+  })
 })

@@ -9,6 +9,10 @@ export type PushNotificationPayload = {
   tag?: string
   /** The app-icon badge count the service worker sets (omitted = leave the badge as is). */
   badge?: number
+  /** Buttons on the notification and where each opens (wish bfee466e: Join on a ringing call). */
+  actions?: Array<{ action: string; title: string; url: string }>
+  /** Stays on screen until handled, where the platform allows it. */
+  requireInteraction?: boolean
 }
 
 /**
@@ -52,6 +56,8 @@ export async function sendPushToUser(
           url: payload.url ?? '/',
           tag: payload.tag ?? 'eigen-test',
           ...badge,
+          ...(payload.actions ? { actions: payload.actions } : {}),
+          ...(payload.requireInteraction !== undefined ? { requireInteraction: payload.requireInteraction } : {}),
         },
   )
 

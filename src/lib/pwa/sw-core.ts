@@ -3,7 +3,19 @@
  * unit-tested (src/service-worker.ts only wires them to events).
  */
 
-export type PushPayload = { title: string; body: string; url: string; tag: string; badge?: number }
+/** A button on the notification (wish bfee466e: Join on a ringing call) and where it opens. */
+export type PushAction = { action: string; title: string; url: string }
+
+export type PushPayload = {
+  title: string
+  body: string
+  url: string
+  tag: string
+  badge?: number
+  actions?: PushAction[]
+  /** Stays on screen until handled (a ringing call), where the platform allows it. */
+  requireInteraction?: boolean
+}
 
 /**
  * A clear push (wishes 0c009f9c, 562a9a75): what a notification said was dealt with on some
@@ -28,6 +40,10 @@ const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().
 
 const validBadge = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= 0)
 
+const validActions = (v: unknown): v is PushAction[] =>
+  Array.isArray(v) &&
+  v.every((a) => a && typeof a === 'object' && nonEmpty((a as PushAction).action) && nonEmpty((a as PushAction).title) && nonEmpty((a as PushAction).url))
+
 /** The server's payload (src/lib/server/push/send.ts), validated; anything else is UNREADABLE_PUSH. */
 export function parsePushPayload(data: { text(): string } | null): PushPayload | ClearPush {
   if (!data) return UNREADABLE_PUSH
@@ -45,8 +61,12 @@ export function parsePushPayload(data: { text(): string } | null): PushPayload |
   }
   if (!nonEmpty(p.title) || !nonEmpty(p.body) || !nonEmpty(p.url) || !nonEmpty(p.tag)) return UNREADABLE_PUSH
   if (!validBadge(p.badge)) return UNREADABLE_PUSH
+  if (p.requireInteraction !== undefined && typeof p.requireInteraction !== 'boolean') return UNREADABLE_PUSH
+  if (p.actions !== undefined && !validActions(p.actions)) return UNREADABLE_PUSH
   const out: PushPayload = { title: p.title, body: p.body, url: p.url, tag: p.tag }
   if (p.badge !== undefined) out.badge = p.badge as number
+  if (p.actions !== undefined) out.actions = (p.actions as PushAction[]).map(({ action, title, url }) => ({ action, title, url }))
+  if (p.requireInteraction !== undefined) out.requireInteraction = p.requireInteraction
   return out
 }
 
@@ -54,18 +74,27 @@ export function parsePushPayload(data: { text(): string } | null): PushPayload |
  * One notification per conversation: a newer message replaces the older one
  * (same tag) and alerts again. The icon is the company's (src/routes/app-icon).
  */
-export function notificationFor(p: PushPayload): { title: string; options: NotificationOptions & { renotify: boolean } } {
-  return {
-    title: p.title,
-    options: {
-      body: p.body,
-      tag: p.tag,
-      renotify: true,
-      data: { url: p.url },
-      icon: '/app-icon/any-192.png',
-      badge: '/notification-badge.png',
-    },
+export type ShownNotificationOptions = NotificationOptions & {
+  renotify: boolean
+  actions?: Array<{ action: string; title: string }>
+  data: { url: string; actions?: Record<string, string> }
+}
+
+export function notificationFor(p: PushPayload): { title: string; options: ShownNotificationOptions } {
+  const options: ShownNotificationOptions = {
+    body: p.body,
+    tag: p.tag,
+    renotify: true,
+    data: { url: p.url },
+    icon: '/app-icon/any-192.png',
+    badge: '/notification-badge.png',
   }
+  if (p.actions && p.actions.length > 0) {
+    options.actions = p.actions.map(({ action, title }) => ({ action, title }))
+    options.data = { url: p.url, actions: Object.fromEntries(p.actions.map((a) => [a.action, a.url])) }
+  }
+  if (p.requireInteraction !== undefined) options.requireInteraction = p.requireInteraction
+  return { title: p.title, options }
 }
 
 /** What clearNotifications needs of the worker's registration (a fake in tests). */
@@ -95,9 +124,12 @@ export async function clearNotifications(reg: ClearRegistration, tag: string): P
   for (const n of await reg.getNotifications({ tag })) n.close()
 }
 
-/** Where a tapped notification opens — always inside the app's own origin. */
-export function notificationTarget(data: unknown, origin: string): { href: string; path: string } {
-  const raw = data && typeof data === 'object' && nonEmpty((data as { url?: unknown }).url) ? (data as { url: string }).url : '/'
+/** Where a tapped notification (or one of its action buttons) opens — always inside the app's own origin. */
+export function notificationTarget(data: unknown, origin: string, action?: string): { href: string; path: string } {
+  const d = data && typeof data === 'object' ? (data as { url?: unknown; actions?: unknown }) : {}
+  const actions = d.actions && typeof d.actions === 'object' ? (d.actions as Record<string, unknown>) : {}
+  const forAction = action ? actions[action] : undefined
+  const raw = nonEmpty(forAction) ? forAction : nonEmpty(d.url) ? d.url : '/'
   let target = new URL(raw, origin)
   if (target.origin !== origin) target = new URL('/', origin)
   return { href: target.href, path: `${target.pathname}${target.search}${target.hash}` }
