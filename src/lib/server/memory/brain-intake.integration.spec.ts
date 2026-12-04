@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { delegatedPrincipal } from '$lib/kernel/principals'
@@ -8,14 +5,14 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
 import type { BrainIntake } from '$lib/memory/brain-intake'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { intakeSince } from '$lib/server/memory/brain-intake'
 import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
-process.env.DRIVE_STORAGE_DIR ??= mkdtempSync(join(tmpdir(), 'ee-memory-drive-'))
+process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
 
 /**
  * memory.intake on the test database, as the app's RLS role (Contribute 30a8d920
@@ -60,27 +57,31 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
 
   /**
    * The test database is one company shared by every spec file running in parallel, and the intake
-   * rightly shows a reader every company-shared document. Documents other specs' people wrote
-   * meanwhile are left out, so the assertions below stay exact about this spec's own two people.
-   * (Their visibility is not re-checked: a parallel spec may flip it right after the intake read it.)
+   * rightly shows a reader every company-shared document — other specs' too, written or deleted at
+   * any moment. `ownRecent` keeps the thoughts and the documents of this spec's two people, so the id
+   * lists stay exact (and the "nothing else" claims hold for their data). Counts other specs cannot
+   * touch (thoughts, own documents) stay exact; shared documents are at least this spec's.
    */
-  async function ownOnly(seen: BrainIntake): Promise<BrainIntake> {
-    expect(seen.recent.length, 'recent must hold every readable item for the adjustment').toBeLessThan(100)
-    const foreign = await operator<{ id: string; created_at: Date }[]>`
-      select drive_file_id as id, created_at from memory_document
-      where drive_file_id in ${operator(seen.recent.map((i) => i.id))} and user_id not in (${ony}, ${ben})`
-    if (foreign.length === 0) return seen
-    const since = intakeSince(new Date())
-    const minus = { day: 0, week: 0, month: 0, all: foreign.length }
-    for (const f of foreign) for (const w of ['day', 'week', 'month'] as const) if (f.created_at >= since[w]) minus[w] += 1
-    const less = (c: BrainIntake['totals']) => ({ day: c.day - minus.day, week: c.week - minus.week, month: c.month - minus.month, all: c.all - minus.all })
-    const gone = new Set(foreign.map((f) => f.id))
-    return {
-      ...seen,
-      totals: less(seen.totals),
-      recent: seen.recent.filter((i) => !gone.has(i.id)),
-      bySource: seen.bySource.map((s) => (s.source.kind === 'shared_document' ? { ...s, counts: less(s.counts) } : s)),
-    }
+  async function ownRecent(seen: BrainIntake): Promise<string[]> {
+    expect(seen.recent.length, 'recent must hold every readable item').toBeLessThan(100)
+    const docs = seen.recent.filter((i) => i.kind === 'document').map((i) => i.id)
+    const ours = new Set(
+      docs.length === 0
+        ? []
+        : (
+            await operator<{ id: string }[]>`
+              select drive_file_id as id from memory_document
+              where drive_file_id in ${operator(docs)} and user_id in (${ony}, ${ben})`
+          ).map((r) => r.id),
+    )
+    return seen.recent.filter((i) => i.kind !== 'document' || ours.has(i.id)).map((i) => i.id).sort()
+  }
+  const countsOf = (seen: BrainIntake, w: keyof BrainIntake['totals']) =>
+    Object.fromEntries(seen.bySource.map((s) => [s.source.kind, s.counts[w]]))
+  /** The totals are the sum of the sources, per window (other specs' shared documents count in both). */
+  const expectTotalsAddUp = (seen: BrainIntake) => {
+    for (const w of ['day', 'week', 'month', 'all'] as const)
+      expect(seen.totals[w]).toBe(seen.bySource.reduce((n, s) => n + s.counts[w], 0))
   }
 
   beforeAll(async () => {
@@ -149,15 +150,19 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
   })
 
   it('a person sees their own thoughts and documents and colleagues’ shared documents, nothing else', async () => {
-    const seen = await ownOnly(await intake(asPerson(ony)))
-    expect(ids(seen)).toEqual(
+    const seen = await intake(asPerson(ony))
+    expect(await ownRecent(seen)).toEqual(
       [onyThought, onyTask, onySharedNote, onyPrivateNote, benSharedNote].sort(),
     )
     expect(ids(seen)).not.toContain(benThought)
     expect(ids(seen)).not.toContain(benPrivateNote)
-    expect(seen.totals).toEqual({ day: 4, week: 4, month: 4, all: 5 })
-    const counts = Object.fromEntries(seen.bySource.map((s) => [s.source.kind, s.counts.all]))
-    expect(counts).toEqual({ app_input: 1, assistant: 1, own_document: 2, shared_document: 1 })
+    // Ony's task is 40 days old: in "all" only.
+    const { shared_document: sharedAll, ...ownAll } = countsOf(seen, 'all')
+    expect(ownAll).toEqual({ app_input: 1, assistant: 1, own_document: 2 })
+    expect(sharedAll).toBeGreaterThanOrEqual(1)
+    const { shared_document: _sharedDay, ...ownDay } = countsOf(seen, 'day')
+    expect(ownDay).toEqual({ app_input: 1, assistant: 0, own_document: 2 })
+    expectTotalsAddUp(seen)
     const shared = seen.recent.find((item) => item.id === benSharedNote)!
     expect(shared).toMatchObject({ kind: 'document', title: 'Pricing page', sharedBy: 'Ben' })
     const thought = seen.recent.find((item) => item.id === onyThought)!
@@ -169,12 +174,15 @@ describe.skipIf(!DATABASE_URL)('memory.intake: what the brain took in, per reade
   })
 
   it('the colleague sees only their own and the shared documents — none of Ony’s thoughts or private note', async () => {
-    const seen = await ownOnly(await intake(asPerson(ben)))
-    expect(ids(seen)).toEqual([benThought, benSharedNote, benPrivateNote, onySharedNote].sort())
-    expect(seen.totals.all).toBe(4)
+    const seen = await intake(asPerson(ben))
+    expect(await ownRecent(seen)).toEqual([benThought, benSharedNote, benPrivateNote, onySharedNote].sort())
+    const { shared_document: sharedAll, ...ownAll } = countsOf(seen, 'all')
+    expect(ownAll).toEqual({ app_input: 1, own_document: 2 })
+    expect(sharedAll).toBeGreaterThanOrEqual(1)
+    expectTotalsAddUp(seen)
   })
 
   it('the company brain reading for a person sees that person’s intake', async () => {
-    expect(ids(await intake(brainFor(ben)))).toEqual(ids(await intake(asPerson(ben))))
+    expect(await ownRecent(await intake(brainFor(ben)))).toEqual(await ownRecent(await intake(asPerson(ben))))
   })
 })

@@ -1,9 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { driveFilesPort } from '../../../../modules/drive/ports'
 
 /**
@@ -30,7 +28,6 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
   let driveMod: typeof import('../../../../modules/drive')
   let driveOfficial: (typeof import('../../../../modules/drive/official'))['default']
   let drainUserJobQueue: typeof import('$lib/server/job-queue/drain').drainUserJobQueue
-  let dir: string
 
   const as = <T>(user: string, fn: () => Promise<T>) => db.withDbUser(user, fn)
   const user = (userId: string) => ({ kind: 'user' as const, userId })
@@ -39,8 +36,7 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
     providePort('drive.files', driveFilesPort(), 'drive')
     bindPortActivations({ get: async () => true })
-    dir = await mkdtemp(join(tmpdir(), 'ee-memory-docs-'))
-    process.env.DRIVE_STORAGE_DIR = dir
+    process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
     db = await import('$lib/server/db')
     svc = await import('./service')
     driveMod = await import('../../../../modules/drive')
@@ -70,7 +66,6 @@ describe.skipIf(!DATABASE_URL)('Memory documents in Drive', () => {
     await operator`delete from "user" where id in (${ana}, ${ben}, ${boss})`
     await operator.end()
     await db.closeAppDbPool()
-    await rm(dir, { recursive: true, force: true })
   })
 
   it('a new document is a Markdown file in its owner’s Drive, shared with the company by default', async () => {

@@ -10,6 +10,7 @@ import { DurableLoopEngine } from '$lib/kernel/engines/durable'
 import { InMemoryEventSink } from '$lib/kernel/events'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { messagesChat } from '../../../../modules/messages/ports'
 
@@ -55,7 +56,7 @@ describe.skipIf(!DATABASE_URL)('co-worker turns on Postgres with the mock gatewa
   beforeAll(async () => {
     // The live Messages deps open the Drive (attachments); the spec never attaches a file.
     stateDir = mkdtempSync(join(tmpdir(), 'ee-c3-'))
-    process.env.DRIVE_STORAGE_DIR ??= join(stateDir, 'drive')
+    process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false, onnotice: () => {} })
     for (const [id, role] of [
       [ann, 'member'],

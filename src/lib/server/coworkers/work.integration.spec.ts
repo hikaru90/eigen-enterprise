@@ -12,6 +12,7 @@ import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import type { GatewayCompleteFn } from '$lib/server/agent/gateway-model'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { coworkersDirectory, coworkersTasks } from '../../../../modules/coworkers/server/ports'
 import { messagesChat } from '../../../../modules/messages/ports'
@@ -56,7 +57,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
 
   beforeAll(async () => {
     stateDir = mkdtempSync(join(tmpdir(), 'ee-c6-'))
-    process.env.DRIVE_STORAGE_DIR ??= join(stateDir, 'drive')
+    process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
     // Messages’ live deps boot the app; boot it first without the official modules (so no co-worker turns), so
     // only this spec's two "processes" claim runs (and none replaces the turns on globalThis).
     await (await import('$lib/server/boot')).bootApp({ officialModules: { start: false } })

@@ -1,15 +1,13 @@
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
-import { driveFilesPort } from '../../../../modules/drive/ports'
 import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
+import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
@@ -73,7 +71,7 @@ describe.skipIf(!DATABASE_URL)('shared projects and notes', () => {
     providePort('drive.files', driveFilesPort(), 'drive')
     bindPortActivations({ get: async () => true })
     // Notes are Drive files (drizzle/0191): the live Drive keeps their bytes here.
-    process.env.DRIVE_STORAGE_DIR = await mkdtemp(join(tmpdir(), 'ee-share-drive-'))
+    process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
     for (const [id, role] of [

@@ -1,7 +1,4 @@
 import type { CoworkerActor, CoworkerView } from './service'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -10,10 +7,11 @@ import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { bindPortActivations, clearPorts } from '$lib/module-host/ports'
 import { provideOfficialPortsFromSource } from '$lib/module-host/source'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
-process.env.DRIVE_STORAGE_DIR ??= mkdtempSync(join(tmpdir(), 'ee-memory-drive-'))
+process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
 
 /**
  * AI co-workers on the test database (plan/phase-ai-coworkers.md C1): a

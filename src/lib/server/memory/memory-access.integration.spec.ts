@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -8,13 +5,14 @@ import { delegatedPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
-process.env.DRIVE_STORAGE_DIR ??= mkdtempSync(join(tmpdir(), 'ee-memory-drive-'))
+process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()
 
 /**
  * Pins the access facts the Memory page's "Who can see your Memory" note
@@ -117,7 +115,8 @@ describe.skipIf(!DATABASE_URL)('who can read a person’s Memory', () => {
 
   it('the company brain acting as a member finds that member’s own thought via memory.retrieve_thoughts', async () => {
     const outcome = await outcomeOf(
-      registry.execute('memory.retrieve_thoughts', { order: 'created_at', detail: 'full' }, brainFor(member)),
+      // scope mine: the member's own thoughts — the parallel specs' co-workers' thoughts (scope all) can't crowd it out.
+      registry.execute('memory.retrieve_thoughts', { scope: 'mine', order: 'created_at', detail: 'full' }, brainFor(member)),
     )
     expect(outcome).toContain(thoughtId)
   })
