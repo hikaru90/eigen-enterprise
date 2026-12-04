@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Local work from other agents integrated (owner: "integrate everything locally committed from other agents")
+
+- **Merged:** local `main` 08348024 (brain admin Overview + Maintenance, another session; never pushed); `contacts-1.0.1` (Everyone heading shows the count; kept translated); `byok-endpoint` ported (migration **0241**, `-- ee:contract`); `repo-branches` ported (GitHub in Drive, a folder per branch, migration **0242**); hosted address os side from `worktree-agent-a64e910b…` (domains module 1.1.0, `domains.use_hosted_address`, Settings → Domains free-address card, wizard "Use <slug> for now").
+- **Removed (announced, owner asked for it on the byok branch):** the OpenRouter / EUrouter provider list and the `/settings/llm/byok/[provider]` pages; EUrouter routing rules everywhere (settings section, onboarding fields, gateway lookup); env `LLM_RULE_*` and the `OPENROUTER_*` fallback (now `LLM_BASE_URL` + `LLM_API_KEY`); `ai_active_provider` = eurouter/openrouter and the routing-rule settings fail loud (deprecated fields return null). 0241 is a contract migration: it moves the downgrade floor.
+- **Skipped as already on main:** `fix/embedding-env(-rel)`, `claude/wonderful-bouman-65d603` (session log already gone), `worktree-agent-ae31833…` (composer draft + dictation already there), `claude/ci-typecheck-env` (GitHub CI workflow; Actions no longer run tests; the EPIPE fix is on main), `wt/rebrand` (6-week-old WIP on pre-rename files).
+- **Integration fixes:** ee status no longer demands `settings` (hostedAddress is top-level); wizard hosted button translated and its spinner imported; role-aware spec checks `/m/memory/overview`; embedding map lint (resolved links); contact-form spec follows `endpoint_key`; locks regenerated.
+- **Open:** the Settings → Domains free-address card text is hard-coded English; `docs/payments.md` still describes the `OPENROUTER_*` fallback; brain overview had "owner looks at the screenshots" pending. Not released (no tag requested).
+
 ## 2026-12-04 — Bring your own key is one endpoint + key; EUrouter routing rules removed (owner: "there's no difference between an open router, EU router, … a bedrock or whatever provider. They just need a URL and an API key … also please remove the EU router routing rules"; branch `byok-endpoint` (2e0c641f, written 11-27) ported onto round-7 main)
 
 - **Shipped (branch):** Settings → AI provider → Advanced is one form, **Endpoint** + **API key** (provider id `endpoint`, `BYOK_ENDPOINT_PROVIDER`). The endpoint routes by the model pool's ids for **every** slot — chat, embeddings, speech to text, text to speech, decisions — like eigenInference. Onboarding's "Sign in to OpenRouter" now saves the endpoint too. Activity labels own-key calls `endpoint` (old `eurouter`/`openrouter` rows still listed).
