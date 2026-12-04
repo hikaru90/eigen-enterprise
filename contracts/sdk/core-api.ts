@@ -5124,6 +5124,15 @@ export type CoreApiTools = {
         "title": string
         "unread": boolean
       }>
+      "serverAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "server"
+        "title": string
+        "unread": boolean
+      }>
       "unread": number
     }
   }
@@ -5165,6 +5174,15 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
+      "serverAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "server"
         "title": string
         "unread": boolean
       }>
@@ -5888,6 +5906,10 @@ export type CoreApiTools = {
     input: {
       "host": string
     }
+    output: unknown
+  }
+  "substrate.health": {
+    input: Record<string, never>
     output: unknown
   }
   "substrate.secret_set": {
@@ -6869,6 +6891,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.backup_status",
   "substrate.domain_add",
   "substrate.domain_remove",
+  "substrate.health",
   "substrate.secret_set",
   "substrate.status",
   "tasks.assign",
