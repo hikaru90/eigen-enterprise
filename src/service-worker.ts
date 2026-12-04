@@ -167,5 +167,5 @@ sw.addEventListener('pushsubscriptionchange', (event: Event) => {
 
 sw.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  event.waitUntil(openTarget(notificationTarget(event.notification.data, sw.location.origin)))
+  event.waitUntil(openTarget(notificationTarget(event.notification.data, sw.location.origin, event.action || undefined)))
 })

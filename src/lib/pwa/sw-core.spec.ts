@@ -171,3 +171,42 @@ describe('clear pushes (wishes 0c009f9c, 562a9a75): read or done on one device, 
     expect(list.every((n) => n.closed)).toBe(true)
   })
 })
+
+describe('a ringing call (wish bfee466e): Join right on the notification', () => {
+  const ring = {
+    title: 'Ann Example · eigenEnterprise call',
+    body: 'Calling you now',
+    url: '/calls/c1',
+    tag: 'call-c1',
+    actions: [{ action: 'join', title: 'Join', url: '/calls/c1' }],
+    requireInteraction: true,
+  }
+  const asData = (p: unknown) => ({ text: () => JSON.stringify(p) })
+
+  it('keeps the actions and stays up until handled', () => {
+    expect(parsePushPayload(asData(ring))).toEqual(ring)
+    const n = notificationFor(ring)
+    expect(n.options.actions).toEqual([{ action: 'join', title: 'Join' }])
+    expect(n.options.requireInteraction).toBe(true)
+    expect(n.options.data).toEqual({ url: '/calls/c1', actions: { join: '/calls/c1' } })
+  })
+
+  it('an action opens its own url; an unknown action or a plain tap opens the notification url', () => {
+    const data = notificationFor({ ...ring, actions: [{ action: 'join', title: 'Join', url: '/calls/c1?join=1' }] }).options.data
+    expect(notificationTarget(data, 'https://os.co.test', 'join').path).toBe('/calls/c1?join=1')
+    expect(notificationTarget(data, 'https://os.co.test', 'other').path).toBe('/calls/c1')
+    expect(notificationTarget(data, 'https://os.co.test').path).toBe('/calls/c1')
+  })
+
+  it('a malformed action is an unreadable push, never half-shown', () => {
+    expect(parsePushPayload(asData({ ...ring, actions: [{ action: 'join' }] }))).toEqual(UNREADABLE_PUSH)
+    expect(parsePushPayload(asData({ ...ring, requireInteraction: 'yes' }))).toEqual(UNREADABLE_PUSH)
+  })
+
+  it('plain pushes stay as they were (no actions, no requireInteraction)', () => {
+    const n = notificationFor({ title: 'Bea', body: 'hi', url: '/m', tag: 't' })
+    expect(n.options.actions).toBeUndefined()
+    expect(n.options.requireInteraction).toBeUndefined()
+    expect(n.options.data).toEqual({ url: '/m' })
+  })
+})
