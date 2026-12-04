@@ -1,3 +1,4 @@
+import { json } from '@sveltejs/kit'
 import type { RequestHandler } from '$lib/module-kit/types'
 import {
   formatBytes,
@@ -14,7 +15,6 @@ import {
   UploadSessionError,
   uploadSessionErrorResponse,
 } from '../../../../../../seam'
-import { json } from '@sveltejs/kit'
 
 const handled = async (run: () => Promise<Response>): Promise<Response> => {
   try {

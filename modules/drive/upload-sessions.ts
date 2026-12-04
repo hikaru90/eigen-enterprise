@@ -111,9 +111,10 @@ export function createUploadSessions(deps: {
     }
   }
 
-  async function* failing(why: unknown): AsyncIterable<Uint8Array> {
-    throw why
-  }
+  /** A body that fails at once: handed to the feed, it ends the staging (which removes its .part file). */
+  const failing = (why: unknown): AsyncIterable<Uint8Array> => ({
+    [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(why) }),
+  })
 
   function next(s: Session): Promise<Part | 'end'> {
     if (s.pending !== null) {
