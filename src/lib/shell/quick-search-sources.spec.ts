@@ -19,8 +19,9 @@ const activations = new Map([
   ['kernel', true],
 ])
 
-function build(role: 'owner' | 'member') {
+function build(role: 'owner' | 'member', locale: 'en' | 'de' = 'en') {
   return buildQuickSearchEntries({
+    locale,
     manifests,
     activations,
     capabilities: capabilitiesFor(role),
@@ -103,5 +104,26 @@ describe('buildQuickSearchEntries', () => {
       subtitle: null,
       href: COMPANY_BRAIN_HREF,
     })
+  })
+
+  it('a de reader finds modules under their German name, with the English name kept as an alias', () => {
+    const de = buildQuickSearchEntries({
+      locale: 'de',
+      manifests: [{ id: 'drive', name: 'Drive' }],
+      activations: new Map([['drive', true]]),
+      capabilities: capabilitiesFor('owner'),
+      org: [],
+      contacts: [],
+    }).find((x) => x.kind === 'module')
+    expect(de?.title).toBe('Ablage')
+    expect(de?.aliases).toEqual(['Drive'])
+  })
+
+  it('an en reader sees the English module name, with the German one as an alias', () => {
+    const en = build('owner', 'en').find((x) => x.kind === 'module' && x.href.includes('calendar'))
+    const all = build('owner', 'de').filter((x) => x.kind === 'module').map((x) => x.title)
+    expect(all).toEqual(expect.arrayContaining(['Nachrichten', 'Webseite', 'Kontakte']))
+    expect(build('owner', 'en').find((x) => x.title === 'Messages')?.aliases).toEqual(['Nachrichten'])
+    expect(en).toBeUndefined()
   })
 })
