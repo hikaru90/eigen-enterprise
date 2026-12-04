@@ -2,6 +2,18 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Wish round 12-04b (both boards) → v0.5.66
+
+Six subagents (low effort, one worktree each), merged on `round-1204b`. Onboarding wish b9da619e skipped again (owner: needs detail first).
+
+- **Dashboard (cf0d7b5d, 2508e9b0):** drag handle per section (pointer + arrow keys) and a width menu (full / half / quarter) next to it. Widths live in the same per-person JSON as the order: `dashboard.set_sections` / `dashboard.sections` gained an optional `widths` (leaving it out keeps saved widths); no migration. Defaults: brain full, calls + today quarter, the rest half. **Changed default:** Needs you is half width now (was full); anyone can set it back.
+- **Make a wish (e1ac469b):** royal-blue `--accent-wish` button (AA in light and dark, spec'd) and a soft royal-blue glow top right. **Replaced look (announced):** the dark frame's coral glow is now royal blue; the light frame (flat `#fafafa` before) gets `--gradient-dawn`.
+- **Mail attachments (79f989f6):** attachment strip with count right under the header, above the body; count label outside the list for screen readers.
+- **Firmengehirn (e2fed409, 860b5c9d):** capture page drops the `max-w-4xl` cap, two columns on `xl` (input left, Muster right); soft tint tokens `--surface-tint-1..3` cluster Muster and the maps.
+- **Incoming call (bfee466e):** card bottom right on every page and screen size (above dialogs), "eigenEnterprise call" origin, Join / Decline with labels, de+en; plus a push notification with a Join action that closes on every device when the ring ends (`modules/calls/ring-push.ts`). **Changed:** phones show the card bottom right instead of the top; Accept is now a labelled Join. Known gap: in a group call someone already answered, the others' OS notification can stay until dismissed.
+- **Event from a sentence (baf740d2):** read tool `calendar.event_parse`; owner decision: **Jev decides every field, no chat LLM** (nine enforced decision kinds in `modules/calendar/decision-kinds.ts`: day over 60 candidate dates, hours + quarters, repeat, visibility, video call, guests batch, title/place over word runs). "Termin beschreiben…" field with dictation in the new-event dialog prefills the form; the person edits and saves. The decision log never stores the spoken text. Tested against a fake Jev only.
+- Gate fixes on the integration branch: host surface relock; call card origin label `text-[0.7rem]` → `text-xs` (page a11y guard).
+
 ## 2026-12-04 — Wish round 12-04 (both boards) → v0.5.65
 
 Orchestrated: 6 workstreams on low effort in worktrees, merged one at a time on `round-1204`.
