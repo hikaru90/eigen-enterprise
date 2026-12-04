@@ -737,6 +737,10 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brain.intake_status',
   'brain.intake_failures',
   'brain.entity_merge',
+  // Round 6 X8: the background dedupe's status, suggestions and answers are the admin's.
+  'brain.dedupe_status',
+  'brain.dedupe_suggestions',
+  'brain.dedupe_decide',
   'brain.wiki_rebuild',
   'brain.wiki_revert',
   'brain.wiki_schema_get',

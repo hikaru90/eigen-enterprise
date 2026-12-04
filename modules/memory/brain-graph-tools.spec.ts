@@ -5,7 +5,10 @@ import { BRAIN_GRAPH_TOOL_NAMES, memoryManifest } from './manifest'
 
 /** The company graph's tools (plan/phase-brain-wiki.md W2): member reads as the caller, an admin merge. */
 describe('brain graph tools', () => {
-  const ctx = { principal: { id: 'u1', kind: 'human', roles: ['member'] }, requestId: 'r' } as ToolContext
+  const ctx = {
+    principal: { id: 'u1', kind: 'human', roles: ['member'] },
+    requestId: 'r',
+  } as ToolContext
   const search = vi.fn(async () => [])
   const list = vi.fn(async () => [])
   const get = vi.fn(async () => null)
@@ -33,7 +36,55 @@ describe('brain graph tools', () => {
 
   it('refuses an off-catalog kind, an unknown entity and unknown input', async () => {
     await expect(byName.get('brain.entity_list')!.handler(ctx, { kind: 'city' })).rejects.toThrow()
-    await expect(byName.get('brain.entity_get')!.handler(ctx, { id: '00000000-0000-4000-8000-000000000000' })).rejects.toThrow(/No company-brain entity/)
-    await expect(byName.get('brain.search')!.handler(ctx, { query: 'x', extra: 1 })).rejects.toThrow()
+    await expect(
+      byName.get('brain.entity_get')!.handler(ctx, { id: '00000000-0000-4000-8000-000000000000' }),
+    ).rejects.toThrow(/No company-brain entity/)
+    await expect(
+      byName.get('brain.search')!.handler(ctx, { query: 'x', extra: 1 }),
+    ).rejects.toThrow()
+  })
+
+  it('the dedupe tools are the admin’s: status, suggestions (waiting pairs) and an answer as the caller', async () => {
+    const pair = {
+      id: 'p',
+      entityA: 'a',
+      entityB: 'b',
+      aLabel: 'Ann',
+      bLabel: 'Ann K',
+      kind: 'person' as const,
+      distance: 0.1,
+      status: 'waiting' as const,
+      decisionId: 'q',
+      decidedBy: null,
+      mergedInto: null,
+      updatedAt: new Date('2026-12-04T00:00:00Z'),
+    }
+    const dedupeCounts = vi.fn(async () => ({ merged: 2, different: 1, waiting: 1 }))
+    const dedupePairs = vi.fn(async () => [pair])
+    const dedupeDecide = vi.fn(async () => ({
+      status: 'merged' as const,
+      mergedInto: 'a',
+      gone: false,
+    }))
+    const t = new Map(
+      createBrainGraphTools({ dedupeCounts, dedupePairs, dedupeDecide }).map((x) => [x.name, x]),
+    )
+    for (const name of ['brain.dedupe_status', 'brain.dedupe_suggestions', 'brain.dedupe_decide'])
+      expect(t.get(name)!.permission.roles).toEqual(['admin'])
+    expect(t.get('brain.dedupe_decide')!.auditClass).toBe('mutate')
+    expect(await t.get('brain.dedupe_status')!.handler(ctx, {})).toMatchObject({
+      counts: { merged: 2 },
+      recent: [{ id: 'p', a: { label: 'Ann' } }],
+    })
+    await t.get('brain.dedupe_suggestions')!.handler(ctx, {})
+    expect(dedupePairs).toHaveBeenLastCalledWith('waiting', 50)
+    const id = '00000000-0000-4000-8000-000000000001'
+    expect(
+      await t.get('brain.dedupe_decide')!.handler(ctx, { pairId: id, choice: 'same' }),
+    ).toEqual({ status: 'merged', mergedInto: 'a', gone: false })
+    expect(dedupeDecide).toHaveBeenCalledWith(id, 'same', 'u1')
+    await expect(
+      t.get('brain.dedupe_decide')!.handler(ctx, { pairId: id, choice: 'unsure' }),
+    ).rejects.toThrow()
   })
 })

@@ -1,6 +1,25 @@
 import { sql } from 'drizzle-orm'
-import { bigint, customType, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, vector, type AnyPgColumn } from 'drizzle-orm/pg-core'
-import type { BrainActivityVerb, BrainEntityKind, BrainResolutionMethod } from '$lib/server/brain/graph/kinds'
+import {
+  bigint,
+  check,
+  customType,
+  index,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  vector,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core'
+import type {
+  BrainActivityVerb,
+  BrainEntityKind,
+  BrainResolutionMethod,
+} from '$lib/server/brain/graph/kinds'
 import type { BrainAudience } from '$lib/server/brain/intake/types'
 import { brainItem } from './brain-intake.schema'
 
@@ -28,13 +47,17 @@ export const brainEntity = pgTable(
     /** A member of the company (resolved by user id, never by a model). */
     memberUserId: text('member_user_id'),
     /** Set by brain.entity_merge: this entity lives on as that one. */
-    mergedInto: uuid('merged_into').references((): AnyPgColumn => brainEntity.id, { onDelete: 'set null' }),
+    mergedInto: uuid('merged_into').references((): AnyPgColumn => brainEntity.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('brain_entity_kind_key_uidx').on(t.kind, t.canonicalKey),
-    uniqueIndex('brain_entity_member_uidx').on(t.memberUserId).where(sql`${t.memberUserId} IS NOT NULL`),
+    uniqueIndex('brain_entity_member_uidx')
+      .on(t.memberUserId)
+      .where(sql`${t.memberUserId} IS NOT NULL`),
     index('brain_entity_embedding_hnsw_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
 )
@@ -51,7 +74,10 @@ export const brainEntityAlias = pgTable(
     label: text('label').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex('brain_entity_alias_kind_key_uidx').on(t.kind, t.aliasKey), index('brain_entity_alias_entity_idx').on(t.entityId)],
+  (t) => [
+    uniqueIndex('brain_entity_alias_kind_key_uidx').on(t.kind, t.aliasKey),
+    index('brain_entity_alias_entity_idx').on(t.entityId),
+  ],
 )
 
 export const brainResolutionLog = pgTable(
@@ -63,8 +89,14 @@ export const brainResolutionLog = pgTable(
     mentionKey: text('mention_key').notNull(),
     entityId: uuid('entity_id').references(() => brainEntity.id, { onDelete: 'set null' }),
     method: text('method').$type<BrainResolutionMethod>().notNull(),
-    candidateIds: uuid('candidate_ids').array().notNull().default(sql`'{}'`),
-    decisionIds: text('decision_ids').array().notNull().default(sql`'{}'`),
+    candidateIds: uuid('candidate_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    decisionIds: text('decision_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('brain_resolution_log_entity_idx').on(t.entityId)],
@@ -141,5 +173,40 @@ export const brainActivity = pgTable(
     index('brain_activity_actor_idx').on(t.actorEntityId),
     index('brain_activity_object_idx').on(t.objectEntityId),
     index('brain_activity_access_gin_idx').using('gin', t.accessKeys),
+  ],
+)
+
+/**
+ * The background dedupe's pair memory (migration 0238, round 6 X8; src/lib/server/brain/graph/dedupe.ts).
+ * One row per pair of entities the job looked at (entity_a < entity_b): `merged`, `different`
+ * (never asked again) or `waiting` (a Needs-you question, decision_id). Only the job writes.
+ */
+export const BRAIN_DEDUPE_STATUSES = ['merged', 'different', 'waiting'] as const
+export type BrainDedupeStatus = (typeof BRAIN_DEDUPE_STATUSES)[number]
+
+export const brainDedupePair = pgTable(
+  'brain_dedupe_pair',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entityA: uuid('entity_a')
+      .notNull()
+      .references(() => brainEntity.id, { onDelete: 'cascade' }),
+    entityB: uuid('entity_b')
+      .notNull()
+      .references(() => brainEntity.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<BrainEntityKind>().notNull(),
+    distance: real('distance').notNull(),
+    status: text('status').$type<BrainDedupeStatus>().notNull(),
+    decisionId: text('decision_id'),
+    /** `jev` (sure), or the user id of the person who answered. */
+    decidedBy: text('decided_by'),
+    mergedInto: uuid('merged_into').references(() => brainEntity.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('brain_dedupe_pair_uidx').on(t.entityA, t.entityB),
+    index('brain_dedupe_pair_status_idx').on(t.status),
+    check('brain_dedupe_pair_order', sql`${t.entityA} < ${t.entityB}`),
   ],
 )

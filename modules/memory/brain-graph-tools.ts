@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import type { DedupePair } from '$lib/server/brain/graph/dedupe'
 import { BRAIN_ENTITY_KINDS } from '$lib/server/brain/graph/kinds'
 import type { EntityDetail, EntitySummary } from '$lib/server/brain/graph/read'
 import type { CompanyEvidence } from '$lib/server/brain/graph/search'
 import type { MergeResult } from '$lib/server/brain/graph/store'
+import type { BrainDedupeStatus } from '$lib/server/db/company-graph.schema'
 import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
 
 /**
@@ -14,15 +16,36 @@ import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
  * - `brain.entity_list` / `brain.entity_get` (member): the company's entities (visible to every
  *   member); what mentions them and what they did only as far as the caller may read.
  * - `brain.entity_merge` (admin): two entities are one; aliases, mentions and activity move over.
+ * - `brain.dedupe_status` / `brain.dedupe_suggestions` / `brain.dedupe_decide` (admin): the
+ *   background dedupe (src/lib/server/brain/graph/dedupe.ts, round 6 X8) — what it merged and
+ *   remembered, the pairs it was unsure about (also a Needs-you question), and the answer to one.
  */
 
 export { BRAIN_GRAPH_TOOL_NAMES }
 
 export type BrainGraphToolDeps = {
   search?: (readerId: string, query: string, k: number) => Promise<CompanyEvidence[]>
-  list?: (readerId: string, opts: { kind?: (typeof BRAIN_ENTITY_KINDS)[number]; labelContains?: string; limit: number }) => Promise<EntitySummary[]>
+  list?: (
+    readerId: string,
+    opts: { kind?: (typeof BRAIN_ENTITY_KINDS)[number]; labelContains?: string; limit: number },
+  ) => Promise<EntitySummary[]>
   get?: (readerId: string, id: string) => Promise<EntityDetail | null>
   merge?: (fromId: string, intoId: string) => Promise<MergeResult>
+  dedupeCounts?: () => Promise<Record<BrainDedupeStatus, number>>
+  dedupePairs?: (status: BrainDedupeStatus | null, limit: number) => Promise<DedupePair[]>
+  dedupeDecide?: (
+    pairId: string,
+    choice: 'same' | 'different',
+    userId: string,
+  ) => Promise<{ status: BrainDedupeStatus; mergedInto: string | null; gone: boolean }>
+}
+
+async function dedupeStore() {
+  const [{ pgDedupeStore }, { brainIntakeDb }] = await Promise.all([
+    import('$lib/server/brain/graph/dedupe-store'),
+    import('$lib/server/brain/intake/port'),
+  ])
+  return pgDedupeStore(await brainIntakeDb())
 }
 
 const live: Required<BrainGraphToolDeps> = {
@@ -35,33 +58,72 @@ const live: Required<BrainGraphToolDeps> = {
     return companyBrainSearch({ userId: readerId }, query, k, liveSearchDeps(getDb()))
   },
   list: async (readerId, opts) => {
-    const [{ entityList }, { getDb }] = await Promise.all([import('$lib/server/brain/graph/read'), import('$lib/server/db')])
+    const [{ entityList }, { getDb }] = await Promise.all([
+      import('$lib/server/brain/graph/read'),
+      import('$lib/server/db'),
+    ])
     return entityList(getDb(), { userId: readerId }, opts)
   },
   get: async (readerId, id) => {
-    const [{ entityGet }, { getDb }] = await Promise.all([import('$lib/server/brain/graph/read'), import('$lib/server/db')])
+    const [{ entityGet }, { getDb }] = await Promise.all([
+      import('$lib/server/brain/graph/read'),
+      import('$lib/server/db'),
+    ])
     return entityGet(getDb(), { userId: readerId }, id)
   },
   merge: async (fromId, intoId) => {
-    const [{ mergeEntities }, { brainIntakeDb }, { ageProjection, dbCypherRunner }] = await Promise.all([
-      import('$lib/server/brain/graph/store'),
+    const [{ mergeLive }, { brainIntakeDb }] = await Promise.all([
+      import('$lib/server/brain/graph/dedupe-live'),
       import('$lib/server/brain/intake/port'),
-      import('$lib/server/brain/graph/age'),
     ])
-    const db = await brainIntakeDb()
-    const result = await mergeEntities(db, fromId, intoId)
-    await ageProjection(dbCypherRunner(db)).mergeEntity(fromId, intoId)
-    return result
+    return mergeLive(await brainIntakeDb(), fromId, intoId)
   },
+  dedupeCounts: async () => (await dedupeStore()).counts(),
+  dedupePairs: async (status, limit) => (await dedupeStore()).pairs(status, limit),
+  dedupeDecide: async (pairId, choice, userId) =>
+    (await import('$lib/server/brain/graph/dedupe-live')).decideSuggestionLive(
+      pairId,
+      choice,
+      userId,
+    ),
 }
 
 const MEMBER_ROLES = ['admin', 'member', 'agent']
-const searchInput = z.object({ query: z.string().trim().min(1).max(2000), k: z.number().int().min(1).max(50).default(10) }).strict()
+const searchInput = z
+  .object({
+    query: z.string().trim().min(1).max(2000),
+    k: z.number().int().min(1).max(50).default(10),
+  })
+  .strict()
 const listInput = z
-  .object({ kind: z.enum(BRAIN_ENTITY_KINDS).optional(), labelContains: z.string().trim().min(1).max(200).optional(), limit: z.number().int().min(1).max(200).default(50) })
+  .object({
+    kind: z.enum(BRAIN_ENTITY_KINDS).optional(),
+    labelContains: z.string().trim().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+  })
   .strict()
 const getInput = z.object({ id: z.string().uuid() }).strict()
 const mergeInput = z.object({ fromId: z.string().uuid(), intoId: z.string().uuid() }).strict()
+const dedupeStatusInput = z.object({ limit: z.number().int().min(1).max(100).default(20) }).strict()
+const dedupeSuggestionsInput = z
+  .object({ limit: z.number().int().min(1).max(100).default(50) })
+  .strict()
+const dedupeDecideInput = z
+  .object({ pairId: z.string().uuid(), choice: z.enum(['same', 'different']) })
+  .strict()
+
+const pairView = (p: DedupePair) => ({
+  id: p.id,
+  kind: p.kind,
+  a: { id: p.entityA, label: p.aLabel },
+  b: { id: p.entityB, label: p.bLabel },
+  distance: p.distance,
+  status: p.status,
+  decisionId: p.decisionId,
+  decidedBy: p.decidedBy,
+  mergedInto: p.mergedInto,
+  updatedAt: p.updatedAt.toISOString(),
+})
 
 const reader = (ctx: ToolContext) => ctx.principal.id
 
@@ -88,12 +150,15 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       permission: { roles: MEMBER_ROLES },
       auditClass: 'read',
       inputSchema: listInput,
-      handler: async (ctx, input) => ({ entities: await d.list(reader(ctx), listInput.parse(input ?? {})) }),
+      handler: async (ctx, input) => ({
+        entities: await d.list(reader(ctx), listInput.parse(input ?? {})),
+      }),
     },
     {
       name: 'brain.entity_get',
       module: 'memory',
-      summary: 'One company-brain entity: its names, the items that mention it and the observed activity it took part in — only as far as you may read them. A merged entity answers as the one it was merged into.',
+      summary:
+        'One company-brain entity: its names, the items that mention it and the observed activity it took part in — only as far as you may read them. A merged entity answers as the one it was merged into.',
       permission: { roles: MEMBER_ROLES },
       auditClass: 'read',
       inputSchema: getInput,
@@ -107,7 +172,8 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
     {
       name: 'brain.entity_merge',
       module: 'memory',
-      summary: 'Merge two company-brain entities of the same kind that are one real thing: the first (fromId) lives on as the second (intoId) — its names, mentions and activity move over. Two members are never merged.',
+      summary:
+        'Merge two company-brain entities of the same kind that are one real thing: the first (fromId) lives on as the second (intoId) — its names, mentions and activity move over. Two members are never merged.',
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: mergeInput,
@@ -115,6 +181,47 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       handler: async (_ctx, input) => {
         const { fromId, intoId } = mergeInput.parse(input ?? {})
         return d.merge(fromId, intoId)
+      },
+    },
+    {
+      name: 'brain.dedupe_status',
+      module: 'memory',
+      summary:
+        'The company brain’s background dedupe of people and organisations: how many pairs it merged (a model was sure, or a person said merge), remembered as different, or is waiting on you for, and the most recently settled pairs.',
+      permission: { roles: ['admin'] },
+      auditClass: 'read',
+      inputSchema: dedupeStatusInput,
+      handler: async (_ctx, input) => {
+        const { limit } = dedupeStatusInput.parse(input ?? {})
+        const [counts, recent] = await Promise.all([d.dedupeCounts(), d.dedupePairs(null, limit)])
+        return { counts, recent: recent.map(pairView) }
+      },
+    },
+    {
+      name: 'brain.dedupe_suggestions',
+      module: 'memory',
+      summary:
+        'Pairs of company-brain people or organisations the background dedupe was unsure about: each waits for a person to say whether they are the same (brain.dedupe_decide). They are also questions in Needs you.',
+      permission: { roles: ['admin'] },
+      auditClass: 'read',
+      inputSchema: dedupeSuggestionsInput,
+      handler: async (_ctx, input) => {
+        const { limit } = dedupeSuggestionsInput.parse(input ?? {})
+        return { suggestions: (await d.dedupePairs('waiting', limit)).map(pairView) }
+      },
+    },
+    {
+      name: 'brain.dedupe_decide',
+      module: 'memory',
+      summary:
+        'Answer one dedupe suggestion: choice `same` merges the two entries (the member’s, or the more mentioned, lives on), `different` keeps them apart and the pair is never asked again.',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      inputSchema: dedupeDecideInput,
+      activity: () => 'Answered a company-brain duplicate suggestion',
+      handler: async (ctx, input) => {
+        const { pairId, choice } = dedupeDecideInput.parse(input ?? {})
+        return d.dedupeDecide(pairId, choice, ctx.principal.id)
       },
     },
   ]
