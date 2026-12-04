@@ -1,4 +1,5 @@
 import type { Pathname } from '$app/types'
+import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import { m } from '$lib/paraglide/messages.js'
 
 export type MemorySurfaceTab = 'tasks' | 'projects'
@@ -43,8 +44,16 @@ export const MEMORY_TABS: ReadonlyArray<{
 export const BRAIN_LINKS: ReadonlyArray<{ id: string; label: () => string; href: Pathname }> = [
   { id: 'knows', label: () => m.memory_tab_knows(), href: '/m/memory/capture' },
   { id: 'intake', label: () => m.memory_intake_title(), href: '/m/memory/capture/intake' },
+  // The brain at a glance for admins (owner, 2026-12-04): embeddings, graph and wiki per module, two maps.
+  // Guarded in $lib/access/capabilities (GUARDED_PAGES), so brainLinks() offers it only to who may open it.
+  { id: 'overview', label: () => m.brain_link_overview(), href: '/m/memory/overview' },
   { id: 'settings', label: () => m.brain_link_settings(), href: '/m/memory/settings' },
 ]
+
+/** The Company brain's links this person may open (their capability set; no tab leads to a 403). */
+export function brainLinks(capabilities: Capabilities) {
+  return BRAIN_LINKS.filter((l) => canOpen(capabilities, l.href))
+}
 
 export type MemorySection = 'projects' | 'brain' | 'questions' | 'reminders'
 

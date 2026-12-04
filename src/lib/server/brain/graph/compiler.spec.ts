@@ -116,10 +116,15 @@ describe('runGraphCompilerPass', () => {
     expect(marks).toEqual([['a', false]])
   })
 
-  it('an entity hint naming a non-member fails loud', async () => {
+  // Live, 2026-12-04: 78 messages failed for good because their author was an AI co-worker or had
+  // been removed since. Only human members are people entities; anyone else gets no person link.
+  it('an entity hint naming someone who is no human member (now) links no person, and the item compiles', async () => {
     const store = { memberById: async () => null } as never
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const { d, marks } = deps([item('a', { entityHints: { userIds: ['ghost'] } })], { store })
     await runGraphCompilerPass(d)
-    expect(marks).toEqual([['a', false]])
+    expect(marks).toEqual([['a', true]])
+    expect(d.projection.upsertContent).toHaveBeenCalledWith(expect.objectContaining({ entities: [] }))
+    info.mockRestore()
   })
 })

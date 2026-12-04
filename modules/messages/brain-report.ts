@@ -98,6 +98,9 @@ export async function reconcileMessagesBrain(deps: MessagesBrainDeps): Promise<R
 
   const [people, former] = await Promise.all([deps.directory.listPeople(), deps.directory.formerNames()])
   const names = new Map(people.map((p) => [p.id, p.name]))
+  // The graph links only human members to people entities; an AI co-worker or a removed member as
+  // author gets no hint (its name still stands in the text).
+  const humans = new Set(people.filter((p) => p.kind === 'human').map((p) => p.id))
   const nameOf = (userId: string) => names.get(userId) ?? former.get(userId) ?? 'Someone'
 
   return deps.reconcile({
@@ -120,7 +123,7 @@ export async function reconcileMessagesBrain(deps: MessagesBrainDeps): Promise<R
         text: `${nameOf(m.authorId)}: ${m.body}`,
         occurredAt: m.createdAt,
         ref: messageRef(m),
-        entityHints: { userIds: [m.authorId] },
+        ...(humans.has(m.authorId) ? { entityHints: { userIds: [m.authorId] } } : {}),
       }
     },
   })

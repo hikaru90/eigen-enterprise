@@ -96,6 +96,11 @@ export async function brainIntakeStatus(db?: AppDatabase): Promise<BrainIntakeSt
 }
 
 /** Items a compiler failed on, newest first, with the reason (brain.intake_failures). */
+/** Queues failed items again with fresh attempts (brain.intake_retry); returns how many. */
+export async function brainRequeueFailed(opts: { consumer?: BrainConsumer }, db?: AppDatabase): Promise<number> {
+  return store.requeueFailed(db ?? (await brainIntakeDb()), opts)
+}
+
 export async function brainFailedItems(opts: { consumer?: BrainConsumer; limit: number }, db?: AppDatabase): Promise<BrainFailedItem[]> {
   return store.failedItems(db ?? (await brainIntakeDb()), opts)
 }

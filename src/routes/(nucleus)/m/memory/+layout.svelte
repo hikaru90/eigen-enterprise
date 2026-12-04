@@ -7,7 +7,7 @@
   import {
     activeBrainLink,
     activeMemorySurfaceTab,
-    BRAIN_LINKS,
+    brainLinks,
     MEMORY_TABS,
     memorySection,
   } from '$lib/memory/memory-surface-nav'
@@ -24,7 +24,9 @@
    */
   const section = $derived(memorySection(page.url.pathname))
   const projectTabs = MEMORY_TABS.map((t) => ({ id: t.id, label: t.label(), href: t.href }))
-  const brainTabs = BRAIN_LINKS.map((l) => ({ id: l.id, label: l.label(), href: l.href }))
+  const brainTabs = $derived(
+    data.shell ? brainLinks(data.shell.capabilities).map((l) => ({ id: l.id, label: l.label(), href: l.href })) : [],
+  )
   const header = $derived(
     section === 'projects'
       ? {

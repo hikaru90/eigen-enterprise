@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
-import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus, brainFailedItems } from './port'
+import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus, brainFailedItems, brainRequeueFailed } from './port'
 import { isSealed } from './seal'
 import { claimItemsFor, consumerRates, itemsAwaitingMetaLevel, recordMetaLevel, recordPass, releaseClaims, sealPlainBrainItems, sourceStates } from './store'
 import { runMetaLevelPass } from './worker'
@@ -88,6 +88,29 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       ])
       expect(JSON.stringify(graph)).not.toContain('Pricing notes')
       expect((await brainFailedItems({ consumer: 'wiki', limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)).toEqual([])
+    })
+  })
+
+  // brain.intake_retry (owner, 2026-12-04): an item that failed five times is never tried again on
+  // its own; the admin's "Retry failed items" queues it again with fresh attempts, one compiler or both.
+  it('requeues failed items with fresh attempts, for one compiler or both', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item() }, tx)
+      for (const consumer of ['graph', 'wiki'] as const) {
+        const [queued] = (await nextItemsFor(consumer, 500, tx)).filter((q) => q.sourceId === key.sourceId)
+        for (let i = 0; i < 5; i++) await markProcessed(consumer, queued!.id, queued!.version, { ok: false, error: 'boom' }, tx)
+      }
+      const mine = async (consumer: 'graph' | 'wiki') => (await brainFailedItems({ consumer, limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)
+      expect((await mine('graph'))[0]).toMatchObject({ attempts: 5, retrying: false })
+      expect(await nextItemsFor('graph', 500, tx).then((q) => q.filter((x) => x.sourceId === key.sourceId))).toEqual([])
+
+      expect(await brainRequeueFailed({ consumer: 'graph' }, tx)).toBeGreaterThanOrEqual(1)
+      expect(await mine('graph')).toEqual([])
+      expect(await mine('wiki')).toHaveLength(1)
+      expect(await nextItemsFor('graph', 500, tx).then((q) => q.filter((x) => x.sourceId === key.sourceId))).toHaveLength(1)
+
+      expect(await brainRequeueFailed({}, tx)).toBeGreaterThanOrEqual(1)
+      expect(await mine('wiki')).toEqual([])
     })
   })
 

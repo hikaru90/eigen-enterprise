@@ -436,3 +436,16 @@ export async function failedItems(db: AppDatabase, opts: { consumer?: BrainConsu
     .limit(Math.max(1, Math.min(opts.limit, 200)))
   return rows.map((r) => ({ ...r, retrying: r.attempts < BRAIN_MAX_ATTEMPTS, failedAt: r.failedAt.toISOString() }))
 }
+
+/**
+ * Queues every failed item again with fresh attempts (brain.intake_retry): one consumer, or both.
+ * An item that failed BRAIN_MAX_ATTEMPTS times is otherwise never tried again. Returns how many.
+ */
+export async function requeueFailed(db: AppDatabase, opts: { consumer?: BrainConsumer }): Promise<number> {
+  const rows = await db
+    .update(brainItemConsumerState)
+    .set({ status: 'pending', attempts: 0, error: null, claimedUntil: null, updatedAt: new Date() })
+    .where(and(eq(brainItemConsumerState.status, 'failed'), opts.consumer ? eq(brainItemConsumerState.consumer, opts.consumer) : undefined))
+    .returning({ itemId: brainItemConsumerState.itemId })
+  return rows.length
+}

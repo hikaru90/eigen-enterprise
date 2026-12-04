@@ -155,6 +155,10 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.embedding_map": {
+    input: Record<string, never>
+    output: unknown
+  }
   "brain.entity_get": {
     input: {
       "id": string
@@ -176,6 +180,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.graph_map": {
+    input: {
+      "limit"?: number
+    }
+    output: unknown
+  }
   "brain.intake_backfill": {
     input: Record<string, never>
     output: unknown
@@ -187,7 +197,17 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brain.intake_retry": {
+    input: {
+      "consumer"?: "graph" | "wiki"
+    }
+    output: unknown
+  }
   "brain.intake_status": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brain.overview": {
     input: Record<string, never>
     output: unknown
   }
@@ -6504,12 +6524,16 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brain.dedupe_decide",
   "brain.dedupe_status",
   "brain.dedupe_suggestions",
+  "brain.embedding_map",
   "brain.entity_get",
   "brain.entity_list",
   "brain.entity_merge",
+  "brain.graph_map",
   "brain.intake_backfill",
   "brain.intake_failures",
+  "brain.intake_retry",
   "brain.intake_status",
+  "brain.overview",
   "brain.search",
   "brain.wiki_correct",
   "brain.wiki_file_answer",

@@ -4,12 +4,15 @@ import {
   DELETE_ALL_MEMORIES_CONFIRMATION,
   isDeleteAllMemoriesConfirmation,
 } from '$lib/memory/delete-confirmation'
+import { roleCan } from '$lib/server/auth/capabilities'
+import { getUserRole } from '$lib/server/auth/user-role'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { deleteAllMemoriesForUser } from '$lib/server/memory/delete-all-memories'
 import {
   countArchivedThoughts,
   deleteArchivedThoughtsForUser,
 } from '$lib/server/memory/delete-thought'
+import { personRun } from '$lib/server/org/person-run'
 import {
   loadNotificationSettings,
   parseNotificationSettingsBody,
@@ -22,14 +25,55 @@ export const load: PageServerLoad = async (event) => {
   await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   const userId = event.locals.user.id
-  const [settings, archivedCount] = await Promise.all([
+  const [settings, archivedCount, maintenance] = await Promise.all([
     loadNotificationSettings(userId),
     countArchivedThoughts(userId),
+    brainMaintenance(event.locals.user),
   ])
-  return { settings, archivedCount, deleteAllConfirmation: DELETE_ALL_MEMORIES_CONFIRMATION }
+  return { settings, archivedCount, deleteAllConfirmation: DELETE_ALL_MEMORIES_CONFIRMATION, maintenance }
+}
+
+/**
+ * Company brain maintenance (owner, 2026-12-04: "if we need brain.wiki_rebuild, there should be a
+ * button in the settings for admins"): for owner and admins only, how many items failed for good.
+ * Each button below runs its registry tool as the signed-in admin (personRun), as the CLI would.
+ */
+async function brainMaintenance(user: { id: string }): Promise<{ failed: number } | null> {
+  if (!roleCan(await getUserRole(user.id), 'company.manage')) return null
+  const status = await personRun<{ rows: Array<{ consumers: Record<string, { failed: number }> }> }>(user, 'brain.intake_status', {})
+  return { failed: status.rows.reduce((n, r) => n + Object.values(r.consumers).reduce((a, c) => a + c.failed, 0), 0) }
+}
+
+type MaintenanceAction = 'retryFailed' | 'resendAll' | 'rebuildWiki'
+const MAINTENANCE_TOOLS: Record<MaintenanceAction, string> = {
+  retryFailed: 'brain.intake_retry',
+  resendAll: 'brain.intake_backfill',
+  rebuildWiki: 'brain.wiki_rebuild',
+}
+
+async function maintain<T>(locals: App.Locals, action: MaintenanceAction, done: (result: T) => Record<string, unknown>) {
+  const tool = MAINTENANCE_TOOLS[action]
+  const attempted = `Company brain maintenance on /m/memory/settings (${tool})`
+  if (!locals.user) return fail(401, { maintenanceAction: action, ...refusalReport('Sign in again.', { attempted }) })
+  try {
+    return { maintenanceAction: action, ...done(await personRun<T>(locals.user, tool, {})) }
+  } catch (err) {
+    return fail(502, {
+      maintenanceAction: action,
+      ...errorReport(err, { attempted, tool, input: {}, plain: (e) => (e instanceof Error ? e.message : String(e)) }),
+    })
+  }
 }
 
 export const actions: Actions = {
+  retryFailed: ({ locals }) => maintain<{ requeued: number }>(locals, 'retryFailed', (r) => ({ requeued: r.requeued })),
+  resendAll: ({ locals }) =>
+    maintain<{ modules: Record<string, Record<string, number>> }>(locals, 'resendAll', (r) => ({
+      resent: Object.values(r.modules).reduce((n, kinds) => n + Object.values(kinds).reduce((a, c) => a + c, 0), 0),
+    })),
+  rebuildWiki: ({ locals }) =>
+    maintain<{ removedPages: number; requeuedItems: number }>(locals, 'rebuildWiki', (r) => ({ removedPages: r.removedPages, requeuedItems: r.requeuedItems })),
+
   settings: async (event) => {
     const attempted = 'Saving the notification settings on /m/memory/settings'
     if (!event.locals.user) return fail(401, refusalReport('Sign in again to save.', { attempted }))
