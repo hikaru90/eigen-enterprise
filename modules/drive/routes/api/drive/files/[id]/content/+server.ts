@@ -8,6 +8,7 @@ import {
   previewKind,
   readBodyWithIdleDeadline,
   refuseOversizeBody,
+  resolveMaxUploadBytes,
   REQUEST_BODY_IDLE_TIMEOUT_MS,
   RequestBodyStalledError,
   requestBodyStalledResponse,
@@ -104,7 +105,7 @@ const put = (event: Parameters<RequestHandler>[0]) =>
       throw new DriveError('invalid', 'base: the SHA-256 of the content you started from, 64 lowercase hex characters.')
     const drive = await driveService()
     // Refused by Content-Length before reading; without one the adapter's body limit caps it.
-    refuseOversizeBody(event.request, drive.maxUploadBytes)
+    refuseOversizeBody(event.request, Math.min(drive.maxUploadBytes, resolveMaxUploadBytes(process.env)))
     const bytes = new Uint8Array(
       await readBodyWithIdleDeadline(event.request, (r) => r.arrayBuffer(), { idleMs: REQUEST_BODY_IDLE_TIMEOUT_MS }),
     )

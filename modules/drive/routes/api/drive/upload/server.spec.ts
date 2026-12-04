@@ -161,7 +161,7 @@ describe('POST /api/drive/upload: streamed to disk (incident 2026-12-03, step 6)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
       uploaded: [{ type: 'file', id: 'ok', name: 'fits.stl', outcome: 'created' }],
-      errors: ['“huge.stl” is more than 1000 B; files can be at most 1000 B.'],
+      errors: ['“huge.stl” is more than 1000 B; files can be at most 1000 B in one request.'],
       conflicts: [],
     })
     expect(upload).toHaveBeenCalledTimes(1)

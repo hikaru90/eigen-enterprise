@@ -127,6 +127,8 @@ export type UploadFile = { name: string; mime: string | null } & ({ bytes: Uint8
 /** A file's new content: its bytes, or bytes staged on disk. */
 type Content = Uint8Array | StagedBlob
 const sizeOf = (c: Content) => (c instanceof Uint8Array ? c.byteLength : c.size)
+/** The largest image or PDF read whole for the date it records (memory stays flat for bigger uploads). */
+export const CONTENT_DATE_MAX_BYTES = 256 * 1024 * 1024
 
 export type DriveDeps = {
   store: DriveStore
@@ -252,7 +254,7 @@ export function presentRevisions(revs: DriveRevision[]): ListedRevision[] {
 }
 
 // The upload limit is core-owned (Messages' composer reads it too): src/lib/server/drive-files/limits.ts.
-export { DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
 import { formatBytes } from '$lib/server/drive-files/limits'
 
 
@@ -825,6 +827,8 @@ export function createDriveService(deps: DriveDeps) {
   /** The date the content records about itself; only photos and PDFs are read (a staged CAD file never is). */
   async function recordedDate(content: Content, type: string) {
     if (!contentDateReadsBytes(type)) return null
+    // Reading means every byte in memory: a multi-GB scan or PDF (now uploadable in parts) is not read for its date.
+    if (sizeOf(content) > CONTENT_DATE_MAX_BYTES) return null
     return contentDateOf(content instanceof Uint8Array ? content : await content.read(), type)
   }
 
@@ -964,7 +968,7 @@ export function createDriveService(deps: DriveDeps) {
   ]
 
   const service = {
-    /** The largest file Drive takes (DRIVE_MAX_UPLOAD_BYTES); the upload endpoint refuses bigger bodies early. */
+    /** The largest file Drive takes (DRIVE_MAX_FILE_BYTES in the live Drive, 5 GB); bigger files are refused in a sentence. */
     maxUploadBytes: deps.maxUploadBytes,
     /** A folder's contents (null = the actor's own top level), with the path to it and what the actor may do there. */
     async listFolder(actor: Actor, folderId: string | null) {
