@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Release v0.5.61 (round 5; tag on `582b500c`)
+
+- Push gate green after two integration fixes (`[round-5] host surface…`, `[round-5] integration…`). Tag gate green: upgrade rehearsal + e2e 80 passed. GitHub release run 47251145918.
+- **Not installed on any box.** Install from Settings → Updates on os.cerberusblue.com and one.eigenenterprise.app. Recap switches itself on there with this version (0.5.59 can't run it).
+- **Boards:** ee-one 16f6c533 and bb2e7b3f shipped; 52436cb1 declined (owner: Brand is out of the sidebar). cerberus 39774b9d in progress until a folder and a big file are tested on the box; df14e05a note updated (sync built, waiting for the OAuth apps).
+
 ## 2026-12-04 — Round 5: six streams merged (plan `plan/wishes-2026-12-04-round-5.md`; owner: "plan, use sub agents on low, fix them, commit, push, cut a new release … you're on your own")
 
 - **Inline (`d948ac13`):**
