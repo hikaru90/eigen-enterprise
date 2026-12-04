@@ -13,6 +13,8 @@ Six subagents (low effort, one worktree each), merged on `round-1204b`. Onboardi
 - **Incoming call (bfee466e):** card bottom right on every page and screen size (above dialogs), "eigenEnterprise call" origin, Join / Decline with labels, de+en; plus a push notification with a Join action that closes on every device when the ring ends (`modules/calls/ring-push.ts`). **Changed:** phones show the card bottom right instead of the top; Accept is now a labelled Join. Known gap: in a group call someone already answered, the others' OS notification can stay until dismissed.
 - **Event from a sentence (baf740d2):** read tool `calendar.event_parse`; owner decision: **Jev decides every field, no chat LLM** (nine enforced decision kinds in `modules/calendar/decision-kinds.ts`: day over 60 candidate dates, hours + quarters, repeat, visibility, video call, guests batch, title/place over word runs). "Termin beschreiben…" field with dictation in the new-event dialog prefills the form; the person edits and saves. The decision log never stores the spoken text. Tested against a fake Jev only.
 - Gate fixes on the integration branch: host surface relock; call card origin label `text-[0.7rem]` → `text-xs` (page a11y guard).
+- More gate fixes: `event-parse.spec.ts` imported the root decision-kinds catalog (module boundary guard), so the catalog check moved into `modules/decision-kinds.spec.ts`; `calendar.event_parse` added to the member-via-brain tool list in `boot.wiring.spec.ts`.
+- **Release v0.5.66 (tag on `3db4fbe1`):** CI gate + release gate green (upgrade rehearsal, full e2e 12 min, no flakes). Board notes say "built in v0.5.66, live once installed"; wishes stay in progress until the servers run it.
 
 ## 2026-12-04 — Wish round 12-04 (both boards) → v0.5.65
 
