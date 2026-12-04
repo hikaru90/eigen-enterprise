@@ -194,17 +194,17 @@
           </span>
         </header>
         {#if msg.attachments.length > 0}
-          <ul
+          <div
             class="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2.5"
-            aria-label={m.email_inbox_attachments()}
             data-testid="inbox-attachments"
           >
-            <li
+            <span
               class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
               data-testid="inbox-attachments-count"
             >
               <Paperclip class="size-3.5" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
-            </li>
+            </span>
+            <ul class="contents" aria-label={m.email_inbox_attachments()}>
             {#each msg.attachments as a (a.id)}
               <li>
                 {#if a.blocked}
@@ -235,7 +235,8 @@
                 {/if}
               </li>
             {/each}
-          </ul>
+            </ul>
+          </div>
         {/if}
         {#if msg.body.kind === 'html'}
           <iframe
