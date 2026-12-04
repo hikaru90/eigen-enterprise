@@ -199,6 +199,11 @@
     {
       "module": "email",
       "payload": null,
+      "type": "email.catch_all_set"
+    },
+    {
+      "module": "email",
+      "payload": null,
       "type": "email.mailbox_address_changed"
     },
     {
@@ -230,6 +235,11 @@
       "module": "email",
       "payload": null,
       "type": "email.mailbox_enabled"
+    },
+    {
+      "module": "email",
+      "payload": null,
+      "type": "email.mailbox_owner_changed"
     },
     {
       "module": "chat-gateway",
@@ -21181,6 +21191,51 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "domainId": {
+            "description": "a verified domain id (email.mailbox_admin domains)",
+            "minLength": 1,
+            "type": "string"
+          },
+          "mailboxId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the mailbox receiving mail to unknown addresses on the domain; null turns the catch-all off"
+          }
+        },
+        "required": [
+          "domainId",
+          "mailboxId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.domain_set_catch_all",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "id": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -22565,6 +22620,7 @@
             "type": "string"
           },
           "groupId": {
+            "description": "the group whose members read it (members_group_list); or ownerId",
             "minLength": 1,
             "type": "string"
           },
@@ -22572,11 +22628,15 @@
             "description": "the part before the @",
             "minLength": 1,
             "type": "string"
+          },
+          "ownerId": {
+            "description": "the one member who reads and answers it (members_list); or groupId",
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
           "domainId",
-          "groupId",
           "localPart"
         ],
         "type": "object"
@@ -22718,6 +22778,44 @@
       },
       "module": "email",
       "name": "email.mailbox_set_disabled",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "mailboxId": {
+            "description": "the mailbox id (email.mailbox_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "memberId": {
+            "description": "the member who owns it from now on",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailboxId",
+          "memberId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.mailbox_set_owner",
       "output": null,
       "permission": {
         "roles": [

@@ -3500,6 +3500,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.domain_set_catch_all": {
+    input: {
+      "domainId": string
+      "mailboxId": string | null
+    }
+    output: unknown
+  }
   "email.domain_set_receiving": {
     input: {
       "id": string
@@ -3752,8 +3759,9 @@ export type CoreApiTools = {
     input: {
       "displayName"?: string | null
       "domainId": string
-      "groupId": string
+      "groupId"?: string
       "localPart": string
+      "ownerId"?: string
     }
     output: unknown
   }
@@ -3779,6 +3787,13 @@ export type CoreApiTools = {
     input: {
       "disabled": boolean
       "mailboxId": string
+    }
+    output: unknown
+  }
+  "email.mailbox_set_owner": {
+    input: {
+      "mailboxId": string
+      "memberId": string
     }
     output: unknown
   }
@@ -6822,6 +6837,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.domain_delete",
   "email.domain_list",
   "email.domain_recheck",
+  "email.domain_set_catch_all",
   "email.domain_set_receiving",
   "email.domain_set_tracking",
   "email.flow_create",
@@ -6859,6 +6875,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mailbox_list",
   "email.mailbox_set_address",
   "email.mailbox_set_disabled",
+  "email.mailbox_set_owner",
   "email.recipient_suggest",
   "email.reputation_check",
   "email.reputation_get",
