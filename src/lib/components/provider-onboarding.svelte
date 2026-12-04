@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
   import { m } from '$lib/paraglide/messages.js'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
 
   let {
     byokUiEnabled = true,
