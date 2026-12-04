@@ -37,6 +37,18 @@ export function memoryTeamQuestionStore(): TeamQuestionStore & {
       q.updatedAt = answer.createdAt
       return copy(q)
     },
+    async getAnswer(id) {
+      const a = answerRows.find((r) => r.id === id)
+      return a ? { ...a } : null
+    },
+    async editAnswer(id, body, at) {
+      const a = answerRows.find((r) => r.id === id)
+      const q = a ? questions.get(a.questionId) : undefined
+      if (!a || !q || q.status !== 'open') return null
+      Object.assign(a, { body, editedAt: at })
+      q.updatedAt = at
+      return { ...a }
+    },
     async close(id, at) {
       const q = questions.get(id)
       if (!q || q.status !== 'open') return null

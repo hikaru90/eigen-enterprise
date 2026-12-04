@@ -30,6 +30,8 @@ export type TeamQuestionAnswer = {
   body: string
   createdVia: QuestionVia
   createdAt: Date
+  /** When its author last changed the text; null = never edited. */
+  editedAt: Date | null
 }
 
 /** Who reads: the person and the groups they are in right now. */
@@ -42,6 +44,10 @@ export type TeamQuestionStore = {
   listVisible(viewer: QuestionViewer): Promise<TeamQuestion[]>
   /** Adds the answer while the question is open; null when it is gone or closed. */
   addAnswer(answer: TeamQuestionAnswer): Promise<TeamQuestion | null>
+  /** One answer by id; null when there is none. */
+  getAnswer(id: string): Promise<TeamQuestionAnswer | null>
+  /** Replaces an answer's text while its question is open; null when the answer is gone or the question closed. */
+  editAnswer(id: string, body: string, at: Date): Promise<TeamQuestionAnswer | null>
   /** Closes an open question; null when it is gone or already closed. */
   close(id: string, at: Date): Promise<TeamQuestion | null>
   /** The answers of these questions, oldest first. */
