@@ -16,7 +16,7 @@ export const AI_PRODUCTS = {
   calls: { label: 'Calls', description: 'The brain’s answers and recaps in calls.' },
   recap: { label: 'Daily recap', description: 'Each member’s short morning summary of what happened.' },
   contacts: { label: 'Contacts', description: 'Reading contacts out of text and suggesting next steps.' },
-  calendar: { label: 'Calendar', description: 'Appointment proposals from mail.' },
+  calendar: { label: 'Calendar', description: 'Appointment proposals from mail, events from a description.' },
   handover: { label: 'Handover', description: 'Handover sentences.' },
   repos: { label: 'Repos', description: 'Repository summaries.' },
   branding: { label: 'Branding', description: 'Brand extraction, captions and material texts.' },
@@ -110,6 +110,7 @@ export const AI_TASKS = {
   'contacts.next_up': { product: 'contacts', label: 'Next steps', op: 'contacts_next_up' },
 
   'calendar.mail_proposal': { product: 'calendar', label: 'Appointments from mail', op: 'calendar_mail_proposal' },
+  'calendar.event_parse': { product: 'calendar', label: 'Events from a description' },
 
   'handover.sentence': { product: 'handover', label: 'Handover sentences', op: 'handover_sentence' },
 

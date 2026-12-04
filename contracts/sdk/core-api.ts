@@ -707,6 +707,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.event_parse": {
+    input: {
+      "text": string
+      "time_zone": string
+    }
+    output: unknown
+  }
   "calendar.free_busy": {
     input: {
       "from"?: string
@@ -6631,6 +6638,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.delete_event",
   "calendar.disconnect",
   "calendar.dismiss_proposal",
+  "calendar.event_parse",
   "calendar.free_busy",
   "calendar.invite_to_call",
   "calendar.list",

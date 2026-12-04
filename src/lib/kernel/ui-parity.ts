@@ -132,6 +132,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/calendar ?/disconnectCalendar': tool('calendar.disconnect'),
   '/(nucleus)/m/calendar ?/syncCalendar': tool('calendar.sync_now'),
   '/(nucleus)/m/calendar ?/dismissProposal': tool('calendar.dismiss_proposal'),
+  '/(nucleus)/m/calendar ?/parse': tool('calendar.event_parse'),
   '/(nucleus)/m/calendar ?/preferences': tool('calendar.set_default_visibility'),
   '/(nucleus)/m/calendar ?/reminder': tool('calendar.set_reminder'),
   '/(nucleus)/m/calendar ?/removeCall': tool('calendar.remove_call'),

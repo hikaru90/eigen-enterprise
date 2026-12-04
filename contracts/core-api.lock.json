@@ -4252,6 +4252,45 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "text": {
+            "description": "the event in the person's own words, e.g. \"next Tuesday from 2 to 3 lunch with Ana, every week\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "IANA zone the words are meant in, e.g. Europe/Berlin (the person's own)",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.event_parse",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "from": {
             "description": "start of the range (inclusive); defaults to the start of today (UTC)",
             "minLength": 1,

@@ -1,5 +1,6 @@
 import { WIKI_DECISION_KINDS } from '$lib/server/brain/wiki/decision-kinds'
 import { decisionKindCatalog } from '$lib/server/decisions/kind'
+import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { brainMetaLevel } from './memory/brain-report'
@@ -18,4 +19,4 @@ import { websitePageAudience } from './website/decision-kinds'
  * catalog fails at load when two kinds share an id. decisions.kinds reads it; a question in
  * Needs you is answered from its kind's closed set.
  */
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, brainEntityDuplicate, ...WIKI_DECISION_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS])
