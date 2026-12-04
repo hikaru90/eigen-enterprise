@@ -2,6 +2,16 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Round 7: five streams merged (plan `plan/wishes-2026-12-04-round-7.md`; owner: "get them from both machines through the MCP … sub agents on low … commit push and then cut a release")
+
+- **Owner decisions:** no deploy this round, release only (the MCP keys run as no person, so kernel.release_install can't be driven; owner installs from Settings → Updates). Brain port: export carries vectors + embedding-model manifest. Onboarding-with-email (cerberus b9da619e) is a website-repo problem, dropped.
+- **R1 (ee-one 76c66c6c)** `442a6663`: GET / 500 fixed. `email.mail_list` returns `from` as `{name,address}`; the dashboard inbox builder passed it straight to a `z.string()` schema. Builder now shows the name or the address; schema unchanged.
+- **R2 (ee-one 8b82528d, f2b2174a)** `63fc0001`: dashboard, patterns card and questions card on theme tokens (dark mode was black on black on white); Company brain first in the default section order (UI and dashboard.sections agree; saved orders kept).
+- **R3 (ee-one f62fc178)** `26199294`: a 1:1 DM shows the questions you and that person asked each other, with "Ask {name} a question" in place. `questions.list` gains `with_person`; `/api/messages/questions/[personId]` → questions.list / questions.ask (ui-parity mapped).
+- **R4 (ee-one 29a13de3)** `1c79efd3`: **decision change** — the company export now includes embedding columns (and `brain_wiki_page_embedding`) with a `manifest.json` `vectors` section naming the model and dimensions; private rows still carry none. Reuse-or-re-embed logic (`export/company/vectors.ts`) is unit-tested, but **there is no company import yet** (moves go through `ee restore`, which already carries vectors), so nothing calls it. Open: a real company import; the sealed company graph and the AGE graphs stay excluded.
+- **R5 (cerberus 84eb1492)** `25b21385`: Cmd-K/search.quick reads the caller's UI language; modules match every language's name from the sidebar's catalog ("Ablage" finds Drive), titles in the user's language. Open: non-module results aren't localised in search.quick yet.
+- Integration in `.claude/worktrees/r7-integrate` because the main checkout carries another session's uncommitted brain-overview work (untouched).
+
 ## 2026-12-04 — Mail domains follow the SES account mail runs on now (os.cerberusblue.com receiving)
 
 - **Found:** cerberusblue.com mail still lands at Outlook because its MX in Cloudflare still names `cerberusblue-com.mail.protection.outlook.com`. The box moved from own SES (eu-central-1) to eigenEnterprise Mail (eu-north-1), but the `mail_domains` row kept `region = eu-central-1` and the old DKIM tokens, and as a verified row it was never re-checked. So after the owner turned receiving on, the domain page asked for `inbound-smtp.eu-central-1` — the old account.
