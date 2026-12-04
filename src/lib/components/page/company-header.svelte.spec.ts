@@ -11,9 +11,15 @@ describe('company-header: the Company area header (d432ec2c, 8a2ddc1d)', () => {
   it('titles the page Company and lists AI Co-workers and Brand among its tabs, the current one marked', async () => {
     render(CompanyHeader, { props: { capabilities: caps(CAPABILITIES), current: 'coworkers' } })
     await expect.element(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
-    await expect.element(page.getByTestId('company-nav-coworkers')).toHaveTextContent('AI Co-workers')
-    await expect.element(page.getByTestId('company-nav-coworkers')).toHaveAttribute('href', '/coworkers')
-    await expect.element(page.getByTestId('company-nav-coworkers')).toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(page.getByTestId('company-nav-coworkers'))
+      .toHaveTextContent('AI Co-workers')
+    await expect
+      .element(page.getByTestId('company-nav-coworkers'))
+      .toHaveAttribute('href', '/coworkers')
+    await expect
+      .element(page.getByTestId('company-nav-coworkers'))
+      .toHaveAttribute('aria-current', 'page')
     await expect.element(page.getByTestId('company-nav-brand')).toHaveAttribute('href', '/brand')
     await expect.element(page.getByTestId('company-nav-brand')).not.toHaveAttribute('aria-current')
     await expect.element(page.getByTestId('company-nav-members')).toBeVisible()
@@ -21,8 +27,21 @@ describe('company-header: the Company area header (d432ec2c, 8a2ddc1d)', () => {
 
   it('offers a member only the sections they may open', async () => {
     render(CompanyHeader, { props: { capabilities: caps([]), current: 'brand' } })
-    await expect.element(page.getByTestId('company-nav-brand')).toHaveAttribute('aria-current', 'page')
+    await expect
+      .element(page.getByTestId('company-nav-brand'))
+      .toHaveAttribute('aria-current', 'page')
     await expect.element(page.getByTestId('company-nav-members')).not.toBeInTheDocument()
     await expect.element(page.getByTestId('company-nav-company')).not.toBeInTheDocument()
+  })
+
+  it('has the company brain as a tab, "Company brain", leading to what the brain knows (owner, 2026-12-04)', async () => {
+    render(CompanyHeader, { props: { capabilities: caps([]), current: 'brain' } })
+    await expect.element(page.getByTestId('company-nav-brain')).toHaveTextContent('Company brain')
+    await expect
+      .element(page.getByTestId('company-nav-brain'))
+      .toHaveAttribute('href', '/m/memory/capture')
+    await expect
+      .element(page.getByTestId('company-nav-brain'))
+      .toHaveAttribute('aria-current', 'page')
   })
 })

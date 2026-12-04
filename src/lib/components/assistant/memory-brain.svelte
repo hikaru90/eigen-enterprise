@@ -10,7 +10,8 @@
    * person said) floats a small "+1" off it — keyed by the save, so each one plays once. With
    * reduced motion the "+1" only fades, it does not move.
    * The mark is the door to the company brain's own pages (wish b3333130): clicking it opens
-   * "Company brain" (What the brain knows, at /m/memory/capture, with links to its sub-pages).
+   * "Company brain" (What the brain knows, at /m/memory/capture, with links to its sub-pages) —
+   * a tab of the Company page since 2026-12-04 (owner), so the sidebar shows Company, not Projects.
    */
   let { saved, active = false }: { saved: MemorySave | null; active?: boolean } = $props()
 </script>

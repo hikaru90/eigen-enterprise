@@ -74,14 +74,22 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     await expect(page.getByTestId('module-status')).toHaveText('Active')
     await expect(page.getByText('Not active')).toHaveCount(0)
     await expect(page.getByTestId('my-work')).toBeVisible()
-    await expect(page.getByTestId('memory-tab-description')).toHaveText('Everything assigned to you, and where it comes from.')
+    await expect(page.getByTestId('memory-tab-description')).toHaveText(
+      'Everything assigned to you, and where it comes from.',
+    )
     await page.screenshot({ path: `${SHOTS}/tasks-landing.png`, fullPage: true })
   })
 
   await test.step('the Ask bar brain opens the Company brain; its Settings saves one', async () => {
     await page.getByTestId('assistant-bar-brain-link').click()
     await expect(page).toHaveURL(/\/m\/memory\/capture$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Company brain' })).toBeVisible()
+    // A Company tab (owner, 2026-12-04): the Company header, "Company brain" current, Company in the sidebar.
+    await expect(page.getByRole('heading', { level: 1, name: 'Company' })).toBeVisible()
+    await expect(page.getByTestId('company-nav-brain')).toHaveAttribute('aria-current', 'page')
+    await expect(
+      page.getByTestId('shell-sidebar').getByTestId('shell-nav-company'),
+    ).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('memory-tab-knows')).toHaveAttribute('aria-current', 'page')
     await page.getByTestId('memory-tab-settings').click()
     await expect(page).toHaveURL(/\/m\/memory\/settings$/)
     // Typed before hydration, the value is reset by hydration and Save sends the old one.
@@ -149,7 +157,7 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     // A tab click before hydration is a document load, and the Mark done click
     // after it would land on server-rendered markup with no handler.
     await waitForHydration(page)
-    const known =page.getByTestId('brain-knows-row').filter({ hasText: `flyer order ${stamp}` })
+    const known = page.getByTestId('brain-knows-row').filter({ hasText: `flyer order ${stamp}` })
     await expect(known).toBeVisible({ timeout: 30_000 })
     await expect(known.getByTestId('brain-knows-source')).toHaveText('Typed or spoken in the app')
     await expect(known.getByTestId('brain-knows-category')).toHaveText('task')
