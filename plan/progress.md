@@ -2,15 +2,52 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Round 5: six streams merged (plan `plan/wishes-2026-12-04-round-5.md`; owner: "plan, use sub agents on low, fix them, commit, push, cut a new release … you're on your own")
+
+- **Inline (`d948ac13`):**
+  - Recap `release.json` 1.0.0 → 1.1.0. S5 had changed the code under the same version.
+  - `PRODUCTION_BRAIN_TURN_CONTEXT = 'wiki'` (owner: hybrid).
+  - `/api/memory/export` and `memory-export.ts` removed. They weren't open before: 401 without a session, and API keys were refused there.
+- **Recap "can't be switched on" (owner report):** both production instances run 0.5.59. Its recap still `requires: ['chat-gateway']`, which no install has, so activation was always refused. The fix (S5) came with v0.5.60, which isn't installed yet. There's no activation record on cerberus, so the system seed switches recap on with the first 0.5.60+ start.
+- **W1 assistant (`b8807456`):** no onboarding block on ordinary turns (owner and member); old blocks stripped from replayed history and from summaries (exact `[company onboarding context]` delimiters); compaction never carries setup as a next step; `skip_founding` unpinned and reworded; an active journey idle for over 24 h is abandoned.
+  - **Removed (announced):** the onboarding context block; the `[[onboarding:website:start]]` marker (the chat no longer opens the founding journey by itself; the welcome wizard and `website.found_company` still do); the `ORCHESTRATOR_ONBOARDING_PROMPT` section.
+- **W2 Drive uploads (`5d33baa8`, `f98ff9f3`, wish 39774b9d):**
+  - Files up to 5 GB (`DRIVE_MAX_FILE_BYTES`). Over 32 MB they go up in 32 MB resumable parts into one staged `.part` file (`/api/drive/upload/sessions`); before, ee's `BODY_SIZE_LIMIT` 110M cut off big single requests. `DRIVE_MAX_UPLOAD_BYTES` now only means one request.
+  - Folder uploads: the client names each file explicitly (the browser had sent `Folder/file`, refused for its `/`). Inferred, not reproduced in a browser: check on the box.
+  - Stale `.part` files are swept after 24 h. Upload sessions live in process memory, so a restart makes the browser resend that file.
+- **W3 Questions (`4928427e`, wish 16f6c533):** `questions.edit_answer` lets the author edit while the question is open; "(edited)" is shown; migration 0235. The old brain entry for the answer stays next to the new one (no link column yet).
+- **W4 Calendar sync:** see the entry below (migration renumbered to 0237).
+- **W5 Drive S3 (`f0e500c1`, `46508b6e`):** Settings → Drive storage, the `drive.storage_*` tools, and migration 0236 (renumbered from 0235).
+  - S3-compatible storage; objects encrypted as on disk, under opaque names; a write fails loud.
+  - A resumable copy job; reads check the bucket, then the disk.
+  - Limits: no way back to local; brand/profile/logo files stay on disk; single PutObject (5 GB); the disk copies stay after the copy. Details in `plan/phase-drive-storage.md`.
+- **W6 ee (`97bd1bf7`…`04256fc4`):**
+  - Reconcile refuses while an installer holds the box.
+  - The update watch waits up to 60 s for the live slot.
+  - A rollback never leaves ee older than the one running.
+  - `ee.json` has `"watchdog": {"path":"/healthz"}`.
+  - The owner gets a bell + push on `workload.watchdog_restarted` / `_restart_failed`.
+  - New `substrate.health` read tool.
+  - The ee fixes only help from the update after the next one, since the first update still runs the old installer.
+- **Merge:** migrations 0235 questions, 0236 drive_storage, 0237 calendar_sync. Surface, contract and parity regenerated. `npm run check` 0 errors; migration lint clean.
+- **Owner decisions this round:** S3 as a Drive storage option (built). Admins seeing private files and contacts is fine (German law: the work is the company's), so that leak is closed as by design. Website off ≠ no static site; the real issue was the chat nudging (fixed in W1). Opper billing waits until billing is set up. Brand → Marketing: not now. Messages status card shown twice: undecided.
+- **Open:**
+  - Confirm folder uploads and 5 GB uploads on the box.
+  - Real Google/Microsoft OAuth after the owner sets the secrets.
+  - Incident step 12 (`DB_POOL_MAX=20`) and step 13 (runbook).
+  - Brain throughput; prod entity merges.
+  - Gate branches `smarter-gate` and `t3/e2e-line-level-test-selection` are still unmerged.
+
 ## 2026-12-04 — Board sweep (both MCPs) + open points; owner decisions
 
-- **New wish:** cerberus 39774b9d: Drive files over 500 MB fail; a folder upload creates the folders but no files. Not started.
+- **New wish:** cerberus 39774b9d: Drive files over 500 MB fail; a folder upload creates the folders but no files. Built in round 5 W2 (entry above).
 - **Owner decisions:**
   - 52436cb1 "delete brand material": Brand is already out of the sidebar (now under Company, round 4 S3). The Material tab is not changed.
   - 16f6c533 "edit my answers": this means **Questions for staff** (Memory › Questions). Members can edit their own answer, with a registry tool in the same change.
   - Brain turn context: **turn on `hybrid` now** (`PRODUCTION_BRAIN_TURN_CONTEXT`, `src/lib/server/boot.ts`) without waiting for the W6 benchmark. The benchmark still runs later, once a key is available.
   - Calendar: **build Google + Microsoft two-way sync**. The owner registers the OAuth apps (`plan/calendar-oauth-setup.md`).
 - **Open engineering, carried over:** the ee update race (3 fixes from the 0.5.59 entry); root `ee.json` watchdog key (os isn't watched yet); incident steps 10, 11 and 13; background connections pinned across LLM calls; brain throughput; prod entity merges; `.part` sweep; unmerged gate branches `smarter-gate` and `t3/e2e-line-level-test-selection`; stale branches to prune.
+
 - **Owner calls still open:** Drive S3 + encryption v2 (4 decisions); admins seeing private Drive files and contacts; Website off → public site down?; per-company invoicing on the shared Opper key; `/api/memory/export`; Messages status card shown twice; renaming Brand/Contribute; the default customer update policy.
 ## 2026-12-04 — Round 5 W4: Calendar two-way sync with Google Calendar and Microsoft 365 (K5/K6 v1)
 
