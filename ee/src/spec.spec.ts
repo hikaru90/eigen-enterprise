@@ -125,6 +125,13 @@ describe('the chromium capability', () => {
   })
 })
 
+describe('the os release ee.json', () => {
+  it('declares the liveness watchdog on /healthz (the second step of the 12-03 rollout)', () => {
+    const os = appContractSchema.parse(JSON.parse(readFileSync(new URL('../../ee.json', import.meta.url), 'utf8')))
+    expect(os.watchdog).toEqual({ path: '/healthz', intervalSeconds: 30 })
+  })
+})
+
 describe('routes', () => {
   it('rejects duplicate hosts', () => {
     expect(() =>
