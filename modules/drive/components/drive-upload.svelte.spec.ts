@@ -260,3 +260,114 @@ describe('uploads never hold the page', () => {
     await expect.poll(rowNames).toEqual(['old.txt', 'a.txt'])
   })
 })
+
+/** A fake dropped folder tree: `{ name: content | subtree }`; readEntries hands out at most 100 at a time. */
+type Tree = { [name: string]: string | Tree }
+function entryOf(name: string, node: string | Tree): FileSystemEntry {
+  if (typeof node === 'string')
+    return { name, isFile: true, isDirectory: false, file: (ok: (f: File) => void) => setTimeout(() => ok(new File([node], name)), 0) } as unknown as FileSystemEntry
+  const kids = Object.entries(node).map(([n, c]) => entryOf(n, c))
+  return {
+    name,
+    isFile: false,
+    isDirectory: true,
+    createReader: () => {
+      let at = 0
+      return {
+        readEntries: (ok: (b: FileSystemEntry[]) => void) =>
+          setTimeout(() => {
+            const batch = kids.slice(at, at + 100)
+            at += batch.length
+            ok(batch)
+          }, 0),
+      }
+    },
+  } as unknown as FileSystemEntry
+}
+/** A drop whose items vanish once the drop handler returns, as browsers do. */
+function folderDrop(roots: Record<string, string | Tree>) {
+  let live = true
+  const items = Object.entries(roots).map(([n, c]) => {
+    const entry = entryOf(n, c)
+    return {
+      kind: 'file',
+      type: '',
+      webkitGetAsEntry: () => (live ? entry : null),
+      getAsFile: () => (live && entry.isFile ? new File([c as string], n) : null),
+    }
+  })
+  const data = { types: ['Files'], items, files: [], dropEffect: 'copy', effectAllowed: 'all' } as unknown as DataTransfer
+  return { data, end: () => (live = false) }
+}
+function dropOn(el: Element, data: DataTransfer, end: () => void) {
+  for (const type of ['dragenter', 'dragover', 'drop']) {
+    const ev = new DragEvent(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'dataTransfer', { value: data })
+    el.dispatchEvent(ev)
+  }
+  end()
+}
+
+describe('one upload path for files and folders, recursive (wish 39774b9d)', () => {
+  function folderServer() {
+    let n = 0
+    api.createFolder.mockImplementation(async (parentId: string | null, name: string) => ({
+      type: 'folder', id: `d${++n}-${name}`, name, parentId, ownerId: 'u1', updatedAt: at, trashedAt: null,
+    }))
+    send.mockImplementation(async (_folderId: string | null, f: File) => landedAs(f))
+  }
+  const sent = () => send.mock.calls.map(([id, f]) => `${id}:${(f as File).name}`).sort()
+
+  it('a dropped mix of a file and a nested folder (150 files, an empty folder) uploads every file into its own folder', async () => {
+    folderServer()
+    render(DriveBrowser, { props })
+    const many: Tree = {}
+    for (let i = 0; i < 150; i++) many[`p${i}.txt`] = 'x'
+    const { data, end } = folderDrop({
+      'loose.txt': 'l',
+      Trip: { 'a.jpg': 'a', 'day 1': { 'b.jpg': 'b', deep: { 'c.jpg': 'c' } }, empty: {}, many },
+    })
+    dropOn(page.getByTestId('drive-dropzone').element(), data, end)
+    await expect.poll(() => send.mock.calls.length, { timeout: 10_000 }).toBe(154)
+    const folders = api.createFolder.mock.calls.map(([p, n]) => `${p}>${n}`).sort()
+    expect(folders).toEqual(['d1-Trip>day 1', 'd1-Trip>empty', 'd1-Trip>many', 'd2-day 1>deep', 'f0>Trip'].sort())
+    const s = sent()
+    expect(s).toContain('f0:loose.txt')
+    expect(s).toContain('d1-Trip:a.jpg')
+    expect(s.filter((x) => x.startsWith('d') && x.includes('day 1:'))).toEqual([expect.stringMatching(/day 1:b\.jpg$/)])
+    expect(s.filter((x) => x.endsWith(':c.jpg'))).toEqual([expect.stringMatching(/deep:c\.jpg$/)])
+    expect(s.filter((x) => x.includes('-many:'))).toHaveLength(150)
+  })
+
+  it('a folder dropped onto a folder row goes inside that folder', async () => {
+    folderServer()
+    const sub = { ...existing, type: 'folder' as const, id: 'f9', name: 'Inbox' }
+    render(DriveBrowser, { props: { ...props, items: [sub] } })
+    const { data, end } = folderDrop({ Pics: { 'x.png': 'x' } })
+    const row = page.getByTestId('drive-row').element().querySelector('[data-drop-folder]') ?? page.getByTestId('drive-row').element()
+    dropOn(row, data, end)
+    await expect.poll(() => sent()).toEqual(['d1-Pics:x.png'])
+    expect(api.createFolder.mock.calls).toEqual([['f9', 'Pics']])
+  })
+
+  it('a folder dropped onto a breadcrumb goes into that ancestor folder', async () => {
+    folderServer()
+    render(DriveBrowser, { props: { ...props, folderId: 'f1', path: [{ id: 'f0', name: 'Top' }, { id: 'f1', name: 'Sub' }] } })
+    const { data, end } = folderDrop({ Pics: { 'x.png': 'x' } })
+    dropOn(page.getByTestId('drive-path').getByText('Top').element(), data, end)
+    await expect.poll(() => sent()).toEqual(['d1-Pics:x.png'])
+    expect(api.createFolder.mock.calls).toEqual([['f0', 'Pics']])
+  })
+
+  it('a folder chosen in the picker uploads every file into its recreated folders', async () => {
+    folderServer()
+    render(DriveBrowser, { props })
+    const picked = ['Trip/a.jpg', 'Trip/day 1/b.jpg'].map((rel) => {
+      const f = new File(['z'], rel.split('/').pop()!)
+      Object.defineProperty(f, 'webkitRelativePath', { value: rel })
+      return f
+    })
+    choose('drive-upload-folder-input', picked)
+    await expect.poll(() => sent()).toEqual(['d1-Trip:a.jpg', 'd2-day 1:b.jpg'])
+  })
+})
