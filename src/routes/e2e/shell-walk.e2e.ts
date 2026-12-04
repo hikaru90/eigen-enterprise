@@ -183,7 +183,7 @@ test('every navigation entry and settings section renders inside the one shell',
     ['/m/memory/tasks', 'memory'],
     ['/m/memory/projects', 'memory'],
     // The company brain is a Company tab (wish b3200002): its pages mark Company, not Projects.
-    ['/m/memory/capture', 'company-link'],
+    ['/m/memory/capture', 'company'],
     ['/assistant', null],
     ['/assistant/activity', null],
     ['/m/website/settings', 'website'],
