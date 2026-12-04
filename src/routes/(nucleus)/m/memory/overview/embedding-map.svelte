@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { BrainEmbeddingMap, BrainEmbeddingPoint } from '$lib/server/brain/overview'
   import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
-  import { resolveAppPath } from '$lib/navigation/resolve-app-path'
   import { ENTITY_COLOR, entityKindLabel, moduleColor, moduleLabel, sourceKindLabel, WIKI_COLOR } from '$lib/memory/brain-overview'
+  import { resolveAppPath } from '$lib/navigation/resolve-app-path'
   import { m } from '$lib/paraglide/messages.js'
+  import type { BrainEmbeddingMap, BrainEmbeddingPoint } from '$lib/server/brain/overview'
 
   /**
    * The company brain by meaning (owner, 2026-12-04; modelled on eigen's embedding map, flat): every
@@ -60,6 +60,7 @@
 
   function open(point: BrainEmbeddingPoint) {
     // Item links are app paths the reporting module gave (brain_item.ref).
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolveAppPath() is resolve() for a path held in data
     if (point.href?.startsWith('/')) void goto(resolveAppPath(point.href))
   }
 
