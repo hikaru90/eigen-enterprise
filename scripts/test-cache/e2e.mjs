@@ -88,7 +88,7 @@ function record() {
     return log(`no Playwright report from this run (${playwrightReport}); not recording it`)
   }
   const selected = new Set(sel.files)
-  const passed = passedE2eFiles(JSON.parse(fs.readFileSync(playwrightReport, 'utf8')), sel.files).filter((f) => selected.has(f))
+  const passed = passedE2eFiles(JSON.parse(fs.readFileSync(playwrightReport, 'utf8')), sel.files, { runOk: run.status === 0 }).filter((f) => selected.has(f))
   if (passed.length === 0) return log('no file passed; nothing to record')
   const read = (name) => {
     const p = path.join(out, name)

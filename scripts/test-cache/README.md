@@ -22,6 +22,18 @@ when others failed. So a release gate that fails one file after ten minutes re-r
 prints what it would run and why, without running anything. It never starts more harness
 stacks (Playwright workers, `E2E_WORKERS`) than there are files to run.
 
+What always runs every e2e file: the toolchain (`package.json` / lockfile beyond a release bump,
+Vite/Svelte/TS config), non-additive migrations, the Playwright config and harness, mocks,
+`static/`, `src/app.html`, the hooks (`src/hooks*.ts`), `.env*`, the gate scripts (`push.sh`,
+`ci-gate.sh`, `ci-local.sh`, `gate-step.sh`, `gate-cache.mjs`, `tag-gate.sh`, `release.sh`,
+`e2e.sh`, this directory), code that ran only at server start, and a changed non-code file under
+`src/` or `modules/` (SQL, JSON or templates read from disk) that no recorded run touched:
+coverage cannot see it, so nothing says which tests rely on it. A file never recorded runs.
+
+A selected file the Playwright report does not list (every test filtered out, like the
+`@release` smoke) counts as passed only when the run exited 0 and the report is not
+`interrupted`; a run stopped early never reached it, so it keeps its last green commit.
+
 ## Changes narrowed to the code they reach (`derive.mjs`)
 
 These used to re-run everything; now they count as the code they actually reach:

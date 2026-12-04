@@ -44,6 +44,11 @@ describe('globalTrigger', () => {
     // A bump never excuses another file.
     expect(globalTrigger('unit', 'drizzle/0200_x.sql', new Set(['drizzle/0200_x.sql']))).toBeTruthy()
   })
+  it('e2e re-runs everything for server/client hooks, env files and the gate scripts', () => {
+    for (const p of ['src/hooks.server.ts', 'src/hooks.client.ts', 'src/hooks.ts', '.env.example', '.env', 'scripts/push.sh', 'scripts/ci-gate.sh', 'scripts/ci-local.sh', 'scripts/gate-step.sh', 'scripts/gate-cache.mjs', 'scripts/tag-gate.sh', 'scripts/release.sh']) {
+      expect(globalTrigger('e2e', p), p).toBeTruthy()
+    }
+  })
   it('ordinary source, e2e spec files and e2e helpers are not global (helpers count through the test-side imports)', () => {
     for (const p of ['modules/email/inbox/service.ts', 'src/routes/e2e/drive.e2e.ts', 'src/routes/e2e/test-helpers.ts', 'plan/progress.md']) {
       expect(globalTrigger('e2e', p), p).toBeFalsy()
@@ -120,6 +125,20 @@ describe('selectE2e (each file against the commit it last passed on)', () => {
   })
   it('runs nothing recorded when no recorded code changed', () => {
     expect(selectE2e({ allE2e, state, changesByBase: since(['plan/progress.md', 'src/cli/main.ts']) }).files).toEqual([C])
+  })
+  it('a changed runtime file coverage cannot record (no JS: sql, json read from disk, templates) with no record runs everything', () => {
+    for (const f of ['modules/email/templates/welcome.html', 'modules/drive/manifest.json', 'src/lib/server/brain/prompt.md', 'src/lib/server/db/seed.sql']) {
+      const r = selectE2e({ allE2e, state, changesByBase: since([f]) })
+      expect(r.all, f).toBe(true)
+      expect(r.why[A], f).toMatch(/no coverage record/)
+    }
+  })
+  it('a recorded non-code file still selects only the files that touched it', () => {
+    const s2 = { ...state, files: { ...state.files, [B]: { ...state.files[B], deps: [...state.files[B].deps, 'modules/drive/manifest.json'] } } }
+    expect(selectE2e({ allE2e, state: s2, changesByBase: since(['modules/drive/manifest.json']) }).files).toEqual([B, C])
+  })
+  it('specs, unit tests and docs under runtime dirs never force a full run', () => {
+    expect(selectE2e({ allE2e, state, changesByBase: since(['modules/email/service.spec.ts', 'src/lib/x.test.ts', 'modules/email/README.md']) }).files).toEqual([C])
   })
   it('a changed e2e file runs itself', () => {
     expect(selectE2e({ allE2e, state, changesByBase: since([B]) }).files).toContain(B)
@@ -227,7 +246,15 @@ describe('passedE2eFiles (Playwright JSON report)', () => {
     expect(passedE2eFiles(report)).toEqual(['src/routes/e2e/a.e2e.ts'])
   })
   it('a selected file the report does not list (every test filtered out, e.g. @release) passed with nothing run', () => {
-    expect(passedE2eFiles(report, ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/b.e2e.ts', 'src/routes/e2e/release.e2e.ts'])).toEqual(['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts'])
+    expect(passedE2eFiles(report, ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/b.e2e.ts', 'src/routes/e2e/release.e2e.ts'], { runOk: true })).toEqual(['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts'])
+  })
+  it('an unlisted selected file counts only when the run exited cleanly (an interrupted run or max-failures stop never reaches it)', () => {
+    const sel = ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts']
+    expect(passedE2eFiles(report, sel, { runOk: false })).toEqual(['src/routes/e2e/a.e2e.ts'])
+    expect(passedE2eFiles(report, sel, { runOk: true })).toEqual(sel)
+  })
+  it('an interrupted report vouches for no unlisted file even with a clean exit', () => {
+    expect(passedE2eFiles({ ...report, status: 'interrupted' }, ['src/routes/e2e/release.e2e.ts'], { runOk: true })).toEqual(['src/routes/e2e/a.e2e.ts'])
   })
   it('a run-level error (global setup, a crashed worker) vouches for nothing', () => {
     expect(passedE2eFiles({ ...report, errors: [{ message: 'boom' }] }, ['src/routes/e2e/release.e2e.ts'])).toEqual([])

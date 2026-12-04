@@ -39,7 +39,20 @@ const E2E_EVERYWHERE = [
   /^static\//,
   /^src\/app\.(html|d\.ts)$/,
   /^src\/service-worker/,
+  // Every request passes the hooks; env files decide what the server boots with; the gate
+  // scripts decide what runs and what counts as green.
+  /^src\/hooks(\.(server|client))?\.[jt]s$/,
+  /^\.env(\..+)?$/,
+  /^scripts\/(push|ci-gate|ci-local|gate-step)\.sh$/,
+  /^scripts\/gate-cache\.mjs$/,
 ]
+
+/** Where code the e2e server runs lives. */
+const RUNTIME = /^(src|modules)\//
+/** What the recorder can see: modules the dev server transforms. */
+const RECORDABLE = /\.([cm]?[jt]sx?|svelte)$/
+/** Never loaded by the running app. */
+const NOT_RUNTIME = /\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)(README|CHANGELOG)\.md$|^src\/routes\/e2e\//
 
 /** The root manifests a release commit (`[release] vX.Y.Z`) bumps. */
 const VERSIONED = new Set(['package.json', 'package-lock.json'])
@@ -212,6 +225,13 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
     if (c) {
       let global = c.global
       for (const f of c.changed) global ??= globalTrigger('e2e', f)
+      // A runtime file coverage cannot see (read from disk, sent as is) that no recorded run
+      // touched: nothing says which tests rely on it, so every file runs.
+      if (!global) {
+        const known = new Set([...inTests, ...Object.keys(state.importers), ...Object.values(state.importers).flat(), ...state.startup])
+        const blind = c.changed.find((f) => RUNTIME.test(f) && !RECORDABLE.test(f) && !NOT_RUNTIME.test(f) && !known.has(f))
+        if (blind) global = `${blind} has no coverage record (not code the recorder sees)`
+      }
       /** files judged by their changed lines (all hunks in functions), → those lines */
       const fnHunks = new Map()
       const fileLevel = []
@@ -290,12 +310,16 @@ export function selectE2e({ allE2e, state, changesByBase, testDeps = {}, linesBy
  * `selected` files the report does not list at all (every test in them filtered out, like the
  * @release smoke: nothing ran, nothing can fail). A run-level error (global setup, a crashed
  * worker, an aborted run) vouches for none.
- * @param {{ errors?: unknown[], suites?: any[] }} report
+ * Unlisted files count only when the run exited 0 (`runOk`) and the report is not interrupted:
+ * a run stopped early (max failures, a signal) never reached them, which is not a pass.
+ * @param {{ errors?: unknown[], suites?: any[], status?: string }} report
  * @param {string[]} [selected]
+ * @param {{ runOk?: boolean }} [opts]
  * @returns {string[]}
  */
-export function passedE2eFiles(report, selected = []) {
+export function passedE2eFiles(report, selected = [], { runOk = false } = {}) {
   if ((report.errors ?? []).length > 0) return []
+  const complete = runOk && report.status !== 'interrupted'
   /** @param {any} suite @returns {string[]} */
   const statuses = (suite) => [
     ...(suite.specs ?? []).flatMap((s) => (s.tests ?? []).map((t) => t.status)),
@@ -308,7 +332,7 @@ export function passedE2eFiles(report, selected = []) {
       return st.length > 0 && st.every((x) => x === 'expected' || x === 'skipped')
     })
     .map((s) => s.file)
-  return [...passed, ...selected.filter((f) => !listed.has(f))].sort()
+  return [...passed, ...(complete ? selected.filter((f) => !listed.has(f)) : [])].sort()
 }
 
 /**
