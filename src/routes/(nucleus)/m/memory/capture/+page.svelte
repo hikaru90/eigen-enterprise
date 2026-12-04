@@ -384,38 +384,41 @@
 <!-- One page scroll (wishes 7703e12c, f05239eb): the shell's content pane scrolls the whole
      page. No fixed-height box with its own clipped scroller: with the Lightning card and
      Patterns above it, that box left the list no room (on a phone, none at all). -->
-<div class="flex w-full max-w-4xl shrink-0 flex-col pt-6 pb-10 sm:px-3" data-testid="brain-knows">
-  <div class="relative z-10 shrink-0 space-y-4 bg-background px-5">
-    <TellTheBrain />
-    <a
-      href={resolve('/m/memory/capture/intake')}
-      class="inline-flex rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60"
-      data-testid="brain-knows-intake-link"
-    >
-      {m.memory_intake_open()}
-    </a>
-    <LightningCard />
-    <BrainPatterns />
-    {#if groundingQuestion && !groundingQuestionDismissed}
-      {#if groundingQuestion.kind === 'relevance'}
-        <GroundingQuestionCard
-          kind="relevance"
-          thoughtId={groundingQuestion.thoughtId}
-          snippet={groundingQuestion.snippet}
-          question={groundingQuestion.question}
-          onDismiss={dismissGroundingQuestion}
-          onSaved={dismissGroundingQuestion}
-        />
-      {:else}
-        <GroundingQuestionCard
-          kind="grounding"
-          facetKey={groundingQuestion.facetKey}
-          question={groundingQuestion.question}
-          onDismiss={dismissGroundingQuestion}
-          onSaved={dismissGroundingQuestion}
-        />
+<div class="flex w-full shrink-0 flex-col pt-6 pb-10 sm:px-3" data-testid="brain-knows">
+  <!-- Full width (wish e2fed409): on wide screens, input on the left, the Patterns cluster on the right. -->
+  <div class="relative z-10 grid shrink-0 gap-4 bg-background px-5 xl:grid-cols-2 xl:items-start">
+    <div class="min-w-0 space-y-4">
+      <TellTheBrain />
+      <a
+        href={resolve('/m/memory/capture/intake')}
+        class="inline-flex rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60"
+        data-testid="brain-knows-intake-link"
+      >
+        {m.memory_intake_open()}
+      </a>
+      <LightningCard />
+      {#if groundingQuestion && !groundingQuestionDismissed}
+        {#if groundingQuestion.kind === 'relevance'}
+          <GroundingQuestionCard
+            kind="relevance"
+            thoughtId={groundingQuestion.thoughtId}
+            snippet={groundingQuestion.snippet}
+            question={groundingQuestion.question}
+            onDismiss={dismissGroundingQuestion}
+            onSaved={dismissGroundingQuestion}
+          />
+        {:else}
+          <GroundingQuestionCard
+            kind="grounding"
+            facetKey={groundingQuestion.facetKey}
+            question={groundingQuestion.question}
+            onDismiss={dismissGroundingQuestion}
+            onSaved={dismissGroundingQuestion}
+          />
+        {/if}
       {/if}
-    {/if}
+    </div>
+    <div class="min-w-0"><BrainPatterns /></div>
   </div>
 
   <div class="relative z-0 flex flex-col px-5 pt-6">
