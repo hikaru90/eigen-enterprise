@@ -11,6 +11,7 @@ import {
   refuseOversizeBody,
   REQUEST_BODY_IDLE_TIMEOUT_MS,
   requestActor,
+  resolveMaxUploadBytes,
   RequestBodyStalledError,
   requestBodyStalledResponse,
   UploadConflictError,
@@ -65,14 +66,16 @@ const upload = (event: Parameters<RequestHandler>[0], slot: { release: (() => vo
   driveJson(event, async () => {
     const actor = requestActor(event)
     const drive = await driveService()
-    refuseOversizeBody(event.request, drive.maxUploadBytes + MULTIPART_ROOM, drive.maxUploadBytes)
+    // One request carries a file up to the request limit (DRIVE_MAX_UPLOAD_BYTES); bigger ones go up in parts (sessions/).
+    const limit = Math.min(drive.maxUploadBytes, resolveMaxUploadBytes(process.env))
+    refuseOversizeBody(event.request, limit + MULTIPART_ROOM, limit)
     slot.release = uploadSlots().take()
     if (!slot.release) throw new UploadsBusyError()
     let form: Awaited<ReturnType<typeof readMultipartUpload>>
     try {
       form = await readBodyWithIdleDeadline(
         event.request,
-        (r) => readMultipartUpload(r, { maxFileBytes: drive.maxUploadBytes, stage: (s) => drive.stageUpload(s) }),
+        (r) => readMultipartUpload(r, { maxFileBytes: limit, stage: (s) => drive.stageUpload(s) }),
         { idleMs: REQUEST_BODY_IDLE_TIMEOUT_MS },
       )
     } catch (err) {
@@ -98,7 +101,7 @@ const upload = (event: Parameters<RequestHandler>[0], slot: { release: (() => vo
         if (file.truncated) {
           await file.staged.discard()
           errors.push(
-            `“${file.name}” is more than ${formatBytes(drive.maxUploadBytes)}; files can be at most ${formatBytes(drive.maxUploadBytes)}.`,
+            `“${file.name}” is more than ${formatBytes(limit)}; files can be at most ${formatBytes(limit)} in one request.`,
           )
           continue
         }

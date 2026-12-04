@@ -2,8 +2,9 @@ import { join } from 'node:path'
 import { liveDriveAccess } from './access-port'
 import { BLOB_GC_GRACE_MS, sweepUnreferencedBlobs } from './blob-gc'
 import { dbDriveStore, dbEditLockStore } from './db-store'
-import { createDriveService, resolveMaxUploadBytes, type DriveService } from './service'
+import { createDriveService, resolveMaxFileBytes, type DriveService } from './service'
 import { createMemoryReindexHook } from './memory-reindex'
+import { sweepStaleStaging } from './upload-sessions'
 import { createDriveSourceWriter, type DriveSourceWriter } from './source-writer'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, sealPlainBlobs } from '$lib/server/drive-files/storage'
 
@@ -26,7 +27,7 @@ export async function driveService(env: Record<string, string | undefined> = pro
     store: dbDriveStore,
     blobs: diskBlobStore(resolveDriveStorageDir(env), driveBlobKey(env)),
     access: await liveDriveAccess(),
-    maxUploadBytes: resolveMaxUploadBytes(env),
+    maxUploadBytes: resolveMaxFileBytes(env),
     locks: dbEditLockStore,
     // Queued, not run: the save answers once its blob and rows are stored (memory-reindex.ts).
     onContentSaved: createMemoryReindexHook({
@@ -56,7 +57,11 @@ export async function driveSourceWriter(env: Record<string, string | undefined> 
  * run periodically; nothing schedules it yet.
  */
 export async function sweepDriveBlobs(env: Record<string, string | undefined> = process.env, now: Date = new Date()): Promise<{ removed: number }> {
-  return sweepUnreferencedBlobs({ store: dbDriveStore, blobs: diskBlobStore(resolveDriveStorageDir(env), driveBlobKey(env)) }, new Date(now.getTime() - BLOB_GC_GRACE_MS))
+  const root = resolveDriveStorageDir(env)
+  const swept = await sweepUnreferencedBlobs({ store: dbDriveStore, blobs: diskBlobStore(root, driveBlobKey(env)) }, new Date(now.getTime() - BLOB_GC_GRACE_MS))
+  // Staged uploads a process that died mid-upload left behind (no live session is idle that long).
+  const staged = await sweepStaleStaging(root, now)
+  return { removed: swept.removed + staged.removed }
 }
 
 /**

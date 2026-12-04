@@ -372,6 +372,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/drive/items/[type]/[id]/grants PUT': tool('drive.set_sharing'),
   '/api/drive/items/[type]/[id]/restore POST': tool('drive.restore'),
   '/api/drive/upload POST': tool('drive.upload'),
+  // A big file in parts (wish 39774b9d): the same drive.upload, its bytes sent over several requests.
+  '/api/drive/upload/sessions POST': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id] PUT': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id] DELETE': tool('drive.upload'),
+  '/api/drive/upload/sessions/[id]/finish POST': tool('drive.upload'),
 
   // ─── Messages ─────────────────────────────────────────────────────────────
   '/api/messages/channels POST': tool('messages.create_channel'),
