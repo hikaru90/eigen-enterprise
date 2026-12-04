@@ -8,9 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { coworkerPrincipal } from '$lib/kernel/principals'
 import { KernelRegistry } from '$lib/kernel/registry'
-import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
+import { bindPortActivations, clearPorts } from '$lib/module-host/ports'
+import { provideOfficialPortsFromSource } from '$lib/module-host/source'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { driveFilesPort } from '../../drive/ports'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= mkdtempSync(join(tmpdir(), 'ee-memory-drive-'))
@@ -48,7 +48,8 @@ describe.skipIf(!DATABASE_URL)('AI co-workers on Postgres', () => {
 
   beforeAll(async () => {
     // Memory reaches Drive (an official module) through port drive.files, as boot provides it.
-    providePort('drive.files', driveFilesPort(), 'drive')
+    // Drive's ports take no context (modules/drive/official.ts).
+    await provideOfficialPortsFromSource(['drive'], {})
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     svc = await import('./index')

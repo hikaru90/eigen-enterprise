@@ -54,6 +54,26 @@ export async function officialManifestsFromSource(): Promise<ModuleManifest[]> {
 }
 
 /**
+ * Provides the ports of these official modules from source, as the loader does, with the context
+ * the caller passes to their `ports(ctx)` — for a test that boots no kernel yet reaches another
+ * module's port (a spec inside a module may not import another module's code: boundaries.spec rule 1).
+ * Binding port activations stays the caller's.
+ */
+export async function provideOfficialPortsFromSource(ids: string[], ctx: unknown): Promise<string[]> {
+  const provided: string[] = []
+  for (const id of ids) {
+    if (!officialSourceIds().includes(id)) throw new Error(`No official module ${id} in modules/`)
+    const definition = await loadSource(id)
+    if (!definition.ports) throw new Error(`Official module ${id} provides no ports`)
+    for (const [name, impl] of Object.entries(await definition.ports(ctx))) {
+      providePort(name, impl, id)
+      provided.push(name)
+    }
+  }
+  return provided
+}
+
+/**
  * Registers every official module's source into `kernel` (one already registered there is left as
  * it is, so a process-wide kernel can be passed twice); returns the ids registered now.
  */

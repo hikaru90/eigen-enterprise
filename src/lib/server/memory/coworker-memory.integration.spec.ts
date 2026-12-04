@@ -11,6 +11,7 @@ import type { ToolContext } from '$lib/kernel/types'
 import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/ports'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { coworkersDirectory } from '../../../../modules/coworkers/server/ports'
+import { driveFilesPort } from '../../../../modules/drive/ports'
 import { createMemoryTools } from '../../../../modules/memory/tools'
 import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
 
@@ -124,6 +125,8 @@ describe.skipIf(!DATABASE_URL)('AI co-workers in Memory', () => {
   beforeAll(async () => {
     // Memory reads a co-worker's role card through port coworkers.directory (co-workers are an official module), as boot provides it.
     providePort('coworkers.directory', coworkersDirectory(), 'coworkers')
+    // Retrieval reads documents' bodies through Drive (an official module), as boot provides it.
+    providePort('drive.files', driveFilesPort(), 'drive')
     bindPortActivations({ get: async () => true })
     db = await import('$lib/server/db')
     operator = postgres(DATABASE_URL!, { max: 1, prepare: false })
