@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, isNull, lt, or, sql } from 'drizzle-orm'
+import type { BrainAudience } from './types'
+import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { brainIntakePass, brainItem, brainItemConsumerState } from '$lib/server/db/brain-intake.schema'
 import type { AppDatabase } from '$lib/server/db/context'
-import { brainItem, brainItemConsumerState } from '$lib/server/db/brain-intake.schema'
+import { isSealed, openBrainValue, sealBrainValue } from './seal'
 import {
   BRAIN_CONSUMERS,
   type BrainConsumer,
@@ -10,11 +12,12 @@ import {
   type BrainItem,
   type BrainItemReport,
   type BrainMetaLevel,
+  type BrainConsumerRate,
+  type BrainPassRecord,
+  type BrainPassStop,
   type BrainProcessResult,
   type BrainQueueItem,
 } from './types'
-import { isSealed, openBrainValue, sealBrainValue } from './seal'
-import type { BrainAudience } from './types'
 
 /**
  * The intake's storage (plan/phase-brain-wiki.md W1) over brain_item + brain_item_consumer_state.
@@ -51,7 +54,7 @@ async function resetConsumers(db: AppDatabase, itemId: string): Promise<void> {
     .values(BRAIN_CONSUMERS.map((consumer) => ({ itemId, consumer, status: 'pending' as const })))
     .onConflictDoUpdate({
       target: [brainItemConsumerState.itemId, brainItemConsumerState.consumer],
-      set: { status: 'pending', error: null, attempts: 0, updatedAt: sql`now()` },
+      set: { status: 'pending', error: null, attempts: 0, updatedAt: sql`now()`, claimedUntil: null },
     })
 }
 
@@ -154,6 +157,98 @@ export async function nextItemsFor(db: AppDatabase, consumer: BrainConsumer, lim
   return Promise.all(rows.map((r) => toQueueItem(db, r.item)))
 }
 
+/** How long a claimed item stays a worker's before another pass may take it (a crashed pass frees its items then). */
+export const BRAIN_CLAIM_LEASE_MS = 15 * 60 * 1000
+
+/**
+ * Claims up to `limit` of the items nextItemsFor would return for `consumer`, for `leaseMs`: in one
+ * statement, the rows are picked FOR UPDATE SKIP LOCKED among those with no live lease and get one,
+ * so two passes at once (two processes during a blue/green switch, or a pass that outlived its
+ * lane) never take the same item. The statement holds its connection only for itself; the lease
+ * outlives it. markProcessed and releaseClaims end a claim.
+ */
+export async function claimItemsFor(
+  db: AppDatabase,
+  consumer: BrainConsumer,
+  limit: number,
+  leaseMs: number = BRAIN_CLAIM_LEASE_MS,
+): Promise<BrainQueueItem[]> {
+  const n = Math.max(1, Math.min(limit, 500))
+  const s = brainItemConsumerState
+  const claimed = (await db.execute(sql`
+    update ${s} set claimed_until = clock_timestamp() + make_interval(secs => ${leaseMs / 1000})
+    where (${s.itemId}, ${s.consumer}) in (
+      select c.item_id, c.consumer from brain_item_consumer_state c
+      where c.consumer = ${consumer}
+        and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${BRAIN_MAX_ATTEMPTS}))
+        and (c.claimed_until is null or c.claimed_until < clock_timestamp())
+      order by c.updated_at asc, c.item_id asc
+      limit ${n}
+      for update skip locked
+    )
+    returning ${s.itemId} as item_id
+  `)) as unknown as { item_id: string }[]
+  const ids = claimed.map((r) => r.item_id)
+  if (ids.length === 0) return []
+  const rows = await db
+    .select({ item: brainItem, updatedAt: brainItemConsumerState.updatedAt })
+    .from(brainItemConsumerState)
+    .innerJoin(brainItem, eq(brainItem.id, brainItemConsumerState.itemId))
+    .where(and(eq(brainItemConsumerState.consumer, consumer), inArray(brainItemConsumerState.itemId, ids)))
+    .orderBy(asc(brainItemConsumerState.updatedAt), asc(brainItem.id))
+  return Promise.all(rows.map((r) => toQueueItem(db, r.item)))
+}
+
+/** Hands claimed items back unprocessed (a pass stopped early): queued as before, attempts untouched. */
+export async function releaseClaims(db: AppDatabase, consumer: BrainConsumer, itemIds: readonly string[]): Promise<void> {
+  if (itemIds.length === 0) return
+  await db
+    .update(brainItemConsumerState)
+    .set({ claimedUntil: null })
+    .where(and(eq(brainItemConsumerState.consumer, consumer), inArray(brainItemConsumerState.itemId, [...itemIds])))
+}
+
+/** Records one finished compiler pass (brain.intake_status reports the pace from these). */
+export async function recordPass(db: AppDatabase, pass: BrainPassRecord): Promise<void> {
+  await db.insert(brainIntakePass).values(pass)
+}
+
+/** How many recent passes per compiler the pace covers. */
+export const BRAIN_RATE_PASSES = 20
+
+/** Each compiler's pace over its last BRAIN_RATE_PASSES passes; passes that claimed nothing are left out. */
+export async function consumerRates(db: AppDatabase): Promise<BrainConsumerRate[]> {
+  const out: BrainConsumerRate[] = []
+  for (const consumer of BRAIN_CONSUMERS) {
+    const rows = await db
+      .select()
+      .from(brainIntakePass)
+      .where(and(eq(brainIntakePass.consumer, consumer), sql`${brainIntakePass.claimed} > 0`))
+      .orderBy(desc(brainIntakePass.finishedAt))
+      .limit(BRAIN_RATE_PASSES)
+    out.push(rateOf(consumer, rows))
+  }
+  return out
+}
+
+export function rateOf(consumer: BrainConsumer, recentFirst: readonly Omit<BrainPassRecord, 'consumer'>[]): BrainConsumerRate {
+  const last = recentFirst[0]
+  if (!last) return { consumer, passes: 0, itemsPerPass: 0, itemsPerMinute: 0, concurrency: null, lastPassAt: null, lastStoppedBy: null, lastReleased: 0 }
+  const done = recentFirst.reduce((n, p) => n + p.processed + p.failed, 0)
+  const ms = recentFirst.reduce((n, p) => n + Math.max(0, p.finishedAt.getTime() - p.startedAt.getTime()), 0)
+  const round = (x: number) => Math.round(x * 10) / 10
+  return {
+    consumer,
+    passes: recentFirst.length,
+    itemsPerPass: round(done / recentFirst.length),
+    itemsPerMinute: ms > 0 ? round(done / (ms / 60_000)) : 0,
+    concurrency: last.concurrency,
+    lastPassAt: last.finishedAt.toISOString(),
+    lastStoppedBy: (last.stoppedBy ?? null) as BrainPassStop | null,
+    lastReleased: last.released,
+  }
+}
+
 /**
  * `consumer` finished (or failed) `itemId` at `version`. Returns false, and leaves the item queued,
  * when the item changed since it was read (its version is no longer `version`).
@@ -173,6 +268,7 @@ export async function markProcessed(
         : { status: 'failed' as const, error: result.error.slice(0, 2000) }),
       attempts: sql`${brainItemConsumerState.attempts} + 1`,
       updatedAt: sql`now()`,
+      claimedUntil: null,
     })
     .where(
       and(

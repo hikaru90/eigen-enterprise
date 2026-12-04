@@ -1,4 +1,3 @@
-import { ageProjection, dbCypherRunner, runCompanyBrainRead, type GraphProjection } from './age'
 import type { GraphExtraction } from './extract'
 import { sql as dsql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -9,6 +8,7 @@ import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
+import { ageProjection, dbCypherRunner, runCompanyBrainRead, type GraphProjection } from './age'
 import { runGraphCompilerPass, type CompilerDeps } from './compiler'
 import { entityGet, entityList } from './read'
 import { companyBrainSearch, type SearchDeps } from './search'
@@ -99,6 +99,8 @@ describe.skipIf(!url)('company graph (Postgres)', () => {
       // The shared test DB may hold other branches' queued items: only this run's.
       next: async (limit) => (await nextItemsFor('graph', 500, tx)).filter((i) => i.sourceId.endsWith(`_${tag}`)).slice(0, limit),
       mark: (i: BrainQueueItem, r) => markProcessed('graph', i.id, i.version, r, tx),
+      release: async () => {},
+      record: async () => {},
     }
   }
 

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
-import { BRAIN_CONSUMERS, type BrainConsumer, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
+import { BRAIN_CONSUMERS, type BrainConsumer, type BrainConsumerRate, type BrainFailedItem, type BrainIntakeStatusRow } from '$lib/server/brain/intake/types'
 import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
 
 /**
@@ -10,7 +10,7 @@ import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
  *   (idempotent per source version): Memory's own documents and projects, plus every backfill
  *   another module provides (src/lib/server/brain/intake/backfill.ts, e.g. the website's pages).
  * - `brain.intake_status`: counts per module and kind (live and deleted items) and each compiler
- *   queue's pending / processed / failed. Counts only, never titles or text, so it is safe for an
+ *   queue's pending / processed / failed, and each compiler's pace (round 6 X7). Counts only, never titles or text, so it is safe for an
  *   admin to read across audiences.
  * - `brain.intake_failures`: the items a compiler failed on, with the reason, attempts and whether it
  *   is still retried (live, 2026-12-03: failures were only counts, their reason only in server logs).
@@ -24,6 +24,7 @@ export type BackfillResult = { modules: Record<string, Record<string, number>> }
 export type BrainIntakeToolDeps = {
   backfill?: () => Promise<BackfillResult>
   status?: () => Promise<BrainIntakeStatusRow[]>
+  rates?: () => Promise<BrainConsumerRate[]>
   failures?: (opts: { consumer?: BrainConsumer; limit: number }) => Promise<BrainFailedItem[]>
 }
 
@@ -41,6 +42,10 @@ async function liveStatus(): Promise<BrainIntakeStatusRow[]> {
   return (await import('$lib/server/brain/intake/port')).brainIntakeStatus()
 }
 
+async function liveRates(): Promise<BrainConsumerRate[]> {
+  return (await import('$lib/server/brain/intake/port')).brainConsumerRates()
+}
+
 async function liveFailures(opts: { consumer?: BrainConsumer; limit: number }): Promise<BrainFailedItem[]> {
   return (await import('$lib/server/brain/intake/port')).brainFailedItems(opts)
 }
@@ -51,6 +56,7 @@ const failuresInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional(), l
 export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDescriptor[] {
   const backfill = deps.backfill ?? liveBackfill
   const status = deps.status ?? liveStatus
+  const rates = deps.rates ?? liveRates
   const failures = deps.failures ?? liveFailures
   return [
     {
@@ -71,13 +77,13 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       name: 'brain.intake_status',
       module: 'memory',
       summary:
-        'The company brain’s intake: per reporting module and kind, how many items are live and deleted, and for each compiler (graph, wiki) how many are pending, processed and failed. Counts only.',
+        'The company brain’s intake: per reporting module and kind, how many items are live and deleted, and for each compiler (graph, wiki) how many are pending, processed and failed. Counts only. `rates`: each compiler’s pace over its last passes (items per pass, items per minute, items at once) and why its last pass stopped early: `budget` (the AI budget cap), `rate_limited` (the provider), `failure` (an item failed) or null (it ran out of items); `lastReleased` items were handed back to the queue for the next pass.',
       permission: { roles: ['admin'] },
       auditClass: 'read',
       inputSchema: noInput,
       handler: async (_ctx, input) => {
         noInput.parse(input ?? {})
-        return { rows: await status() }
+        return { rows: await status(), rates: await rates() }
       },
     },
     {
