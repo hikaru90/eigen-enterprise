@@ -13,6 +13,7 @@ import {
 } from './assistant-writes'
 import { createBrainGraphTools, type BrainGraphToolDeps } from './brain-graph-tools'
 import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake-tools'
+import { createBrainOverviewTools } from './brain-overview-tools'
 import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
 import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
@@ -338,6 +339,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createBrainIntakeTools(opts.brainIntake),
     ...createBrainGraphTools(opts.brainGraph),
     ...createBrainWikiTools(opts.brainWiki),
+    ...createBrainOverviewTools(),
   ].map(refusingCoworkerWhereHumanOnly)
 }
 

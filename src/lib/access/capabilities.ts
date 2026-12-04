@@ -63,6 +63,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/updates', capability: 'updates.manage' },
   { prefix: '/settings/modules', capability: 'modules.manage' },
   { prefix: '/m/website', capability: 'website.manage' },
+  // Company brain › Overview (owner, 2026-12-04): counts across every audience are the admins'.
+  { prefix: '/m/memory/overview', capability: 'company.manage' },
   { prefix: '/brand/extract', capability: 'brand.extract' },
   { prefix: '/brand/editor', capability: 'brand.extract' },
   { prefix: '/drive/github', capability: 'repos.manage' },

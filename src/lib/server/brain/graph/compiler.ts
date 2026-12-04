@@ -81,10 +81,14 @@ export async function compileItem(deps: CompilerDeps, item: BrainQueueItem, coun
     byName.set(e.name, r.entity)
     mentioned.set(r.entity.id, r.entity)
   }
-  // People the module says the item involves (structure, never parsed from text).
+  // People the module says the item involves (structure, never parsed from text). Only a human member
+  // is a person entity: someone removed since the item was reported, or an AI co-worker, gets no link.
   for (const userId of item.entityHints?.userIds ?? []) {
     const member = await deps.store.memberById(userId)
-    if (!member) throw new Error(`brain item ${item.id}: entityHints.userIds names ${userId}, who is not a member`)
+    if (!member) {
+      console.info('[brain] graph: hinted user is no human member, no person link', { itemId: item.id, userId })
+      continue
+    }
     const r = await resolveMember(resolver, member, item.id)
     mentioned.set(r.entity.id, r.entity)
   }

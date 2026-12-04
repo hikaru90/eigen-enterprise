@@ -5,7 +5,7 @@ import type { Grant } from './access-port'
 import { conversationAudience, MESSAGES_BRAIN_KINDS, messageRef, reconcileMessagesBrain } from './brain-report'
 import { messagesManifest } from './manifest'
 import { createChannel, deleteMessage, editMessage, openDm, postMessage } from './service'
-import { fixture } from './test-fixtures'
+import { addCoworker, fixture } from './test-fixtures'
 
 function world() {
   const f = fixture()
@@ -80,6 +80,23 @@ describe('messages → brain reports', () => {
     await deleteMessage(w.deps, 'bea', id)
     await w.run()
     expect(w.item(id)!.deleted).toBe(true)
+  })
+
+  // Live, 2026-12-04: 78 messages failed the company graph, because their author (an AI co-worker or a
+  // removed member) is no human member and the graph only links members to people entities.
+  it('hints the author as a person only while the author is a human member', async () => {
+    const w = world()
+    addCoworker(w, { id: 'cw', slug: 'ada', name: 'Ada' })
+    w.directory.people.find((p) => p.id === 'bea')!.kind = 'human'
+    const general = await createChannel(w.deps, 'owner', { name: 'general', private: false })
+    const human = await postMessage(w.deps, 'bea', general.id, 'Pricing is per seat.')
+    const coworker = await postMessage(w.deps, 'cw', general.id, 'Noted.')
+    const leaver = await postMessage(w.deps, 'carl', general.id, 'Bye.')
+    w.directory.people.splice(w.directory.people.findIndex((p) => p.id === 'carl'), 1)
+    await w.run()
+    expect(w.item(human.message.id)!.item!.entityHints).toEqual({ userIds: ['bea'] })
+    expect(w.item(coworker.message.id)!.item!.entityHints).toBeUndefined()
+    expect(w.item(leaver.message.id)!.item!.entityHints).toBeUndefined()
   })
 
   it('a DM’s messages go to its members only', async () => {

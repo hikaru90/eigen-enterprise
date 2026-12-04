@@ -9,6 +9,7 @@
   import { TIMEZONE_OFFSET_OPTIONS } from '$lib/i18n/timezone-offset'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
+  import BrainMaintenance from './brain-maintenance.svelte'
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
   let saving = $state(false)
@@ -126,6 +127,10 @@
       </div>
     </form>
   </section>
+
+  {#if data.maintenance}
+    <BrainMaintenance maintenance={data.maintenance} form={form && 'maintenanceAction' in form ? form : null} />
+  {/if}
 
   <section
     id="your-data"

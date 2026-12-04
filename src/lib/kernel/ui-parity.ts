@@ -240,6 +240,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/memory/settings ?/deleteAll': human(WIPE),
   '/(nucleus)/m/memory/settings ?/deleteArchived': tool('memory.delete_archived_thoughts'),
   '/(nucleus)/m/memory/settings ?/settings': tool('notifications.settings_set'),
+  // Company brain maintenance (owner, 2026-12-04): the admin's buttons for the brain's admin tools.
+  '/(nucleus)/m/memory/settings ?/retryFailed': tool('brain.intake_retry'),
+  '/(nucleus)/m/memory/settings ?/resendAll': tool('brain.intake_backfill'),
+  '/(nucleus)/m/memory/settings ?/rebuildWiki': tool('brain.wiki_rebuild'),
   '/(nucleus)/m/memory/tasks ?/comment': tool('tasks.comment'),
   '/(nucleus)/m/memory/tasks ?/complete': tool('tasks.complete'),
   '/(nucleus)/m/memory/tasks ?/seen': tool('tasks.mark_seen'),

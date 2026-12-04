@@ -378,6 +378,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'brain.search',
   'brain.entity_list',
   'brain.entity_get',
+  // The Overview page's two maps, as the member (only what they may read).
+  'brain.graph_map',
+  'brain.embedding_map',
   'assistant.conversation_get',
   'assistant.conversation_list',
   'assistant.conversation_compact',
@@ -740,6 +743,9 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brain.intake_backfill',
   'brain.intake_status',
   'brain.intake_failures',
+  'brain.intake_retry',
+  // The Overview page's counts across audiences (owner, 2026-12-04).
+  'brain.overview',
   'brain.entity_merge',
   // Round 6 X8: the background dedupe's status, suggestions and answers are the admin's.
   'brain.dedupe_status',

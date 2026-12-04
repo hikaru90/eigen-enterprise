@@ -17,6 +17,7 @@ describe('brain intake tools', () => {
     failures: async (opts) => [
       { consumer: opts.consumer ?? 'graph', sourceModule: 'drive', sourceKind: 'file', sourceId: 'f1', ref: '/drive/file/f1', version: 3, attempts: 1, retrying: true, error: `limit ${opts.limit}`, failedAt: '2026-12-03T22:10:44.000Z' },
     ],
+    retry: async (opts) => (opts.consumer === 'wiki' ? 5 : 83),
   })
   const byName = new Map(tools.map((t) => [t.name, t]))
 
@@ -30,6 +31,15 @@ describe('brain intake tools', () => {
     expect(byName.get('brain.intake_backfill')!.auditClass).toBe('mutate')
     expect(byName.get('brain.intake_status')!.auditClass).toBe('read')
     expect(byName.get('brain.intake_failures')!.auditClass).toBe('read')
+    expect(byName.get('brain.intake_retry')!.auditClass).toBe('mutate')
+  })
+
+  // Owner, 2026-12-04: "Retry failed items" in Company brain › Settings.
+  it('retry queues failed items again, one compiler or both, and says how many', async () => {
+    const tool = byName.get('brain.intake_retry')!
+    expect(await tool.handler(ctx, {})).toEqual({ requeued: 83 })
+    expect(await tool.handler(ctx, { consumer: 'wiki' })).toEqual({ requeued: 5 })
+    await expect(tool.handler(ctx, { consumer: 'other' })).rejects.toThrow()
   })
 
   // Live, 2026-12-03: failures were only counts; their reason was only in the server logs.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activeBrainLink, activeMemorySurfaceTab, BRAIN_LINKS, MEMORY_TABS, memorySection } from './memory-surface-nav'
+import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
+import { activeBrainLink, activeMemorySurfaceTab, BRAIN_LINKS, brainLinks, MEMORY_TABS, memorySection } from './memory-surface-nav'
 
 describe('MEMORY_TABS', () => {
   it('is the Projects area: Tasks · Projects, nothing else (wish b3333130 + 1010d6d6)', () => {
@@ -46,6 +47,7 @@ describe('memorySection', () => {
     ['/m/memory/capture', 'brain'],
     ['/m/memory/capture/intake', 'brain'],
     ['/m/memory/settings', 'brain'],
+    ['/m/memory/overview', 'brain'],
     ['/m/memory/questions', 'questions'],
     ['/m/memory/reminders', 'reminders'],
   ])('%s is in the %s section', (path, section) => {
@@ -58,8 +60,16 @@ describe('BRAIN_LINKS', () => {
     expect(BRAIN_LINKS.map((l) => [l.id, l.label(), l.href])).toEqual([
       ['knows', 'What the brain knows', '/m/memory/capture'],
       ['intake', 'What the brain took in', '/m/memory/capture/intake'],
+      ['overview', 'Overview', '/m/memory/overview'],
       ['settings', 'Settings', '/m/memory/settings'],
     ])
+  })
+
+  // Owner, 2026-12-04: the brain's overview is for admins (company.manage); a member is never offered it.
+  it('offers the Overview only to someone who may manage the company', () => {
+    const caps = (manage: boolean) => Object.fromEntries(CAPABILITIES.map((c) => [c, c === 'company.manage' ? manage : false])) as Capabilities
+    expect(brainLinks(caps(true)).map((l) => l.id)).toEqual(['knows', 'intake', 'overview', 'settings'])
+    expect(brainLinks(caps(false)).map((l) => l.id)).toEqual(['knows', 'intake', 'settings'])
   })
 })
 
@@ -68,6 +78,7 @@ describe('activeBrainLink', () => {
     ['/m/memory/capture', 'knows'],
     ['/m/memory/capture/intake', 'intake'],
     ['/m/memory/settings/', 'settings'],
+    ['/m/memory/overview', 'overview'],
     ['/m/memory/tasks', null],
   ])('%s -> %s', (path, id) => {
     expect(activeBrainLink(path)).toBe(id)

@@ -12,6 +12,8 @@ import { BRAIN_INTAKE_TOOL_NAMES } from './manifest'
  * - `brain.intake_status`: counts per module and kind (live and deleted items) and each compiler
  *   queue's pending / processed / failed, and each compiler's pace (round 6 X7). Counts only, never titles or text, so it is safe for an
  *   admin to read across audiences.
+ * - `brain.intake_retry`: queues every failed item again with fresh attempts (owner, 2026-12-04: the
+ *   Company brain › Settings button; five failures otherwise end an item's retries for good).
  * - `brain.intake_failures`: the items a compiler failed on, with the reason, attempts and whether it
  *   is still retried (live, 2026-12-03: failures were only counts, their reason only in server logs).
  *   Source, ref and error only, never titles or text, for the same reason.
@@ -26,6 +28,7 @@ export type BrainIntakeToolDeps = {
   status?: () => Promise<BrainIntakeStatusRow[]>
   rates?: () => Promise<BrainConsumerRate[]>
   failures?: (opts: { consumer?: BrainConsumer; limit: number }) => Promise<BrainFailedItem[]>
+  retry?: (opts: { consumer?: BrainConsumer }) => Promise<number>
 }
 
 async function liveBackfill(): Promise<BackfillResult> {
@@ -50,7 +53,12 @@ async function liveFailures(opts: { consumer?: BrainConsumer; limit: number }): 
   return (await import('$lib/server/brain/intake/port')).brainFailedItems(opts)
 }
 
+async function liveRetry(opts: { consumer?: BrainConsumer }): Promise<number> {
+  return (await import('$lib/server/brain/intake/port')).brainRequeueFailed(opts)
+}
+
 const noInput = z.object({}).strict()
+const retryInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional() }).strict()
 const failuresInput = z.object({ consumer: z.enum(BRAIN_CONSUMERS).optional(), limit: z.number().int().min(1).max(200).optional() }).strict()
 
 export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDescriptor[] {
@@ -58,6 +66,7 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
   const status = deps.status ?? liveStatus
   const rates = deps.rates ?? liveRates
   const failures = deps.failures ?? liveFailures
+  const retry = deps.retry ?? liveRetry
   return [
     {
       name: 'brain.intake_backfill',
@@ -97,6 +106,20 @@ export function createBrainIntakeTools(deps: BrainIntakeToolDeps = {}): ToolDesc
       handler: async (_ctx, input) => {
         const parsed = failuresInput.parse(input ?? {})
         return { items: await failures({ consumer: parsed.consumer, limit: parsed.limit ?? 50 }) }
+      },
+    },
+    {
+      name: 'brain.intake_retry',
+      module: 'memory',
+      summary:
+        'Try the items the company brain’s compilers failed on again: they go back in the queue with fresh attempts (an item that failed five times is otherwise never retried). Pass {"consumer": "graph"|"wiki"} for one compiler. Returns how many were queued again; the next passes take them.',
+      permission: { roles: ['admin'] },
+      auditClass: 'mutate',
+      inputSchema: retryInput,
+      activity: () => 'Queued the company brain’s failed items again',
+      handler: async (_ctx, input) => {
+        const { consumer } = retryInput.parse(input ?? {})
+        return { requeued: await retry({ consumer }) }
       },
     },
   ]
