@@ -64,7 +64,7 @@
 <div class="mt-4"><NextUpStrip today={data.today} {logError} /></div>
 
 <SectionHeader
-  title={m.contacts_everyone_title()}
+  title={`${m.contacts_everyone_title()} · ${data.contacts.length}`}
   description={m.contacts_everyone_description()}
   testid="contacts-section"
 />
