@@ -277,6 +277,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
   brain_item: excluded('derived from the modules’ own tables (the brain’s intake copy); rebuilt by brain.intake_backfill'),
   brain_item_consumer_state: excluded('the compilers’ work queue over brain_item; rebuilt with it'),
+  brain_intake_pass: excluded('the compilers’ pass log (rates, early stops); operational, rebuilt as passes run'),
   // The company graph (0228): compiled from brain_item by the graph compiler; rebuilt from it.
   brain_entity: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),
   brain_entity_alias: excluded('the company graph, compiled from brain_item; rebuilt by the graph compiler'),

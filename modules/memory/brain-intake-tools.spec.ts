@@ -11,6 +11,9 @@ describe('brain intake tools', () => {
     status: async () => [
       { sourceModule: 'memory', sourceKind: 'document', items: 2, deleted: 0, consumers: { graph: { pending: 2, processed: 0, failed: 0 }, wiki: { pending: 2, processed: 0, failed: 0 } } },
     ],
+    rates: async () => [
+      { consumer: 'graph', passes: 3, itemsPerPass: 38.3, itemsPerMinute: 21.5, concurrency: 4, lastPassAt: '2026-12-04T10:00:00.000Z', lastStoppedBy: 'rate_limited', lastReleased: 12 },
+    ],
     failures: async (opts) => [
       { consumer: opts.consumer ?? 'graph', sourceModule: 'drive', sourceKind: 'file', sourceId: 'f1', ref: '/drive/file/f1', version: 3, attempts: 1, retrying: true, error: `limit ${opts.limit}`, failedAt: '2026-12-03T22:10:44.000Z' },
     ],
@@ -40,7 +43,10 @@ describe('brain intake tools', () => {
 
   it('backfill returns what each module reported; status the counts per module, kind and consumer', async () => {
     expect(await byName.get('brain.intake_backfill')!.handler(ctx, {})).toEqual({ modules: { memory: { documents: 2, projects: 1 }, website: { pages: 3 } } })
-    expect(await byName.get('brain.intake_status')!.handler(ctx, {})).toMatchObject({ rows: [{ sourceModule: 'memory', items: 2 }] })
+    expect(await byName.get('brain.intake_status')!.handler(ctx, {})).toMatchObject({
+      rows: [{ sourceModule: 'memory', items: 2 }],
+      rates: [{ consumer: 'graph', itemsPerPass: 38.3, itemsPerMinute: 21.5, lastStoppedBy: 'rate_limited', lastReleased: 12 }],
+    })
   })
 
   it('refuses unknown input', async () => {

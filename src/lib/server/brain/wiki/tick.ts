@@ -3,7 +3,7 @@ import type { AppDatabase } from '$lib/server/db/context'
 /**
  * The company wiki on the global job-queue tick (src/lib/server/job-queue/tick.ts;
  * plan/phase-brain-wiki.md W3/W5): rows written before the wiki sealed at rest are sealed (a no-op
- * once done); people pages from the org chart, then up to WIKI_TICK_ITEMS queued intake items under
+ * once done); people pages from the org chart, then up to BRAIN_INTAKE_ITEMS_PER_PASS queued intake items under
  * the per-tick spend cap, then the pages whose version moved on are embedded for brain.wiki_search
  * (W4) (./worker.ts); then, once per company night from the owner's overnight
  * time on, the lint (./lint.ts) under its own spend cap. A failure is logged loudly and never stops
@@ -23,9 +23,11 @@ export async function tickBrainWiki(): Promise<void> {
     const sealed = await sealPlainWiki(deps.db)
     if (sealed > 0) console.info('[brain-wiki] sealed plain wiki rows at rest', { sealed })
     await runWikiPass({
-      next: (limit) => port.nextItemsFor('wiki', limit, deps.db),
+      next: (limit) => port.claimItemsFor('wiki', limit, deps.db),
       compile: (item) => compileItem(item, deps),
       mark: (id, version, result) => port.markProcessed('wiki', id, version, result, deps.db),
+      release: (ids) => port.releaseClaims('wiki', ids, deps.db),
+      record: (pass) => port.recordPass(pass, deps.db),
       syncPeople: async () => syncPeoplePages(deps.db, await live.liveOrgPeople()),
       embedPages: () => embedStalePages(deps.db, live.liveEmbedPages, WIKI_EMBED_BATCH),
     })

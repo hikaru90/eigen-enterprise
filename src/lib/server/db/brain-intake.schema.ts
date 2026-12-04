@@ -1,5 +1,5 @@
 import { bigint, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { BrainAudience, BrainConsumer, BrainEntityHints, BrainMetaLevel } from '$lib/server/brain/intake/types'
+import type { BrainAudience, BrainConsumer, BrainEntityHints, BrainMetaLevel, BrainPassStop } from '$lib/server/brain/intake/types'
 
 /**
  * The brain's intake (migration 0227, plan/phase-brain-wiki.md W1): the newest version of every
@@ -54,9 +54,30 @@ export const brainItemConsumerState = pgTable(
     error: text('error'),
     attempts: integer('attempts').notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    /** A worker holds the item until then (migration 0238): no other worker claims it meanwhile; an expired lease (a crashed pass) frees it. */
+    claimedUntil: timestamp('claimed_until', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ name: 'brain_item_consumer_state_pk', columns: [t.itemId, t.consumer] }),
     index('brain_item_consumer_state_queue_idx').on(t.consumer, t.status, t.updatedAt),
   ],
+)
+
+/** One compiler pass over the intake (migration 0238): what it claimed and did, and why it stopped early (null = it ran out of items). */
+export const brainIntakePass = pgTable(
+  'brain_intake_pass',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    consumer: text('consumer').$type<BrainConsumer>().notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    claimed: integer('claimed').notNull(),
+    processed: integer('processed').notNull(),
+    failed: integer('failed').notNull(),
+    /** Claimed but handed back unprocessed (the pass stopped early); they wait for the next pass. */
+    released: integer('released').notNull(),
+    concurrency: integer('concurrency').notNull(),
+    stoppedBy: text('stopped_by').$type<BrainPassStop>(),
+  },
+  (t) => [index('brain_intake_pass_consumer_idx').on(t.consumer, t.finishedAt)],
 )

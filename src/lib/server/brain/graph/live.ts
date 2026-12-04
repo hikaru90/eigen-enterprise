@@ -61,8 +61,10 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
       return encryptCompanyValueVia(db, { userId: sealSubject(item.ownerUserId), table: SEAL_TABLE, column: SEAL_COLUMN, plaintext })
     },
     projection: ageProjection(dbCypherRunner(db)),
-    next: async (limit) => (await import('$lib/server/brain/intake/port')).nextItemsFor('graph', limit, db),
+    next: async (limit) => (await import('$lib/server/brain/intake/port')).claimItemsFor('graph', limit, db),
     mark: async (item, result) => (await import('$lib/server/brain/intake/port')).markProcessed('graph', item.id, item.version, result, db),
+    release: async (ids) => (await import('$lib/server/brain/intake/port')).releaseClaims('graph', ids, db),
+    record: async (pass) => (await import('$lib/server/brain/intake/port')).recordPass(pass, db),
   }
 }
 

@@ -87,6 +87,44 @@ export type BrainQueueItem = BrainItem & {
 /** What a compiler reports back for one item at one version. */
 export type BrainProcessResult = { ok: true } | { ok: false; error: string }
 
+/**
+ * Why a compiler pass stopped before its items ran out: the AI budget cap was reached (the payer's
+ * daily cap, or the pass's own spend or call cap), the provider answered rate-limited, or an item
+ * failed (a broken provider then costs one failure per pass, not the whole queue). The items it had
+ * not finished stay queued (not failed) for the next pass.
+ */
+export const BRAIN_PASS_STOPS = ['budget', 'rate_limited', 'failure'] as const
+export type BrainPassStop = (typeof BRAIN_PASS_STOPS)[number]
+
+/** One finished compiler pass, as brain_intake_pass records it. */
+export type BrainPassRecord = {
+  consumer: BrainConsumer
+  startedAt: Date
+  finishedAt: Date
+  claimed: number
+  processed: number
+  failed: number
+  released: number
+  concurrency: number
+  stoppedBy: BrainPassStop | null
+}
+
+/** A compiler's recent pace (brain.intake_status): over its last passes. */
+export type BrainConsumerRate = {
+  consumer: BrainConsumer
+  /** How many recent passes the numbers cover (0 = none recorded yet). */
+  passes: number
+  /** Items finished (processed + failed) per pass, on average. */
+  itemsPerPass: number
+  /** Items finished per minute of pass time. */
+  itemsPerMinute: number
+  concurrency: number | null
+  lastPassAt: string | null
+  /** Why the last pass stopped early, or null when it ran out of items. */
+  lastStoppedBy: BrainPassStop | null
+  lastReleased: number
+}
+
 export type BrainIntakeStatusRow = {
   sourceModule: string
   sourceKind: string

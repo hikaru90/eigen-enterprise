@@ -1,3 +1,5 @@
+import type { BrainItem } from './types'
+import { eq, sql as sql_ } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -5,11 +7,9 @@ import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
 import { markProcessed, nextItemsFor, reportToBrain, brainIntakeStatus, brainFailedItems } from './port'
-import { eq } from 'drizzle-orm'
 import { isSealed } from './seal'
-import { itemsAwaitingMetaLevel, recordMetaLevel, sealPlainBrainItems, sourceStates } from './store'
+import { claimItemsFor, consumerRates, itemsAwaitingMetaLevel, recordMetaLevel, recordPass, releaseClaims, sealPlainBrainItems, sourceStates } from './store'
 import { runMetaLevelPass } from './worker'
-import type { BrainItem } from './types'
 
 /**
  * The intake spine on the test database (plan/phase-brain-wiki.md W1): idempotent per source
@@ -267,6 +267,49 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       const states = await sourceStates(tx, 'memory', 'document')
       expect(states.get(key.sourceId)).toEqual({ version: 10, deleted: false, audience: { kind: 'company' }, ownerUserId: anna })
       expect(states.get(`gone_${tag}`)).toMatchObject({ version: 11, deleted: true })
+    })
+  })
+  it('claims: an item is claimed once until its lease ends, release and markProcessed hand it back, other consumers unaffected', async () => {
+    await inRolledBackTx(async (tx) => {
+      const mine = (items: { sourceId: string }[]) => items.filter((i) => i.sourceId.startsWith(`claim_${tag}`)).map((i) => i.sourceId).sort()
+      for (const n of [1, 2, 3]) await reportToBrain({ op: 'upsert', item: item({ sourceId: `claim_${tag}_${n}` }) }, tx)
+      const first = mine(await claimItemsFor(tx, 'graph', 500))
+      expect(first).toEqual([`claim_${tag}_1`, `claim_${tag}_2`, `claim_${tag}_3`])
+      // A second pass meanwhile gets none of them (no double processing); the wiki's queue is its own.
+      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([])
+      expect(mine(await claimItemsFor(tx, 'wiki', 500))).toHaveLength(3)
+      const claimed = (await nextItemsFor('graph', 500, tx)).filter((i) => i.sourceId.startsWith(`claim_${tag}`))
+      const [one, two] = [claimed.find((i) => i.sourceId.endsWith('_1'))!, claimed.find((i) => i.sourceId.endsWith('_2'))!]
+      // Released (a pass stopped early): queued again, attempts untouched, not failed.
+      await releaseClaims(tx, 'graph', [one.id])
+      expect(await brainFailedItems({ consumer: 'graph', limit: 200 }, tx)).not.toContainEqual(expect.objectContaining({ sourceId: one.sourceId }))
+      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([`claim_${tag}_1`])
+      // A failed item is claimable again once marked (its lease ends with the mark).
+      await markProcessed('graph', two.id, two.version, { ok: false, error: 'boom' }, tx)
+      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([`claim_${tag}_2`])
+    })
+  })
+
+  it('claims: an expired lease (a crashed pass) frees the item', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item({ sourceId: `lease_${tag}` }) }, tx)
+      const mine = (items: { sourceId: string }[]) => items.filter((i) => i.sourceId === `lease_${tag}`)
+      expect(mine(await claimItemsFor(tx, 'graph', 500, 1))).toHaveLength(1)
+      await tx.execute(sql_`select pg_sleep(0.01)`)
+      expect(mine(await claimItemsFor(tx, 'graph', 500))).toHaveLength(1)
+    })
+  })
+
+  it('records passes; the pace leaves out passes that claimed nothing', async () => {
+    await inRolledBackTx(async (tx) => {
+      await tx.execute(sql_`delete from brain_intake_pass`)
+      const at = (s: number) => new Date(Date.UTC(2026, 11, 4, 10, 0, s))
+      await recordPass(tx, { consumer: 'graph', startedAt: at(0), finishedAt: at(30), claimed: 40, processed: 38, failed: 2, released: 0, concurrency: 4, stoppedBy: null })
+      await recordPass(tx, { consumer: 'graph', startedAt: at(40), finishedAt: at(70), claimed: 40, processed: 10, failed: 0, released: 30, concurrency: 4, stoppedBy: 'rate_limited' })
+      await recordPass(tx, { consumer: 'graph', startedAt: at(80), finishedAt: at(81), claimed: 0, processed: 0, failed: 0, released: 0, concurrency: 4, stoppedBy: null })
+      const [graph, wiki] = await consumerRates(tx)
+      expect(graph).toEqual({ consumer: 'graph', passes: 2, itemsPerPass: 25, itemsPerMinute: 50, concurrency: 4, lastPassAt: at(70).toISOString(), lastStoppedBy: 'rate_limited', lastReleased: 30 })
+      expect(wiki).toMatchObject({ consumer: 'wiki', passes: 0, lastStoppedBy: null })
     })
   })
 })

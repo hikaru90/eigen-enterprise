@@ -5,6 +5,8 @@ import * as store from './store'
 import {
   parseBrainItemReport,
   type BrainConsumer,
+  type BrainConsumerRate,
+  type BrainPassRecord,
   type BrainFailedItem,
   type BrainIngestOutcome,
   type BrainIntakeStatusRow,
@@ -55,6 +57,26 @@ export async function reportToBrain(
 /** The next items `consumer` has to build or (deleted: true) remove, oldest change first. */
 export async function nextItemsFor(consumer: BrainConsumer, limit: number, db?: AppDatabase): Promise<BrainQueueItem[]> {
   return store.nextItemsFor(db ?? (await brainIntakeDb()), consumer, limit)
+}
+
+/** Claims up to `limit` of `consumer`'s queued items with a lease (store.ts claimItemsFor): no other pass takes them meanwhile. */
+export async function claimItemsFor(consumer: BrainConsumer, limit: number, db?: AppDatabase): Promise<BrainQueueItem[]> {
+  return store.claimItemsFor(db ?? (await brainIntakeDb()), consumer, limit)
+}
+
+/** Hands claimed items back unprocessed: queued as before, attempts untouched. */
+export async function releaseClaims(consumer: BrainConsumer, itemIds: readonly string[], db?: AppDatabase): Promise<void> {
+  return store.releaseClaims(db ?? (await brainIntakeDb()), consumer, itemIds)
+}
+
+/** Records one finished compiler pass (brain.intake_status: pace and early stops). */
+export async function recordPass(pass: BrainPassRecord, db?: AppDatabase): Promise<void> {
+  return store.recordPass(db ?? (await brainIntakeDb()), pass)
+}
+
+/** Each compiler's recent pace (brain.intake_status). */
+export async function brainConsumerRates(db?: AppDatabase): Promise<BrainConsumerRate[]> {
+  return store.consumerRates(db ?? (await brainIntakeDb()))
 }
 
 /** `consumer` finished or failed `itemId` at `version`; false = the item changed meanwhile and stays queued. */
