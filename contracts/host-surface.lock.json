@@ -7185,6 +7185,7 @@
     "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
     "$lib/server/db/schema": [
       "BRAIN_CONSUMER_STATUSES",
+      "BRAIN_DEDUPE_STATUSES",
       "COWORKER_EVENT_KINDS",
       "COWORKER_EVENT_OUTCOMES",
       "COWORKER_EVENT_ROUTE_OUTCOMES",
@@ -7209,6 +7210,7 @@
       "brainActivity",
       "brainContent",
       "brainContentEntity",
+      "brainDedupePair",
       "brainEntity",
       "brainEntityAlias",
       "brainItem",

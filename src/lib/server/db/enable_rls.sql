@@ -753,6 +753,9 @@ CREATE POLICY brain_entity_alias_member_read ON brain_entity_alias
 ALTER TABLE brain_resolution_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_resolution_log FORCE ROW LEVEL SECURITY;
 
+ALTER TABLE brain_dedupe_pair ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brain_dedupe_pair FORCE ROW LEVEL SECURITY;
+
 ALTER TABLE brain_content ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brain_content FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS brain_content_access_read ON brain_content;

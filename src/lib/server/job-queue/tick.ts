@@ -1,4 +1,5 @@
 import { raceWithTimeout } from '$lib/server/async/race-with-timeout'
+import { tickBrainDedupe } from '$lib/server/brain/graph/dedupe-tick'
 import { tickBrainIntake } from '$lib/server/brain/intake/tick'
 import { startBrainPass } from '$lib/server/brain/lane'
 import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
@@ -73,6 +74,8 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   startBrainPass(async () => {
     await tickBrainIntake()
     await tickBrainWiki()
+    // Round 6 X8: the background dedupe of people and organisations (its own 10-minute throttle).
+    await tickBrainDedupe()
   })
   const hasActivity = enqueued > 0 || drain.claimed > 0 || recoveredStale > 0
   const shouldHeartbeat = tickCount % HEARTBEAT_EVERY_TICKS === 0
