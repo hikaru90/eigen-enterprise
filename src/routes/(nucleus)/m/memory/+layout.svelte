@@ -1,8 +1,10 @@
 <script lang="ts">
+  /* eslint-disable svelte/no-navigation-without-resolve -- brain tab hrefs go through appHref(), which calls resolve() */
   import type { LayoutData } from './$types'
   import { onMount, type Snippet } from 'svelte'
   import { page } from '$app/state'
   import { enterPrivateAnalyticsSurface } from '$lib/analytics/posthog-client'
+  import CompanyHeader from '$lib/components/page/company-header.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import {
     activeBrainLink,
@@ -12,20 +14,28 @@
     memorySection,
   } from '$lib/memory/memory-surface-nav'
   import { m } from '$lib/paraglide/messages.js'
+  import { appHref } from '$lib/shell/href'
   import MemoryPrivacyNote from './memory-privacy-note.svelte'
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
 
   /**
    * One frame, four kinds of page under /m/memory (memory-surface-nav.ts, wish b3333130):
-   * the Projects area (Tasks · Projects tabs), the company brain's own pages (titled
-   * "Company brain", its sub-pages as tabs), and the questions and reminders pages
-   * (their own title, no tabs: questions belong to Messages now).
+   * the Projects area (Tasks · Projects tabs), the company brain's own pages (a Company tab,
+   * owner 2026-12-04: the Company header with "Company brain" current, its sub-pages as tabs
+   * below it — like Brand), and the questions and reminders pages (their own title, no tabs:
+   * questions belong to Messages now).
    */
   const section = $derived(memorySection(page.url.pathname))
   const projectTabs = MEMORY_TABS.map((t) => ({ id: t.id, label: t.label(), href: t.href }))
   const brainTabs = $derived(
-    data.shell ? brainLinks(data.shell.capabilities).map((l) => ({ id: l.id, label: l.label(), href: l.href })) : [],
+    data.shell
+      ? brainLinks(data.shell.capabilities).map((l) => ({
+          id: l.id,
+          label: l.label(),
+          href: l.href,
+        }))
+      : [],
   )
   const header = $derived(
     section === 'projects'
@@ -76,21 +86,59 @@
   data-section={section}
 >
   <div class="w-full px-4 pt-6 sm:px-8 sm:pt-10">
-    <PageHeader
-      title={header.title}
-      part={header.part}
-      status={{ label: data.memory.active ? m.memory_status_active() : m.memory_status_inactive(), on: data.memory.active }}
-      tabs={header.tabs}
-      current={header.current}
-      navLabel={header.navLabel}
-      navTestId="memory-nav"
-      tabTestId={(id) => `memory-tab-${id}`}
-    >
-      {#snippet info()}
-        <p>{m.memory_info()}</p>
-        <MemoryPrivacyNote />
-      {/snippet}
-    </PageHeader>
+    {#if section === 'brain'}
+      <CompanyHeader
+        capabilities={data.shell?.capabilities ?? null}
+        current="brain"
+        status={{
+          label: data.memory.active ? m.memory_status_active() : m.memory_status_inactive(),
+          on: data.memory.active,
+        }}
+      >
+        {#snippet info()}
+          <p>{m.memory_info()}</p>
+          <MemoryPrivacyNote />
+        {/snippet}
+      </CompanyHeader>
+      {#if brainTabs.length > 0}
+        <nav
+          class="mt-5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-1"
+          aria-label={m.brain_nav_pages()}
+          data-testid="memory-nav"
+        >
+          {#each brainTabs as tab (tab.id)}
+            <a
+              href={appHref(tab.href)}
+              aria-current={header.current === tab.id ? 'page' : undefined}
+              data-testid="memory-tab-{tab.id}"
+              class="shrink-0 rounded-full px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {header.current ===
+              tab.id
+                ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)]'
+                : 'text-muted-foreground hover:text-foreground'}">{tab.label}</a
+            >
+          {/each}
+        </nav>
+      {/if}
+    {:else}
+      <PageHeader
+        title={header.title}
+        part={header.part}
+        status={{
+          label: data.memory.active ? m.memory_status_active() : m.memory_status_inactive(),
+          on: data.memory.active,
+        }}
+        tabs={header.tabs}
+        current={header.current}
+        navLabel={header.navLabel}
+        navTestId="memory-nav"
+        tabTestId={(id) => `memory-tab-${id}`}
+      >
+        {#snippet info()}
+          <p>{m.memory_info()}</p>
+          <MemoryPrivacyNote />
+        {/snippet}
+      </PageHeader>
+    {/if}
     {#if currentDescription}
       <p
         class="mt-3 max-w-[65ch] text-sm text-muted-foreground"

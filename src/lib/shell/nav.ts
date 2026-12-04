@@ -19,7 +19,7 @@ import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
  * Pure — shared by the server load and the shell component.
  */
 import type { SpeechReadiness } from '$lib/voice/dictation-readiness'
-import { companyHome, companySections } from './company-nav'
+import { companyHome, companyPrefixes, companySections } from './company-nav'
 import { moduleName } from './module-name'
 
 export type ShellNavItem = {
@@ -46,7 +46,15 @@ export { moduleHref }
  * page in the plugin route map ($lib/plugins/routes) — the same map the
  * plugin gate reads, so a dimmed entry leads to its switched-off page.
  */
-const FIXED_ORDER = ['messages', 'calls', 'calendar', 'website', 'email', 'memory', 'drive'] as const
+const FIXED_ORDER = [
+  'messages',
+  'calls',
+  'calendar',
+  'website',
+  'email',
+  'memory',
+  'drive',
+] as const
 
 /**
  * Plugins with no sidebar entry although they have pages (wish 95027aca):
@@ -105,10 +113,16 @@ function nestedMatch(parent: string): string[] {
 function companyItem(capabilities: Capabilities): ShellNavItem[] {
   const href = companyHome(capabilities)
   if (!href) return []
-  const match = companySections(capabilities)
-    .map((s) => s.href)
-    .filter((h) => h !== href)
-  return [{ id: 'company', name: m.nav_company(), href, active: true, ...(match.length > 0 ? { match } : {}) }]
+  const match = companyPrefixes(companySections(capabilities)).filter((h) => h !== href)
+  return [
+    {
+      id: 'company',
+      name: m.nav_company(),
+      href,
+      active: true,
+      ...(match.length > 0 ? { match } : {}),
+    },
+  ]
 }
 
 export function buildShellNav(

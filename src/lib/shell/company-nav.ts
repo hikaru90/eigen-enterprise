@@ -1,7 +1,7 @@
 /**
  * The Company area (Contribute 0e10c045, 2026-12-01): Settings had grown too
  * much, so who the company is and who works in it — its name and logo, members
- * and invites, the org chart, its AI co-workers and its brand — is its own
+ * and invites, the org chart, its AI co-workers, its brand and its brain — is its own
  * sidebar entry with its own tabs. The pages keep their addresses (nothing
  * moved, nothing to redirect); only the navigation that leads to them changed. Which sections
  * someone sees comes from their capability set, so no tab leads to a 403.
@@ -15,15 +15,23 @@ export type CompanySection = {
   id: string
   name: string
   href: Pathname
+  /** Further path prefixes that belong to this section (its pages that are not below `href`). */
+  match?: readonly Pathname[]
 }
 
 /** A section whose name is read in the current locale each time (Paraglide), not frozen at import. */
-const section = (id: string, name: () => string, href: Pathname): CompanySection => ({
+const section = (
+  id: string,
+  name: () => string,
+  href: Pathname,
+  match?: readonly Pathname[],
+): CompanySection => ({
   id,
   get name() {
     return name()
   },
   href,
+  ...(match ? { match } : {}),
 })
 
 export const COMPANY_SECTIONS: readonly CompanySection[] = [
@@ -40,6 +48,13 @@ export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // Brand is company identity (Contribute 8a2ddc1d, 2026-12-03): out of Settings, into Company;
   // its pages keep their address (/brand and below).
   section('brand', () => m.nav_company_brand(), '/brand'),
+  // The company brain is a Company tab, "Firmengehirn" in German (owner, 2026-12-04): it used to sit
+  // under Projects' frame, so the Ask bar's brain icon seemed to land on Projects. Its pages keep their
+  // addresses (/m/memory/capture and below, /m/memory/overview, /m/memory/settings) — nothing to redirect.
+  section('brain', () => m.brain_title(), '/m/memory/capture', [
+    '/m/memory/overview',
+    '/m/memory/settings',
+  ]),
 ]
 
 export function companySections(capabilities: Capabilities): CompanySection[] {
@@ -53,6 +68,12 @@ export function companyHome(capabilities: Capabilities): Pathname | null {
 
 /** The current Company section for a path (segment prefix), or null outside the area. */
 export function currentCompanySection(pathname: string): string | null {
-  const hit = COMPANY_SECTIONS.find((s) => pathname === s.href || pathname.startsWith(`${s.href}/`))
+  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`)
+  const hit = COMPANY_SECTIONS.find((s) => [s.href, ...(s.match ?? [])].some(under))
   return hit?.id ?? null
+}
+
+/** Every path prefix of these sections (the sidebar's Company entry is current on all of them). */
+export function companyPrefixes(sections: readonly CompanySection[]): Pathname[] {
+  return sections.flatMap((s) => [s.href, ...(s.match ?? [])])
 }

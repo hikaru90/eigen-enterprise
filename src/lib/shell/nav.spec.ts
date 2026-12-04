@@ -84,19 +84,39 @@ describe('buildShellNav', () => {
   })
 
   it('never lists a page the person cannot open: no Website for a member, modules it does not know stay', () => {
-    const manifests = [manifest('messages', 'Messages'), manifest('website', 'Website'), manifest('chat-gateway', 'Chat gateway')]
+    const manifests = [
+      manifest('messages', 'Messages'),
+      manifest('website', 'Website'),
+      manifest('chat-gateway', 'Chat gateway'),
+    ]
     const active = new Map([
       ['messages', true],
       ['website', true],
       ['chat-gateway', true],
     ])
-    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'chat-gateway', 'company', 'settings'])
-    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'website', 'chat-gateway', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual([
+      'messages',
+      'chat-gateway',
+      'company',
+      'settings',
+    ])
+    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual([
+      'messages',
+      'website',
+      'chat-gateway',
+      'company',
+      'settings',
+    ])
   })
 
   it('lists GitHub repos and Contacts inside Drive and Email, not as entries of their own (owner, 2026-11-13)', () => {
     const nav = buildShellNav(
-      [manifest('email', 'Email'), manifest('drive', 'Drive'), manifest('repos', 'GitHub repos'), manifest('contacts', 'Contacts')],
+      [
+        manifest('email', 'Email'),
+        manifest('drive', 'Drive'),
+        manifest('repos', 'GitHub repos'),
+        manifest('contacts', 'Contacts'),
+      ],
       new Map([
         ['email', true],
         ['drive', true],
@@ -107,7 +127,10 @@ describe('buildShellNav', () => {
     )
     expect(nav.items.map((i) => i.id)).toEqual(['email', 'drive', 'company', 'settings'])
     expect(nav.items.find((i) => i.id === 'drive')?.match).toEqual(['/drive/github', '/m/repos'])
-    expect(nav.items.find((i) => i.id === 'email')?.match).toEqual(['/m/email/people', '/m/contacts'])
+    expect(nav.items.find((i) => i.id === 'email')?.match).toEqual([
+      '/m/email/people',
+      '/m/contacts',
+    ])
     for (const [path, id] of [
       ['/drive/github', 'drive'],
       ['/m/repos', 'drive'],
@@ -123,7 +146,15 @@ describe('buildShellNav', () => {
     expect(nav.items.find((i) => i.id === 'coworkers')).toBeUndefined()
     const company = nav.items.find((i) => i.id === 'company')
     expect(company?.href).toBe('/settings/company')
-    expect(company?.match).toEqual(['/settings/members', '/settings/org', '/coworkers', '/brand'])
+    expect(company?.match).toEqual([
+      '/settings/members',
+      '/settings/org',
+      '/coworkers',
+      '/brand',
+      '/m/memory/capture',
+      '/m/memory/overview',
+      '/m/memory/settings',
+    ])
     for (const [path, id] of [
       ['/coworkers', 'company'],
       ['/coworkers/x', 'company'],
@@ -149,7 +180,11 @@ describe('buildShellNav', () => {
       ]),
       owner,
     )
-    expect(nav.items.filter((i) => i.id === 'memory' || i.id === 'calls').map((i) => [i.id, i.name, i.href])).toEqual([
+    expect(
+      nav.items
+        .filter((i) => i.id === 'memory' || i.id === 'calls')
+        .map((i) => [i.id, i.name, i.href]),
+    ).toEqual([
       ['calls', 'Calls', '/calls'],
       ['memory', 'Projects', '/m/memory'],
     ])
@@ -179,6 +214,19 @@ describe('buildShellNav', () => {
     expect(currentNavId(nav.items, '/m/memory/tasks')).toBe('memory')
   })
 
+  it('makes Company current on the company brain, not Projects: it is a Company tab (owner, 2026-12-04)', () => {
+    const nav = buildShellNav([manifest('memory', 'Memory')], new Map([['memory', true]]), owner)
+    for (const path of [
+      '/m/memory/capture',
+      '/m/memory/capture/intake',
+      '/m/memory/overview',
+      '/m/memory/settings',
+    ]) {
+      expect(currentNavId(nav.items, path)).toBe('company')
+    }
+    expect(currentNavId(nav.items, '/m/memory/projects')).toBe('memory')
+  })
+
   it('has no Assistant, Overview or Agent entry: the assistant is the top bar, the dashboard is the company badge (P-1, P-2)', () => {
     const nav = buildShellNav([manifest('website', 'Website')], new Map([['website', true]]), owner)
     expect(nav.items.map((i) => i.id)).not.toContain('chat')
@@ -206,7 +254,8 @@ describe('currentNavId', () => {
     ['/activity', null],
     ['/settings/extensions', 'settings'],
     ['/m/memory/notes', 'memory'],
-    ['/m/memory/capture', 'memory'],
+    // The company brain is a Company tab (owner, 2026-12-04), not Projects.
+    ['/m/memory/capture', 'company'],
     ['/memory/tasks', null],
     ['/capture', null],
     ['/settings/api-keys', 'settings'],
