@@ -31,8 +31,8 @@ async function loadOfficialModules(
  * server's kernel never registered the admin tools (only the CLI did).
  */
 describe('bootApp — the brain turn context (plan/phase-brain-wiki.md W4)', () => {
-  it('production turns carry no wiki block until the owner picks the default arm at W6', () => {
-    expect(PRODUCTION_BRAIN_TURN_CONTEXT).toBe('none')
+  it('production turns carry the wiki block (owner chose hybrid, 2026-12-04)', () => {
+    expect(PRODUCTION_BRAIN_TURN_CONTEXT).toBe('wiki')
   })
 })
 

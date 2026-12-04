@@ -74,10 +74,11 @@ export type AppBootOptions = {
 export type BrainTurnContext = 'none' | 'wiki'
 
 /**
- * Production turns' context, until the owner picks the default arm at W6 (plan/phase-brain-wiki.md §5).
- * Switching production to the wiki is this one line: 'none' → 'wiki'.
+ * Production turns' context: the owner chose hybrid (2026-12-04, before the W6 numbers): the wiki's
+ * overview + index on every turn, next to the graph/vector retrieval the brain already runs.
+ * Back to nothing is this one line: 'wiki' → 'none'.
  */
-export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'none'
+export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'wiki'
 
 /** The wiki's turn block, read as the turn's person (their RLS session). */
 async function wikiTurnBlock(personId: string): Promise<string | null> {

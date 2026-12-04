@@ -2,6 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Board sweep (both MCPs) + open points; owner decisions
+
+- **New wish:** cerberus 39774b9d: Drive files over 500 MB fail; a folder upload creates the folders but no files. Not started.
+- **Owner decisions:**
+  - 52436cb1 "delete brand material": Brand is already out of the sidebar (now under Company, round 4 S3). The Material tab is not changed.
+  - 16f6c533 "edit my answers": this means **Questions for staff** (Memory › Questions). Members can edit their own answer, with a registry tool in the same change.
+  - Brain turn context: **turn on `hybrid` now** (`PRODUCTION_BRAIN_TURN_CONTEXT`, `src/lib/server/boot.ts`) without waiting for the W6 benchmark. The benchmark still runs later, once a key is available.
+  - Calendar: **build Google + Microsoft two-way sync**. The owner registers the OAuth apps (`plan/calendar-oauth-setup.md`).
+- **Open engineering, carried over:** the ee update race (3 fixes from the 0.5.59 entry); root `ee.json` watchdog key (os isn't watched yet); incident steps 10, 11 and 13; background connections pinned across LLM calls; brain throughput; prod entity merges; `.part` sweep; unmerged gate branches `smarter-gate` and `t3/e2e-line-level-test-selection`; stale branches to prune.
+- **Owner calls still open:** Drive S3 + encryption v2 (4 decisions); admins seeing private Drive files and contacts; Website off → public site down?; per-company invoicing on the shared Opper key; `/api/memory/export`; Messages status card shown twice; renaming Brand/Contribute; the default customer update policy.
+
 ## 2026-12-04 — Company graph resolution fixes from the 12-03 live findings (branch t3/brain-graph-resolution-fixes)
 
 - **One thing, two kinds** ("eigenEnterprise" as `product` and `organisation`): `compatibleKinds` (kinds.ts, a closed table: product ↔ organisation ↔ project) widens the embedding candidates; `brain.entity_same` (Jev, still `shadow`, same two choices) decides; a `same` files the name as an alias under the mention's kind. Person/role never mix. Decision kind instructions updated to say the candidate may be of a related kind or a member.
