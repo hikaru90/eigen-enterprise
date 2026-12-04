@@ -27,12 +27,14 @@
 </script>
 
 <div
-  class="my-2 rounded-2xl border-2 border-black bg-white px-4 py-3 text-black"
+  class="my-2 rounded-2xl border-2 border-foreground bg-card px-4 py-3 text-card-foreground"
   data-testid="approval-card"
 >
-  <p class="text-xs font-medium tracking-[0.2em] text-black/60 uppercase">{m.ui_approval_needs_you()}</p>
+  <p class="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+    {m.ui_approval_needs_you()}
+  </p>
   <p class="mt-1 text-sm font-medium wrap-break-word">{action}</p>
-  <p class="text-xs text-black/50 wrap-break-word">{m.ui_approval_not_run_yet({ tool })}</p>
+  <p class="text-xs text-muted-foreground wrap-break-word">{m.ui_approval_not_run_yet({ tool })}</p>
 
   {#if status === 'pending'}
     {#if canDecide}
@@ -55,7 +57,7 @@
         </button>
       </div>
     {:else}
-      <p class="mt-2 text-xs text-black/60">{m.ui_approval_waiting()}</p>
+      <p class="mt-2 text-xs text-muted-foreground">{m.ui_approval_waiting()}</p>
     {/if}
   {:else}
     <p class="mt-2 text-xs font-medium" data-testid="approval-card-decision">

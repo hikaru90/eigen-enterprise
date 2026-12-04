@@ -146,15 +146,10 @@
 <!--
   The nucleus: the signed-in company surface. The root layout still wraps
   this group but hides its header for `/(nucleus)` route ids.
-  Without an active visual set, marketing-light-theme pins this subtree to the
-  white light palette; with one, the brand tokens apply as-is.
+  It follows the person's theme (light / dark / system, wish b8ee8878): the
+  :root and .dark tokens apply as-is; an active visual set re-skins them.
 -->
-<div
-  class={[
-    'flex min-h-dvh flex-col text-foreground',
-    brandActive ? 'bg-background' : 'marketing-light-theme bg-background',
-  ]}
->
+<div class="flex min-h-dvh flex-col bg-background text-foreground">
   {#if withShell && data.shell}
     <AppShell
       shell={data.shell}

@@ -11,6 +11,7 @@ import { isApiKeyRoute, parseBearerApiKey } from '$lib/server/api-keys/bearer-ro
 import { auth } from '$lib/server/auth'
 import { startBackupHealthTicker } from '$lib/server/backups/live'
 import { startWatchdogNoticeTicker } from '$lib/server/substrate/watchdog-notice-live'
+import { injectAccountTheme } from '$lib/theme/theme'
 import { bootApp } from '$lib/server/boot'
 import { failOfficialModules, officialModulesReady } from '$lib/module-host/mount-table'
 import { csrfRefusal, isForbiddenCrossSiteForm } from '$lib/server/csrf'
@@ -84,10 +85,15 @@ const handleParaglide: Handle = ({ event, resolve }) =>
     event.request = request
 
     return resolve(event, {
+      // The account's theme (set by the root layout load) rides the <html>
+      // tag so the pre-paint script never flashes the wrong theme (wish b8ee8878).
       transformPageChunk: ({ html }) =>
-        html
-          .replace('%paraglide.lang%', locale)
-          .replace('%paraglide.dir%', getTextDirection(locale)),
+        injectAccountTheme(
+          html
+            .replace('%paraglide.lang%', locale)
+            .replace('%paraglide.dir%', getTextDirection(locale)),
+          event.locals.appearance,
+        ),
     })
   })
 

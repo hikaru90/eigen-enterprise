@@ -22,13 +22,13 @@ const repo = path.resolve(here, '../..')
 const css = stripCssComments(readFileSync(path.join(here, 'layout.css'), 'utf-8'))
 const base = themeContexts(css)
 /**
- * Light and dark (signed out), the light nucleus in both OS modes, and the
- * app frame: the sidebar and top bar re-scope the tokens to ink inside the
- * light page, so faded text there is measured on ink as well.
+ * Light and dark, the light public surface in both modes, the app frame in
+ * both themes, and the ink panel (dark in both themes), so faded text is
+ * measured on every ground it can sit on.
  */
 const contexts = {
   ...base,
-  'app frame': { ...base['nucleus, light'], ...cssBlock(css, '.ink-scope') },
+  'ink panel': { ...base.light, ...cssBlock(css, '.ink-scope') },
 }
 
 /**
@@ -95,8 +95,9 @@ describe('page-level accessibility style guard', () => {
   })
 
   it('no tiny text, faded text or removed focus outline anywhere', () => {
-    const offenders = [...findings]
-      .flatMap(([file, found]) => found.map((f) => describeFinding(file, f)))
+    const offenders = [...findings].flatMap(([file, found]) =>
+      found.map((f) => describeFinding(file, f)),
+    )
     expect(offenders, offenders.join('\n')).toEqual([])
   })
 
