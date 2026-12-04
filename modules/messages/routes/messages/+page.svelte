@@ -306,6 +306,13 @@
       body: JSON.stringify({ text }),
     })
   }
+  /** Answer inside the DM's pop-up (questions.answer through /api/messages/questions/[personId]/answer). */
+  const answerDmQuestion = async (personId: string, questionId: string, text: string) => {
+    await api(`/api/messages/questions/${encodeURIComponent(personId)}/answer`, {
+      method: 'POST',
+      body: JSON.stringify({ question_id: questionId, text }),
+    })
+  }
 
   const failure = (err: unknown, attempted: string): PageError => ({
     ...shownFailure(err),
@@ -1249,7 +1256,7 @@
         data-testid="messages-questions-link"
       >
         <MessageCircleQuestion class="size-4" aria-hidden="true" />
-        {msg.memory_tab_questions()}
+        {msg.messages_questions_to_members()}
       </a>
     </div>
 
@@ -1362,7 +1369,12 @@
 
         {#if selected.kind === 'dm' && dmWith.length === 1 && dmWith[0].kind === 'human'}
           {#key dmWith[0].id}
-            <DmQuestions person={dmWith[0]} load={loadDmQuestions} ask={askDmQuestion} />
+            <DmQuestions
+              person={dmWith[0]}
+              load={loadDmQuestions}
+              ask={askDmQuestion}
+              answer={(questionId, text) => answerDmQuestion(dmWith[0].id, questionId, text)}
+            />
           {/key}
         {/if}
 

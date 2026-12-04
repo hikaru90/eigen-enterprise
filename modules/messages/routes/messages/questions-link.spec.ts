@@ -13,6 +13,13 @@ describe('Messages links the questions page', () => {
 
   it('a DM with one person shows that person’s questions in its header', () => {
     const page = readFileSync('modules/messages/routes/messages/+page.svelte', 'utf8')
-    expect(page).toMatch(/dmWith\.length === 1 && dmWith\[0\]\.kind === 'human'[\s\S]*<DmQuestions person=\{dmWith\[0\]\}/)
+    expect(page).toMatch(/dmWith\.length === 1 && dmWith\[0\]\.kind === 'human'[\s\S]*<DmQuestions\s+person=\{dmWith\[0\]\}/)
+  })
+
+  it('answering in the DM pop-up goes through questions.answer (/answer), and the sidebar says “Questions to members”', () => {
+    const page = readFileSync('modules/messages/routes/messages/+page.svelte', 'utf8')
+    expect(page).toMatch(/answer=\{\(questionId, text\) => answerDmQuestion\(dmWith\[0\]\.id, questionId, text\)\}/)
+    expect(page).toContain('/answer`')
+    expect(page).toMatch(/data-testid="messages-questions-link"[\s\S]*msg\.messages_questions_to_members\(\)/)
   })
 })
