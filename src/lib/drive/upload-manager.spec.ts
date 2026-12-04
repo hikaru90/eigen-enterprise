@@ -246,6 +246,23 @@ describe('upload manager: uploads in the background', () => {
     expect(statuses(h.manager)).toEqual(['a:failed', 'b:done'])
   })
 
+  it('Retry on a file whose folder could not be created fails it again, named (never stuck queued, the next files still go)', async () => {
+    const h = harness({ concurrency: 1 })
+    h.createFolder.mockRejectedValueOnce(new DriveApiError('Name not allowed.', 400, 'invalid', null))
+    h.manager.add(picked(file('a.txt', 'Top/a.txt'), file('b.txt', 'b.txt')), 'f1')
+    await turns()
+    const a = h.manager.snapshot().jobs.find((j) => j.name === 'a.txt')!
+    expect(a.status).toBe('failed')
+    expect(h.calls.map((c) => c.file.name)).toEqual(['b.txt'])
+    h.landedOk(h.calls[0]!)
+    await turns()
+    h.manager.retry(a.id)
+    await turns()
+    const again = h.manager.snapshot().jobs.find((j) => j.name === 'a.txt')!
+    expect([again.status, again.error]).toEqual(['failed', 'not uploaded: its folder “Top” couldn’t be created'])
+    expect(h.calls.map((c) => c.file.name)).toEqual(['b.txt'])
+  })
+
   it('Cancel stops a running file (its request is aborted) or a queued one; the others carry on', async () => {
     const h = harness({ concurrency: 1 })
     h.manager.add(picked(file('a'), file('b'), file('c')), null)

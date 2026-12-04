@@ -359,7 +359,13 @@ export function createUploadManager(deps: UploadManagerDeps) {
   async function start(job: Job) {
     const batch = batches.get(job.batchId)!
     const folderId = batch.ids.get(job.dir)
-    if (folderId === undefined) throw new Error(`Upload out of order: folder “${job.dir}” isn’t created yet.`)
+    if (folderId === undefined) {
+      // Its folder was never created (it failed, or Retry on a file whose folder failed): this file
+      // fails again, named — never left queued, where pump() would pick it forever and freeze the tab.
+      settle(job, 'failed', m.upload_not_uploaded_folder({ path: job.dir }))
+      changed()
+      return
+    }
     running++
     job.status = 'uploading'
     job.loaded = 0
