@@ -42,6 +42,11 @@ const listInput = z
     tag: z.string().min(1).max(40).optional().describe('Only questions with this tag.'),
     status: z.enum(['open', 'closed', 'all']).optional().describe('Default all.'),
     for_me: z.boolean().optional().describe('Only open questions asked of the person by someone else that they have not answered yet.'),
+    with_person: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('A member id (members.list): only the questions the person and that member asked each other by name — what the DM with them shows.'),
   })
   .strict()
 const idInput = z.object({ question_id: questionId }).strict()
@@ -103,12 +108,17 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
       ...base,
       name: 'questions.list',
       summary:
-        'List the team questions the person can read (asked by them, of the company, of their groups or of them), newest first, with tags, audience, status and answers; filter by tag, status, or for_me (open, asked of them, not answered by them yet).',
+        'List the team questions the person can read (asked by them, of the company, of their groups or of them), newest first, with tags, audience, status and answers; filter by tag, status, for_me (open, asked of them, not answered by them yet), or with_person (what the person and one member asked each other by name).',
       auditClass: 'read',
       inputSchema: listInput,
       handler: async (ctx, input) => {
         const i = listInput.parse(input)
-        return (await service()).listQuestions(await deps(), await userOf(ctx), { tag: i.tag, status: i.status, forMe: i.for_me })
+        return (await service()).listQuestions(await deps(), await userOf(ctx), {
+          tag: i.tag,
+          status: i.status,
+          forMe: i.for_me,
+          withPerson: i.with_person,
+        })
       },
     },
     {

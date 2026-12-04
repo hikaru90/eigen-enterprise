@@ -53,6 +53,7 @@
   import { formatVoiceTimer, type VoiceRecording } from '$lib/voice/voice-message'
   import ConversationRow from '../../ui/conversation-row.svelte'
   import ConversationSearch, { type SearchHitView, type SearchResultView } from '../../ui/conversation-search.svelte'
+  import DmQuestions, { type DmQuestion } from '../../ui/dm-questions.svelte'
   import { createDrafts } from '../../ui/drafts'
   import FileKindIcon from '../../ui/file-kind-icon.svelte'
   import MessageComposer from '../../ui/message-composer.svelte'
@@ -294,6 +295,16 @@
     const body = (await res.json().catch(() => ({}))) as T
     if (!res.ok) throw new MessagesRequestError(body, `request failed (${res.status})`)
     return body
+  }
+
+  /** The DM's questions (questions.list with_person / questions.ask through /api/messages/questions). */
+  const loadDmQuestions = async (personId: string) =>
+    (await api<{ questions: DmQuestion[] }>(`/api/messages/questions/${encodeURIComponent(personId)}`)).questions
+  const askDmQuestion = async (personId: string, text: string) => {
+    await api(`/api/messages/questions/${encodeURIComponent(personId)}`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    })
   }
 
   const failure = (err: unknown, attempted: string): PageError => ({
@@ -1348,6 +1359,12 @@
             </p>
           {/if}
         </div>
+
+        {#if selected.kind === 'dm' && dmWith.length === 1 && dmWith[0].kind === 'human'}
+          {#key dmWith[0].id}
+            <DmQuestions person={dmWith[0]} load={loadDmQuestions} ask={askDmQuestion} />
+          {/key}
+        {/if}
 
         <CallButton
           kind={selected.kind}

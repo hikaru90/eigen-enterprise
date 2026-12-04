@@ -395,6 +395,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/messages/presence POST': transport(HEARTBEAT),
   '/api/messages/presence PUT': tool('messages.set_do_not_disturb'),
   '/api/messages/presence/where PUT': tool('messages.set_share_where'),
+  '/api/messages/questions/[personId] POST': tool('questions.ask'),
   '/api/messages/viewing POST': transport(HEARTBEAT),
 
   // ─── Calls ────────────────────────────────────────────────────────────────
