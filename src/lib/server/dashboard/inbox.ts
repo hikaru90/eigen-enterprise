@@ -104,7 +104,12 @@ async function today(d: InboxDeps): Promise<Inbox['today']> {
 }
 
 type Mailbox = { id: string; disabled: boolean; folders: Record<string, { total: number; unread: number }> }
-type Mail = { id: string; from: string; subject: string; receivedAt: string }
+/** email.mail_list's sender: the stored address (modules/email/inbox/store.ts MailPerson). */
+type MailPerson = { name: string | null; address: string }
+type Mail = { id: string; from: MailPerson; subject: string; receivedAt: string }
+
+/** The sender as the dashboard shows it: the name, or the address when the mail carries none. */
+const sender = (p: MailPerson) => p.name || p.address
 
 async function email(d: InboxDeps): Promise<Inbox['email']> {
   const { mailboxes } = await d.run<{ mailboxes: Mailbox[] }>('email.mailbox_list', {})
@@ -112,7 +117,7 @@ async function email(d: InboxDeps): Promise<Inbox['email']> {
   const lists = await Promise.all(
     withUnread.map(async (b) => {
       const { messages: mail } = await d.run<{ messages: Mail[] }>('email.mail_list', { mailboxId: b.id, folder: 'inbox', filter: 'unread', sort: 'newest' })
-      return mail.slice(0, NEWEST).map((m) => ({ messageId: m.id, from: m.from, subject: m.subject, at: m.receivedAt, href: `/m/email/inbox?box=${b.id}&m=${m.id}` }))
+      return mail.slice(0, NEWEST).map((m) => ({ messageId: m.id, from: sender(m.from), subject: m.subject, at: m.receivedAt, href: `/m/email/inbox?box=${b.id}&m=${m.id}` }))
     }),
   )
   return { unread: withUnread.reduce((n, b) => n + b.folders.inbox.unread, 0), newest: lists.flat().sort(byNewest).slice(0, NEWEST) }
