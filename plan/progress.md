@@ -2,6 +2,24 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Wish round 12-04 (both boards) → v0.5.65
+
+Orchestrated: 6 workstreams on low effort in worktrees, merged one at a time on `round-1204`.
+- **Messages, questions** (ee-one 08ac546a, 61953bce; `88eff25e`): "Questions to members" / „Fragen an Mitglieder“ opens as a dialog over the DM. It lists the open questions, lets you answer the ones addressed to you (`questions.answer` via `/api/messages/questions/[personId]/answer`) and ask new ones. The sidebar link to /questions is only relabelled.
+- **Firmengehirn** (cerberus b3200002; `1fac58d6`): German says „das Firmengehirn“ everywhere (58 strings; `src/lib/i18n/firmengehirn.spec.ts` guards "Brain"/"die Brain"). The brain is a Company section/tab („Firmengehirn“); its pages keep their addresses (/m/memory/capture, /overview, /settings), so there is nothing to redirect. The sidebar marks Company, so the Ask bar's brain icon no longer lands on Projekte. "Filmgehirn" is not in the repo (likely browser translation).
+- **Company nav for coworkers/Brand** (ee-one bdf1f1fd): no change. Both pages have worn the Company header since v0.5.60 and Ony filed from 0.5.63, so it is unclear what still reads as "a separate page". Asked Ony on the board (width, header, flash?). The pages are module islands (`IslandHost`); a full page swap is a candidate.
+- **Email autocomplete + collapsible panes** (cerberus fc73565d, ee-one 80979707; `ccac36f6`): new read tool `email.recipient_suggest` covers members, visible contacts (via `contacts.list` as the caller, not an import) and history from readable mailboxes. The folders and the list fold independently (localStorage `ee.email.inbox.panes`). The field stays comma-separated text.
+- **Email: mailboxes with one owner + catch-all** (cerberus 9e178bfd, owner decision "mailbox with one owner"; `3c445e65`):
+  - `email.mailbox_create_shared` takes `ownerId` XOR `groupId`.
+  - New `email.mailbox_set_owner` and `email.domain_set_catch_all` (admin).
+  - While a catch-all is on, the domain itself goes into the receiving addresses.
+  - German: „Sammelpostfach“, „Zuständig“.
+  - **Decision:** migration `0244_mailbox_catch_alls` (renumbered from 0243 on merge) drops `mailboxes_shared_group_check` in the same expand file, after adding and validating the looser `mailboxes_shared_one_reader_check`. It only loosens: old code still writes valid rows and rollback stays safe, so there is no contract split. lint:migrations is clean.
+- **Drive: new-folder suggestions** (ee-one 63843129; `9ab012a3`, migration `0243_drive_new_folder_suggestion`): Jev `drive.folder_fit` still decides existing vs none. Files no folder fits are grouped by gateway embeddings over name/type/date (all pairs cosine ≥ 0.8, at least 2 files); the LLM only names each group. Accepting creates the folder at the top of My drive (reuses a same-named top-level folder if one appeared meanwhile) and moves the files.
+- **Brand capture timeout** (ee-one aca8cfdc): no code change here. Root cause: the ee-host firewall (`inet ee_firewall`, input chain) dropped eebr0 → host public IP:443, so no company on rs500-1 could open a site hosted on the same host (eigenenterprise.app, demo.*). Fixed in eigenEnterprise-cloud `9c5eb57` (`iifname eebr0 ip daddr $PUBLIC_IP tcp dport {80,443} accept`) and applied by hand on 159.195.209.90 (backup at `/etc/ee-host/firewall.nft.bak-20261204`). Verified from ee-one: www 301 → 200 in 30 ms. Marked shipped.
+- **Skipped:** cerberus b9da619e "fix onboarding flow for users that input email" (owner: wait for detail).
+- **Housekeeping:** `contracts/core-api.lock.json` relocked after the merges.
+
 ## 2026-12-04 — Release v0.5.64 (brain intake gate + the 10 unbroken specs; tag on `d92ae900`)
 
 - Push gate green (414 files); tag gate: upgrade rehearsal green, e2e green after one re-run of `brand-picker.e2e.ts` (first run: ECONNRESET on one POST to the harness's Vite server, no assertion failed). GitHub release build + publish green: `eigenenterprise-0.5.64-d92ae900da61`.
