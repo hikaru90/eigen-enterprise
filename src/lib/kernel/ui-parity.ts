@@ -477,6 +477,11 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus) ?/patternsRefresh': tool('dashboard.patterns_refresh'),
   // Wish 57d4249f: hiding/showing and reordering the dashboard's sections.
   '/(nucleus) ?/setSections': tool('dashboard.set_sections'),
+  // Wish 10323d4d: ticking off a Needs-you item (and its Undo) for the person only.
+  '/(nucleus) ?/inboxDone': tool('dashboard.inbox_done'),
+  '/(nucleus) ?/inboxUndone': tool('dashboard.inbox_undone'),
+  // Wish b62eee0d: the Recap section's Make it now.
+  '/(nucleus) ?/recapRunNow': tool('recap.run_now'),
   '/(nucleus)/settings/members ?/createGroup': tool('members.group_create'),
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),

@@ -5,7 +5,7 @@
  * Shared by the server (validation, the registry tools) and the dashboard.
  */
 
-export const DASHBOARD_SECTIONS = ['needs_you', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'brain'] as const
+export const DASHBOARD_SECTIONS = ['needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'brain'] as const
 export type SectionId = (typeof DASHBOARD_SECTIONS)[number]
 
 /** The module a section reads from; null = always there (Needs you gathers from the kernel and every module). */
@@ -18,6 +18,7 @@ export const SECTION_MODULE: Record<SectionId, string | null> = {
   email: 'email',
   drive: 'drive',
   brain: 'memory',
+  recap: 'recap',
 }
 
 export type SectionPrefs = { hidden: SectionId[]; order: SectionId[] }

@@ -6881,11 +6881,15 @@
     "$lib/server/boot": ["PRODUCTION_BRAIN_TURN_CONTEXT", "appKernel", "bootApp"],
     "$lib/server/brain/intake/backfill": ["brainBackfills", "provideBrainBackfill"],
     "$lib/server/brain/intake/port": [
+      "brainConsumerRates",
       "brainFailedItems",
       "brainIntakeDb",
       "brainIntakeStatus",
+      "claimItemsFor",
       "markProcessed",
       "nextItemsFor",
+      "recordPass",
+      "releaseClaims",
       "reportToBrain"
     ],
     "$lib/server/brain/intake/reconcile": [
@@ -6894,7 +6898,11 @@
       "reconcileSources"
     ],
     "$lib/server/brain/intake/store": [
+      "BRAIN_CLAIM_LEASE_MS",
       "BRAIN_MAX_ATTEMPTS",
+      "BRAIN_RATE_PASSES",
+      "claimItemsFor",
+      "consumerRates",
       "failedItems",
       "ingestReport",
       "intakeStatus",
@@ -6902,7 +6910,10 @@
       "liveSourceVersions",
       "markProcessed",
       "nextItemsFor",
+      "rateOf",
       "recordMetaLevel",
+      "recordPass",
+      "releaseClaims",
       "sealPlainBrainItems",
       "sourceStates"
     ],
@@ -7249,6 +7260,7 @@
       "brainDedupePair",
       "brainEntity",
       "brainEntityAlias",
+      "brainIntakePass",
       "brainItem",
       "brainItemConsumerState",
       "brainPatternDigest",
@@ -7285,6 +7297,7 @@
       "coworkerRhythm",
       "coworkerRun",
       "coworkerRunNotice",
+      "dashboardDone",
       "decisionLog",
       "demoGuestAccess",
       "demoGuestAiUsage",

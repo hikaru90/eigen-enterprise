@@ -268,6 +268,9 @@ function liveDashboardPort(): DashboardPort {
     inbox: async (ctx) => (await live()).inbox(ctx),
     sections: async (userId) => (await live()).sections(userId),
     setSections: async (userId, prefs) => (await live()).setSections(userId, prefs),
+    doneKeys: async (userId) => (await live()).doneKeys(userId),
+    markDone: async (userId, key) => (await live()).markDone(userId, key),
+    undoDone: async (userId, key) => (await live()).undoDone(userId, key),
   }
 }
 

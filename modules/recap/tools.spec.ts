@@ -33,14 +33,47 @@ function fixture(memberZone: string | null = null) {
 }
 
 describe('recap tools', () => {
-  it('are exactly recap.settings_get, recap.settings_set and recap.run_now, for members and admins', () => {
+  it('are exactly recap.settings_get, recap.settings_set, recap.run_now and recap.latest, for members and admins', () => {
     const { tools } = fixture()
-    expect(tools.map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now'])
+    expect(tools.map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'])
     expect(tools.map((t) => t.permission.roles)).toEqual([
       ['admin', 'member'],
       ['admin', 'member'],
       ['owner', 'admin', 'member'],
+      ['admin', 'member'],
     ])
+  })
+
+  it('latest: no recap yet says so, with when the next one comes (08:00 their time, today before the morning)', async () => {
+    const f = fixture('Europe/Berlin')
+    expect(await f.run('recap.latest', as(ANNA))).toEqual({
+      enabled: true,
+      timeZone: 'Europe/Berlin',
+      latest: null,
+      nextAt: '2026-12-03T07:00:00.000Z',
+    })
+  })
+
+  it('latest: after a recap was made, its text and day; the next one is tomorrow morning', async () => {
+    const f = fixture('Europe/Berlin')
+    await f.run('recap.run_now', as(ANNA))
+    expect(await f.run('recap.latest', as(ANNA))).toMatchObject({
+      latest: { day: '2026-12-03', text: 'You have 1 unread message in #general.' },
+      nextAt: '2026-12-04T07:00:00.000Z',
+    })
+    // Ben's is his own: Anna's recap is not his.
+    expect(await f.run('recap.latest', as(BEN))).toMatchObject({ latest: null, timeZone: null, nextAt: null })
+  })
+
+  it('latest: switched off, no next one', async () => {
+    const f = fixture('Europe/Berlin')
+    await f.run('recap.settings_set', as(ANNA), { enabled: false })
+    expect(await f.run('recap.latest', as(ANNA))).toMatchObject({ enabled: false, nextAt: null })
+  })
+
+  it('latest: only a person has a recap', async () => {
+    const f = fixture('Europe/Berlin')
+    await expect(f.run('recap.latest', AGENT)).rejects.toThrow(/person/)
   })
 
   it('settings_get: on by default, the zone it is sent in and where that comes from', async () => {

@@ -2,6 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- inbox hrefs are server-built app paths, opened through appHref() */
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
+  import Check from '@lucide/svelte/icons/check'
   import Eye from '@lucide/svelte/icons/eye'
   import EyeOff from '@lucide/svelte/icons/eye-off'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
@@ -17,6 +18,7 @@
   import PageFrame from '$lib/components/page/page-frame.svelte'
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
+  import { moduleNoticeId, type DoneKind } from '$lib/dashboard/needs-you-done'
   import { moveSection, SECTION_MODULE, sectionLayout, type SectionId, type SectionPrefs } from '$lib/dashboard/sections'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
   import { dueLine } from '$lib/memory/reminder-format'
@@ -123,6 +125,45 @@
   const remindersPage = resolve('/m/memory/reminders')
   /** The dashboard's snooze: later today (Memory › Reminders offers other lengths). */
   const DASHBOARD_SNOOZE_MINUTES = 180
+  // Needs-you check-off (wish 10323d4d): dashboard.inbox_done hides the item for this person only; Undo takes it back.
+  let lastDone = $state<{ kind: DoneKind; id: string } | null>(null)
+  let doneError = $state<string | null>(null)
+  const doneSubmit = (kind: DoneKind, id: string) => () =>
+    async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+      if (result.type === 'success') {
+        lastDone = { kind, id }
+        doneError = null
+      } else if (result.type === 'failure') {
+        doneError = m.dashboard_done_error()
+      }
+      await update()
+    }
+  const undoSubmit = () =>
+    async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+      if (result.type === 'success') lastDone = null
+      else if (result.type === 'failure') doneError = m.dashboard_done_error()
+      await update()
+    }
+
+  // The daily recap's Make it now (recap.run_now): what came of it, when nothing new shows.
+  let recapRun = $state<string | null>(null)
+  const recapSubmit = () =>
+    async ({ result, update }: { result: { type: string; data?: Record<string, unknown> }; update: () => Promise<void> }) => {
+      const status = result.type === 'success' ? (result.data?.status as string | undefined) : undefined
+      recapRun =
+        result.type === 'failure'
+          ? m.dashboard_recap_run_error()
+          : status === 'empty'
+            ? m.dashboard_recap_run_empty()
+            : status === 'already'
+              ? m.dashboard_recap_run_already()
+              : status === 'no_time_zone'
+                ? m.dashboard_recap_no_zone()
+                : null
+      await update()
+    }
+  const dateTime = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
   const title = $derived(greetingName ? m.dashboard_title_named({ name: greetingName }) : m.dashboard_title())
 
   const moduleOn = (id: string) => overview.modules.some((mod) => mod.id === id && mod.active)
@@ -135,6 +176,8 @@
         return moduleOn('memory')
       case 'today':
         return inbox.today !== null && inbox.today.events.length > 0
+      case 'recap':
+        return inbox.recap !== null
       default:
         return inbox[id] !== null
     }
@@ -148,6 +191,7 @@
     email: m.dashboard_section_email,
     drive: m.dashboard_section_drive,
     brain: m.dashboard_section_brain,
+    recap: m.dashboard_section_recap,
   }
   /** Each section's page: where "Open" leads. */
   const sectionPage: Partial<Record<SectionId, Pathname>> = {
@@ -232,6 +276,17 @@
       </span>
     </a>
   </li>
+{/snippet}
+
+<!-- Needs-you check-off (wish 10323d4d): "I have handled / taken note of it" — off my dashboard, decides nothing. -->
+{#snippet doneButton(kind: DoneKind, id: string)}
+  <form method="POST" action="{resolve('/')}?/inboxDone" use:enhance={doneSubmit(kind, id)}>
+    <input type="hidden" name="kind" value={kind} />
+    <input type="hidden" name="id" value={id} />
+    <button type="submit" class="{softPill} gap-1.5" title={m.dashboard_done_title()} data-testid="dashboard-item-done" data-kind={kind}>
+      <Check class="size-4" aria-hidden="true" strokeWidth={1.75} />{m.dashboard_done()}
+    </button>
+  </form>
 {/snippet}
 
 <PageFrame testid="dashboard">
@@ -421,6 +476,40 @@
           {/if}
         {/snippet}
         {@render frame('drive', null, driveBody)}
+      {:else if id === 'recap' && inbox.recap}
+        {@const recap = inbox.recap}
+        {#snippet recapBody()}
+          {#if recap.latest}
+            <div class="flex flex-col gap-1.5 rounded-[1.375rem] bg-background p-4" data-testid="dashboard-recap-latest">
+              <p class="text-sm whitespace-pre-line" data-testid="dashboard-recap-text">{recap.latest.text}</p>
+              <p class="text-xs text-muted-foreground">{m.dashboard_recap_of({ when: dateTime.format(new Date(recap.latest.at)) })}</p>
+            </div>
+          {:else}
+            {@render empty(
+              !recap.enabled
+                ? m.dashboard_recap_off()
+                : recap.nextAt
+                  ? m.dashboard_recap_empty_next({ when: dateTime.format(new Date(recap.nextAt)) })
+                  : m.dashboard_recap_no_zone(),
+              'dashboard-recap-empty',
+            )}
+          {/if}
+          {#if recap.latest && recap.nextAt}
+            <p class="text-xs text-muted-foreground" data-testid="dashboard-recap-next">{m.dashboard_recap_next({ when: dateTime.format(new Date(recap.nextAt)) })}</p>
+          {/if}
+          {#if recapRun}
+            <p class="text-sm text-muted-foreground" role="status" data-testid="dashboard-recap-run-result">{recapRun}</p>
+          {/if}
+          <div class="flex flex-wrap items-center gap-1.5">
+            {#if recap.enabled}
+              <form method="POST" action="{resolve('/')}?/recapRunNow" use:enhance={recapSubmit}>
+                <button type="submit" class={inkPill} data-testid="dashboard-recap-run-now">{m.dashboard_recap_run_now()}</button>
+              </form>
+            {/if}
+            <a href="{resolve('/settings')}#recap" class={softPill} data-testid="dashboard-recap-settings">{m.dashboard_recap_settings()}</a>
+          </div>
+        {/snippet}
+        {@render frame('recap', null, recapBody)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
           <!-- Lightning question + patterns, ported from eigenMesh (fetched on mount). -->
@@ -438,6 +527,19 @@
   <div id="needs-you" class="flex scroll-mt-6 flex-col gap-3" data-testid="overview-approvals">
     <p class="on-soft text-sm">{m.dashboard_needs_you_hint()}</p>
     <span class="sr-only">{m.dashboard_needs_you_count({ count: needsYou })}</span>
+    {#if lastDone}
+      <div class="{row} pr-1.5 pl-4 text-muted-foreground" data-testid="dashboard-done-notice" role="status">
+        <span class="min-w-0 truncate">{m.dashboard_done_notice()}</span>
+        <form method="POST" action="{resolve('/')}?/inboxUndone" use:enhance={undoSubmit}>
+          <input type="hidden" name="kind" value={lastDone.kind} />
+          <input type="hidden" name="id" value={lastDone.id} />
+          <button type="submit" class={softPill} data-testid="dashboard-done-undo">{m.dashboard_done_undo()}</button>
+        </form>
+      </div>
+    {/if}
+    {#if doneError}
+      <ErrorNotice class="text-sm" error={doneError} attempted="Ticking off an item in Needs you" />
+    {/if}
     {#if dashboard.backup}
       <div class={row} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
         <span class="flex min-w-0 items-center gap-3">
@@ -599,6 +701,7 @@
               </span>
             </span>
             <!-- One answer from the closed set: decisions.answer, logged as the human label. -->
+            <span class="flex shrink-0 items-center gap-1.5">
             <form method="POST" action="{resolve('/')}?/decisionAnswer" use:enhance class="flex shrink-0 items-center gap-1.5">
               <input type="hidden" name="decision_id" value={question.id} />
               {#each question.choices as option, i (option.choice)}
@@ -611,6 +714,8 @@
                 >
               {/each}
             </form>
+            {@render doneButton('decision', question.id)}
+            </span>
           </li>
         {/each}
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
@@ -632,7 +737,10 @@
                 <button type="submit" class={inkPill} data-testid="dashboard-module-sharing-ok">{m.dashboard_module_sharing_ok()}</button>
               </form>
             {:else}
-              <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">{m.dashboard_open()}</a>
+              <span class="flex shrink-0 items-center gap-1.5">
+                <a href={resolve('/settings/modules/company')} class={softPill} data-testid="dashboard-module-open">{m.dashboard_open()}</a>
+                {@render doneButton('module', moduleNoticeId(notice))}
+              </span>
             {/if}
           </li>
         {/each}
@@ -663,15 +771,18 @@
               >
               <span class="min-w-0 truncate">{approval.text}</span>
             </span>
-            <!-- Approval cards are decided in the conversation that raised them. -->
-            {#if assistant}
-              <button
-                type="button"
-                onclick={() => assistant.openPanel('chat')}
-                class={inkPill}
-                data-testid="overview-approval-review">{m.dashboard_approval_review()}</button
-              >
-            {/if}
+            <!-- Approval cards are decided in the conversation that raised them; Done only takes it off my list. -->
+            <span class="flex shrink-0 items-center gap-1.5">
+              {#if assistant}
+                <button
+                  type="button"
+                  onclick={() => assistant.openPanel('chat')}
+                  class={inkPill}
+                  data-testid="overview-approval-review">{m.dashboard_approval_review()}</button
+                >
+              {/if}
+              {@render doneButton('approval', approval.id)}
+            </span>
           </li>
         {/each}
       </ul>
@@ -691,7 +802,9 @@
     {/if}
     {#if dashboard.questionsForMe.length > 0}
       <!-- Questions colleagues asked me, answerable here (wish f3fc516e). -->
-      <DashboardQuestionsCard questions={dashboard.questionsForMe} />
+      <DashboardQuestionsCard questions={dashboard.questionsForMe}>
+        {#snippet done(id)}{@render doneButton('question', id)}{/snippet}
+      </DashboardQuestionsCard>
     {/if}
   </div>
 {/snippet}

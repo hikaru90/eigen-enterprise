@@ -1,5 +1,5 @@
-import { deserialize } from '$app/forms'
 import type { SectionPrefs } from './sections'
+import { deserialize } from '$app/forms'
 
 /**
  * Saves a person's dashboard sections: the dashboard's ?/setSections action, which runs

@@ -11,8 +11,8 @@ import recap, { recapTick } from './official'
 const ctx = (active: boolean) => ({ activations: { get: async () => active } }) as never
 
 describe('recap as an official module', () => {
-  it('gives the registry its three tools and the notification inbox its recap.inbox port; needs no other module', () => {
-    expect(recap.tools(ctx(true)).map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now'])
+  it('gives the registry its four tools and the notification inbox its recap.inbox port; needs no other module', () => {
+    expect(recap.tools(ctx(true)).map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'])
     expect(Object.keys(recap.ports(ctx(true)))).toEqual(['recap.inbox'])
     expect(recap.manifest.requires ?? []).toEqual([])
     expect(recap.manifest.system).toBe(true)

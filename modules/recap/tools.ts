@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { memberEnabled, recapTimeZone, runRecapFor } from './run'
-import { assertTimeZone, localClock } from './time'
-import { RECAP_FROM_MINUTES, RECAP_MODULE_ID } from './types'
+import { assertTimeZone, localClock, localInstant, nextDay } from './time'
+import { MAX_ATTEMPTS, RECAP_FROM_MINUTES, RECAP_MODULE_ID, RECAP_UNTIL_MINUTES } from './types'
 
 /**
  * The recap's registry tools (the settings card in Settings → Account, the CLI and the agent reach
@@ -47,6 +47,34 @@ const runNowOutput = z.discriminatedUnion('status', [
   z.object({ status: z.literal('empty'), day: z.string() }),
   z.object({ status: z.literal('sent'), day: z.string(), text: z.string(), push: z.enum(['sent', 'no_device', 'failed']) }),
 ])
+
+const latestOutput = z.object({
+  enabled: z.boolean(),
+  timeZone: z.string().nullable(),
+  latest: z.object({ day: z.string(), text: z.string(), at: z.string() }).nullable(),
+  nextAt: z.string().nullable(),
+})
+export type RecapLatestView = z.infer<typeof latestOutput>
+
+async function latestOf(d: RecapDeps, ctx: ToolContext): Promise<RecapLatestView> {
+  const id = personOf(ctx)
+  const [enabled, zone, newest] = await Promise.all([memberEnabled(d, id), recapTimeZone(d, id), d.store.newestSent(id, new Date(0))])
+  let nextAt: string | null = null
+  if (enabled && zone) {
+    const clock = localClock(d.now(), zone.timeZone)
+    const today = await d.store.ofDay(id, clock.day)
+    // Today's is still to come while it is not done (nor given up) and the morning window is not over.
+    const todayDone = today !== null && (today.status !== 'failed' || today.attempts >= MAX_ATTEMPTS) && today.status !== 'pending'
+    const day = todayDone || clock.minutes >= RECAP_UNTIL_MINUTES ? nextDay(clock.day) : clock.day
+    nextAt = localInstant(day, RECAP_FROM_MINUTES, zone.timeZone).toISOString()
+  }
+  return {
+    enabled,
+    timeZone: zone?.timeZone ?? null,
+    latest: newest && newest.body !== null ? { day: newest.day, text: newest.body, at: newest.createdAt.toISOString() } : null,
+    nextAt,
+  }
+}
 
 function personOf(ctx: ToolContext): string {
   if (ctx.principal.kind !== 'human') throw new KernelError('permission_denied', 'The daily recap belongs to a person; this call runs as no person.')
@@ -141,6 +169,17 @@ export function createRecapTools(deps: () => Promise<RecapDeps>): ToolDescriptor
         const d = await deps()
         return runRecapFor(d, await memberOf(d, ctx), { force: true })
       },
+    },
+    {
+      name: 'recap.latest',
+      module: RECAP_MODULE_ID,
+      summary:
+        'Your latest daily recap (the dashboard’s Recap section): its day, text and when it was made (latest null: none was sent yet — an empty day sends none), whether your recap is on, its time zone, and when the next one comes (nextAt; null while it is off or no time zone is set). Make one now: recap.run_now; settings: recap.settings_get / recap.settings_set.',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      outputSchema: latestOutput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => latestOf(await deps(), ctx),
     },
   ]
 }

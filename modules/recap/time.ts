@@ -60,3 +60,16 @@ export function dayRange(day: string, timeZone: string): { from: Date; to: Date 
   const next = new Date(utcMidnight(day) + 36 * 60 * 60 * 1000).toISOString().slice(0, 10)
   return { from: startOf(day), to: startOf(next) }
 }
+
+/** The instant `minutes` after local midnight of `day` in `timeZone` (corrected once for a DST switch that day). */
+export function localInstant(day: string, minutes: number, timeZone: string): Date {
+  let t = dayRange(day, timeZone).from.getTime() + minutes * 60_000
+  const drift = localClock(new Date(t), timeZone).minutes - minutes
+  t -= drift * 60_000
+  return new Date(t)
+}
+
+/** The day after `day` (YYYY-MM-DD). */
+export function nextDay(day: string): string {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}

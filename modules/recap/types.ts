@@ -16,7 +16,7 @@
 
 export const RECAP_MODULE_ID = 'recap'
 
-export const RECAP_TOOL_NAMES = ['recap.settings_get', 'recap.settings_set', 'recap.run_now'] as const
+export const RECAP_TOOL_NAMES = ['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'] as const
 
 /** Emitted after a recap was sent or found empty (metadata only: never the text). */
 export const RECAP_COMPLETED_EVENT = 'recap.completed'

@@ -135,18 +135,23 @@ async function drive(d: InboxDeps): Promise<Inbox['drive']> {
   return { added: files.length, newest: files.slice(0, NEWEST) }
 }
 
+async function recap(d: InboxDeps): Promise<Inbox['recap']> {
+  return d.run<NonNullable<Inbox['recap']>>('recap.latest', {})
+}
+
 async function when<T>(d: InboxDeps, moduleId: string, read: (d: InboxDeps) => Promise<T>): Promise<T | null> {
   return (await d.active(moduleId)) ? read(d) : null
 }
 
 export async function buildInbox(d: InboxDeps): Promise<Inbox> {
-  const [m, w, c, t, e, f] = await Promise.all([
+  const [m, w, c, t, e, f, r] = await Promise.all([
     when(d, 'messages', messages),
     when(d, 'coworkers', coworkers),
     when(d, 'calls', calls),
     when(d, 'calendar', today),
     when(d, 'email', email),
     when(d, 'drive', drive),
+    when(d, 'recap', recap),
   ])
-  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f }
+  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f, recap: r }
 }

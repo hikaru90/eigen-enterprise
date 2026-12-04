@@ -77,6 +77,8 @@ vi.mock('$lib/server/memory/team-questions/service', async (orig) => ({
   ...(await orig<typeof import('$lib/server/memory/team-questions/service')>()),
   listQuestions: async () => ({ questions: [] })
 }))
+const doneKeys = vi.hoisted(() => ({ keys: [] as string[] }))
+vi.mock('$lib/server/dashboard/port', () => ({ getDoneKeys: async () => doneKeys.keys }))
 vi.mock('$lib/server/decisions/live', () => ({ needsYouDecisionQuestions: (userId: string) => decisions.questions(userId) }))
 vi.mock('../../../../modules/company-modules/notices-live', async () => {
   const { moduleNotices } = await import('$lib/kernel/module-host/notices')
@@ -240,6 +242,17 @@ describe('the dashboard at / (loadDashboard)', () => {
     expect(approvals).toEqual([{ id: 'ap1', text: 'Publish a page of your website' }])
     expect(data.backup).toBeNull()
     expect(backupsMock).not.toHaveBeenCalled()
+  })
+
+  it('an approval the person ticked off stays off their Needs you, still pending for the deciders (wish 10323d4d)', async () => {
+    kernelHolder.kernel = await kernel(['website', 'email'])
+    doneKeys.keys = ['approval:ap1']
+    try {
+      const data = await loadDashboard('owner')
+      expect(data.overview.approvals).toEqual([])
+    } finally {
+      doneKeys.keys = []
+    }
   })
 
   it('the owner sees a failed nightly backup under Needs you; off an ee box there is nothing to show', async () => {
