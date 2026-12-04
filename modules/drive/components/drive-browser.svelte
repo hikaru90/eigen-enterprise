@@ -89,7 +89,7 @@
    * offers the acts valid for every selected item, sent as bulk tool calls
    * with every failed item named. The selection survives sorting and paging
    * and clears on navigation.
-   * Drop targets are whatever folder rows are rendered now (looked up from
+   * Drop targets are whatever folder rows and breadcrumbs above this folder are rendered now (looked up from
    * the drop's own element), so a folder created in this view takes drops at
    * once. The server checks every act again; the buttons only hide what the
    * person can't do anyway.
@@ -182,7 +182,7 @@
   /** The Drive row being dragged (a move), while it is. */
   let draggedItem = $state<Listed | null>(null)
   /** The folder row under the current drag, when it takes the drop. */
-  let dropFolder = $state<Listed | null>(null)
+  let dropFolder = $state<DropTarget | null>(null)
   let search = $state(query)
   let view = $state<View>('list')
   /** The page asked for, and the listing it was asked for in: new results (or a new folder) start at page 1. */
@@ -485,7 +485,7 @@
    * Hands a plan to the tab's upload manager for `target` (null: this view's folder) and returns
    * at once: the uploads run in the background, nothing here waits or is disabled.
    */
-  function upload(plan: UploadPlan, target: Listed | null) {
+  function upload(plan: UploadPlan, target: DropTarget | null) {
     if (!uploads) throw new Error(m.drive_browser_not_ready())
     uploads.add(plan, target ? target.id : folderId, target ? target.name : null)
   }
@@ -509,11 +509,21 @@
     folderInput?.click()
   }
 
+  /** Where a drop lands: a folder row or a breadcrumb (only its id and name matter). */
+  type DropTarget = { id: string; name: string }
   const carriesFiles = (event: DragEvent) =>
     [...(event.dataTransfer?.types ?? [])].includes('Files')
-  /** The folder row this drag event is over, when that row takes drops. */
-  function folderUnder(event: DragEvent): Listed | null {
-    const el = event.target instanceof Element ? event.target.closest('[data-drop-folder]') : null
+  /**
+   * The folder this drag event is over, when it takes drops: a folder row, or a breadcrumb above
+   * this folder (its access is the server's to check: a refusal shows in the upload tray).
+   */
+  function folderUnder(event: DragEvent): DropTarget | null {
+    const el = event.target instanceof Element ? event.target.closest('[data-drop-folder],[data-drop-crumb]') : null
+    const crumbId = el?.getAttribute('data-drop-crumb')
+    if (crumbId) {
+      const crumb = dropEnabled ? path.find((c) => c.id === crumbId && c.id !== folderId) : undefined
+      return crumb && crumb.id !== draggedItem?.id ? { id: crumb.id, name: crumb.name } : null
+    }
     const id = el?.getAttribute('data-drop-folder')
     const folder = id ? shown.find((i) => i.type === 'folder' && i.id === id) : undefined
     return folder && takesDrops(folder) ? folder : null
@@ -809,9 +819,13 @@
           <span class="text-muted-foreground" aria-hidden="true">/</span>
           <a
             href={folderHref(crumb.id)}
-            class={crumb.id === folderId
+            data-drop-crumb={crumb.id !== folderId ? crumb.id : undefined}
+            data-testid="drive-path-crumb"
+            class="{crumb.id === folderId
               ? 'font-semibold text-foreground'
-              : 'text-muted-foreground hover:text-foreground'}>{crumb.name}</a
+              : 'text-muted-foreground hover:text-foreground'} {dropFolder?.id === crumb.id
+              ? 'rounded bg-primary/10 px-1 text-foreground ring-2 ring-primary'
+              : ''}">{crumb.name}</a
           >
         {/each}
       </nav>
