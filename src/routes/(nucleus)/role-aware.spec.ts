@@ -100,6 +100,7 @@ async function outcome(load: Load, path: string): Promise<'opens' | 'refuses'> {
     url: new URL(`http://x${path}`),
     params: { setId: 'not-a-set' },
     fetch: async () => new Response(JSON.stringify({ mode: 'ask' })),
+    parent: async () => ({}),
   }
   try {
     await load(event as never)
@@ -157,11 +158,12 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
 describe('role-aware UI: a member is never offered a page that refuses them', () => {
   const member = capabilitiesFor('member')
 
-  it('the nav has no guarded page they lack, and keeps modules it does not know (Recap)', () => {
+  it('the nav has no guarded page they lack, and keeps modules it does not know (Messages; Recap is off the sidebar, wish b62eee0d)', () => {
     const items = buildShellNav(manifests, activations, member).items
     for (const item of items) expect(canOpen(member, item.href)).toBe(true)
     expect(items.map((i) => i.id)).not.toContain('website')
-    expect(items.map((i) => i.id)).toContain('recap')
+    expect(items.map((i) => i.id)).toContain('messages')
+    expect(items.map((i) => i.id)).not.toContain('recap')
   })
 
   it('the settings tabs hold only sections they can open', () => {

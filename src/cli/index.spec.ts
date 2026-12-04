@@ -213,7 +213,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
     // Recap (wish b91e73fa): needs no other module, self-seeded on (its manifest's `system`), its tools reachable from the CLI.
     const recap = data.modules.find((m: { id: string }) => m.id === 'recap')
     expect(recap).toMatchObject({ name: 'Recap', active: true, requires: [] })
-    expect(recap.tools).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now'])
+    expect(recap.tools).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'])
     // Calendar: reachable, self-seeded on (its manifest's `system`), its writes gated.
     const calendar = data.modules.find((m: { id: string }) => m.id === 'calendar')
     expect(calendar).toMatchObject({ name: 'Calendar', active: true })
@@ -314,6 +314,9 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'dashboard.inbox',
           'dashboard.sections',
           'dashboard.set_sections',
+          'dashboard.inbox_done',
+          'dashboard.inbox_undone',
+          'dashboard.inbox_done_list',
         ],
         active: true,
         core: true,

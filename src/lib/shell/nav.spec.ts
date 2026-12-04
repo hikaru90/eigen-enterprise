@@ -1,3 +1,4 @@
+import { moduleName } from './module-name'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLocale } from '$lib/paraglide/runtime'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
@@ -279,9 +280,10 @@ describe('the German nav (wish d43077fa: no Denglisch)', () => {
       email: 'E-Mail',
       memory: 'Projekte',
       drive: 'Ablage',
-      recap: 'Zusammenfassung',
       settings: 'Einstellungen',
     })
+    // Recap is off the sidebar (wish b62eee0d, on the dashboard now); its German name stays.
+    expect(moduleName('recap', 'Recap')).toBe('Zusammenfassung')
   })
 
   it('shows no untranslated English module name', () => {
