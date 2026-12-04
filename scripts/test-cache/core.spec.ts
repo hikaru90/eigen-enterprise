@@ -1,24 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import {
-  emptyE2eMap,
+  emptyE2eState,
   expandChanged,
   globalTrigger,
   isVersionBump,
-  mergeE2eMap,
+  mergeE2eRun,
   mergeUnitDeps,
+  passedE2eFiles,
   selectE2e,
   selectUnitExtras,
+  toE2eState,
 } from './core.mjs'
 
 describe('globalTrigger', () => {
   it('re-runs everything when the toolchain, schema or messages change', () => {
-    for (const p of ['package.json', 'package-lock.json', 'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'drizzle/0200_x.sql', 'drizzle/meta/_journal.json', 'messages/en.json', 'scripts/test-cache/core.mjs', 'svelte.config.js', 'tsconfig.json']) {
+    for (const p of ['package.json', 'package-lock.json', 'vite.config.ts', 'drizzle/0200_x.sql', 'drizzle/meta/_journal.json', 'messages/en.json', 'scripts/test-cache/core.mjs', 'scripts/check-migrations.mjs', 'svelte.config.js', 'tsconfig.json']) {
       expect(globalTrigger('unit', p), p).toBeTruthy()
       expect(globalTrigger('e2e', p), p).toBeTruthy()
     }
   })
+  it('each runner config re-runs only the suites it runs', () => {
+    for (const p of ['vitest.config.ts', 'vitest.browser.config.ts', 'vitest.global-setup.ts']) {
+      expect(globalTrigger('unit', p), p).toBeTruthy()
+      expect(globalTrigger('components', p), p).toBeTruthy()
+      expect(globalTrigger('e2e', p), p).toBeNull()
+    }
+    expect(globalTrigger('e2e', 'playwright.config.ts')).toBeTruthy()
+    expect(globalTrigger('unit', 'playwright.config.ts')).toBeNull()
+  })
   it('e2e also re-runs everything for its harness, mocks and static files', () => {
-    for (const p of ['src/routes/e2e/test-helpers.ts', 'src/routes/e2e/fixtures/a.pdf', 'scripts/mock-gateway.mjs', 'scripts/e2e.sh', 'static/manifest.json', 'src/app.html']) {
+    for (const p of ['src/routes/e2e/global-setup.ts', 'src/routes/e2e/e2e-test.ts', 'src/routes/e2e/fixtures/a.pdf', 'scripts/mock-gateway.mjs', 'scripts/e2e.sh', 'static/manifest.json', 'src/app.html']) {
       expect(globalTrigger('e2e', p), p).toBeTruthy()
       expect(globalTrigger('unit', p), p).toBeFalsy()
     }
@@ -33,8 +44,13 @@ describe('globalTrigger', () => {
     // A bump never excuses another file.
     expect(globalTrigger('unit', 'drizzle/0200_x.sql', new Set(['drizzle/0200_x.sql']))).toBeTruthy()
   })
-  it('ordinary source and e2e spec files are not global', () => {
-    for (const p of ['modules/email/inbox/service.ts', 'src/routes/e2e/drive.e2e.ts', 'plan/progress.md']) {
+  it('e2e re-runs everything for server/client hooks, env files and the gate scripts', () => {
+    for (const p of ['src/hooks.server.ts', 'src/hooks.client.ts', 'src/hooks.ts', '.env.example', '.env', 'scripts/push.sh', 'scripts/ci-gate.sh', 'scripts/ci-local.sh', 'scripts/gate-step.sh', 'scripts/gate-cache.mjs', 'scripts/tag-gate.sh', 'scripts/release.sh']) {
+      expect(globalTrigger('e2e', p), p).toBeTruthy()
+    }
+  })
+  it('ordinary source, e2e spec files and e2e helpers are not global (helpers count through the test-side imports)', () => {
+    for (const p of ['modules/email/inbox/service.ts', 'src/routes/e2e/drive.e2e.ts', 'src/routes/e2e/test-helpers.ts', 'plan/progress.md']) {
       expect(globalTrigger('e2e', p), p).toBeFalsy()
       expect(globalTrigger('unit', p), p).toBeFalsy()
     }
@@ -82,45 +98,175 @@ describe('expandChanged', () => {
   })
 })
 
-describe('selectE2e', () => {
-  const allE2e = ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/b.e2e.ts', 'src/routes/e2e/c.e2e.ts']
-  const map = {
-    ...emptyE2eMap(),
-    tests: {
-      'src/routes/e2e/a.e2e.ts': ['modules/email/service.ts', 'src/lib/kernel/registry.ts'],
-      'src/routes/e2e/b.e2e.ts': ['modules/drive/service.ts', 'src/lib/kernel/registry.ts'],
+describe('selectE2e (each file against the commit it last passed on)', () => {
+  const A = 'src/routes/e2e/a.e2e.ts'
+  const B = 'src/routes/e2e/b.e2e.ts'
+  const C = 'src/routes/e2e/c.e2e.ts'
+  const allE2e = [A, B, C]
+  const state = {
+    ...emptyE2eState(),
+    files: {
+      [A]: { at: 'c1', deps: ['modules/email/service.ts', 'src/lib/kernel/registry.ts'] },
+      [B]: { at: 'c1', deps: ['modules/drive/service.ts', 'src/lib/kernel/registry.ts'] },
     },
     startup: ['src/lib/kernel/boot.ts'],
     importers: { 'modules/email/consts.ts': ['modules/email/service.ts'] },
     inner: ['modules/email/service.ts', 'modules/drive/service.ts', 'src/lib/kernel/registry.ts', 'src/lib/kernel/boot.ts'],
   }
+  const since = (changed: string[], global: string | null = null) => ({ c1: { changed, global } })
   it('runs only the files whose recorded code changed, plus files never recorded', () => {
-    const r = selectE2e({ changed: ['modules/email/service.ts'], allE2e, map })
+    const r = selectE2e({ allE2e, state, changesByBase: since(['modules/email/service.ts']) })
     expect(r.all).toBe(false)
-    expect(r.files).toEqual(['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/c.e2e.ts'])
+    expect(r.files).toEqual([A, C])
+    expect(r.why[C]).toBe('no recorded run of this file')
   })
   it('a constant read by recorded code counts through its importer', () => {
-    expect(selectE2e({ changed: ['modules/email/consts.ts'], allE2e, map }).files).toContain('src/routes/e2e/a.e2e.ts')
+    expect(selectE2e({ allE2e, state, changesByBase: since(['modules/email/consts.ts']) }).files).toContain(A)
   })
   it('runs nothing recorded when no recorded code changed', () => {
-    expect(selectE2e({ changed: ['plan/progress.md', 'src/cli/main.ts'], allE2e, map }).files).toEqual(['src/routes/e2e/c.e2e.ts'])
+    expect(selectE2e({ allE2e, state, changesByBase: since(['plan/progress.md', 'src/cli/main.ts']) }).files).toEqual([C])
+  })
+  it('a changed runtime file coverage cannot record (no JS: sql, json read from disk, templates) with no record runs everything', () => {
+    for (const f of ['modules/email/templates/welcome.html', 'modules/drive/manifest.json', 'src/lib/server/brain/prompt.md', 'src/lib/server/db/seed.sql']) {
+      const r = selectE2e({ allE2e, state, changesByBase: since([f]) })
+      expect(r.all, f).toBe(true)
+      expect(r.why[A], f).toMatch(/no coverage record/)
+    }
+  })
+  it('a recorded non-code file still selects only the files that touched it', () => {
+    const s2 = { ...state, files: { ...state.files, [B]: { ...state.files[B], deps: [...state.files[B].deps, 'modules/drive/manifest.json'] } } }
+    expect(selectE2e({ allE2e, state: s2, changesByBase: since(['modules/drive/manifest.json']) }).files).toEqual([B, C])
+  })
+  it('specs, unit tests and docs under runtime dirs never force a full run', () => {
+    expect(selectE2e({ allE2e, state, changesByBase: since(['modules/email/service.spec.ts', 'src/lib/x.test.ts', 'modules/email/README.md']) }).files).toEqual([C])
   })
   it('a changed e2e file runs itself', () => {
-    expect(selectE2e({ changed: ['src/routes/e2e/b.e2e.ts'], allE2e, map }).files).toContain('src/routes/e2e/b.e2e.ts')
+    expect(selectE2e({ allE2e, state, changesByBase: since([B]) }).files).toContain(B)
   })
-  it('runs everything for code that ran at server start, a global trigger, or no map', () => {
-    expect(selectE2e({ changed: ['src/lib/kernel/boot.ts'], allE2e, map }).all).toBe(true)
-    expect(selectE2e({ changed: ['package-lock.json'], allE2e, map }).all).toBe(true)
-    expect(selectE2e({ changed: ['modules/email/service.ts'], allE2e, map: null }).all).toBe(true)
+  it('code that ran at server start, a global trigger, or an unresolvable change runs every file on that base', () => {
+    expect(selectE2e({ allE2e, state, changesByBase: since(['src/lib/kernel/boot.ts']) }).all).toBe(true)
+    expect(selectE2e({ allE2e, state, changesByBase: since(['package-lock.json']) }).all).toBe(true)
+    const g = selectE2e({ allE2e, state, changesByBase: since([], 'messages/en.json: cannot read it') })
+    expect(g.all).toBe(true)
+    expect(g.why[A]).toBe('messages/en.json: cannot read it')
   })
-  it('a release bump runs nothing recorded, even though the server reads the version at start', () => {
-    const bumps = new Set(['package.json', 'package-lock.json'])
-    const reads = { ...map, tests: { ...map.tests, 'src/routes/e2e/b.e2e.ts': ['package.json'] }, startup: [...map.startup, 'package.json'], inner: [...map.inner, 'package.json'] }
-    const r = selectE2e({ changed: ['package.json', 'package-lock.json'], allE2e, map: reads, versionBumps: bumps })
-    expect(r.all).toBe(false)
-    expect(r.files).toEqual(['src/routes/e2e/c.e2e.ts'])
-    // Without the bump verdict the lockfile is still global.
-    expect(selectE2e({ changed: ['package-lock.json'], allE2e, map: reads }).all).toBe(true)
+  it('startup code that also runs during tests is selected by the tests that run it, not globally', () => {
+    const both = { ...state, startup: [...state.startup, 'src/lib/kernel/registry.ts'] }
+    const r = selectE2e({ allE2e, state: both, changesByBase: since(['src/lib/kernel/registry.ts']) })
+    expect(r.files).toEqual([A, B, C])
+    expect(r.why[A]).toBe('it ran src/lib/kernel/registry.ts')
+    expect(r.why[B]).toBe('it ran src/lib/kernel/registry.ts')
+    // boot.ts ran only while the server started: no test's record can attribute it.
+    expect(selectE2e({ allE2e, state: both, changesByBase: since(['src/lib/kernel/boot.ts']) }).why[A]).toBe('src/lib/kernel/boot.ts runs only when the server starts')
+  })
+  it('after a failed run, only what failed — and what changed since each file passed — runs again', () => {
+    // A passed on c2 (the failing run); B failed there, so it still stands on c1.
+    const after = { ...state, files: { ...state.files, [A]: { at: 'c2', deps: state.files[A].deps } } }
+    const r = selectE2e({
+      allE2e,
+      state: after,
+      changesByBase: {
+        c1: { changed: ['modules/drive/service.ts', 'modules/email/service.ts'], global: null }, // the work, then the fix
+        c2: { changed: ['modules/drive/service.ts'], global: null }, // only the fix
+      },
+    })
+    expect(r.files).toEqual([B, C])
+  })
+  it('a changed file the test process itself imports (a helper, a $lib fixture) runs that file', () => {
+    const testDeps = { [B]: ['src/routes/e2e/test-helpers.ts', 'src/lib/office/pdf/fixtures.ts'] }
+    const r = selectE2e({ allE2e, state, changesByBase: since(['src/lib/office/pdf/fixtures.ts']), testDeps })
+    expect(r.files).toEqual([B, C])
+    expect(r.why[B]).toBe('it imports src/lib/office/pdf/fixtures.ts')
+  })
+  it('a file whose recorded commit is gone (no changes known for it) runs', () => {
+    expect(selectE2e({ allE2e, state, changesByBase: {} }).files).toEqual(allE2e)
+  })
+})
+
+describe('selectE2e by changed lines (records that carry executed lines)', () => {
+  const A = 'src/routes/e2e/a.e2e.ts'
+  const B = 'src/routes/e2e/b.e2e.ts'
+  const allE2e = [A, B]
+  const shell = 'src/lib/components/app-shell.svelte'
+  const state = {
+    ...emptyE2eState(),
+    files: {
+      [A]: { at: 'c1', deps: [shell, 'src/lib/kernel/registry.ts'], lines: { [shell]: [[10, 20]] as [number, number][] } },
+      [B]: { at: 'c1', deps: [shell], lines: { [shell]: [[30, 40]] as [number, number][] } },
+    },
+    importers: { [shell]: ['src/routes/+layout.svelte'] },
+    inner: [shell, 'src/routes/+layout.svelte'],
+    lineMaps: { c1: { fnLines: { [shell]: [[8, 50]] as [number, number][] }, importLines: { [shell]: [[1, 5]] as [number, number][] }, startupLines: {} } },
+  }
+  const at = (changed: string[], hunks: Record<string, { oldStart: number, oldCount: number, newStart: number, newCount: number }[]>, newImportLines = {}) => ({
+    changesByBase: { c1: { changed, global: null } },
+    linesByBase: { c1: { hunks, newImportLines } },
+  })
+  const h = (oldStart: number, oldCount = 1) => ({ oldStart, oldCount, newStart: oldStart, newCount: oldCount })
+  it('a changed line inside a function runs only the tests that executed it', () => {
+    const r = selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(35)] }) })
+    expect(r.files).toEqual([B])
+    expect(r.why[B]).toBe(`it ran ${shell}:35`)
+  })
+  it('a changed line in a function no test executed runs nothing', () => {
+    expect(selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(45)] }) }).files).toEqual([])
+  })
+  it('import lines alone run nothing; a module-level line falls back to the file (and its importers)', () => {
+    expect(selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(3)] }, { [shell]: [[1, 5]] }) }).files).toEqual([])
+    const r = selectE2e({ allE2e, state, ...at([shell], { [shell]: [h(60)] }) })
+    expect(r.files).toEqual([A, B])
+    expect(r.why[A]).toBe(`it ran ${shell}`)
+  })
+  it('a file without line maps (css, a record from before lines) is judged by the file', () => {
+    const css = 'src/app.css'
+    const s2 = { ...state, files: { ...state.files, [A]: { ...state.files[A], deps: [...state.files[A].deps, css] } } }
+    expect(selectE2e({ allE2e, state: s2, ...at([css], { [css]: [h(2)] }) }).files).toEqual([A])
+    const noLines = { ...state, files: { [A]: { at: 'c1', deps: [shell] }, [B]: { at: 'c1', deps: [] } } }
+    expect(selectE2e({ allE2e, state: noLines, ...at([shell], { [shell]: [h(35)] }) }).files).toEqual([A])
+  })
+  it('a changed function line that ran only while the server started runs every file', () => {
+    const boot = { ...state, lineMaps: { c1: { ...state.lineMaps.c1, startupLines: { [shell]: [[44, 46]] as [number, number][] } } } }
+    const r = selectE2e({ allE2e, state: boot, ...at([shell], { [shell]: [h(45)] }) })
+    expect(r.files).toEqual([A, B])
+    expect(r.why[A]).toBe(`${shell}:45 runs only when the server starts`)
+  })
+})
+
+describe('passedE2eFiles (Playwright JSON report)', () => {
+  const t = (status: string) => ({ status, results: [] })
+  const report = {
+    errors: [],
+    suites: [
+      { file: 'src/routes/e2e/a.e2e.ts', specs: [{ tests: [t('expected'), t('skipped')] }], suites: [{ specs: [{ tests: [t('expected')] }] }] },
+      { file: 'src/routes/e2e/b.e2e.ts', specs: [{ tests: [t('expected')] }], suites: [{ specs: [{ tests: [t('unexpected')] }] }] },
+      { file: 'src/routes/e2e/f.e2e.ts', specs: [{ tests: [t('flaky')] }] },
+    ],
+  }
+  it('a file passed when every test in it (nested describes too) passed or was skipped', () => {
+    expect(passedE2eFiles(report)).toEqual(['src/routes/e2e/a.e2e.ts'])
+  })
+  it('a selected file the report does not list (every test filtered out, e.g. @release) passed with nothing run', () => {
+    expect(passedE2eFiles(report, ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/b.e2e.ts', 'src/routes/e2e/release.e2e.ts'], { runOk: true })).toEqual(['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts'])
+  })
+  it('an unlisted selected file counts only when the run exited cleanly (an interrupted run or max-failures stop never reaches it)', () => {
+    const sel = ['src/routes/e2e/a.e2e.ts', 'src/routes/e2e/release.e2e.ts']
+    expect(passedE2eFiles(report, sel, { runOk: false })).toEqual(['src/routes/e2e/a.e2e.ts'])
+    expect(passedE2eFiles(report, sel, { runOk: true })).toEqual(sel)
+  })
+  it('an interrupted report vouches for no unlisted file even with a clean exit', () => {
+    expect(passedE2eFiles({ ...report, status: 'interrupted' }, ['src/routes/e2e/release.e2e.ts'], { runOk: true })).toEqual(['src/routes/e2e/a.e2e.ts'])
+  })
+  it('a run-level error (global setup, a crashed worker) vouches for nothing', () => {
+    expect(passedE2eFiles({ ...report, errors: [{ message: 'boom' }] }, ['src/routes/e2e/release.e2e.ts'])).toEqual([])
+  })
+})
+
+describe('toE2eState (the single-base record before per-file bases)', () => {
+  it('gives every recorded file the old base', () => {
+    const old = { base: 'c0', map: { tests: { a: ['x'] }, startup: ['s'], importers: { x: ['y'] }, inner: ['x'] } }
+    expect(toE2eState(old)).toEqual({ version: 2, files: { a: { at: 'c0', deps: ['x'] } }, startup: ['s'], importers: { x: ['y'] }, inner: ['x'], lineMaps: {} })
+    expect(toE2eState(null)).toEqual(emptyE2eState())
+    expect(toE2eState({ version: 2, files: {}, startup: [], importers: {}, inner: [] })).toEqual(emptyE2eState())
   })
 })
 
@@ -143,17 +289,25 @@ describe('isVersionBump', () => {
   })
 })
 
-describe('merging after a green run', () => {
-  it('e2e: files that ran get their new record, the rest keep theirs', () => {
-    const old = { ...emptyE2eMap(), tests: { a: ['x'], b: ['y'] }, importers: { x: ['p'] }, inner: ['x', 'y'], startup: ['s'] }
-    const next = mergeE2eMap(old, {
-      tests: { a: ['z'] },
+describe('merging after a run', () => {
+  it('e2e: files that passed get this commit and their new record, the rest keep theirs', () => {
+    const old = { ...emptyE2eState(), files: { a: { at: 'c1', deps: ['x'] }, b: { at: 'c1', deps: ['y'] } }, importers: { x: ['p'] }, inner: ['x', 'y'], startup: ['s'] }
+    const next = mergeE2eRun(old, {
+      at: 'c2',
+      passed: { a: ['z'] },
       startup: ['s2'],
       importers: { x: ['q'] },
       inner: ['z'],
       seen: ['x', 'z'],
     })
-    expect(next.tests).toEqual({ a: ['z'], b: ['y'] })
+    expect(next.files).toEqual({ a: { at: 'c2', deps: ['z'] }, b: { at: 'c1', deps: ['y'] } })
+    // Line maps are kept for every commit a file still stands on, and only those.
+    const withLines = mergeE2eRun(
+      { ...old, lineMaps: { c0: { fnLines: {}, importLines: {}, startupLines: {} }, c1: { fnLines: { f: [[1, 2]] }, importLines: {}, startupLines: {} } } },
+      { at: 'c2', passed: { a: ['z'] }, lines: { a: { f: [[1, 1]] } }, lineMap: { fnLines: { f: [[1, 3]] }, importLines: {}, startupLines: {} }, startup: [], importers: {}, inner: [], seen: [] },
+    )
+    expect(Object.keys(withLines.lineMaps).sort()).toEqual(['c1', 'c2'])
+    expect(withLines.files.a).toEqual({ at: 'c2', deps: ['z'], lines: { f: [[1, 1]] } })
     expect(next.startup).toEqual(['s2'])
     expect(next.importers).toEqual({ x: ['p', 'q'] })
     // x was seen and did not run inner code this time; y was not seen, keeps its old status

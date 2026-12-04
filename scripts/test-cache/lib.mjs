@@ -2,7 +2,9 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { isVersionBump } from './core.mjs'
+import { importSpecifiers, resolveChanges } from './derive.mjs'
+import { parseZeroContextDiff } from './lines.mjs'
+import { importLinesOf } from './source-lines.mjs'
 
 export const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const common = path.resolve(root, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim())
@@ -40,27 +42,108 @@ export function changedSince(base) {
   return [...new Set(lines.map((l) => l.trim()).filter(Boolean))].sort()
 }
 
-/**
- * The changed files whose change since `base` is only a release bump (core.mjs isVersionBump).
- * @param {string} base
- * @param {string[]} changed
- */
-export function versionBumpsSince(base, changed) {
-  const out = new Set()
-  for (const f of ['package.json', 'package-lock.json']) {
-    if (!changed.includes(f)) continue
-    let before
-    try {
-      before = git(['show', `${base}:${f}`])
-    } catch {
-      before = null // absent at the base
-    }
-    const p = path.join(root, f)
-    const after = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
-    if (isVersionBump(f, before, after)) out.add(f)
+/** A file's content at `base`, or null when it is absent there. */
+function showAt(base, file) {
+  try {
+    return execFileSync('git', ['show', `${base}:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch {
+    return null
   }
-  return out
 }
+
+/** A file's content in the working tree, or null when it is absent. */
+function readNow(file) {
+  const p = path.join(root, file)
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
+}
+
+/** Source files that can name a message key (tracked and untracked, src/ and modules/). */
+function messageSources() {
+  return git(['ls-files', '-co', '--exclude-standard', '--', 'src', 'modules'])
+    .split('\n')
+    .filter((f) => /\.(svelte|[cm]?[jt]s)$/.test(f) && !f.startsWith('src/lib/paraglide/'))
+    .map((file) => ({ file, text: readNow(file) ?? '' }))
+}
+
+/**
+ * The changes since `base` as selection sees them (derive.mjs resolveChanges): release bumps,
+ * reworded messages and additive migrations narrowed to the code they reach.
+ * @param {string} base
+ * @param {string[]} changed changedSince(base)
+ */
+export function resolveSince(base, changed) {
+  return resolveChanges(changed, { before: (f) => showAt(base, f), now: readNow, sources: messageSources })
+}
+
+/**
+ * For each e2e file, the repo files its test process imports, transitively (relative paths and
+ * `$lib/…`; packages are the lockfile's business). Unresolvable relative imports fail loud.
+ * @param {string[]} e2eFiles repo-relative
+ * @returns {Record<string, string[]>}
+ */
+export function e2eTestDeps(e2eFiles) {
+  const exts = ['', '.ts', '.js', '.mjs', '.cjs', '/index.ts', '/index.js']
+  /** @type {Map<string, string[]>} */
+  const direct = new Map()
+  const importsOf = (file) => {
+    if (direct.has(file)) return direct.get(file)
+    const text = readNow(file) ?? ''
+    const out = []
+    for (const spec of importSpecifiers(text)) {
+      let target
+      if (spec.startsWith('.')) target = path.posix.join(path.posix.dirname(file), spec)
+      else if (spec.startsWith('$lib/')) target = `src/lib/${spec.slice(5)}`
+      else continue
+      const hit = exts.map((e) => target + e).find((c) => fs.existsSync(path.join(root, c)) && fs.statSync(path.join(root, c)).isFile())
+      if (!hit) throw new Error(`test-cache › e2e: ${file} imports ${spec}, which resolves to no file`)
+      out.push(hit)
+    }
+    direct.set(file, out)
+    return out
+  }
+  /** @type {Record<string, string[]>} */
+  const result = {}
+  for (const e2e of e2eFiles) {
+    const seen = new Set()
+    const queue = [...importsOf(e2e)]
+    while (queue.length > 0) {
+      const f = /** @type {string} */ (queue.shift())
+      if (seen.has(f)) continue
+      seen.add(f)
+      // Follow code, not data: a .svelte/.json import is a leaf.
+      if (/\.([cm]?[jt]s)$/.test(f)) queue.push(...importsOf(f))
+    }
+    result[e2e] = [...seen].sort()
+  }
+  return result
+}
+
+/**
+ * What line selection needs for the changes since `base`: the zero-context hunks of every
+ * changed file (working tree against `base`), plus one-line hunks at the lines naming a changed
+ * message key in files that did not change themselves (their lines are the same on both sides),
+ * and the import lines of each file as it is now.
+ * @param {string} base
+ * @param {Record<string, number[]>} messageLines resolveSince(...).messageLines
+ */
+export function linesSince(base, messageLines) {
+  const hunks = parseZeroContextDiff(git(['diff', '-U0', '--no-renames', '--no-color', base]))
+  for (const [file, lines] of Object.entries(messageLines)) {
+    if (hunks[file]) continue
+    hunks[file] = lines.map((l) => ({ oldStart: l, oldCount: 1, newStart: l, newCount: 1 }))
+  }
+  /** @type {Record<string, [number, number][]>} */
+  const newImportLines = {}
+  for (const file of Object.keys(hunks)) {
+    const text = readNow(file)
+    const lines = text == null ? null : importLinesOf(file, text)
+    if (lines) newImportLines[file] = lines
+  }
+  return { hunks, newImportLines }
+}
+
+/** Where scripts/e2e.sh has Playwright write its JSON report. */
+export const playwrightReport = path.join(common, 'ee-gate', 'playwright.json')
 
 export function readState(suite) {
   const file = path.join(cacheDir, `${suite}.json`)

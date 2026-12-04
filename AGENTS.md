@@ -21,6 +21,7 @@
 - Develop against tests: unit (`npm run test:unit`) and component (`npm run test:components`, real Svelte in a real browser). Browser e2e (`npm run test:e2e`) starts its own throwaway harness — Vite in dev mode on :4173 (the sign-in-code harness routes exist only there) + the mock gateway on :5199 — and Playwright stops both when the run ends. It never reuses a running server; nothing stays running.
 - See a change live: commit, `scripts/release.sh arm64`, `ee/e2e/box.sh install os.ee.localhost`. Shipped means committed, pushed and on the box.
 - The compose Postgres (`npm run db:up`, :5433) is the test database only.
+- **Release in batches (owner, 2026-12-01):** every `v*` tag runs the release gate (upgrade rehearsal + browser e2e). Tag when a batch of owner-visible work is ready, not per feature or per fix; follow-up fixes land on `main` and ride the next tag. A failed release gate is fixed and re-run on the fix (only the e2e files that failed, plus what the fix touches, run again — `scripts/test-cache/README.md`), never answered with a new version.
 
 ## Engineering guardrails (carried from eigen — still binding)
 
