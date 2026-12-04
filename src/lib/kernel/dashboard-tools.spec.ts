@@ -50,6 +50,15 @@ describe('dashboard tools (wish 57d4249f)', () => {
     await expect(setSections.handler(human, { hidden: [], order: ['email', 'email'] })).rejects.toThrow(/twice/)
   })
 
+  it('dashboard.set_sections sets widths (wish 2508e9b0); leaving widths out keeps the saved ones', async () => {
+    const { port, setSections } = setup()
+    vi.mocked(port.sections).mockResolvedValue({ hidden: [], order: [], widths: { brain: 'half' } })
+    expect(await setSections.handler(human, { hidden: [], order: ['drive'] })).toEqual({ hidden: [], order: ['drive'], widths: { brain: 'half' } })
+    expect(await setSections.handler(human, { hidden: [], order: [], widths: { drive: 'quarter' } })).toEqual({ hidden: [], order: [], widths: { drive: 'quarter' } })
+    expect(port.setSections).toHaveBeenLastCalledWith('ann', { hidden: [], order: [], widths: { drive: 'quarter' } })
+    await expect(setSections.handler(human, { hidden: [], order: [], widths: { drive: 'third' } })).rejects.toThrow()
+  })
+
   it('dashboard.inbox_done ticks off one Needs-you item for the caller only (wish 10323d4d)', async () => {
     const { port, done } = setup()
     expect(done.name).toBe('dashboard.inbox_done')

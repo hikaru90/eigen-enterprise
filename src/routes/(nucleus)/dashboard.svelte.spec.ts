@@ -294,6 +294,33 @@ describe('dashboard.svelte', () => {
     expect(save.mock.lastCall?.[0].order.indexOf('email')).toBeLessThan(save.mock.lastCall?.[0].order.indexOf('messages') ?? -1)
   })
 
+  it('every section has a width (wish 2508e9b0): brain full by default; the menu next to the handle saves full / half / quarter, keeping order and hidden', async () => {
+    const save = vi.fn(async (_prefs: SectionPrefs) => {})
+    renderDashboard(controller(), { saveSections: save, memoryOn: true, sections: { hidden: ['email'], order: ['messages'] }, inbox: { messages: { unread: 0, conversations: [] } } })
+    await expect.element(page.getByTestId('dashboard-section-brain')).toHaveAttribute('data-width', 'full')
+    await expect.element(page.getByTestId('dashboard-section-messages')).toHaveAttribute('data-width', 'half')
+    await page.getByTestId('dashboard-width-messages').click()
+    await expect.element(page.getByRole('menuitemradio', { name: 'Half width' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('menuitemradio', { name: 'Quarter width' }).click()
+    await expect.element(page.getByTestId('dashboard-section-messages')).toHaveAttribute('data-width', 'quarter')
+    await expect.element(page.getByTestId('dashboard-width-menu-messages')).not.toBeInTheDocument()
+    expect(save).toHaveBeenLastCalledWith({ hidden: ['email'], order: ['messages'], widths: { messages: 'quarter' } })
+  })
+
+  it('the drag handle (wish cf0d7b5d) also moves a section with the arrow keys, saved as the whole choice', async () => {
+    const save = vi.fn(async (_prefs: SectionPrefs) => {})
+    renderDashboard(controller(), { saveSections: save, sections: { hidden: [], order: [], widths: { drive: 'quarter' } }, inbox: { messages: { unread: 0, conversations: [] } } })
+    const handle = page.getByRole('button', { name: 'Move Messages: drag' })
+    await handle.click()
+    ;(handle.element() as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    await expect.poll(() => save.mock.calls.length).toBe(1)
+    const saved = save.mock.lastCall![0]
+    expect(saved.order.indexOf('messages')).toBeLessThan(saved.order.indexOf('needs_you'))
+    expect(saved.widths).toEqual({ drive: 'quarter' })
+    const ids = Array.from(document.querySelectorAll('[data-section-id]')).map((el) => el.getAttribute('data-section-id'))
+    expect(ids.indexOf('messages')).toBeLessThan(ids.indexOf('needs_you'))
+  })
+
   it('Needs you is on the board once, with the count in its heading', async () => {
     renderDashboard(controller())
     expect(page.getByRole('heading', { name: /^Needs you/ }).elements()).toHaveLength(1)

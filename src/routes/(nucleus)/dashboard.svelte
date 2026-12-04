@@ -5,6 +5,8 @@
   import Check from '@lucide/svelte/icons/check'
   import Eye from '@lucide/svelte/icons/eye'
   import EyeOff from '@lucide/svelte/icons/eye-off'
+  import GripVertical from '@lucide/svelte/icons/grip-vertical'
+  import Settings2 from '@lucide/svelte/icons/settings-2'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
@@ -19,7 +21,7 @@
   import PageHeader from '$lib/components/page/page-header.svelte'
   import { statusLabel, triggerLabel } from '$lib/coworkers/run-format'
   import { moduleNoticeId, type DoneKind } from '$lib/dashboard/needs-you-done'
-  import { moveSection, SECTION_MODULE, sectionLayout, type SectionId, type SectionPrefs } from '$lib/dashboard/sections'
+  import { moveSection, placeSection, SECTION_MODULE, SECTION_WIDTHS, sectionLayout, sectionWidth, type SectionId, type SectionPrefs, type SectionWidth } from '$lib/dashboard/sections'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
   import { dueLine } from '$lib/memory/reminder-format'
   import { m } from '$lib/paraglide/messages.js'
@@ -63,7 +65,7 @@
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
   // svelte-ignore state_referenced_locally
-  let prefs = $state<SectionPrefs>({ hidden: [...dashboard.sections.hidden], order: [...dashboard.sections.order] })
+  let prefs = $state<SectionPrefs>({ ...dashboard.sections, hidden: [...dashboard.sections.hidden], order: [...dashboard.sections.order] })
   let customizing = $state(false)
   let sectionsError = $state<string | null>(null)
 
@@ -80,11 +82,65 @@
   }
   const toggleSection = (id: SectionId) =>
     changeSections({
-      order: prefs.order,
+      ...prefs,
       hidden: prefs.hidden.includes(id) ? prefs.hidden.filter((h) => h !== id) : [...prefs.hidden, id],
     })
   const move = (id: SectionId, step: -1 | 1) =>
-    changeSections({ hidden: prefs.hidden, order: moveSection(prefs, id, step, customizable.map((s) => s.id)) })
+    changeSections({ ...prefs, order: moveSection(prefs, id, step, customizable.map((s) => s.id)) })
+
+  // Wishes cf0d7b5d / 2508e9b0: a drag handle and a width menu on every section's heading.
+  // Each change is saved like Customize's (the whole choice through dashboard.set_sections).
+  const setWidth = (id: SectionId, width: SectionWidth) => {
+    widthMenu = null
+    changeSections({ ...prefs, widths: { ...prefs.widths, [id]: width } })
+  }
+  let widthMenu = $state<SectionId | null>(null)
+  let dragging = $state<SectionId | null>(null)
+  /** Where the dragged section would land: before this section (null = at the end). */
+  let dropBefore = $state<SectionId | null | undefined>(undefined)
+
+  function dropTargetAt(x: number, y: number): SectionId | null | undefined {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-section-id]')
+    if (!el) return undefined
+    const id = el.dataset.sectionId as SectionId
+    const box = el.getBoundingClientRect()
+    // Wide sections split top/bottom, narrow ones left/right: past the middle = after it.
+    const after = box.width > box.height * 2 ? y > box.top + box.height / 2 : x > box.left + box.width / 2
+    if (!after) return id
+    const next = shownSections[shownSections.indexOf(id) + 1]
+    return next ?? null
+  }
+  function onHandleDown(event: PointerEvent, id: SectionId) {
+    if (event.button !== 0) return
+    event.preventDefault()
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    dragging = id
+    dropBefore = undefined
+  }
+  function onHandleMove(event: PointerEvent) {
+    if (dragging) dropBefore = dropTargetAt(event.clientX, event.clientY)
+  }
+  function onHandleUp() {
+    const id = dragging
+    const before = dropBefore
+    dragging = null
+    dropBefore = undefined
+    if (!id || before === undefined || before === id) return
+    const order = placeSection(prefs, id, before)
+    if (order.join() !== sectionLayout(prefs).map((s) => s.id).join()) changeSections({ ...prefs, order })
+  }
+  function onHandleKey(event: KeyboardEvent, id: SectionId) {
+    const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0
+    if (step === 0) return
+    event.preventDefault()
+    changeSections({ ...prefs, order: moveSection(prefs, id, step, shownSections) })
+  }
+  const widthSpan: Record<SectionWidth, string> = { full: 'md:col-span-4', half: 'md:col-span-2', quarter: 'md:col-span-1' }
+  const widthName: Record<SectionWidth, () => string> = {
+    full: m.dashboard_width_full,
+    half: m.dashboard_width_half,
+    quarter: m.dashboard_width_quarter,
+  }
 
   // null while the Assistant plugin is switched off: no way into a panel that is not there.
   const assistant = assistantIfOn()
@@ -229,15 +285,71 @@
 <!-- One section's frame: the same card stage, heading, count and Open link everywhere. -->
 {#snippet frame(id: SectionId, badge: number | null, body: import('svelte').Snippet)}
   {@const Icon = iconFor(SECTION_MODULE[id] ?? 'dashboard')}
+  {@const width = sectionWidth(prefs, id)}
+  {@const name = sectionName[id]()}
   <section
-    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {id === 'needs_you' ? 'md:col-span-2' : ''}"
+    class="stage {cardStage} h-full min-w-0 items-stretch justify-start gap-3 p-5 {widthSpan[width]} {dragging === id ? 'opacity-50' : ''} {dragging && dropBefore === id ? 'ring-2 ring-ring' : ''}"
     data-testid="dashboard-section-{id}"
-    aria-label={sectionName[id]()}
+    data-section-id={id}
+    data-width={width}
+    aria-label={name}
   >
     <div class="hairline flex items-start justify-between gap-3">
-      <h2 class="flex min-w-0 items-center gap-2 text-[15px] leading-snug font-medium">
+      <div class="relative -my-1 -ml-2 flex shrink-0 items-center">
+        <button
+          type="button"
+          class="grid size-7 cursor-grab touch-none place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          aria-label={m.dashboard_section_drag({ name })}
+          title={m.dashboard_section_drag({ name })}
+          data-testid="dashboard-drag-{id}"
+          onpointerdown={(e) => onHandleDown(e, id)}
+          onpointermove={onHandleMove}
+          onpointerup={onHandleUp}
+          onpointercancel={() => ((dragging = null), (dropBefore = undefined))}
+          onkeydown={(e) => onHandleKey(e, id)}
+        >
+          <GripVertical class="size-4" aria-hidden="true" strokeWidth={1.75} />
+        </button>
+        <button
+          type="button"
+          class="grid size-7 place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={m.dashboard_section_width({ name })}
+          title={m.dashboard_section_width({ name })}
+          aria-haspopup="menu"
+          aria-expanded={widthMenu === id}
+          data-testid="dashboard-width-{id}"
+          onclick={() => (widthMenu = widthMenu === id ? null : id)}
+        >
+          <Settings2 class="size-3.5" aria-hidden="true" strokeWidth={1.75} />
+        </button>
+        {#if widthMenu === id}
+          <div
+            role="menu"
+            tabindex="-1"
+            aria-label={m.dashboard_section_width({ name })}
+            class="absolute top-full left-0 z-20 mt-1 flex w-44 flex-col gap-0.5 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            data-testid="dashboard-width-menu-{id}"
+            onkeydown={(e) => e.key === 'Escape' && (widthMenu = null)}
+          >
+            {#each SECTION_WIDTHS as w (w)}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={width === w}
+                class="flex h-8 items-center justify-between gap-2 rounded-xl px-2.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+                data-testid="dashboard-width-{id}-{w}"
+                onclick={() => setWidth(id, w)}
+              >
+                {widthName[w]()}
+                {#if width === w}<Check class="size-4" aria-hidden="true" strokeWidth={1.75} />{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+      <h2 class="mr-auto flex min-w-0 items-center gap-2 text-[15px] leading-snug font-medium">
         <Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" strokeWidth={1.75} />
-        <span class="truncate">{sectionName[id]()}</span>
+        <span class="truncate">{name}</span>
         {#if badge !== null}
           <span
             class="chip h-6 px-2.5 font-mono text-[13px] {badge > 0 ? 'bg-(--tone-coral) text-white' : 'bg-muted'}"
@@ -389,7 +501,7 @@
     </div>
   {/if}
 
-  <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2" data-testid="dashboard-sections">
+  <div class="mt-4 grid min-w-0 grid-cols-1 gap-2 md:grid-cols-4" data-testid="dashboard-sections">
     {#each shownSections as id (id)}
       {#if id === 'needs_you'}
         {@render frame('needs_you', needsYou, needsYouBody)}
