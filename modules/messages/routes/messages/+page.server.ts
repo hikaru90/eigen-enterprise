@@ -8,7 +8,9 @@ import { listConversations, REACTION_EMOJI } from '../../service'
  * counts, the pickers' people and groups, and the event id the page loaded
  * at — the live stream resumes from it so nothing committed in between is lost.
  */
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   if (!locals.user) throw redirect(302, '/login')
   const { messagesDeps } = await import('../../live')
   const d = await messagesDeps()

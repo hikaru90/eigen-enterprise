@@ -116,7 +116,7 @@ async function setup() {
   return { ee, repos, readRepositories, deployAsOwner }
 }
 
-const event = () => ({ locals: { user: { id: 'u1' } } }) as never
+const event = () => ({ parent: async () => ({}), locals: { user: { id: 'u1' } } }) as never
 
 describe('/m/website: the module front page (apps + activity)', () => {
   it('managed: every app enriched with its domains, url and newest deploy; the site entry carries the public host; activity beside them', async () => {

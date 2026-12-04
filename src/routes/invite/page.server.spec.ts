@@ -30,6 +30,7 @@ const { actions, load } = await import('./+page.server')
 
 const ev = (url: string, fields?: Record<string, string>, user: unknown = null) =>
   ({
+    parent: async () => ({}),
     locals: { user },
     url: new URL(url),
     getClientAddress: () => '127.0.0.1',

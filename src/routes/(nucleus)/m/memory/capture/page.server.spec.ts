@@ -15,6 +15,6 @@ vi.mock('$lib/server/db/auth-db', () => ({ authDb: authDbMock }))
 
 describe('capture page server', () => {
   it('redirects unauthenticated load', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
   })
 })

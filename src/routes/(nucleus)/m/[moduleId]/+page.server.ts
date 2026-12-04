@@ -21,6 +21,8 @@ const OWN_PAGE = new Set(['brand'])
  * is forwarded like any other official module page.
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) throw redirect(302, '/login')
   // An official module that mounts a page at its own /m/<id> owns this URL (plan/phase-module-
   // releases.md §9): this route outranks the /m/[moduleId]/[...path] forwarder, so it forwards.

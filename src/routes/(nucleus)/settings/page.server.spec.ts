@@ -53,7 +53,7 @@ vi.mock('$lib/server/auth/backup-email-live', async () => {
 
 describe('/settings — backup email (Contribute 979cad5c)', () => {
   const post = (fields: Record<string, string>) =>
-    ({ locals: { user: { id: 'u1', email: 'a@b.c' } }, request: new Request('http://localhost/settings', { method: 'POST', body: new URLSearchParams(fields) }) }) as never
+    ({ parent: async () => ({}), locals: { user: { id: 'u1', email: 'a@b.c' } }, request: new Request('http://localhost/settings', { method: 'POST', body: new URLSearchParams(fields) }) }) as never
 
   it('adds an address (a code is mailed to it), confirms it, shows it and removes it', async () => {
     expect(await actions.backupSet(post({ email: 'ada@private.test' }))).toEqual({
@@ -69,7 +69,7 @@ describe('/settings — backup email (Contribute 979cad5c)', () => {
       backupAction: 'verify',
       backup: { email: 'ada@private.test', verified: true },
     })
-    expect((await load({ locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)).backup).toEqual({
+    expect((await load({ parent: async () => ({}),  locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)).backup).toEqual({
       email: 'ada@private.test',
       verified: true,
     })
@@ -77,18 +77,18 @@ describe('/settings — backup email (Contribute 979cad5c)', () => {
   })
 
   it('refuses signed-out posts', async () => {
-    const out = await actions.backupSet({ locals: { user: null }, request: new Request('http://x', { method: 'POST', body: new URLSearchParams({ email: 'x@y.z' }) }) } as never)
+    const out = await actions.backupSet({ parent: async () => ({}), locals: { user: null }, request: new Request('http://x', { method: 'POST', body: new URLSearchParams({ email: 'x@y.z' }) }) } as never)
     expect(out).toMatchObject({ status: 401 })
   })
 })
 
 describe('/settings — the Account section', () => {
   it('redirects unauthenticated load', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
   })
 
   it('loads the account, its profile and the person’s notification devices — nothing else (the other sections are their own pages)', async () => {
-    const result = await load({ locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)
+    const result = await load({ parent: async () => ({}),  locals: { user: { id: 'u1', email: 'a@b.c' } } } as never)
     expect(result).toEqual({
       language: { locale: null, companyDefault: null, effective: 'en' },
       user: { id: 'u1', email: 'a@b.c' },
@@ -123,7 +123,7 @@ describe('/settings — the Account section', () => {
       method: 'POST',
       body: new URLSearchParams({ newEmail: 'x@y.z' }),
     })
-    const noUserEvent = { locals: { user: null }, request } as never
+    const noUserEvent = { parent: async () => ({}), locals: { user: null }, request } as never
     expect(await actions.changeEmail(noUserEvent)).toMatchObject({ status: 401 })
   })
 

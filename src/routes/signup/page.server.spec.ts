@@ -48,7 +48,7 @@ describe('signup page server', () => {
       name: 'Sophie Wagner',
       aiCallsPerIp: 2,
     }
-    await expect(load({ url: new URL('http://localhost/signup'), locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  url: new URL('http://localhost/signup'), locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -57,7 +57,7 @@ describe('signup page server', () => {
 
   it('on a claimed ee server with open join off, /signup sends people to the normal sign-in', async () => {
     claimed(false)
-    await expect(load({ url: new URL('http://localhost/signup'), locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  url: new URL('http://localhost/signup'), locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -80,7 +80,7 @@ describe('signup page server', () => {
 
   it('on a claimed ee server with open join on, /signup is the join page (email code only, no social sign-up)', async () => {
     claimed(true)
-    const data = await load({ url: new URL('http://localhost/signup'), locals: { user: null } } as never)
+    const data = await load({ parent: async () => ({}),  url: new URL('http://localhost/signup'), locals: { user: null } } as never)
     expect(data).toMatchObject({ openJoin: true, companyName: 'Northwind', socialProviders: [], unclaimed: null })
     reset()
   })
@@ -96,25 +96,25 @@ describe('signup page server', () => {
   })
 
   it('outside ee, open signup is unchanged', async () => {
-    const data = await load({ url: new URL('http://localhost/signup'), locals: { user: null } } as never)
+    const data = await load({ parent: async () => ({}),  url: new URL('http://localhost/signup'), locals: { user: null } } as never)
     expect(data).toMatchObject({ openJoin: false })
   })
 
   it('returns plan from valid query param', async () => {
     const url = new URL('http://localhost/signup?plan=self-hosted')
-    const data = await load({ url, locals: { user: null } } as never)
+    const data = await load({ parent: async () => ({}),  url, locals: { user: null } } as never)
     expect(data).toMatchObject({ plan: 'self-hosted' })
   })
 
   it('returns null plan when query param omitted', async () => {
     const url = new URL('http://localhost/signup')
-    const data = await load({ url, locals: { user: null } } as never)
+    const data = await load({ parent: async () => ({}),  url, locals: { user: null } } as never)
     expect(data).toMatchObject({ plan: null })
   })
 
   it('rejects invalid plan query param', async () => {
     const url = new URL('http://localhost/signup?plan=invalid')
-    await expect(load({ url, locals: { user: null } } as never)).rejects.toThrow()
+    await expect(load({ parent: async () => ({}),  url, locals: { user: null } } as never)).rejects.toThrow()
   })
 
   it('passwordless: sendCode requires the terms, verifyCode completes signup', async () => {

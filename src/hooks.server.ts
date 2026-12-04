@@ -30,6 +30,7 @@ import { startNotificationDispatchTicker } from '$lib/server/memory/notification
 import { startReleaseNoticeTicker } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
+import { handleRouteRedirects } from '$lib/server/route-redirects'
 import { livePluginGateDeps } from '$lib/server/plugins/live'
 import { installPromptShutdown } from '$lib/server/shutdown'
 import { configuredMailTransport, configuredManagedMail } from '../modules/email/owlery/service'
@@ -328,6 +329,8 @@ export const handle: Handle = sequence(
   handleBetterAuth,
   handleCrossOriginOpenerPolicy,
   handlePlugins,
+  // Last, so sign-in and the plugin gate decide first, exactly as when these were page loads.
+  handleRouteRedirects,
 )
 
 /**

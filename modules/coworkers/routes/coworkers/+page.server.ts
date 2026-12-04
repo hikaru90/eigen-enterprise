@@ -37,7 +37,9 @@ export const _coworkersPageDeps: {
 export type CoworkerRhythms = { rhythms: RhythmView[]; targets: RhythmTarget[] }
 export type SeatOption = { id: string; name: string; kind: 'human' | 'coworker' }
 
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
 

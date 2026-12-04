@@ -23,7 +23,7 @@ function form(fields: Record<string, string>) {
   }
 }
 
-const loadEvent = (u: typeof user | null) => ({ locals: { user: u }, depends: vi.fn() }) as never
+const loadEvent = (u: typeof user | null) => ({ parent: async () => ({}), locals: { user: u }, depends: vi.fn() }) as never
 
 describe('/m/memory/projects/roadmap', () => {
   let store: InMemoryRoadmapStore

@@ -26,11 +26,11 @@ vi.mock('../../../../../modules/orchestrator/brain', () => ({
 
 describe('activity page server', () => {
   it('redirects unauthenticated user', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({ status: 302 })
   })
 
   it('returns initial empty data', async () => {
-    const data = await load({
+    const data = await load({ parent: async () => ({}), 
       locals: { user: { id: 'u1', email: 'a@b.c' } },
       url: new URL('http://localhost/assistant/activity'),
     } as never)
@@ -79,7 +79,7 @@ describe('activity page server', () => {
     ]
     listKernelEventsMock.mockResolvedValue(events as never)
 
-    const data = await load({
+    const data = await load({ parent: async () => ({}), 
       locals: { user: { id: 'u1', email: 'a@b.c' } },
       url: new URL('http://localhost/assistant/activity'),
     } as never)
@@ -102,7 +102,7 @@ describe('activity page server', () => {
     ])
     expect(JSON.stringify(data)).not.toContain('principalId')
 
-    const filtered = await load({
+    const filtered = await load({ parent: async () => ({}), 
       locals: { user: { id: 'u1', email: 'a@b.c' } },
       url: new URL('http://localhost/assistant/activity?module=website'),
     } as never)

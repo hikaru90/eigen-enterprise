@@ -9,7 +9,9 @@ import { getProfile } from '$lib/server/profile/service'
  * shell. The profile gate sends people here with `next`; once the profile
  * is complete there is nothing to do here — on to `next`.
  */
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   if (!locals.user) throw redirect(302, '/login')
   const next = safeNextPath(url.searchParams.get('next'))
   const profile = await getProfile(locals.user.id)

@@ -17,6 +17,7 @@ vi.mock('$lib/server/memory/user-timezone', () => ({
 
 const event = (entityId: string) =>
   ({
+    parent: async () => ({}),
     locals: { user: { id: 'u1' } },
     params: { entityId },
     url: new URL(`http://localhost/memory/projects/${entityId}`),

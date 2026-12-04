@@ -27,19 +27,19 @@ describe('Memory › What the brain took in: page load', () => {
   })
 
   it('sends a signed-out visitor to sign in and refuses someone who is no member', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
     roleMock.mockResolvedValue(null)
-    await expect(load({ locals: { user: { id: 'x' } } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  locals: { user: { id: 'x' } } } as never)).rejects.toMatchObject({
       status: 403,
     })
     expect(executeMock).not.toHaveBeenCalled()
   })
 
   it('runs memory.intake as the signed-in person with their own roles', async () => {
-    const result = await load({ locals: { user: { id: 'ony' } } } as never)
+    const result = await load({ parent: async () => ({}),  locals: { user: { id: 'ony' } } } as never)
     expect(executeMock).toHaveBeenCalledWith(
       'memory.intake',
       { limit: 30 },

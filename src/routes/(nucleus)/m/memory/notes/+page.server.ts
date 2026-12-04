@@ -8,6 +8,8 @@ import { getTextFile } from '$lib/server/text-files/service'
  * with a Drive id or an old text-file id) land on the file in Drive.
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }

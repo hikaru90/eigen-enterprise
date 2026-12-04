@@ -36,6 +36,8 @@ const getSafeErrorMessage = (error: unknown, fallback: string) => {
 }
 
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   if (!event.locals.user) {
     throw redirect(302, '/login')
   }

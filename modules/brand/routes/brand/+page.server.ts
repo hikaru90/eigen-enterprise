@@ -12,7 +12,9 @@ import { defaultBrandStore } from '../../store'
  * may choose (`canChoose`, enforced again by POST /api/brand/picker/choose).
  * Brand is a system module (always on): no activation step precedes the picker.
  */
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ locals, url, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const user = locals.user
   if (!user) redirect(302, '/login')
 

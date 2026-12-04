@@ -24,6 +24,8 @@ import { loadTimelinePageData } from '../../../../timeline/timeline-page-load'
  * private Memory).
  */
 export const load: PageServerLoad = async (event) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await event.parent()
   const timeline = await loadTimelinePageData(event)
   const [assigned, myWork] = await Promise.all([
     listTasks(await assignedTaskDeps(), timeline.user.id),

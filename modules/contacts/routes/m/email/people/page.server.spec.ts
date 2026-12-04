@@ -40,7 +40,7 @@ const post = (entries: Array<[string, string]>) => {
 describe('/m/email/people', () => {
   it('sends signed-out visitors to /login', async () => {
     await expect(
-      load({ locals: { user: null }, url: new URL('http://os.test/m/email/people') } as never),
+      load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://os.test/m/email/people') } as never),
     ).rejects.toMatchObject({
       status: 302,
       location: '/login',
@@ -59,7 +59,7 @@ describe('/m/email/people', () => {
       tags: ['secret'],
       nextFollowUpOn: '2026-11-12',
     })
-    const out = (await load({
+    const out = (await load({ parent: async () => ({}), 
       locals: signedIn('ana'),
       url: new URL('http://os.test/m/email/people?tag=investor&q=voss'),
     } as never)) as {
@@ -152,18 +152,18 @@ describe('/m/email/people/new', () => {
   })
 
   it('offers your default for new contacts; left out, the contact starts as it', async () => {
-    expect(await newLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await newLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       visibility: 'private',
     })
     await settingsActions.mine({
       locals: signedIn('ana'),
       request: post([['visibility', 'team']]),
     } as never)
-    expect(await newLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await newLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       visibility: 'team',
     })
     await expect(
-      newActions.default({ locals: signedIn('ana'), request: post([['name', 'Kai']]) } as never),
+      newActions.default({ parent: async () => ({}), locals: signedIn('ana'), request: post([['name', 'Kai']]) } as never),
     ).rejects.toMatchObject({
       status: 303,
     })
@@ -187,10 +187,10 @@ describe('/m/email/people/[id]', () => {
   it('is a 404 for someone who may not see it', async () => {
     const mara = await createContact(f.deps, user('ana'), { name: 'Mara Voss' })
     await expect(
-      detailLoad({ locals: signedIn('ben'), params: { id: mara.id } } as never),
+      detailLoad({ parent: async () => ({}), locals: signedIn('ben'), params: { id: mara.id } } as never),
     ).rejects.toMatchObject({ status: 404 })
     expect(
-      await detailLoad({ locals: signedIn('ana'), params: { id: mara.id } } as never),
+      await detailLoad({ parent: async () => ({}), locals: signedIn('ana'), params: { id: mara.id } } as never),
     ).toMatchObject({
       contact: { id: mara.id, own: true },
       today: '2026-11-12',
@@ -237,7 +237,7 @@ describe('/m/email/people/[id]', () => {
       organisation: 'Northwind',
     })
     const ctx = (entries: Array<[string, string]>) =>
-      ({ locals: signedIn('ana'), params: { id: mara.id }, request: post(entries) }) as never
+      ({ parent: async () => ({}), locals: signedIn('ana'), params: { id: mara.id }, request: post(entries) }) as never
     expect(
       await detailActions.save(
         ctx([
@@ -289,7 +289,7 @@ describe('/m/email/people ?/delete (Contribute 830cd748: delete right from the l
     expect(refused).toMatchObject({ status: 403 })
     expect(f.store.rows.size).toBe(1)
     expect(
-      await actions.delete({ locals: signedIn('ana'), request: post([['id', mara.id]]) } as never),
+      await actions.delete({ parent: async () => ({}), locals: signedIn('ana'), request: post([['id', mara.id]]) } as never),
     ).toEqual({ action: 'delete', id: mara.id })
     expect(f.store.rows.size).toBe(0)
   })
@@ -332,14 +332,14 @@ describe('/m/email/people/import', () => {
   })
 
   it('shows the visibility it will use: your default', async () => {
-    expect(await importLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await importLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       visibility: 'private',
     })
     await settingsActions.company({
       locals: signedIn('olga'),
       request: post([['visibility', 'team']]),
     } as never)
-    expect(await importLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await importLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       visibility: 'team',
     })
   })
@@ -372,7 +372,7 @@ describe('/m/email/people/import', () => {
       data: { action: 'preview' },
     })
     expect(
-      await importActions.import({ locals: signedIn('ana'), request: candidates({}) } as never),
+      await importActions.import({ parent: async () => ({}), locals: signedIn('ana'), request: candidates({}) } as never),
     ).toMatchObject({
       status: 400,
       data: { action: 'import' },
@@ -381,14 +381,14 @@ describe('/m/email/people/import', () => {
 
   it('sends signed-out visitors to /login', async () => {
     await expect(
-      importActions.preview({ locals: { user: null }, request: candidates([mara]) } as never),
+      importActions.preview({ parent: async () => ({}), locals: { user: null }, request: candidates([mara]) } as never),
     ).rejects.toMatchObject({ status: 302 })
   })
 })
 
 describe('/m/email/people/pipeline', () => {
   it('sends signed-out visitors to /login', async () => {
-    await expect(pipelineLoad({ locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(pipelineLoad({ parent: async () => ({}), locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -397,7 +397,7 @@ describe('/m/email/people/pipeline', () => {
   it('loads what the person sees in its list, for their today', async () => {
     const mara = await createContact(f.deps, user('ana'), { name: 'Mara Voss' })
     await createContact(f.deps, user('ben'), { name: 'Bens private' })
-    const out = (await pipelineLoad({ locals: signedIn('ana') } as never)) as {
+    const out = (await pipelineLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)) as {
       pipeline: { today: string; groups: Array<{ stage: string; items: Array<{ id: string }> }> }
     }
     expect(out.pipeline.today).toBe('2026-11-12')
@@ -490,7 +490,7 @@ describe('/m/email/people/pipeline', () => {
 
 describe('/m/email/people/settings', () => {
   it('a person sets their own default; only the owner and admins set the company’s', async () => {
-    expect(await settingsLoad({ locals: signedIn('ana') } as never)).toEqual({
+    expect(await settingsLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toEqual({
       defaults: { person: null, company: null, effective: 'private' },
       canSetCompany: false,
     })
@@ -521,10 +521,10 @@ describe('/m/email/people/settings', () => {
       action: 'company',
       saved: true,
     })
-    expect(await settingsLoad({ locals: signedIn('olga') } as never)).toMatchObject({
+    expect(await settingsLoad({ parent: async () => ({}), locals: signedIn('olga') } as never)).toMatchObject({
       canSetCompany: true,
     })
-    expect(await settingsLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await settingsLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       defaults: { person: 'team', company: 'private', effective: 'team' },
     })
     // Back to following the company.
@@ -532,7 +532,7 @@ describe('/m/email/people/settings', () => {
       locals: signedIn('ana'),
       request: post([['visibility', '']]),
     } as never)
-    expect(await settingsLoad({ locals: signedIn('ana') } as never)).toMatchObject({
+    expect(await settingsLoad({ parent: async () => ({}), locals: signedIn('ana') } as never)).toMatchObject({
       defaults: { person: null, effective: 'private' },
     })
   })

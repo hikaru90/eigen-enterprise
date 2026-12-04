@@ -61,6 +61,7 @@ function age(sessionId: string, days: number) {
 
 const event = (who: Signed | null) =>
   ({
+    parent: async () => ({}),
     locals: {
       user: who ? { id: who.userId } : null,
       session: who ? { id: who.sessionId } : null,

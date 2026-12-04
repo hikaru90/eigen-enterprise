@@ -32,7 +32,10 @@ export const _aiUsageDeps = {
 export const load: PageServerLoad = async ({
   locals,
   url,
+  parent,
 }): Promise<{ period: AiUsagePeriod; scope: 'company' | 'mine'; overview: AiUsageOverview }> => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const user = locals.user
   if (!user) throw redirect(302, '/login')
   const role = await _aiUsageDeps.role(user.id)

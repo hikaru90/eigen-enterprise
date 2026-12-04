@@ -68,7 +68,7 @@ async function kernel(active: string[]) {
   }
 }
 
-const event = (user: { id: string } | null) => ({ locals: { user } }) as unknown as Parameters<typeof load>[0]
+const event = (user: { id: string } | null) => ({ parent: async () => ({}), locals: { user } }) as unknown as Parameters<typeof load>[0]
 
 describe('(nucleus) layout load', () => {
   it('carries no shell for signed-out visitors', async () => {
@@ -163,7 +163,7 @@ describe('(nucleus) layout load', () => {
     async (canManage) => {
       kernelHolder.kernel = await kernel([])
       const pluginOff = { id: 'drive', name: 'Drive', canManage }
-      const e = { locals: { user: { id: 'u1' }, pluginOff } } as unknown as Parameters<typeof load>[0]
+      const e = { parent: async () => ({}), locals: { user: { id: 'u1' }, pluginOff } } as unknown as Parameters<typeof load>[0]
       await expect(load(e)).rejects.toMatchObject({
         status: 404,
         body: { message: 'Drive is switched off', pluginOff },

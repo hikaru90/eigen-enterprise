@@ -42,7 +42,7 @@ vi.mock('$lib/server/mail', () => ({
 describe('login page server', () => {
   it('exposes mailConfigured for forgot-password / resend UI', async () => {
     isOwleryMailConfiguredMock.mockReturnValue(true)
-    const data = await load({
+    const data = await load({ parent: async () => ({}), 
       locals: { user: null },
       url: new URL('http://localhost/login'),
     } as never)
@@ -51,14 +51,14 @@ describe('login page server', () => {
 
   it('?lang=de (the German website’s demo link) sets the UI language and reloads /login without it', async () => {
     const cookies = { set: vi.fn() }
-    await expect(load({ locals: { user: null }, cookies, url: new URL('http://localhost/login?lang=de') } as never)).rejects.toMatchObject({ status: 303, location: '/login' })
+    await expect(load({ parent: async () => ({}),  locals: { user: null }, cookies, url: new URL('http://localhost/login?lang=de') } as never)).rejects.toMatchObject({ status: 303, location: '/login' })
     expect(cookies.set).toHaveBeenCalledWith(expect.any(String), 'de', expect.objectContaining({ path: '/' }))
   })
 
   it('on a claimed ee server: a normal sign-in with no claim/owner message and no signup link', async () => {
     unclaimedState.ee = true
     unclaimedState.unclaimed = null
-    const data = await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)
+    const data = await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)
     expect(data).toMatchObject({ unclaimed: null, signupOpen: false })
     unclaimedState.ee = false
   })
@@ -67,7 +67,7 @@ describe('login page server', () => {
     unclaimedState.ee = true
     unclaimedState.unclaimed = null
     unclaimedState.openJoin = true
-    const data = await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)
+    const data = await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)
     expect(data).toMatchObject({ signupOpen: false, openJoin: true })
     unclaimedState.ee = false
     unclaimedState.openJoin = false
@@ -75,10 +75,10 @@ describe('login page server', () => {
 
   it('open join is only offered on a claimed ee server', async () => {
     unclaimedState.openJoin = true
-    expect(await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)).toMatchObject({ openJoin: false, signupOpen: true })
+    expect(await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)).toMatchObject({ openJoin: false, signupOpen: true })
     unclaimedState.ee = true
     unclaimedState.unclaimed = 'This server has not been claimed yet.'
-    expect(await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)).toMatchObject({ openJoin: false })
+    expect(await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)).toMatchObject({ openJoin: false })
     unclaimedState.ee = false
     unclaimedState.unclaimed = null
     unclaimedState.openJoin = false
@@ -86,7 +86,7 @@ describe('login page server', () => {
 
   it('on a claimed ee server with open join off, no Join', async () => {
     unclaimedState.ee = true
-    const data = await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)
+    const data = await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)
     expect(data).toMatchObject({ openJoin: false })
     unclaimedState.ee = false
   })
@@ -94,7 +94,7 @@ describe('login page server', () => {
   it('on an unclaimed ee server the page says so', async () => {
     unclaimedState.ee = true
     unclaimedState.unclaimed = 'This server has not been claimed yet.'
-    const data = await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)
+    const data = await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)
     expect(data).toMatchObject({ unclaimed: 'This server has not been claimed yet.' })
     unclaimedState.ee = false
     unclaimedState.unclaimed = null
@@ -116,7 +116,7 @@ describe('login page server', () => {
       name: 'Sophie Wagner',
       aiCallsPerIp: 2,
     }
-    const data = await load({ locals: { user: null }, url: new URL('http://localhost/login') } as never)
+    const data = await load({ parent: async () => ({}),  locals: { user: null }, url: new URL('http://localhost/login') } as never)
     expect(data).toMatchObject({
       demoGuest: {
         companyName: 'Northwind Studio',

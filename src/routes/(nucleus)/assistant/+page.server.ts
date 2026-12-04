@@ -8,7 +8,9 @@ import { countKnownDecisions } from '$lib/server/memory/known-decisions'
  * /assistant (D8, polish P-1): the assistant's conversations (durable runs), newest activity first,
  * and how many decisions the member's own Memory knows ("Your Brain knows N decisions").
  */
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   const access = await runViewAccess(locals.user)
   if (!access.ok) {
     if (access.status === 401) throw redirect(302, '/login')

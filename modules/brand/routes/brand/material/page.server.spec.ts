@@ -9,7 +9,7 @@ import { load } from './+page.server'
 
 type LoadEvent = Parameters<typeof load>[0]
 const run = (user: { id: string } | null) =>
-  load({ locals: { user } } as unknown as LoadEvent) as Promise<{ style: unknown }>
+  load({ parent: async () => ({}),  locals: { user } } as unknown as LoadEvent) as Promise<{ style: unknown }>
 
 describe('/brand/material load', () => {
   // Braces matter: a function returned from beforeEach is a cleanup hook.

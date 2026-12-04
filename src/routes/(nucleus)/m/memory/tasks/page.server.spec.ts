@@ -52,7 +52,7 @@ function setup() {
   return deps
 }
 
-const as = (id: string) => ({ locals: { user: { id, name: id } } as unknown as App.Locals })
+const as = (id: string) => ({ parent: async () => ({}), locals: { user: { id, name: id } } as unknown as App.Locals })
 const post = (id: string, fields: Record<string, string>) => {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.set(k, v)

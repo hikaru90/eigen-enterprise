@@ -110,7 +110,7 @@ async function kernel(active: string[]) {
 }
 
 const event = (moduleId: string, user: { id: string } | null = { id: 'owner' }) =>
-  ({ params: { moduleId }, locals: { user } }) as unknown as Parameters<typeof load>[0]
+  ({ parent: async () => ({}), params: { moduleId }, locals: { user } }) as unknown as Parameters<typeof load>[0]
 
 describe('/m/[moduleId] load', () => {
   it('redirects signed-out visitors to login', async () => {
@@ -194,7 +194,7 @@ describe('/m/[moduleId]: an official module that mounts a page at /m/<id> serves
       },
     } as never)
     kernelHolder.kernel = await kernel(['email'])
-    const data = (await load({
+    const data = (await load({ parent: async () => ({}), 
       ...event('email'),
       url: new URL('https://os.test/m/email'),
       parent: async () => ({}),

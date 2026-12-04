@@ -28,7 +28,7 @@ describe('api-keys page server load', () => {
   })
 
   it('redirects unauthenticated users to login', async () => {
-    await expect(load({ locals: { user: null } } as never)).rejects.toMatchObject({
+    await expect(load({ parent: async () => ({}),  locals: { user: null } } as never)).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -36,7 +36,7 @@ describe('api-keys page server load', () => {
 
   it('returns empty keys without throwing when authenticated', async () => {
     const user = { id: 'u1', email: 'a@b.c' }
-    const result = await load({ locals: { user } } as never)
+    const result = await load({ parent: async () => ({}),  locals: { user } } as never)
 
     expect(result.user).toEqual(user)
     expect(result.keys).toEqual([])

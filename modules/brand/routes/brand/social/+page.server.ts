@@ -10,7 +10,9 @@ import { defaultBrandStore } from '../../../store'
  * locales pick the caption language when there are several. ?post= opens one
  * (the assistant's tools link there). Store failures propagate loud.
  */
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ locals, url, parent }) => {
+  // Layout loads finish inside the request before this load may redirect (round 6 X3b).
+  await parent()
   if (!locals.user) throw redirect(302, '/login')
   const brand = defaultBrandStore()
   const [active, voices, posts] = await Promise.all([

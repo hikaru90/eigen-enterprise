@@ -33,7 +33,7 @@ vi.mock('$lib/server/memory/delete-all-memories', () => ({ deleteAllMemoriesForU
 
 const { load, actions } = await import('./+page.server')
 
-const signedIn = { locals: { user: { id: 'u1' } } }
+const signedIn = { parent: async () => ({}), locals: { user: { id: 'u1' } } }
 
 describe('/m/memory/settings page', () => {
   it("loads Memory's own settings (reminders, daily summary, timezone)", async () => {
@@ -101,7 +101,7 @@ describe('/m/memory/settings page', () => {
   })
 
   it('refuses a signed-out save', async () => {
-    const result = await actions.settings({ locals: { user: null } } as never)
+    const result = await actions.settings({ parent: async () => ({}), locals: { user: null } } as never)
     expect(result).toMatchObject({ status: 401 })
   })
 })
@@ -140,7 +140,7 @@ describe('/m/memory/settings: your data', () => {
 
   it('refuses signed-out deletes', async () => {
     for (const action of ['deleteAll', 'deleteArchived'] as const) {
-      expect(await actions[action]({ locals: { user: null } } as never)).toMatchObject({
+      expect(await actions[action]({ parent: async () => ({}), locals: { user: null } } as never)).toMatchObject({
         status: 401,
       })
     }

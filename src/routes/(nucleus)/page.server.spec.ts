@@ -73,7 +73,7 @@ import { _dashboardDeps, actions, load } from './+page.server'
 
 /** The owner/admin load also asks /api/approvals/mode: a default answer unless a test brings its own. */
 function withFetch<T>(event: T): T {
-  return { fetch: modeFetch({ ok: true, body: { mode: 'ask' } }), ...(event as object) } as T
+  return { fetch: modeFetch({ ok: true, body: { mode: 'ask' } }), parent: async () => ({}), ...(event as object) } as T
 }
 
 function selectChain(row: Record<string, unknown> | undefined) {
@@ -94,17 +94,17 @@ describe('nucleus page server load', () => {
     mailConfiguredMock.mockResolvedValue(false)
     const fetch = modeFetch({ ok: true, body: { mode: 'ask' } })
     expect(
-      await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/'), fetch } as never)),
+      await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/'), fetch } as never)),
     ).toMatchObject({ needsMail: true })
     mailConfiguredMock.mockResolvedValue(true)
     expect(
-      await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/'), fetch } as never)),
+      await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/'), fetch } as never)),
     ).toMatchObject({ needsMail: false })
     roleMock.mockResolvedValue('member')
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
     mailConfiguredMock.mockResolvedValue(false)
     expect(
-      await load(withFetch({ locals: { user: { id: 'u2' } }, url: new URL('https://os.test/') } as never)),
+      await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u2' } }, url: new URL('https://os.test/') } as never)),
     ).toMatchObject({ needsMail: false })
   })
 
@@ -140,7 +140,7 @@ describe('nucleus page server load', () => {
     mailConfiguredMock.mockResolvedValue(false)
     managedMailMock.mockReturnValue({ tenant: 'ee-box1' })
     domainsConfigMock.mockReturnValue({ apiBase: 'https://cloud.test', token: 't' })
-    const event = { locals: { user: { id: 'u1', email: 'ada@acme.test' } }, url: new URL('https://os.test/') } as never
+    const event = { parent: async () => ({}), locals: { user: { id: 'u1', email: 'ada@acme.test' } }, url: new URL('https://os.test/') } as never
     expect(await load(withFetch(event))).toMatchObject({
       needsMail: true,
       domainSetup: {
@@ -159,7 +159,7 @@ describe('nucleus page server load', () => {
   it('a member who just joined gets the member first-run on `/` — no company onboarding, no provider setup, no redirect', async () => {
     roleMock.mockResolvedValue('member')
     isCompanyProviderReadyMock.mockResolvedValue(false)
-    const result = await load(withFetch({ locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New', firstName: 'Bea' } }, url: new URL('https://os.test/') } as never))
+    const result = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New', firstName: 'Bea' } }, url: new URL('https://os.test/') } as never))
     expect(result).toMatchObject({
       needsOnboarding: false,
       providerMissing: false,
@@ -184,7 +184,7 @@ describe('nucleus page server load', () => {
     expect(onboardingFactsMock).not.toHaveBeenCalled()
     // Later visits: the dashboard, never the setup wizard or the first-run again.
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
-    expect(await load(withFetch({ locals: { user: { id: 'm1', name: 'Anna' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
+    expect(await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'm1', name: 'Anna' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
       needsOnboarding: false,
       showWelcome: false,
       memberFirstRun: null,
@@ -194,13 +194,13 @@ describe('nucleus page server load', () => {
   it('the member first-run drops the inviter line when the invite has no inviter (open join, or they left)', async () => {
     roleMock.mockResolvedValue('member')
     inviterIdMock.mockResolvedValue(null)
-    const result = await load(withFetch({ locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New' } }, url: new URL('https://os.test/') } as never))
+    const result = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'm1', email: 'bea@x.test', name: 'Bea New' } }, url: new URL('https://os.test/') } as never))
     expect(result).toMatchObject({ memberFirstRun: { inviterName: null } })
   })
 
   it('the owner’s first run stays the company onboarding — no member first-run', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
-    const result = await load(withFetch({ locals: { user: { id: 'u1', name: 'Olga' } }, url: new URL('https://os.test/') } as never))
+    const result = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1', name: 'Olga' } }, url: new URL('https://os.test/') } as never))
     expect(result).toMatchObject({ showWelcome: true, memberFirstRun: null })
     expect(orgChartRunMock).not.toHaveBeenCalled()
   })
@@ -209,7 +209,7 @@ describe('nucleus page server load', () => {
     roleMock.mockResolvedValue('member')
     invitedMock.mockResolvedValue(false)
     isCompanyProviderReadyMock.mockResolvedValue(false)
-    expect(await load(withFetch({ locals: { user: { id: 'f1', email: 'f@x.test', name: '' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
+    expect(await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'f1', email: 'f@x.test', name: '' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
       needsOnboarding: true,
       showWelcome: true,
     })
@@ -219,13 +219,13 @@ describe('nucleus page server load', () => {
   it('an admin gets the company onboarding only while no provider works', async () => {
     roleMock.mockResolvedValue('admin')
     isCompanyProviderReadyMock.mockResolvedValue(false)
-    expect(await load(withFetch({ locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
+    expect(await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
       needsOnboarding: true,
       showWelcome: true,
     })
     // Once a provider works, an invited admin is welcomed like any member who joined.
     isCompanyProviderReadyMock.mockResolvedValue(true)
-    expect(await load(withFetch({ locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
+    expect(await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'a1', name: 'Al' } }, url: new URL('https://os.test/') } as never))).toMatchObject({
       needsOnboarding: false,
       showWelcome: true,
       memberFirstRun: { inviterName: 'Olga Owner' },
@@ -235,16 +235,16 @@ describe('nucleus page server load', () => {
   it('heals an account name that was only saved as the onboarding name', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date(), displayName: 'Olivia Owner' }))
-    await load(withFetch({ locals: { user: { id: 'o1', name: '' } }, url: new URL('https://os.test/') } as never))
+    await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'o1', name: '' } }, url: new URL('https://os.test/') } as never))
     expect(setAccountNameMock).toHaveBeenCalledWith('o1', 'Olivia Owner')
     setAccountNameMock.mockClear()
-    await load(withFetch({ locals: { user: { id: 'o1', name: 'Olivia' } }, url: new URL('https://os.test/') } as never))
+    await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'o1', name: 'Olivia' } }, url: new URL('https://os.test/') } as never))
     expect(setAccountNameMock).not.toHaveBeenCalled()
   })
 
   it('offers the agent hand-off only while the website is still to do', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
-    const event = { locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never
+    const event = { parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never
     expect(await load(withFetch(event))).toMatchObject({ handoffAvailable: true })
     onboardingFactsMock.mockResolvedValue({ website: 'in_progress' })
     expect(await load(withFetch(event))).toMatchObject({ handoffAvailable: false })
@@ -257,12 +257,12 @@ describe('nucleus page server load', () => {
       url: new URL('https://os.test/?provider=connected'),
     }
     expect(await load(withFetch(back as never))).toMatchObject({ returnedFromProvider: true })
-    const plain = { locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') }
+    const plain = { parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') }
     expect(await load(withFetch(plain as never))).toMatchObject({ returnedFromProvider: false })
   })
 
   it('redirects unauthenticated users to login', async () => {
-    await expect(load(withFetch({ locals: { user: null } } as never))).rejects.toMatchObject({
+    await expect(load(withFetch({ parent: async () => ({}), locals: { user: null } } as never))).rejects.toMatchObject({
       status: 302,
       location: '/login',
     })
@@ -379,14 +379,14 @@ describe('nucleus page server load', () => {
 
   it('the dashboard loads only once the first-run flows are done', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(false)
-    const first = await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
+    const first = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
     expect(first).toMatchObject({ showWelcome: true, dashboard: null })
     expect(loadDashboardMock).not.toHaveBeenCalled()
     expect(orgChartRunMock).not.toHaveBeenCalledWith(expect.anything(), 'dashboard.inbox', {})
 
     isCompanyProviderReadyMock.mockResolvedValue(true)
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
-    const done = await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
+    const done = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
     expect(loadDashboardMock).toHaveBeenCalledWith('u1')
     expect(done).toMatchObject({
       showWelcome: false,
@@ -411,22 +411,22 @@ describe('nucleus page server load', () => {
   it('greets by the first name of the account, else of the onboarding name', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
-    const profile = await load(withFetch({ locals: { user: { id: 'u1', name: 'Ada Lovelace', firstName: 'Augusta' } }, url: new URL('https://os.test/') } as never))
+    const profile = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1', name: 'Ada Lovelace', firstName: 'Augusta' } }, url: new URL('https://os.test/') } as never))
     expect(profile).toMatchObject({ greetingName: 'Augusta' })
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date(), displayName: 'Ada Lovelace' }))
-    const named = await load(withFetch({ locals: { user: { id: 'u1', name: 'Grace Hopper' } }, url: new URL('https://os.test/') } as never))
+    const named = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1', name: 'Grace Hopper' } }, url: new URL('https://os.test/') } as never))
     expect(named).toMatchObject({ greetingName: 'Grace' })
-    const onboardingOnly = await load(withFetch({ locals: { user: { id: 'u1', name: '' } }, url: new URL('https://os.test/') } as never))
+    const onboardingOnly = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1', name: '' } }, url: new URL('https://os.test/') } as never))
     expect(onboardingOnly).toMatchObject({ greetingName: 'Ada' })
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
-    const anonymous = await load(withFetch({ locals: { user: { id: 'u1', name: ' ' } }, url: new URL('https://os.test/') } as never))
+    const anonymous = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1', name: ' ' } }, url: new URL('https://os.test/') } as never))
     expect(anonymous).toMatchObject({ greetingName: null })
   })
 
   it('carries no chat transcript: the conversation lives in the assistant panel', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)
     getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
-    const data = await load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
+    const data = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
     expect(data).not.toHaveProperty('chatHistory')
     expect(data).not.toHaveProperty('chatSessionId')
   })
@@ -437,7 +437,7 @@ describe('nucleus page actions', () => {
   const post = (fields: Record<string, string>) => {
     const form = new FormData()
     for (const [k, v] of Object.entries(fields)) form.set(k, v)
-    return { locals: { user: { id: 'u1' } }, request: new Request('https://os.test/?/decisionAnswer', { method: 'POST', body: form }) } as never
+    return { parent: async () => ({}), locals: { user: { id: 'u1' } }, request: new Request('https://os.test/?/decisionAnswer', { method: 'POST', body: form }) } as never
   }
 
   it('decisionAnswer: a Needs you answer is decisions.answer as the signed-in person (CB2)', async () => {
