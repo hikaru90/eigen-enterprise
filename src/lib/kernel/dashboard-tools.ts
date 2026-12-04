@@ -1,8 +1,9 @@
+import type { ToolContext, ToolDescriptor } from './types'
 import { z } from 'zod'
 import { inboxSchema, type Inbox } from '$lib/dashboard/inbox'
+import { DONE_KINDS, doneKey, type DoneKind } from '$lib/dashboard/needs-you-done'
 import { DASHBOARD_SECTIONS, parseSectionPrefs, type SectionPrefs } from '$lib/dashboard/sections'
 import { KernelError } from './errors'
-import type { ToolContext, ToolDescriptor } from './types'
 
 /**
  * The dashboard as the person's inbox (wish 57d4249f): one read gathers every section (what
@@ -11,7 +12,14 @@ import type { ToolContext, ToolDescriptor } from './types'
  * the CLI, MCP and the agent reach the same.
  */
 
-export const KERNEL_DASHBOARD_TOOL_NAMES = ['dashboard.inbox', 'dashboard.sections', 'dashboard.set_sections'] as const
+export const KERNEL_DASHBOARD_TOOL_NAMES = [
+  'dashboard.inbox',
+  'dashboard.sections',
+  'dashboard.set_sections',
+  'dashboard.inbox_done',
+  'dashboard.inbox_undone',
+  'dashboard.inbox_done_list',
+] as const
 
 const section = z.enum(DASHBOARD_SECTIONS)
 export const sectionPrefsSchema = z.object({ hidden: z.array(section), order: z.array(section) })
@@ -21,6 +29,27 @@ export type DashboardPort = {
   inbox(ctx: ToolContext): Promise<Inbox>
   sections(userId: string): Promise<SectionPrefs>
   setSections(userId: string, prefs: SectionPrefs): Promise<void>
+  /** The Needs-you item keys (`<kind>:<id>`) the person ticked off (wish 10323d4d). */
+  doneKeys(userId: string): Promise<string[]>
+  markDone(userId: string, key: string): Promise<void>
+  undoDone(userId: string, key: string): Promise<void>
+}
+
+const doneInput = z
+  .object({
+    kind: z
+      .enum(DONE_KINDS)
+      .describe('approval (a pending approval: ticking off does not decide it), decision (a decision question), question (a colleague’s question), module (a module notice; id as dashboard shows it, failed/<module>/<since> or deploy/<module>/<commit>).'),
+    id: z.string().min(1).max(300).describe('The item’s id from its source (approval id, decision id, question id, module notice id).'),
+  })
+  .strict()
+const doneOutput = z.object({ kind: z.enum(DONE_KINDS), id: z.string(), done: z.boolean() })
+
+/** `<kind>:<id>` back to its parts; a key of a kind no longer known is left out. */
+function parseKey(key: string): { kind: DoneKind; id: string } | null {
+  const at = key.indexOf(':')
+  const kind = key.slice(0, at)
+  return at > 0 && (DONE_KINDS as readonly string[]).includes(kind) ? { kind: kind as DoneKind, id: key.slice(at + 1) } : null
 }
 
 function humanId(ctx: ToolContext): string {
@@ -34,7 +63,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
       name: 'dashboard.inbox',
       module: 'kernel',
       summary:
-        'Your dashboard (what you missed, what needs you), one entry per sidebar section, each read from that module as you: messages (unread total, conversations with unread and their newest message), coworkers (AI co-workers’ finished work of the last 7 days, linked), calls (live and upcoming calls, your recent call recaps), today (your calendar today, UTC day), email (unread in your inboxes, newest unread mail), drive (files added or changed in the last 7 days). A section is null while its module is switched off. Needs you: coworkers.needs_you, decisions.questions, questions.list, tasks.list, reminders.list.',
+        'Your dashboard (what you missed, what needs you), one entry per sidebar section, each read from that module as you: messages (unread total, conversations with unread and their newest message), coworkers (AI co-workers’ finished work of the last 7 days, linked), calls (live and upcoming calls, your recent call recaps), today (your calendar today, UTC day), email (unread in your inboxes, newest unread mail), drive (files added or changed in the last 7 days), recap (your latest daily recap and when the next one comes, recap.latest). A section is null while its module is switched off. Needs you: coworkers.needs_you, decisions.questions, questions.list, tasks.list, reminders.list.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: inboxSchema,
@@ -71,6 +100,51 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
         await deps.port.setSections(userId, parsed.prefs)
         return parsed.prefs
       },
+    },
+    {
+      name: 'dashboard.inbox_done',
+      module: 'kernel',
+      summary:
+        'Tick off one item in your Needs you (“Wartet auf dich”) once you have looked at it and answered or acknowledged it as far as you can: it disappears from your dashboard, for you only. It decides nothing — an approval stays pending for whoever decides it, a question stays open for the others. kind + id as listed (approval, decision, question, module). Undo: dashboard.inbox_undone.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Ticked off an item in Needs you on their dashboard',
+      inputSchema: doneInput,
+      outputSchema: doneOutput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const userId = humanId(ctx)
+        const i = doneInput.parse(input)
+        await deps.port.markDone(userId, doneKey(i.kind, i.id))
+        return { kind: i.kind, id: i.id, done: true }
+      },
+    },
+    {
+      name: 'dashboard.inbox_undone',
+      module: 'kernel',
+      summary: 'Take back a tick in your Needs you (dashboard.inbox_done): the item shows on your dashboard again while it is still open.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Took back a ticked-off item in Needs you on their dashboard',
+      inputSchema: doneInput,
+      outputSchema: doneOutput,
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx, input) => {
+        const userId = humanId(ctx)
+        const i = doneInput.parse(input)
+        await deps.port.undoDone(userId, doneKey(i.kind, i.id))
+        return { kind: i.kind, id: i.id, done: false }
+      },
+    },
+    {
+      name: 'dashboard.inbox_done_list',
+      module: 'kernel',
+      summary: 'The items you ticked off in your Needs you (dashboard.inbox_done): kind + id each.',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      outputSchema: z.object({ items: z.array(z.object({ kind: z.enum(DONE_KINDS), id: z.string() })) }),
+      permission: { roles: ['admin', 'member'] },
+      handler: async (ctx) => ({ items: (await deps.port.doneKeys(humanId(ctx))).flatMap((k) => parseKey(k) ?? []) }),
     },
   ]
 }

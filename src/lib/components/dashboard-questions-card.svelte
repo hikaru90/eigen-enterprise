@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -13,7 +14,14 @@
    * Questions' own action (questions.answer) — or opened there. Hidden when
    * none is open for me.
    */
-  let { questions }: { questions: TeamQuestionView[] } = $props()
+  let {
+    questions,
+    done,
+  }: {
+    questions: TeamQuestionView[]
+    /** The dashboard's Done tick for one question (wish 10323d4d): off my list, the question stays open for others. */
+    done?: Snippet<[string]>
+  } = $props()
 
   const page = resolve('/m/memory/questions')
   let errors = $state<Record<string, string>>({})
@@ -77,6 +85,7 @@
               data-testid="dashboard-question-open">{m.dashboard_open()}</a
             >
           </form>
+          {#if done}<div class="flex justify-end">{@render done(q.id)}</div>{/if}
           {#if errors[q.id]}
             <ErrorNotice
               class="text-xs"

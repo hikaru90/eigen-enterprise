@@ -1,5 +1,6 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import type { Inbox } from '$lib/dashboard/inbox'
+import { withoutDone } from '$lib/dashboard/needs-you-done'
 import type { SectionPrefs } from '$lib/dashboard/sections'
 import type { DecisionQuestionView } from '$lib/kernel/decision-tools'
 import type { ModuleNotice } from '$lib/kernel/module-host/notices'
@@ -9,6 +10,7 @@ import type { CoworkerNotice } from '$lib/ports/coworkers'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
 import { backupNotice, type BackupNotice } from '$lib/server/backups/health'
 import { appKernel } from '$lib/server/boot'
+import { getDoneKeys } from '$lib/server/dashboard/port'
 import { getDb } from '$lib/server/db'
 import { kernelEvents } from '$lib/server/db/kernel.schema'
 import { needsYouDecisionQuestions } from '$lib/server/decisions/live'
@@ -98,17 +100,29 @@ export async function loadDashboard(userId: string): Promise<Omit<Dashboard, 'si
     pendingApprovals: () => kernel.approvals.listPending(),
   })
 
+  // What the person ticked off in Needs you stays off their dashboard (wish 10323d4d); it decides nothing.
+  const done = new Set(await getDoneKeys(userId))
+  const open = withoutDone(
+    {
+      approvals: overview.approvals,
+      decisionQuestions: await needsYouDecisionQuestions(userId),
+      questionsForMe: (await listQuestions(await teamQuestionDeps(), userId, { forMe: true })).questions,
+      moduleNotices: await liveModuleNotices({ userId, isOwner: role === 'owner', isAdmin }),
+    },
+    done,
+  )
+
   return {
-    overview,
+    overview: { ...overview, approvals: open.approvals },
     backup: role === 'owner' ? await ownerBackupNotice() : null,
     update: role === 'owner' ? await ownerUpdateNotice() : null,
     tasks: await needsYouTasks(await assignedTaskDeps(), userId),
     reminders: await needsYouReminders(await reminderDeps(), userId),
     coworkerNotices: await coworkerNoticesFor(userId),
-    decisionQuestions: await needsYouDecisionQuestions(userId),
-    moduleNotices: await liveModuleNotices({ userId, isOwner: role === 'owner', isAdmin }),
+    decisionQuestions: open.decisionQuestions,
+    moduleNotices: open.moduleNotices,
     patterns: await dashboardPatterns(userId),
-    questionsForMe: (await listQuestions(await teamQuestionDeps(), userId, { forMe: true })).questions,
+    questionsForMe: open.questionsForMe,
   }
 }
 

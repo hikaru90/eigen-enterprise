@@ -27,7 +27,7 @@ describe('buildShellNav', () => {
       [
         manifest('drive', 'Drive'),
         manifest('memory', 'Memory'),
-        manifest('recap', 'Recap'),
+        manifest('chat-gateway', 'Chat gateway'),
         manifest('website', 'Website'),
         manifest('brand', 'Brand'),
         manifest('email', 'Email'),
@@ -54,7 +54,7 @@ describe('buildShellNav', () => {
       ['Email', '/m/email', true],
       ['Projects', '/m/memory', false],
       ['Drive', '/drive', true],
-      ['Recap', '/m/recap', false],
+      ['Chat gateway', '/m/chat-gateway', false],
       ['Company', '/settings/company', true],
       ['Settings', '/settings', true],
     ])
@@ -82,14 +82,14 @@ describe('buildShellNav', () => {
   })
 
   it('never lists a page the person cannot open: no Website for a member, modules it does not know stay', () => {
-    const manifests = [manifest('messages', 'Messages'), manifest('website', 'Website'), manifest('recap', 'Recap')]
+    const manifests = [manifest('messages', 'Messages'), manifest('website', 'Website'), manifest('chat-gateway', 'Chat gateway')]
     const active = new Map([
       ['messages', true],
       ['website', true],
-      ['recap', true],
+      ['chat-gateway', true],
     ])
-    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'recap', 'company', 'settings'])
-    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'website', 'recap', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, member).items.map((i) => i.id)).toEqual(['messages', 'chat-gateway', 'company', 'settings'])
+    expect(buildShellNav(manifests, active, owner).items.map((i) => i.id)).toEqual(['messages', 'website', 'chat-gateway', 'company', 'settings'])
   })
 
   it('lists GitHub repos and Contacts inside Drive and Email, not as entries of their own (owner, 2026-11-13)', () => {
@@ -154,6 +154,9 @@ describe('buildShellNav', () => {
   })
 
   it('has no Brand entry: Brand is under Company, which is current on its pages (wish 95027aca, 8a2ddc1d)', () => {
+    const withRecap = buildShellNav([manifest('recap', 'Recap')], new Map([['recap', true]]), owner)
+    // The daily recap is the dashboard's Recap section (wish b62eee0d): no sidebar entry.
+    expect(withRecap.items.map((i) => i.id)).not.toContain('recap')
     const nav = buildShellNav([manifest('brand', 'Brand')], new Map([['brand', true]]), owner)
     expect(nav.items.map((i) => i.id)).not.toContain('brand')
     expect(currentNavId(nav.items, '/brand')).toBe('company')

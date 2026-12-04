@@ -55,5 +55,14 @@ export const inboxSchema = z.object({
       newest: z.array(z.object({ ...item, fileId: z.string(), name: z.string() })),
     })
     .nullable(),
+  /** The member's daily recap (recap.latest, wish b62eee0d): the newest one, and when the next comes. */
+  recap: z
+    .object({
+      enabled: z.boolean(),
+      timeZone: z.string().nullable(),
+      latest: z.object({ day: z.string(), text: z.string(), at: z.string() }).nullable(),
+      nextAt: z.string().nullable(),
+    })
+    .nullable(),
 })
 export type Inbox = z.infer<typeof inboxSchema>

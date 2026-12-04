@@ -12,6 +12,7 @@ import MessagesSquare from '@lucide/svelte/icons/messages-square'
 import Palette from '@lucide/svelte/icons/palette'
 import Settings from '@lucide/svelte/icons/settings'
 import Sparkles from '@lucide/svelte/icons/sparkles'
+import Sunrise from '@lucide/svelte/icons/sunrise'
 import UsersRound from '@lucide/svelte/icons/users-round'
 import Video from '@lucide/svelte/icons/video'
 import WandSparkles from '@lucide/svelte/icons/wand-sparkles'
@@ -30,6 +31,7 @@ const ICONS: Record<string, Component> = {
   brain: Brain,
   drive: HardDrive,
   calendar: CalendarDays,
+  recap: Sunrise,
   calls: Video,
   contacts: Contact,
   // Not modules, but areas with a page header (their mark).

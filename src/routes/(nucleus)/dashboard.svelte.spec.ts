@@ -23,7 +23,7 @@ vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
  */
 
 const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
-const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null }
+const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null }
 
 const dashboard: Dashboard = {
   backup: null,
@@ -432,6 +432,82 @@ describe('dashboard.svelte', () => {
     expect(form.getAttribute('action')).toBe('/settings/modules/company?/acceptSharing')
     // 1 approval + 2 module notices waiting.
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
+  })
+
+  // Wish b62eee0d: the daily recap is a dashboard section (no sidebar entry), with Make it now and its settings.
+  it('the Recap section shows my latest recap, when the next one comes, Make it now and the recap settings', async () => {
+    renderDashboard(controller(), {
+      inbox: {
+        recap: {
+          enabled: true,
+          timeZone: 'Europe/Berlin',
+          latest: { day: '2026-12-03', text: 'You have 1 unread message in #general.', at: '2026-12-03T07:00:00.000Z' },
+          nextAt: '2026-12-04T07:00:00.000Z',
+        },
+      },
+    })
+    const section = page.getByTestId('dashboard-section-recap')
+    await expect.element(section).toHaveAccessibleName('Recap')
+    await expect.element(page.getByTestId('dashboard-recap-text')).toHaveTextContent('You have 1 unread message in #general.')
+    await expect.element(page.getByTestId('dashboard-recap-next')).toHaveTextContent(/Next one/)
+    expect(page.getByTestId('dashboard-recap-run-now').element().closest('form')!.getAttribute('action')).toBe('/?/recapRunNow')
+    await expect.element(page.getByTestId('dashboard-recap-settings')).toHaveAttribute('href', '/settings#recap')
+  })
+
+  it('no recap yet: says so and when the next one comes; switched off: says so, no Make it now; module off: no section', async () => {
+    const r = renderDashboard(controller(), {
+      inbox: { recap: { enabled: true, timeZone: 'Europe/Berlin', latest: null, nextAt: '2026-12-04T07:00:00.000Z' } },
+    })
+    await expect.element(page.getByTestId('dashboard-recap-empty')).toHaveTextContent(/No recap yet — the next one comes/)
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).toBeInTheDocument()
+    r.unmount()
+    const off = renderDashboard(controller(), { inbox: { recap: { enabled: false, timeZone: 'Europe/Berlin', latest: null, nextAt: null } } })
+    await expect.element(page.getByTestId('dashboard-recap-empty')).toHaveTextContent('Your daily recap is switched off.')
+    await expect.element(page.getByTestId('dashboard-recap-run-now')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('dashboard-recap-settings')).toBeInTheDocument()
+    off.unmount()
+    renderDashboard(controller())
+    await expect.element(page.getByTestId('dashboard-section-recap')).not.toBeInTheDocument()
+  })
+
+  // Wish 10323d4d: "abschließend abhaken" — a Done tick that takes the item off my list and decides nothing.
+  it('Needs you items without a close of their own get Done (dashboard.inbox_done), each naming its kind and id; the sharing OK keeps its own', async () => {
+    renderDashboard(controller(), {}, {
+      decisionQuestions: [
+        { id: 'q-1', kind: 'drive.share_file', title: 'Share it?', question: 'Share “Q4 plan”?', choices: [{ choice: 'share', label: 'Share it' }], askedAt: '2026-11-23T08:00:00.000Z' },
+      ],
+      moduleNotices: [
+        { kind: 'module_failed', moduleId: 'invoices', name: 'Invoices', sentence: 'Invoices is switched off.', since: '2026-11-24T10:00:00.000Z' },
+        { kind: 'module_sharing', sentence: 'Modules you build here are open source.' },
+      ],
+      questionsForMe: [
+        {
+          id: 'tq-1', text: 'Who has the van key?', tags: [], audience: { kind: 'company', groups: [], people: [] }, status: 'open', createdVia: 'person',
+          createdAt: '2026-11-25T09:00:00.000Z', closedAt: null, author: { id: 'ony', name: 'Ony' }, answers: [], mine: false, answeredByMe: false, forMe: true,
+        },
+      ],
+    })
+    const ticks = page.getByTestId('dashboard-item-done').elements()
+    const posted = ticks.map((b) => {
+      const form = b.closest('form')!
+      return [
+        form.getAttribute('action'),
+        form.querySelector<HTMLInputElement>('input[name=kind]')!.value,
+        form.querySelector<HTMLInputElement>('input[name=id]')!.value,
+      ]
+    })
+    expect(posted).toEqual(
+      expect.arrayContaining([
+        ['/?/inboxDone', 'approval', 'a1'],
+        ['/?/inboxDone', 'decision', 'q-1'],
+        ['/?/inboxDone', 'module', 'failed/invoices/2026-11-24T10:00:00.000Z'],
+        ['/?/inboxDone', 'question', 'tq-1'],
+      ]),
+    )
+    expect(posted).toHaveLength(4)
+    await expect.element(page.getByTestId('dashboard-item-done').first()).toHaveTextContent('Done')
+    // The approval is still decided where it was raised: Review stays beside Done.
+    await expect.element(page.getByTestId('overview-approval-review')).toBeInTheDocument()
   })
 
   const signalsEmbed = (notice: { sentence: string; href: string } | null): EmbedPayload => ({

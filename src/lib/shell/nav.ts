@@ -50,9 +50,10 @@ const FIXED_ORDER = ['messages', 'calls', 'calendar', 'website', 'email', 'memor
 /**
  * Plugins with no sidebar entry although they have pages (wish 95027aca):
  * Brand is a Company section (8a2ddc1d) and reached from ⌘K; Company is the
- * current entry on its pages.
+ * current entry on its pages. The daily recap (wish b62eee0d) has no page of
+ * its own to show: it is the dashboard's Recap section, its switch is in Settings.
  */
-export const NOT_IN_SIDEBAR = ['brand'] as const
+export const NOT_IN_SIDEBAR = ['brand', 'recap'] as const
 
 /**
  * Entry names that are not the manifest's (en + de messages): Memory is

@@ -21,7 +21,7 @@ function deps(active: string[], answers: Record<string, (input: Record<string, u
 describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
   it('a switched-off module is null and its tools are never run', async () => {
     const d = deps([], {})
-    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null })
+    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null })
     expect(d.calls).toEqual([])
   })
 
@@ -146,5 +146,12 @@ describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
         { fileId: 'f1', name: 'Plan.md', at: '2026-12-02T10:00:00.000Z', href: '/drive/file/f1' },
       ],
     })
+  })
+
+  it('recap: the member’s latest daily recap and when the next one comes, read through recap.latest', async () => {
+    const latest = { enabled: true, timeZone: 'Europe/Berlin', latest: { day: '2026-12-03', text: 'Quiet day.', at: '2026-12-03T07:00:00.000Z' }, nextAt: '2026-12-04T07:00:00.000Z' }
+    const d = deps(['recap'], { 'recap.latest': () => latest })
+    expect((await buildInbox(d)).recap).toEqual(latest)
+    expect(d.calls).toEqual(['recap.latest'])
   })
 })

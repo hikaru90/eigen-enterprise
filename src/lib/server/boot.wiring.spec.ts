@@ -365,6 +365,9 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'dashboard.patterns_refresh',
   // Wish 57d4249f: the dashboard as the person's inbox, and their own section choice.
   'dashboard.inbox',
+  'dashboard.inbox_done',
+  'dashboard.inbox_done_list',
+  'dashboard.inbox_undone',
   'dashboard.sections',
   'dashboard.set_sections',
   // Wish b932e322: quick search (the ⌘K spotlight) for every member.
@@ -691,6 +694,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'questions.list',
   'questions.tags',
   'recap.run_now',
+  'recap.latest',
   'recap.settings_get',
   'recap.settings_set',
   'reminders.complete',

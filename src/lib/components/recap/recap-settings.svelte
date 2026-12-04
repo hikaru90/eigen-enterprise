@@ -59,7 +59,7 @@
   }
 </script>
 
-<section class="space-y-3 rounded-lg border border-border p-4" data-testid="settings-recap">
+<section id="recap" class="scroll-mt-6 space-y-3 rounded-lg border border-border p-4" data-testid="settings-recap">
   <div class="flex items-start justify-between gap-3">
     <div class="space-y-1">
       <h3 class="text-sm font-medium">{m.recap_settings_title()}</h3>

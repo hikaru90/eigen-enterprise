@@ -201,6 +201,32 @@ export const actions: Actions = {
       })
     }
   },
+  /** The Recap section's Make it now (wish b62eee0d): recap.run_now as the person, through the registry. */
+  recapRunNow: async ({ locals }) => {
+    const user = locals.user
+    if (!user) throw redirect(302, '/login')
+    try {
+      const outcome = await _dashboardDeps.run<{ status: string }>(user, 'recap.run_now', {})
+      return { action: 'recapRunNow' as const, ok: true as const, status: outcome.status }
+    } catch (err) {
+      const refused = err instanceof KernelError
+      if (!refused) console.error('[dashboard] recap.run_now failed', err)
+      return fail(refused ? 400 : 500, {
+        action: 'recapRunNow' as const,
+        ...errorReport(err, {
+          attempted: 'Making your daily recap now (dashboard)',
+          tool: 'recap.run_now',
+          input: {},
+          plain: (e) => (e instanceof KernelError ? e.message : 'Your recap could not be made. Try again.'),
+          nextSteps: ['recap.run_now (modules/recap/tools.ts → modules/recap/run.ts runRecapFor) refused or failed.'],
+        }),
+      })
+    }
+  },
+  /** Tick off a Needs-you item for this person (wish 10323d4d): dashboard.inbox_done as them; decides nothing. */
+  inboxDone: async ({ locals, request }) => doneAction(locals.user, request, 'dashboard.inbox_done'),
+  /** Take a tick back (the dashboard's Undo): dashboard.inbox_undone as the person. */
+  inboxUndone: async ({ locals, request }) => doneAction(locals.user, request, 'dashboard.inbox_undone'),
   /** What's happening's Refresh (wish 75a4e570): dashboard.patterns_refresh as the person, through the registry. */
   patternsRefresh: async ({ locals }) => {
     const user = locals.user
@@ -223,6 +249,34 @@ export const actions: Actions = {
       })
     }
   },
+}
+
+async function doneAction(
+  user: App.Locals['user'],
+  request: Request,
+  tool: 'dashboard.inbox_done' | 'dashboard.inbox_undone',
+) {
+  if (!user) throw redirect(302, '/login')
+  const form = await request.formData()
+  const input = { kind: form.get('kind')?.toString() ?? '', id: form.get('id')?.toString() ?? '' }
+  const action = tool === 'dashboard.inbox_done' ? ('inboxDone' as const) : ('inboxUndone' as const)
+  try {
+    await _dashboardDeps.run(user, tool, input)
+    return { action, ok: true as const, kind: input.kind, id: input.id }
+  } catch (err) {
+    const refused = err instanceof KernelError
+    if (!refused) console.error(`[dashboard] ${tool} failed`, err)
+    return fail(refused ? 400 : 500, {
+      action,
+      ...errorReport(err, {
+        attempted: tool === 'dashboard.inbox_done' ? 'Ticking off an item in Needs you' : 'Taking back a ticked-off item in Needs you',
+        tool,
+        input,
+        plain: (e) => (e instanceof KernelError ? e.message : 'That could not be saved. Try again.'),
+        nextSteps: [`${tool} (src/lib/kernel/dashboard-tools.ts → src/lib/server/dashboard/port.ts) refused or failed.`],
+      }),
+    })
+  }
 }
 
 /**
