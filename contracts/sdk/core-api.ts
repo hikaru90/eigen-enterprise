@@ -5293,6 +5293,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "questions.edit_answer": {
+    input: {
+      "answer_id": string
+      "text": string
+    }
+    output: unknown
+  }
   "questions.get": {
     input: {
       "question_id": string
@@ -6828,6 +6835,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "questions.answer",
   "questions.ask",
   "questions.close",
+  "questions.edit_answer",
   "questions.get",
   "questions.list",
   "questions.tags",

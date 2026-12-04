@@ -86,6 +86,7 @@ export const QUESTION_TOOL_NAMES = [
   'questions.list',
   'questions.get',
   'questions.answer',
+  'questions.edit_answer',
   'questions.close',
   'questions.tags',
 ] as const

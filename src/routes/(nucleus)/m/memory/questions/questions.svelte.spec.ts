@@ -60,6 +60,8 @@ describe('Memory › Questions', () => {
               text: 'In Drive › Brand.',
               createdVia: 'person',
               at: '2026-11-25T09:30:00.000Z',
+              editedAt: null,
+              mine: false,
             },
           ],
         }),
@@ -136,6 +138,75 @@ describe('Memory › Questions', () => {
     await expect
       .element(page.getByTestId('questions-empty'))
       .toHaveTextContent('No question waits for your answer.')
+  })
+
+  it('your own answer on an open question: Edit opens it inline with the text, Cancel closes it; an edited answer says so; others have no Edit', async () => {
+    render(Questions, {
+      questions: [
+        question({
+          answers: [
+            {
+              id: 'a-mine',
+              author: { id: 'me', name: 'Me' },
+              text: 'Kim does.',
+              createdVia: 'person',
+              at: '2026-11-25T09:30:00.000Z',
+              editedAt: '2026-11-25T09:40:00.000Z',
+              mine: true,
+            },
+            {
+              id: 'a-kim',
+              author: { id: 'kim', name: 'Kim' },
+              text: 'Yes, me.',
+              createdVia: 'person',
+              at: '2026-11-25T09:35:00.000Z',
+              editedAt: null,
+              mine: false,
+            },
+          ],
+        }),
+      ],
+      tags,
+      audience,
+      filter: openFilter,
+    })
+    const [mine, other] = page.getByTestId('question-answer-item').all()
+    await expect.element(mine.getByTestId('question-answer-edited')).toHaveTextContent('(edited)')
+    await expect.element(other.getByTestId('question-answer-edited')).not.toBeInTheDocument()
+    await expect.element(other.getByTestId('question-answer-edit')).not.toBeInTheDocument()
+    await mine.getByTestId('question-answer-edit').click()
+    await expect.element(page.getByTestId('question-answer-edit-text')).toHaveValue('Kim does.')
+    await expect.element(page.getByTestId('question-answer-save')).toHaveTextContent('Save')
+    await page.getByTestId('question-answer-cancel').click()
+    await expect.element(page.getByTestId('question-answer-edit-form')).not.toBeInTheDocument()
+    await expect.element(mine.getByTestId('question-answer-body')).toHaveTextContent('Kim does.')
+  })
+
+  it('a closed question: no Edit on your own answer', async () => {
+    render(Questions, {
+      questions: [
+        question({
+          status: 'closed',
+          forMe: false,
+          answers: [
+            {
+              id: 'a-mine',
+              author: { id: 'me', name: 'Me' },
+              text: 'Kim does.',
+              createdVia: 'person',
+              at: '2026-11-25T09:30:00.000Z',
+              editedAt: null,
+              mine: true,
+            },
+          ],
+        }),
+      ],
+      tags,
+      audience,
+      filter: { ...openFilter, status: 'all' },
+    })
+    await expect.element(page.getByTestId('question-answer-body')).toHaveTextContent('Kim does.')
+    await expect.element(page.getByTestId('question-answer-edit')).not.toBeInTheDocument()
   })
 
   it('speaks German', async () => {

@@ -30862,6 +30862,45 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_id": {
+            "description": "The answer id (answers[].id in questions.get / questions.list).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "description": "The new answer text; replaces the old one.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer_id",
+          "text"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "questions.edit_answer",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "read",
       "input": {
         "additionalProperties": false,

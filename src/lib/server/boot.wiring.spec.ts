@@ -682,6 +682,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'questions.answer',
   'questions.ask',
   'questions.close',
+  'questions.edit_answer',
   'questions.get',
   'questions.list',
   'questions.tags',

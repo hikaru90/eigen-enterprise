@@ -42,6 +42,8 @@ export const teamQuestionAnswers = pgTable(
     body: text('body').notNull(),
     createdVia: text('created_via', { enum: ['person', 'assistant'] }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    /** When its author last changed the text (migration 0235, wish 16f6c533); null = never edited. */
+    editedAt: timestamp('edited_at', { withTimezone: true }),
   },
   (t) => [index('team_question_answers_question_idx').on(t.questionId, t.createdAt)],
 )

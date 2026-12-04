@@ -40,6 +40,25 @@ export function dbTeamQuestionStore(db: () => AppDatabase): TeamQuestionStore {
         return r as TeamQuestion
       })
     },
+    async getAnswer(id) {
+      const [r] = await db().select().from(teamQuestionAnswers).where(eq(teamQuestionAnswers.id, id)).limit(1)
+      return (r as TeamQuestionAnswer | undefined) ?? null
+    },
+    async editAnswer(id, body, at) {
+      return db().transaction(async (tx) => {
+        const [a] = await tx.select().from(teamQuestionAnswers).where(eq(teamQuestionAnswers.id, id)).limit(1)
+        if (!a) return null
+        // Conditional on status: an answer is never changed on a question closed meanwhile.
+        const [q] = await tx
+          .update(teamQuestions)
+          .set({ updatedAt: at })
+          .where(and(eq(teamQuestions.id, a.questionId), eq(teamQuestions.status, 'open')))
+          .returning({ id: teamQuestions.id })
+        if (!q) return null
+        const [r] = await tx.update(teamQuestionAnswers).set({ body, editedAt: at }).where(eq(teamQuestionAnswers.id, id)).returning()
+        return (r as TeamQuestionAnswer | undefined) ?? null
+      })
+    },
     async close(id, at) {
       const [r] = await db()
         .update(teamQuestions)
