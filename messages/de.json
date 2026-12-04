@@ -4419,6 +4419,7 @@
   "email_inbox_reader_mail_from": "Mail von {name}",
   "email_inbox_no_text": "Diese Mail hat keinen Text.",
   "email_inbox_attachments": "Anhänge",
+  "email_inbox_attachments_count": "Anhänge ({count})",
   "email_inbox_attachment_virus": "Blockiert: Amazon hat einen Virus gefunden",
   "email_inbox_attachment_not_kept_title": "Anhänge von Mails, die von hier gesendet wurden, werden nicht aufbewahrt und lassen sich deshalb noch nicht herunterladen.",
   "email_inbox_attachment_not_kept": "gesendet, hier nicht aufbewahrt",

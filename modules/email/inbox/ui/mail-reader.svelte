@@ -193,28 +193,18 @@
             <time datetime={msg.receivedAt}>{fullWhen(msg.receivedAt)}</time>
           </span>
         </header>
-        {#if msg.body.kind === 'html'}
-          <iframe
-            title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            referrerpolicy="no-referrer"
-            srcdoc={msg.body.srcdoc}
-            class="block h-[28rem] w-full rounded-b-lg bg-white"
-            data-testid="inbox-html-body"
-          ></iframe>
-        {:else if msg.body.kind === 'text'}
-          <pre
-            class="overflow-x-auto px-4 py-3 font-sans text-sm break-words whitespace-pre-wrap"
-            data-testid="inbox-text-body">{msg.body.text}</pre>
-        {:else}
-          <p class="px-4 py-3 text-sm text-muted-foreground">{m.email_inbox_no_text()}</p>
-        {/if}
         {#if msg.attachments.length > 0}
           <ul
-            class="flex flex-wrap gap-2 border-t border-border px-4 py-2.5"
+            class="flex flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-2.5"
             aria-label={m.email_inbox_attachments()}
             data-testid="inbox-attachments"
           >
+            <li
+              class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              data-testid="inbox-attachments-count"
+            >
+              <Paperclip class="size-3.5" aria-hidden="true" />{m.email_inbox_attachments_count({ count: msg.attachments.length })}
+            </li>
             {#each msg.attachments as a (a.id)}
               <li>
                 {#if a.blocked}
@@ -246,6 +236,22 @@
               </li>
             {/each}
           </ul>
+        {/if}
+        {#if msg.body.kind === 'html'}
+          <iframe
+            title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            referrerpolicy="no-referrer"
+            srcdoc={msg.body.srcdoc}
+            class="block h-[28rem] w-full rounded-b-lg bg-white"
+            data-testid="inbox-html-body"
+          ></iframe>
+        {:else if msg.body.kind === 'text'}
+          <pre
+            class="overflow-x-auto px-4 py-3 font-sans text-sm break-words whitespace-pre-wrap"
+            data-testid="inbox-text-body">{msg.body.text}</pre>
+        {:else}
+          <p class="px-4 py-3 text-sm text-muted-foreground">{m.email_inbox_no_text()}</p>
         {/if}
       </li>
     {/each}

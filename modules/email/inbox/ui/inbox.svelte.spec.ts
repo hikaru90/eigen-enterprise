@@ -205,6 +205,21 @@ describe('mail-reader.svelte', () => {
     await expect.element(list.getByRole('link', { name: /evil\.exe/ })).not.toBeInTheDocument()
   })
 
+  it('shows attachments right under the header, before the body, with a count', async () => {
+    const r = reader()
+    r.messages[0]!.attachments = [
+      { id: 'a1', filename: 'contract.pdf', contentType: 'application/pdf', sizeBytes: 2048, blocked: false, kept: true, href: '/m/email/inbox/attachments/a1' },
+      { id: 'a2', filename: 'offer.pdf', contentType: 'application/pdf', sizeBytes: 4096, blocked: false, kept: true, href: '/m/email/inbox/attachments/a2' },
+    ]
+    render(MailReader, { reader: r, ...base })
+    const attachments = page.getByTestId('inbox-attachments').element()
+    const body = page.getByTestId('inbox-text-body').element()
+    expect(attachments.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const header = attachments.closest('li')!.querySelector('header')!
+    expect(header.compareDocumentPosition(attachments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await expect.element(page.getByTestId('inbox-attachments-count')).toHaveTextContent('Attachments (2)')
+  })
+
   it('shows a thread oldest first and an action error', async () => {
     const r = reader()
     r.messages = [{ ...r.messages[0]!, id: 'm0', folder: 'archive', body: { kind: 'empty' } }, r.messages[0]!]
