@@ -1,4 +1,7 @@
 import { raceWithTimeout } from '$lib/server/async/race-with-timeout'
+import { tickBrainIntake } from '$lib/server/brain/intake/tick'
+import { startBrainPass } from '$lib/server/brain/lane'
+import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
 import { pluginOn } from '$lib/server/plugins/background'
 import { tickCalendarReminders } from './calendar-reminders-tick'
 import { tickContributeShare } from './contribute-share-tick'
@@ -11,9 +14,6 @@ import { tickPatterns } from './patterns-tick'
 import { recoverStaleRunningJobs } from './recover-stale-running'
 import { loadJobQueueSnapshot } from './snapshot'
 import { tickTraces } from './traces-tick'
-import { tickBrainIntake } from '$lib/server/brain/intake/tick'
-import { tickBrainWiki } from '$lib/server/brain/wiki/tick'
-import { startBrainPass } from '$lib/server/brain/lane'
 
 export type TickGlobalJobQueueResult = {
   enqueued: number
@@ -46,7 +46,11 @@ async function runTickBody(): Promise<TickGlobalJobQueueResult> {
   }
   // GitHub repos syncs on its own 60 s tick (an official module: modules/repos start()/stop()).
   // Reminders before people's events (plan/calendar.md K3), while Calendar is on.
-  if (await pluginOn('calendar', 'calendar reminders')) await tickCalendarReminders()
+  if (await pluginOn('calendar', 'calendar reminders and sync')) {
+    await tickCalendarReminders()
+    // Google / Microsoft sync (K5/K6): the module tick only starts a bounded pass in the background.
+    await moduleTick('calendar')?.()
+  }
   // Drive is a system module: its unreferenced-blob sweep runs hourly, plugin or not. Drive is an
   // official module, so it provides the sweep as its module tick from start() (modules/drive/blobs-tick.ts).
   await moduleTick('drive')?.()

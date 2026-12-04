@@ -595,6 +595,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.connect_start": {
+    input: {
+      "provider": "google" | "microsoft"
+    }
+    output: unknown
+  }
+  "calendar.connections_list": {
+    input: Record<string, never>
+    output: unknown
+  }
   "calendar.create_booking_page": {
     input: {
       "duration_minutes": number
@@ -636,6 +646,12 @@ export type CoreApiTools = {
     input: {
       "id": string
       "occurrence_start"?: string
+    }
+    output: unknown
+  }
+  "calendar.disconnect": {
+    input: {
+      "provider": "google" | "microsoft"
     }
     output: unknown
   }
@@ -695,6 +711,12 @@ export type CoreApiTools = {
   }
   "calendar.settings_get": {
     input: Record<string, never>
+    output: unknown
+  }
+  "calendar.sync_now": {
+    input: {
+      "provider"?: "google" | "microsoft"
+    }
     output: unknown
   }
   "calendar.update_booking_page": {
@@ -6398,9 +6420,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.add_call",
   "calendar.booking_pages",
   "calendar.bookings",
+  "calendar.connect_start",
+  "calendar.connections_list",
   "calendar.create_booking_page",
   "calendar.create_event",
   "calendar.delete_event",
+  "calendar.disconnect",
   "calendar.dismiss_proposal",
   "calendar.free_busy",
   "calendar.invite_to_call",
@@ -6410,6 +6435,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.set_default_visibility",
   "calendar.set_reminder",
   "calendar.settings_get",
+  "calendar.sync_now",
   "calendar.update_booking_page",
   "calendar.update_event",
   "calls.brain_recap",

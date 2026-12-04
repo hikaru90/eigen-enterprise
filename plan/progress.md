@@ -2,6 +2,23 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-04 — Round 5 W4: Calendar two-way sync with Google Calendar and Microsoft 365 (K5/K6 v1)
+
+- **Shipped (branch, not merged):** per-member OAuth connect (code + PKCE) / disconnect / sync now /
+  list as registry tools (`calendar.connections_list`, `calendar.connect_start`, `calendar.sync_now`,
+  `calendar.disconnect`) + the callback `/api/calendar/oauth/<provider>/callback` + "Google & Microsoft
+  calendars" in /m/calendar (en + de). Migration `0235_calendar_sync` (calendar_connections,
+  calendar_oauth_states, calendar_sync_outbox, sync columns on calendar_events). Calendar 1.1.0.
+  Details and v1 limits in `plan/calendar.md` (K5 + K6 v1).
+- **Decisions:** tokens sealed with a purpose key derived from TENANT_MASTER_KEY (like repos' tokens), so
+  the background pass needs no session; polling every 3 min from Calendar's module tick, run in the
+  background (provider push channels are v2); the newer change wins on conflict, both stamps logged
+  (`calendar.sync_conflict`); only non-repeating events are pushed; attendees not synced.
+- **Owner must set** (`ee secret set os <NAME>`): `GOOGLE_CALENDAR_CLIENT_ID`,
+  `GOOGLE_CALENDAR_CLIENT_SECRET`, `MICROSOFT_CALENDAR_CLIENT_ID`, `MICROSOFT_CALENDAR_CLIENT_SECRET`,
+  `MICROSOFT_CALENDAR_TENANT`. Until then Connect fails loud ("not configured", naming them).
+- **Not run:** e2e (per instructions); no real Google/Microsoft calls (mocked HTTP in `modules/calendar/sync/sync.spec.ts`).
+
 ## 2026-12-04 — Company graph resolution fixes from the 12-03 live findings (branch t3/brain-graph-resolution-fixes)
 
 - **One thing, two kinds** ("eigenEnterprise" as `product` and `organisation`): `compatibleKinds` (kinds.ts, a closed table: product ↔ organisation ↔ project) widens the embedding candidates; `brain.entity_same` (Jev, still `shadow`, same two choices) decides; a `same` files the name as an alias under the mention's kind. Person/role never mix. Decision kind instructions updated to say the candidate may be of a related kind or a member.

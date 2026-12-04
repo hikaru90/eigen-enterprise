@@ -38,6 +38,11 @@ export const calendarEvents = pgTable(
     /** An override: the series it belongs to, and the instance start it replaces. */
     recurrenceId: uuid('recurrence_id').references((): AnyPgColumn => calendarEvents.id, { onDelete: 'cascade' }),
     originalStart: timestamp('original_start', { withTimezone: true }),
+    /** Sync (migration 0235, K5/K6): the connection this event is mirrored to, its id/etag there, and when the provider last changed it. */
+    syncConnectionId: uuid('sync_connection_id').references((): AnyPgColumn => calendarConnections.id, { onDelete: 'set null' }),
+    syncExternalId: text('sync_external_id'),
+    syncEtag: text('sync_etag'),
+    syncRemoteUpdatedAt: timestamp('sync_remote_updated_at', { withTimezone: true }),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -47,6 +52,7 @@ export const calendarEvents = pgTable(
     index('calendar_events_recurrence_idx').on(t.recurrenceId).where(sql`${t.recurrenceId} IS NOT NULL`),
     uniqueIndex('calendar_events_override_uniq').on(t.recurrenceId, t.originalStart).where(sql`${t.recurrenceId} IS NOT NULL`),
     uniqueIndex('calendar_events_external_uniq').on(t.ownerId, t.source, t.externalId).where(sql`${t.externalId} IS NOT NULL`),
+    uniqueIndex('calendar_events_sync_uniq').on(t.syncConnectionId, t.syncExternalId).where(sql`${t.syncExternalId} IS NOT NULL`),
   ],
 )
 
@@ -183,4 +189,57 @@ export const calendarBookings = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('calendar_bookings_slot_uniq').on(t.pageId, t.startsAt)],
+)
+
+/**
+ * A member's connected Google / Microsoft calendar (migration 0235, plan/calendar.md K5/K6).
+ * Tokens are sealed (modules/calendar/sync/seal.ts); the cursor is the provider's incremental
+ * position (Google syncToken / page, Graph delta or next link) as JSON.
+ */
+export const calendarConnections = pgTable(
+  'calendar_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    memberId: text('member_id').notNull(),
+    provider: text('provider', { enum: ['google', 'microsoft'] }).notNull(),
+    accountEmail: text('account_email'),
+    refreshTokenSealed: text('refresh_token_sealed').notNull(),
+    accessTokenSealed: text('access_token_sealed'),
+    accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
+    syncCursor: text('sync_cursor'),
+    status: text('status', { enum: ['active', 'error'] }).notNull().default('active'),
+    lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    pushChannelId: text('push_channel_id'),
+    pushChannelExpiresAt: timestamp('push_channel_expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('calendar_connections_member_provider_uniq').on(t.memberId, t.provider)],
+)
+
+/** An OAuth connect in flight: state → member, provider, PKCE verifier (10 minutes). */
+export const calendarOauthStates = pgTable('calendar_oauth_states', {
+  state: text('state').primaryKey(),
+  memberId: text('member_id').notNull(),
+  provider: text('provider', { enum: ['google', 'microsoft'] }).notNull(),
+  codeVerifier: text('code_verifier').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
+/** Local changes waiting to be pushed to the provider (drained by the sync pass). */
+export const calendarSyncOutbox = pgTable(
+  'calendar_sync_outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    connectionId: uuid('connection_id')
+      .notNull()
+      .references(() => calendarConnections.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id').notNull(),
+    op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
+    externalId: text('external_id'),
+    etag: text('etag'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('calendar_sync_outbox_connection_idx').on(t.connectionId, t.createdAt)],
 )

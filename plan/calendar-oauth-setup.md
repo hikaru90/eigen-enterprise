@@ -7,9 +7,17 @@ Console host below: `os.cerberusblue.com`. Use your console host if it differs.
 The callback paths are fixed by K5/K6: `/api/calendar/oauth/google/callback` and
 `/api/calendar/oauth/microsoft/callback`.
 
-The secrets are only read once K5/K6 ship (they declare them in the os workload's `ee.json`).
-Until then `ee` rejects secrets the workload doesn't declare, so register the apps now and set
-the secrets when that release is on the server.
+**Settings (built, round 5 W4).** Calendar sync reads these from the os workload's env at use time
+(`ee secret set os <NAME>` declares and sets one; the workload gets it on its next deploy):
+
+| Setting | Provider |
+|---|---|
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Google |
+| `MICROSOFT_CALENDAR_CLIENT_ID`, `MICROSOFT_CALENDAR_CLIENT_SECRET`, `MICROSOFT_CALENDAR_TENANT` | Microsoft |
+
+Until a provider's settings are all set, Connect for it fails loud with "… sync is not configured: set
+<the missing names>", and Calendar's settings show the same (`calendar.connections_list` → `providers`).
+Tokens are sealed with a key derived from `TENANT_MASTER_KEY` (already set on every install).
 
 ## Google (Google Calendar API)
 
@@ -18,7 +26,7 @@ the secrets when that release is on the server.
 3. **APIs & Services → OAuth consent screen** (Google Auth Platform):
    - **Branding:** app name, support email, the console host as app domain, a privacy policy URL (required later for verification).
    - **Audience:** *Internal* if everyone uses your Google Workspace domain (no verification needed); otherwise *External*, and add each person under **Test users** until the app is verified.
-   - **Data access → Add or remove scopes:** `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.readonly` (both are "sensitive" scopes: External apps need Google's verification before people outside the test list can connect).
+   - **Data access → Add or remove scopes:** `https://www.googleapis.com/auth/calendar.events` (a "sensitive" scope: External apps need Google's verification before people outside the test list can connect), plus `openid` and `email` (the connected account's address is shown in Calendar).
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**, name "eigenEnterprise".
    - **Authorized redirect URIs:** `https://os.cerberusblue.com/api/calendar/oauth/google/callback`
@@ -54,8 +62,8 @@ Note: this is a separate client from Google sign-in (`GOOGLE_CLIENT_ID`), so sig
    ```
    (`common` for "any directory + personal accounts"; your tenant id for "this directory only".)
 
-## Push notifications from the providers
+## Push notifications from the providers (v2, not built)
 
-Google watch channels and Graph subscriptions call back to the console host over HTTPS
-(`/api/calendar/push/google`, `/api/calendar/push/microsoft`). Nothing to register for that; the
-host only has to be reachable from the internet (it is).
+v1 polls: every connected calendar is synced every 3 minutes (and on "Sync now"). Google watch
+channels and Graph subscriptions (`/api/calendar/push/google`, `/api/calendar/push/microsoft`) are
+v2; nothing to register for them now.
