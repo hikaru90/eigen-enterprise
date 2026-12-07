@@ -35217,6 +35217,273 @@
     },
     {
       "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.plan_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "backups": {
+            "type": "boolean"
+          },
+          "coworkers": {
+            "type": "boolean"
+          },
+          "limited": {
+            "type": "boolean"
+          },
+          "memories": {
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "max",
+              "used"
+            ],
+            "type": "object"
+          },
+          "nextPerson": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "needsUpgrade": {
+                    "type": "boolean"
+                  },
+                  "seatCents": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "needsUpgrade",
+                  "seatCents"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "additionalProperties": false,
+            "properties": {
+              "invited": {
+                "type": "number"
+              },
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "invited",
+              "max",
+              "used"
+            ],
+            "type": "object"
+          },
+          "storageBytes": {
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "max",
+              "used"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "backups",
+          "coworkers",
+          "limited",
+          "memories",
+          "nextPerson",
+          "people",
+          "storageBytes"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "seat_cents": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seat_cents"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.plan_upgrade",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "backups": {
+            "type": "boolean"
+          },
+          "coworkers": {
+            "type": "boolean"
+          },
+          "limited": {
+            "type": "boolean"
+          },
+          "memories": {
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "max",
+              "used"
+            ],
+            "type": "object"
+          },
+          "nextPerson": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "needsUpgrade": {
+                    "type": "boolean"
+                  },
+                  "seatCents": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "needsUpgrade",
+                  "seatCents"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "additionalProperties": false,
+            "properties": {
+              "invited": {
+                "type": "number"
+              },
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "invited",
+              "max",
+              "used"
+            ],
+            "type": "object"
+          },
+          "storageBytes": {
+            "additionalProperties": false,
+            "properties": {
+              "max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "max",
+              "used"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "backups",
+          "coworkers",
+          "limited",
+          "memories",
+          "nextPerson",
+          "people",
+          "storageBytes"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
         "always": true,
         "gated": false,
         "risk": "internal"

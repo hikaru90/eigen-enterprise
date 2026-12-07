@@ -33,3 +33,33 @@ describe('Settings → Members: copying an invite link', () => {
     await expect.element(page.getByTestId('invite-link-copy')).toHaveTextContent('Copy link')
   })
 })
+
+describe('Settings → Members: the plan', () => {
+  const plan = (over = {}) => ({
+    limited: true, people: { used: 2, invited: 0, max: 2 }, storageBytes: { used: 1024 ** 3, max: 5 * 1024 ** 3 }, memories: { used: 10_000, max: 10_000 },
+    coworkers: false, backups: false, nextPerson: { seatCents: 3000, needsUpgrade: true }, ...over,
+  })
+  const withPlan = (role: 'owner' | 'admin', p: unknown) =>
+    ({ data: { members: [], invites: [], groups: [], openJoin: false, me: { id: 'me', role }, companyName: 'Kindred', plan: p }, form: null, params: {} }) as never
+
+  it('full: the owner sees what is used and has to tick the price', async () => {
+    render(MembersPage, withPlan('owner', plan()))
+    await expect.element(page.getByTestId('plan-people')).toHaveTextContent('2 of 2')
+    await expect.element(page.getByTestId('plan-storage')).toHaveTextContent('1 GB of 5 GB')
+    await expect.element(page.getByTestId('plan-memories')).toHaveTextContent('isn’t learning')
+    await expect.element(page.getByTestId('plan-upgrade')).toHaveTextContent('30')
+    await expect.element(page.getByTestId('plan-accept')).toBeRequired()
+    await expect.element(page.getByTestId('plan-accept')).toHaveAttribute('value', '3000')
+  })
+  it('full: an admin is sent to the owner and gets no form', async () => {
+    render(MembersPage, withPlan('admin', plan()))
+    await expect.element(page.getByTestId('plan-upgrade')).toHaveTextContent('Only the owner')
+    await expect.element(page.getByLabelText('Email')).not.toBeInTheDocument()
+  })
+  it('self-hosted: no plan, nothing about prices', async () => {
+    render(MembersPage, withPlan('owner', null))
+    await expect.element(page.getByTestId('members-invite')).toBeInTheDocument()
+    await expect.element(page.getByTestId('plan-card')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('plan-accept')).not.toBeInTheDocument()
+  })
+})

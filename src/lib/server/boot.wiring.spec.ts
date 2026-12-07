@@ -945,6 +945,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'settings.logo_set',
   'settings.member_ai_cap_get',
   'settings.member_ai_cap_set',
+  'settings.plan_get',
+  'settings.plan_upgrade',
   'settings.update',
   'substrate.app_remove',
   'substrate.backup_status',

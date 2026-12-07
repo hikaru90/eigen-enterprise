@@ -6,7 +6,7 @@ import type postgres from 'postgres'
 import { z } from 'zod'
 import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
 import { awsObjectStore, driveObjectNameKey, routedBlobStore, s3BlobStore, type ObjectStore, type S3BlobStore } from './s3-store'
-import { blobPath, diskBlobStore, driveBlobKey, isSealed, SEAL_MAGIC, STAGING_DIR, type BlobStore, type StagingBlobStore } from './storage'
+import { blobPath, diskBlobStore, driveBlobKey, isSealed, SEAL_MAGIC, sha256Hex, STAGING_DIR, type BlobStore, type StagingBlobStore } from './storage'
 
 /**
  * Where Drive keeps its bytes (round 5 W5, plan/phase-drive-storage.md).
@@ -217,8 +217,11 @@ export function driveBlobStoreFrom(deps: {
   env: Record<string, string | undefined>
   localRoot: string
   objectsFor: (c: S3Connection) => ObjectStore | Promise<ObjectStore>
+  /** The plan's storage limit: asked before new bytes land on this server's disk (the company's own bucket is its own). */
+  assertStorage?: (size: number, isStored: () => Promise<boolean>) => Promise<void>
 }): StagingBlobStore {
-  const local = diskBlobStore(deps.localRoot, driveBlobKey(deps.env))
+  const disk = diskBlobStore(deps.localRoot, driveBlobKey(deps.env))
+  const local = deps.assertStorage ? limitedBlobStore(disk, deps.assertStorage) : disk
   let cached: { version: string; store: StagingBlobStore } | null = null
   const current = async (): Promise<StagingBlobStore> => {
     const row = await deps.repo.read()
@@ -242,6 +245,30 @@ export function driveBlobStoreFrom(deps: {
     remove: async (sha) => (await current()).remove(sha),
     list: async () => (await current()).list(),
     removeIfOlderThan: async (sha, before) => (await current()).removeIfOlderThan(sha, before),
+  }
+}
+
+/** A store that asks `assertStorage` before it takes new bytes. */
+export function limitedBlobStore(store: StagingBlobStore, assertStorage: (size: number, isStored: () => Promise<boolean>) => Promise<void>): StagingBlobStore {
+  return {
+    ...store,
+    put: async (bytes) => {
+      await assertStorage(bytes.byteLength, () => store.has(sha256Hex(bytes)))
+      return store.put(bytes)
+    },
+    stage: async (source) => {
+      const staged = await store.stage(source)
+      return {
+        sha256: staged.sha256,
+        size: staged.size,
+        read: () => staged.read(),
+        discard: () => staged.discard(),
+        commit: async () => {
+          await assertStorage(staged.size, () => store.has(staged.sha256))
+          return staged.commit()
+        },
+      }
+    },
   }
 }
 

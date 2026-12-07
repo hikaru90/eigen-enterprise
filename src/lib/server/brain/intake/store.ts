@@ -172,6 +172,8 @@ export async function claimItemsFor(
   consumer: BrainConsumer,
   limit: number,
   leaseMs: number = BRAIN_CLAIM_LEASE_MS,
+  /** `onlyKnown`: only items the brain already holds, and deletions (the plan's memory limit is reached). */
+  opts: { onlyKnown?: boolean } = {},
 ): Promise<BrainQueueItem[]> {
   const n = Math.max(1, Math.min(limit, 500))
   const s = brainItemConsumerState
@@ -182,6 +184,7 @@ export async function claimItemsFor(
       where c.consumer = ${consumer}
         and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${BRAIN_MAX_ATTEMPTS}))
         and (c.claimed_until is null or c.claimed_until < clock_timestamp())
+        ${opts.onlyKnown ? sql`and (exists (select 1 from brain_content b where b.item_id = c.item_id) or exists (select 1 from brain_item i where i.id = c.item_id and i.deleted_at is not null))` : sql``}
       order by c.updated_at asc, c.item_id asc
       limit ${n}
       for update skip locked

@@ -22,6 +22,7 @@ import { env } from '$lib/server/env/private-env'
 import { companyMail } from '$lib/server/mail'
 import { dbMemberStore } from '$lib/server/members/db-store'
 import { openJoinOn, recordOpenJoin } from '$lib/server/members/open-join-db'
+import { planGate } from '$lib/server/plan'
 import { foundingCompanyName } from '$lib/server/overview/sources'
 
 const socialProviders = buildSocialProvidersConfig(env)
@@ -218,6 +219,8 @@ export const auth = betterAuth({
             if (err instanceof NotAMemberError) throw new NotAMemberError(await foundingCompanyName())
             throw err
           }
+          // The plan's number of people; before the invite is used up, so it still works after an upgrade.
+          if (Number(n) > 0) await planGate.assertSeatFree()
           // An invite works once: consumed atomically right before its account is created.
           if (invite && !(await dbMemberStore.consumeInvite(invite.inviteId, new Date()))) {
             throw new Error('This invite was already used or has expired.')

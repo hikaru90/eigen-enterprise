@@ -6038,6 +6038,58 @@ export type CoreApiTools = {
       "spentUsd": number
     }
   }
+  "settings.plan_get": {
+    input: Record<string, never>
+    output: {
+      "backups": boolean
+      "coworkers": boolean
+      "limited": boolean
+      "memories": {
+        "max": number | null
+        "used": number
+      }
+      "nextPerson": ({
+        "needsUpgrade": boolean
+        "seatCents": number
+      }) | null
+      "people": {
+        "invited": number
+        "max": number | null
+        "used": number
+      }
+      "storageBytes": {
+        "max": number | null
+        "used": number
+      }
+    }
+  }
+  "settings.plan_upgrade": {
+    input: {
+      "seat_cents": number
+    }
+    output: {
+      "backups": boolean
+      "coworkers": boolean
+      "limited": boolean
+      "memories": {
+        "max": number | null
+        "used": number
+      }
+      "nextPerson": ({
+        "needsUpgrade": boolean
+        "seatCents": number
+      }) | null
+      "people": {
+        "invited": number
+        "max": number | null
+        "used": number
+      }
+      "storageBytes": {
+        "max": number | null
+        "used": number
+      }
+    }
+  }
   "settings.update": {
     input: {
       "provider"?: string
@@ -7116,6 +7168,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.member_ai_cap_get",
   "settings.member_ai_cap_set",
   "settings.my_ai_usage",
+  "settings.plan_get",
+  "settings.plan_upgrade",
   "settings.update",
   "substrate.app_remove",
   "substrate.backup_status",

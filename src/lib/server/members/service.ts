@@ -76,7 +76,8 @@ export class MemberError extends Error {
       | 'invalid_email'
       | 'invalid_role'
       | 'invalid_group'
-      | 'invalid_input',
+      | 'invalid_input'
+      | 'plan_full',
     message: string,
   ) {
     super(message)
@@ -108,6 +109,8 @@ export type MemberDeps = {
   origin: string
   companyName: string | null
   now?: () => Date
+  /** People the plan has room for, and how many there are; absent or max null = any number. */
+  seats?: () => Promise<{ people: number; max: number | null }>
 }
 
 export async function listMembers(actor: Actor, deps: Pick<MemberDeps, 'store' | 'now'>) {
@@ -141,6 +144,14 @@ export async function inviteMember(
     throw new MemberError('already_member', `${email.data} is already a member.`)
   }
   const now = deps.now?.() ?? new Date()
+  const seats = await deps.seats?.()
+  if (seats && seats.max !== null) {
+    // An open invite is a promised place; inviting the same address again only replaces its link.
+    const invited = (await deps.store.listOpenInvites(now)).filter((i) => i.email !== email.data).length
+    if (seats.people + invited >= seats.max) {
+      throw new MemberError('plan_full', `Your plan has room for ${seats.max} people. The owner can add more in Settings → Members: each further person costs extra per month.`)
+    }
+  }
   const token = randomBytes(32).toString('base64url')
   const invite: Invite = {
     id: randomUUID(),

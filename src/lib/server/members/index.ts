@@ -3,6 +3,7 @@ import { getUserRole } from '$lib/server/auth/user-role'
 import { env } from '$lib/server/env/private-env'
 import { companyMail } from '$lib/server/mail'
 import { foundingCompanyName } from '$lib/server/overview/sources'
+import { planSeats } from '$lib/server/plan'
 import { dbMemberStore } from './db-store'
 import type { GroupDeps } from './groups'
 import type { OpenJoinDeps } from './open-join'
@@ -17,6 +18,7 @@ export async function memberDeps(): Promise<MemberDeps> {
     mail: companyMail(),
     origin: normalizeAuthOrigin(env.ORIGIN),
     companyName: await foundingCompanyName(),
+    seats: planSeats,
   }
 }
 

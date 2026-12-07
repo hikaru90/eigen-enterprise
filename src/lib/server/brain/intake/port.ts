@@ -61,7 +61,13 @@ export async function nextItemsFor(consumer: BrainConsumer, limit: number, db?: 
 
 /** Claims up to `limit` of `consumer`'s queued items with a lease (store.ts claimItemsFor): no other pass takes them meanwhile. */
 export async function claimItemsFor(consumer: BrainConsumer, limit: number, db?: AppDatabase): Promise<BrainQueueItem[]> {
-  return store.claimItemsFor(db ?? (await brainIntakeDb()), consumer, limit)
+  const handle = db ?? (await brainIntakeDb())
+  const room = await (await import('$lib/server/plan')).planGate.memoryRoom()
+  if (room === null) return store.claimItemsFor(handle, consumer, limit)
+  // Full: nothing new is learned and it stays queued (an upgrade picks it up), but what the brain already
+  // holds still follows its source: a deletion or a narrowed audience must never wait for a payment.
+  if (room === 0) return store.claimItemsFor(handle, consumer, limit, undefined, { onlyKnown: true })
+  return store.claimItemsFor(handle, consumer, Math.min(limit, room))
 }
 
 /** Hands claimed items back unprocessed: queued as before, attempts untouched. */

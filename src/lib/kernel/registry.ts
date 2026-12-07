@@ -40,6 +40,8 @@ export type KernelRegistryOptions = {
   vcsCommitter?: VcsCommitter | null
   /** Handler scope per principal (row-level security). Absent (bare in-memory usage, unit tests): handlers run as called. */
   principalScope?: PrincipalScope
+  /** Refuses (throws `plan_limit`) a tool the company's plan doesn't include. Absent: no plan, nothing refused. */
+  planGate?: (tool: string) => Promise<void>
 }
 
 export type KernelToolFilter = {
@@ -86,6 +88,7 @@ export class KernelRegistry {
   private readonly approvalStore: ApprovalStore
   private readonly vcsCommitter: VcsCommitter | null
   private readonly principalScope: PrincipalScope | undefined
+  private readonly planGate: ((tool: string) => Promise<void>) | undefined
 
   constructor(options: KernelRegistryOptions = {}) {
     this.eventSink = options.eventSink ?? new InMemoryEventSink()
@@ -94,6 +97,7 @@ export class KernelRegistry {
     this.approvalStore = options.approvalStore ?? new InMemoryApprovalStore()
     this.vcsCommitter = options.vcsCommitter === undefined ? null : options.vcsCommitter
     this.principalScope = options.principalScope
+    this.planGate = options.planGate
   }
 
   /**
@@ -177,6 +181,11 @@ export class KernelRegistry {
     return this.approvalStore
   }
 
+  /** Throws `plan_limit` when the company's plan doesn't include `tool` (the agent runtime asks before a co-worker's turn). */
+  async assertInPlan(tool: string): Promise<void> {
+    await this.planGate?.(tool)
+  }
+
   async execute(name: string, input: unknown, ctx: ToolContext): Promise<unknown> {
     const descriptor = this.tools.get(name)
     if (!descriptor) throw new KernelError('unknown_tool', `unknown tool: ${name}`)
@@ -197,6 +206,9 @@ export class KernelRegistry {
         `principal ${ctx.principal.id} is not permitted to execute ${name}`,
       )
     }
+
+    // (b2) plan: refused before anyone is asked to approve what can't run.
+    await this.assertInPlan(name)
 
     // (c) approval gate: everything non-read (mutate + external), per injected policy and existing decisions.
     // Always-ask tools bypass the policy entirely: no approval mode can wave them through.

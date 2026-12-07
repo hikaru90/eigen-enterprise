@@ -335,6 +335,8 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     approvalStore,
     vcsCommitter,
     ...(options.principalScope ? { principalScope: options.principalScope } : {}),
+    // The company's plan on our hosting (plan/plan-limits.md); without one nothing is refused and nothing is read.
+    planGate: async (tool) => (await import('$lib/server/plan')).planGate.assertTool(tool),
   })
 
   // Drive's ports (drive.files, drive.source-writer, drive.side-files) come from its official.ts (§11).

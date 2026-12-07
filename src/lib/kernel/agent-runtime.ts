@@ -138,6 +138,9 @@ const VIA_BRAIN = { via: BRAIN_VIA } as const
  * NEVER message or reply content.
  */
 
+/** What the plan gate is asked before an AI co-worker's turn (src/lib/server/plan/gate.ts). */
+export const COWORKER_TURN = 'coworkers.turn'
+
 export class AgentRuntime {
   private readonly registry: KernelRegistry
   private readonly isToolActive: (toolName: string) => Promise<boolean>
@@ -339,6 +342,7 @@ export class AgentRuntime {
     if (!agent.enabled) {
       throw new KernelError('agent_disabled', `agent ${agentId} is disabled`)
     }
+    await this.registry.assertInPlan(COWORKER_TURN)
     const engine = this.requireEngine(agent, options.loopEngine)
     const principal = await this.selfPrincipal(agent, self, sessionId, options.requestedBy)
     const provenance = {

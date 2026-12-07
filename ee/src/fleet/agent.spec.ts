@@ -670,6 +670,24 @@ describe('fleet: desired state (level-triggered)', () => {
     for (const c of f.commits) expect(c).not.toMatch(/DDDD|EEEE/)
   })
 
+  it('plan: os gets the limits as EE_PLAN, redeploys only on change, null removes it, absent leaves it', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    const limits = { storageBytes: { base: 5, perSeat: 0 }, memories: null, coworkers: false, backups: false }
+    const plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits }], upgrade: { seatCents: 3000 } }
+    f.setAnswer(desired({ plan }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(JSON.parse(f.secrets['os']!['EE_PLAN']!)).toEqual(plan)
+    expect(f.state().workloads[0]!.secrets).toContain('EE_PLAN')
+    f.setAnswer(desired({}))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']!['EE_PLAN']).toBeDefined()
+    f.setAnswer(desired({ plan: null }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']!['EE_PLAN']).toBeUndefined()
+    expect(f.state().workloads[0]!.secrets).not.toContain('EE_PLAN')
+  })
+
   it('domains: a desired state without domains leaves the EE_DOMAINS_* secrets alone', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
