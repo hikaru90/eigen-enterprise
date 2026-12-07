@@ -9,7 +9,7 @@ import {
   type AppDatabase,
   type RequestScope,
 } from './context'
-import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax } from './pool-config'
+import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax, statementPoolMax } from './pool-config'
 import { createPoolGate, type PoolGate } from './pool-gate'
 import { openRequestDb } from './request-db'
 import { getRuntimeDatabaseUrl } from './runtime-url'
@@ -63,8 +63,15 @@ export async function withDbUser<T>(
  * - Every reservation through a gate waits at most `DB_POOL_ACQUIRE_TIMEOUT_MS` (default 10 s),
  *   then throws PoolExhaustedError (logged with pool size, in use, waiting); a request answers 503.
  *
- * `appSql` routes each use to the pool of its caller: the request pool inside an active request,
- * the background pool otherwise. Its `reserve()` goes through that pool's gate (the deadline).
+ * - Statements run directly on `appSql` (one query, or `begin`) have pools of their own
+ *   (`DB_STATEMENT_POOL_MAX`, default 5 each for requests and background). Their caller usually
+ *   holds a reserved connection already; taken from that same pool, N callers that fill it each
+ *   wait, with no deadline, for a connection the others hold (incident 2026-12-07: 20 Drive
+ *   thumbnails, plan/incident-2026-12-07-cerberus-pool-deadlock.md). A statement never waits on a
+ *   reserved connection, so it always finishes and its caller gives its own back.
+ *
+ * `appSql` routes each use by its caller (inside an active request, or background): `reserve()` to
+ * that caller's reserved pool through its gate (the deadline), everything else to its statement pool.
  * `attachReservedBeginIfMissing` patches a `begin()` method onto every reserved handle so that
  * Drizzle `db.transaction()` works correctly (it calls `client.begin()` internally).
  */
@@ -74,11 +81,16 @@ const requestSize = requestPoolMax()
 const backgroundSize = backgroundPoolMax()
 const requestPool = postgres(databaseUrl, { max: requestSize, idle_timeout: 30 })
 const backgroundPool = postgres(databaseUrl, { max: backgroundSize, idle_timeout: 30 })
+const statementSize = statementPoolMax()
+const requestStatementPool = postgres(databaseUrl, { max: statementSize, idle_timeout: 30 })
+const backgroundStatementPool = postgres(databaseUrl, { max: statementSize, idle_timeout: 30 })
 
 // Drizzle's driver turns postgres.js's date/time/json parsers off on the client it wraps (by
-// mutating `options`). Raw SQL on either pool sees the same values whichever pool it lands on.
+// mutating `options`). Raw SQL sees the same values whichever pool it lands on.
 drizzle(requestPool)
 drizzle(backgroundPool)
+drizzle(requestStatementPool)
+drizzle(backgroundStatementPool)
 
 export const requestPoolGate: PoolGate = createPoolGate({
   name: 'request',
@@ -96,13 +108,13 @@ export const backgroundPoolGate: PoolGate = createPoolGate({
 
 const currentPool = (): { sql: postgres.Sql; gate: PoolGate } =>
   inActiveRequest()
-    ? { sql: requestPool, gate: requestPoolGate }
-    : { sql: backgroundPool, gate: backgroundPoolGate }
+    ? { sql: requestStatementPool, gate: requestPoolGate }
+    : { sql: backgroundStatementPool, gate: backgroundPoolGate }
 
 /**
- * The app's pooled `postgres` handle: each call or property read lands on the caller's pool
- * (request pool inside an active request, background pool outside one); `reserve()` waits at most
- * the acquire deadline. LISTEN (`appSql.listen`) opens its own connection either way.
+ * The app's pooled `postgres` handle: each call or property read lands on the caller's statement
+ * pool (the request one inside an active request, the background one outside); `reserve()` takes
+ * from the caller's reserved pool and waits at most the acquire deadline. LISTEN (`appSql.listen`) opens its own connection either way.
  */
 export const appSql: postgres.Sql = new Proxy((() => {}) as unknown as postgres.Sql, {
   apply(_target, _this, args: unknown[]) {
@@ -112,16 +124,18 @@ export const appSql: postgres.Sql = new Proxy((() => {}) as unknown as postgres.
     const { sql, gate } = currentPool()
     if (prop === 'reserve') return () => gate.reserve()
     if (prop === 'end')
-      throw new Error('appSql spans two pools: end them with closeAppDbPool(), not appSql.end()')
+      throw new Error('appSql spans several pools: end them with closeAppDbPool(), not appSql.end()')
     return Reflect.get(sql, prop)
   },
   set(_target, prop) {
-    throw new Error(`appSql spans two pools: ${String(prop)} cannot be set on it`)
+    throw new Error(`appSql spans several pools: ${String(prop)} cannot be set on it`)
   },
 })
 
 export async function closeAppDbPool(): Promise<void> {
-  await Promise.all([requestPool.end({ timeout: 1 }), backgroundPool.end({ timeout: 1 })])
+  await Promise.all(
+    [requestPool, backgroundPool, requestStatementPool, backgroundStatementPool].map((p) => p.end({ timeout: 1 })),
+  )
 }
 
 /**

@@ -153,6 +153,43 @@ describe.skipIf(!url)('request pool exhaustion (incident 2026-12-03 repro)', () 
     await expect(within(db.probeRequestPool(300), 3000, 'probe')).rejects.toBeInstanceOf(db.PoolExhaustedError)
   })
 
+  /** Resolves for everyone once `n` callers arrived: each holds its connection at that point. */
+  function barrier(n: number): () => Promise<void> {
+    let arrived = 0
+    let open!: () => void
+    const all = new Promise<void>((r) => (open = r))
+    return () => {
+      if (++arrived === n) open()
+      return all
+    }
+  }
+
+  it('requests that hold every request connection can still run a pooled appSql statement (incident 2026-12-07: 20 Drive thumbnails)', async () => {
+    // GET /api/drive/files/[id]/content: access check on the request's connection, then the storage
+    // setting through appSql. On one shared pool each request waits for a connection the others hold.
+    const everyoneHolds = barrier(2)
+    const reads = [0, 1].map(() =>
+      background(
+        db.withRequestDb('', async () => {
+          await selectOne()
+          await everyoneHolds()
+          const [row] = await db.appSql<Array<{ ok: number }>>`select 7 as ok`
+          return Number(row?.ok)
+        }),
+      ),
+    )
+    await expect(within(Promise.all(reads), 3000, 'pooled statement inside full request pool')).resolves.toEqual([7, 7])
+    await expect(within(db.withRequestDb('', selectOne), 3000, 'request afterwards')).resolves.toBe(1)
+  })
+
+  it('background work that holds every background connection can still run a pooled appSql statement', async () => {
+    const out = db.withDbUser('', async () => {
+      const [row] = await db.appSql<Array<{ ok: number }>>`select 8 as ok`
+      return Number(row?.ok)
+    })
+    await expect(within(background(out), 3000, 'pooled statement inside full background pool')).resolves.toBe(8)
+  })
+
   it('background work (outside a request) still reaches the database while requests hold the whole request pool', async () => {
     for (let i = 0; i < 2; i++)
       background(

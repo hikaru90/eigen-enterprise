@@ -22,6 +22,10 @@ export const requestPoolMax = (env: Env = process.env): number =>
 export const backgroundPoolMax = (env: Env = process.env): number =>
   positiveInt(env, 'DB_BACKGROUND_POOL_MAX', 10)
 
+/** Connections for statements run directly on `appSql`, for requests and for background work each (`DB_STATEMENT_POOL_MAX`, default 5). Never the pool their caller holds a connection of (incident 2026-12-07). */
+export const statementPoolMax = (env: Env = process.env): number =>
+  positiveInt(env, 'DB_STATEMENT_POOL_MAX', 5)
+
 /** How long a caller waits for a pooled connection before failing loud (`DB_POOL_ACQUIRE_TIMEOUT_MS`, default 10 s). */
 export const poolAcquireTimeoutMs = (env: Env = process.env): number =>
   positiveInt(env, 'DB_POOL_ACQUIRE_TIMEOUT_MS', 10_000, ' (milliseconds)')

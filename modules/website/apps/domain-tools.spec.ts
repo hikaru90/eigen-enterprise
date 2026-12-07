@@ -173,12 +173,15 @@ describe('website.app_domain_set', () => {
     })
   })
 
-  it('an `os` route that is neither console nor public host is refused (ee’s rule broken: loud)', async () => {
-    const { ee, run } = await setup([shop], [{ host: 'internal.kindred.dev', workload: 'os' }])
-    await expect(
-      run('website.app_domain_set', { name: 'shop', host: 'internal.kindred.dev' }),
-    ).rejects.toThrow(/internal\.kindred\.dev/)
-    expect(ee.calls).toEqual([])
+  it('an earlier console address (ee bootstrap --console-host keeps it) switches to the app and the answer says so', async () => {
+    const { ee, run } = await setup([shop], [{ host: 'old-console.kindred.dev', workload: 'os' }])
+    const out = await run('website.app_domain_set', { name: 'shop', host: 'old-console.kindred.dev' })
+    expect(out).toMatchObject({
+      host: 'old-console.kindred.dev',
+      message: 'old-console.kindred.dev now shows the app shop instead of the console.',
+    })
+    expect(ee.routes).toContainEqual({ host: 'old-console.kindred.dev', workload: 'shop' })
+    expect(ee.routes).toContainEqual({ host: 'os.ee.localhost', workload: 'os' })
   })
 
   it('refuses to replace a host the app does not own', async () => {

@@ -53,12 +53,9 @@ export function showsOf(status: HostState, host: string): Shows {
   const route = status.routes.find((r) => r.host === host)
   if (!route) return { kind: 'nothing' }
   if (route.workload === CALLS_WORKLOAD) return { kind: 'calls' }
-  if (route.workload === 'os') {
-    // ee gives eigenEnterprise only the console and the public host (ee/src/domains.ts).
-    throw new Error(
-      `ee routes ${host} to eigenEnterprise, but it is neither the console host nor the public website host`,
-    )
-  }
+  // An earlier console address: `ee bootstrap --console-host` moves the console and keeps the old
+  // host working (ee/src/bootstrap.ts bootstrapRouting), so it still shows the console.
+  if (route.workload === 'os') return { kind: 'console' }
   return { kind: 'app', app: route.workload }
 }
 
@@ -82,6 +79,11 @@ export function sameShows(a: Shows, b: Shows): boolean {
   return a.kind === b.kind && (a.kind !== 'app' || (b.kind === 'app' && a.app === b.app))
 }
 
+/** The host already is the target. An earlier console address shows the console but is not its address, so the console can move back there. */
+function alreadyIs(status: HostState, host: string, before: Shows, shows: Shows): boolean {
+  return sameShows(before, shows) && (shows.kind !== 'console' || host === status.settings.consoleHost)
+}
+
 export type TargetChange = {
   host: string
   /** What the host shows now. */
@@ -102,7 +104,7 @@ export type TargetChange = {
 
 function changeSentence(host: string, shows: Shows, before: Shows, moved: string | null): string {
   if (shows.kind === 'nothing') return `${host} no longer shows ${describeShows(before)}.`
-  const instead = before.kind === 'nothing' ? '' : ` instead of ${describeShows(before)}`
+  const instead = before.kind === 'nothing' || sameShows(before, shows) ? '' : ` instead of ${describeShows(before)}`
   const away = moved ? ` ${moved} no longer shows it.` : ''
   return `${host} now shows ${describeShows(shows)}${instead}.${away}`
 }
@@ -118,8 +120,8 @@ export function planTarget(
   shows: ShowsTarget,
 ): { before: Shows; moved: string | null } {
   const before = showsOf(status, host)
-  if (sameShows(before, shows)) return { before, moved: null }
-  if (before.kind === 'console') {
+  if (alreadyIs(status, host, before, shows)) return { before, moved: null }
+  if (host === status.settings.consoleHost) {
     throw new HostTargetError(
       `${host} shows the console. Give the console another address first, then ${host} can show something else.`,
     )
@@ -181,7 +183,7 @@ export async function setTarget(
 ): Promise<TargetChange> {
   const status = await readStatus(ee)
   const { before, moved } = planTarget(status, i.host, i.shows)
-  if (sameShows(before, i.shows)) {
+  if (alreadyIs(status, i.host, before, i.shows)) {
     return {
       host: i.host,
       shows: before,

@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-07 — Cerberus restarts: request-pool deadlock found and fixed (not released)
+
+- **Cause:** opening a Drive folder with many images deadlocked the request pool; the watchdog restarted the app three times. Full write-up: `plan/incident-2026-12-07-cerberus-pool-deadlock.md`.
+- **Fix:** statements on `appSql` run on their own pools (`DB_STATEMENT_POOL_MAX`, default 5 each for requests and background), never the pool their caller holds a connection of.
+- **Also fixed:** Website › Settings answered 500 on cerberus (wish `e041e4b2`). `ee bootstrap --console-host` keeps the old console address working, but `showsOf` threw on it. It now shows as the console, and that earlier address can be removed, pointed elsewhere or made the console again (`domains.*` tools).
+- **Decision:** separate statement pools instead of only changing Drive's lookup, because about 30 places use `appSql` the same way.
+- **Next:** rides the next `v*` tag. Then small cached thumbnails in Drive.
+
 ## 2026-12-04 — Wish round 12-04b (both boards) → v0.5.66
 
 Six subagents (low effort, one worktree each), merged on `round-1204b`. Onboarding wish b9da619e skipped again (owner: needs detail first).

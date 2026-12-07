@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax } from './pool-config'
+import { backgroundPoolMax, poolAcquireTimeoutMs, requestPoolMax, statementPoolMax } from './pool-config'
 
 describe('pool config (env, validated: garbage throws, unset takes the documented default)', () => {
   it('DB_POOL_MAX: default 20, a positive integer, anything else throws', () => {
@@ -18,6 +18,15 @@ describe('pool config (env, validated: garbage throws, unset takes the documente
     for (const bad of ['0', 'x', '1.5'])
       expect(() => backgroundPoolMax({ DB_BACKGROUND_POOL_MAX: bad })).toThrow(
         `DB_BACKGROUND_POOL_MAX must be a positive integer, got: ${bad}`,
+      )
+  })
+
+  it('DB_STATEMENT_POOL_MAX: default 5, a positive integer, anything else throws', () => {
+    expect(statementPoolMax({})).toBe(5)
+    expect(statementPoolMax({ DB_STATEMENT_POOL_MAX: '3' })).toBe(3)
+    for (const bad of ['0', 'x', '1.5'])
+      expect(() => statementPoolMax({ DB_STATEMENT_POOL_MAX: bad })).toThrow(
+        `DB_STATEMENT_POOL_MAX must be a positive integer, got: ${bad}`,
       )
   })
 

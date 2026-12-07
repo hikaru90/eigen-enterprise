@@ -67,6 +67,14 @@ class HostsEe implements TargetsEe {
 
 const author = 'human:owner-1'
 
+const earlier = '203-0-113-7.sslip.io'
+/** The console moved from its first address with `ee bootstrap --console-host`; that route is kept. */
+function withEarlierConsole(): HostsEe {
+  const ee = new HostsEe()
+  ee.routes = [{ host: earlier, workload: 'os' }, ...ee.routes]
+  return ee
+}
+
 describe('showsOf: what ee serves on a host, from its settings and routes', () => {
   it('the console, calls, the site, an app, nothing', async () => {
     const s = await new HostsEe().status()
@@ -77,12 +85,9 @@ describe('showsOf: what ee serves on a host, from its settings and routes', () =
     expect(showsOf(s, 'www.eigenenterprise.app')).toEqual({ kind: 'nothing' })
   })
 
-  it('an eigenEnterprise route that is neither console nor site breaks ee’s rule: loud', async () => {
-    const ee = new HostsEe()
-    ee.routes = [...ee.routes, { host: 'odd.example.com', workload: 'os' }]
-    expect(() => showsOf({ settings: ee.settings, routes: ee.routes }, 'odd.example.com')).toThrow(
-      /neither/,
-    )
+  it('an earlier console address (ee bootstrap --console-host keeps it working) still shows the console', () => {
+    const ee = withEarlierConsole()
+    expect(showsOf({ settings: ee.settings, routes: ee.routes }, earlier)).toEqual({ kind: 'console' })
   })
 
   it('in words', () => {
@@ -200,6 +205,29 @@ describe('setTarget: switching what a host shows is an ordinary change, never si
     await expect(
       setTarget(ee, { host: 'a.example.com', shows: { kind: 'app', app: 'blog' }, author }),
     ).rejects.toThrow('The server did not point a.example.com at the app blog: no workload blog.')
+  })
+})
+
+describe('an earlier console address is an ordinary host', () => {
+  it('can be removed or show something else; the console’s own address stays protected', async () => {
+    expect((await removeTarget(withEarlierConsole(), { host: earlier, author })).message).toBe(
+      `${earlier} no longer shows the console.`,
+    )
+    const out = await setTarget(withEarlierConsole(), { host: earlier, shows: { kind: 'app', app: 'shop' }, author })
+    expect(out.message).toBe(`${earlier} now shows the app shop instead of the console.`)
+    await expect(
+      removeTarget(withEarlierConsole(), { host: 'one.eigenenterprise.app', author }),
+    ).rejects.toThrow(/Give the console another address first/)
+  })
+
+  it('the console can move back to it', async () => {
+    const ee = withEarlierConsole()
+    const out = await setTarget(ee, { host: earlier, shows: { kind: 'console' }, author })
+    expect(ee.calls).toEqual([
+      { verb: 'addDomain', input: { host: earlier, workload: 'os', role: 'console', author } },
+    ])
+    expect(out).toMatchObject({ changed: true, moved: 'one.eigenenterprise.app' })
+    expect(out.message).toBe(`${earlier} now shows the console. one.eigenenterprise.app no longer shows it.`)
   })
 })
 
