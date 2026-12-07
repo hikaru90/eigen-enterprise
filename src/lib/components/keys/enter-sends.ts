@@ -8,6 +8,14 @@ export function isSendKey(e: KeyboardEvent): boolean {
 }
 
 /**
+ * Whether the person types on a touch keyboard (a phone, a tablet): there is no
+ * Shift+Enter there, so in the assistant Enter breaks the line and the button sends.
+ */
+export function typesOnTouch(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches
+}
+
+/**
  * A keydown handler: on a send key it stops the newline and sends. Without
  * `send` it submits the textbox's own form (requestSubmit, so validation and
  * onsubmit run). Other keys pass through untouched.

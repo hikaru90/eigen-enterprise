@@ -8,7 +8,7 @@
   import Pencil from '@lucide/svelte/icons/pencil'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import Square from '@lucide/svelte/icons/square'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { resolve } from '$app/paths'
   import { replyCostLine } from '$lib/ai-usage/usage'
   import { putApprovalMode } from '$lib/chat/approvals-client'
@@ -18,6 +18,7 @@
   import ChatMarkdown from '$lib/components/chat-markdown.svelte'
   import ChatReasoningStep from '$lib/components/chat-reasoning-step.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { isSendKey, typesOnTouch } from '$lib/components/keys/enter-sends'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { dictateInto } from '$lib/voice/dictation-insert'
@@ -25,6 +26,7 @@
   import AssistantToolGroup from './assistant-tool-group.svelte'
   import AttachmentChip from './attachment-chip.svelte'
   import { ASSISTANT_ATTACHMENT_ACCEPT, assistantAttachmentLimitsText } from './attachments'
+  import GrowingField from './growing-field.svelte'
   import { transcriptGroups } from './transcript-groups'
   import VoiceOutputToggle from './voice-output-toggle.svelte'
 
@@ -37,6 +39,8 @@
    * The mic is the one dictation control (`$lib/voice/voice-dictation.svelte`, as in
    * Contribute): while it records its bar takes the composer row; Done puts the words in at
    * the cursor for the person to read and send. It never sends by itself.
+   * Enter sends and Shift+Enter breaks the line; on touch Enter breaks the line and the
+   * button sends. The field grows with the text.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
@@ -47,12 +51,14 @@
   const canSend = $derived(
     !attachments.reading && (assistant.draft.trim().length > 0 || attachments.ready.length > 0),
   )
-  let inputEl = $state<HTMLInputElement | undefined>(undefined)
+  let inputEl = $state<HTMLTextAreaElement | undefined>(undefined)
   let transcriptEl = $state<HTMLDivElement | undefined>(undefined)
   /** The voice bar holds the composer row (recording, transcribing or saying why it can't). */
   let voiceActive = $state(false)
   /** The person put the cursor in the message (dictation goes there, else after the text). */
   let cursorPlaced = false
+  /** A touch keyboard (known in the browser only): its Enter is a new line. */
+  let touch = $state(false)
 
   function scrollToBottom(): void {
     const el = transcriptEl
@@ -61,6 +67,7 @@
   }
 
   onMount(() => {
+    touch = typesOnTouch()
     assistant.composerInput = inputEl ?? null
     chat.onchange = scrollToBottom
     scrollToBottom()
@@ -87,13 +94,19 @@
   }
 
   function handleKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (isSendKey(e) && !typesOnTouch()) {
       e.preventDefault()
       send()
     } else if (e.key === 'Escape' && assistant.editing) {
       e.preventDefault()
       assistant.cancelEdit()
     }
+  }
+
+  /** The voice bar gave the row back: once the field is shown again it takes focus (a hidden one cannot). */
+  async function focusField(): Promise<void> {
+    await tick()
+    inputEl?.focus({ preventScroll: true })
   }
 
   function handleVoiceTranscript(text: string): void {
@@ -325,7 +338,7 @@
     {/if}
     <div
       data-testid="nucleus-chatbox"
-      class="flex items-center gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
+      class="flex items-end gap-1 rounded-3xl border border-border bg-card p-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-1 focus-within:ring-ring"
     >
       <input
         bind:this={fileInputEl}
@@ -352,17 +365,16 @@
       >
         <Paperclip class="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       </button>
-      <input
-        bind:this={inputEl}
+      <GrowingField
+        bind:ref={inputEl}
         bind:value={assistant.draft}
+        enterkeyhint={touch ? 'enter' : 'send'}
         onkeydown={handleKeydown}
         placeholder={m.chat_empty_title()}
         aria-label={m.chat_message_label()}
         data-testid="assistant-composer-input"
-        class={[
-          'h-9 min-w-0 flex-1 border-0 bg-transparent px-1.5 text-sm text-foreground shadow-none outline-none placeholder:text-muted-foreground',
-          voiceActive && 'hidden',
-        ]}
+        class="px-1.5 text-sm outline-none"
+        hidden={voiceActive}
         disabled={chat.busy}
         onfocus={() => (cursorPlaced = true)}
       />
@@ -375,7 +387,7 @@
           disabled={chat.busy}
           testid="assistant-voice"
           ontranscript={handleVoiceTranscript}
-          onclose={() => inputEl?.focus({ preventScroll: true })}
+          onclose={() => void focusField()}
         />
       </div>
       <Button

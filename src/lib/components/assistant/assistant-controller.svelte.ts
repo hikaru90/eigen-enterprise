@@ -56,8 +56,8 @@ export class AssistantController {
   readonly fetch: typeof globalThis.fetch
 
   /** Registered by the bar / the panel composer when they mount. */
-  barInput: HTMLInputElement | null = null
-  composerInput: HTMLInputElement | null = null
+  barInput: HTMLTextAreaElement | null = null
+  composerInput: HTMLTextAreaElement | null = null
 
   #deps: AssistantDeps
 
