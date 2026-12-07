@@ -711,7 +711,7 @@
       </p>
     {/if}
     {#if staged.flatten}
-      <p class="border-b bg-amber-50 px-3 py-1.5 text-sm text-amber-900" role="status">
+      <p class="border-b bg-amber-50 dark:bg-warning/10 px-3 py-1.5 text-sm text-amber-900 dark:text-warning" role="status">
         On save the form is flattened: the values become part of the pages and can no longer be
         changed as fields.
       </p>

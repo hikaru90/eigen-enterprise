@@ -69,12 +69,12 @@
 {/if}
 
 {#if data.appsError}
-  <ErrorNotice class="mt-6 rounded-lg border border-red-500/25 p-4" {...data.appsError} />
+  <ErrorNotice class="mt-6 rounded-lg border border-red-500/25 dark:border-destructive/35 p-4" {...data.appsError} />
 {/if}
 
 {#if data.repositoriesError}
   <ErrorNotice
-    class="mt-3 rounded-lg border border-red-500/25 p-4"
+    class="mt-3 rounded-lg border border-red-500/25 dark:border-destructive/35 p-4"
     title={m.website_repos_load_failed()}
     {...data.repositoriesError}
   />

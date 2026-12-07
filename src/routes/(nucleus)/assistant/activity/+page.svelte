@@ -407,7 +407,7 @@
                   {#if prov.isPaid}
                     <span class="text-destructive">●</span>
                   {:else}
-                    <span class="text-green-600">●</span>
+                    <span class="text-green-600 dark:text-success">●</span>
                   {/if}
                   {prov.label}
                 </span>
@@ -441,7 +441,7 @@
                       {#if callProv.isPaid}
                         <span class="text-destructive">●</span>
                       {:else}
-                        <span class="text-green-600">●</span>
+                        <span class="text-green-600 dark:text-success">●</span>
                       {/if}
                       {callProv.label}
                     </span>

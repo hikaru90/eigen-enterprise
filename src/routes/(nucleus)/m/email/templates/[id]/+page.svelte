@@ -303,7 +303,7 @@
           {@const shown = shownErrorOf(feedback(a))}
           {#if shown}
             <ErrorNotice {...shown}>
-              {#each feedback(a)?.problems ?? [] as p (p)}<p class="font-mono text-xs text-red-600">
+              {#each feedback(a)?.problems ?? [] as p (p)}<p class="font-mono text-xs text-red-600 dark:text-destructive">
                   {p}
                 </p>{/each}
             </ErrorNotice>

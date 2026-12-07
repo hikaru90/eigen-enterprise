@@ -9,8 +9,7 @@ import {
 
 describe('theme preference', () => {
   it('offers exactly Light, Dark and System, in that order', () => {
-    expect(THEME_PREFERENCES.map((p) => p.value)).toEqual(['light', 'dark', 'system'])
-    expect(THEME_PREFERENCES.map((p) => p.label)).toEqual(['Light', 'Dark', 'System'])
+    expect(THEME_PREFERENCES).toEqual(['light', 'dark', 'system'])
   })
 
   it('reads a stored light or dark choice as itself', () => {

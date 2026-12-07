@@ -90,7 +90,7 @@
           <span class="font-medium">{kindLabel(a.kind)}</span>
           <span class="text-xs text-muted-foreground">p. {a.page + 1}</span>
           {#if reviewed(a)}
-            <CircleCheckIcon class="ml-auto size-4 text-emerald-600" aria-label="Reviewed" />
+            <CircleCheckIcon class="ml-auto size-4 text-emerald-600 dark:text-success" aria-label="Reviewed" />
           {:else if a.review && a.review.state !== 'None'}
             <span class="ml-auto text-xs text-muted-foreground">{a.review.state}</span>
           {/if}

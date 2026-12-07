@@ -11,7 +11,7 @@ import AppShell from './app-shell.svelte'
  * Wish b8ee8878: the Light / Dark switch must change the whole app — the
  * sidebar and top bar were always black and the page always light. Here the
  * real shell under the real stylesheet: the frame and the page panel take
- * different colours in light and dark, and the dark chrome keeps the ink look.
+ * different colours in light and dark, and the dark chrome is near-black.
  */
 
 const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
@@ -81,8 +81,8 @@ describe('app shell follows the theme (wish b8ee8878)', () => {
     expect(light.topbarText).not.toBe(dark.topbarText)
     expect(light.frame).not.toBe(dark.frame)
     expect(light.panel).not.toBe(dark.panel)
-    // The dark chrome keeps the board's ink; the light chrome is light.
-    expect(dark.sidebar).toBe('#000000')
+    // The dark chrome is near-black, never pure black; the light chrome is light.
+    expect(dark.sidebar).toBe('#101010')
     expect(light.sidebar).toBe('#fafafa')
   })
 })

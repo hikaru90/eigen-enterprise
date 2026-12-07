@@ -181,7 +181,7 @@ export const OFFLINE_HTML = `<!doctype html>
   :root { color-scheme: light dark; }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; font-family: system-ui, sans-serif;
     background: #ffffff; color: #000000; text-align: center; padding: 1.5rem; box-sizing: border-box; }
-  @media (prefers-color-scheme: dark) { body { background: #161616; color: #f2f2f2; } }
+  @media (prefers-color-scheme: dark) { body { background: #161616; color: #e4e4e2; } }
   button { font: inherit; padding: 0.6rem 1.2rem; border-radius: 999px; border: 1px solid currentColor;
     background: transparent; color: inherit; }
 </style></head>

@@ -423,7 +423,7 @@
     class="group relative flex h-8 min-w-0 items-center rounded-full text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring
       {rail ? 'mx-auto w-8 justify-center' : 'gap-2.5 px-3'}
       {current
-      ? 'bg-primary font-medium text-primary-foreground'
+      ? 'bg-primary font-medium text-primary-foreground dark:bg-accent dark:text-accent-foreground'
       : dimmed
         ? 'text-muted-foreground hover:bg-accent'
         : 'text-foreground hover:bg-accent'}"

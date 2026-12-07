@@ -78,24 +78,32 @@
     font-weight: 600;
     line-height: 1.3;
   }
+  /* What the person's bubble is tinted with: light on its black in light mode,
+     off-white on its raised grey in dark. */
+  .chat-markdown--user {
+    --bubble-ink: var(--background);
+  }
+  :global(.dark) .chat-markdown--user {
+    --bubble-ink: var(--foreground);
+  }
   .chat-markdown--user :global(a) {
     color: inherit;
   }
   .chat-markdown--user :global(code),
   .chat-markdown--user :global(pre) {
-    background: color-mix(in srgb, var(--background) 18%, transparent);
+    background: color-mix(in srgb, var(--bubble-ink) 18%, transparent);
   }
   .chat-markdown--user :global(blockquote) {
-    border-left-color: color-mix(in srgb, var(--background) 40%, transparent);
-    color: color-mix(in srgb, var(--background) 75%, transparent);
+    border-left-color: color-mix(in srgb, var(--bubble-ink) 40%, transparent);
+    color: color-mix(in srgb, var(--bubble-ink) 75%, transparent);
   }
   .chat-markdown--muted {
     font-size: 0.8125rem;
     line-height: 1.5;
   }
   .chat-markdown--user :global(.chat-citation) {
-    border-color: color-mix(in srgb, var(--background) 35%, transparent);
-    background: color-mix(in srgb, var(--background) 14%, transparent);
-    color: color-mix(in srgb, var(--background) 72%, transparent);
+    border-color: color-mix(in srgb, var(--bubble-ink) 35%, transparent);
+    background: color-mix(in srgb, var(--bubble-ink) 14%, transparent);
+    color: color-mix(in srgb, var(--bubble-ink) 72%, transparent);
   }
 </style>

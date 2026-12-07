@@ -152,7 +152,7 @@
 </script>
 
 <Card.Root
-  class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] mt-4 border border-black/10 bg-card"
+  class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] dark:shadow-none mt-4 border border-black/10 bg-card dark:border-border"
 >
   <Card.Header class="pb-2">
     <div class="flex items-center justify-between">
@@ -303,7 +303,7 @@
               cx={point.x}
               cy={point.y}
               r="3"
-              class="fill-blue-500 stroke-white"
+              class="fill-blue-500 stroke-white dark:stroke-card"
               stroke-width="1.5"
             />
           {/each}

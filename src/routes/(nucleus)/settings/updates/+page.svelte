@@ -171,7 +171,7 @@
         </div>
       {:else}
         <ErrorNotice
-          class="rounded-lg border border-red-700/60 px-4 py-3"
+          class="rounded-lg border border-red-700/60 dark:border-destructive/35 px-4 py-3"
           testid="updates-failed"
           title={m.settings_updates_failed_title({ version: parts(job.release).version })}
           error={job.error ?? m.settings_updates_failed_no_reason()}
@@ -200,7 +200,7 @@
       {/if}
 
       {#if conn === 'offline' && job.status === 'running'}
-        <p class="text-xs text-amber-700" data-testid="updates-offline">
+        <p class="text-xs text-amber-700 dark:text-warning" data-testid="updates-offline">
           {m.settings_updates_offline()}
         </p>
       {:else if conn === 'signed-out'}
@@ -266,7 +266,7 @@
     <section class="mt-6 space-y-3">
       {#if info.latest && !info.latest.ok}
         <ErrorNotice
-          class="rounded-lg border border-red-700/60 px-4 py-3 text-xs"
+          class="rounded-lg border border-red-700/60 dark:border-destructive/35 px-4 py-3 text-xs"
           testid="updates-check-error"
           error={info.latest.error}
           agent={info.latest.agent}

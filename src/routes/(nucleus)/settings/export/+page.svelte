@@ -107,7 +107,7 @@
                 <p class="text-xs text-foreground/60">{m.settings_export_kept_until({ when: when(e.expiresAt) })}</p>
               {/if}
               {#if e.error}
-                <p class="mt-1 text-xs text-red-700" role="alert">{e.error}</p>
+                <p class="mt-1 text-xs text-red-700 dark:text-destructive" role="alert">{e.error}</p>
               {/if}
             </div>
             <div class="flex gap-2">

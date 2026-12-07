@@ -16,11 +16,7 @@ export type ThemePreference = 'light' | 'dark' | 'system'
 export const THEME_STORAGE_KEY = 'theme-preference'
 export const THEME_CHANGE_EVENT = 'theme-preference-change'
 
-export const THEME_PREFERENCES: ReadonlyArray<{ value: ThemePreference; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
-]
+export const THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system']
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 

@@ -3,15 +3,17 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import PanelRightClose from '@lucide/svelte/icons/panel-right-close'
   import PanelRightOpen from '@lucide/svelte/icons/panel-right-open'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { goto } from '$app/navigation'
   import type { Pathname } from '$app/types'
   import type { QuickSearchEntry } from '$lib/kernel/search-tools'
+  import { isSendKey, typesOnTouch } from '$lib/components/keys/enter-sends'
   import { m } from '$lib/paraglide/messages.js'
   import { appHref } from '$lib/shell/href'
   import { isApplePlatform, modKeyLabel } from '$lib/shell/shortcut-keys'
   import { dictateInto } from '$lib/voice/dictation-insert'
   import VoiceDictation from '$lib/voice/voice-dictation.svelte'
+  import GrowingField from './growing-field.svelte'
   import MemoryBrain from './memory-brain.svelte'
   import MemoryToast from './memory-toast.svelte'
   import OneDoorChip from './one-door-chip.svelte'
@@ -48,15 +50,20 @@
    * Quick search (wish b932e322): as the person types, the spotlight lists the features,
    * modules and people that match (search.quick). ↑/↓ pick one and Enter opens it; with
    * nothing picked Enter asks as above.
+   *
+   * Line breaks: Shift+Enter (on touch: Enter, the button asks). The floating field grows with
+   * the text; at rest the pill shows its first line. ↑/↓ move the cursor in a text of several lines.
    */
   let { assistant }: { assistant: AssistantController } = $props()
 
   let value = $state('')
-  let inputEl = $state<HTMLInputElement | undefined>(undefined)
+  let inputEl = $state<HTMLTextAreaElement | undefined>(undefined)
   let dialogEl = $state<HTMLDivElement | undefined>(undefined)
   // Which modifier the hint names; decided in the browser (the server cannot know).
   let isMac = $state(false)
   let active = $state(false)
+  /** A touch keyboard (known in the browser only): its Enter is a new line. */
+  let touch = $state(false)
   /** The voice bar holds the row (recording, transcribing or saying why it can't). */
   let voiceActive = $state(false)
   /** The person put the cursor in the field (dictation goes there, else after the text). */
@@ -67,6 +74,7 @@
   const resultsId = 'assistant-spotlight-results'
 
   onMount(() => {
+    touch = typesOnTouch()
     isMac = isApplePlatform(navigator as Navigator & { userAgentData?: { platform?: string } })
     assistant.barInput = inputEl ?? null
     return () => {
@@ -104,6 +112,12 @@
     else inputEl?.blur()
   }
 
+  /** The voice bar gave the row back: once the field is shown again it takes focus (a hidden one cannot). */
+  async function focusField(): Promise<void> {
+    await tick()
+    inputEl?.focus({ preventScroll: true })
+  }
+
   function ontranscript(text: string): void {
     if (!inputEl) throw new Error('assistant bar: the transcript arrived after the field went away')
     dictateInto(inputEl, text, cursorPlaced)
@@ -134,14 +148,18 @@
   /** ↑/↓ pick a search result; Enter on a picked one opens it instead of asking. */
   function onInputKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (search.results.length === 0) return
+      if (search.results.length === 0 || value.includes('\n')) return
       event.preventDefault()
       search.move(event.key === 'ArrowDown' ? 1 : -1)
       return
     }
-    if (event.key === 'Enter' && !event.isComposing && search.picked) {
+    if (!isSendKey(event)) return
+    if (search.picked) {
       event.preventDefault()
       openResult(search.picked)
+    } else if (!typesOnTouch()) {
+      event.preventDefault()
+      inputEl?.form?.requestSubmit()
     }
   }
 
@@ -163,7 +181,7 @@
     if (event.key !== 'Tab' || !dialogEl) return
     // Focus trap: Tab and Shift+Tab cycle through the dialog's own controls.
     const focusables = [
-      ...dialogEl.querySelectorAll<HTMLElement>('input, button:not([disabled])'),
+      ...dialogEl.querySelectorAll<HTMLElement>('textarea, button:not([disabled])'),
     ].filter((el) => el.checkVisibility())
     if (focusables.length === 0) return
     event.preventDefault()
@@ -203,7 +221,7 @@
       aria-modal={active ? 'true' : undefined}
       aria-label={active ? m.chat_bar_ask_label() : undefined}
       class={active
-        ? 'spotlight-in fixed inset-x-4 top-[18vh] z-[56] mx-auto flex h-14 max-w-2xl'
+        ? 'spotlight-in fixed inset-x-4 top-[18vh] z-[56] mx-auto flex min-h-14 max-w-2xl'
         : 'flex h-full min-w-0 flex-1'}
       onfocusin={onFocusIn}
       onfocusout={onFocusOut}
@@ -212,18 +230,20 @@
     >
       <form
         class={[
-          'ask-pill relative flex h-full min-w-0 flex-1 items-center rounded-full transition-colors focus-within:ring-2 focus-within:ring-ring',
-          active ? 'gap-3 pr-2 pl-2 shadow-2xl' : 'gap-2.5 pr-1.5 pl-1 hover:bg-accent',
+          'ask-pill relative flex min-w-0 flex-1 transition-colors focus-within:ring-2 focus-within:ring-ring',
+          active
+            ? 'items-end gap-3 rounded-[1.75rem] py-2 pr-2 pl-2 shadow-2xl'
+            : 'h-full items-center gap-2.5 rounded-full pr-1.5 pl-1 hover:bg-accent',
         ]}
         onsubmit={submit}
         role="search"
       >
         <MemoryBrain saved={assistant.chat.memorySaved} {active} />
-        <input
-          bind:this={inputEl}
+        <GrowingField
+          bind:ref={inputEl}
           bind:value
-          type="text"
-          enterkeyhint="send"
+          maxLines={active ? 8 : 1}
+          enterkeyhint={touch ? 'enter' : 'send'}
           autocomplete="off"
           placeholder={m.chat_bar_placeholder()}
           aria-label={m.chat_bar_ask_label()}
@@ -239,11 +259,8 @@
           aria-activedescendant={search.selected >= 0
             ? `${resultsId}-${search.selected}`
             : undefined}
-          class={[
-            'h-full w-full min-w-0 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground',
-            active ? 'text-base' : 'text-sm',
-            voiceActive && 'hidden',
-          ]}
+          class={active ? 'text-base outline-none' : 'text-sm outline-none'}
+          hidden={voiceActive}
         />
         <!-- At rest a press must not move focus first: that floats the spotlight away from
              under the pointer and the tap is lost. The tap records; the bar's Done button
@@ -263,7 +280,7 @@
             bind:active={voiceActive}
             testid="assistant-bar-voice"
             {ontranscript}
-            onclose={() => inputEl?.focus({ preventScroll: true })}
+            onclose={() => void focusField()}
           />
         </span>
         {#if voiceActive}

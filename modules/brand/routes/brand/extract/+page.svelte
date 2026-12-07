@@ -208,7 +208,7 @@
 
   {#if error}
     <ErrorNotice
-      class="whitespace-pre-wrap rounded border border-red-400 bg-red-50 p-3 text-xs"
+      class="whitespace-pre-wrap rounded border border-red-400 dark:border-destructive/35 bg-red-50 dark:bg-destructive/10 p-3 text-xs"
       error={error.error}
       agent={error.agent}
       attempted={sessionId
@@ -220,7 +220,7 @@
   {#if acceptedItem}
     <section class="flex flex-col gap-3">
       <h2 class="text-lg font-medium">{m.brand_extract_staged_item()}</h2>
-      <pre class="max-h-96 overflow-auto rounded border bg-neutral-100 p-3 text-xs">{JSON.stringify(
+      <pre class="max-h-96 overflow-auto rounded border bg-neutral-100 dark:bg-muted p-3 text-xs">{JSON.stringify(
           acceptedItem,
           null,
           2,
@@ -237,7 +237,7 @@
         onupload={(file) => void startFromGuide(file)}
       />
     {:else}
-      <p class="text-sm text-neutral-600">
+      <p class="text-sm text-neutral-600 dark:text-muted-foreground">
         {m.brand_extract_session()} <code>{sessionId}</code>{sessionTitle ? ` — ${sessionTitle}` : ''}{sessionUrl
           ? ` (${sessionUrl})`
           : ''}
@@ -302,7 +302,7 @@
       {/if}
 
       {#if judged}
-        <section class="flex flex-col gap-3 rounded border-2 border-neutral-900 p-4">
+        <section class="flex flex-col gap-3 rounded border-2 border-neutral-900 dark:border-foreground/40 p-4">
           <h2 class="text-lg font-medium">
             {m.brand_extract_chosen_from({ round: String(judged.round), label: judged.candidate?.label ?? m.brand_extract_candidate() })}
           </h2>

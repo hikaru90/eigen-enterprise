@@ -103,6 +103,13 @@ primary actions, never the board palette below.
 ink (`.ink-scope` re-scopes the tokens), the page is a light `#f2f2f2` panel with 12px
 corners, 8px inset. White cards on the light page.
 
+**Dark (2026-12-07).** Calm on the eyes: neutral greys in small steps (frame `#101010`, page
+`#161616`, card `#1d1d1d`, raised `#242424`, hover `#2a2a2a`), off-white text `#e4e4e2`, no pure
+black or white, no elevation shadows. `.dark` also quiets the accents (`--tone-*`, `--kind-*`,
+solid `bg-red-600`-style status fills). Text in a status colour takes `--destructive`,
+`--warning` or `--success`. Only paper stays light: PDF, Word and slide pages, mail and HTML
+previews. Held by `src/routes/layout.contrast.spec.ts` ("calm dark").
+
 **Palette (sampled).** Grounds: light `#f2f2f2`, white, stone `#d6d5cb`, charcoal
 `#3b3b3b`, ink `#000`, widget grey `#767676`. One accent: coral `#f2541f`, used as a
 radial heat in cream (`--gradient-heat`), as the clock face's rim (`--gradient-ring`),
@@ -138,7 +145,7 @@ in small doses, on top of the board — the stages stay neutral:
 | Yellow `#ffc800` | the assistant: the spark on the top bar's ask pill, suggestion pills on hover, text selection |
 | Blue orb (`.orb`) | the assistant's face on the dashboard's Ask stage |
 | Ice `#dcedf3` (`.stage-ice`) | the dashboard's Ask stage |
-| Night (`.frame-night`, `--gradient-night`) | the app frame: black with a faint coral glow top right and slate bottom left (the website's "We run it" section); sidebar and top bar sit on it |
+| Night (`.frame-night`, `--gradient-night`) | the dark app frame: near-black `#101010` with a soft royal-blue light top right, behind Make a wish; sidebar and top bar sit on it |
 | Warm pillar (`.stage-glow`, `--gradient-glow`) | the dashboard's Apps stage, behind the heat capsule |
 | Green `#2ee86a` (`.chip-live`) | the "live" dot: at least one app healthy |
 | Grain (`.grain`) | on gradient stages (dusk, glow) |

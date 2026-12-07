@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import { adoptAccountTheme, startThemeSync } from './theme'
+import { overwriteGetLocale } from '$lib/paraglide/runtime'
 import ThemeSwitch from './theme-switch.svelte'
 
 /** A controllable `(prefers-color-scheme: dark)`: the OS theme the test flips. */
@@ -43,7 +44,7 @@ describe('theme-switch.svelte', () => {
     meta.name = 'theme-color'
     meta.content = 'stale'
     document.head.append(meta)
-    root().style.setProperty('--theme-color', '#000000')
+    root().style.setProperty('--theme-color', '#101010')
   })
 
   afterEach(() => {
@@ -55,6 +56,18 @@ describe('theme-switch.svelte', () => {
     root().style.colorScheme = ''
     localStorage.removeItem('theme-preference')
     vi.restoreAllMocks()
+  })
+
+  it('speaks the person’s language', async () => {
+    fakeSystemTheme(false)
+    overwriteGetLocale(() => 'de')
+    try {
+      render(ThemeSwitch)
+      for (const name of ['Hell', 'Dunkel', 'System'])
+        await expect.element(page.getByRole('radio', { name })).toBeInTheDocument()
+    } finally {
+      overwriteGetLocale(() => 'en')
+    }
   })
 
   it('offers Light, Dark and System, with System chosen when nothing is stored', async () => {
@@ -93,7 +106,7 @@ describe('theme-switch.svelte', () => {
 
     expect(root().classList.contains('dark')).toBe(true)
     expect(root().style.colorScheme).toBe('dark')
-    expect(meta.content).toBe('#000000')
+    expect(meta.content).toBe('#101010')
     expect(localStorage.getItem('theme-preference')).toBe('dark')
     await expect
       .element(page.getByRole('radio', { name: 'Dark' }))

@@ -1,7 +1,7 @@
 import { createRawSnippet } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { page as appPage } from '$app/state'
 import { CAPABILITIES, type Capabilities } from '$lib/access/capabilities'
 import AppShell from '$lib/components/app-shell.svelte'
@@ -716,6 +716,94 @@ describe('assistant panel', () => {
     await expect
       .element(page.getByTestId('assistant-provider-setup'))
       .toHaveAttribute('href', '/settings/llm')
+  })
+
+  describe('line breaks (wish: Zeilenumbruch im Chatfenster)', () => {
+    const field = () => page.getByTestId('assistant-composer-input')
+    const asked = () => calls.filter((c) => c.url === '/api/chat')
+    const routed = () => calls.filter((c) => c.url === '/api/assistant/route')
+    const onTouch = () => {
+      const real = window.matchMedia.bind(window)
+      vi.spyOn(window, 'matchMedia').mockImplementation((q) =>
+        q === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(q),
+      )
+    }
+    afterEach(() => vi.restoreAllMocks())
+
+    it('panel: Shift+Enter breaks the line, Enter sends, and the message keeps its lines', async () => {
+      await openPanel()
+      await field().click()
+      await userEvent.keyboard('one{Shift>}{Enter}{/Shift}two')
+      await expect.element(field()).toHaveValue('one\ntwo')
+      expect(asked()).toHaveLength(0)
+      await userEvent.keyboard('{Enter}')
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      expect(asked()[0].body).toMatchObject({ message: 'one\ntwo' })
+      await vi.waitFor(() =>
+        expect(document.querySelector('.chat-markdown--user br')).not.toBeNull(),
+      )
+    })
+
+    it('top bar: the same keys, and the words reach the brain with their lines', async () => {
+      renderShell()
+      await barInput().click()
+      await userEvent.keyboard('one{Shift>}{Enter}{/Shift}two')
+      await expect.element(barInput()).toHaveValue('one\ntwo')
+      expect(routed()).toHaveLength(0)
+      await userEvent.keyboard('{Enter}')
+      await vi.waitFor(() => expect(routed()).toHaveLength(1))
+      expect(routed()[0].body).toMatchObject({ text: 'one\ntwo' })
+      // The question goes on to the chat with its lines.
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      expect(asked()[0].body).toMatchObject({ message: 'one\ntwo' })
+    })
+
+    it('touch: Enter breaks the line in both fields; the button sends', async () => {
+      onTouch()
+      await openPanel()
+      await field().click()
+      await userEvent.keyboard('one{Enter}two')
+      await expect.element(field()).toHaveValue('one\ntwo')
+      expect(asked()).toHaveLength(0)
+      await page.getByTestId('assistant-send').click()
+      await vi.waitFor(() => expect(asked()).toHaveLength(1))
+      const before = routed().length
+      await barInput().click()
+      await userEvent.keyboard('a{Enter}b')
+      await expect.element(barInput()).toHaveValue('a\nb')
+      expect(routed()).toHaveLength(before)
+    })
+
+    it('never sends while an IME composition is open', async () => {
+      await openPanel()
+      await field().fill('にほん')
+      await barInput().fill('にほん')
+      for (const el of [field().element(), barInput().element()])
+        el.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            isComposing: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      await expect.element(field()).toHaveValue('にほん')
+      await expect.element(barInput()).toHaveValue('にほん')
+      expect([...asked(), ...routed()]).toHaveLength(0)
+    })
+
+    it('grows with the text up to a limit, then scrolls, and shrinks back', async () => {
+      await openPanel()
+      const height = () => field().element().getBoundingClientRect().height
+      const one = height()
+      await field().fill('1\n2\n3')
+      await expect.poll(height).toBeCloseTo(one * 3, 0)
+      await field().fill(Array.from({ length: 30 }, (_, i) => i).join('\n'))
+      await expect.poll(height).toBeCloseTo(one * 8, 0)
+      expect(field().element().scrollHeight).toBeGreaterThan(height())
+      await field().fill('')
+      await expect.poll(height).toBeCloseTo(one, 0)
+    })
   })
 
   describe('the composer (Contribute: voice input, the speaker, attached documents)', () => {

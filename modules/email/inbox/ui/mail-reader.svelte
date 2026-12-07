@@ -66,7 +66,7 @@
     <input type="hidden" name="messageId" value={reader.id} />
     <Button type="submit" size="sm" variant="outline" disabled={busy} data-testid={testid}>
       {#if icon}<Star
-          class={action === 'unstar' ? 'fill-current text-amber-500' : ''}
+          class={action === 'unstar' ? 'fill-current text-amber-500 dark:text-(--tone-yellow)' : ''}
           aria-hidden="true"
         />{/if}
       {label}

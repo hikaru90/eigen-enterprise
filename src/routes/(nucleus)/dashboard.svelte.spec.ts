@@ -276,8 +276,8 @@ describe('dashboard.svelte', () => {
     }
     // The theme itself turns dark: the card token the stages use is a dark grey with light text.
     const root = getComputedStyle(document.documentElement)
-    expect(root.getPropertyValue('--card').trim()).toBe('#262626')
-    expect(root.getPropertyValue('--card-foreground').trim()).toBe('#f2f2f2')
+    expect(root.getPropertyValue('--card').trim()).toBe('#1d1d1d')
+    expect(root.getPropertyValue('--card-foreground').trim()).toBe('#e4e4e2')
   })
 
   it('Customize hides and reorders sections; each change is saved as the whole choice', async () => {

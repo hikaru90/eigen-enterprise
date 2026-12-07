@@ -90,7 +90,7 @@
                     width={node.size}
                     height={node.size}
                     rx={node.corner}
-                    fill={i === 0 ? '#F5D90A' : 'currentColor'}
+                    fill={i === 0 ? 'var(--mark-memory)' : 'currentColor'}
                   ><title>{node.label}</title></rect>
                 {/each}
               </svg>

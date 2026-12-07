@@ -168,7 +168,7 @@
 {:else if status}
   {#if recoveryCode}
     <section
-      class="mt-8 space-y-3 rounded-lg border-2 border-amber-500/70 p-4"
+      class="mt-8 space-y-3 rounded-lg border-2 border-amber-500/70 dark:border-warning/35 p-4"
       data-testid="backups-recovery-code"
     >
       <h3 class="text-sm font-semibold">{m.settings_backups_code_title()}</h3>
@@ -227,9 +227,9 @@
           {:else if status.health.state === 'running'}
             {m.settings_backups_health_running()}
           {:else if status.health.state === 'failed'}
-            <span class="text-red-700">{m.settings_backups_health_failed({ error: status.health.error })}</span>
+            <span class="text-red-700 dark:text-destructive">{m.settings_backups_health_failed({ error: status.health.error })}</span>
           {:else}
-            <span class="text-red-700">{m.settings_backups_health_missed({ message: status.health.message })}</span>
+            <span class="text-red-700 dark:text-destructive">{m.settings_backups_health_missed({ message: status.health.message })}</span>
           {/if}
         </p>
         {#if status.configured}
@@ -316,7 +316,7 @@
                 <tr data-testid="backups-run" data-status={r.status}>
                   <td class="px-3 py-2 whitespace-nowrap">{when(r.startedAt)}</td>
                   <td class="px-3 py-2">
-                    <span class={r.status === 'failed' ? 'text-red-700' : ''}>{result(r)}</span>
+                    <span class={r.status === 'failed' ? 'text-red-700 dark:text-destructive' : ''}>{result(r)}</span>
                     {#if r.error}<span class="block text-xs text-foreground/60">{r.error}</span
                       >{/if}
                   </td>
@@ -337,7 +337,7 @@
         <h3 class="text-sm font-semibold">{m.settings_backups_restorable()}</h3>
         {#if restoring && job}
           <p
-            class="rounded-lg border border-amber-500/70 px-4 py-3 text-xs"
+            class="rounded-lg border border-amber-500/70 dark:border-warning/35 px-4 py-3 text-xs"
             data-testid="backups-restoring"
           >
             {m.settings_backups_restoring({ when: snapshotWhen(job.startedAt) })}
@@ -394,7 +394,7 @@
                           size: size(mine.checked.files.reduce((n, f) => n + f.size, 0) + mine.checked.blobBytes),
                         })}
                       {:else}
-                        <span class="text-red-700">{m.settings_backups_check_failed()}</span>
+                        <span class="text-red-700 dark:text-destructive">{m.settings_backups_check_failed()}</span>
                         <span class="text-foreground/70">{mine.error}</span>
                       {/if}
                     </td>
@@ -424,7 +424,7 @@
                           href={resolve('/(nucleus)/settings/backups/restore/[snapshot]', {
                             snapshot: snap.id,
                           })}
-                          class="inline-flex h-8 items-center border border-border px-2.5 text-xs hover:border-red-700"
+                          class="inline-flex h-8 items-center border border-border px-2.5 text-xs hover:border-red-700 dark:hover:border-destructive"
                           data-testid="backups-restore">{m.settings_backups_restore_link()}</a
                         >
                       </div>

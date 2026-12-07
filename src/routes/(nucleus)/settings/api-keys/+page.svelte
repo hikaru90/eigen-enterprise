@@ -216,7 +216,7 @@
   </div>
 
   <Card.Root
-    class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] border border-black/10 bg-card"
+    class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] dark:shadow-none border border-black/10 bg-card dark:border-border"
   >
     <Card.Header>
       <Card.Title class="text-sm">{m.settings_apikeys_generate_title()}</Card.Title>
@@ -232,7 +232,7 @@
   </Card.Root>
 
   <Card.Root
-    class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] border border-black/10 bg-card"
+    class="ring-0 shadow-[4px_4px_0_0_rgb(17_17_17_/_0.08)] dark:shadow-none border border-black/10 bg-card dark:border-border"
   >
     <Card.Header>
       <Card.Title class="text-sm">{m.settings_apikeys_yours()}</Card.Title>
@@ -389,7 +389,7 @@
             aria-label={m.settings_apikeys_copy_key()}
           >
             {#if copied}
-              <Check class="size-4 text-green-500" strokeWidth={2} />
+              <Check class="size-4 text-green-500 dark:text-success" strokeWidth={2} />
             {:else}
               <CopyIcon class="size-4" strokeWidth={1.75} />
             {/if}
