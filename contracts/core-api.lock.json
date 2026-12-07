@@ -24889,6 +24889,124 @@
     },
     {
       "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.encryption_status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "encryptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "endedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "running",
+                      "succeeded",
+                      "failed"
+                    ],
+                    "type": "string"
+                  },
+                  "step": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "endedAt",
+                  "error",
+                  "id",
+                  "status",
+                  "step"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keyKeptAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastBackupAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "managed": {
+            "type": "boolean"
+          },
+          "plainCopiesGoneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "none",
+              "connected",
+              "moving",
+              "encrypted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "encryptedAt",
+          "job",
+          "keyKeptAt",
+          "lastBackupAt",
+          "managed",
+          "plainCopiesGoneAt",
+          "state"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
         "always": true,
         "gated": false,
         "risk": "external"

@@ -59,6 +59,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   // approval-mode settings page was removed; the mode is picked under the chat
   // composer, and PUT /api/approvals/mode keeps its own admin check.
   { prefix: '/settings/backups', capability: 'backups.manage' },
+  // Encrypting the server hands out a recovery code: the owner's alone, like backups.
+  { prefix: '/settings/encryption', capability: 'backups.manage' },
   // Where Drive keeps its files (disk or an S3 bucket, plan/phase-drive-storage.md): owner and admins.
   { prefix: '/settings/drive-storage', capability: 'company.manage' },
   { prefix: '/settings/export', capability: 'export.manage' },

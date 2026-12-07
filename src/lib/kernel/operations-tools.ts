@@ -25,6 +25,7 @@ export const KERNEL_OPERATIONS_TOOL_NAMES = [
   'kernel.backup_run',
   'kernel.release_install',
   'kernel.release_status',
+  'kernel.encryption_status',
   'kernel.release_rollback',
 ] as const
 
@@ -50,6 +51,17 @@ export type ReleaseStatus = {
   rollback: { to: string | null; refused: string | null } | null
 }
 
+/** Settings → Encryption as data (ee GET /v1/volume); no code and no key is in it. */
+export type EncryptionStatus = {
+  state: 'none' | 'connected' | 'moving' | 'encrypted'
+  keyKeptAt: string | null
+  encryptedAt: string | null
+  plainCopiesGoneAt: string | null
+  managed: boolean
+  lastBackupAt: string | null
+  job: { id: string; status: 'running' | 'succeeded' | 'failed'; step: string; error: string | null; endedAt: string | null } | null
+}
+
 export type LogoOutcome = { ok: true } | { ok: false; status: number; error: string }
 
 export type OperationsPort = {
@@ -62,6 +74,8 @@ export type OperationsPort = {
   runBackup(author: string): Promise<{ runId: string }>
   /** Settings → Updates' load (ee upgrade + latestRelease). */
   releaseStatus(): Promise<ReleaseStatus>
+  /** Settings → Encryption's load (ee volume). */
+  encryptionStatus(): Promise<EncryptionStatus>
   /** Starts the update to `release` (ee startUpgrade); `author` is `human:<id>`. */
   installRelease(release: string, author: string): Promise<{ jobId: string; status: string }>
   /** Puts the release before back live (ee rollback); `to` picks one of the kept releases. */
@@ -135,6 +149,18 @@ const releaseStatusOutput = z.object({
     })
     .nullable(),
   rollback: z.object({ to: z.string().nullable(), refused: z.string().nullable() }).nullable(),
+})
+
+const encryptionStatusOutput = z.object({
+  state: z.enum(['none', 'connected', 'moving', 'encrypted']),
+  keyKeptAt: z.string().nullable(),
+  encryptedAt: z.string().nullable(),
+  plainCopiesGoneAt: z.string().nullable(),
+  managed: z.boolean(),
+  lastBackupAt: z.string().nullable(),
+  job: z
+    .object({ id: z.string(), status: z.enum(['running', 'succeeded', 'failed']), step: z.string(), error: z.string().nullable(), endedAt: z.string().nullable() })
+    .nullable(),
 })
 
 const okSchema = z.object({ ok: z.literal(true) })
@@ -262,6 +288,20 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       handler: async (ctx) => {
         await personWith(port, ctx, 'updates.manage')
         return port.releaseStatus()
+      },
+    },
+    {
+      name: 'kernel.encryption_status',
+      module: 'kernel',
+      summary:
+        'Read Settings → Encryption: whether this server’s data (database, files, logs) is on an encrypted volume (state encrypted, since encryptedAt), where its key is kept, whether the old unencrypted copies are gone, and the last move with its step and error. Owner only. Starting it is the owner’s click, because it shows a recovery code.',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      outputSchema: encryptionStatusOutput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (ctx) => {
+        await personWith(port, ctx, 'backups.manage')
+        return port.encryptionStatus()
       },
     },
     {

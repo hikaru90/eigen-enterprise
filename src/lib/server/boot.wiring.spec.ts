@@ -911,6 +911,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'kernel.release_install',
   'kernel.release_rollback',
   'kernel.release_status',
+  'kernel.encryption_status',
   'members.group_create',
   'members.group_delete',
   'members.group_update',

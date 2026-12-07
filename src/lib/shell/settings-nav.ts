@@ -51,6 +51,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('drive-storage', () => m.settings_section_drive_storage(), '/settings/drive-storage'),
   // The owner's alone: backups hold the company's recovery code (D11).
   section('backups', () => m.settings_section_backups(), '/settings/backups'),
+  // The owner's alone: the server's data on an encrypted volume (plan/phase-server-encryption.md).
+  section('encryption', () => m.settings_section_encryption(), '/settings/encryption'),
   // The owner's alone: everything the company owns, in open formats (plan/phase-export.md).
   section('export', () => m.settings_section_export(), '/settings/export'),
 ]

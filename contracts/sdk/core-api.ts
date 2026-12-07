@@ -4162,6 +4162,24 @@ export type CoreApiTools = {
       "runId": string
     }
   }
+  "kernel.encryption_status": {
+    input: Record<string, never>
+    output: {
+      "encryptedAt": string | null
+      "job": ({
+        "endedAt": string | null
+        "error": string | null
+        "id": string
+        "status": "running" | "succeeded" | "failed"
+        "step": string
+      }) | null
+      "keyKeptAt": string | null
+      "lastBackupAt": string | null
+      "managed": boolean
+      "plainCopiesGoneAt": string | null
+      "state": "none" | "connected" | "moving" | "encrypted"
+    }
+  }
   "kernel.export_company": {
     input: Record<string, never>
     output: {
@@ -7304,6 +7322,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.approvals_decide",
   "kernel.approvals_list",
   "kernel.backup_run",
+  "kernel.encryption_status",
   "kernel.export_company",
   "kernel.export_delete",
   "kernel.export_list",

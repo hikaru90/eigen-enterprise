@@ -27,6 +27,7 @@ import { callEe, refusal } from './control-client.ts'
 import { DEFAULT_WATCH } from './upgrade-watch.ts'
 import type { UpgradeOutcome } from './upgrade.ts'
 import { holdWatchdog, WATCHDOG_TICK_MS } from './watchdog.ts'
+import { volumeCommand } from './volume/command.ts'
 import { parseContributeHubFlag } from './contribute-hub.ts'
 import { parseModuleHubFlag, parseModuleHubKeyFlags } from './hub-key.ts'
 
@@ -71,6 +72,13 @@ const USAGE = `ee — the company's init (plan/phase-substrate.md)
   ee managed enroll --control-plane <https origin> --token <enroll token>
                                          (hand this server to a hosting control plane; it then polls it)
   ee managed status
+
+  ee volume status
+  ee volume connect                      (one-time connection code from eCloud, read from stdin)
+  ee volume recovery                     (show a new recovery code for the volume; it is kept nowhere)
+  ee volume encrypt                      (recovery code on stdin; moves the server data onto an encrypted volume)
+  ee volume unlock [--recovery]          (run by eevolume.service at boot; --recovery: eCloud is gone, open it
+                                          with the recovery code from stdin)
 
   ee daemon        (run by ee.service)
   ee render-env    (run by ee-env.service at boot)
@@ -337,6 +345,8 @@ async function main(argv: string[]): Promise<void> {
       if (!values['control-plane'] || !values.token) throw new Error('--control-plane <https origin> and --token <enroll token> are required')
       return print(call('POST', '/v1/managed/enroll', { controlPlane: values['control-plane'], token: values.token, author: who() }))
     }
+    case 'volume':
+      return volumeCommand(sys, rest, { call, print, who, readStdin })
     case 'render-env': {
       const secrets = await SecretStore.open(sys)
       const repo = new CompanyRepo(sys, PATHS.company)

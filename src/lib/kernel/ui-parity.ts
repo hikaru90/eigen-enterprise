@@ -70,6 +70,8 @@ const GITHUB_TOKEN = 'A GitHub token: a credential a person pastes.'
 const INTEGRATION =
   'An external integration (webhook endpoint or connected agent) with its own signing secret or callback token.'
 const BACKUP_STORAGE = 'Backup storage credentials (S3 bucket keys), typed and tested by the owner.'
+const ENCRYPTION =
+  'The connection code and the recovery code of the server’s encrypted volume: secrets that must not pass through a model. The CLI has `ee volume`.'
 const RESTORE = 'Replaces the whole company’s data (the running app included) with a snapshot.'
 const WIPE =
   'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
@@ -533,6 +535,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/backups ?/save': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups ?/test': human(BACKUP_STORAGE),
   '/(nucleus)/settings/backups/restore/[snapshot] ?/restore': human(RESTORE),
+  '/(nucleus)/settings/encryption ?/connect': human(ENCRYPTION),
+  '/(nucleus)/settings/encryption ?/recovery': human(ENCRYPTION),
+  '/(nucleus)/settings/encryption ?/encrypt': human(ENCRYPTION),
   '/(nucleus)/settings/drive-storage ?/copy': tool('drive.storage_migrate_start'),
   '/(nucleus)/settings/drive-storage ?/save': tool('drive.storage_set_s3'),
   '/(nucleus)/settings/drive-storage ?/test': tool('drive.storage_test'),

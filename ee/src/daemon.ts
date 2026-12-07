@@ -33,6 +33,9 @@ import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
 import { usageRoute, usageTarget } from './usage.ts'
 import { RESTORE_UNIT } from './backup/restore.ts'
+import { ENCRYPT_UNIT } from './volume/layout.ts'
+import { launchMove } from './volume/move.ts'
+import { volumeRoute, VolumeService, type VolumeServiceDeps } from './volume/service.ts'
 import { httpProbe, Watchdog, watchdogHeld, watchdogTargets, type ContractCache, type WatchdogDeps } from './watchdog.ts'
 
 /**
@@ -61,6 +64,8 @@ export class Ee {
   readonly previews: PreviewService
   /** Module workloads (modules.ts, plan/phase-upgrades-u2.md §5). */
   readonly modules: ModuleService
+  /** Settings → Encryption: the encrypted data volume (volume/, plan/phase-server-encryption.md). */
+  readonly volume: VolumeService
   /** Restarts a hung live slot (watchdog.ts); the daemon runs its steps. */
   readonly watchdog: Watchdog
   /** The edge as the last reconcile rendered it from desired state (previews are added on load). */
@@ -76,6 +81,7 @@ export class Ee {
     previewDeps: Partial<PreviewDeps> = {},
     moduleDeps: Partial<ModuleServiceDeps> = {},
     watchdogDeps: Partial<WatchdogDeps> = {},
+    volumeDeps: Partial<VolumeServiceDeps> = {},
   ) {
     this.repo = new CompanyRepo(sys, PATHS.company)
     this.backups = new BackupService({
@@ -144,6 +150,7 @@ export class Ee {
       unitActive: () => unitActive(UPGRADE_UNIT),
       otherBusy: async () => {
         if (await unitActive(`${FLEET_UPGRADE_UNIT}.service`)) return 'the hosting provider is updating this server; wait for it to finish'
+        if (await unitActive(ENCRYPT_UNIT)) return 'the server data is being encrypted; wait for it to finish'
         return this.restore.busy()
       },
       // U3: the upgrade report and `ee rollback` (rollback-box.ts).
@@ -183,6 +190,29 @@ export class Ee {
       exclusive: (fn) => this.exclusive(fn),
       ...moduleDeps,
     })
+    this.volume = new VolumeService({
+      sys,
+      cloud: { fetch: (...a) => fetch(...a), now: () => sys.now().getTime() },
+      serverName: async () => {
+        const host = (await this.repo.read()).settings.consoleHost
+        if (!host) throw new Error('this server has no console address yet')
+        return host
+      },
+      managed: async () => (await this.repo.read()).settings.managed !== null,
+      lastBackupAt: async () => (await this.backups.status()).runs.find((r) => r.status === 'succeeded')?.endedAt ?? null,
+      busy: async () => {
+        if (await unitActive(UPGRADE_UNIT)) return 'an update is running; wait for it to finish'
+        if ((await this.backups.status()).runs.some((r) => r.status === 'running')) return 'a backup is running; wait for it to finish'
+        return this.restore.busy()
+      },
+      launch: (id) => launchMove(sys, id),
+      unitActive: () => unitActive(ENCRYPT_UNIT),
+      emit: async (type, message, data) => {
+        emit(this.journal, sys, type, null, message, data)
+        await saveJournal(sys, this.journal)
+      },
+      ...volumeDeps,
+    })
     const contracts: ContractCache = new Map()
     this.watchdog = new Watchdog({
       now: () => sys.now().getTime(),
@@ -212,6 +242,7 @@ export class Ee {
     if (await active(UPGRADE_UNIT)) return 'an update from Settings → Updates is running'
     if (await active(`${FLEET_UPGRADE_UNIT}.service`)) return 'the hosting provider is updating this server'
     if (await active(RESTORE_UNIT)) return 'a restore is running'
+    if (await active(ENCRYPT_UNIT)) return 'the server data is being encrypted'
     return this.restore.busyNow()
   }
 
@@ -445,6 +476,10 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
       if (url.pathname.startsWith('/v1/upgrade')) {
         const u = await upgradeRoute(ee.upgrades, route, () => body(req))
         if (u) return send(res, u.status, u.data)
+      }
+      if (url.pathname.startsWith('/v1/volume')) {
+        const v = await volumeRoute(ee.volume, route, () => body(req))
+        if (v) return send(res, v.status, v.data)
       }
       if (route === 'POST /v1/managed/enroll') {
         // The token is a one-time secret: it goes to the control plane only, never into a log or the journal.

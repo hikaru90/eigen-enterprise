@@ -23,7 +23,7 @@ describe('settings sub-navigation', () => {
       'Updates',
       'Drive storage',
     ])
-    expect(settingsSections(owner).map((s) => s.id).slice(-2)).toEqual(['backups', 'export'])
+    expect(settingsSections(owner).map((s) => s.id).slice(-3)).toEqual(['backups', 'encryption', 'export'])
   })
   it('has no Company brain link (86953958: the Ask bar\'s brain icon is the way in) and no Brand link (8a2ddc1d: Brand is under Company)', () => {
     expect(SETTINGS_SECTIONS.some((s) => s.id === 'company-brain' || s.href === '/m/memory/settings')).toBe(false)

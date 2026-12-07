@@ -395,6 +395,31 @@ export type LatestRelease = {
   state: 'newer' | 'rebuild' | 'installed' | 'older'
 }
 
+/** The encrypted data volume (Settings → Encryption, ee/src/volume/service.ts). */
+export type VolumeStep = 'handover' | 'checking' | 'creating' | 'copying' | 'stopping' | 'final-copy' | 'switching' | 'starting' | 'wiping' | 'done'
+export type VolumeJob = {
+  id: string
+  author: string
+  status: 'running' | 'succeeded' | 'failed'
+  step: VolumeStep
+  startedAt: string
+  updatedAt: string
+  endedAt: string | null
+  error: string | null
+  log: string[]
+}
+export type VolumeInfo = {
+  state: 'none' | 'connected' | 'moving' | 'encrypted'
+  /** Where the key is kept. */
+  cloud: string | null
+  encryptedAt: string | null
+  /** The unencrypted copies are overwritten and gone. */
+  wipedAt: string | null
+  managed: boolean
+  backup: { lastAt: string | null; fresh: boolean }
+  job: VolumeJob | null
+}
+
 /** A Drive folder previewed on this box (plan/phase-drive-app-preview.md, the ee ↔ kernel contract). */
 export type PreviewState = 'installing' | 'starting' | 'running' | 'failed' | 'stopped'
 
@@ -463,6 +488,26 @@ export class EeClient {
   /** Put the release before back live (no restore); ee refuses below the downgrade floor. */
   rollback(i: { author: string; to?: string }): Promise<{ from: string; to: string }> {
     return this.call('POST', '/v1/upgrade/rollback', i)
+  }
+
+  /** Whether this server's data is encrypted, and the move onto the encrypted volume. */
+  volume(): Promise<VolumeInfo> {
+    return this.call('GET', '/v1/volume')
+  }
+
+  /** Connect to eCloud, which keeps the key, with the operator's one-time code. */
+  connectVolume(i: { code: string; author: string }): Promise<{ cloud: string }> {
+    return this.call('POST', '/v1/volume/connect', i)
+  }
+
+  /** A new recovery code; ee keeps none, the person does. */
+  volumeRecoveryCode(i: { author: string }): Promise<{ recoveryCode: string }> {
+    return this.call('POST', '/v1/volume/recovery', i)
+  }
+
+  /** Start moving the server's data onto the encrypted volume. */
+  encryptVolume(i: { recoveryCode: string; author: string }): Promise<{ job: VolumeJob }> {
+    return this.call('POST', '/v1/volume/encrypt', i)
   }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {

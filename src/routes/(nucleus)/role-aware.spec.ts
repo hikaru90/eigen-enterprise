@@ -78,6 +78,7 @@ import { load as driveGithub } from '../../../modules/repos/routes/drive/github/
 import { load as website } from '../../../modules/website/routes/m/website/+page.server'
 import { load as brainOverview } from './m/memory/overview/+page.server'
 import { _backupsDeps, load as backups } from './settings/backups/+page.server'
+import { _encryptionDeps, load as encryption } from './settings/encryption/+page.server'
 import { load as company } from './settings/company/+page.server'
 import { _driveStorageDeps, load as driveStorage } from './settings/drive-storage/+page.server'
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
@@ -94,6 +95,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/domains': { path: '/settings/domains', load: domains as Load },
   '/settings/members': { path: '/settings/members', load: members as Load },
   '/settings/backups': { path: '/settings/backups', load: backups as Load },
+  '/settings/encryption': { path: '/settings/encryption', load: encryption as Load },
   '/settings/drive-storage': { path: '/settings/drive-storage', load: driveStorage as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
@@ -137,6 +139,12 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
   beforeEach(() => {
     // No boot here: an empty, ready module table (Settings → Company places a traces embed).
     clearLoadedModules()
+    _encryptionDeps.client = () =>
+      ({
+        volume: async () => {
+          throw new SubstrateUnavailableError('not on a box in this spec')
+        },
+      }) as never
     _backupsDeps.client = () =>
       ({
         backups: async () => {
@@ -201,6 +209,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
       '/settings/company',
       '/settings/domains',
       '/settings/drive-storage',
+      '/settings/encryption',
       '/settings/export',
       '/settings/members',
       '/settings/modules',

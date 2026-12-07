@@ -258,6 +258,7 @@ function liveOperationsPort(): OperationsPort {
     removeLogo: async (userId) => (await live()).removeLogo(userId),
     runBackup: async (author) => (await live()).runBackup(author),
     releaseStatus: async () => (await live()).releaseStatus(),
+    encryptionStatus: async () => (await live()).encryptionStatus(),
     installRelease: async (release, author) => (await live()).installRelease(release, author),
     rollbackRelease: async (author, to) => (await live()).rollbackRelease(author, to),
   }

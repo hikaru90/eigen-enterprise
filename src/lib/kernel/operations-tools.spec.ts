@@ -35,6 +35,10 @@ function setup() {
       calls.push(['runBackup', author])
       return { runId: 'run-1' }
     },
+    encryptionStatus: async () => {
+      calls.push(['encryptionStatus'])
+      return { state: 'encrypted', keyKeptAt: 'https://cloud.example.com', encryptedAt: '2026-12-08T10:00:00.000Z', plainCopiesGoneAt: null, managed: false, lastBackupAt: null, job: null }
+    },
     releaseStatus: async () => {
       calls.push(['releaseStatus'])
       return {
@@ -76,7 +80,7 @@ function setup() {
 describe('company operations tools', () => {
   it('are the logo, backup-now and release-install tools, each always behind the owner’s approval', () => {
     const { registry } = setup()
-    for (const name of KERNEL_OPERATIONS_TOOL_NAMES.filter((n) => n !== 'kernel.release_status')) {
+    for (const name of KERNEL_OPERATIONS_TOOL_NAMES.filter((n) => n !== 'kernel.release_status' && n !== 'kernel.encryption_status')) {
       expect(registry.get(name)).toMatchObject({ auditClass: 'mutate', approvalAlways: true })
     }
   })
@@ -134,6 +138,13 @@ describe('company operations tools', () => {
     expect(out).toMatchObject({ latest: { release: 'eigenenterprise-0.5.36-a12f40909743', state: 'newer' } })
     expect(calls).toEqual([['releaseStatus']])
     await expect(registry.execute('kernel.release_status', {}, bareAgent)).rejects.toMatchObject({ code: 'no_person' })
+  })
+
+  it('reads the encryption of the server for the owner only', async () => {
+    const { registry } = setup()
+    expect(registry.get('kernel.encryption_status')).toMatchObject({ auditClass: 'read' })
+    expect(await registry.execute('kernel.encryption_status', {}, owner)).toMatchObject({ state: 'encrypted' })
+    await expect(registry.execute('kernel.encryption_status', {}, admin)).rejects.toMatchObject({ code: 'permission_denied' })
   })
 
   it('release_rollback puts the release before back, as the owner, behind the owner’s approval (destructive)', async () => {

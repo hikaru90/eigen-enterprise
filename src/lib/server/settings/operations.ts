@@ -30,6 +30,18 @@ export const liveOperationsPort: OperationsPort = {
     const { run } = await new EeClient().runBackup({ author })
     return { runId: run.id }
   },
+  encryptionStatus: async () => {
+    const v = await new EeClient().volume()
+    return {
+      state: v.state,
+      keyKeptAt: v.cloud,
+      encryptedAt: v.encryptedAt,
+      plainCopiesGoneAt: v.wipedAt,
+      managed: v.managed,
+      lastBackupAt: v.backup.lastAt,
+      job: v.job && { id: v.job.id, status: v.job.status, step: v.job.step, error: v.job.error, endedAt: v.job.endedAt },
+    }
+  },
   releaseStatus: async () => {
     const client = new EeClient()
     const info = await client.upgrade()

@@ -290,6 +290,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'kernel.backup_run',
           'kernel.release_install',
           'kernel.release_status',
+          'kernel.encryption_status',
           'kernel.release_rollback',
           'kernel.module_release_status',
           'kernel.module_release_install',
