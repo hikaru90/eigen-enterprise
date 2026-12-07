@@ -41,6 +41,7 @@ const clip = (seconds: number) => {
 
 afterEach(() => {
   for (const url of urls.splice(0)) URL.revokeObjectURL(url)
+  localStorage.clear()
 })
 
 describe('voice-player.svelte', () => {
@@ -90,6 +91,31 @@ describe('voice-player.svelte', () => {
     const audio = page.getByTestId('voice-player-audio').element() as HTMLAudioElement
     await expect.poll(() => audio.currentTime).toBeCloseTo(2, 0)
     await expect.element(page.getByTestId('voice-player-time')).toHaveTextContent('0:02')
+  })
+
+  it('the speed button goes 1× → 1.5× → 2× → 1×, keeps the pitch, and is remembered in this browser', async () => {
+    const first = render(VoicePlayer, { src: clip(5), durationMs: 5_000 })
+    const button = page.getByTestId('voice-player-speed')
+    const audio = page.getByTestId('voice-player-audio').element() as HTMLAudioElement
+    await expect.element(button).toHaveTextContent('1×')
+    await page.getByTestId('voice-player-toggle').click()
+    await button.click()
+    await expect.element(button).toHaveTextContent('1.5×')
+    await expect.element(button).toHaveAccessibleName('Playback speed: 1.5×')
+    expect(audio.playbackRate).toBe(1.5)
+    expect(audio.preservesPitch).toBe(true)
+    await button.click()
+    expect(audio.playbackRate).toBe(2)
+    await page.getByTestId('voice-player-toggle').click()
+    first.unmount()
+
+    render(VoicePlayer, { src: clip(5), durationMs: 5_000, testid: 'later' })
+    await expect.element(page.getByTestId('later-speed')).toHaveTextContent('2×')
+    await page.getByTestId('later-toggle').click()
+    expect((page.getByTestId('later-audio').element() as HTMLAudioElement).playbackRate).toBe(2)
+    await page.getByTestId('later-toggle').click()
+    await page.getByTestId('later-speed').click()
+    await expect.element(page.getByTestId('later-speed')).toHaveTextContent('1×')
   })
 
   it('only one recording plays at a time', async () => {

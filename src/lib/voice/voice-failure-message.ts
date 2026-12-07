@@ -1,4 +1,5 @@
 import type { VoiceFailure } from './voice-message'
+import { m } from '$lib/paraglide/messages.js'
 import { chosenMicrophoneMessage } from './microphone'
 
 export const VOICE_FAILURE_TEXT = {
@@ -18,10 +19,11 @@ export const VOICE_FAILURE_TEXT = {
  */
 export function voiceFailureMessage(failure: VoiceFailure): string {
   switch (failure.reason) {
-    case 'permission':
-    case 'microphone':
     case 'recorder':
     case 'interrupted':
+      return failure.retryable ? m.voice_interrupted_kept() : VOICE_FAILURE_TEXT[failure.reason]
+    case 'permission':
+    case 'microphone':
     case 'empty':
       return VOICE_FAILURE_TEXT[failure.reason]
     case 'chosen-microphone':

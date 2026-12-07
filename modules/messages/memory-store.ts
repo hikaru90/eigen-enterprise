@@ -124,7 +124,16 @@ export class MemoryMessagesStore implements MessagesStore {
   async updateMessage(id: string, patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>) {
     const m = this.messages.get(id)
     if (m) Object.assign(m, patch)
-    if (patch.body !== undefined) this.embeddings.delete(id)
+    if (patch.body !== undefined) {
+      this.embeddings.delete(id)
+      if (m) m.voiceSummary = null
+    }
+  }
+  async setVoiceSummary(id: string, body: string, summary: string) {
+    const m = this.messages.get(id)
+    if (!m || m.deletedAt || m.body !== body) return false
+    m.voiceSummary = summary
+    return true
   }
   private searchable(id: string) {
     return this.ordered(id).filter((m) => !m.deletedAt && m.body !== '').reverse()

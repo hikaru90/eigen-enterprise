@@ -346,7 +346,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   messages: meta(
     inDm('t.conversation_id'),
     ['id', 'conversation_id', 'author_id', 'parent_id', 'created_at', 'edited_at', 'deleted_at', 'reply_to_id'],
-    ['body', 'call'],
+    ['body', 'call', 'voice_summary'],
   ),
   message_reactions: meta(dmMessage('t.message_id'), ['message_id', 'user_id', 'created_at'], ['emoji']),
   message_attachments: meta(

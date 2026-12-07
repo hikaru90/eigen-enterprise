@@ -11,6 +11,11 @@
  * (`clip-speech.ts`, Layer 1 of "silence never becomes text"): a clip with none is not
  * uploaded. That check reads decoded samples, never the live meter.
  *
+ * Phones (2026-12-07, "standby or a white screen"): the screen stays awake from the first second
+ * until the transcript is there (Screen Wake Lock, taken again when the page is visible again);
+ * whatever ends the recording early — the recorder, the track, a page that was frozen — keeps the
+ * audio so far and offers it.
+ *
  * The session is a plain state machine with injected browser APIs, so it runs without a
  * browser in unit tests. The writer turns its views into UI; nothing here knows about Svelte.
  */
@@ -41,6 +46,15 @@ export const WAVEFORM_BARS = 160
 export const TRANSCRIBING_TICK_MS = 250
 /** How often the mic level is read for the waveform and the timer. */
 export const WAVEFORM_INTERVAL_MS = 80
+
+/** How long a stopped recorder may take to hand over its last audio before the clip is made without it. */
+export const RECORDER_STOP_TIMEOUT_MS = 3000
+/**
+ * The speech check decodes this many timeslices (≈ 20 s) of a longer clip first: 5 minutes decoded
+ * are ≥ 26 MB of samples, which a phone's browser may answer by killing the page. Speech in the
+ * beginning settles it; only a silent beginning has the whole clip decoded.
+ */
+export const SPEECH_CHECK_HEAD_CHUNKS = 20
 
 /** VM-2: MIME types in order of preference; none supported means the recorder's own default. */
 const PREFERRED_MIME_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'] as const
@@ -94,6 +108,9 @@ export type VoiceMessageView = {
   failure: VoiceFailure | null
 }
 
+/** What the session needs of a WakeLockSentinel. */
+export type ScreenWakeLock = { readonly released: boolean; release: () => Promise<void> }
+
 /** The browser APIs the session uses; the defaults read the real globals at call time. */
 export type VoiceMessageDeps = {
   getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>
@@ -108,6 +125,10 @@ export type VoiceMessageDeps = {
   deviceStorage: DeviceStorage | null
   /** Lists the devices (to name a chosen microphone that failed). */
   enumerateDevices: () => Promise<DeviceInfo[]>
+  /** Keeps the screen on; `null` where the browser has no Screen Wake Lock. */
+  requestWakeLock: () => Promise<ScreenWakeLock | null>
+  /** Calls back when the page is hidden or visible again; returns the unsubscribe. */
+  watchVisibility: (onchange: (visible: boolean) => void) => () => void
 }
 
 export type VoiceMessageOptions = {
@@ -150,6 +171,16 @@ function browserDeps(): VoiceMessageDeps {
     now: () => performance.now(),
     deviceStorage: browserDeviceStorage(),
     enumerateDevices: () => navigator.mediaDevices.enumerateDevices(),
+    requestWakeLock: async () =>
+      typeof navigator !== 'undefined' && 'wakeLock' in navigator
+        ? navigator.wakeLock.request('screen')
+        : null,
+    watchVisibility: (onchange) => {
+      if (typeof document === 'undefined') return () => {}
+      const listener = () => onchange(document.visibilityState === 'visible')
+      document.addEventListener('visibilitychange', listener)
+      return () => document.removeEventListener('visibilitychange', listener)
+    },
   }
 }
 
@@ -205,12 +236,17 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
   let chunks: Blob[] = []
   /** The assembled clip, kept in memory until it is transcribed or discarded. */
   let clip: Blob | null = null
+  /** The clip's beginning, for the speech check of a long clip; null for a short one. */
+  let clipHead: Blob | null = null
   /** How long the assembled clip is (from start to the recorder's stop). */
   let clipMs = 0
   /** The clip passed the audio check (or could not be decoded); a Retry does not check it again. */
   let clipChecked = false
   let micOpen = false
   let startedAt = 0
+  /** Time the OS had the recorder paused: not part of the clip. */
+  let pausedMs = 0
+  let pausedAt: number | null = null
   let levels: number[] = [...SILENT_LEVELS]
   let upload: AbortController | null = null
 
@@ -221,6 +257,11 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
   let capTimer: ReturnType<typeof setTimeout> | null = null
   let waitTimer: ReturnType<typeof setInterval> | null = null
 
+  let wantsAwake = false
+  let wakeLock: ScreenWakeLock | null = null
+  let wakeLockPending = false
+  let unwatchVisibility: (() => void) | null = null
+
   function emit(next: Partial<VoiceMessageView>): void {
     view = { ...view, ...next }
     if (!silent) options.onchange?.(view)
@@ -228,9 +269,84 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
 
   function goIdle(): void {
     stopWaitTimer()
+    letSleep()
     levels = [...SILENT_LEVELS]
     view = IDLE_VOICE_VIEW
     if (!silent) options.onchange?.(view)
+  }
+
+  /* ————— the screen, the page in the background ————— */
+
+  function releaseWakeLock(lock: ScreenWakeLock): void {
+    void lock.release().catch((err) => console.warn('screen wake lock not released', err))
+  }
+
+  async function takeWakeLock(): Promise<void> {
+    if (wakeLockPending || (wakeLock && !wakeLock.released)) return
+    wakeLockPending = true
+    try {
+      const lock = await deps.requestWakeLock()
+      if (lock && !wantsAwake) releaseWakeLock(lock)
+      else wakeLock = lock
+    } catch (err) {
+      // refused (battery saver, page hidden): the recording goes on, the phone may sleep
+      console.warn('screen wake lock refused', err)
+    } finally {
+      wakeLockPending = false
+    }
+  }
+
+  /** From the first second of a recording until it is transcribed, dropped or failed. */
+  function stayAwake(): void {
+    wantsAwake = true
+    unwatchVisibility ??= deps.watchVisibility(onVisibility)
+    void takeWakeLock()
+  }
+
+  function letSleep(): void {
+    wantsAwake = false
+    unwatchVisibility?.()
+    unwatchVisibility = null
+    if (wakeLock && !wakeLock.released) releaseWakeLock(wakeLock)
+    wakeLock = null
+  }
+
+  function onVisibility(visible: boolean): void {
+    if (visible) void takeWakeLock()
+    const current = recorder
+    if (!current || view.phase !== 'recording') return
+    if (!visible) {
+      // the page may be frozen from here on: have the audio so far
+      if (current.state === 'recording') current.requestData()
+      return
+    }
+    if (current.state === 'inactive' || stream?.getTracks().some((t) => t.readyState === 'ended')) {
+      void endEarly(current, 'interrupted')
+      return
+    }
+    resumeRecorder(current)
+    // iOS interrupts the meter's context in the background (display only)
+    void audioContext?.resume().catch(() => {})
+  }
+
+  function resumeRecorder(current: MediaRecorder): void {
+    if (current.state === 'paused') current.resume()
+  }
+
+  /** How much was recorded: without pauses, and never over the cap (a frozen page's clock runs on). */
+  function recordedMs(): number {
+    const paused = pausedMs + (pausedAt === null ? 0 : deps.now() - pausedAt)
+    return Math.min(VOICE_MESSAGE_MAX_MS, deps.now() - startedAt - paused)
+  }
+
+  function armCap(): void {
+    capTimer = setTimeout(
+      () => {
+        if (recordedMs() >= VOICE_MESSAGE_MAX_MS) void send()
+        else armCap()
+      },
+      Math.max(TRANSCRIBING_TICK_MS, VOICE_MESSAGE_MAX_MS - recordedMs()),
+    )
   }
 
   /* ————— the microphone, the meter, the timers ————— */
@@ -297,13 +413,17 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
 
   function tick(): void {
     levels = [...levels.slice(1), readLevel()]
-    emit({ elapsedMs: deps.now() - startedAt, levels })
+    emit({ elapsedMs: recordedMs(), levels })
   }
 
   /** Releases the microphone; `onstop` fires once for every recording that began. */
   function releaseMicrophone(): void {
     if (stream) {
-      for (const track of stream.getTracks()) track.stop()
+      for (const track of stream.getTracks()) {
+        track.onended = null
+        track.onunmute = null
+        track.stop()
+      }
       stream = null
     }
     if (micOpen) {
@@ -319,8 +439,55 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
       current.ondataavailable = null
       current.onerror = null
       current.onstop = null
+      current.onpause = null
+      current.onresume = null
     }
     return current
+  }
+
+  /** Stops a detached recorder and waits for its last audio — not forever: a frozen one never answers. */
+  async function stopRecorder(current: MediaRecorder): Promise<void> {
+    if (current.state === 'inactive') return
+    const into = chunks
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        console.warn('the recorder did not stop in time; using the audio it handed over')
+        resolve()
+      }, RECORDER_STOP_TIMEOUT_MS)
+      const done = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      current.ondataavailable = (event) => {
+        if (event.data.size > 0) into.push(event.data)
+      }
+      current.onstop = done
+      try {
+        current.stop()
+      } catch (err) {
+        console.warn('the recorder could not be stopped', err)
+        done()
+      }
+    })
+    current.ondataavailable = null
+    current.onstop = null
+  }
+
+  /** The recording ended without Send: keep what there is and offer it. */
+  async function endEarly(
+    current: MediaRecorder,
+    reason: 'recorder' | 'interrupted',
+  ): Promise<void> {
+    if (recorder !== current || view.phase !== 'recording') return
+    const mine = epoch
+    const endedMs = recordedMs()
+    stopTimers()
+    detachRecorder()
+    if (current.state !== 'inactive') await stopRecorder(current)
+    // sent or discarded while the recorder was stopping
+    if (mine !== epoch || view.phase !== 'recording') return
+    keepClip(current, endedMs)
+    fail({ reason, retryable: clip !== null })
   }
 
   /** Everything a recording holds, dropped: recorder, meter, timers, mic. */
@@ -340,6 +507,14 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
 
   /* ————— the clip ————— */
 
+  function keepClip(from: MediaRecorder | null, lengthMs: number): void {
+    const head = chunks.length > SPEECH_CHECK_HEAD_CHUNKS ? chunks.slice(0, SPEECH_CHECK_HEAD_CHUNKS) : null
+    clip = assembleClip(from)
+    clipHead = clip && head ? new Blob(head, { type: clip.type }) : null
+    clipMs = Math.round(lengthMs)
+    clipChecked = false
+  }
+
   function assembleClip(from: MediaRecorder | null): Blob | null {
     const parts = chunks
     chunks = []
@@ -354,6 +529,7 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     stopWaitTimer()
     closeAudioContext()
     releaseMicrophone()
+    letSleep()
     emit({ phase: 'failed', failure })
     if (!silent) options.onerror?.(failure)
   }
@@ -363,7 +539,14 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
    * decode (unsupported codec) cannot be judged, so it counts as sound: it is uploaded and a
    * warning is logged — Layer 2 on the server still judges what comes back.
    */
-  async function clipHasSound(blob: Blob): Promise<boolean> {
+  async function clipHasSound(blob: Blob, head: Blob | null): Promise<boolean> {
+    if (head) {
+      try {
+        if (clipHasSpeechLevelSound(await deps.decodeClip(head))) return true
+      } catch (err) {
+        console.warn('the beginning of the voice clip could not be decoded; decoding all of it', err)
+      }
+    }
     try {
       return clipHasSpeechLevelSound(await deps.decodeClip(blob))
     } catch (err) {
@@ -380,11 +563,12 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     if (!clip) return
     if (!clipChecked) {
       emit({ phase: 'transcribing', transcribingElapsedMs: 0, failure: null })
-      const sound = await clipHasSound(clip)
+      const sound = await clipHasSound(clip, clipHead)
       if (forEpoch !== epoch) return
       if (!sound) {
         // nothing to say: the clip is dropped, so there is nothing to retry
         clip = null
+        clipHead = null
         fail({ reason: 'empty', retryable: false })
         return
       }
@@ -434,6 +618,7 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     }
     const recording: VoiceRecording = { clip, durationMs: clipMs }
     clip = null
+    clipHead = null
     epoch += 1
     goIdle()
     if (!silent) options.ontranscript?.(text, recording)
@@ -490,32 +675,43 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
       return
     }
     recorder = current
-    chunks = []
+    const into: Blob[] = []
+    chunks = into
     clip = null
+    clipHead = null
     clipChecked = false
     current.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.push(event.data)
+      if (event.data.size > 0) into.push(event.data)
     }
-    current.onerror = () => {
+    current.onerror = () => void endEarly(current, 'recorder')
+    // not ours (send and discard detach this first): the browser ended the recording
+    current.onstop = () => void endEarly(current, 'interrupted')
+    current.onpause = () => {
+      pausedAt ??= deps.now()
+    }
+    current.onresume = () => {
+      if (pausedAt !== null) pausedMs += deps.now() - pausedAt
+      pausedAt = null
+    }
+    for (const track of mediaStream.getTracks()) {
+      track.onended = () => void endEarly(current, 'interrupted')
+      track.onunmute = () => resumeRecorder(current)
+    }
+    try {
+      current.start(VOICE_TIMESLICE_MS)
+    } catch (err) {
+      console.error('voice recorder could not start', err)
       detachRecorder()
-      if (current.state !== 'inactive') current.stop()
-      chunks = []
       fail({ reason: 'recorder', retryable: false })
+      return
     }
-    current.onstop = () => {
-      // not ours (send and discard detach this first): the browser ended the recording
-      if (view.phase !== 'recording') return
-      detachRecorder()
-      clip = assembleClip(current)
-      clipMs = Math.round(deps.now() - startedAt)
-      clipChecked = false
-      fail({ reason: 'interrupted', retryable: clip !== null })
-    }
-    current.start(VOICE_TIMESLICE_MS)
     micOpen = true
     startedAt = deps.now()
+    pausedMs = 0
+    pausedAt = null
     tickTimer = setInterval(tick, WAVEFORM_INTERVAL_MS)
-    capTimer = setTimeout(() => void send(), VOICE_MESSAGE_MAX_MS)
+    armCap()
+    stayAwake()
     emit({ phase: 'recording', elapsedMs: 0 })
     options.onstart?.()
   }
@@ -525,24 +721,14 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     const mine = epoch
     stopTimers()
     // the waveform and the timer freeze where the clip ended
-    const endedMs = deps.now() - startedAt
+    const endedMs = recordedMs()
     emit({ phase: 'transcribing', elapsedMs: endedMs })
     closeAudioContext()
     const current = detachRecorder()
-    if (current && current.state !== 'inactive') {
-      await new Promise<void>((resolve) => {
-        current.ondataavailable = (event) => {
-          if (event.data.size > 0) chunks.push(event.data)
-        }
-        current.onstop = () => resolve()
-        current.stop()
-      })
-    }
+    if (current) await stopRecorder(current)
     if (mine !== epoch) return
     releaseMicrophone()
-    clip = assembleClip(current)
-    clipMs = Math.round(endedMs)
-    clipChecked = false
+    keepClip(current, endedMs)
     if (!clip) {
       fail({ reason: 'recorder', retryable: false })
       return
@@ -552,6 +738,7 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
 
   async function retry(): Promise<void> {
     if (view.phase !== 'failed' || !view.failure?.retryable || !clip) return
+    stayAwake()
     await checkAndUploadClip(epoch)
   }
 
@@ -563,6 +750,7 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     teardownCapture()
     chunks = []
     clip = null
+    clipHead = null
     clipChecked = false
     goIdle()
   }

@@ -277,7 +277,7 @@ export function createMessagesTools(
       name: 'messages.read',
       module: MESSAGES_MODULE_ID,
       summary:
-        'Read recent messages (Markdown) of one conversation you may see, by conversation_id or channel name; page back with before_id.',
+        'Read recent messages (Markdown) of one conversation you may see, by conversation_id or channel name; page back with before_id. A voice message has its transcript in body and, when it is long, its summary in voiceSummary.',
       auditClass: 'read',
       inputSchema: readInput,
       permission: { roles: ['admin', 'member', 'agent'] },

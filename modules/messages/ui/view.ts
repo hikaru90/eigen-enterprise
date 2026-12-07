@@ -61,6 +61,8 @@ export type MessageView = {
   attachments: AttachmentView[]
   /** The dictated recording(s) of a voice message (its transcript is the body); empty otherwise. */
   voice: VoiceClipView[]
+  /** The summary of a voice message's transcript; null while there is none (short, older, not written yet). */
+  voiceSummary: string | null
   /** A call line (posted by Calls when a call here ended); null for ordinary messages. */
   call: CallLineView | null
   /** The quoted original ("Reply"); null when this message quotes nothing. */

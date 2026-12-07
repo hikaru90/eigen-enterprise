@@ -819,7 +819,7 @@
       })
       applyLocal({
         action: 'edited',
-        message: { ...m, body: body.trim(), editedAt: new Date().toISOString() },
+        message: { ...m, body: body.trim(), voiceSummary: null, editedAt: new Date().toISOString() },
         parent: null,
         unread: 0,
       })
@@ -837,7 +837,7 @@
       await api(`/api/messages/messages/${m.id}`, { method: 'DELETE' })
       applyLocal({
         action: 'deleted',
-        message: { ...m, deleted: true, body: '', reactions: [], attachments: [], voice: [] },
+        message: { ...m, deleted: true, body: '', reactions: [], attachments: [], voice: [], voiceSummary: null },
         parent: null,
         unread: 0,
       })

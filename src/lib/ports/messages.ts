@@ -55,6 +55,8 @@ export type Message = {
    * time, never from the content; null/absent = typed by the author themselves.
    */
   sentBy?: SentBy | null
+  /** The summary of a voice message's transcript (its body); an edit of the body drops it. */
+  voiceSummary?: string | null
 }
 
 /** The AI that wrote a message (the principal at post time): its kind and agent id. */
@@ -110,6 +112,8 @@ export type MessageDto = {
   attachments: AttachmentDto[]
   /** The dictated recording(s) of a voice message, whose transcript is the body; empty otherwise. */
   voice: VoiceClipDto[]
+  /** The summary of a voice message's transcript, written shortly after posting; null when there is none (short or older ones). */
+  voiceSummary: string | null
   /** A call line ("Call, 4 min" / "Missed call"); null for ordinary messages and deleted ones. */
   call: CallSummary | null
   /** The quoted original ("Reply"); null when this message quotes nothing. */

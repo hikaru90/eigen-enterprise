@@ -56,6 +56,8 @@ export const messages = pgTable('messages', {
   call: jsonb('call').$type<{ callId: string; outcome: 'ended' | 'missed' | 'declined'; durationSeconds: number | null }>(),
   /** Written by AI (0225, wish 49a4c24a): the principal at post time; null = the author typed it. */
   sentBy: jsonb('sent_by').$type<{ kind: 'assistant' | 'coworker'; agentId: string | null }>(),
+  /** The summary of a voice message's transcript, the body (0247); null = none. Dropped when the body is edited. */
+  voiceSummary: text('voice_summary'),
 }, (t) => [
   /** Keyword search inside a conversation (0207). */
   index('messages_body_fts_idx').using('gin', sql`to_tsvector('simple', ${t.body})`),

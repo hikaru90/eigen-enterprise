@@ -1,17 +1,50 @@
 <script module lang="ts">
   /** The one recording playing on this page: starting another pauses it. */
   let current: HTMLAudioElement | null = null
+
+  const SPEEDS = [1, 1.5, 2] as const
+  const SPEED_KEY = 'ee.messages.voice-speed'
+  /** The speed of every player on the page, remembered in this browser. */
+  let speed = $state<number>(1)
+
+  function rememberedSpeed(): number {
+    try {
+      const stored = Number(localStorage.getItem(SPEED_KEY))
+      return SPEEDS.find((s) => s === stored) ?? 1
+    } catch {
+      // storage blocked: the choice lasts as long as the page
+      return speed
+    }
+  }
+
+  function rememberSpeed(next: number): void {
+    try {
+      localStorage.setItem(SPEED_KEY, String(next))
+    } catch (err) {
+      console.warn('[voice-player] the speed could not be remembered', err)
+    }
+  }
+
+  function applySpeed(el: HTMLAudioElement): void {
+    el.preservesPitch = true
+    // the default too: load() resets the rate to it
+    el.defaultPlaybackRate = speed
+    el.playbackRate = speed
+  }
 </script>
 
 <script lang="ts">
   import Pause from '@lucide/svelte/icons/pause'
   import Play from '@lucide/svelte/icons/play'
+  import { onMount } from 'svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { m } from '$lib/paraglide/messages.js'
+  import { getLocale } from '$lib/paraglide/runtime.js'
   import { formatVoiceTimer } from '$lib/voice/voice-message'
 
   /**
-   * A voice message's player, above its transcript: play/pause, a seek bar and the time.
+   * A voice message's player, above its transcript: play/pause, a seek bar, the time and
+   * the speed (1×, 1.5×, 2×; pitch kept).
    * Nothing loads until it is played (a long chat holds many recordings). The length shown
    * is the recorder's own measure (`durationMs`): a recorder's WebM carries none, so the
    * media element would say "Infinity". One recording plays at a time.
@@ -44,6 +77,19 @@
       : formatVoiceTimer(shown * 1000),
   )
   const playing = $derived(playerState === 'playing')
+  const speedLabel = $derived(`${new Intl.NumberFormat(getLocale()).format(speed)}×`)
+
+  onMount(() => {
+    speed = rememberedSpeed()
+  })
+
+  function nextSpeed(): void {
+    speed = SPEEDS[(SPEEDS.findIndex((s) => s === speed) + 1) % SPEEDS.length]
+    rememberSpeed(speed)
+    if (audio) applySpeed(audio)
+    // another message may be the one playing
+    if (current && current !== audio) applySpeed(current)
+  }
 
   function toggle(): void {
     const el = audio
@@ -57,6 +103,7 @@
       playerState = 'idle'
       el.load()
     }
+    applySpeed(el)
     el.play().catch((err: unknown) => {
       // a pause before playback began aborts the play() call: that is not a failure
       if (err instanceof DOMException && err.name === 'AbortError') return
@@ -105,7 +152,7 @@
 
 <div class="flex flex-col gap-0.5">
   <div
-    class="flex w-72 max-w-full min-w-0 items-center gap-2.5 rounded-full border border-border bg-foreground/[0.03] py-1 pr-3 pl-1"
+    class="flex w-72 max-w-full min-w-0 items-center gap-2.5 rounded-full border border-border bg-foreground/[0.03] py-1 pr-1 pl-1"
     role="group"
     aria-label={m.messages_voice_message()}
     data-testid={testid}
@@ -140,6 +187,14 @@
     />
     <span class="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="{testid}-time"
       >{timeLabel}</span
+    >
+    <button
+      type="button"
+      class="h-8 min-w-11 shrink-0 cursor-pointer rounded-full bg-foreground/[0.06] px-2 text-xs font-semibold text-foreground tabular-nums hover:bg-foreground/[0.12]"
+      aria-label={m.messages_voice_speed({ speed: speedLabel })}
+      title={m.messages_voice_speed({ speed: speedLabel })}
+      data-testid="{testid}-speed"
+      onclick={nextSpeed}>{speedLabel}</button
     >
     <audio
       bind:this={audio}

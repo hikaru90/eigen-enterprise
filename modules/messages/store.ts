@@ -91,7 +91,12 @@ export type MessagesStore = {
   setMentions(messageId: string, userIds: string[]): Promise<void>
   /** Messages (not deleted) that mention the person, newest first, at most `limit`. */
   mentionsOf(userId: string, limit: number): Promise<Message[]>
-  /** A patch that changes the body also drops the message's search embedding (it is re-embedded on the next search). */
+  /**
+   * Stores the summary of a voice message's transcript, unless the message was deleted or its body
+   * is no longer `body` (edited meanwhile); true = stored.
+   */
+  setVoiceSummary(id: string, body: string, summary: string): Promise<boolean>
+  /** A patch that changes the body also drops its voice summary and the message's search embedding (it is re-embedded on the next search). */
   updateMessage(id: string, patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>): Promise<void>
   /** Live messages (any depth, non-empty body) whose body matches the full-text query, newest first. */
   keywordSearch(conversationId: string, query: string, limit: number): Promise<Message[]>

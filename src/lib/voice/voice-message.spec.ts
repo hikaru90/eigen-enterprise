@@ -7,6 +7,8 @@ import {
   createVoiceMessageSession,
   formatVoiceTimer,
   micLevelFromSamples,
+  RECORDER_STOP_TIMEOUT_MS,
+  SPEECH_CHECK_HEAD_CHUNKS,
   VOICE_MESSAGE_BITS_PER_SECOND,
   VOICE_MESSAGE_MAX_MS,
   VOICE_TIMESLICE_MS,
@@ -28,13 +30,32 @@ function speechClip(): DecodedClip {
   return { channels: [samples], sampleRate: CLIP_DECODE_SAMPLE_RATE }
 }
 
+class FakeWakeLock {
+  released = false
+  release = vi.fn(async () => {
+    this.released = true
+  })
+}
+
 function setup(options?: {
   transcribe?: (clip: Blob, signal: AbortSignal) => Promise<string>
   decodeClip?: (clip: Blob) => Promise<DecodedClip>
   /** The device choices this browser remembers (`ee.calls.devices`); none by default. */
   remembered?: Record<string, string>
   devices?: DeviceInfo[]
+  requestWakeLock?: () => Promise<FakeWakeLock | null>
 }) {
+  let visibility: (visible: boolean) => void = () => {}
+  const unwatch = vi.fn()
+  const locks: FakeWakeLock[] = []
+  const requestWakeLock = vi.fn(
+    options?.requestWakeLock ??
+      (async () => {
+        const lock = new FakeWakeLock()
+        locks.push(lock)
+        return lock
+      }),
+  )
   const log: string[] = []
   const stream = fakeStream()
   const getUserMedia = vi.fn(async () => {
@@ -70,9 +91,15 @@ function setup(options?: {
         setItem: () => {},
       },
       enumerateDevices: async () => options?.devices ?? [],
+      requestWakeLock,
+      watchVisibility: (cb) => {
+        visibility = cb
+        return unwatch
+      },
     },
   })
-  return { session, stream, getUserMedia, transcribe, decodeClip, events, views, log }
+  const setVisible = (visible: boolean) => visibility(visible)
+  return { requestWakeLock, locks, setVisible, unwatch, session, stream, getUserMedia, transcribe, decodeClip, events, views, log }
 }
 
 function recorder(index = 0): FakeMediaRecorder {
@@ -596,16 +623,28 @@ describe('voice message session', () => {
       expect(getUserMedia).toHaveBeenCalledTimes(1)
     })
 
-    it('a recorder error drops the clip: failed, not retryable', async () => {
-      const { session, events, stream } = setup()
+    it('a recorder error keeps what was recorded and offers it', async () => {
+      const { session, events, stream, transcribe } = setup()
       await session.start()
       recorder().emitChunk([1])
       recorder().fail()
-      expect(session.view().failure).toMatchObject({ reason: 'recorder', retryable: false })
+      await flush()
+      expect(session.view().failure).toMatchObject({ reason: 'recorder', retryable: true })
       expect(events.onerror).toHaveBeenCalledTimes(1)
       for (const track of stream.tracks) expect(track.stop).toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(VOICE_MESSAGE_MAX_MS + 1)
       expect(events.ontranscript).not.toHaveBeenCalled()
+      await session.retry()
+      expect(await bytesOf(transcribe.mock.calls[0]![0])).toEqual([1, 0xee, 0xee])
+    })
+
+    it('a recorder error before any audio has nothing to offer', async () => {
+      FakeMediaRecorder.tail = []
+      const { session } = setup()
+      await session.start()
+      recorder().fail()
+      await flush()
+      expect(session.view().failure).toMatchObject({ reason: 'recorder', retryable: false })
     })
 
     it('an interrupted recording (the browser stopped it) keeps what was recorded for Retry', async () => {
@@ -617,6 +656,132 @@ describe('voice message session', () => {
       expect(events.onerror).toHaveBeenCalledTimes(1)
       await session.retry()
       expect(await bytesOf(transcribe.mock.calls[0]![0])).toEqual([7, 8])
+    })
+  })
+
+  describe('a phone in the pocket: standby, background, calls', () => {
+    it('keeps the screen awake from recording until the transcript is there', async () => {
+      let finish: (text: string) => void = () => {}
+      const { session, locks, unwatch } = setup({
+        transcribe: () => new Promise<string>((r) => (finish = r)),
+      })
+      await session.start()
+      await flush()
+      expect(locks).toHaveLength(1)
+      recorder().emitChunk([1])
+      const sending = session.send()
+      await flush()
+      expect(locks[0]!.release).not.toHaveBeenCalled()
+      finish('done')
+      await sending
+      expect(locks[0]!.release).toHaveBeenCalledTimes(1)
+      expect(unwatch).toHaveBeenCalledTimes(1)
+    })
+
+    it('takes the lock again when the page is visible again (the browser drops it when hidden)', async () => {
+      const { session, locks, setVisible, requestWakeLock } = setup()
+      await session.start()
+      await flush()
+      setVisible(false)
+      locks[0]!.released = true
+      setVisible(true)
+      await flush()
+      expect(requestWakeLock).toHaveBeenCalledTimes(2)
+      session.discard()
+      expect(locks[1]!.release).toHaveBeenCalledTimes(1)
+    })
+
+    it('a lock granted after the message ended is given back at once', async () => {
+      const late = new FakeWakeLock()
+      let grant: (l: FakeWakeLock) => void = () => {}
+      const { session } = setup({ requestWakeLock: () => new Promise((r) => (grant = r)) })
+      await session.start()
+      session.discard()
+      grant(late)
+      await flush()
+      expect(late.release).toHaveBeenCalledTimes(1)
+    })
+
+    it('records without a lock when the browser refuses one', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { session } = setup({
+        requestWakeLock: async () => {
+          throw new Error('NotAllowedError')
+        },
+      })
+      await session.start()
+      await flush()
+      expect(session.view().phase).toBe('recording')
+      expect(warn).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
+    it('going into the background asks the recorder for what it has so far', async () => {
+      const { session, setVisible } = setup()
+      await session.start()
+      setVisible(false)
+      expect(recorder().requestDataCalls).toBe(1)
+      expect(session.view().phase).toBe('recording')
+    })
+
+    it('a recorder the OS paused goes on when the page is back; the pause is not part of the length', async () => {
+      const { session, setVisible, events } = setup()
+      await session.start()
+      recorder().emitChunk([1])
+      await vi.advanceTimersByTimeAsync(2_000)
+      setVisible(false)
+      recorder().osPause()
+      await vi.advanceTimersByTimeAsync(VOICE_MESSAGE_MAX_MS * 2)
+      expect(session.view().phase).toBe('recording')
+      setVisible(true)
+      expect(recorder().state).toBe('recording')
+      await vi.advanceTimersByTimeAsync(1_000)
+      await session.send()
+      const [, recording] = events.ontranscript.mock.calls[0]!
+      expect(recording.durationMs).toBe(3_000)
+    })
+
+    it('a page frozen past the cap never reports a longer recording than Messages accepts', async () => {
+      const { session, events } = setup()
+      await session.start()
+      recorder().emitChunk([1])
+      // asleep: the clock went on, no timer ran
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000)
+      await session.send()
+      expect(events.ontranscript.mock.calls[0]![1].durationMs).toBe(VOICE_MESSAGE_MAX_MS)
+    })
+
+    it('the microphone track ending (a call took it) keeps what was recorded', async () => {
+      const { session, stream, transcribe } = setup()
+      await session.start()
+      recorder().emitChunk([5])
+      stream.tracks[0]!.readyState = 'ended'
+      stream.tracks[0]!.onended?.()
+      await flush()
+      expect(session.view().failure).toMatchObject({ reason: 'interrupted', retryable: true })
+      await session.retry()
+      expect(await bytesOf(transcribe.mock.calls[0]![0])).toEqual([5, 0xee, 0xee])
+    })
+
+    it('back from the background with a dead recorder that never said so: the recording is offered', async () => {
+      const { session, setVisible } = setup()
+      await session.start()
+      recorder().emitChunk([5])
+      recorder().state = 'inactive'
+      setVisible(true)
+      await flush()
+      expect(session.view().failure).toMatchObject({ reason: 'interrupted', retryable: true })
+    })
+
+    it('a recorder that never answers stop() does not hang: what was recorded is sent', async () => {
+      const { session, transcribe } = setup()
+      await session.start()
+      recorder().emitChunk([1, 2])
+      recorder().hangs = true
+      const sending = session.send()
+      await vi.advanceTimersByTimeAsync(RECORDER_STOP_TIMEOUT_MS)
+      await sending
+      expect(await bytesOf(transcribe.mock.calls[0]![0])).toEqual([1, 2])
     })
   })
 
@@ -870,5 +1035,28 @@ describe('silence never becomes text — Layer 1, the audio check before upload'
     expect(s.decodeClip).toHaveBeenCalledTimes(1)
     expect(s.transcribe).not.toHaveBeenCalled()
     expect(s.session.view().failure).toEqual({ reason: 'empty', retryable: false })
+  })
+
+  it('a long clip is judged by its beginning: the whole clip is not decoded (memory on phones)', async () => {
+    const s = setup({ decodeClip: async () => decoded(frames(1000, 0.05)) })
+    await s.session.start()
+    for (let i = 0; i < SPEECH_CHECK_HEAD_CHUNKS + 10; i++) recorder().emitChunk([i])
+    await s.session.send()
+    expect(s.decodeClip).toHaveBeenCalledTimes(1)
+    expect(s.decodeClip.mock.calls[0]![0].size).toBe(SPEECH_CHECK_HEAD_CHUNKS)
+    expect(s.transcribe).toHaveBeenCalledTimes(1)
+    expect(s.transcribe.mock.calls[0]![0].size).toBe(SPEECH_CHECK_HEAD_CHUNKS + 12)
+  })
+
+  it('a long clip with a silent beginning is judged whole', async () => {
+    const s = setup({
+      decodeClip: async (blob) =>
+        decoded(frames(1000, blob.size > SPEECH_CHECK_HEAD_CHUNKS ? 0.05 : 0)),
+    })
+    await s.session.start()
+    for (let i = 0; i < SPEECH_CHECK_HEAD_CHUNKS + 10; i++) recorder().emitChunk([i])
+    await s.session.send()
+    expect(s.decodeClip).toHaveBeenCalledTimes(2)
+    expect(s.transcribe).toHaveBeenCalledTimes(1)
   })
 })
