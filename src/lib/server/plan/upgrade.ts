@@ -34,3 +34,16 @@ export async function requestUpgrade(
   if (why.success && why.data.error === 'payment_due') throw new KernelError('plan_limit', 'An invoice is still unpaid. Once it is paid, you can add more people.')
   throw new Error(`the hosting refused the upgrade (${res.status})`)
 }
+
+/** A short-lived link to Stripe's customer portal: card, billing address, VAT number, invoices. For the owner only. */
+export async function requestPortal(deps: { config: DomainsConfig | null; fetch: typeof fetch }): Promise<string> {
+  if (!deps.config) throw new KernelError('not_configured', 'This server is not connected to the hosting, so there is nothing to pay here.')
+  const res = await deps.fetch(`${deps.config.apiBase}/api/plan/v1/portal`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${deps.config.token}` },
+    signal: AbortSignal.timeout(15_000),
+  })
+  const parsed = z.object({ url: z.url({ protocol: /^https$/ }) }).safeParse(await res.json().catch(() => null))
+  if (!res.ok || !parsed.success) throw new Error(`the hosting gave no billing link (${res.status})`)
+  return parsed.data.url
+}

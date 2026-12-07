@@ -204,3 +204,16 @@ describe('the plan is full: the owner accepts the price, then the invite goes ou
     expect(upgrade).not.toHaveBeenCalled()
   })
 })
+
+describe('payment and invoices', () => {
+  it('sends the owner to the portal; an admin is refused and no link is made', async () => {
+    const portal = vi.spyOn(_planDeps, 'portalUrl').mockResolvedValue('https://billing.stripe.com/x')
+    roleOf.value = 'owner'
+    await expect(actions.billing!(post({}))).rejects.toMatchObject({ status: 303, location: 'https://billing.stripe.com/x' })
+    portal.mockClear()
+    roleOf.value = 'admin'
+    expect(await actions.billing!(post({}))).toMatchObject({ status: 403 })
+    expect(portal).not.toHaveBeenCalled()
+    roleOf.value = 'owner'
+  })
+})

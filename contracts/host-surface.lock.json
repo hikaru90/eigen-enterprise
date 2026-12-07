@@ -6058,6 +6058,8 @@
       "settings_plan_accept",
       "settings_plan_ask_owner",
       "settings_plan_backups",
+      "settings_plan_billing",
+      "settings_plan_billing_body",
       "settings_plan_coworkers",
       "settings_plan_from_third",
       "settings_plan_included",

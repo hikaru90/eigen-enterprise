@@ -198,7 +198,10 @@
     {/if}
   </section>
 
-  {#if data.plan}<PlanCard plan={data.plan} />{/if}
+  {#if data.plan}<PlanCard plan={data.plan} {isOwner} />
+    {@const b = feedback('billing')}
+    {#if b?.error}<ErrorNotice class="text-xs" testid="billing-feedback" error={b.text} agent={b.agent} attempted="Opening payment and invoices" />{/if}
+  {/if}
 
   <section class="mt-10 space-y-3" data-testid="members-invite">
     <h3 class="text-sm font-semibold">{msg.settings_members_invite_title()}</h3>

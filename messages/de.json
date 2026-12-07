@@ -2483,6 +2483,8 @@
   "settings_plan_upgrade_invite": "Upgraden und Einladung erstellen",
   "settings_plan_ask_owner": "Euer Tarif hat Platz für {max} Personen. Mehr kann nur der Inhaber oder die Inhaberin hinzufügen, weil es jeden Monat Geld kostet.",
   "settings_backups_not_included": "Eigene Backups gehören zu Professional, ab der 3. Person. Eure ganze Firma könnt ihr jederzeit unter Einstellungen → Export exportieren.",
+  "settings_plan_billing": "Zahlung und Rechnungen",
+  "settings_plan_billing_body": "Karte, Rechnungsadresse oder USt-IdNr. ändern und Rechnungen herunterladen. Öffnet Stripe, unseren Zahlungsanbieter.",
   "settings_members_invite_body": "Gib die E-Mail (sie wird zum Konto) und eine Rolle ein. Du bekommst einen einmaligen Link zum Kopieren.",
   "settings_members_email": "E-Mail",
   "settings_members_role": "Rolle",

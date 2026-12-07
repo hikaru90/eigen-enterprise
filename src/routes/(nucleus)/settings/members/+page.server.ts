@@ -45,6 +45,7 @@ export const _planDeps = {
     const { currentPlan, planGate } = await import('$lib/server/plan')
     return currentPlan() ? planGate.usage() : null
   },
+  portalUrl: async (): Promise<string> => (await import('$lib/server/plan')).billingPortalUrl(),
   upgrade: async (input: { seatCents: number; confirmedBy: string }): Promise<void> => (await import('$lib/server/plan')).upgradePlan(input),
 }
 
@@ -84,6 +85,7 @@ type MembersAction =
   | 'deleteGroup'
   | 'setOpenJoin'
   | 'setCompanyLanguage'
+  | 'billing'
 
 const ATTEMPTED: Record<MembersAction, string> = {
   invite: 'Inviting someone (Settings → Members)',
@@ -94,6 +96,7 @@ const ATTEMPTED: Record<MembersAction, string> = {
   deleteGroup: 'Deleting a group (Settings → Members)',
   setOpenJoin: 'Switching open join (Settings → Members)',
   setCompanyLanguage: 'Setting the company language (Settings → Members)',
+  billing: 'Opening payment and invoices (Settings → Members)',
 }
 
 /** What the agent may see of the form: ids, role and group fields — never the invitee's address. */
@@ -110,6 +113,8 @@ function agentInput(action: MembersAction, form: FormData): Record<string, unkno
       return { groupId: str('groupId') }
     case 'setOpenJoin':
       return { on: str('on') }
+    case 'billing':
+      return {}
     case 'setCompanyLanguage':
       return { locale: str('locale') }
     case 'createGroup':
@@ -152,6 +157,16 @@ async function act<T extends Record<string, unknown> | void>(
 }
 
 export const actions: Actions = {
+  /** Payment and invoices: on to Stripe's customer portal. The owner's alone (the card and the invoices are theirs). */
+  billing: async (event) => {
+    let url = ''
+    const out = await act(event, 'billing', async () => {
+      if ((await humanActor(event.locals.user!.id)).role !== 'owner') throw new MemberError('forbidden', 'Only the owner can open payment and invoices.')
+      url = await _planDeps.portalUrl()
+    })
+    if (url) redirect(303, url)
+    return out
+  },
   invite: (event) =>
     act(event, 'invite', async (form) => {
       const role = invitableRole.safeParse(form.get('role')?.toString())

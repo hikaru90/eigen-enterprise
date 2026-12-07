@@ -14,6 +14,8 @@ What the website's plan table promises is enforced on hosted companies. Self-hos
 - One gate, `src/lib/server/plan/gate.ts`. Asked by: the user-create hook (every way to join) and `inviteMember`; Drive's local blob store; `queueCapture`, inbound webhooks and both brain compilers' claim; the tool registry and every co-worker turn; Settings → Backups and the backup tools.
 - Upgrade: Settings → Members or `settings.plan_upgrade` → `POST /api/plan/v1/upgrade` with the per-box token and the price the owner saw.
 
+- Payment and invoices: Settings → Members sends the owner to Stripe's customer portal (`POST /api/plan/v1/portal`): card, billing address, VAT number, invoices. We build none of that ourselves.
+
 ## Rules worth knowing
 - A write up to 1 MB is never refused (nobody loses an edit), and incoming mail always arrives; both count.
 - The company's own S3 bucket is not limited.

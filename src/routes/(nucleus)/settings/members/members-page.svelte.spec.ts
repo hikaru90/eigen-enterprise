@@ -48,12 +48,14 @@ describe('Settings → Members: the plan', () => {
     await expect.element(page.getByTestId('plan-storage')).toHaveTextContent('1 GB of 5 GB')
     await expect.element(page.getByTestId('plan-memories')).toHaveTextContent('isn’t learning')
     await expect.element(page.getByTestId('plan-upgrade')).toHaveTextContent('30')
+    await expect.element(page.getByTestId('plan-billing')).toBeInTheDocument()
     await expect.element(page.getByTestId('plan-accept')).toBeRequired()
     await expect.element(page.getByTestId('plan-accept')).toHaveAttribute('value', '3000')
   })
   it('full: an admin is sent to the owner and gets no form', async () => {
     render(MembersPage, withPlan('admin', plan()))
     await expect.element(page.getByTestId('plan-upgrade')).toHaveTextContent('Only the owner')
+    await expect.element(page.getByTestId('plan-billing')).not.toBeInTheDocument()
     await expect.element(page.getByLabelText('Email')).not.toBeInTheDocument()
   })
   it('self-hosted: no plan, nothing about prices', async () => {

@@ -493,6 +493,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus) ?/inboxUndone': tool('dashboard.inbox_undone'),
   // Wish b62eee0d: the Recap section's Make it now.
   '/(nucleus) ?/recapRunNow': tool('recap.run_now'),
+  '/(nucleus)/settings/members ?/billing': human('Opens Stripe’s customer portal with a one-person link to the card and the invoices: the owner’s own act.'),
   '/(nucleus)/settings/members ?/createGroup': tool('members.group_create'),
   '/(nucleus)/settings/members ?/deleteGroup': tool('members.group_delete'),
   '/(nucleus)/settings/members ?/invite': tool('members.invite'),

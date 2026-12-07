@@ -3,7 +3,7 @@
   import type { PlanUsage } from '$lib/plan/plan'
 
   /** Settings → Members: what the company's hosting plan includes and how much of it is used (settings.plan_get). */
-  let { plan }: { plan: PlanUsage } = $props()
+  let { plan, isOwner }: { plan: PlanUsage; isOwner: boolean } = $props()
 
   const number = new Intl.NumberFormat()
   const gb = (bytes: number) => `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3)} GB`
@@ -30,4 +30,10 @@
       </div>
     {/each}
   </dl>
+  {#if isOwner}
+    <form method="post" action="?/billing" class="space-y-1">
+      <button type="submit" class="h-9 border border-border px-3 text-xs hover:border-primary" data-testid="plan-billing">{m.settings_plan_billing()}</button>
+      <p class="text-muted-foreground text-xs">{m.settings_plan_billing_body()}</p>
+    </form>
+  {/if}
 </section>

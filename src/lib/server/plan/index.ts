@@ -39,3 +39,8 @@ export async function planSeats(): Promise<{ people: number; max: number | null 
   const max = currentPlan()?.maxSeats ?? null
   return { max, people: max === null ? 0 : await (await import('$lib/server/fleet/seat-count')).countSeats() }
 }
+
+export async function billingPortalUrl(): Promise<string> {
+  const [{ requestPortal }, { readDomainsConfig }] = await Promise.all([import('./upgrade'), import('$lib/server/domains/config')])
+  return requestPortal({ config: readDomainsConfig(process.env), fetch })
+}
