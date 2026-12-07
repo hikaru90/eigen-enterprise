@@ -22,6 +22,7 @@ const base: MessageView = {
   reactions: [],
   attachments: [],
   voice: [],
+  voiceSummary: null,
   call: null,
   replyTo: null,
   sentBy: null,
@@ -60,6 +61,19 @@ describe('message-row.svelte', () => {
     const body = page.getByTestId('messages-body').element()
     expect(player.element().compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await expect.element(page.getByTestId('messages-body')).toHaveTextContent('Treffen um drei')
+  })
+
+  it('a voice message shows its summary; the transcript only behind "Show original text"', async () => {
+    const voice = [{ fileId: 'f-1', mime: 'audio/webm', size: 9000, durationMs: 60_000 }]
+    render(MessageRow, props({ message: { ...base, body: 'the whole long transcript', voice, voiceSummary: 'In short: yes.' } }))
+    await expect.element(page.getByTestId('messages-voice-summary')).toHaveTextContent('In short: yes.')
+    expect(page.getByTestId('messages-body').elements()).toHaveLength(0)
+    const toggle = page.getByRole('button', { name: 'Show original text' })
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect.element(page.getByTestId('messages-body')).toHaveTextContent('the whole long transcript')
+    await page.getByRole('button', { name: 'Hide original text' }).click()
+    expect(page.getByTestId('messages-body').elements()).toHaveLength(0)
   })
 
   it('a message without a kept recording shows no player', async () => {

@@ -8,6 +8,7 @@ import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/q
 import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from '$lib/ports/messages'
 import { mentionedIds } from './handles'
 import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessagesStore, type Person } from './store'
+import { startVoiceSummary, type VoiceSummaryPort } from './voice-summary'
 
 /**
  * Messages core (plan/phase-workspace.md C1): channels and DMs between
@@ -76,6 +77,8 @@ export type MessagesDeps = {
   drive?: AttachmentPort
   /** Required for search (fails loud without it). */
   search?: SearchPort
+  /** Writes the summaries of voice messages (live.ts always wires it; without it none are written). */
+  voiceSummary?: VoiceSummaryPort
   now?: () => Date
   newId?: () => string
 }
@@ -235,6 +238,7 @@ export async function messageDtos(d: MessagesDeps, ms: Message[], people?: Peopl
               ? [{ fileId: a.fileId, mime: a.mime, size: a.size, durationMs: a.voiceDurationMs }]
               : [],
           ),
+      voiceSummary: deleted ? null : (m.voiceSummary ?? null),
       call: deleted ? null : m.call,
       replyTo: m.replyToId ? quoteOf(m.replyToId) : null,
       sentBy: m.sentBy ?? null,
@@ -520,6 +524,7 @@ export async function postMessage(
   // A thread reply leaves the main log's read state alone (the reply is not in it).
   if (!parent) await d.store.setLastRead(c.id, actorId, m.createdAt)
   await d.store.appendEvent({ kind: 'message.created', conversationId: c.id, messageId: m.id, userId: null })
+  if (recordings.length > 0) startVoiceSummary(d, m.id)
   const people = await peopleById(d)
   return {
     message: await messageDto(d, m, people),
@@ -777,12 +782,15 @@ async function recordMentions(d: MessagesDeps, c: Conversation, messageId: strin
 export async function editMessage(d: MessagesDeps, actorId: string, messageId: string, rawBody: string) {
   const m = await ownMessage(d, actorId, messageId)
   if (m.call) throw new MessagesError('invalid', 'a call line cannot be edited')
-  const hasFiles = (await d.store.attachmentsFor([m.id])).length > 0
+  const files = await d.store.attachmentsFor([m.id])
+  const hasFiles = files.length > 0
   const body = hasFiles && rawBody.trim() === '' ? '' : normalizeBody(rawBody)
   await d.store.updateMessage(m.id, { body, editedAt: now(d) })
   const c = await d.store.getConversation(m.conversationId)
   if (c) await recordMentions(d, c, m.id, body)
   await d.store.appendEvent({ kind: 'message.edited', conversationId: m.conversationId, messageId: m.id, userId: null })
+  // The old summary went with the old text.
+  if (files.some((f) => f.voiceDurationMs !== null)) startVoiceSummary(d, m.id)
 }
 
 /** Whether the actor may delete this message: their own, or (owner/admin) anyone's in a channel. */

@@ -104,6 +104,10 @@
     return returnHref ? `${base}?from=${encodeURIComponent(returnHref)}` : base
   }
 
+  /** A voice message with a summary shows that; its transcript only on request. */
+  const summarized = $derived(m.voice.length > 0 && !!m.voiceSummary && m.body !== '')
+  let originalOpen = $state(false)
+
   let rowEl = $state<HTMLElement | null>(null)
   let reactEl = $state<HTMLButtonElement | null>(null)
   /** The full picker instead of the quick row; every open starts at the quick row. */
@@ -286,8 +290,26 @@
       {#each m.voice as clip (clip.fileId)}
         <div class="mt-0.5 mb-1"><VoicePlayer src={voiceClipUrl(m.id, clip.fileId)} durationMs={clip.durationMs} testid="messages-voice" /></div>
       {/each}
-      {#if m.body}
-        <div class="message-body text-[15px] leading-6 break-words" data-testid="messages-body">
+      {#if summarized}
+        <div class="message-body text-[15px] leading-6 break-words text-foreground" data-testid="messages-voice-summary">
+          <p class="text-xs font-semibold text-muted-foreground">{msg.messages_voice_summary()}</p>
+          <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderMessageMarkdown (DOMPurify allowlist) -->
+          {@html renderMessageMarkdown(m.voiceSummary ?? '', mentions)}
+          {#if m.editedAt && !originalOpen}{@render edited(m.editedAt)}{/if}
+        </div>
+        <button
+          type="button"
+          class="my-0.5 min-h-6 rounded-sm text-[13px] font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          aria-expanded={originalOpen}
+          data-testid="messages-voice-original"
+          onclick={() => (originalOpen = !originalOpen)}
+          >{originalOpen ? msg.messages_voice_hide_original() : msg.messages_voice_show_original()}</button
+        >
+      {/if}
+      {#if summarized && !originalOpen}
+        <!-- the transcript waits behind "Show original text" -->
+      {:else if m.body}
+        <div class="message-body text-[15px] leading-6 break-words text-foreground" data-testid="messages-body">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized by renderMessageMarkdown (DOMPurify allowlist) -->
           {@html renderMessageMarkdown(m.body, mentions)}
           {#if m.editedAt}{@render edited(m.editedAt)}{/if}

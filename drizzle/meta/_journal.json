@@ -1674,6 +1674,13 @@
       "when": 1795200000246,
       "tag": "0246_no_google_models",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1795200000247,
+      "tag": "0247_message_voice_summary",
+      "breakpoints": true
     }
   ]
 }

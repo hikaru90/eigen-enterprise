@@ -190,9 +190,20 @@ export function dbMessagesStore(db: AppDatabase): MessagesStore {
     },
     async updateMessage(id, patch) {
       await db.transaction(async (tx) => {
-        await tx.update(messages).set(patch).where(eq(messages.id, id))
+        await tx
+          .update(messages)
+          .set(patch.body === undefined ? patch : { ...patch, voiceSummary: null })
+          .where(eq(messages.id, id))
         if (patch.body !== undefined) await tx.delete(embeddings).where(eq(embeddings.messageId, id))
       })
+    },
+    async setVoiceSummary(id, body, summary) {
+      const rows = await db
+        .update(messages)
+        .set({ voiceSummary: summary })
+        .where(and(eq(messages.id, id), eq(messages.body, body), isNull(messages.deletedAt)))
+        .returning({ id: messages.id })
+      return rows.length > 0
     },
     async keywordSearch(conversationId, query, limit) {
       return (await db

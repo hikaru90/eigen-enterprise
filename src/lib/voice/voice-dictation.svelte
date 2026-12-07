@@ -6,6 +6,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { page } from '$app/state'
   import ErrorNotice from '$lib/components/error-notice.svelte'
+  import { m } from '$lib/paraglide/messages.js'
   import {
     DICTATION_MISSING_MESSAGE,
     DICTATION_UNSUPPORTED_MESSAGE,
@@ -146,7 +147,9 @@
 </script>
 
 {#snippet waveform(dim: boolean)}
-  <!-- display only: one bar per mic reading, the newest on the right; the oldest scroll out on the left -->
+  <!-- display only: one bar per mic reading, the newest on the right; the oldest scroll out on the left.
+       No transition: every reading moves every bar, and 160 running transform animations are 160
+       compositor layers for up to five minutes on a phone. -->
   <div
     class={[
       'flex h-6 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden transition-opacity',
@@ -157,7 +160,7 @@
   >
     {#each view.levels as level, i (i)}
       <span
-        class="block h-full w-[2px] shrink-0 origin-center rounded-full bg-foreground/70 [transform:scaleY(var(--lvl))] transition-transform duration-75 ease-out motion-reduce:transition-none"
+        class="block h-full w-[2px] shrink-0 origin-center rounded-full bg-foreground/70 [transform:scaleY(var(--lvl))]"
         style:--lvl={barScale(level)}
       ></span>
     {/each}
@@ -280,7 +283,10 @@
           use:focusOnMount
           class="h-7 shrink-0 cursor-pointer rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
           data-testid="{testid}-retry"
-          onclick={() => void session?.retry()}>Retry</button
+          onclick={() => void session?.retry()}
+          >{failure.reason === 'interrupted' || failure.reason === 'recorder'
+            ? m.voice_use_recording()
+            : 'Retry'}</button
         >
       {/if}
       <button

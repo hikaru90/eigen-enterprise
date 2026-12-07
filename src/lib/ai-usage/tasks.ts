@@ -137,6 +137,7 @@ export const AI_TASKS = {
 
   'speech.stt': { product: 'speech', label: 'Speech to text' },
   'speech.tts': { product: 'speech', label: 'Text to speech' },
+  'speech.voice_message_summary': { product: 'speech', label: 'Voice message summaries' },
   'speech.stt_judge': { product: 'speech', label: 'Transcript check', op: 'stt_judge' },
 
   'setup.provider_test': { product: 'setup', label: 'Provider connection tests' },

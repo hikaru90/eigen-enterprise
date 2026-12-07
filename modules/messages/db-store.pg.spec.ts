@@ -180,17 +180,30 @@ describe.skipIf(!url)('message_events × interleaved transactions (Postgres)', (
     expect((await store.unembedded(conversationId, 500)).map((m) => m.id)).toContain(hit.id)
   })
 
+  it('voice summaries (0247): stored only for the text they summarize, and dropped when it is edited', async () => {
+    const store = dbMessagesStore(db)
+    const m = { id: randomUUID(), conversationId, authorId: 'pg-spec', body: 'the transcript', parentId: null, replyToId: null, createdAt: new Date(), editedAt: null, deletedAt: null, call: null }
+    await store.insertMessage(m)
+    expect(await store.setVoiceSummary(m.id, 'another text', 'nope')).toBe(false)
+    expect(await store.setVoiceSummary(m.id, m.body, 'short')).toBe(true)
+    expect((await store.getMessage(m.id))?.voiceSummary).toBe('short')
+    await store.updateMessage(m.id, { body: 'edited', editedAt: new Date() })
+    expect((await store.getMessage(m.id))?.voiceSummary).toBeNull()
+    await store.updateMessage(m.id, { deletedAt: new Date() })
+    expect(await store.setVoiceSummary(m.id, 'edited', 'late')).toBe(false)
+  })
+
   it('voice recordings (0156): an attachment keeps its recording length; ordinary files have none', async () => {
     const store = dbMessagesStore(db)
     const m = { id: randomUUID(), conversationId, authorId: 'bea', body: 'Treffen um drei', parentId: null, replyToId: null, createdAt: new Date(), editedAt: null, deletedAt: null, call: null }
     await store.insertMessage(m)
     await store.insertAttachments([
-      { messageId: m.id, fileId: 'voice-file', position: 0, name: 'Voice message.webm', mime: 'audio/webm;codecs=opus', size: 9000, voiceDurationMs: 4200 },
-      { messageId: m.id, fileId: 'plain-file', position: 1, name: 'notes.md', mime: 'text/markdown', size: 4, voiceDurationMs: null },
+      { messageId: m.id, fileId: 'voice-file', position: 0, name: 'Voice message.webm', mime: 'audio/webm;codecs=opus', size: 9000, voiceDurationMs: 4200, link: false },
+      { messageId: m.id, fileId: 'plain-file', position: 1, name: 'notes.md', mime: 'text/markdown', size: 4, voiceDurationMs: null, link: false },
     ])
     expect(await store.attachmentsFor([m.id])).toEqual([
-      { messageId: m.id, fileId: 'voice-file', position: 0, name: 'Voice message.webm', mime: 'audio/webm;codecs=opus', size: 9000, voiceDurationMs: 4200 },
-      { messageId: m.id, fileId: 'plain-file', position: 1, name: 'notes.md', mime: 'text/markdown', size: 4, voiceDurationMs: null },
+      { messageId: m.id, fileId: 'voice-file', position: 0, name: 'Voice message.webm', mime: 'audio/webm;codecs=opus', size: 9000, voiceDurationMs: 4200, link: false },
+      { messageId: m.id, fileId: 'plain-file', position: 1, name: 'notes.md', mime: 'text/markdown', size: 4, voiceDurationMs: null, link: false },
     ])
   })
 

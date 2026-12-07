@@ -31,12 +31,17 @@ export class FakeMediaRecorder {
   readonly stream: MediaStream
   readonly options: MediaRecorderOptions | undefined
   mimeType: string
-  state: 'inactive' | 'recording' = 'inactive'
+  state: 'inactive' | 'recording' | 'paused' = 'inactive'
   startCalls: Array<number | undefined> = []
   stopCalls = 0
   ondataavailable: ((ev: { data: Blob }) => void) | null = null
   onstop: (() => void) | null = null
   onerror: (() => void) | null = null
+  onpause: (() => void) | null = null
+  onresume: (() => void) | null = null
+  requestDataCalls = 0
+  /** Set: `stop()` never answers (a recorder the OS froze). */
+  hangs = false
 
   constructor(stream: MediaStream, options?: MediaRecorderOptions) {
     this.stream = stream
@@ -61,6 +66,7 @@ export class FakeMediaRecorder {
     this.stopCalls += 1
     if (this.state === 'inactive') return
     this.state = 'inactive'
+    if (this.hangs) return
     void Promise.resolve().then(() => {
       if (FakeMediaRecorder.tail.length > 0) this.emitChunk(FakeMediaRecorder.tail)
       this.onstop?.()
@@ -71,6 +77,21 @@ export class FakeMediaRecorder {
   interrupt(): void {
     this.state = 'inactive'
     this.onstop?.()
+  }
+
+  requestData(): void {
+    this.requestDataCalls += 1
+  }
+
+  /** Test: the OS pauses the recorder (a phone call, the page in the background). */
+  osPause(): void {
+    this.state = 'paused'
+    this.onpause?.()
+  }
+
+  resume(): void {
+    this.state = 'recording'
+    this.onresume?.()
   }
 
   /** Test: the recorder reports an error. */
@@ -115,14 +136,23 @@ export class FakeAudioContext {
   }
 }
 
-export function fakeStream(): MediaStream & { tracks: Array<{ stop: ReturnType<typeof vi.fn> }> } {
-  const tracks = [{ stop: vi.fn() }, { stop: vi.fn() }]
+export type FakeTrack = {
+  stop: ReturnType<typeof vi.fn>
+  readyState: 'live' | 'ended'
+  onended: (() => void) | null
+  onunmute: (() => void) | null
+}
+
+const fakeTrack = (): FakeTrack => ({ stop: vi.fn(), readyState: 'live', onended: null, onunmute: null })
+
+export function fakeStream(): MediaStream & { tracks: FakeTrack[] } {
+  const tracks = [fakeTrack(), fakeTrack()]
   return {
     tracks,
     getTracks: () => tracks,
     getAudioTracks: () => tracks,
     getVideoTracks: () => [],
-  } as unknown as MediaStream & { tracks: Array<{ stop: ReturnType<typeof vi.fn> }> }
+  } as unknown as MediaStream & { tracks: FakeTrack[] }
 }
 
 /** Replaces the browser's recorder, audio and mic globals; `restore()` puts them back. */

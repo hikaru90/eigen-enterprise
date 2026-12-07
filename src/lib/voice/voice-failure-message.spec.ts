@@ -8,6 +8,12 @@ describe('voiceFailureMessage', () => {
     expect(voiceFailureMessage({ reason: 'empty', retryable: true })).toBe(VOICE_FAILURE_TEXT.empty)
   })
 
+  it('a recording that ended early says that the audio so far is kept, when it is', () => {
+    expect(voiceFailureMessage({ reason: 'interrupted', retryable: true })).toBe('The recording was interrupted. What you said until then is kept.')
+    expect(voiceFailureMessage({ reason: 'recorder', retryable: true })).toBe('The recording was interrupted. What you said until then is kept.')
+    expect(voiceFailureMessage({ reason: 'interrupted', retryable: false })).toBe(VOICE_FAILURE_TEXT.interrupted)
+  })
+
   it("shows the server's words only for an actionable 400 or 503", () => {
     expect(voiceFailureMessage({ reason: 'request', status: 400, detail: 'clip too large', retryable: true })).toBe('clip too large')
     expect(voiceFailureMessage({ reason: 'request', status: 503, detail: 'Set up the AI provider', retryable: true })).toBe(

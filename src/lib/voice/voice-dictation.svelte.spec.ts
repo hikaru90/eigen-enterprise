@@ -142,6 +142,18 @@ describe('voice-dictation.svelte', () => {
     expect(fetchMock.mock.calls[1]![1].body).toBe(fetchMock.mock.calls[0]![1].body)
   })
 
+  it('a recording the phone ended offers what was recorded', async () => {
+    fetchMock.mockResolvedValueOnce(ok('kept words'))
+    const ontranscript = vi.fn()
+    render(VoiceDictation, { ontranscript })
+    await record()
+    FakeMediaRecorder.instances.at(-1)!.interrupt()
+    await expect.element(page.getByTestId('voice-error')).toHaveTextContent('What you said until then is kept')
+    await page.getByRole('button', { name: 'Use recording' }).click()
+    await expect.poll(() => ontranscript.mock.calls.length).toBe(1)
+    expect(ontranscript.mock.calls[0]![0]).toBe('kept words')
+  })
+
   it('no speech ("") is said plainly and never reaches the box', async () => {
     fetchMock.mockResolvedValue(ok(''))
     const ontranscript = vi.fn()

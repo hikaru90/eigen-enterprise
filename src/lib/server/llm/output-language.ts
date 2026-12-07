@@ -73,6 +73,19 @@ export class OutputScriptError extends Error {
   }
 }
 
+/**
+ * For a text written in its source's own language (no language code known): returns `text` when
+ * every letter's script also occurs in `source`; else throws. Structural, like assertOutputScript.
+ * The text itself is not in the error (it may be a private message's).
+ */
+export function assertSourceScripts(text: string, opts: { what: string; source: string }): string {
+  const scripts = (s: string) => new Set([...s].filter((ch) => LETTER.test(ch)).map(scriptOf))
+  const allowed = scripts(opts.source)
+  const bad = [...scripts(text)].filter((s) => !allowed.has(s))
+  if (bad.length > 0) throw new Error(`The ${opts.what} came back with letters in ${bad.join(', ')}, which its source does not use. It was not stored.`)
+  return text
+}
+
 /** Returns `text` when every letter is in the language's scripts (or in the source); else throws OutputScriptError. */
 export function assertOutputScript(text: string, opts: { language: string; what: string; source?: string }): string {
   const allowed = new Set(LANGUAGE_SCRIPTS[baseLanguage(opts.language)] ?? ['Latin'])

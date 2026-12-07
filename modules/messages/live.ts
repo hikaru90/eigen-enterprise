@@ -5,6 +5,7 @@ import { liveAccessPort } from './access-port'
 import { dbMessagesStore, MESSAGES_NOTIFY_CHANNEL } from './db-store'
 import { MessagesHub } from './hub'
 import { clearReadNotifications, notifyNewMessage, type ClearPort, type PushPort } from './notify'
+import { writeVoiceSummary, type VoiceSummaryPort } from './voice-summary'
 
 /**
  * Live wiring: the DB store over the app pool (company-level tables, no RLS),
@@ -110,6 +111,25 @@ const liveSearchPort: SearchPort = {
   },
 }
 
+/** Voice message summaries through the LLM gateway, on the company's provider, counted for the author. */
+async function liveVoiceSummaryPort(): Promise<VoiceSummaryPort> {
+  const { appDbAsyncLocal, withDbUser } = await import('$lib/server/db')
+  return {
+    async write(authorId, transcript) {
+      const [{ llmChatCompletion }, { onCompanyProvider }, { assertSourceScripts }] = await Promise.all([
+        import('$lib/server/llm/llm-client'),
+        import('$lib/server/llm/company-provider'),
+        import('$lib/server/llm/output-language'),
+      ])
+      return onCompanyProvider(() =>
+        withDbUser(authorId, () => writeVoiceSummary({ complete: llmChatCompletion, assertScripts: assertSourceScripts }, authorId, transcript)),
+      )
+    },
+    // Outlives the request that posted the message, so it must not use that request's connection.
+    background: (run) => void appDbAsyncLocal.exit(run),
+  }
+}
+
 /**
  * Drive items for presence (plan/phase-multiplayer-presence.md): may this
  * viewer open the file/folder someone has open, and its name — Drive's own
@@ -162,6 +182,7 @@ export function messagesDeps(): Promise<MessagesDeps> {
       audit: kernelAudit,
       drive: await liveAttachmentPort(),
       search: liveSearchPort,
+      voiceSummary: await liveVoiceSummaryPort(),
     }
   })().catch((err) => {
     depsPromise = null
