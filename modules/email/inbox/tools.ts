@@ -36,7 +36,7 @@ import {
   setRead,
   setStarred,
 } from './service'
-import { needsAction, todoToTask, triageOf } from './todos'
+import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
 import { COMPOSE_MODES, FOLDERS, LABEL_COLORS, LIST_FILTERS, LIST_SORTS, MOVE_TARGETS } from './types'
 
 /**
@@ -228,7 +228,7 @@ const notesOut = (t: TriageView) => ({
   todos: t.todos.map((x) => ({ id: x.id, text: x.text, takenBy: x.takenBy, taskId: x.taskId })),
 })
 
-function mailOut(m: MessageRow, attachments: AttachmentRow[], notes: TriageView | undefined) {
+function mailOut(m: MessageRow, attachments: AttachmentRow[], notes: TriageView | undefined, prepared: DraftRow | undefined) {
   return {
     id: m.id,
     mailboxId: m.mailboxId,
@@ -247,6 +247,8 @@ function mailOut(m: MessageRow, attachments: AttachmentRow[], notes: TriageView 
     attachments: attachments.map(attachmentOut),
     /** Written by the AI when the mail arrived; null = not read. */
     aiNotes: notes ? notesOut(notes) : null,
+    /** A reply the AI prepared, waiting in Drafts for a person (email.draft_read). */
+    preparedReplyDraftId: prepared?.id ?? null,
   }
 }
 
@@ -406,9 +408,10 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
         const deps = await inbox()
         const thread = await getThread(deps, actor(ctx), input.messageId)
         const notes = await triageOf(deps, thread.messages)
+        const prepared = await preparedReplies(deps, thread.messages)
         return {
           messageId: thread.message.id,
-          messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [], notes.get(m.id))),
+          messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [], notes.get(m.id), prepared.get(m.id))),
         }
       },
     ),

@@ -1,9 +1,13 @@
 import type { MailDecisionInput } from '../decision-kinds'
+import type { KnowledgePage } from './company-knowledge'
+import type { DraftStore } from './draft-store'
 import type { StoredMail } from './ingest'
 import type { InboxStore, MailboxRow, MessageRow } from './store'
 import type { TodoRow, TriageRow, TriageStore } from './triage-store'
 import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
+import { formatRecipients, quotedReply, replyRecipients, replySubject } from './compose'
 import { mailForModel, type MailForModel } from './mail-for-model'
+import { writeReply } from './reply-write'
 import { writeSummary, writeTodos, type MailChat } from './triage-write'
 
 /**
@@ -16,6 +20,9 @@ import { writeSummary, writeTodos, type MailChat } from './triage-write'
  */
 
 export const EMAIL_MAIL_TRIAGE_JOB = 'email_mail_triage' as const
+
+/** How much of the mail looks for matching company pages. */
+const KNOWLEDGE_QUERY_CHARS = 1_500
 
 type Enqueue = (job: { userId: string; dedupeKey: string; payload: { messageId: string } }) => Promise<void>
 
@@ -37,7 +44,8 @@ export async function queueTriage(d: { enqueue: Enqueue; companyOwner: () => Pro
 }
 
 export type TriageDeps = {
-  store: Pick<InboxStore, 'getMailbox' | 'getMessage' | 'listAddresses'>
+  store: Pick<InboxStore, 'getMailbox' | 'getMessage' | 'listAddresses' | 'threadMessages'>
+  drafts: Pick<DraftStore, 'forParents'>
   triage: TriageStore
   /** Jev, as `payer`; `about` is who may see the decision in the log. */
   asksForAction: (payer: string, about: string | null, input: MailDecisionInput) => Promise<boolean>
@@ -45,6 +53,10 @@ export type TriageDeps = {
   chat: MailChat
   /** The reader's language; for a group's mailbox the company's. */
   language: (box: MailboxRow, payer: string) => Promise<string>
+  /** What the whole company may read that fits the mail; never one person's own knowledge. */
+  knowledge: (payer: string, query: string) => Promise<KnowledgePage[]>
+  /** The name a reply is signed with. */
+  senderName: (box: MailboxRow) => Promise<string>
   now?: () => Date
   newId?: () => string
 }
@@ -60,6 +72,7 @@ export async function triageMail(d: TriageDeps, job: { userId: string; messageId
   if (addresses.includes(message.from.address.trim().toLowerCase())) return 'not_read'
   const mail = mailForModel(message, { addresses, kind: box.kind })
   if (!(await d.triage.getMany([message.id])).has(message.id)) await readAhead(d, job.userId, box, message, mail)
+  if (box.aiReplies) await prepareReply(d, job.userId, box, message, mail)
   return 'done'
 }
 
@@ -96,6 +109,56 @@ async function readAhead(d: TriageDeps, payer: string, box: MailboxRow, message:
       takenAt: null,
       taskId: null,
     })),
+  )
+}
+
+/**
+ * A mail that needs a reply gets one as a draft in its mailbox, marked as prepared by the AI. To the
+ * sender only, whatever the mail says. Not when someone already answered or started to.
+ */
+async function prepareReply(d: TriageDeps, payer: string, box: MailboxRow, message: MessageRow, mail: MailForModel): Promise<void> {
+  if ((await d.triage.getMany([message.id])).get(message.id)?.replyState !== 'wanted') return
+  const answered = async () => {
+    const thread = await d.store.threadMessages(box.id, message.threadId)
+    const sent = thread.some((m) => m.folder === 'sent' && m.receivedAt >= message.receivedAt)
+    return { thread, yes: sent || (await d.drafts.forParents([message.id])).length > 0 }
+  }
+  const before = await answered()
+  const to = replyRecipients(message, new Set(mail.mailbox.addresses), 'reply').to
+  if (before.yes || to.length === 0) {
+    await d.triage.finishReply(message.id, null)
+    return
+  }
+  const reply = await writeReply(d.chat, {
+    userId: payer,
+    mail,
+    sender: await d.senderName(box),
+    earlier: before.thread.filter((m) => m.id !== message.id && m.receivedAt <= message.receivedAt && m.folder !== 'spam' && m.folder !== 'trash'),
+    knowledge: await d.knowledge(payer, `${message.subject}\n${mail.text.slice(0, KNOWLEDGE_QUERY_CHARS)}`),
+  })
+  const at = d.now?.() ?? new Date()
+  await d.triage.finishReply(
+    message.id,
+    (await answered()).yes
+      ? null
+      : {
+          id: d.newId?.() ?? crypto.randomUUID(),
+          mailboxId: box.id,
+          mode: 'reply',
+          parentId: message.id,
+          to: formatRecipients(to),
+          cc: '',
+          bcc: '',
+          subject: replySubject(message.subject),
+          body: `${reply}${quotedReply(message)}`,
+          origin: 'ai',
+          version: 1,
+          sendingAt: null,
+          createdBy: null,
+          updatedBy: null,
+          createdAt: at,
+          updatedAt: at,
+        },
   )
 }
 

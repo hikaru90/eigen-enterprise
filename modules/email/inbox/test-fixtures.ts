@@ -13,7 +13,7 @@ import { memoryTriageStore } from './memory-triage-store'
 export function fixture() {
   const store = memoryInboxStore()
   const drafts = memoryDraftStore(store.notified)
-  const triage = memoryTriageStore()
+  const triage = memoryTriageStore(drafts)
   const events: Array<{ type: string; principalId: string; payload: Record<string, unknown> }> = []
   const roles: Record<string, MemberRole> = { olga: 'owner', adam: 'admin', ana: 'member', ben: 'member', sam: 'member' }
   let clock = Date.parse('2026-11-12T09:00:00Z')

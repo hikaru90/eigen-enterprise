@@ -40,6 +40,9 @@ export function memoryDraftStore(notified: string[] = []): DraftStore & { rows: 
     async count(mailboxId) {
       return [...rows.values()].filter((r) => r.mailboxId === mailboxId).length
     },
+    async forParents(ids) {
+      return [...rows.values()].filter((r) => r.parentId !== null && ids.includes(r.parentId)).map(copy)
+    },
     async attachments(draftId) {
       return filesOf(draftId).map(({ bytes: _b, ...meta }) => copy(meta))
     },

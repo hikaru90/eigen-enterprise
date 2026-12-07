@@ -1,3 +1,4 @@
+import type { DraftRow } from './draft-store'
 import type { InboxDeps } from './service'
 import type { TriageView } from './triage-store'
 import { InboxError } from './errors'
@@ -11,6 +12,12 @@ import { getMessage } from './service'
 /** Only for ids of mail the caller already got through the inbox service. */
 export function triageOf(deps: InboxDeps, messages: Array<{ id: string }>): Promise<Map<string, TriageView>> {
   return deps.triage.getMany(messages.map((m) => m.id))
+}
+
+/** The AI's prepared replies by the mail they answer; same rule as triageOf. */
+export async function preparedReplies(deps: InboxDeps, messages: Array<{ id: string }>): Promise<Map<string, DraftRow>> {
+  const drafts = await deps.drafts.forParents(messages.map((m) => m.id))
+  return new Map(drafts.filter((d) => d.origin === 'ai').map((d) => [d.parentId!, d]))
 }
 
 /** The list's mark: something to do that nobody has made a task of yet. */

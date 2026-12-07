@@ -3,6 +3,7 @@ import type { ThreadView } from './service'
 import type { AttachmentRow, FolderCount, LabelRow, ListedMessage, MailPerson, MessageRow } from './store'
 import type { TriageView } from './triage-store'
 import type { Folder, LabelColor } from './types'
+import { quotedReply } from './compose'
 import { attachmentUrl, mailDocument, sanitizeMailHtml } from './html'
 import { snippetOf } from './mime'
 import { needsAction } from './todos'
@@ -106,6 +107,17 @@ export type ReaderMessage = {
   attachments: AttachmentView[]
   /** Written by the AI when the mail arrived; null = not read, or nothing to show. */
   notes: MailNotes | null
+  /** A reply the AI prepared, waiting for the reader; null = none (or sent, or discarded). */
+  preparedReply: PreparedReply | null
+}
+
+export type PreparedReply = { draftId: string; version: number; text: string }
+
+/** The draft's own words: without the quoted mail below them, when that is still as it was added. */
+function preparedOf(d: DraftRow | undefined, parent: MessageRow): PreparedReply | null {
+  if (!d) return null
+  const quote = quotedReply(parent)
+  return { draftId: d.id, version: d.version, text: d.body.endsWith(quote) ? d.body.slice(0, -quote.length) : d.body }
 }
 
 export type MailNotes = {
@@ -164,7 +176,7 @@ function bodyOf(m: MessageRow, attachments: AttachmentRow[], opts: { origin: str
   return { kind: 'empty' }
 }
 
-export type ReaderNotes = { userId: string; triage: Map<string, TriageView> }
+export type ReaderNotes = { userId: string; triage: Map<string, TriageView>; prepared: Map<string, DraftRow> }
 
 export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }, notes: ReaderNotes): ReaderView {
   const messages = thread.messages.map((m): ReaderMessage => {
@@ -191,6 +203,7 @@ export function readerView(thread: ThreadView, opts: { origin: string; images: b
         href: attachmentUrl('', a.id, false),
       })),
       notes: notesOf(notes.triage.get(m.id), notes.userId),
+      preparedReply: preparedOf(notes.prepared.get(m.id), m),
     }
   })
   const open = thread.message

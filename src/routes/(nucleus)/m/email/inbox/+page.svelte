@@ -769,6 +769,8 @@
                   error={actionError?.error ?? null}
                   agent={actionError?.agent ?? null}
                   compose={composeLinks}
+                  draftHref={(draft) =>
+                    inboxHref(base, { ...here, m: inbox.reader?.id, draft })}
                   extra={labelPicker}
                 />
               {/key}

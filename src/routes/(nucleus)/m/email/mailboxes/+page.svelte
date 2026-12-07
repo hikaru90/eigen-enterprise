@@ -8,8 +8,8 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import { shownErrorOf } from '$lib/errors/agent-report'
-  import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
+  import { docTitle } from '$lib/shell/title'
 
   let { data, form }: PageProps = $props()
   let busy = $state(false)

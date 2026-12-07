@@ -28,7 +28,7 @@ import {
   setRead,
   setStarred,
 } from '../../../../../../modules/email/inbox/service'
-import { todoToTask, triageOf } from '../../../../../../modules/email/inbox/todos'
+import { preparedReplies, todoToTask, triageOf } from '../../../../../../modules/email/inbox/todos'
 import { COMPOSE_MODES, type ComposeMode } from '../../../../../../modules/email/inbox/types'
 import { isUuid, parseInboxQuery } from '../../../../../../modules/email/inbox/url'
 import {
@@ -138,6 +138,8 @@ export const load: PageServerLoad = async (event) => {
   const listNotes = await triageOf(deps, messages)
   const threadNotes = thread ? await triageOf(deps, thread.messages) : new Map()
 
+  const prepared = thread ? await preparedReplies(deps, thread.messages) : new Map()
+
   // The embed (calendar.mail-proposal) finds the proposal for the mail in ?m= itself.
   const proposal =
     thread && box.kind === 'personal' ? await loadEmbed(event, 'calendar.mail-proposal') : null
@@ -168,7 +170,7 @@ export const load: PageServerLoad = async (event) => {
       reader: thread ? readerView(
             thread,
             { origin: url.origin, images: state.images },
-            { userId: me.userId, triage: threadNotes },
+            { userId: me.userId, triage: threadNotes, prepared },
           ) : null,
       readerLabelIds: thread ? await messageLabelIds(deps, me.userId, thread.message.id) : [],
       receivingOff: me.isAdmin ? await receivingOffFor(box.address) : null,

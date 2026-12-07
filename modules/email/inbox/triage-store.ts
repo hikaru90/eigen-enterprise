@@ -1,6 +1,7 @@
+import type { DraftRow } from './draft-store'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
-import { inboxMessages, inboxTodos, inboxTriage } from '$lib/server/db/inbox.schema'
+import { inboxDrafts, inboxMessages, inboxTodos, inboxTriage } from '$lib/server/db/inbox.schema'
 import { INBOX_NOTIFY_CHANNEL } from './store'
 
 /** Persistence of what was read ahead about arrived mail (migration 0251). Access is decided in ./todos.ts. */
@@ -37,6 +38,11 @@ export type TriageStore = {
   setTodoTask(id: string, taskId: string): Promise<void>
   /** The task could not be made: the to-do is open again. */
   releaseTodo(id: string): Promise<void>
+  /**
+   * The wanted reply is settled, once: with the prepared draft (stored in the same transaction), or
+   * null when none is needed any more. False when it already was.
+   */
+  finishReply(messageId: string, draft: DraftRow | null): Promise<boolean>
 }
 
 export function dbTriageStore(db: AppDatabase): TriageStore {
@@ -79,6 +85,19 @@ export function dbTriageStore(db: AppDatabase): TriageStore {
     },
     async releaseTodo(id) {
       await changeTodo(id, { takenBy: null, takenAt: null })
+    },
+    async finishReply(messageId, draft) {
+      return db.transaction(async (tx) => {
+        const done = await tx
+          .update(inboxTriage)
+          .set({ replyState: 'done' })
+          .where(and(eq(inboxTriage.messageId, messageId), eq(inboxTriage.replyState, 'wanted')))
+          .returning({ id: inboxTriage.messageId })
+        if (done.length === 0) return false
+        if (draft) await tx.insert(inboxDrafts).values(draft)
+        await tx.execute(notifyFor(messageId))
+        return true
+      })
     },
   }
 }

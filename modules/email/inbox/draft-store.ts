@@ -60,6 +60,8 @@ export type DraftStore = {
   /** A mailbox's drafts, last changed first. */
   list(mailboxId: string, limit: number): Promise<Array<DraftRow & { hasAttachments: boolean }>>
   count(mailboxId: string): Promise<number>
+  /** The drafts that answer or forward these mails. */
+  forParents(messageIds: string[]): Promise<DraftRow[]>
   /** Metadata only, by position. */
   attachments(draftId: string): Promise<DraftAttachmentRow[]>
   /** With the bytes, by position. */
@@ -114,6 +116,10 @@ export function dbDraftStore(db: AppDatabase): DraftStore {
     },
     async count(mailboxId) {
       return db.$count(inboxDrafts, eq(inboxDrafts.mailboxId, mailboxId))
+    },
+    async forParents(messageIds) {
+      if (messageIds.length === 0) return []
+      return db.select().from(inboxDrafts).where(inArray(inboxDrafts.parentId, messageIds)).orderBy(asc(inboxDrafts.createdAt))
     },
     async attachments(draftId) {
       return db

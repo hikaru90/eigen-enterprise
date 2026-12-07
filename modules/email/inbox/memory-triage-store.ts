@@ -1,7 +1,8 @@
+import type { DraftStore } from './draft-store'
 import type { TodoRow, TriageRow, TriageStore } from './triage-store'
 
 /** In-memory TriageStore for unit tests (same semantics as the DB store). */
-export function memoryTriageStore(): TriageStore & { rows: Map<string, TriageRow>; todos: Map<string, TodoRow> } {
+export function memoryTriageStore(drafts: DraftStore): TriageStore & { rows: Map<string, TriageRow>; todos: Map<string, TodoRow> } {
   const rows = new Map<string, TriageRow>()
   const todos = new Map<string, TodoRow>()
   const patch = (id: string, p: Partial<TodoRow>) => {
@@ -38,6 +39,13 @@ export function memoryTriageStore(): TriageStore & { rows: Map<string, TriageRow
     },
     async setTodoTask(id, taskId) {
       patch(id, { taskId })
+    },
+    async finishReply(messageId, draft) {
+      const r = rows.get(messageId)
+      if (r?.replyState !== 'wanted') return false
+      rows.set(messageId, { ...r, replyState: 'done' })
+      if (draft) await drafts.insert(draft, [])
+      return true
     },
     async releaseTodo(id) {
       patch(id, { takenBy: null, takenAt: null })

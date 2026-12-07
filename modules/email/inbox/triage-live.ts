@@ -2,6 +2,7 @@ import type { StoredMail } from './ingest'
 import type { TriageDeps } from './triage'
 import { emailMailAction, emailMailReply, type MailDecisionInput } from '../decision-kinds'
 import { dbInboxStore } from './db-store'
+import { dbDraftStore } from './draft-store'
 import { EMAIL_MAIL_TRIAGE_JOB, queueTriage, runTriageJob } from './triage'
 import { dbTriageStore } from './triage-store'
 
@@ -48,6 +49,32 @@ export async function liveTriageDeps(): Promise<TriageDeps> {
   return {
     store: dbInboxStore(db),
     triage: dbTriageStore(db),
+    drafts: dbDraftStore(db),
+    knowledge: async (payer, query) => {
+      const [{ getDb }, { createThoughtEmbedding }, { onCompanyProvider }, { companyKnowledge }] = await Promise.all([
+        import('$lib/server/db'),
+        import('$lib/server/llm/embedding'),
+        import('$lib/server/llm/company-provider'),
+        import('./company-knowledge'),
+      ])
+      return onCompanyProvider(() => companyKnowledge(getDb(), query, (q) => createThoughtEmbedding(payer, q, 'brain.wiki_embedding')))
+    },
+    senderName: async (box) => {
+      if (box.displayName) return box.displayName
+      // As ./send.ts: a personal mailbox is signed with its member's name, a shared one with its address.
+      if (box.kind === 'personal' && box.ownerUserId !== null) {
+        const [{ eq }, { authDb }, { user }] = await Promise.all([
+          import('drizzle-orm'),
+          import('$lib/server/db/auth-db'),
+          import('$lib/server/db/auth.schema'),
+        ])
+        const [member] = await authDb.select({ name: user.name }).from(user).where(eq(user.id, box.ownerUserId)).limit(1)
+        if (member?.name.trim()) return member.name.trim()
+      }
+      const primary = (await dbInboxStore(db).listAddresses()).find((a) => a.mailboxId === box.id && a.primary)
+      if (!primary) throw new Error(`mailbox ${box.id} has no primary address`)
+      return primary.address
+    },
     asksForAction: async (payer, about, input) => (await ask(emailMailAction, payer, about, input)) === 'act',
     asksForReply: async (payer, about, input) => (await ask(emailMailReply, payer, about, input)) === 'reply',
     chat: async ({ userId, messages, task }) => {

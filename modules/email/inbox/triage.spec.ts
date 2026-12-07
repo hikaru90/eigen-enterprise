@@ -26,6 +26,9 @@ async function setup() {
     triage: f.triage,
     asksForAction: async (payer, about, input) => (asked.push({ kind: 'action', payer, about, input }), says.action),
     asksForReply: async (payer, about, input) => (asked.push({ kind: 'reply', payer, about, input }), says.reply),
+    drafts: f.drafts,
+    knowledge: async () => [],
+    senderName: async () => 'Ana Lind',
     chat,
     language: async (box) => (box.ownerUserId ? 'en' : 'de'),
   }

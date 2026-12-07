@@ -59,6 +59,7 @@ const reader = (over: Partial<ReaderView> = {}): ReaderView => ({
       body: { kind: 'text', text: 'Hi Ana,\n\nhere are the numbers.' },
       attachments: [],
       notes: null,
+      preparedReply: null,
     },
   ],
   ...over,
@@ -159,7 +160,7 @@ describe('message-list.svelte', () => {
 })
 
 describe('mail-reader.svelte', () => {
-  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', submit: () => undefined }
+  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', draftHref: (id: string) => `/m/email/inbox?draft=${id}`, submit: () => undefined }
 
   it('shows a plain-text mail as text, with the actions an inbox mail has', async () => {
     render(MailReader, { reader: reader(), ...base })
@@ -237,7 +238,7 @@ describe('mail-reader.svelte', () => {
 })
 
 describe('mail-reader.svelte: reply and forward (S5)', () => {
-  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', submit: () => undefined }
+  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', draftHref: (id: string) => `/m/email/inbox?draft=${id}`, submit: () => undefined }
 
   it('offers Reply, Reply all and Forward of the opened mail when it can send', async () => {
     const compose = { reply: '/m/email/inbox?m=m1&compose=reply', replyAll: '/m/email/inbox?m=m1&compose=replyAll', forward: '/m/email/inbox?m=m1&compose=forward' }
