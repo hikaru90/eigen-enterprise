@@ -32,7 +32,21 @@ export type PersonalInvitation = {
   ics: (organizer: MailPersonRef) => string
 }
 
+/** A mail in any mailbox the person reads, as the invitation reading needs it. */
+export type InvitationMailRef = {
+  messageId: string
+  folder: string
+  /** `addresses`: its own and its aliases, lower case. */
+  mailbox: { id: string; kind: 'personal' | 'shared'; addresses: string[] }
+}
+
 export type PersonalMail = {
+  /** Who reads the mailbox: its holder, or the people of a shared one's group. */
+  readers(mailboxId: string): Promise<string[]>
+  /** The mail when this person may read its mailbox now (shared ones included); null otherwise. */
+  invitationMail(userId: string, messageId: string): Promise<InvitationMailRef | null>
+  /** The text of that mail's text/calendar parts, in order. */
+  calendarParts(userId: string, messageId: string): Promise<string[]>
   /** The mail when it sits in this member's own personal mailbox; null otherwise (shared, someone else's, gone). */
   personalMail(userId: string, messageId: string): Promise<PersonalMailRef | null>
   /**

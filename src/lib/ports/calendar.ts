@@ -7,15 +7,33 @@
  *   events (plan/calendar.md K3), while Calendar is switched on.
  * - `calendar.call-events`: Calls places a call set up in it (New call, calls.schedule) in its
  *   host's calendar, with the invited colleagues as guests (wish 1f63200c).
+ * - `calendar.invites`: a person's invitations received by mail as items of their notification
+ *   inbox (the bell, notifications.inbox); unavailable while Calendar is off (then none).
  */
 export type StoredMailRef = {
   messageId: string
   mailbox: { id: string; kind: 'personal' | 'shared'; ownerUserId: string | null }
   folder: string
+  /** The mail has a text/calendar part (an invitation, a cancellation, an answer): its content type, not its words. */
+  calendarPart: boolean
+}
+
+export type CalendarInviteItem = {
+  key: string
+  kind: 'calendar_invite'
+  title: string
+  detail: string
+  href: string
+  at: string
+}
+
+export type CalendarInvites = {
+  /** The person's invitations, new times and cancellations that still need them. */
+  itemsFor(userId: string): Promise<CalendarInviteItem[]>
 }
 
 export type CalendarMailScan = {
-  /** Queues the appointment reading of a stored mail; false when it is not one Calendar reads. */
+  /** Queues the reading of a stored mail (its invitation, or an appointment in its text); false when it is not one Calendar reads. */
   queue(mail: StoredMailRef): Promise<boolean>
 }
 

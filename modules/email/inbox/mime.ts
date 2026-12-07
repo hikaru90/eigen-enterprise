@@ -33,6 +33,9 @@ export type ParsedMail = {
   attachments: ParsedAttachment[]
 }
 
+/** An iMIP part (RFC 6047): the mail carries an invitation, a cancellation or an answer. */
+export const isCalendarPart = (a: { contentType: string }): boolean => a.contentType.toLowerCase() === 'text/calendar'
+
 export const SNIPPET_CHARS = 200
 
 /** RFC 5322 msg-ids (`<id>`), brackets removed; a bare token when a sender left the brackets off. */

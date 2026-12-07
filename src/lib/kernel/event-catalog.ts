@@ -69,6 +69,8 @@ export const CORE_EVENTS = {
   'calendar.proposal_filed': { module: 'calendar', payload: null },
   'calendar.reminder_set': { module: 'calendar', payload: null },
   'calendar.week_numbers_set': { module: 'calendar', payload: null },
+  'calendar.week_view_set': { module: 'calendar', payload: null },
+  'calendar.work_days_set': { module: 'calendar', payload: null },
   'calendar.sync_connected': { module: 'calendar', payload: null },
   'calendar.sync_disconnected': { module: 'calendar', payload: null },
   'calendar.sync_conflict': { module: 'calendar', payload: null },
