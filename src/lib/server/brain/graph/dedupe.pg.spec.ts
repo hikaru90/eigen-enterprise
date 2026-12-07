@@ -1,5 +1,7 @@
 import type { EntityDuplicateInput } from './dedupe-kind'
 import type { BrainEntityKind } from './kinds'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { sql as dsql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
@@ -7,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { reportToBrain } from '$lib/server/brain/intake/port'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
-import { runDedupePass, type DecideOutcome, type DedupeDeps } from './dedupe'
+import { runDedupePass, type DedupeDeps, type JevAnswer } from './dedupe'
 import { pgDedupeStore } from './dedupe-store'
 import { mergeEntities, writeContent } from './store'
 import { TEST_DIMS } from './testing'
@@ -137,6 +139,19 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
     })
   }
 
+  async function question(
+    tx: AppDatabase,
+    id: string,
+    outcome: 'pending' | 'observed',
+    answer: string | null,
+    kind = 'brain.entity_duplicate',
+  ) {
+    await tx.execute(dsql`
+      INSERT INTO decision_log (id, kind, module, status, outcome, input_digest, input, requested_by, ask_user_id, question, human_choice, labelled_by, labelled_at)
+      VALUES (${id}, ${kind}, 'brain', 'enforced', ${outcome}, ${id}, '{}'::jsonb, ${anna}, ${anna}, 'Same?',
+              ${answer}, ${answer ? anna : null}, ${answer ? new Date().toISOString() : null}::timestamptz)`)
+  }
+
   const ordered = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string]
 
   it('candidates: near same-kind live pairs once, a < b, never members, merged or recorded ones', async () => {
@@ -169,6 +184,8 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         decisionId: 'd-rec',
         decidedBy: 'jev',
         mergedInto: null,
+        namesSeen: 0,
+        mentionsSeen: 0,
       })
 
       const mine = new Set([
@@ -246,6 +263,8 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         decisionId: 'd-1',
         decidedBy: null,
         mergedInto: null,
+        namesSeen: 0,
+        mentionsSeen: 0,
       })
       const waiting = (await store.pairs('waiting', 50)).filter((p) => p.entityA === a)
       expect(waiting).toHaveLength(1)
@@ -273,6 +292,8 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         decisionId: 'd-1',
         decidedBy: anna,
         mergedInto: x,
+        namesSeen: 2,
+        mentionsSeen: 1,
       })
       const again = await store.pair(p.id)
       expect(again).toMatchObject({ id: p.id, status: 'merged', decidedBy: anna, mergedInto: x })
@@ -299,7 +320,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
     })
   })
 
-  it('a pass merges the sure same, remembers the sure different, asks about the unsure, and asks nothing twice', async () => {
+  it('a pass merges the sure same, remembers the sure different, leaves the unsure apart, and looks at nothing twice without new evidence', async () => {
     await inRolledBackTx(async (tx) => {
       // Pair 1 (sure same): the loser has fewer mentions, and its own activity and alias.
       const keep = await entity(tx, 'person', 'Maria Lopez', vec(base + 100))
@@ -328,26 +349,23 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         'Northwind|Northwind Traders': { choice: 'different', confidence: 0.95 },
         'Sam Lee|Samuel Lee': { choice: 'same', confidence: 0.4 },
       }
-      // The decide() double: Jev's answer counts when it is sure (≥ 0.9), else the question is pending.
-      const decide = async (input: EntityDuplicateInput): Promise<DecideOutcome> => {
+      const decisionIds = new Map<string, string>()
+      const decide = async (input: EntityDuplicateInput, payer: string): Promise<JevAnswer> => {
         if (!mine.has(input.a.id) || !mine.has(input.b.id))
           throw new Error(`A pair outside this run was asked: ${input.a.label} / ${input.b.label}`)
+        expect(payer).toBe(anna)
         asked.push(input)
         const key = [input.a.label, input.b.label].sort().join('|')
         const v = verdicts[key]
         if (!v) throw new Error(`No verdict for ${key}`)
-        const decisionId = `dec-${key}-${tag}`
-        return v.confidence >= 0.9
-          ? { outcome: 'decided', choice: v.choice, source: 'jev', decisionId }
-          : { outcome: 'pending', decisionId }
+        if (!decisionIds.has(key)) decisionIds.set(key, randomUUID())
+        return { ...v, decisionId: decisionIds.get(key)! }
       }
-      let answers: Record<string, { choice: 'same' | 'different'; by: string }> = {}
       const merges: string[] = []
       const deps: DedupeDeps = {
         store: pgDedupeStore(tx),
         owner: async () => anna,
         decide,
-        answerOf: async (decisionId) => answers[decisionId] ?? null,
         merge: async (from, into, decisionId) => {
           merges.push(decisionId)
           await mergeEntities(tx, from, into, { decisionIds: [decisionId] })
@@ -357,7 +375,6 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
       const first = await runDedupePass(deps, 50)
       expect(first).toEqual({ looked: 3, merged: 1, different: 1, waiting: 1, settled: 0 })
       expect(asked).toHaveLength(3)
-      expect(asked.every((i) => i.askUserId === anna)).toBe(true)
 
       // Pair 1 merged: the less mentioned one into the other; mentions, activity and aliases moved.
       const [loser] = (await tx.execute(
@@ -391,7 +408,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
       }>
       expect(log).toMatchObject({
         candidate_ids: [lose],
-        decision_ids: [`dec-Maria Lopez|Maria López-${tag}`],
+        decision_ids: [decisionIds.get('Maria Lopez|Maria López')!],
       })
 
       const store = pgDedupeStore(tx)
@@ -405,14 +422,14 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         status: 'merged',
         mergedInto: keep,
         decidedBy: 'jev',
-        decisionId: `dec-Maria Lopez|Maria López-${tag}`,
+        decisionId: decisionIds.get('Maria Lopez|Maria López')!,
         kind: 'person',
       })
       expect(byPair(d1, d2)).toMatchObject({
         status: 'different',
         mergedInto: null,
         decidedBy: 'jev',
-        decisionId: `dec-Northwind|Northwind Traders-${tag}`,
+        decisionId: decisionIds.get('Northwind|Northwind Traders')!,
         kind: 'organisation',
       })
       const waiting = byPair(u1, u2)
@@ -420,17 +437,17 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         status: 'waiting',
         mergedInto: null,
         decidedBy: null,
-        decisionId: `dec-Sam Lee|Samuel Lee-${tag}`,
+        decisionId: decisionIds.get('Sam Lee|Samuel Lee')!,
       })
-      expect(merges).toEqual([`dec-Maria Lopez|Maria López-${tag}`])
+      expect(merges).toEqual([decisionIds.get('Maria Lopez|Maria López')!])
 
-      // Second pass: nothing new is asked; the open question stays open.
+      // Second pass: no new evidence, so nothing is looked at.
       const second = await runDedupePass(deps, 50)
       expect(second).toEqual({ looked: 0, merged: 0, different: 0, waiting: 0, settled: 0 })
       expect(asked).toHaveLength(3)
 
-      // The owner answers the waiting question: the next pass settles it with a merge.
-      answers = { [waiting.decisionId!]: { choice: 'same', by: anna } }
+      // A question from before 0249 that a person answered in Needs you is applied by the next pass.
+      await question(tx, waiting.decisionId!, 'pending', 'same')
       const third = await runDedupePass(deps, 50)
       expect(third).toEqual({ looked: 0, merged: 0, different: 0, waiting: 0, settled: 1 })
       expect(asked).toHaveLength(3)
@@ -442,6 +459,104 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         dsql`SELECT merged_into FROM brain_entity WHERE id = ${loserU}`,
       )) as unknown as Array<{ merged_into: string | null }>
       expect(lu!.merged_into).toBe(settled!.mergedInto)
+    })
+  })
+
+  it('evidence: what both were observed doing, between them, and the items that name both', async () => {
+    await inRolledBackTx(async (tx) => {
+      const x = await entity(tx, 'person', 'Mira', vec(base))
+      const y = await entity(tx, 'person', 'Tobias', vec(base, 0.1))
+      const project = await entity(tx, 'project', 'Atlas', vec(base + 10))
+      const leads = { actorEntityId: x, verb: 'leads' as const, objectEntityId: project }
+      await content(tx, 'e1', [x, project], [leads])
+      await content(
+        tx,
+        'e2',
+        [x, y],
+        [leads, { actorEntityId: y, verb: 'leads', objectEntityId: x }],
+      )
+      expect(await pgDedupeStore(tx).evidence(x, y)).toEqual({
+        a: ['Mira leads Atlas', 'Tobias leads Mira'],
+        b: ['Tobias leads Mira'],
+        between: ['Tobias leads Mira'],
+        namedTogether: 1,
+      })
+    })
+  })
+
+  it('reconsider: a pair left apart comes back only on new evidence, never for two members', async () => {
+    await inRolledBackTx(async (tx) => {
+      const store = pgDedupeStore(tx)
+      const x = await entity(tx, 'person', 'Sam Lee', vec(base))
+      const y = await entity(tx, 'person', 'Samuel Lee', vec(base, 0.1))
+      const [a, b] = ordered(x, y)
+      const left = (
+        namesSeen: number | null,
+        mentionsSeen: number | null,
+        status: 'waiting' | 'different' = 'waiting',
+      ) =>
+        store.record({
+          entityA: a,
+          entityB: b,
+          kind: 'person',
+          distance: 0.01,
+          status,
+          decisionId: 'd',
+          decidedBy: null,
+          mergedInto: null,
+          namesSeen,
+          mentionsSeen,
+        })
+      const back = async () =>
+        (await store.reconsider(1000)).some((c) => c.a.id === a && c.b.id === b)
+      await left(null, null) // looked at before 0249: once more, with evidence
+      expect(await back()).toBe(true)
+      await left(0, 0)
+      expect(await back()).toBe(false)
+      // Mentions of one side alone say nothing new about the other.
+      await content(tx, 'r1', [x])
+      await content(tx, 'r2', [x])
+      expect(await back()).toBe(false)
+      await left(0, 1)
+      await content(tx, 'r3', [x, y])
+      expect(await back()).toBe(false)
+      await content(tx, 'r4', [y])
+      expect(await back()).toBe(true)
+      await left(0, 2)
+      expect(await back()).toBe(false)
+      await alias(tx, y, 'person', 'Sammy')
+      expect(await back()).toBe(true)
+      await left(0, 2, 'different')
+      expect(await back()).toBe(false)
+      await left(0, 2)
+      await tx.execute(dsql`UPDATE brain_entity SET member_user_id = ${anna} WHERE id = ${x}`)
+      expect(await back()).toBe(true)
+      await tx.execute(dsql`UPDATE brain_entity SET member_user_id = ${ben} WHERE id = ${y}`)
+      expect(await back()).toBe(false)
+      await expect(
+        tx.transaction((t) => mergeEntities(t as unknown as AppDatabase, x, y)),
+      ).rejects.toThrow(/Two members/)
+    })
+  })
+
+  it('0249 closes the open duplicate questions, and only those', async () => {
+    await inRolledBackTx(async (tx) => {
+      const [open, answered, other] = [randomUUID(), randomUUID(), randomUUID()]
+      await question(tx, open, 'pending', null)
+      await question(tx, answered, 'pending', 'same')
+      await question(tx, other, 'pending', null, 'drive.folder_fit')
+      for (const stmt of readFileSync('drizzle/0249_brain_dedupe_decides.sql', 'utf8').split(
+        '--> statement-breakpoint',
+      ))
+        await tx.execute(dsql.raw(stmt))
+      const got = (await tx.execute(
+        dsql`SELECT id, outcome FROM decision_log WHERE requested_by = ${anna}`,
+      )) as unknown as Array<{ id: string; outcome: string }>
+      expect(Object.fromEntries(got.map((r) => [r.id, r.outcome]))).toEqual({
+        [open]: 'observed',
+        [answered]: 'pending',
+        [other]: 'pending',
+      })
     })
   })
 })

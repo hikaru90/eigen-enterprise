@@ -5,14 +5,14 @@ import {
   runDedupePass,
   verdictOf,
   applyAnswer,
-  type DecideOutcome,
   type DedupeCandidate,
   type DedupeDeps,
   type DedupeEntity,
   type DedupePair,
   type DedupeStore,
+  type JevAnswer,
 } from './dedupe'
-import { brainEntityDuplicate } from './dedupe-kind'
+import { brainEntityDuplicate, type EntityDuplicateInput } from './dedupe-kind'
 
 const ent = (id: string, over: Partial<DedupeEntity> = {}): DedupeEntity => ({
   id,
@@ -37,7 +37,20 @@ function fakeStore(cands: DedupeCandidate[]) {
     bLabel: r.entityB,
     updatedAt: new Date(),
   })
+  const human = new Map<string, { choice: 'same' | 'different'; by: string }>()
+  const changed: DedupeCandidate[] = []
   const store: DedupeStore = {
+    reconsider: async (limit) => changed.splice(0, limit),
+    evidence: async (a, b) => ({
+      a: [`${a} works_at Acme`],
+      b: [`${b} works_at Globex`],
+      between: [`${a} contacted ${b}`],
+      namedTogether: 2,
+    }),
+    answered: async () =>
+      [...rows.values()]
+        .filter((r) => r.status === 'waiting' && human.has(r.decisionId!))
+        .map((r) => ({ pair: pairOf(r), answer: human.get(r.decisionId!)! })),
     candidates: async (_k, _d, limit) =>
       cands
         .filter((c) => !rows.has(key(c.a.id, c.b.id)) && live.has(c.a.id) && live.has(c.b.id))
@@ -56,29 +69,29 @@ function fakeStore(cands: DedupeCandidate[]) {
     },
     liveEntities: async (ids) => ids.flatMap((id) => (live.has(id) ? [live.get(id)!] : [])),
   }
-  return { store, rows, live }
+  return { store, rows, live, human, changed }
 }
 
-function deps(cands: DedupeCandidate[], answers: Record<string, DecideOutcome>) {
+function deps(cands: DedupeCandidate[], answers: Record<string, JevAnswer>) {
   const f = fakeStore(cands)
   const merges: Array<[string, string, string]> = []
   const asked: string[] = []
-  const human = new Map<string, { choice: 'same' | 'different'; by: string }>()
+  const inputs: EntityDuplicateInput[] = []
   const d: DedupeDeps = {
     store: f.store,
     owner: async () => 'owner-1',
-    decide: async (input) => {
+    decide: async (input, payer) => {
       asked.push(`${input.a.id}|${input.b.id}`)
-      expect(input.askUserId).toBe('owner-1')
+      inputs.push(input)
+      expect(payer).toBe('owner-1')
       return answers[`${input.a.id}|${input.b.id}`]!
     },
-    answerOf: async (id) => human.get(id) ?? null,
     merge: async (from, into, decisionId) => {
       merges.push([from, into, decisionId])
       f.live.delete(from)
     },
   }
-  return { d, merges, asked, human, ...f }
+  return { d, merges, asked, inputs, ...f }
 }
 
 const pair = (a: DedupeEntity, b: DedupeEntity, distance = 0.1): DedupeCandidate => ({
@@ -89,48 +102,65 @@ const pair = (a: DedupeEntity, b: DedupeEntity, distance = 0.1): DedupeCandidate
 })
 
 describe('brain.entity_duplicate', () => {
-  it('is enforced with the closed set same/different, and unsure goes to the owner', () => {
+  const side = (id: string, label: string) => ({
+    id,
+    label,
+    aliases: [],
+    member: false,
+    mentions: 3,
+    observed: [`${label} works_at Acme`],
+  })
+  const input: EntityDuplicateInput = {
+    kind: 'person',
+    a: side('a', 'Ann'),
+    b: side('b', 'Ben'),
+    namedTogether: 2,
+    between: ['Ann contacted Ben'],
+  }
+  it('is enforced with the closed set same/different and never asks a person', () => {
     expect(brainEntityDuplicate.status).toBe('enforced')
     expect(brainEntityDuplicate.choices).toEqual(['same', 'different'])
-    expect(brainEntityDuplicate.lowConfidence).toBeGreaterThan(0)
-    const input = {
-      kind: 'person' as const,
-      a: { id: 'a', label: 'Ann', aliases: [], member: false },
-      b: { id: 'b', label: 'Ann K', aliases: [], member: false },
-      askUserId: 'o',
-    }
-    expect(brainEntityDuplicate.ask!.who(input)).toBe('o')
+    expect(brainEntityDuplicate.lowConfidence).toBe(0)
+    expect(brainEntityDuplicate.ask).toBeUndefined()
+  })
+  it('reads the observed evidence beside the names; the log keeps only the names', () => {
+    expect(JSON.parse(brainEntityDuplicate.state(input))).toEqual({
+      kind: 'person',
+      first: {
+        name: 'Ann',
+        alsoKnownAs: [],
+        companyMember: false,
+        mentionedInItems: 3,
+        observed: ['Ann works_at Acme'],
+      },
+      second: {
+        name: 'Ben',
+        alsoKnownAs: [],
+        companyMember: false,
+        mentionedInItems: 3,
+        observed: ['Ben works_at Acme'],
+      },
+      itemsNamingBoth: 2,
+      observedBetweenThem: ['Ann contacted Ben'],
+    })
     expect(brainEntityDuplicate.logInput(input)).toEqual({
       kind: 'person',
       a: 'a',
       aLabel: 'Ann',
       b: 'b',
-      bLabel: 'Ann K',
+      bLabel: 'Ben',
     })
   })
 })
 
 describe('verdictOf', () => {
-  it('maps decided same → merge, different → different, pending → waiting', () => {
-    expect(
-      verdictOf({ outcome: 'decided', choice: 'same', source: 'jev', decisionId: 'd' }, 'o'),
-    ).toEqual({ action: 'merge', decisionId: 'd', decidedBy: 'jev' })
-    expect(
-      verdictOf({ outcome: 'decided', choice: 'different', source: 'jev', decisionId: 'd' }, 'o')
-        .action,
-    ).toBe('different')
-    expect(
-      verdictOf({ outcome: 'decided', choice: 'same', source: 'human', decisionId: 'd' }, 'o')
-        .decidedBy,
-    ).toBe('o')
-    expect(verdictOf({ outcome: 'pending', decisionId: 'q' }, 'o')).toEqual({
-      action: 'waiting',
-      decisionId: 'q',
-      decidedBy: null,
-    })
-  })
-  it('fails loud on an observed (not enforced) result', () => {
-    expect(() => verdictOf({ outcome: 'observed', decisionId: 'x' }, 'o')).toThrow(/enforced/)
+  it('acts only on a sure answer; an unsure one, same or different, leaves the pair apart', () => {
+    const of = (choice: 'same' | 'different', confidence: number) =>
+      verdictOf({ choice, confidence, decisionId: 'd' })
+    expect(of('same', 0.9)).toEqual({ action: 'merge', decisionId: 'd', decidedBy: 'jev' })
+    expect(of('different', 0.95).action).toBe('different')
+    expect(of('same', 0.89)).toEqual({ action: 'waiting', decisionId: 'd', decidedBy: null })
+    expect(of('different', 0.5).action).toBe('waiting')
   })
 })
 
@@ -152,12 +182,12 @@ describe('mergeDirection', () => {
 })
 
 describe('runDedupePass', () => {
-  it('merges only on a sure same, remembers different, turns unsure into a waiting suggestion', async () => {
+  it('merges only on a sure same, remembers different, leaves the unsure apart', async () => {
     const [a, b, c, d1, e, f] = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ent(id))
     const t = deps([pair(a!, b!), pair(c!, d1!), pair(e!, f!)], {
-      'a|b': { outcome: 'decided', choice: 'same', source: 'jev', decisionId: 'D1' },
-      'c|d': { outcome: 'decided', choice: 'different', source: 'jev', decisionId: 'D2' },
-      'e|f': { outcome: 'pending', decisionId: 'Q3' },
+      'a|b': { choice: 'same', confidence: 0.95, decisionId: 'D1' },
+      'c|d': { choice: 'different', confidence: 0.95, decisionId: 'D2' },
+      'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q3' },
     })
     const r = await runDedupePass(t.d)
     expect(r).toEqual({ looked: 3, merged: 1, different: 1, waiting: 1, settled: 0 })
@@ -172,8 +202,8 @@ describe('runDedupePass', () => {
 
   it('is idempotent: a second pass asks no pair again', async () => {
     const t = deps([pair(ent('c'), ent('d')), pair(ent('e'), ent('f'))], {
-      'c|d': { outcome: 'decided', choice: 'different', source: 'jev', decisionId: 'D2' },
-      'e|f': { outcome: 'pending', decisionId: 'Q3' },
+      'c|d': { choice: 'different', confidence: 0.95, decisionId: 'D2' },
+      'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q3' },
     })
     await runDedupePass(t.d)
     const again = await runDedupePass(t.d)
@@ -181,9 +211,40 @@ describe('runDedupePass', () => {
     expect(t.asked).toEqual(['c|d', 'e|f'])
   })
 
+  it('asks with the evidence of both entries', async () => {
+    const t = deps([pair(ent('e', { mentions: 4 }), ent('f'))], {
+      'e|f': { choice: 'different', confidence: 0.95, decisionId: 'D' },
+    })
+    await runDedupePass(t.d)
+    expect(t.inputs[0]).toMatchObject({
+      a: { mentions: 4, observed: ['e works_at Acme'] },
+      b: { observed: ['f works_at Globex'] },
+      between: ['e contacted f'],
+      namedTogether: 2,
+    })
+  })
+
+  it('looks again at a pair left apart when there is new evidence', async () => {
+    const c = pair(ent('e'), ent('f'))
+    const t = deps([c], { 'e|f': { choice: 'same', confidence: 0.6, decisionId: 'D' } })
+    await runDedupePass(t.d)
+    t.changed.push({
+      ...c,
+      a: ent('e', { aliases: ['E.', 'Ee'], mentions: 3 }),
+      b: ent('f', { mentions: 2 }),
+    })
+    t.d.decide = async () => ({ choice: 'same', confidence: 0.97, decisionId: 'D2' })
+    expect(await runDedupePass(t.d, 1)).toMatchObject({ looked: 1, merged: 1 })
+    expect([...t.rows.values()][0]).toMatchObject({
+      status: 'merged',
+      namesSeen: 2,
+      mentionsSeen: 2,
+    })
+  })
+
   it('settles a waiting pair once a person answered its question', async () => {
     const t = deps([pair(ent('e', { mentions: 1 }), ent('f'))], {
-      'e|f': { outcome: 'pending', decisionId: 'Q3' },
+      'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q3' },
     })
     await runDedupePass(t.d)
     t.human.set('Q3', { choice: 'same', by: 'admin-2' })
@@ -199,7 +260,7 @@ describe('runDedupePass', () => {
   it('skips pairs whose entity was merged earlier in the same pass', async () => {
     const [a, b, c] = ['a', 'b', 'c'].map((id) => ent(id))
     const t = deps([pair(a!, b!), pair(a!, c!)], {
-      'a|b': { outcome: 'decided', choice: 'same', source: 'jev', decisionId: 'D1' },
+      'a|b': { choice: 'same', confidence: 0.95, decisionId: 'D1' },
     })
     const r = await runDedupePass(t.d)
     expect(r.looked).toBe(1)
@@ -218,7 +279,9 @@ describe('runDedupePass', () => {
 
 describe('applyAnswer', () => {
   it('closes a pair as different when one side is gone', async () => {
-    const t = deps([pair(ent('e'), ent('f'))], { 'e|f': { outcome: 'pending', decisionId: 'Q' } })
+    const t = deps([pair(ent('e'), ent('f'))], {
+      'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q' },
+    })
     await runDedupePass(t.d)
     t.live.delete('f')
     const p = (await t.store.pairs('waiting', 1))[0]!
@@ -230,7 +293,9 @@ describe('applyAnswer', () => {
     expect(t.merges).toEqual([])
   })
   it('remembers a person’s different', async () => {
-    const t = deps([pair(ent('e'), ent('f'))], { 'e|f': { outcome: 'pending', decisionId: 'Q' } })
+    const t = deps([pair(ent('e'), ent('f'))], {
+      'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q' },
+    })
     await runDedupePass(t.d)
     const p = (await t.store.pairs('waiting', 1))[0]!
     expect(await applyAnswer(t.d, p, { choice: 'different', by: 'u' })).toMatchObject({

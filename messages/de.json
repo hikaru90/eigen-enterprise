@@ -5941,7 +5941,7 @@
   "brain_overview_coverage": "Wie viel von jedem Modul wo steckt",
   "brain_overview_entity_kinds": "Entitäten nach Art",
   "brain_overview_page_vectors": "{current} von {total} Wiki-Seiten haben einen aktuellen Vektor.",
-  "brain_overview_dedupe": "{count} mögliche Duplikate warten in „Braucht dich“ auf eine Entscheidung.",
+  "brain_overview_dedupe": "{count} ähnliche Einträge bleiben getrennt, weil das Firmengehirn nicht sicher ist, dass sie dasselbe sind.",
   "brain_overview_failed_items": "{count} Einträge sind fehlgeschlagen.",
   "brain_overview_maintenance_link": "Wartung",
   "brain_overview_graph_map": "Graph-Karte",
