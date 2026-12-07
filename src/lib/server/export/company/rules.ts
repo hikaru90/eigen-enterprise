@@ -117,13 +117,16 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
       'preferred_ui_locale', 'preferred_timezone', 'event_notifications_enabled', 'event_reminder_lead_minutes',
       'event_reminder_kinds', 'daily_work_minutes', 'daily_summary_enabled', 'daily_summary_minutes_local',
       'last_daily_summary_local_date', 'preferred_timezone_offset_minutes', 'last_daily_summary_dispatch_error',
-      'display_name', 'dashboard_hidden_tiles', 'share_where',
+      'display_name', 'dashboard_hidden_tiles', 'share_where', 'dashboard_sections', 'ui_locale_choice',
     ],
   ),
 
   // --- company ---------------------------------------------------------------
   company_profile: full,
   company_ai: full,
+  // The company's default language (0222) and the onboarding step the owner skipped (0214): company settings.
+  company_language: full,
+  company_onboarding: full,
   company_export: full,
   kernel_principals: fullWith('api_key_hash'),
   kernel_events: full,
@@ -141,6 +144,10 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   kernel_journeys: full,
   kernel_gateway_allowlist: full,
   kernel_gateway_sessions: excluded('live chat-gateway sessions; they reconnect'),
+  // The roadmap's old table (0084): the app copies it into Memory and drops it the first time the claimed
+  // company's Roadmap is opened (roadmap_ensure_project, 0120). Until then it is the only copy of the roadmap.
+  extension_roadmap_items: { export: 'full', mayBeAbsent: true },
+  release_notices: excluded('which platform releases this server already announced (so none is pushed twice)'),
   gitstore_watermark: full,
   'drizzle.__drizzle_migrations': full,
   // Official modules' own migrations (module_id, tag, hash), the same bookkeeping as the core's.
@@ -244,10 +251,27 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   ),
   chat_session: meta(always, ['id', 'user_id', 'created_at', 'updated_at', 'mode'], ['title']),
   chat_message: meta(always, ['id', 'session_id', 'user_id', 'role', 'created_at', 'durable_answer_key'], ['content', 'metadata']),
+  // What the assistant promised to check later, in a member's own chat (0219): private like the chat.
+  assistant_follow_ups: meta(
+    always,
+    ['id', 'user_id', 'agent_id', 'session_id', 'due_at', 'status', 'fired_at', 'created_at'],
+    ['check_text', 'error'],
+  ),
+  // What the brain noticed in a member's own thoughts (0224) and its one-tap questions about them (0225):
+  // sealed with the member's key, theirs alone, like the thoughts.
+  brain_pattern_digest: meta(always, ['id', 'user_id', 'day', 'created_at'], ['payload_encrypted']),
+  lightning_card: meta(
+    always,
+    [
+      'id', 'user_id', 'day', 'deck_number', 'position', 'kind', 'target_thought_id', 'target_project_entity_id',
+      'status', 'hidden_until', 'answered_at', 'created_at',
+    ],
+    ['payload_encrypted', 'answer'],
+  ),
   feedback: meta(always, ['id', 'user_id', 'created_at'], ['message']),
   reminders: meta(
     always,
-    ['id', 'user_id', 'weekdays', 'time_of_day', 'time_zone', 'status', 'handled_through', 'snoozed_until', 'created_via', 'created_at', 'updated_at'],
+    ['id', 'user_id', 'weekdays', 'time_of_day', 'time_zone', 'status', 'handled_through', 'snoozed_until', 'notified_at', 'created_via', 'created_at', 'updated_at'],
     ['title', 'note'],
   ),
   user_scheduled_task: full,
@@ -272,7 +296,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   durable_conversations: meta(
     always,
     ['id', 'conversation_key', 'agent_id', 'llm_user_id', 'pi_conversation_id', 'provider_session_id', 'created_at', 'updated_at', 'run_principal_id', 'run_tools', 'task'],
-    ['user_title'],
+    ['user_title', 'ai_title'],
   ),
   // Derived from the Memory tables above (rebuilt from them), or run logs.
   // The brain's intake (0227): copies of what modules reported, rebuilt from them (brain.intake_backfill).
@@ -295,6 +319,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   brain_wiki_citation: full,
   brain_wiki_log: full,
   brain_wiki_schema: full,
+  // Old page addresses (0232): links in the exported pages resolve through them, and nothing rebuilds them.
+  brain_wiki_alias: full,
+  brain_wiki_lint_mark: excluded('the nightly wiki lint’s own bookkeeping (which nights ran, which gaps were asked)'),
   // Derived but portable (owner decision 2026-12-04): the search vectors travel with their embedding model in
   // manifest.json → vectors, so an install with the same model reuses them (vectors.ts) instead of embedding again.
   brain_wiki_page_embedding: full,
@@ -334,6 +361,23 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   ),
   drive_revision: meta(DM_FILE('t.file_id'), ['id', 'file_id', 'size', 'author_id', 'created_at'], ['sha256']),
   drive_source_items: full,
+  // Files whose revisions are not kept (0211): ids only.
+  drive_revision_off: full,
+  // "Sort loose files into folders" (0209, 0243): shown only to the member whose files they are, so the
+  // folder name the AI wrote and how sure it was are content.
+  drive_folder_suggestion: meta(
+    always,
+    ['id', 'owner_id', 'file_id', 'folder_id', 'decision_id', 'status', 'created_at', 'decided_at'],
+    ['confidence'],
+  ),
+  drive_new_folder_suggestion: meta(
+    always,
+    ['id', 'owner_id', 'file_ids', 'status', 'folder_id', 'created_at', 'decided_at'],
+    ['name'],
+  ),
+  // Where Drive keeps its bytes (0236): the bucket is a company setting, its key is a secret.
+  drive_storage: fullWith('secret_sealed'),
+  drive_blob_ref: excluded('derived from drive_file and drive_revision (storage used per blob); kept by triggers'),
   drive_edit_lock: excluded('live edit locks'),
 
   // --- Messages (DMs are their participants’) --------------------------------
@@ -346,12 +390,14 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   messages: meta(
     inDm('t.conversation_id'),
     ['id', 'conversation_id', 'author_id', 'parent_id', 'created_at', 'edited_at', 'deleted_at', 'reply_to_id'],
-    ['body', 'call'],
+    // sent_by (0226): whether AI wrote the message for its author. In a DM that stays with the text.
+    ['body', 'call', 'sent_by'],
   ),
+  message_embeddings: excluded('derived from messages (search vectors, DMs included); message search embeds what has none'),
   message_reactions: meta(dmMessage('t.message_id'), ['message_id', 'user_id', 'created_at'], ['emoji']),
   message_attachments: meta(
     dmMessage('t.message_id'),
-    ['message_id', 'file_id', 'position', 'mime', 'size', 'voice_duration_ms'],
+    ['message_id', 'file_id', 'position', 'mime', 'size', 'voice_duration_ms', 'link'],
     ['name'],
   ),
   // Channel messages only (a DM is not a mention); who a message names is company data like its channel.
@@ -362,6 +408,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- Email (personal mailboxes are their member’s) ----------------------------
   mailboxes: full,
   mailbox_addresses: full,
+  // Which mailbox gets a domain's unclaimed mail (0244): company mail setup.
+  mailbox_catch_alls: full,
   inbox_messages: meta(
     personalMailbox('t.mailbox_id'),
     ['id', 'mailbox_id', 'folder', 'thread_id', 'received_at', 'read_at', 'starred', 'size_bytes', 'created_at'],
@@ -411,6 +459,18 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['id', 'member_id', 'mailbox_id', 'state', 'event_id', 'created_at', 'decided_at'],
     ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees'],
   ),
+  // Booking pages (0212): only their member lists them in the app, and the slug is the public link's proof.
+  calendar_booking_pages: meta(
+    always,
+    ['id', 'owner_id', 'duration_minutes', 'time_zone', 'horizon_days', 'notice_minutes', 'active', 'created_at', 'updated_at'],
+    ['slug', 'title', 'windows'],
+  ),
+  // A booking follows the event it made; without one (deleted) it is private.
+  calendar_bookings: meta(
+    `NOT EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility = 'company')`,
+    ['id', 'page_id', 'event_id', 'starts_at', 'ends_at', 'created_at'],
+    ['guest_name', 'guest_email'],
+  ),
   calendar_preferences: full,
   calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
   calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
@@ -419,7 +479,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -
   call: meta(
     `t.context_kind = 'dm'`,
-    ['id', 'room_name', 'context_kind', 'context_id', 'started_by', 'state', 'started_at', 'ended_at', 'scheduled_start', 'scheduled_end', 'external_url'],
+    ['id', 'room_name', 'context_kind', 'context_id', 'started_by', 'state', 'started_at', 'ended_at', 'scheduled_start', 'scheduled_end', 'external_url', 'transcription_off_by'],
     ['title'],
   ),
   call_participant: full,
@@ -453,8 +513,9 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   team_question_answers: full,
 
   // --- Notifications, dashboard digest, reminders (0192, 0193) ----------------
-  // Which inbox items a person has seen: keys and times only.
+  // Which inbox items a person has seen, and which Needs-you items they ticked off (0240): keys and times only.
   notification_reads: full,
+  dashboard_done: full,
   // The brain's company digest every member reads (observations, counts per person × module).
   pattern_digest: full,
   calendar_reminders_sent: full,
@@ -535,6 +596,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
  */
 export const COMPANY_EXPORT_EXCLUDED_SCHEMAS: Record<string, string> = {
   eigen_graph: 'the Memory graph is derived from the Memory tables (rebuilt from them)',
+  company_brain: 'the company graph is a projection of the brain’s tables (rebuilt from them)',
   ag_catalog: 'Apache AGE extension catalog',
   cron: 'pg_cron schedule and run log (server plumbing)',
   net: 'pg_net HTTP queue (server plumbing)',

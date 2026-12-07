@@ -50,6 +50,12 @@ describe('planCompanyExport', () => {
     expect(p).toContain('gone: has a rule but is not in the database')
   })
 
+  it('a table the app drops itself is exported while it exists and not missed once it is gone', () => {
+    const withLegacy: Record<string, TableRule> = { ...rules, legacy: { export: 'full', mayBeAbsent: true } }
+    expect(planCompanyExport({ ...catalog, legacy: ['id'] }, withLegacy).find((p) => p.table === 'legacy')).toMatchObject({ export: 'rows' })
+    expect(planCompanyExport(catalog, withLegacy).map((p) => p.table)).toEqual(['contact', 'llm_key', 'session'])
+  })
+
   it('refuses an unclassified column on a table with private rows', () => {
     const p = problems(() =>
       planCompanyExport({ ...catalog, contact: [...catalog.contact, 'notes'] }, rules),

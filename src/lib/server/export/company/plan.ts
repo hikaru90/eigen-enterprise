@@ -14,7 +14,12 @@
  */
 
 export type TableRule =
-  | { export: 'full'; secret?: readonly string[] }
+  | {
+      export: 'full'
+      secret?: readonly string[]
+      /** The app itself drops this table at some point: no table is fine, but while it exists it is exported. */
+      mayBeAbsent?: true
+    }
   | {
       export: 'private-as-meta'
       /** SQL predicate over the row (alias `t`) that is true for a member's private row. */
@@ -67,7 +72,8 @@ export function planCompanyExport(
   for (const t of schemaExcluded) if (rules[t]) problems.push(`${t}: has a rule but its whole schema is excluded`)
 
   for (const t of tables) if (!rules[t]) problems.push(`${t}: no export rule (classify it in src/lib/server/export/company/rules.ts)`)
-  for (const t of Object.keys(rules)) if (!catalog[t]) problems.push(`${t}: has a rule but is not in the database`)
+  for (const [t, rule] of Object.entries(rules))
+    if (!catalog[t] && !(rule.export === 'full' && rule.mayBeAbsent)) problems.push(`${t}: has a rule but is not in the database`)
 
   for (const t of tables) {
     const rule = rules[t]
