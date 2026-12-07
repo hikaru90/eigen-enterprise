@@ -109,7 +109,7 @@
     {side}
     sideOffset={8}
     collisionPadding={8}
-    class="z-50 max-h-[calc(100dvh-1rem)] w-56 gap-1 overflow-x-hidden overflow-y-auto pt-2 pb-2"
+    class="z-50 max-h-[calc(100dvh-1rem)] w-60 gap-1 overflow-x-hidden overflow-y-auto pt-2 pb-2"
     data-testid="home-settings-menu"
   >
     {#if !runningAsApp}
@@ -124,7 +124,7 @@
       </button>
     {/if}
     <div class="bg-border my-1 h-px"></div>
-    <div class="px-2 py-1">
+    <div class="py-1">
       <ThemeSwitch testid="menu-theme-switch" class="w-full" />
     </div>
     <button

@@ -23,6 +23,11 @@
     $props()
 
   const icons = { light: Sun, dark: Moon, system: Monitor } as const
+  const labels = {
+    light: m.settings_theme_light,
+    dark: m.settings_theme_dark,
+    system: m.theme_system,
+  } as const
 
   let current = $state<ThemePreference>('system')
   let saveError = $state<string | null>(null)
@@ -74,36 +79,36 @@
     event.preventDefault()
     const next =
       THEME_PREFERENCES[(index + step + THEME_PREFERENCES.length) % THEME_PREFERENCES.length]
-    choose(next.value)
+    choose(next)
     const group = (event.currentTarget as HTMLElement).parentElement
-    group?.querySelector<HTMLButtonElement>(`[data-theme-value="${next.value}"]`)?.focus()
+    group?.querySelector<HTMLButtonElement>(`[data-theme-value="${next}"]`)?.focus()
   }
 </script>
 
 <div
   role="radiogroup"
-  aria-label="Theme"
+  aria-label={m.settings_theme_title()}
   class="inline-flex items-center gap-0.5 rounded-md border border-border p-0.5 {className}"
   data-testid={testid}
 >
-  {#each THEME_PREFERENCES as option, index (option.value)}
-    {@const Icon = icons[option.value]}
-    {@const chosen = current === option.value}
+  {#each THEME_PREFERENCES as option, index (option)}
+    {@const Icon = icons[option]}
+    {@const chosen = current === option}
     <button
       type="button"
       role="radio"
       aria-checked={chosen}
       tabindex={chosen ? 0 : -1}
-      class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1 text-xs transition-colors {chosen
+      class="flex flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm px-1.5 py-1 text-xs transition-colors {chosen
         ? 'bg-foreground text-background'
         : 'text-foreground hover:bg-accent hover:text-accent-foreground'}"
-      onclick={() => choose(option.value)}
+      onclick={() => choose(option)}
       onkeydown={(event) => onKeydown(event, index)}
-      data-testid="{testid}-{option.value}"
-      data-theme-value={option.value}
+      data-testid="{testid}-{option}"
+      data-theme-value={option}
     >
       <Icon class="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      {option.label}
+      {labels[option]()}
     </button>
   {/each}
 </div>
