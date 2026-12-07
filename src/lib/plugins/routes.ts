@@ -169,6 +169,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/contribute',
   // A co-worker's profile (the /coworkers page is core).
   '/api/coworkers',
+  // The dashboard at `/`, read again by the browser's dashboard cache.
+  '/api/dashboard',
   // The company's domains (buy, connect): Settings › Domains and the onboarding's Domain act (plan/managed-domains.md).
   '/api/domains',
   // The company export download (plan/phase-export.md): the kernel's, owner only.
