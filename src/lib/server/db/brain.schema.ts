@@ -1672,6 +1672,8 @@ export const userJobTypeEnum = [
   'module_hub_summarize',
   /** Drive: re-index a saved Memory document after the save answered (modules/drive/memory-reindex.ts). */
   'drive_memory_reindex',
+  /** Email: read one arrived mail ahead — to-dos or a summary, a reply as a draft (modules/email/inbox/triage.ts). */
+  'email_mail_triage',
 ] as const
 export type UserJobType = (typeof userJobTypeEnum)[number]
 

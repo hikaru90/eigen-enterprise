@@ -1,9 +1,14 @@
+import type { DraftRow } from './draft-store'
+import type { DraftUpload, DraftView } from './drafts'
 import type { SendDeps } from './send'
 import type { InboxDeps, MailboxView } from './service'
 import type { AttachmentRow, MessageRow } from './store'
+import type { TriageView } from './triage-store'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
+import { sendDraft } from './draft-send'
+import { createDraft, deleteDraft, getDraft, listDrafts, updateDraft } from './drafts'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
@@ -22,6 +27,7 @@ import {
   readableMailboxes,
   removeAlias,
   setCatchAll,
+  setMailboxAi,
   setMailboxDisabled,
   setMailboxOwner,
   changeMailboxAddress,
@@ -30,6 +36,7 @@ import {
   setRead,
   setStarred,
 } from './service'
+import { needsAction, preparedReplies, todoToTask, triageOf } from './todos'
 import { COMPOSE_MODES, FOLDERS, LABEL_COLORS, LIST_FILTERS, LIST_SORTS, MOVE_TARGETS } from './types'
 
 /**
@@ -48,6 +55,8 @@ export type InboxToolDeps = {
   /** Email › Logs › Cancel: a scheduled company mail. */
   cancelScheduled?: (id: string) => Promise<void>
   /** The caller's visible contacts with an email address (live: Contacts' `contacts.list` as the caller). */
+  /** Makes a task of the caller's own (live: Memory's `memory.create_task` as the caller). */
+  createTask?: (ctx: ToolContext, title: string) => Promise<{ taskId: string }>
   contacts?: (ctx: ToolContext) => VisibleContacts
 }
 
@@ -93,6 +102,15 @@ const catchAllInput = z
   })
   .strict()
 const disabledInput = z.object({ mailboxId, disabled: z.boolean() }).strict()
+const aiInput = z
+  .object({
+    mailboxId,
+    triage: z.boolean().optional().describe('to-dos or a short summary above arrived mail'),
+    replies: z.boolean().optional().describe('prepare a reply as a draft when a mail needs one (never sent by itself)'),
+  })
+  .strict()
+  .refine((i) => i.triage !== undefined || i.replies !== undefined, 'give triage or replies')
+const todoInput = z.object({ todoId: z.uuid().describe('a to-do of a mail (email.mail_read aiNotes.todos)') }).strict()
 const aliasInput = z.object({ mailboxId, localPart, domainId }).strict()
 const removeAliasInput = z.object({ address: z.string().min(3) }).strict()
 const setAddressInput = z.object({ mailboxId, localPart, domainId }).strict()
@@ -123,6 +141,37 @@ const sendInput = z
     attachments: z.array(attachment).default([]).describe('same size limits as the compose form'),
   })
   .strict()
+const draftId = id('the draft id (email.draft_list)')
+const version = z.number().int().min(1).describe('the draft’s version you read: a draft changed since is refused, not overwritten')
+const draftText = {
+  to: z.string().optional().describe('recipients as typed, comma-separated; may be unfinished'),
+  cc: z.string().optional(),
+  bcc: z.string().optional(),
+  subject: z.string().optional(),
+  body: z.string().optional().describe('plain text'),
+}
+const draftListInput = z.object({ mailboxId }).strict()
+const draftReadInput = z.object({ draftId }).strict()
+const draftCreateInput = z
+  .object({
+    mailboxId: id('the mailbox it will go out from (one you read)'),
+    mode: z.enum(COMPOSE_MODES).default('new'),
+    parentId: z.uuid().optional().describe('the mail replied to or forwarded (required unless mode is new)'),
+    ...draftText,
+    attachments: z.array(attachment).default([]),
+  })
+  .strict()
+const draftUpdateInput = z
+  .object({
+    draftId,
+    version,
+    mailboxId: z.uuid().optional().describe('send from another mailbox you read (new mail only)'),
+    ...draftText,
+    addAttachments: z.array(attachment).default([]),
+    removeAttachmentIds: z.array(z.uuid()).default([]),
+  })
+  .strict()
+const draftRefInput = z.object({ draftId, version }).strict()
 const suggestInput = z
   .object({
     query: z.string().max(200).describe('what is typed so far: part of a name or address'),
@@ -141,6 +190,8 @@ function mailboxOut(b: MailboxView) {
     groupId: b.groupId,
     displayName: b.displayName,
     disabled: b.disabled,
+    aiTriage: b.aiTriage,
+    aiReplies: b.aiReplies,
   }
 }
 
@@ -148,7 +199,36 @@ function attachmentOut(a: AttachmentRow) {
   return { id: a.id, filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, blocked: a.blocked }
 }
 
-function mailOut(m: MessageRow, attachments: AttachmentRow[]) {
+const uploadsOf = (list: z.infer<typeof attachment>[]): DraftUpload[] =>
+  list.map((a) => ({ filename: a.filename, contentType: a.contentType, bytes: new Uint8Array(Buffer.from(a.contentBase64, 'base64')) }))
+
+const draftSummary = (d: DraftRow) => ({
+  id: d.id,
+  version: d.version,
+  mailboxId: d.mailboxId,
+  mode: d.mode,
+  parentId: d.parentId,
+  to: d.to,
+  cc: d.cc,
+  bcc: d.bcc,
+  subject: d.subject,
+  preparedByAi: d.origin === 'ai',
+  updatedAt: d.updatedAt.toISOString(),
+})
+const draftOut = (d: DraftView) => ({
+  ...draftSummary(d),
+  body: d.body,
+  attachments: d.attachments.map((a) => ({ id: a.id, filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes })),
+})
+
+const notesOut = (t: TriageView) => ({
+  needsAction: t.needsAction,
+  needsReply: t.needsReply,
+  summary: t.summary,
+  todos: t.todos.map((x) => ({ id: x.id, text: x.text, takenBy: x.takenBy, taskId: x.taskId })),
+})
+
+function mailOut(m: MessageRow, attachments: AttachmentRow[], notes: TriageView | undefined, prepared: DraftRow | undefined) {
   return {
     id: m.id,
     mailboxId: m.mailboxId,
@@ -165,6 +245,10 @@ function mailOut(m: MessageRow, attachments: AttachmentRow[]) {
     textBody: m.textBody,
     htmlBody: m.textBody === null ? m.htmlBody : null,
     attachments: attachments.map(attachmentOut),
+    /** Written by the AI when the mail arrived; null = not read. */
+    aiNotes: notes ? notesOut(notes) : null,
+    /** A reply the AI prepared, waiting in Drafts for a person (email.draft_read). */
+    preparedReplyDraftId: prepared?.id ?? null,
   }
 }
 
@@ -202,6 +286,13 @@ function liveContacts(ctx: ToolContext): VisibleContacts {
   }
 }
 
+/** Memory's own task tool, as the caller: the task lands in their Tasks, under that tool's rules. */
+async function liveCreateTask(ctx: ToolContext, title: string): Promise<{ taskId: string }> {
+  const { appKernel } = await import('$lib/server/boot')
+  const out = (await (await appKernel()).registry.execute('memory.create_task', { title }, ctx)) as { task: { id: string } }
+  return { taskId: out.task.id }
+}
+
 /** The person the call acts as: the principal itself (a member, or an agent key that is one). */
 const actor = (ctx: ToolContext) => ctx.principal.id
 
@@ -211,6 +302,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
   const sync = opts.syncReceiving ?? liveSync
   const cancel = opts.cancelScheduled ?? liveCancel
   const contacts = opts.contacts ?? liveContacts
+  const createTask = opts.createTask ?? liveCreateTask
 
   /** As the mailbox pages: a failed receipt-rule sync keeps the change and reports Amazon's reason. */
   const synced = async <T extends object>(out: T) => {
@@ -287,6 +379,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
           sort: input.sort ?? null,
         })
         const labels = await listLabels(deps, actor(ctx), input.mailboxId)
+        const notes = await triageOf(deps, messages)
         return {
           labels: labels.map((l) => ({ id: l.id, name: l.name, color: l.color })),
           messages: messages.map((m) => ({
@@ -302,21 +395,36 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
             starred: m.starred,
             labelIds: m.labelIds,
             hasAttachments: m.hasAttachments,
+            needsAction: needsAction(notes.get(m.id)),
           })),
         }
       },
     ),
     read(
       'email.mail_read',
-      'Read one mail and its whole thread in that mailbox (oldest first), bodies and attachment metadata. Does not mark it read (email.mail_mark_read does).',
+      'Read one mail and its whole thread in that mailbox (oldest first), bodies, attachment metadata and what the AI noted when a mail arrived (aiNotes: to-dos, or a summary). Does not mark it read (email.mail_mark_read does).',
       readInput,
       async (ctx, input: z.infer<typeof readInput>) => {
-        const thread = await getThread(await inbox(), actor(ctx), input.messageId)
+        const deps = await inbox()
+        const thread = await getThread(deps, actor(ctx), input.messageId)
+        const notes = await triageOf(deps, thread.messages)
+        const prepared = await preparedReplies(deps, thread.messages)
         return {
           messageId: thread.message.id,
-          messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [])),
+          messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [], notes.get(m.id), prepared.get(m.id))),
         }
       },
+    ),
+    read(
+      'email.draft_list',
+      'The drafts of a mailbox you read, last changed first (up to 100): id, version, recipients, subject, what it answers, and whether the AI prepared it.',
+      draftListInput,
+      async (ctx, i: z.infer<typeof draftListInput>) => ({
+        drafts: (await listDrafts(await inbox(), actor(ctx), i.mailboxId)).map((d) => ({ ...draftSummary(d), hasAttachments: d.hasAttachments })),
+      }),
+    ),
+    read('email.draft_read', 'Read one draft: its fields, text, attachments (metadata) and version.', draftReadInput, async (ctx, i: z.infer<typeof draftReadInput>) =>
+      draftOut(await getDraft(await inbox(), actor(ctx), i.draftId)),
     ),
 
     write(
@@ -372,6 +480,13 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       (i: z.infer<typeof disabledInput>) => `${i.disabled ? 'Disabled' : 'Enabled'} a mailbox`,
       async (ctx, i: z.infer<typeof disabledInput>) => synced(mailboxOut(await setMailboxDisabled(await inbox(), actor(ctx), i))),
       { permission: ADMIN_ROLES },
+    ),
+    write(
+      'email.mailbox_set_ai',
+      'Switch a mailbox’s AI help on or off (both are on by default): triage = to-dos or a summary above arrived mail, replies = a prepared reply in Drafts when a mail needs one. For a mailbox you read; the owner and admins for any.',
+      aiInput,
+      () => 'Changed a mailbox’s AI settings',
+      async (ctx, i: z.infer<typeof aiInput>) => mailboxOut(await setMailboxAi(await inbox(), actor(ctx), i)),
     ),
     write(
       'email.mailbox_set_address',
@@ -473,6 +588,13 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
       },
     ),
     write(
+      'email.mail_todo_to_task',
+      'Make a task of your own (Memory › Tasks) from a to-do the AI found in a mail. Once per to-do.',
+      todoInput,
+      () => 'Made a task from a mail',
+      async (ctx, i: z.infer<typeof todoInput>) => todoToTask(await inbox(), actor(ctx), i.todoId, (title) => createTask(ctx, title)),
+    ),
+    write(
       'email.mail_send',
       'Write, reply (all) or forward from a mailbox you read, with attachments (base64; the compose form’s limits). Not email.send_mail, the transactional sender.',
       sendInput,
@@ -489,13 +611,61 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
           bcc: i.bcc,
           subject: i.subject,
           body: i.body,
-          uploads: i.attachments.map((a) => ({
-            filename: a.filename,
-            contentType: a.contentType,
-            bytes: new Uint8Array(Buffer.from(a.contentBase64, 'base64')),
-          })),
+          uploads: uploadsOf(i.attachments),
         })
       },
+      { auditClass: 'external', approvalRisk: 'external' },
+    ),
+    write(
+      'email.draft_create',
+      'Save a draft in a mailbox you read (new mail, reply, reply all or forward), with attachments (base64). Nothing is sent; everyone who reads the mailbox sees it.',
+      draftCreateInput,
+      () => 'Saved a mail draft',
+      async (ctx, i: z.infer<typeof draftCreateInput>) =>
+        draftOut(
+          await createDraft(await inbox(), actor(ctx), {
+            mailboxId: i.mailboxId,
+            mode: i.mode,
+            parentId: i.parentId ?? null,
+            fields: i,
+            uploads: uploadsOf(i.attachments),
+          }),
+        ),
+    ),
+    write(
+      'email.draft_update',
+      'Change a draft: only the fields you give, plus attachments added or removed. Needs the version you read; a draft changed elsewhere since is refused.',
+      draftUpdateInput,
+      () => 'Changed a mail draft',
+      async (ctx, i: z.infer<typeof draftUpdateInput>) =>
+        draftOut(
+          await updateDraft(await inbox(), actor(ctx), {
+            draftId: i.draftId,
+            version: i.version,
+            ...(i.mailboxId ? { mailboxId: i.mailboxId } : {}),
+            fields: i,
+            uploads: uploadsOf(i.addAttachments),
+            removeAttachmentIds: i.removeAttachmentIds,
+          }),
+        ),
+    ),
+    write(
+      'email.draft_delete',
+      'Delete a draft for good (with its attachments).',
+      draftRefInput,
+      () => 'Deleted a mail draft',
+      async (ctx, i: z.infer<typeof draftRefInput>) => {
+        await deleteDraft(await inbox(), actor(ctx), i)
+        return { draftId: i.draftId, deleted: true }
+      },
+      { approvalRisk: 'destructive' },
+    ),
+    write(
+      'email.draft_send',
+      'Send a draft as it is saved. It leaves Drafts; the copy is in Sent. Replies stay in their thread.',
+      draftRefInput,
+      () => 'Sent a mail draft from a mailbox',
+      async (ctx, i: z.infer<typeof draftRefInput>) => sendDraft(await send(), actor(ctx), i),
       { auditClass: 'external', approvalRisk: 'external' },
     ),
     write(

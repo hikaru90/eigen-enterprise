@@ -7,11 +7,11 @@ const MSG = '0b6c1e3a-1f2d-4c5b-8a9e-7d6c5b4a3f2e'
 describe('the Inbox URL holds the state', () => {
   it('reads box, folder, search, message and images', () => {
     const q = new URLSearchParams({ box: BOX, folder: 'spam', q: ' hello ', m: MSG, images: '1' })
-    expect(parseInboxQuery(q)).toEqual({ ok: true, state: { box: BOX, folder: 'spam', q: 'hello', m: MSG, images: true, compose: null, sent: false, view: null, label: null, filter: null, sort: null } })
+    expect(parseInboxQuery(q)).toEqual({ ok: true, state: { box: BOX, folder: 'spam', q: 'hello', m: MSG, images: true, compose: null, draft: null, sent: false, view: null, label: null, filter: null, sort: null } })
   })
 
   it('defaults to nothing chosen', () => {
-    expect(parseInboxQuery(new URLSearchParams())).toEqual({ ok: true, state: { box: null, folder: null, q: null, m: null, images: false, compose: null, sent: false, view: null, label: null, filter: null, sort: null } })
+    expect(parseInboxQuery(new URLSearchParams())).toEqual({ ok: true, state: { box: null, folder: null, q: null, m: null, images: false, compose: null, draft: null, sent: false, view: null, label: null, filter: null, sort: null } })
     expect(parseInboxQuery(new URLSearchParams({ q: '   ' }))).toMatchObject({ state: { q: null } })
   })
 
@@ -44,12 +44,21 @@ describe('the Inbox URL holds the state', () => {
     expect(parseInboxQuery(new URLSearchParams({ view: 'starred' }))).toMatchObject({ ok: true, state: { view: 'starred' } })
     expect(parseInboxQuery(new URLSearchParams({ view: 'starred', folder: 'inbox' }))).toEqual({ ok: false })
     expect(parseInboxQuery(new URLSearchParams({ label: BOX, view: 'starred' }))).toEqual({ ok: false })
-    expect(parseInboxQuery(new URLSearchParams({ view: 'drafts' }))).toEqual({ ok: false })
+    expect(parseInboxQuery(new URLSearchParams({ view: 'outbox' }))).toEqual({ ok: false })
     expect(parseInboxQuery(new URLSearchParams({ label: 'x' }))).toEqual({ ok: false })
     expect(parseInboxQuery(new URLSearchParams({ filter: 'big' }))).toEqual({ ok: false })
     expect(parseInboxQuery(new URLSearchParams({ sort: 'newest' }))).toEqual({ ok: false })
     expect(inboxHref('/i', { box: BOX, view: 'starred', filter: 'attachments', sort: 'oldest' })).toBe(
       `/i?box=${BOX}&view=starred&filter=attachments&sort=oldest`,
     )
+  })
+})
+
+describe('drafts in the URL', () => {
+  it('view=drafts lists them, draft=<id> opens one; never together with a fresh compose', () => {
+    expect(parseInboxQuery(new URLSearchParams({ view: 'drafts', draft: BOX }))).toMatchObject({ ok: true, state: { view: 'drafts', draft: BOX, compose: null } })
+    expect(parseInboxQuery(new URLSearchParams({ draft: 'x' }))).toEqual({ ok: false })
+    expect(parseInboxQuery(new URLSearchParams({ draft: BOX, compose: 'new' }))).toEqual({ ok: false })
+    expect(inboxHref('/m/email/inbox', { view: 'drafts', draft: BOX })).toBe(`/m/email/inbox?view=drafts&draft=${BOX}`)
   })
 })

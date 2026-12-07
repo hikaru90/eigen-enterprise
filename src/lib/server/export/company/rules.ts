@@ -61,6 +61,8 @@ const personalMailbox = (mailboxIdExpr: string) =>
   `EXISTS (SELECT 1 FROM mailboxes mb WHERE mb.id = ${mailboxIdExpr} AND mb.kind = 'personal')`
 const personalMail = (messageIdExpr: string) =>
   `EXISTS (SELECT 1 FROM inbox_messages im JOIN mailboxes mb ON mb.id = im.mailbox_id WHERE im.id = ${messageIdExpr} AND mb.kind = 'personal')`
+const personalDraft = (draftIdExpr: string) =>
+  `EXISTS (SELECT 1 FROM inbox_drafts idr JOIN mailboxes mb ON mb.id = idr.mailbox_id WHERE idr.id = ${draftIdExpr} AND mb.kind = 'personal')`
 const dmCall = (callIdExpr: string) => `EXISTS (SELECT 1 FROM call cl WHERE cl.id = ${callIdExpr} AND cl.context_kind = 'dm')`
 const always = 'true'
 
@@ -422,6 +424,29 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   ),
   inbox_labels: meta(personalMailbox('t.mailbox_id'), ['id', 'mailbox_id', 'created_by', 'created_at'], ['name', 'color']),
   inbox_message_labels: full,
+  mailbox_catch_alls: full,
+  // Drafts (0250): as private as the mailbox they are in.
+  inbox_drafts: meta(
+    personalMailbox('t.mailbox_id'),
+    ['id', 'mailbox_id', 'mode', 'origin', 'version', 'sending_at', 'created_by', 'updated_by', 'created_at', 'updated_at'],
+    ['parent_id', 'to', 'cc', 'bcc', 'subject', 'body'],
+  ),
+  // Read ahead (0251): as private as the mail it is about.
+  inbox_triage: meta(
+    personalMail('t.message_id'),
+    ['message_id', 'created_at'],
+    ['needs_action', 'needs_reply', 'summary', 'reply_state'],
+  ),
+  inbox_todos: meta(
+    personalMail('t.message_id'),
+    ['id', 'message_id', 'position', 'taken_by', 'taken_at'],
+    ['text', 'task_id'],
+  ),
+  inbox_draft_attachments: meta(
+    personalDraft('t.draft_id'),
+    ['id', 'draft_id', 'position', 'size_bytes', 'created_at'],
+    ['filename', 'content_type', 'bytes'],
+  ),
   mail_domains: full,
   mail_senders: full,
   mail_messages: full,

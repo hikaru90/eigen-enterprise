@@ -4,6 +4,7 @@
   import type { FolderView, LabelView } from '../view'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Archive from '@lucide/svelte/icons/archive'
+  import FilePen from '@lucide/svelte/icons/file-pen'
   import Inbox from '@lucide/svelte/icons/inbox'
   import OctagonAlert from '@lucide/svelte/icons/octagon-alert'
   import Plus from '@lucide/svelte/icons/plus'
@@ -20,15 +21,17 @@
 
   /**
    * The mailbox's places, as a sidebar: the folders with unread counts (Sent shows none: it is never
-   * unread), Starred right under the Inbox, then the mailbox's labels with "New label". Starred and a
+   * unread), Starred and Drafts right under the Inbox, then the mailbox's labels with "New label". Starred and a
    * label span every folder but Spam and Trash.
    */
-  type Current = { kind: 'folder'; folder: Folder } | { kind: 'starred' } | { kind: 'label'; labelId: string }
+  type Current = { kind: 'folder'; folder: Folder } | { kind: 'starred' } | { kind: 'drafts' } | { kind: 'label'; labelId: string }
   let {
     folders,
     current,
     href,
     starredHref,
+    draftsHref,
+    draftCount,
     labels,
     labelHref,
     mailboxId,
@@ -38,6 +41,8 @@
     current: Current
     href: (folder: Folder) => string
     starredHref: string
+    draftsHref: string
+    draftCount: number
     labels: LabelView[]
     labelHref: (id: string) => string
     mailboxId: string
@@ -93,6 +98,16 @@
           >
             <Star class="size-4 shrink-0" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{m.email_inbox_starred()}</span>
+          </a>
+          <a
+            href={draftsHref}
+            aria-current={current.kind === 'drafts' ? 'page' : undefined}
+            data-testid="inbox-view-drafts"
+            class="{row} {current.kind === 'drafts' ? on : off}"
+          >
+            <FilePen class="size-4 shrink-0" aria-hidden="true" />
+            <span class="min-w-0 flex-1 truncate">{m.email_drafts()}</span>
+            {#if draftCount > 0}<span class="text-xs tabular-nums" data-testid="inbox-drafts-count">{draftCount}</span>{/if}
           </a>
         {/if}
       {/if}

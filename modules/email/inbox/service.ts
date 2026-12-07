@@ -1,4 +1,6 @@
+import type { DraftStore } from './draft-store'
 import type { AddressRow, AttachmentRow, FolderCount, InboxStore, LabelRow, ListedMessage, ListQuery, MailboxRow, MessageRow, MessageSummary } from './store'
+import type { TriageStore } from './triage-store'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import type { MemberRole } from '$lib/server/auth/user-role'
 import { InboxError } from './errors'
@@ -38,6 +40,8 @@ export type InboxAudit = (event: { type: CoreEventType; principalId: string; pay
 
 export type InboxDeps = {
   store: InboxStore
+  drafts: DraftStore
+  triage: TriageStore
   roleOf: (userId: string) => Promise<MemberRole | null>
   members: () => Promise<InboxMember[]>
   groups: () => Promise<InboxGroup[]>
@@ -57,6 +61,8 @@ export type MailboxView = {
   groupId: string | null
   displayName: string | null
   disabled: boolean
+  aiTriage: boolean
+  aiReplies: boolean
 }
 
 export type AdminMailboxView = {
@@ -71,6 +77,8 @@ export type AdminMailboxView = {
   groupId: string | null
   displayName: string | null
   disabled: boolean
+  aiTriage: boolean
+  aiReplies: boolean
   messages: number
   unread: number
   sizeBytes: number
@@ -126,6 +134,8 @@ function toView(m: MailboxRow, addresses: AddressRow[]): MailboxView {
     groupId: m.groupId,
     displayName: m.displayName,
     disabled: m.disabledAt !== null,
+    aiTriage: m.aiTriage,
+    aiReplies: m.aiReplies,
   }
 }
 
@@ -149,6 +159,8 @@ async function create(
     groupId: 'groupId' in owner ? owner.groupId : null,
     displayName,
     disabledAt: null,
+    aiTriage: true,
+    aiReplies: true,
     createdBy: actorId,
     createdAt: at,
     updatedAt: at,
@@ -350,6 +362,27 @@ export async function setMailboxDisabled(
   return viewOf(deps, { ...mailbox, disabledAt })
 }
 
+/**
+ * A mailbox's two AI switches: to-dos or a summary above arrived mail, and replies prepared as drafts.
+ * Its readers decide for their own mailbox; the owner and admins for any.
+ */
+export async function setMailboxAi(
+  deps: InboxDeps,
+  actorId: string,
+  input: { mailboxId: string; triage?: boolean; replies?: boolean },
+): Promise<MailboxView> {
+  const role = await deps.roleOf(actorId)
+  const mailbox =
+    role === 'owner' || role === 'admin'
+      ? await mailboxFor(deps, input.mailboxId)
+      : await readable(deps, actorId, input.mailboxId)
+  const aiTriage = input.triage ?? mailbox.aiTriage
+  const aiReplies = input.replies ?? mailbox.aiReplies
+  await deps.store.updateMailbox(mailbox.id, { aiTriage, aiReplies, updatedAt: now(deps) })
+  await deps.audit({ type: 'email.mailbox_ai_set', principalId: actorId, payload: { mailboxId: mailbox.id, triage: aiTriage, replies: aiReplies } })
+  return viewOf(deps, { ...mailbox, aiTriage, aiReplies })
+}
+
 /** Setup › Mailboxes: addresses, holders and counts — no mail content. */
 export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<MailboxAdminView> {
   await assertAdmin(deps, actorId)
@@ -382,6 +415,8 @@ export async function mailboxAdmin(deps: InboxDeps, actorId: string): Promise<Ma
           groupId: v.groupId,
           displayName: v.displayName,
           disabled: v.disabled,
+          aiTriage: v.aiTriage,
+          aiReplies: v.aiReplies,
           ...s,
         }
       })

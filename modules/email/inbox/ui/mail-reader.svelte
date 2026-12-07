@@ -15,6 +15,8 @@
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { FOLDER_NAMES, fileSize, fullWhen, moveActions, personFull, personLabel } from './display'
+  import MailNotes from './mail-notes.svelte'
+  import PreparedReply from './prepared-reply.svelte'
 
   /**
    * The open thread (oldest first). Actions apply to the opened mail and go
@@ -32,6 +34,7 @@
     error = null,
     agent = null,
     compose = null,
+    draftHref,
     extra,
   }: {
     reader: ReaderView
@@ -44,6 +47,8 @@
     agent?: AgentReport | null
     /** Reply / Reply all / Forward of the opened mail (S5); null when nothing can be sent from here. */
     compose?: { reply: string; replyAll: string; forward: string } | null
+    /** Opens a draft (a prepared reply) in the compose form. */
+    draftHref: (draftId: string) => string
     /** More actions after the built-in ones (the page's label picker). */
     extra?: Snippet
   } = $props()
@@ -238,6 +243,7 @@
             </ul>
           </div>
         {/if}
+        {#if msg.notes}<MailNotes notes={msg.notes} {submit} {busy} />{/if}
         {#if msg.body.kind === 'html'}
           <iframe
             title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}
@@ -254,6 +260,12 @@
         {:else}
           <p class="px-4 py-3 text-sm text-muted-foreground">{m.email_inbox_no_text()}</p>
         {/if}
+        {#if msg.preparedReply}<PreparedReply
+            reply={msg.preparedReply}
+            href={draftHref(msg.preparedReply.draftId)}
+            {submit}
+            {busy}
+          />{/if}
       </li>
     {/each}
   </ol>

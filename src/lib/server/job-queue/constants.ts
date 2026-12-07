@@ -10,6 +10,8 @@ export const COMPANY_EXPORT_JOB = 'company_export' as const
 export const MODULE_HUB_SUMMARY_JOB = 'module_hub_summarize' as const
 /** Drive: Memory re-indexes a saved document after the save answered (modules/drive/memory-reindex.ts; Drive's official.ts start() handles it). */
 export const DRIVE_MEMORY_REINDEX_JOB = 'drive_memory_reindex' as const
+/** Email: read one arrived mail ahead (modules/email/inbox/triage.ts keeps the same name). */
+export const EMAIL_MAIL_TRIAGE_JOB = 'email_mail_triage' as const
 export { WEBHOOK_DELIVERY_JOB }
 export const OVERNIGHT_CONSOLIDATION_TASK = SLEEP_CONSOLIDATION_TASK_ID
 

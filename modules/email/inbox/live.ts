@@ -5,6 +5,9 @@ import type { DeletableRawMailSource } from './raw-source'
 import type { SendDeps } from './send'
 import type { InboxAudit, InboxDeps, InboxMember } from './service'
 import { dbInboxStore } from './db-store'
+import { dbDraftStore } from './draft-store'
+import { queueMailTriage } from './triage-live'
+import { dbTriageStore } from './triage-store'
 
 /**
  * Live wiring: the DB store over the app pool (company-level tables, no RLS),
@@ -42,6 +45,8 @@ export function inboxDeps(): Promise<InboxDeps> {
     const { emailPlatform } = await import('../platform/service')
     return {
       store: dbInboxStore(createScopedDrizzle(appSql)),
+      drafts: dbDraftStore(createScopedDrizzle(appSql)),
+      triage: dbTriageStore(createScopedDrizzle(appSql)),
       roleOf: getUserRole,
       members,
       groups: async () => (await (await groupDeps()).groups.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),
@@ -56,13 +61,21 @@ export function inboxDeps(): Promise<InboxDeps> {
   return depsPromise
 }
 
+/** Every follow-up of a stored mail runs, whatever happens to the others; the first failure is reported (the ingest logs it). */
+export function afterReceived(hooks: Array<IngestDeps['received']>): IngestDeps['received'] {
+  return async (mail) => {
+    const failed = (await Promise.allSettled(hooks.map((h) => h(mail)))).filter((r) => r.status === 'rejected')
+    if (failed[0]) throw failed[0].reason
+  }
+}
+
 let inboundPromise: Promise<import('./inbound').InboundDeps> | null = null
 
 /**
  * Live wiring for /api/mail/ses-inbound: the receiving settings S2 stores
  * (topic, bucket), the raw mail from S3 with the company's SES keys, the DB store,
  * and what runs after each stored mail (`received`, given by the route: the
- * calendar's appointment reading).
+ * calendar's appointment reading), next to the inbox's own reading ahead.
  */
 export function inboundDeps(received: IngestDeps['received']): Promise<import('./inbound').InboundDeps> {
   inboundPromise ??= (async () => {
@@ -78,7 +91,7 @@ export function inboundDeps(received: IngestDeps['received']): Promise<import('.
         store: dbInboxStore(createScopedDrizzle(appSql)),
         raw,
         discard: (bucket: string, key: string) => raw.deleteRaw(bucket, key),
-        received,
+        received: afterReceived([received, queueMailTriage]),
       },
     }
   })().catch((err) => {

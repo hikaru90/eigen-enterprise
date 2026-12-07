@@ -60,6 +60,10 @@
           <span class="flex min-w-0 items-center gap-1.5 text-sm {msg.unread ? 'font-semibold' : ''}">
             {#if msg.unread}<span class="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">{m.email_inbox_item_unread()}&nbsp;</span>{/if}
             <span class="truncate">{personLabel(msg.from)}</span>
+            {#if msg.needsAction}<span
+                class="shrink-0 rounded-full border border-border px-1.5 text-[11px] font-medium text-foreground/80"
+                data-testid="inbox-item-action">{m.email_inbox_item_action()}</span
+              >{/if}
           </span>
           <span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
             {#if msg.hasAttachments}<Paperclip class="size-3.5" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_has_attachments()}&nbsp;</span>{/if}

@@ -1,7 +1,9 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- every href and goto target is built by inboxHref() on resolve('/m/email/inbox') */
+  import type { SavedDraft } from '../../../../../../modules/email/inbox/send'
   import type { Folder } from '../../../../../../modules/email/inbox/types'
-  import type { MessageListItem } from '../../../../../../modules/email/inbox/view'
+  import type { DraftSaveError, DraftSaveResult } from '../../../../../../modules/email/inbox/ui/draft-saver'
+  import type { DraftListItem, MessageListItem } from '../../../../../../modules/email/inbox/view'
   import type { PageProps } from './$types'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Check from '@lucide/svelte/icons/check'
@@ -22,6 +24,7 @@
   import { docTitle } from '$lib/shell/title'
   import ComposeForm from '../../../../../../modules/email/inbox/ui/compose-form.svelte'
   import { FOLDER_NAMES, labelDot } from '../../../../../../modules/email/inbox/ui/display'
+  import DraftList from '../../../../../../modules/email/inbox/ui/draft-list.svelte'
   import FolderNav from '../../../../../../modules/email/inbox/ui/folder-nav.svelte'
   import InboxPanes from '../../../../../../modules/email/inbox/ui/inbox-panes.svelte'
   import MailReader from '../../../../../../modules/email/inbox/ui/mail-reader.svelte'
@@ -69,6 +72,8 @@
         ? inbox.label.name
         : inbox.view === 'starred'
           ? m.email_inbox_starred()
+          : inbox.view === 'drafts'
+            ? m.email_drafts()
           : FOLDER_NAMES[inbox.folder ?? 'inbox'](),
   )
   const listHref = $derived(inboxHref(base, here))
@@ -96,6 +101,8 @@
         ? ({ kind: 'label', labelId: inbox.label.id } as const)
         : inbox.view === 'starred'
           ? ({ kind: 'starred' } as const)
+          : inbox.view === 'drafts'
+            ? ({ kind: 'drafts' } as const)
           : ({ kind: 'folder', folder: inbox.folder ?? 'inbox' } as const),
   )
 
@@ -104,6 +111,10 @@
   const starredHref = $derived(
     inboxHref(base, { box: inbox?.box.id, view: 'starred', sort: inbox?.sort }),
   )
+  const draftsHref = $derived(inboxHref(base, { box: inbox?.box.id, view: 'drafts' }))
+  /** A reply's draft opens over the mail it answers. */
+  const draftHref = (d: DraftListItem) =>
+    inboxHref(base, { box: inbox?.box.id, view: 'drafts', m: d.parentId, draft: d.id })
   const labelHref = (id: string) =>
     inboxHref(base, { box: inbox?.box.id, label: id, sort: inbox?.sort })
   const filterHref = (filter: 'unread' | 'attachments' | null) =>
@@ -127,6 +138,14 @@
               here: currentPlace.kind === 'folder' && currentPlace.folder === f.folder,
             })),
           { href: starredHref, label: m.email_inbox_starred(), here: currentPlace.kind === 'starred' },
+          {
+            href: draftsHref,
+            label:
+              inbox.draftCount > 0
+                ? m.email_drafts_count({ count: inbox.draftCount })
+                : m.email_drafts(),
+            here: currentPlace.kind === 'drafts',
+          },
           ...inbox.folders
             .filter((f) => f.folder !== 'inbox')
             .map((f) => ({
@@ -157,8 +176,11 @@
       : null,
   )
   /** One compose form per draft: a new mode or parent starts a fresh form; reloads of the same one keep what was typed. */
+  let composeEpoch = $state(0)
   const composeKey = $derived(
-    inbox?.compose ? `${inbox.compose.mode}:${inbox.compose.parentId ?? ''}:${inbox.box.id}` : '',
+    inbox?.compose?.saved
+      ? `draft:${inbox.compose.saved.id}:${composeEpoch}`
+      : inbox?.compose ? `${inbox.compose.mode}:${inbox.compose.parentId ?? ''}:${inbox.box.id}` : '',
   )
   const messageHref = (id: string) => inboxHref(base, { ...here, m: id })
 
@@ -185,6 +207,38 @@
     if (result.type === 'success') return null
     if (result.type === 'failure') return failureOf(result.data)
     return { error: m.email_inbox_mark_read_failed({ status: res.status }), agent: null }
+  }
+
+  /** The compose form's draft calls: the same actions a form would post to. */
+  async function postDraft(action: 'deleteDraft' | 'saveDraft', body: FormData) {
+    const res = await fetch(`${base}?/${action}`, {
+      method: 'POST',
+      body,
+      headers: { 'x-sveltekit-action': 'true' },
+    })
+    return deserialize(await res.text())
+  }
+  async function saveDraft(form: FormData): Promise<DraftSaveResult<SavedDraft>> {
+    const result = await postDraft('saveDraft', form)
+    if (result.type === 'success') return { kind: 'saved', draft: (result.data as { draft: SavedDraft }).draft }
+    if (result.type !== 'failure') return { kind: 'failed', error: m.email_draft_save_failed(), agent: null }
+    const code = (result.data as { code?: string } | undefined)?.code
+    if (code === 'conflict') return { kind: 'conflict' }
+    if (code === 'not_found' && form.get('draftId') !== '') return { kind: 'gone' }
+    return { kind: 'failed', ...failureOf(result.data) }
+  }
+  async function discardDraft(draft: SavedDraft): Promise<DraftSaveError | null> {
+    const body = new FormData()
+    body.set('draftId', draft.id)
+    body.set('draftVersion', String(draft.version))
+    const result = await postDraft('deleteDraft', body)
+    if (result.type === 'success') return null
+    if (result.type === 'failure') return failureOf(result.data)
+    return { error: m.email_draft_delete_failed(), agent: null }
+  }
+  async function openSavedDraft(draftId: string) {
+    await goto(inboxHref(base, { ...here, m: inbox?.reader?.id, draft: draftId }), { invalidateAll: true })
+    composeEpoch++
   }
 
   async function open(item: MessageListItem, event: MouseEvent) {
@@ -562,6 +616,8 @@
           current={currentPlace}
           href={folderHref}
           {starredHref}
+          {draftsHref}
+          draftCount={inbox.draftCount}
           labels={inbox.labels}
           {labelHref}
           mailboxId={inbox.box.id}
@@ -604,7 +660,7 @@
 
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h2 class="text-base font-medium" data-testid="inbox-place">{folderLabel}</h2>
-          <form
+          {#if !inbox.drafts}<form
             method="GET"
             action={base}
             role="search"
@@ -630,7 +686,7 @@
               class="h-8"
             />
             <Button type="submit" size="sm" variant="outline">{m.email_inbox_search()}</Button>
-          </form>
+          </form>{/if}
           {#if live === 'reconnecting'}<span class="text-xs text-muted-foreground" role="status"
               >{m.drive_sheet_reconnecting()}</span
             >{/if}
@@ -639,6 +695,14 @@
 
       {#snippet list()}
           <section aria-label={m.email_inbox_list_label({ place: folderLabel })}>
+            {#if inbox.drafts}
+              <DraftList
+                drafts={inbox.drafts}
+                selectedId={inbox.compose?.saved?.id ?? null}
+                href={draftHref}
+                submit={labelSubmit}
+              />
+            {:else}
             <div
               class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2"
             >
@@ -685,6 +749,7 @@
               href={messageHref}
               onopen={open}
             />
+            {/if}
           </section>
       {/snippet}
 
@@ -704,6 +769,8 @@
                   error={actionError?.error ?? null}
                   agent={actionError?.agent ?? null}
                   compose={composeLinks}
+                  draftHref={(draft) =>
+                    inboxHref(base, { ...here, m: inbox.reader?.id, draft })}
                   extra={labelPicker}
                 />
               {/key}
@@ -720,6 +787,10 @@
             <ComposeForm
               draft={inbox.compose}
               submit={sendSubmit}
+              save={saveDraft}
+              discard={discardDraft}
+              openSaved={openSavedDraft}
+              close={() => void goto(discardHref, { invalidateAll: true })}
               {discardHref}
               busy={sending}
               error={sendError?.error ?? null}

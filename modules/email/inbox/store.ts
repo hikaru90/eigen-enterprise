@@ -18,6 +18,10 @@ export type MailboxRow = {
   displayName: string | null
   /** Set = receives no new mail; what it holds stays readable for whoever could read it. */
   disabledAt: Date | null
+  /** Arrived mail gets to-dos or a summary. */
+  aiTriage: boolean
+  /** A reply is prepared as a draft when a mail needs one. */
+  aiReplies: boolean
   createdBy: string
   createdAt: Date
   updatedAt: Date
@@ -121,7 +125,7 @@ export const INBOX_NOTIFY_CHANNEL = 'inbox_messages'
 
 export type MailboxStats = { messages: number; unread: number; sizeBytes: number }
 
-export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt' | 'ownerUserId' | 'groupId'>> & { updatedAt: Date }
+export type MailboxPatch = Partial<Pick<MailboxRow, 'displayName' | 'disabledAt' | 'aiTriage' | 'aiReplies' | 'ownerUserId' | 'groupId'>> & { updatedAt: Date }
 
 /** A domain's catch-all (migration 0243): mail to an unknown address on `domain` goes to `mailboxId`. */
 export type CatchAllRow = { domainId: string; /** the domain name, lower case */ domain: string; mailboxId: string; createdBy: string; createdAt: Date }

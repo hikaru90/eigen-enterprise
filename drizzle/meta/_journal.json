@@ -1697,6 +1697,20 @@
       "breakpoints": true
     },
     {
+      "idx": 250,
+      "version": "7",
+      "when": 1795200000250,
+      "tag": "0250_inbox_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1795200000251,
+      "tag": "0251_inbox_triage",
+      "breakpoints": true
+    },
+    {
       "idx": 252,
       "version": "7",
       "when": 1795200000252,

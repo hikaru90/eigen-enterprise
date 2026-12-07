@@ -1,7 +1,13 @@
 import { sql } from 'drizzle-orm'
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { user } from './auth.schema'
 import { mailDomains } from './email.schema'
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (v) => Buffer.from(v),
+  fromDriver: (v) => new Uint8Array(v),
+})
 
 /**
  * Mailboxes (migrations 0129 + 0131, plan/email-inbox.md S1/S3): receiving addresses and
@@ -19,6 +25,10 @@ export const mailboxes = pgTable(
     groupId: text('group_id'),
     displayName: text('display_name'),
     disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    /** Arrived mail is read ahead: to-dos or a summary above it (0251). */
+    aiTriage: boolean('ai_triage').notNull().default(true),
+    /** A reply is prepared as a draft when a mail needs one (0251). */
+    aiReplies: boolean('ai_replies').notNull().default(true),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -157,4 +167,91 @@ export const mailboxCatchAlls = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('mailbox_catch_alls_mailbox_idx').on(t.mailboxId)],
+)
+
+/**
+ * A mail being written, kept in its mailbox (migration 0250): whoever reads the mailbox reads its
+ * drafts. Recipient fields as typed. `version` counts the saves (a save from an older copy is
+ * refused); `sendingAt` is set while a person's send runs, so two tabs never send it twice.
+ * Consumed only by modules/email/inbox/draft-store.ts.
+ */
+export const inboxDrafts = pgTable(
+  'inbox_drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    mode: text('mode', { enum: ['new', 'reply', 'replyAll', 'forward'] }).notNull(),
+    parentId: uuid('parent_id').references(() => inboxMessages.id, { onDelete: 'cascade' }),
+    to: text('to').notNull().default(''),
+    cc: text('cc').notNull().default(''),
+    bcc: text('bcc').notNull().default(''),
+    subject: text('subject').notNull().default(''),
+    body: text('body').notNull().default(''),
+    /** 'ai' = a reply the AI prepared (nobody has sent or asked for it). */
+    origin: text('origin', { enum: ['person', 'ai'] }).notNull().default('person'),
+    version: integer('version').notNull().default(1),
+    sendingAt: timestamp('sending_at', { withTimezone: true }),
+    /** Null = the AI. */
+    createdBy: text('created_by'),
+    updatedBy: text('updated_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('inbox_drafts_mailbox_idx').on(t.mailboxId, t.updatedAt.desc()),
+    index('inbox_drafts_parent_idx').on(t.parentId).where(sql`${t.parentId} IS NOT NULL`),
+  ],
+)
+
+/** A draft's own files. Their bytes live here until the draft is sent or deleted. */
+export const inboxDraftAttachments = pgTable(
+  'inbox_draft_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    draftId: uuid('draft_id')
+      .notNull()
+      .references(() => inboxDrafts.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    filename: text('filename').notNull(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    bytes: bytea('bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('inbox_draft_attachments_position_idx').on(t.draftId, t.position)],
+)
+
+/**
+ * An arrived mail, read ahead (migration 0251): Jev's answers (null = the mailbox's switch was off),
+ * the summary when there is nothing to do, and whether a reply is still to be prepared.
+ * Consumed only by modules/email/inbox/triage-store.ts.
+ */
+export const inboxTriage = pgTable('inbox_triage', {
+  messageId: uuid('message_id')
+    .primaryKey()
+    .references(() => inboxMessages.id, { onDelete: 'cascade' }),
+  needsAction: boolean('needs_action'),
+  needsReply: boolean('needs_reply'),
+  summary: text('summary'),
+  replyState: text('reply_state', { enum: ['none', 'wanted', 'done'] }).notNull().default('none'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** A mail's to-dos. `takenBy` turned it into their own task (`taskId`); nothing does that by itself. */
+export const inboxTodos = pgTable(
+  'inbox_todos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => inboxTriage.messageId, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    takenBy: text('taken_by'),
+    takenAt: timestamp('taken_at', { withTimezone: true }),
+    taskId: text('task_id'),
+  },
+  (t) => [uniqueIndex('inbox_todos_position_idx').on(t.messageId, t.position)],
 )

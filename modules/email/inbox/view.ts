@@ -1,7 +1,12 @@
+import type { DraftOrigin, DraftRow } from './draft-store'
 import type { ThreadView } from './service'
 import type { AttachmentRow, FolderCount, LabelRow, ListedMessage, MailPerson, MessageRow } from './store'
+import type { TriageView } from './triage-store'
 import type { Folder, LabelColor } from './types'
+import { quotedReply } from './compose'
 import { attachmentUrl, mailDocument, sanitizeMailHtml } from './html'
+import { snippetOf } from './mime'
+import { needsAction } from './todos'
 import { FOLDERS } from './types'
 
 /**
@@ -29,6 +34,38 @@ export type MessageListItem = {
   starred: boolean
   hasAttachments: boolean
   labelIds: string[]
+  /** Something to do that nobody made a task of yet. */
+  needsAction: boolean
+}
+
+export type DraftListItem = {
+  id: string
+  version: number
+  mode: DraftRow['mode']
+  /** The mail it answers or forwards. */
+  parentId: string | null
+  /** The To field as typed. */
+  to: string
+  subject: string
+  snippet: string
+  updatedAt: string
+  hasAttachments: boolean
+  origin: DraftOrigin
+}
+
+export function draftItem(d: DraftRow & { hasAttachments: boolean }): DraftListItem {
+  return {
+    id: d.id,
+    version: d.version,
+    mode: d.mode,
+    parentId: d.parentId,
+    to: d.to,
+    subject: d.subject,
+    snippet: snippetOf(d.body),
+    updatedAt: d.updatedAt.toISOString(),
+    hasAttachments: d.hasAttachments,
+    origin: d.origin,
+  }
 }
 
 export type LabelView = { id: string; name: string; color: LabelColor }
@@ -68,6 +105,32 @@ export type ReaderMessage = {
   starred: boolean
   body: MailBody
   attachments: AttachmentView[]
+  /** Written by the AI when the mail arrived; null = not read, or nothing to show. */
+  notes: MailNotes | null
+  /** A reply the AI prepared, waiting for the reader; null = none (or sent, or discarded). */
+  preparedReply: PreparedReply | null
+}
+
+export type PreparedReply = { draftId: string; version: number; text: string }
+
+/** The draft's own words: without the quoted mail below them, when that is still as it was added. */
+function preparedOf(d: DraftRow | undefined, parent: MessageRow): PreparedReply | null {
+  if (!d) return null
+  const quote = quotedReply(parent)
+  return { draftId: d.id, version: d.version, text: d.body.endsWith(quote) ? d.body.slice(0, -quote.length) : d.body }
+}
+
+export type MailNotes = {
+  summary: string | null
+  todos: Array<{ id: string; text: string; taken: 'me' | 'other' | null }>
+}
+
+function notesOf(t: TriageView | undefined, userId: string): MailNotes | null {
+  if (!t || t.needsAction === null) return null
+  return {
+    summary: t.summary,
+    todos: t.todos.map((x) => ({ id: x.id, text: x.text, taken: x.takenBy === null ? null : x.takenBy === userId ? 'me' : 'other' })),
+  }
 }
 
 export type ReaderView = {
@@ -88,7 +151,7 @@ export function folderViews(counts: Record<Folder, FolderCount>): FolderView[] {
   return FOLDERS.map((folder) => ({ folder, label: FOLDER_LABELS[folder], ...counts[folder] }))
 }
 
-export function listItem(m: ListedMessage): MessageListItem {
+export function listItem(m: ListedMessage, notes: TriageView | undefined): MessageListItem {
   return {
     id: m.id,
     from: m.from,
@@ -99,6 +162,7 @@ export function listItem(m: ListedMessage): MessageListItem {
     starred: m.starred,
     hasAttachments: m.hasAttachments,
     labelIds: m.labelIds,
+    needsAction: needsAction(notes),
   }
 }
 
@@ -112,7 +176,9 @@ function bodyOf(m: MessageRow, attachments: AttachmentRow[], opts: { origin: str
   return { kind: 'empty' }
 }
 
-export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }): ReaderView {
+export type ReaderNotes = { userId: string; triage: Map<string, TriageView>; prepared: Map<string, DraftRow> }
+
+export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }, notes: ReaderNotes): ReaderView {
   const messages = thread.messages.map((m): ReaderMessage => {
     const attachments = thread.attachments.get(m.id) ?? []
     return {
@@ -136,6 +202,8 @@ export function readerView(thread: ThreadView, opts: { origin: string; images: b
         kept: m.rawS3Key !== null,
         href: attachmentUrl('', a.id, false),
       })),
+      notes: notesOf(notes.triage.get(m.id), notes.userId),
+      preparedReply: preparedOf(notes.prepared.get(m.id), m),
     }
   })
   const open = thread.message

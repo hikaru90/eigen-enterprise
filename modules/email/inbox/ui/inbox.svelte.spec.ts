@@ -27,6 +27,7 @@ const item = (over: Partial<MessageListItem> = {}): MessageListItem => ({
   starred: false,
   hasAttachments: false,
   labelIds: [],
+  needsAction: false,
   ...over,
 })
 
@@ -57,6 +58,8 @@ const reader = (over: Partial<ReaderView> = {}): ReaderView => ({
       starred: false,
       body: { kind: 'text', text: 'Hi Ana,\n\nhere are the numbers.' },
       attachments: [],
+      notes: null,
+      preparedReply: null,
     },
   ],
   ...over,
@@ -67,6 +70,8 @@ const navProps = (over: Record<string, unknown> = {}) => ({
   current: { kind: 'folder', folder: 'inbox' } as const,
   href: (f: string) => `/m/email/inbox?folder=${f}`,
   starredHref: '/m/email/inbox?view=starred',
+  draftsHref: '/m/email/inbox?view=drafts',
+  draftCount: 0,
   labels,
   labelHref: (id: string) => `/m/email/inbox?label=${id}`,
   mailboxId: 'b1',
@@ -155,7 +160,7 @@ describe('message-list.svelte', () => {
 })
 
 describe('mail-reader.svelte', () => {
-  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', submit: () => undefined }
+  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', draftHref: (id: string) => `/m/email/inbox?draft=${id}`, submit: () => undefined }
 
   it('shows a plain-text mail as text, with the actions an inbox mail has', async () => {
     render(MailReader, { reader: reader(), ...base })
@@ -233,7 +238,7 @@ describe('mail-reader.svelte', () => {
 })
 
 describe('mail-reader.svelte: reply and forward (S5)', () => {
-  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', submit: () => undefined }
+  const base = { backHref: '/m/email/inbox', imagesHref: '/m/email/inbox?m=m1&images=1', draftHref: (id: string) => `/m/email/inbox?draft=${id}`, submit: () => undefined }
 
   it('offers Reply, Reply all and Forward of the opened mail when it can send', async () => {
     const compose = { reply: '/m/email/inbox?m=m1&compose=reply', replyAll: '/m/email/inbox?m=m1&compose=replyAll', forward: '/m/email/inbox?m=m1&compose=forward' }
@@ -271,14 +276,24 @@ describe('compose-form.svelte (S5)', () => {
     ],
     to: '',
     cc: '',
+    bcc: '',
     subject: '',
     body: '',
+    saved: null,
     forwarded: [],
     notForwarded: [],
     blocked: null,
     ...over,
   })
-  const props = { submit: () => undefined, discardHref: '/m/email/inbox', suggest: async () => [] }
+  const props = {
+    submit: () => undefined,
+    save: async () => ({ kind: 'failed' as const, error: 'no server in this test', agent: null }),
+    discard: async () => null,
+    openSaved: () => {},
+    close: () => {},
+    discardHref: '/m/email/inbox',
+    suggest: async () => [],
+  }
 
   it('new mail: From picker on the mailbox you are in, labelled fields, focus on To, Bcc behind a toggle', async () => {
     render(ComposeForm, { draft: draft(), ...props })

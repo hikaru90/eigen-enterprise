@@ -1,7 +1,7 @@
 /** Inbox failures with their HTTP meaning. `not_found` also covers "not yours to read" (no existence leak). */
 export class InboxError extends Error {
   constructor(
-    readonly code: 'invalid' | 'taken' | 'not_found' | 'forbidden' | 'blocked' | 'not_kept',
+    readonly code: 'invalid' | 'taken' | 'not_found' | 'forbidden' | 'blocked' | 'not_kept' | 'conflict',
     message: string,
   ) {
     super(message)
@@ -12,6 +12,8 @@ export class InboxError extends Error {
 export const INBOX_ERROR_STATUS: Record<InboxError['code'], number> = {
   invalid: 400,
   taken: 409,
+  /** A draft that was saved or is being sent elsewhere since this copy was read. */
+  conflict: 409,
   forbidden: 403,
   not_found: 404,
   /** An attachment of a mail Amazon found a virus in (S4). */

@@ -1,4 +1,5 @@
 import type { MailboxSendInput } from '../owlery/service'
+import type { DraftOrigin } from './draft-store'
 import type { RawMailSource } from './raw-source'
 import type { InboxDeps, MailboxView } from './service'
 import type { AttachmentRow, MailPerson, MessageRow } from './store'
@@ -23,6 +24,7 @@ import {
   type ComposeMode,
   type OutgoingAttachment,
 } from './compose'
+import { getDraft } from './drafts'
 import { InboxError } from './errors'
 import { snippetOf } from './mime'
 import { getMessage, readableMailbox, readableMailboxes } from './service'
@@ -300,6 +302,16 @@ export async function sendInvitation(deps: SendDeps, userId: string, input: Invi
 
 // ─── the compose form's prefill ───────────────────────────────────────────────
 
+/** The saved draft a compose form writes to. */
+export type SavedDraft = {
+  id: string
+  version: number
+  origin: DraftOrigin
+  attachments: Array<{ id: string; filename: string; sizeBytes: number }>
+  /** It was sent or deleted while the form is open (or the link is old): nothing is saved to it any more. */
+  gone: boolean
+}
+
 export type ComposeDraft = {
   mode: ComposeMode
   parentId: string | null
@@ -309,8 +321,11 @@ export type ComposeDraft = {
   fromChoices: Array<{ id: string; address: string; name: string | null }>
   to: string
   cc: string
+  bcc: string
   subject: string
   body: string
+  /** Null until the first save. */
+  saved: SavedDraft | null
   /** Forward: the original's attachments it carries … */
   forwarded: Array<{ filename: string; sizeBytes: number }>
   /** … and those it can't. */
@@ -329,7 +344,7 @@ export async function composeDraft(
   userId: string,
   input: { mailboxId: string; mode: ComposeMode; parentId: string | null },
 ): Promise<ComposeDraft> {
-  const empty = { to: '', cc: '', subject: '', body: '', forwarded: [], notForwarded: [] }
+  const empty = { to: '', cc: '', bcc: '', subject: '', body: '', saved: null, forwarded: [], notForwarded: [] }
   if (input.mode === 'new') {
     const here = await readableMailbox(deps, userId, input.mailboxId)
     const enabled = (await readableMailboxes(deps, userId)).filter((b) => !b.disabled)
@@ -351,6 +366,8 @@ export async function composeDraft(
   const base = {
     mode: input.mode,
     parentId: parent.id,
+    bcc: '',
+    saved: null,
     fromMailboxId: box.id,
     fromChoices: [{ id: box.id, address: box.address, name: sender.from.name }],
     blocked: box.disabled ? disabledMessage(box.address) : null,
@@ -376,5 +393,46 @@ export async function composeDraft(
     body: quotedReply(parent),
     forwarded: [],
     notForwarded: [],
+  }
+}
+
+/**
+ * The compose form opened on a saved draft: its own fields over what its mode brings (From choices,
+ * the forwarded attachments). A draft that is gone — or not this person's to read — opens as an
+ * empty form that says so, so a tab that still has the text on screen keeps it.
+ */
+export async function composeSaved(
+  deps: InboxDeps,
+  userId: string,
+  input: { draftId: string; mailboxId: string },
+): Promise<{ compose: ComposeDraft; mailboxId: string; parentId: string | null }> {
+  let draft
+  try {
+    draft = await getDraft(deps, userId, input.draftId)
+  } catch (err) {
+    if (!(err instanceof InboxError && err.code === 'not_found')) throw err
+    const compose = await composeDraft(deps, userId, { mailboxId: input.mailboxId, mode: 'new', parentId: null })
+    const saved: SavedDraft = { id: input.draftId, version: 0, origin: 'person', attachments: [], gone: true }
+    return { compose: { ...compose, saved }, mailboxId: input.mailboxId, parentId: null }
+  }
+  const base = await composeDraft(deps, userId, { mailboxId: draft.mailboxId, mode: draft.mode, parentId: draft.parentId })
+  return {
+    mailboxId: draft.mailboxId,
+    parentId: draft.parentId,
+    compose: {
+      ...base,
+      to: draft.to,
+      cc: draft.cc,
+      bcc: draft.bcc,
+      subject: draft.subject,
+      body: draft.body,
+      saved: {
+        id: draft.id,
+        version: draft.version,
+        origin: draft.origin,
+        attachments: draft.attachments.map((a) => ({ id: a.id, filename: a.filename, sizeBytes: a.sizeBytes })),
+        gone: false,
+      },
+    },
   }
 }

@@ -8,6 +8,7 @@ import { COMPOSE_MODES, FOLDERS, LIST_FILTERS, type ComposeMode, type Folder, ty
  * `sent=1` (the "Sent" confirmation after sending).
  * Organising (2026-11-14): `view=starred` or `label=<labelId>` instead of a folder (both span every
  * folder but Spam and Trash), `filter=unread|attachments`, `sort=oldest` (newest is the default).
+ * Drafts: `view=drafts` lists a mailbox's drafts, `draft=<draftId>` opens one in the compose form.
  * Shared by the server load and the page (no server imports here).
  */
 
@@ -18,8 +19,10 @@ export type InboxState = {
   m: string | null
   images: boolean
   compose: ComposeMode | null
+  /** The saved draft open in the compose form (instead of `compose`). */
+  draft: string | null
   sent: boolean
-  view: 'starred' | null
+  view: 'starred' | 'drafts' | null
   label: string | null
   filter: ListFilter | null
   sort: 'oldest' | null
@@ -41,8 +44,10 @@ export function parseInboxQuery(params: URLSearchParams): { ok: true; state: Inb
   if (compose !== null && !(COMPOSE_MODES as readonly string[]).includes(compose)) return { ok: false }
   // A reply or forward is of the opened mail.
   if (compose !== null && compose !== 'new' && m === null) return { ok: false }
+  const draft = params.get('draft')
+  if (draft !== null && (compose !== null || !uuid.safeParse(draft).success)) return { ok: false }
   const view = params.get('view')
-  if (view !== null && view !== 'starred') return { ok: false }
+  if (view !== null && view !== 'starred' && view !== 'drafts') return { ok: false }
   const label = params.get('label')
   if (label !== null && !uuid.safeParse(label).success) return { ok: false }
   // One place at a time: a folder, Starred, or a label.
@@ -61,8 +66,9 @@ export function parseInboxQuery(params: URLSearchParams): { ok: true; state: Inb
       m,
       images: params.get('images') === '1',
       compose: compose as ComposeMode | null,
+      draft,
       sent: params.get('sent') === '1',
-      view: view as 'starred' | null,
+      view: view as InboxState['view'],
       label,
       filter: filter as ListFilter | null,
       sort: sort as 'oldest' | null,
@@ -83,6 +89,7 @@ export function inboxHref(base: string, s: Partial<InboxState>): string {
   if (s.m) p.set('m', s.m)
   if (s.images) p.set('images', '1')
   if (s.compose) p.set('compose', s.compose)
+  if (s.draft) p.set('draft', s.draft)
   if (s.sent) p.set('sent', '1')
   const qs = p.toString()
   return qs ? `${base}?${qs}` : base

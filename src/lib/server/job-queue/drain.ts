@@ -55,6 +55,7 @@ import {
   CALENDAR_MAIL_PROPOSAL_JOB,
   COMPANY_EXPORT_JOB,
   DRIVE_MEMORY_REINDEX_JOB,
+  EMAIL_MAIL_TRIAGE_JOB,
   JOB_QUEUE_BATCH_LIMIT,
   MODULE_HUB_SUMMARY_JOB,
   ONBOARDING_GROUNDING_PUSH_JOB,
@@ -195,6 +196,11 @@ async function dispatchJob(job: ClaimedJob): Promise<void> {
       // while Calendar is switched off (owner, 2026-11-12).
       const { runModuleJob } = await import('./module-jobs')
       await runModuleJob(job)
+      return
+    }
+    case EMAIL_MAIL_TRIAGE_JOB: {
+      const { processMailTriageJob } = await import('../../../../modules/email/inbox/triage-live')
+      await processMailTriageJob(job)
       return
     }
     case COMPANY_EXPORT_JOB: {

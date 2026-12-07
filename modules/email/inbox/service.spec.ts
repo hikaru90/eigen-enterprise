@@ -181,6 +181,8 @@ describe('the Mailboxes admin view', () => {
         groupId: null,
         displayName: null,
         disabled: false,
+        aiTriage: true,
+        aiReplies: true,
         messages: 2,
         unread: 1,
         sizeBytes: 1500,

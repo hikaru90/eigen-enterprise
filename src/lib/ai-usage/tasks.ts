@@ -23,7 +23,7 @@ export const AI_PRODUCTS = {
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
-  email: { label: 'Email', description: 'Email’s own model calls (its routing decisions count under Decisions).' },
+  email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail.' },
   speech: { label: 'Speech', description: 'Speech to text and the assistant’s voice.' },
   setup: { label: 'Setup', description: 'Provider connection tests and quality evaluations.' },
 } as const satisfies Record<string, { label: string; description: string }>
@@ -134,6 +134,9 @@ export const AI_TASKS = {
   'contribute.judge': { product: 'contribute', label: 'Judging wishes', op: 'contribute_judge' },
   'contribute.scrub': { product: 'contribute', label: 'Removing private details', op: 'contribute_scrub' },
   'contribute.module_summary': { product: 'contribute', label: 'Module summaries', op: 'module_hub_summary' },
+
+  'email.mail_triage': { product: 'email', label: 'To-dos and summaries of arrived mail' },
+  'email.mail_reply': { product: 'email', label: 'Prepared replies' },
 
   'speech.stt': { product: 'speech', label: 'Speech to text' },
   'speech.tts': { product: 'speech', label: 'Text to speech' },

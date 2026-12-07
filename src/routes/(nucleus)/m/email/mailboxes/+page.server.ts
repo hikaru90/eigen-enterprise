@@ -11,6 +11,7 @@ import {
   readableMailboxes,
   removeAlias,
   setCatchAll,
+  setMailboxAi,
   setMailboxDisabled,
   setMailboxOwner,
 } from '../../../../../../modules/email/inbox/service'
@@ -42,6 +43,9 @@ export const load: PageServerLoad = async ({ locals }) => {
   const me = await requireMember(locals)
   const deps = await inboxDeps()
   const mine = (await readableMailboxes(deps, me.userId)).map((b) => ({
+    id: b.id,
+    aiTriage: b.aiTriage,
+    aiReplies: b.aiReplies,
     address: b.address,
     aliases: b.aliases,
     kind: b.kind,
@@ -52,6 +56,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 }
 
 export const actions: Actions = {
+  /** The readers of a mailbox switch its AI help themselves; the owner and admins for any (the service decides). */
+  ai: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return act('ai', 'Changing a mailbox’s AI settings', async () => {
+      await setMailboxAi(await inboxDeps(), me.userId, {
+        mailboxId: field(form, 'mailboxId'),
+        triage: field(form, 'triage') === 'on',
+        replies: field(form, 'replies') === 'on',
+      })
+      return {}
+    })
+  },
   assign: async ({ locals, request }) => {
     const me = await requireAdmin(locals)
     const form = await request.formData()

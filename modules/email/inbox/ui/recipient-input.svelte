@@ -16,6 +16,7 @@
     value = $bindable(''),
     ref = $bindable(null),
     suggest,
+    onpick,
     testid,
   }: {
     id: string
@@ -23,6 +24,8 @@
     value?: string
     ref?: HTMLInputElement | null
     suggest: (query: string) => Promise<Suggestion[]>
+    /** A suggestion was taken (the field changed without an input event). */
+    onpick?: () => void
     testid: string
   } = $props()
 
@@ -65,6 +68,7 @@
   function pick(s: Suggestion) {
     value = applySuggestion(value, s)
     close()
+    onpick?.()
     ref?.focus()
   }
 
