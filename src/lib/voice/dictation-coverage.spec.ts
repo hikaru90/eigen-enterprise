@@ -23,6 +23,7 @@ const NO_DICTATION: Record<string, string> = {
   'modules/calendar/ui/public-booking.svelte': 'a guest’s name and email address on the public booking page (no signed-in speech-to-text)',
   'modules/calls/ui/new-call-form.svelte': 'the guests field filters members to pick as chips (search-as-filter)',
   'modules/website/components/app-build-form.svelte': 'shell commands, a port variable and a directory: code',
+  'src/lib/components/assistant/growing-field.svelte': 'the bare text field of the assistant: the bar and the chat view that use it render the mic next to it',
   'src/lib/components/assistant/run-title-editor.svelte': 'inline rename that saves on blur: tapping a mic would end the edit',
   'src/lib/components/auth-code-step.svelte': 'one-time sign-in code',
   'src/lib/components/domains/domain-buy.svelte': 'domain names and the registrant’s legal contact record (addresses, phone)',
