@@ -6,10 +6,10 @@
  */
 
 /** The default order: Company brain first, even over Needs you (owner wish), then the module sections in sidebar order. */
-export const DASHBOARD_SECTIONS = ['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive'] as const
+export const DASHBOARD_SECTIONS = ['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'security'] as const
 export type SectionId = (typeof DASHBOARD_SECTIONS)[number]
 
-/** The module a section reads from; null = always there (Needs you gathers from the kernel and every module). */
+/** The module a section reads from; null = the kernel's own (Needs you gathers from every module; Security is the owner's and admins'). */
 export const SECTION_MODULE: Record<SectionId, string | null> = {
   needs_you: null,
   messages: 'messages',
@@ -20,13 +20,14 @@ export const SECTION_MODULE: Record<SectionId, string | null> = {
   drive: 'drive',
   brain: 'memory',
   recap: 'recap',
+  security: null,
 }
 
 /** How wide a section sits in the dashboard's 4-column grid (wish 2508e9b0); narrow screens show every section full width. */
 export const SECTION_WIDTHS = ['full', 'half', 'quarter'] as const
 export type SectionWidth = (typeof SECTION_WIDTHS)[number]
 
-/** Default widths: the Company brain full (owner wish); lists half; the small glance sections (calls, today) a quarter. */
+/** Default widths: the Company brain full (owner wish); lists half; the small glance sections (calls, today, security) a quarter. */
 export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
   brain: 'full',
   needs_you: 'half',
@@ -37,6 +38,7 @@ export const DEFAULT_SECTION_WIDTH: Record<SectionId, SectionWidth> = {
   today: 'quarter',
   email: 'half',
   drive: 'half',
+  security: 'quarter',
 }
 
 /** widths: only the sections the person sized; the rest use DEFAULT_SECTION_WIDTH. Saved choices from before widths have none. */

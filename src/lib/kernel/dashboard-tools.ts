@@ -67,7 +67,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
       name: 'dashboard.inbox',
       module: 'kernel',
       summary:
-        'Your dashboard (what you missed, what needs you), one entry per sidebar section, each read from that module as you: messages (unread total, conversations with unread and their newest message), coworkers (AI co-workers’ finished work of the last 7 days, linked), calls (live and upcoming calls, your recent call recaps), today (your calendar today, UTC day), email (unread in your inboxes, newest unread mail), drive (files added or changed in the last 7 days), recap (your latest daily recap and when the next one comes, recap.latest). A section is null while its module is switched off. Needs you: coworkers.needs_you, decisions.questions, questions.list, tasks.list, reminders.list.',
+        'Your dashboard (what you missed, what needs you), one entry per sidebar section, each read from that module as you: messages (unread total, conversations with unread and their newest message), coworkers (AI co-workers’ finished work of the last 7 days, linked), calls (live and upcoming calls, your recent call recaps), today (your calendar today, UTC day), email (unread in your inboxes, newest unread mail), drive (files added or changed in the last 7 days), recap (your latest daily recap and when the next one comes, recap.latest), security (owner and admins: open findings by severity and when last checked, security.status). A section is null while its module is switched off. Needs you: coworkers.needs_you, decisions.questions, questions.list, tasks.list, reminders.list.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: inboxSchema,
@@ -80,7 +80,7 @@ export function createDashboardTools(deps: { port: DashboardPort }): ToolDescrip
     {
       name: 'dashboard.sections',
       module: 'kernel',
-      summary: `Your dashboard's section choice: hidden (sections you hid), order (your order; sections not named follow in the default order) and widths (the sections you sized: full, half or quarter of the 4-column grid; the rest use their default — brain full, calls and today a quarter, the others half). Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
+      summary: `Your dashboard's section choice: hidden (sections you hid), order (your order; sections not named follow in the default order) and widths (the sections you sized: full, half or quarter of the 4-column grid; the rest use their default — brain full, calls, today and security a quarter, the others half). Sections, in the default order: ${DASHBOARD_SECTIONS.join(', ')}.`,
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: sectionPrefsSchema,

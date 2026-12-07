@@ -27,7 +27,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('shows the unread count on the bell and lists what needs me', async () => {
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true), item('question:b', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true), item('question:b', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
     render(NotificationBell)
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('1')
     await page.getByTestId('notification-bell').click()
@@ -37,7 +37,7 @@ describe('notification-bell.svelte', () => {
 
   it('lists mentions with the rest, newest first, and counts them', async () => {
     const mention = { ...item('mention:m1', true), kind: 'mention', title: 'Kim mentioned you in #general', detail: 'hey @bea', href: '/messages?c=c1', at: '2026-11-28T10:00:00.000Z' }
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [mention], reminders: [], releases: [], serverAlerts: [], unread: 2 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [mention], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 2 }))
     render(NotificationBell)
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('2')
     await page.getByTestId('notification-bell').click()
@@ -55,7 +55,7 @@ describe('notification-bell.svelte', () => {
   it('lists due reminders and the release notice with the rest', async () => {
     const reminder = { ...item('reminder:r1:x', true), kind: 'reminder', title: 'Reminder: pay rent', detail: 'pay rent', href: '/m/memory/reminders', at: '2026-11-29T10:00:00.000Z' }
     const release = { ...item('release:1.2.0', true), kind: 'release', title: 'A new release is ready', detail: '1.2.0', href: '/settings/updates', at: '2026-11-28T10:00:00.000Z' }
-    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [], reminders: [reminder], releases: [release], serverAlerts: [], unread: 3 }))
+    fetchMock.mockResolvedValue(ok({ items: [item('question:a', true)], mentions: [], reminders: [reminder], releases: [release], serverAlerts: [], securityAlerts: [], unread: 3 }))
     render(NotificationBell)
     await expect.element(page.getByTestId('notification-bell-count')).toHaveTextContent('3')
     await page.getByTestId('notification-bell').click()
@@ -68,8 +68,8 @@ describe('notification-bell.svelte', () => {
   })
 
   it('marks all read through the API and the count goes away', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 }))
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 0 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', false)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
     render(NotificationBell)
     await page.getByTestId('notification-bell').click()
     await page.getByTestId('notification-bell-mark-all').click()
@@ -81,7 +81,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('says when nothing needs me, and says a failed load', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 0 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 0 }))
     render(NotificationBell)
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText('Nothing needs you right now.')).toBeVisible()

@@ -248,6 +248,7 @@
     drive: m.dashboard_section_drive,
     brain: m.dashboard_section_brain,
     recap: m.dashboard_section_recap,
+    security: m.dashboard_section_security,
   }
   /** Each section's page: where "Open" leads. */
   const sectionPage: Partial<Record<SectionId, Pathname>> = {
@@ -257,6 +258,7 @@
     today: '/m/calendar',
     email: '/m/email/inbox',
     drive: '/drive',
+    security: '/settings/security',
   }
   const layout = $derived(sectionLayout(prefs))
   // The customize list offers every section whose module is on (Today even on a free day).
@@ -284,7 +286,7 @@
 
 <!-- One section's frame: the same card stage, heading, count and Open link everywhere. -->
 {#snippet frame(id: SectionId, badge: number | null, body: import('svelte').Snippet)}
-  {@const Icon = iconFor(SECTION_MODULE[id] ?? 'dashboard')}
+  {@const Icon = iconFor(id === 'security' ? id : (SECTION_MODULE[id] ?? 'dashboard'))}
   {@const width = sectionWidth(prefs, id)}
   {@const name = sectionName[id]()}
   <section
@@ -624,6 +626,30 @@
           </div>
         {/snippet}
         {@render frame('recap', null, recapBody)}
+      {:else if id === 'security' && inbox.security}
+        {@const security = inbox.security}
+        {#snippet securityBody()}
+          <!-- Numbers, no score: what could not be checked is said, never counted as fine. -->
+          <ul class="flex flex-col gap-1.5">
+            {@render linked(
+              security.href,
+              security.checkedAt === null
+                ? m.security_never_checked()
+                : security.critical + security.attention > 0
+                  ? m.dashboard_security_open({ critical: security.critical, attention: security.attention })
+                  : m.dashboard_security_none(),
+              [
+                security.unknown > 0 ? m.dashboard_security_unknown({ count: security.unknown }) : null,
+                security.checkedAt ? m.security_last_checked({ when: dateTime.format(new Date(security.checkedAt)) }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              'dashboard-security',
+              security.critical > 0 ? 'bg-destructive' : security.attention > 0 ? 'bg-coral' : 'bg-background',
+            )}
+          </ul>
+        {/snippet}
+        {@render frame('security', security.checkedAt === null ? null : security.critical + security.attention, securityBody)}
       {:else if id === 'brain'}
         {#snippet brainBody()}
           <!-- Lightning question + patterns, ported from eigenMesh (fetched on mount). -->

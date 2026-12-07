@@ -24,7 +24,7 @@ vi.mock('$lib/module-host/island-host-api', async (importOriginal) => ({
  */
 
 const capabilities = Object.fromEntries(CAPABILITIES.map((c) => [c, true])) as Capabilities
-const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null }
+const noInbox: Inbox = { messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null }
 
 const dashboard: Dashboard = {
   backup: null,
@@ -614,5 +614,20 @@ describe('dashboard.svelte', () => {
     renderDashboard(controller(), {}, { signalsNotice: signalsEmbed(null) })
     await expect.element(page.getByText('1 waiting on you')).toBeInTheDocument()
     expect(document.querySelector('[data-embed="traces.signals-notice"]')).toBeNull()
+  })
+
+  it('Security: open findings, what could not be checked and a link, for those who get the section', async () => {
+    renderDashboard(controller(), { inbox: { security: { critical: 1, attention: 2, unknown: 3, checkedAt: '2026-12-07T06:00:00.000Z', href: '/settings/security' } } })
+    const row = page.getByTestId('dashboard-security')
+    await expect.element(page.getByTestId('dashboard-section-security')).toHaveAttribute('data-width', 'quarter')
+    await expect.element(page.getByTestId('dashboard-section-security-count')).toHaveTextContent('3')
+    await expect.element(row).toHaveTextContent(/Critical: 1 · Needs attention: 2.*Could not check: 3/)
+    await expect.element(row).toHaveAttribute('href', '/settings/security')
+  })
+
+  it('Security: a member has no such section', async () => {
+    renderDashboard(controller(), { inbox: { security: null } })
+    await expect.element(page.getByTestId('dashboard-section-needs_you')).toBeVisible()
+    expect(page.getByTestId('dashboard-section-security').elements()).toHaveLength(0)
   })
 })

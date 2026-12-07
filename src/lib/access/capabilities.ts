@@ -25,6 +25,8 @@ export const CAPABILITIES = [
   'export.manage',
   /** Settings → Updates: updating eigenEnterprise on this server. */
   'updates.manage',
+  /** Settings → Security: the checks of this server, running them and accepting a finding. */
+  'security.manage',
   /** Settings → Plugins: switching plugins on and off. */
   'modules.manage',
   /** The Website module's pages (/m/website/**). */
@@ -61,6 +63,7 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/drive-storage', capability: 'company.manage' },
   { prefix: '/settings/export', capability: 'export.manage' },
   { prefix: '/settings/updates', capability: 'updates.manage' },
+  { prefix: '/settings/security', capability: 'security.manage' },
   { prefix: '/settings/modules', capability: 'modules.manage' },
   { prefix: '/m/website', capability: 'website.manage' },
   // Company brain › Overview (owner, 2026-12-04): counts across every audience are the admins'.

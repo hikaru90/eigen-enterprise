@@ -16,6 +16,7 @@ import { KERNEL_OPERATIONS_TOOL_NAMES } from './operations-tools'
 import { KERNEL_DASHBOARD_TOOL_NAMES } from './dashboard-tools'
 import { KERNEL_PATTERN_TOOL_NAMES } from './pattern-tools'
 import { KERNEL_SEARCH_TOOL_NAMES } from './search-tools'
+import { KERNEL_SECURITY_TOOL_NAMES } from './security-tools'
 import { isDirectHuman } from './principals'
 import { KERNEL_SETTINGS_TOOL_NAMES } from './settings-tools'
 
@@ -58,8 +59,9 @@ export const kernelManifest: ModuleManifest = {
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
   // `dashboard`: What's happening, the brain's activity digest (pattern-tools.ts), and the person's inbox + section choice (dashboard-tools.ts).
+  // `security`: the read-only checks of this install, Settings → Security (security-tools.ts).
   // `search`: quick search, the ⌘K spotlight's results (search-tools.ts, wish b932e322).
-  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search'],
+  toolNamespaces: [KERNEL_MODULE_ID, 'settings', 'notifications', 'decisions', 'dashboard', 'search', 'security'],
   tools: [
     ...KERNEL_ADMIN_TOOL_NAMES,
     ...KERNEL_SETTINGS_TOOL_NAMES,
@@ -75,6 +77,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_PATTERN_TOOL_NAMES,
     ...KERNEL_SEARCH_TOOL_NAMES,
     ...KERNEL_DASHBOARD_TOOL_NAMES,
+    ...KERNEL_SECURITY_TOOL_NAMES,
   ],
   permissions: { roles: ['admin'] },
 }

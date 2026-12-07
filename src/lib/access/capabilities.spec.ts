@@ -11,6 +11,7 @@ describe('pageCapability', () => {
     ['/settings/members', 'members.manage'],
     ['/settings/backups', 'backups.manage'],
     ['/settings/updates', 'updates.manage'],
+    ['/settings/security', 'security.manage'],
     ['/settings/modules', 'modules.manage'],
     ['/m/website', 'website.manage'],
     ['/m/website/apps/site', 'website.manage'],

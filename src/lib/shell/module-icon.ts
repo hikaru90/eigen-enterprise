@@ -11,6 +11,7 @@ import Mail from '@lucide/svelte/icons/mail'
 import MessagesSquare from '@lucide/svelte/icons/messages-square'
 import Palette from '@lucide/svelte/icons/palette'
 import Settings from '@lucide/svelte/icons/settings'
+import ShieldCheck from '@lucide/svelte/icons/shield-check'
 import Sparkles from '@lucide/svelte/icons/sparkles'
 import Sunrise from '@lucide/svelte/icons/sunrise'
 import UsersRound from '@lucide/svelte/icons/users-round'
@@ -37,6 +38,7 @@ const ICONS: Record<string, Component> = {
   // Not modules, but areas with a page header (their mark).
   assistant: Sparkles,
   contribute: WandSparkles,
+  security: ShieldCheck,
 }
 
 export function iconFor(id: string): Component {

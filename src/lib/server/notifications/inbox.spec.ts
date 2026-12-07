@@ -64,6 +64,14 @@ describe('notification inbox', () => {
     expect(after.unread).toBe(1)
   })
 
+  it('a critical security finding comes in its own list (securityAlerts), unread until marked', async () => {
+    const item = { key: 'security:console_https:t', kind: 'security' as const, title: 'T', detail: 'D', href: '/settings/security', at: '2026-12-07T06:00:00.000Z' }
+    const read = new Set<string>()
+    const deps = { sources: async () => [item], reads: { readKeys: async () => read, markRead: async (_: string, keys: string[]) => keys.forEach((k) => read.add(k)) } }
+    expect(await loadInbox(deps, 'ana')).toMatchObject({ items: [], serverAlerts: [], securityAlerts: [{ key: item.key, unread: true }], unread: 1 })
+    expect((await markInboxRead(deps, 'ana', [item.key])).securityAlerts[0]!.unread).toBe(false)
+  })
+
   it('a slot ee restarted comes in its own list (serverAlerts), unread until marked', async () => {
     const alert: InboxSourceItem = { key: 'server:k1', kind: 'server', title: 'eigenEnterprise was restarted', detail: 'x', href: '/m/website/settings', at: '2026-11-06T00:00:00Z' }
     const d = setup([item('a', '2026-11-01T00:00:00Z'), alert])
@@ -83,6 +91,11 @@ describe('notification inbox', () => {
     expect(await d.reads.readKeys('u', ['question:a', 'question:b'])).toEqual(new Set(['question:a']))
     items.length = 0
     expect(await markInboxRead(d, 'u', ['question:a'])).toMatchObject({ items: [], gone: ['question:a'] })
+  })
+
+  it('a calendar invitation received by mail is marked read like every other item', async () => {
+    const invite: InboxSourceItem = { key: 'calendar_invite:i1:2026-12-07T08:00:00.000Z', kind: 'calendar_invite', title: 'Invitation: Planning', detail: 'x', href: '/', at: '2026-12-07T08:00:00.000Z' }
+    expect(await markInboxRead(setup([invite]), 'u', [invite.key])).toMatchObject({ unread: 0, gone: [] })
   })
 
   it('refuses what is no inbox key at all, and an empty list', async () => {

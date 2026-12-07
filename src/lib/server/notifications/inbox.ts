@@ -16,13 +16,28 @@
  * reminder) and a new platform release for the owner/admins (`releases`, kind
  * release) are their own lists for the same reason. The person's daily recap (kind recap, wish
  * b91e73fa) and calendar invitations received by mail (kind calendar_invite) are in `items`: the
- * bell lists every item the same way. A hung slot ee's watchdog restarted (kind server, owner only) is its own list `serverAlerts` (substrate/watchdog-notice.ts).
+ * bell lists every item the same way. A hung slot ee's watchdog restarted (kind server, owner only)
+ * is its own list `serverAlerts` (substrate/watchdog-notice.ts), and so is a critical security
+ * finding (`securityAlerts`, kind security, owner and admins).
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite' | 'security'
 
-/** What an inbox key starts with: every source's keys are `<source>:<id>` (a task and news on it share `task`). */
-const KEY_SOURCES: ReadonlySet<string> = new Set(['reminder', 'question', 'task', 'coworker', 'mention', 'release', 'recap', 'server'])
+/** What each kind's keys start with: `<source>:<id>` (a task and news on it share `task`). A new kind must be added here to compile. */
+const KEY_SOURCE: Record<InboxKind, string> = {
+  reminder: 'reminder',
+  question: 'question',
+  task: 'task',
+  task_update: 'task',
+  coworker: 'coworker',
+  mention: 'mention',
+  release: 'release',
+  recap: 'recap',
+  server: 'server',
+  calendar_invite: 'calendar_invite',
+  security: 'security',
+}
+const KEY_SOURCES: ReadonlySet<string> = new Set(Object.values(KEY_SOURCE))
 
 /** Shaped like a key the inbox gives out (its source and an id). */
 function isInboxKey(key: string): boolean {
@@ -44,14 +59,16 @@ export type MentionItem = InboxItem & { kind: 'mention' }
 export type ReminderItem = InboxItem & { kind: 'reminder' }
 export type ReleaseItem = InboxItem & { kind: 'release' }
 export type ServerItem = InboxItem & { kind: 'server' }
-export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release' | 'server'> }
-export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; serverAlerts: ServerItem[]; unread: number }
+export type SecurityItem = InboxItem & { kind: 'security' }
+export type OtherItem = InboxItem & { kind: Exclude<InboxKind, 'mention' | 'reminder' | 'release' | 'server' | 'security'> }
+export type Inbox = { items: OtherItem[]; mentions: MentionItem[]; reminders: ReminderItem[]; releases: ReleaseItem[]; serverAlerts: ServerItem[]; securityAlerts: SecurityItem[]; unread: number }
 
 const isMention = (i: InboxItem): i is MentionItem => i.kind === 'mention'
 const isReminder = (i: InboxItem): i is ReminderItem => i.kind === 'reminder'
 const isRelease = (i: InboxItem): i is ReleaseItem => i.kind === 'release'
 const isServer = (i: InboxItem): i is ServerItem => i.kind === 'server'
-const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i) && !isServer(i)
+const isSecurity = (i: InboxItem): i is SecurityItem => i.kind === 'security'
+const isOther = (i: InboxItem): i is OtherItem => !isMention(i) && !isReminder(i) && !isRelease(i) && !isServer(i) && !isSecurity(i)
 
 export type InboxSourceItem = Omit<InboxItem, 'unread'>
 
@@ -78,6 +95,7 @@ export async function loadInbox(d: InboxDeps, userId: string): Promise<Inbox> {
     reminders: items.filter(isReminder),
     releases: items.filter(isRelease),
     serverAlerts: items.filter(isServer),
+    securityAlerts: items.filter(isSecurity),
     unread: items.filter((i) => i.unread).length,
   }
 }

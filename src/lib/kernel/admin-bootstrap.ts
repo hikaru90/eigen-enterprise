@@ -30,6 +30,7 @@ import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type Notificat
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
 import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
+import { createSecurityTools, KERNEL_SECURITY_TOOL_NAMES, type SecurityPort } from './security-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
 import { createSettingsTools, KERNEL_SETTINGS_TOOL_NAMES, type SettingsPort } from './settings-tools'
@@ -77,6 +78,8 @@ export type RegisterAdminToolsOptions = {
   search?: QuickSearchPort
   /** Overrides the live dashboard port (tests inject fakes). */
   dashboard?: DashboardPort
+  /** Overrides the live security-checks port (tests inject fakes). */
+  security?: SecurityPort
 }
 
 /**
@@ -112,6 +115,7 @@ export async function registerAdminTools(
       ...KERNEL_PATTERN_TOOL_NAMES,
       ...KERNEL_SEARCH_TOOL_NAMES,
       ...KERNEL_DASHBOARD_TOOL_NAMES,
+      ...KERNEL_SECURITY_TOOL_NAMES,
     ].every(
       (name) => kernel.registry.get(name) !== undefined,
     )
@@ -144,6 +148,7 @@ export async function registerAdminTools(
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
     ...createDashboardTools({ port: options.dashboard ?? liveDashboardPort() }),
+    ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
 }
@@ -220,6 +225,17 @@ function livePlanPort(): PlanPort {
       return m?.role === 'owner' ? m.email : null
     },
     upgrade: async (input) => (await live()).upgradePlan(input),
+  }
+}
+
+/** The live security-checks port, loaded on first use (registering the tools touches no server module). */
+function liveSecurityPort(): SecurityPort {
+  const live = async () => (await import('$lib/server/security/live')).liveSecurityPort
+  return {
+    status: async (userId) => (await live()).status(userId),
+    run: async () => (await live()).run(),
+    accept: async (id, by, note) => (await live()).accept(id, by, note),
+    undoAccept: async (id, by) => (await live()).undoAccept(id, by),
   }
 }
 

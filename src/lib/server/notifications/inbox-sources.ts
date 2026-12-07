@@ -109,12 +109,15 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const { calendarInvitesFor } = await import('./calendar-source')
   // A hung slot ee's watchdog restarted, for the owner (incident 2026-12-03, step 10).
   const { serverAlertInboxSource } = await import('$lib/server/substrate/watchdog-notice-live')
+  // A critical security finding, for the owner and admins (Settings → Security).
+  const { securityInboxSource } = await import('$lib/server/security/live')
   return [
     ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions, done: new Set(done) }),
     ...(await releaseInboxSource(userId)),
     ...(await recapInboxFor(userId)),
     ...(await calendarInvitesFor(userId)),
     ...(await serverAlertInboxSource(userId)),
+    ...(await securityInboxSource(userId)),
   ]
 }
 

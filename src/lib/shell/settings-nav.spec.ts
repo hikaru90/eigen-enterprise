@@ -19,6 +19,7 @@ describe('settings sub-navigation', () => {
       'Passkeys & sessions',
       'API keys',
       'Plugins',
+      'Security',
       'Updates',
       'Drive storage',
     ])
@@ -70,6 +71,7 @@ describe('settings sub-navigation', () => {
     ['/settings/backups', 'backups'],
     ['/settings/modules', 'modules'],
     ['/settings/updates', 'updates'],
+    ['/settings/security', 'security'],
     ['/settings/org', null],
     ['/settings/members', null],
     ['/settings/coworkers', null],

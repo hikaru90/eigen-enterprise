@@ -3,7 +3,7 @@ import { DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPre
 
 describe('dashboard sections (wish 57d4249f)', () => {
   it('Company brain first, even over Needs you (owner wish), then the module sections in sidebar order', () => {
-    expect(DASHBOARD_SECTIONS).toEqual(['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive'])
+    expect(DASHBOARD_SECTIONS).toEqual(['brain', 'needs_you', 'recap', 'messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'security'])
   })
 
   it('a saved choice parses; unknown ids are refused', () => {
@@ -27,6 +27,7 @@ describe('dashboard sections (wish 57d4249f)', () => {
       { id: 'calls', hidden: false },
       { id: 'today', hidden: false },
       { id: 'drive', hidden: true },
+      { id: 'security', hidden: false },
     ])
   })
 

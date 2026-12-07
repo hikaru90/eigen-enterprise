@@ -20,6 +20,7 @@ describe('capabilitiesFor (one set, from the role)', () => {
       'backups.manage': false,
       'export.manage': false,
       'updates.manage': true,
+      'security.manage': true,
       'modules.manage': true,
       'website.manage': true,
       'brand.extract': true,

@@ -38,6 +38,7 @@ export const liveDashboardPort: DashboardPort = {
     const kernel = await appKernel()
     return buildInbox({
       now: () => new Date(),
+      admin: ctx.principal.roles.includes('admin'),
       active: async (id) => await kernel.activations.get(id),
       // Each section through the module's own read tool, as the caller (what they may see).
       run: async <T,>(tool: string, input: unknown) => (await kernel.registry.execute(tool, input, ctx)) as T,

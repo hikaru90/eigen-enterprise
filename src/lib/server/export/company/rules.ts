@@ -522,6 +522,10 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // Which inbox items a person has seen, and which Needs-you items they ticked off (0240): keys and times only.
   notification_reads: full,
   dashboard_done: full,
+  // Settings → Security (0253): what the owner sees there (people, key names and hosts; never a key).
+  security_check: full,
+  security_history: full,
+  security_run: full,
   // The brain's company digest every member reads (observations, counts per person × module).
   pattern_digest: full,
   calendar_reminders_sent: full,
