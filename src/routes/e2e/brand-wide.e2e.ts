@@ -146,10 +146,10 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   expect(before.look.frameBg).toBe('rgb(250, 250, 250)')
   expect(before.look.sidebarBg).toBe('rgba(0, 0, 0, 0)')
   expect(before.look.bodyFont).toMatch(/^Inter,/)
-  // Dark: the board's black frame in the website's night — coral and slate glows; the coral-rimmed badge.
+  // Dark: the calm near-black frame (#101010, wish fe01a730) with the soft blue glow top right; the coral-rimmed badge.
   await page.emulateMedia({ colorScheme: 'dark' })
   const night = await tour(page, '0-default-dark')
-  expect(night.look.frameBg).toBe('rgb(0, 0, 0)')
+  expect(night.look.frameBg).toBe('rgb(16, 16, 16)')
   expect(night.look.frameImage).toMatch(/^radial-gradient\(.*radial-gradient\(/)
   expect(night.look.sidebarBg).toBe('rgba(0, 0, 0, 0)')
   expect(night.look.badgeImage).toMatch(/^radial-gradient\(/)
