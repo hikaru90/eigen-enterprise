@@ -354,7 +354,7 @@
               </form>
               <form method="post" action="?/deleteGroup" use:enhance class="mt-2">
                 <input type="hidden" name="groupId" value={g.id} />
-                <button type="submit" class="text-xs text-red-700 hover:underline"
+                <button type="submit" class="text-xs text-red-700 dark:text-destructive hover:underline"
                   >{msg.settings_members_delete_group()}</button
                 >
               </form>

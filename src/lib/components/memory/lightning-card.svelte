@@ -69,7 +69,7 @@
 </script>
 
 {#snippet mark()}
-  <span class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[#F5D90A]" aria-hidden="true">
+  <span class="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-(--mark-memory)" aria-hidden="true">
     <svg viewBox="0 0 12 12" class="size-2.5" fill="none" stroke="#111" stroke-width="1" stroke-linejoin="round">
       <path d="M6.6 1.5 3 6.6h2.6L5 10.5l4-5.4H6.3z" />
     </svg>

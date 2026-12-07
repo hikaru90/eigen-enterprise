@@ -368,8 +368,8 @@
 {#snippet empty(text: string, testid: string)}
   <p class="{row} pr-4 text-muted-foreground" data-testid={testid}>
     <span class="flex min-w-0 items-center gap-3">
-      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
-        ><span class="size-2 rounded-full bg-background"></span></span
+      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
+        ><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
       >
       {text}
     </span>
@@ -380,7 +380,7 @@
   <li>
     <a href={appHref(href as Pathname)} class={linkRow} data-testid={testid}>
       <span class="flex min-w-0 items-center gap-3">
-        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
           ><span class="size-2 rounded-full {dot}"></span></span
         >
         <span class="flex min-w-0 flex-col">
@@ -460,19 +460,19 @@
   {#if providerMissing}
     <!-- Kept from the former full-screen gate: without a provider the assistant cannot work. -->
     <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background sm:flex-row sm:items-center sm:rounded-full"
+      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background dark:bg-secondary dark:text-secondary-foreground sm:flex-row sm:items-center sm:rounded-full"
       data-testid="dashboard-provider-notice"
     >
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
           <span class="font-medium">{m.dashboard_provider_title()}</span>
-          <span class="text-background/65">{m.dashboard_provider_body()}</span>
+          <span class="text-background/65 dark:text-muted-foreground">{m.dashboard_provider_body()}</span>
         </span>
       </span>
       <a
         href={resolve('/settings/llm')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background sm:ml-auto"
+        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background dark:focus-visible:ring-ring sm:ml-auto"
         data-testid="dashboard-provider-connect">{m.dashboard_provider_connect()}</a
       >
     </div>
@@ -481,21 +481,21 @@
   {#if mailMissing}
     <!-- Sign-in codes go out by email: without a sender nobody gets back in by code (passkeys still work). -->
     <div
-      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background sm:flex-row sm:items-center sm:rounded-full"
+      class="mt-4 flex min-w-0 flex-col gap-3 rounded-[1.75rem] bg-foreground p-2 text-background dark:bg-secondary dark:text-secondary-foreground sm:flex-row sm:items-center sm:rounded-full"
       data-testid="dashboard-mail-notice"
     >
       <span class="flex min-w-0 items-center gap-3">
         <span class="ring-face size-9 shrink-0" aria-hidden="true"></span>
         <span class="min-w-0 text-sm">
           <span class="font-medium">{m.dashboard_mail_title()}</span>
-          <span class="text-background/65"
+          <span class="text-background/65 dark:text-muted-foreground"
             >{m.dashboard_mail_body()}</span
           >
         </span>
       </span>
       <a
         href={resolve('/m/email/setup')}
-        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background sm:ml-auto"
+        class="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-background px-4 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-background dark:focus-visible:ring-ring sm:ml-auto"
         data-testid="dashboard-mail-setup">{m.dashboard_mail_setup()}</a
       >
     </div>
@@ -658,7 +658,7 @@
       <div class={row} data-testid="overview-backup-notice" data-kind={dashboard.backup.kind}>
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
             aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
           >
           <span class="min-w-0 truncate">{dashboard.backup.text}</span>
@@ -670,7 +670,7 @@
       <div class={row} data-testid="overview-update-notice" data-kind={dashboard.update.kind}>
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
             aria-hidden="true"><span class="size-2 rounded-full bg-destructive"></span></span
           >
           <span class="min-w-0 truncate">{dashboard.update.text}</span>
@@ -685,7 +685,7 @@
           <li class={taskRow} data-testid="dashboard-task-assigned">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -710,8 +710,8 @@
           <li class={taskRow} data-testid="dashboard-task-update">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
-                aria-hidden="true"><span class="size-2 rounded-full bg-background"></span></span
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
+                aria-hidden="true"><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
               >
               <span class="flex min-w-0 flex-col">
                 <span class="truncate">{updateLine(task)}</span>
@@ -733,7 +733,7 @@
           <li class={taskRow} data-testid="dashboard-reminder">
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -779,7 +779,7 @@
         {#each coworkerNotices as notice (notice.run.id)}
           <li class={taskRow} data-testid="dashboard-coworker-notice" data-status={notice.run.status}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
                 ><span class="size-2 rounded-full {notice.run.status === 'done' ? 'bg-background' : 'bg-coral'}"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -806,7 +806,7 @@
         {#each decisionQuestions as question (question.id)}
           <li class={taskRow} data-testid="dashboard-decision-question" data-kind={question.kind}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
                 ><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -835,7 +835,7 @@
         {#each moduleNotices as notice (notice.kind === 'module_sharing' ? 'sharing' : `${notice.kind}:${notice.moduleId}`)}
           <li class={taskRow} data-testid="dashboard-module-notice" data-kind={notice.kind}>
             <span class="flex min-w-0 items-center gap-3">
-              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground" aria-hidden="true"
+              <span class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary" aria-hidden="true"
                 ><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="flex min-w-0 flex-col">
@@ -868,8 +868,8 @@
       <p class="{row} pr-4 text-muted-foreground">
         <span class="flex min-w-0 items-center gap-3">
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
-            aria-hidden="true"><span class="size-2 rounded-full bg-background"></span></span
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
+            aria-hidden="true"><span class="size-2 rounded-full bg-background dark:bg-muted-foreground"></span></span
           >
           {m.dashboard_nothing_waiting()}
         </span>
@@ -880,7 +880,7 @@
           <li class={row}>
             <span class="flex min-w-0 items-center gap-3">
               <span
-                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground"
+                class="grid size-8 shrink-0 place-items-center rounded-full bg-foreground dark:bg-secondary"
                 aria-hidden="true"><span class="size-2 rounded-full bg-coral"></span></span
               >
               <span class="min-w-0 truncate">{approval.text}</span>

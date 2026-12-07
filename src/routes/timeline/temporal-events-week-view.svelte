@@ -137,7 +137,7 @@
                   pxPerMinute}px; height: {Math.max(
                   p.durationMinutes * pxPerMinute,
                   18,
-                )}px; background-color: {kindColor(p.item.kind)}22; border-color: {kindColor(
+                )}px; background-color: color-mix(in srgb, {kindColor(p.item.kind)} 13.333%, transparent); border-color: {kindColor(
                   p.item.kind,
                 )}"
                 draggable="true"

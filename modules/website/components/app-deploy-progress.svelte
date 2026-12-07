@@ -193,11 +193,11 @@
         ></span>
         <span class="font-medium">{m.website_deploy_deploying_name({ name: progress.name })}</span>
       {:else if progress.state === 'live'}
-        <span class="font-medium text-green-700"
+        <span class="font-medium text-green-700 dark:text-success"
           >{m.website_deploy_is_live({ name: progress.name })}</span
         >
       {:else}
-        <span class="font-medium text-red-600"
+        <span class="font-medium text-red-600 dark:text-destructive"
           >{m.website_deploy_failed_name({ name: progress.name })}</span
         >
       {/if}
@@ -210,7 +210,7 @@
         {@const at = progress.stages.find((s) => s.stage === step.stage)?.at}
         <li
           class={failedHere
-            ? 'font-medium text-red-600'
+            ? 'font-medium text-red-600 dark:text-destructive'
             : current
               ? 'font-medium text-foreground'
               : reached(progress, step.stage)

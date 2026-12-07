@@ -4,10 +4,10 @@
 export const EIGEN_MESH_ACCENT = '#22E876'
 
 export const authorAgentChipClass =
-  'inline-flex max-w-full min-w-0 items-center gap-2 rounded-full bg-black px-3 py-1.5 text-sm font-medium leading-none text-white dark:bg-white dark:text-black'
+  'inline-flex max-w-full min-w-0 items-center gap-2 rounded-full bg-black px-3 py-1.5 text-sm font-medium leading-none text-white dark:bg-primary dark:text-primary-foreground'
 
 export const authorAgentChipClassSm =
-  'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-black px-2 py-0.5 text-xs font-medium leading-none text-white dark:bg-white dark:text-black'
+  'inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-black px-2 py-0.5 text-xs font-medium leading-none text-white dark:bg-primary dark:text-primary-foreground'
 
 export const authorUserChipClass =
   'inline-flex max-w-full min-w-0 items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-sm font-medium leading-none text-foreground'
@@ -19,7 +19,7 @@ export const authorAgentIconClass = 'text-[var(--color-eigen-green)]'
 
 /** Graph legend — black square behind agent icon only; label stays plain text. */
 export const authorAgentLegendIconFrameClass =
-  'inline-flex shrink-0 items-center justify-center rounded-full bg-black p-0.5 dark:bg-white'
+  'inline-flex shrink-0 items-center justify-center rounded-full bg-black p-0.5 dark:bg-secondary'
 
 export const authorAgentLegendItemClass =
   'inline-flex w-full min-w-0 items-center justify-start gap-2 rounded-full px-3 py-2 text-sm font-medium text-foreground hover:text-foreground focus-visible:ring-ring transition-opacity focus-visible:ring-1 focus-visible:outline-none'

@@ -1464,7 +1464,7 @@
             {/if}
           {:else if membersError}
             <span class="flex items-start gap-1 text-xs" title={membersError.error}>
-              <Users class="mt-0.5 size-3.5 shrink-0 text-red-600" aria-hidden="true" />
+              <Users class="mt-0.5 size-3.5 shrink-0 text-red-600 dark:text-destructive" aria-hidden="true" />
               <ErrorNotice
                 class="text-xs"
                 testid="messages-members-error"

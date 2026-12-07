@@ -62,7 +62,7 @@
       <ul class="fade-end mt-2 flex max-h-52 flex-col gap-1.5 overflow-y-auto px-2 pb-8" data-testid="dashboard-patterns-items">
         {#each patterns.items as item (item.id)}
           <li class="font-mono text-[13px] leading-snug wrap-break-word" data-testid="dashboard-patterns-item">
-            {#if item.kind === 'recurring'}<span class="mr-1 rounded-full bg-(--tone-yellow) px-1.5">{m.dashboard_patterns_recurring()}</span>{/if}{item.text}
+            {#if item.kind === 'recurring'}<span class="mr-1 rounded-full bg-(--tone-yellow) px-1.5 dark:text-(--tone-ink)">{m.dashboard_patterns_recurring()}</span>{/if}{item.text}
           </li>
         {/each}
       </ul>

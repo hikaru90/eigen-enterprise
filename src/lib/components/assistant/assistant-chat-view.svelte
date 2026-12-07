@@ -173,7 +173,7 @@
           <div class="group/message flex w-full flex-col items-end py-1.5">
             <div
               class={[
-                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-2xl rounded-br-md bg-primary px-4 py-2.5 wrap-break-word text-primary-foreground',
+                'flex max-w-[85%] min-w-0 flex-col gap-1.5 rounded-2xl rounded-br-md bg-primary px-4 py-2.5 wrap-break-word text-primary-foreground dark:bg-secondary dark:text-secondary-foreground',
                 assistant.editing?.key === entry.key && 'opacity-50',
               ]}
             >

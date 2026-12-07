@@ -102,12 +102,12 @@ export const KIND_LABELS: Record<string, string> = {
 }
 
 export const KIND_COLORS: Record<string, string> = {
-  deadline: '#dc2626',
-  appointment: '#2563eb',
-  milestone: '#7c3aed',
-  period: '#059669',
-  reminder: '#d97706',
-  inferred_event: '#64748b',
+  deadline: 'var(--kind-deadline)',
+  appointment: 'var(--kind-appointment)',
+  milestone: 'var(--kind-milestone)',
+  period: 'var(--kind-period)',
+  reminder: 'var(--kind-reminder)',
+  inferred_event: 'var(--kind-other)',
 }
 
 export const KANBAN_KIND_ORDER = [
@@ -124,7 +124,7 @@ export function kindLabel(kind: string): string {
 }
 
 export function kindColor(kind: string): string {
-  return KIND_COLORS[kind] ?? '#64748b'
+  return KIND_COLORS[kind] ?? 'var(--kind-other)'
 }
 
 function formatCalendarDateKey(cd: CalendarDate): string {
@@ -987,11 +987,11 @@ export function filterRangeScopedDoneItems(
 export function priorityDotColor(item: TemporalEventListItem): string {
   switch (item.priorityQuadrant) {
     case 'urgent_important':
-      return '#ef4444'
+      return 'var(--kind-priority-now)'
     case 'urgent_not_important':
-      return '#f97316'
+      return 'var(--kind-priority-urgent)'
     case 'not_urgent_important':
-      return '#22c55e'
+      return 'var(--kind-priority-important)'
     default:
       return kindColor(item.kind)
   }

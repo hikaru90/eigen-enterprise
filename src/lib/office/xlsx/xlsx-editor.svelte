@@ -3474,7 +3474,7 @@
             {/if}
             {#each visibleNotes as vn (vn.note.ref)}
               <div
-                class="w-44 rounded border border-amber-400 bg-amber-100 p-2 text-xs text-amber-950 shadow-sm"
+                class="w-44 rounded border border-amber-400 dark:border-warning/35 bg-amber-100 p-2 text-xs text-amber-950 dark:bg-popover dark:text-popover-foreground shadow-sm"
                 style="position: absolute; z-index: 20; pointer-events: auto; left: {vn.x - dx}px; top: {vn.y - dy}px;"
                 data-testid="xlsx-visible-note"
                 data-ref={vn.note.ref}

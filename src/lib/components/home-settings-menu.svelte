@@ -115,7 +115,7 @@
     {#if !runningAsApp}
       <button
         type="button"
-        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
         onclick={openInstall}
         data-testid="install-app"
       >
@@ -129,7 +129,7 @@
     </div>
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
       onclick={toggleSound}
       data-testid="sound-toggle"
     >
@@ -143,7 +143,7 @@
     </button>
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
       onclick={toggleVoice}
       data-testid="voice-toggle"
     >
@@ -152,7 +152,7 @@
     </button>
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
       aria-expanded={devicesOpen}
       onclick={() => (devicesOpen = !devicesOpen)}
       data-testid="audio-devices-toggle"
@@ -169,7 +169,7 @@
     {/if}
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
       aria-expanded={playbackOpen}
       onclick={() => (playbackOpen = !playbackOpen)}
       data-testid="voice-playback-toggle"
@@ -187,7 +187,7 @@
     <div class="bg-border my-1 h-px"></div>
     <button
       type="button"
-      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-white/10"
+      class="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-white/25 disabled:opacity-50 dark:hover:bg-accent"
       disabled={signingOut}
       onclick={() => void signOut()}
       data-testid="sign-out"

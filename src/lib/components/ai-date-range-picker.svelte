@@ -69,7 +69,7 @@
           />
         </DictationField>
         {#if parseError}
-          <p class="mt-1 text-xs text-red-500">{parseError}</p>
+          <p class="mt-1 text-xs text-red-500 dark:text-destructive">{parseError}</p>
         {/if}
       </div>
 

@@ -1093,7 +1093,7 @@
         attempted={m.drive_bulk_attempted()}
       >
         {#if bulkFailed.failed.rows.length > 0}
-          <ul class="max-h-48 list-disc overflow-y-auto pl-5 text-red-600">
+          <ul class="max-h-48 list-disc overflow-y-auto pl-5 text-red-600 dark:text-destructive">
             {#each bulkFailed.failed.rows as row (row.key)}
               <li data-testid="drive-bulk-failure">
                 <span class="font-medium">{row.name}</span> — {row.reason}

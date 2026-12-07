@@ -153,7 +153,7 @@
       </div>
     {:else}
       <ErrorNotice
-        class="rounded-lg border border-red-700/60 px-4 py-3"
+        class="rounded-lg border border-red-700/60 dark:border-destructive/35 px-4 py-3"
         testid="restore-failed"
         title={m.settings_restore_failed_title()}
         error={job.error ?? m.settings_restore_no_reason()}
@@ -166,7 +166,7 @@
     {/if}
 
     {#if conn === 'offline' && job.status === 'running'}
-      <p class="text-xs text-amber-700" data-testid="restore-offline">
+      <p class="text-xs text-amber-700 dark:text-warning" data-testid="restore-offline">
         {m.settings_restore_offline()}
       </p>
     {:else if conn === 'signed-out'}
@@ -232,7 +232,7 @@
   </p>
 {:else}
   <section class="mt-6 space-y-4" data-testid="restore-confirm">
-    <div class="space-y-2 rounded-lg border-2 border-red-700/60 p-4">
+    <div class="space-y-2 rounded-lg border-2 border-red-700/60 dark:border-destructive/35 p-4">
       <h3 class="text-sm font-semibold">
         {m.settings_restore_replaces({ when: when(info.takenAt) })}
       </h3>
@@ -268,7 +268,7 @@
     {/if}
 
     {#if info.companyName === null}
-      <p class="text-xs text-red-700">
+      <p class="text-xs text-red-700 dark:text-destructive">
         {m.settings_restore_no_name()} <a
           href={resolve('/(nucleus)/settings/company')}
           class="underline">{m.settings_restore_name_it()}</a

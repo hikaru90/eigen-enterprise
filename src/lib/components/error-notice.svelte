@@ -41,7 +41,7 @@
   data-slot="error-notice"
   data-testid={testid}
 >
-  <div role="alert" class="text-red-600">
+  <div role="alert" class="text-red-600 dark:text-destructive">
     {#if title}<p class="font-medium">{title}</p>{/if}
     <p>{error}</p>
   </div>

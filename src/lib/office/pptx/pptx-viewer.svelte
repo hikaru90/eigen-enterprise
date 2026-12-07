@@ -1640,7 +1640,7 @@
       >
         <button
           type="button"
-          class="ml-auto rounded p-0.5 hover:bg-black/5"
+          class="ml-auto rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
           aria-label="Dismiss"
           onclick={() => (failure = null)}><XIcon class="size-3.5" aria-hidden="true" /></button
         >
@@ -1654,7 +1654,7 @@
         <span class="flex-1">{notice}</span>
         <button
           type="button"
-          class="rounded p-0.5 hover:bg-black/5"
+          class="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
           aria-label="Dismiss"
           onclick={() => (notice = null)}><XIcon class="size-3.5" aria-hidden="true" /></button
         >

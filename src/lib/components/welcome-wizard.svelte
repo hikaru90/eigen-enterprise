@@ -491,7 +491,7 @@
 
   const greeting = $derived(savedName ? m.member_welcome_hello({ name: savedName }) : m.member_welcome_hello_unnamed())
   const inputClass =
-    'focus:border-black mt-1 h-10 w-full border-0 border-b border-black/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
+    'focus:border-primary mt-1 h-10 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-base text-foreground outline-none disabled:opacity-50'
 </script>
 
 <svelte:window onkeydown={onRootKeydown} />
@@ -525,7 +525,7 @@
             aria-label={m.welcome_name_label()}
             autocomplete="given-name"
             maxlength="80"
-            class="focus:border-black h-11 w-full border-0 border-b border-black/25 bg-transparent px-1 text-center text-lg outline-none disabled:opacity-50"
+            class="focus:border-primary h-11 w-full border-0 border-b border-primary/25 bg-transparent px-1 text-center text-lg outline-none disabled:opacity-50"
             disabled={savingName}
           />
           <FirstRunContinue type="submit" busy={savingName}>{m.member_welcome_continue()}</FirstRunContinue>

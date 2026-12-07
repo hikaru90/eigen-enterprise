@@ -349,13 +349,13 @@
     </p>
 
     {#if !byokUiEnabled}
-      <div class="mt-8 border border-black/15 p-4">
+      <div class="mt-8 border border-primary/15 p-4">
         <p class="text-sm leading-relaxed">
           {m.welcome_provider_managed()}
         </p>
       </div>
     {:else if step === 'connected'}
-      <div class="mt-8 border-2 border-black p-4">
+      <div class="mt-8 border-2 border-primary p-4">
         <p class="text-sm font-medium">{m.welcome_provider_connected()}</p>
         {#if connectedSummary}
           <p class="text-muted-foreground mt-1 text-xs">{connectedSummary}</p>
@@ -375,7 +375,7 @@
       <div class="mt-8 grid grid-cols-1 gap-3">
         <button
           type="button"
-          class="border-2 px-4 py-4 text-left transition-colors hover:border-black"
+          class="border-2 px-4 py-4 text-left transition-colors hover:border-primary"
           onclick={() => chooseMethod('subscription')}
         >
           <span class="block text-sm font-medium">{m.welcome_provider_use_subscription()}</span>
@@ -385,7 +385,7 @@
         </button>
         <button
           type="button"
-          class="border-2 px-4 py-4 text-left transition-colors hover:border-black"
+          class="border-2 px-4 py-4 text-left transition-colors hover:border-primary"
           onclick={() => chooseMethod('api-key')}
         >
           <span class="block text-sm font-medium">{m.welcome_provider_use_api_key()}</span>
@@ -399,7 +399,7 @@
         <div class="mt-8 space-y-3">
           <button
             type="button"
-            class="border-2 px-4 py-4 text-left transition-colors hover:border-black"
+            class="border-2 px-4 py-4 text-left transition-colors hover:border-primary"
             onclick={() => chooseSubscription('github_copilot')}
           >
             <span class="block text-sm font-medium">GitHub Copilot</span>
@@ -420,7 +420,7 @@
              (OAuth that creates a key) lives on the API-key path. -->
         <button
           type="button"
-          class="mt-8 w-full border-2 px-4 py-4 text-left transition-colors hover:border-black"
+          class="mt-8 w-full border-2 px-4 py-4 text-left transition-colors hover:border-primary"
           onclick={() => chooseSubscription('openrouter-signin')}
         >
           <span class="block text-sm font-medium">{m.welcome_provider_openrouter_signin()}</span>
@@ -442,7 +442,7 @@
             />
             <button
               type="button"
-              class="mt-3 h-9 border-2 border-black px-4 text-xs font-medium"
+              class="mt-3 h-9 border-2 border-primary px-4 text-xs font-medium"
               onclick={() => void loadCatalog()}
             >
               {m.welcome_provider_retry()}
@@ -454,13 +454,13 @@
               type="search"
               placeholder={m.welcome_provider_search()}
               bind:value={providerSearch}
-              class="focus:border-black h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+              class="focus:border-primary h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
             />
             <div class="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
               {#each filteredCatalog as entry (entry.id)}
                 <button
                   type="button"
-                  class="w-full border border-black/15 px-4 py-3 text-left transition-colors hover:border-black"
+                  class="w-full border border-primary/15 px-4 py-3 text-left transition-colors hover:border-primary"
                   onclick={() => chooseApiKeyProvider(entry)}
                 >
                   <span class="block text-sm font-medium">{entry.name}</span>
@@ -503,7 +503,7 @@
           />
           <button
             type="button"
-            class="h-9 border-2 border-black px-4 text-xs font-medium"
+            class="h-9 border-2 border-primary px-4 text-xs font-medium"
             onclick={() => void loadSubscriptionModels(subscriptionFlow!)}
           >
             {m.welcome_provider_retry()}
@@ -522,7 +522,7 @@
               list="sub-chat-model-options"
               bind:value={chosenChatModel}
               placeholder={m.welcome_provider_model_placeholder()}
-              class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+              class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
             />
             <datalist id="sub-chat-model-options">
               {#each subChatModels as model (model.id)}
@@ -543,7 +543,7 @@
                 list="sub-embedding-model-options"
                 bind:value={chosenEmbeddingModel}
                 placeholder={m.welcome_provider_model_placeholder()}
-                class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+                class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
               />
               <datalist id="sub-embedding-model-options">
                 {#each subEmbeddingModels as model (model.id)}
@@ -601,7 +601,7 @@
             type="url"
             required
             bind:value={baseUrl}
-            class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+            class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
           />
         </div>
         <div>
@@ -617,7 +617,7 @@
             required
             autocomplete="off"
             bind:value={apiKey}
-            class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+            class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
           />
         </div>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -634,7 +634,7 @@
               list="provider-chat-model-options"
               bind:value={modelChat}
               placeholder={m.welcome_provider_model_placeholder()}
-              class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+              class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
             />
             <datalist id="provider-chat-model-options">
               {#each selectedProvider.chatModels as model (model.id)}
@@ -656,7 +656,7 @@
                 list="provider-embedding-model-options"
                 bind:value={modelEmbedding}
                 placeholder={m.welcome_provider_model_placeholder()}
-                class="focus:border-black mt-1 h-10 w-full border border-black/20 bg-white px-3 text-sm outline-none"
+                class="focus:border-primary mt-1 h-10 w-full border border-primary/20 bg-card px-3 text-sm outline-none"
               />
               <datalist id="provider-embedding-model-options">
                 {#each selectedProvider.embeddingModels as model (model.id)}
@@ -714,7 +714,7 @@
           {/if}
           {m.welcome_provider_device_enter()}
         </p>
-        <p class="border-2 border-black px-4 py-3 text-center text-lg font-medium tracking-[0.3em]">
+        <p class="border-2 border-primary px-4 py-3 text-center text-lg font-medium tracking-[0.3em]">
           {userCode ?? '…'}
         </p>
         {#if connecting}

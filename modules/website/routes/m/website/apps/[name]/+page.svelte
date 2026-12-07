@@ -524,9 +524,9 @@
       </Card.Content>
     </Card.Root>
 
-    <Card.Root class="mt-10 border-red-500/40">
+    <Card.Root class="mt-10 border-red-500/40 dark:border-destructive/35">
       <Card.Header>
-        <Card.Title class="text-red-600">{m.website_danger_title()}</Card.Title>
+        <Card.Title class="text-red-600 dark:text-destructive">{m.website_danger_title()}</Card.Title>
         <Card.Description>
           {m.website_danger_description()}
         </Card.Description>

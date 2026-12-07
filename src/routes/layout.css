@@ -49,6 +49,8 @@
     --destructive: oklch(0.45 0.185 27.325);
     /* Something is on / working (status pill "Active" dot); AA as text too. */
     --success: oklch(0.5 0.14 150);
+    /* Look at this, nothing is broken (offline, unsaved, a gap). */
+    --warning: oklch(0.47 0.1 60);
     --border: rgb(0 0 0 / 8%);
     --input: rgb(0 0 0 / 47%);
     /* Slate navy from the reference board: calm, AA on every light surface. */
@@ -137,14 +139,12 @@
       radial-gradient(50% 65% at 100% 0%, rgba(31, 67, 255, 0.11), rgba(31, 67, 255, 0) 70%),
       radial-gradient(30% 40% at 92% 0%, rgba(120, 150, 255, 0.12), rgba(120, 150, 255, 0) 70%),
       #fafafa;
-    /* The website's black "We run it" section, its top-right glow turned royal
-       blue (wish e1ac469b: the coral read grey on black), a slate glow from the
-       bottom left. The dark app frame wears it. */
+    /* The dark app frame: near-black with a soft royal-blue light in the top
+       right, where the Make a wish button sits (wish e1ac469b). Nothing else glows. */
     --gradient-night:
-      radial-gradient(55% 60% at 100% 0%, rgba(47, 84, 255, 0.34), rgba(47, 84, 255, 0) 70%),
-      radial-gradient(28% 34% at 94% 0%, rgba(120, 160, 255, 0.16), rgba(120, 160, 255, 0) 70%),
-      radial-gradient(45% 55% at 0% 100%, rgba(84, 110, 140, 0.3), rgba(84, 110, 140, 0) 70%),
-      #000000;
+      radial-gradient(45% 50% at 100% 0%, rgba(47, 84, 255, 0.2), rgba(47, 84, 255, 0) 70%),
+      radial-gradient(24% 28% at 94% 0%, rgba(120, 160, 255, 0.08), rgba(120, 160, 255, 0) 70%),
+      #101010;
     /* The website's "Upgrades" pillar: warm light rising from below on near-black
        (a step softer than the website's, next to the coral heat capsule). */
     --gradient-glow:
@@ -168,6 +168,19 @@
     --sidebar-accent-foreground: #000000;
     --sidebar-border: rgb(0 0 0 / 10%);
     --sidebar-ring: #2f3a52;
+    /* The memory check-in's yellow dot. */
+    --mark-memory: #f5d90a;
+    /* Timeline kinds, priorities and lifecycle columns (src/routes/timeline). */
+    --kind-deadline: #dc2626;
+    --kind-appointment: #2563eb;
+    --kind-milestone: #7c3aed;
+    --kind-period: #059669;
+    --kind-reminder: #d97706;
+    --kind-other: #64748b;
+    --kind-priority-now: #ef4444;
+    --kind-priority-urgent: #f97316;
+    --kind-priority-important: #22c55e;
+    --kind-done: #a1a1aa;
     /* Scrim behind dialogs/drawers (C3): an active set tints it via the emitter. */
     --overlay: #000000;
   }
@@ -339,8 +352,8 @@
   }
 
   /* The app frame (wish b8ee8878: a real light and a real dark mode). Light: a
-     near-white stage around the light grey page. Dark: the website's night —
-     black, a coral glow top right, slate bottom left. */
+     near-white stage around the light grey page. Dark: near-black
+     with a soft blue light top right. */
   .frame-night {
     background: var(--gradient-dawn);
   }
@@ -394,6 +407,15 @@
     --mark-bg: var(--tone-tile);
     --mark-fg: #111111;
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+  }
+  .dark .mark-grey {
+    --mark-bg: #333333;
+    --mark-fg: #e4e4e2;
+    box-shadow: none;
+  }
+  .dark .mark-white {
+    --mark-bg: #d6d6d3;
+    --mark-fg: #161616;
   }
   .mark-ink {
     --mark-bg: var(--tone-ink);
@@ -617,47 +639,105 @@
 }
 
 .dark {
-  /* Website dark: neutral greys, no hue. */
+  /* Calm dark (owner wish, 2026-12-07): neutral greys in small steps — frame
+     #101010, page #161616, card #1d1d1d, raised #242424, hover #2a2a2a — with
+     off-white text and no pure black or white. A surface is raised by its
+     step, not by a shadow. Held by layout.contrast.spec.ts ("calm dark"). */
   --background: #161616;
-  /* The dark app frame is black (.dark .frame-night). */
-  --theme-color: #000000;
+  /* The dark app frame's ground (.dark .frame-night). */
+  --theme-color: #101010;
   /* A step lighter on the night frame, white label still AA. */
   --accent-wish: #3355ff;
   --accent-wish-foreground: #ffffff;
-  --foreground: #f2f2f2;
-  --card: #262626;
-  --card-foreground: #f2f2f2;
-  --popover: #1f1f1f;
-  --popover-foreground: #f2f2f2;
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #333333;
-  --secondary-foreground: #f2f2f2;
-  --muted: #333333;
-  --muted-foreground: #a8a8a8;
-  --surface-tint-1: #1f252c;
-  --surface-tint-2: #212720;
-  --surface-tint-3: #29241e;
-  --accent: #333333;
-  --accent-foreground: #f2f2f2;
-  --destructive: oklch(0.765 0.14 22.216);
-  --success: oklch(0.75 0.16 150);
-  --border: rgb(255 255 255 / 10%);
-  --input: rgb(255 255 255 / 40%);
+  --foreground: #e4e4e2;
+  --card: #1d1d1d;
+  --card-foreground: #e4e4e2;
+  --popover: #242424;
+  --popover-foreground: #e4e4e2;
+  --primary: #d6d6d3;
+  --primary-foreground: #161616;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #e4e4e2;
+  --muted: #2a2a2a;
+  --muted-foreground: #a3a3a0;
+  --surface-tint-1: #1f2327;
+  --surface-tint-2: #20241f;
+  --surface-tint-3: #26231f;
+  --accent: #2a2a2a;
+  --accent-foreground: #e4e4e2;
+  --destructive: oklch(0.76 0.1 22);
+  --success: oklch(0.75 0.09 152);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 36%);
   --ring: #a9b4cc;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: #1b1b1b;
-  --sidebar-foreground: #f2f2f2;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #333333;
-  --sidebar-accent-foreground: #f2f2f2;
-  --sidebar-border: rgb(255 255 255 / 10%);
+  --chart-1: oklch(0.8 0 0);
+  --chart-2: oklch(0.68 0 0);
+  --chart-3: oklch(0.57 0 0);
+  --chart-4: oklch(0.47 0 0);
+  --chart-5: oklch(0.38 0 0);
+  --sidebar: #101010;
+  --sidebar-foreground: #e4e4e2;
+  --sidebar-primary: #d6d6d3;
+  --sidebar-primary-foreground: #161616;
+  --sidebar-accent: #242424;
+  --sidebar-accent-foreground: #e4e4e2;
+  --sidebar-border: rgb(255 255 255 / 8%);
   --sidebar-ring: #a9b4cc;
+  --warning: oklch(0.79 0.085 80);
+  /* The website's accents, a step quieter so they sit on dark without glowing. */
+  --tone-coral: #c4512d;
+  --tone-yellow: #dbb544;
+  --tone-ice: #afc3cb;
+  --tone-blue: #3f5ccb;
+  --tone-green: #5cb57d;
+  --tone-paper: #c9c6c0;
+  --tone-tile: #c9c9c7;
+  --gradient-violet: linear-gradient(140deg, #5840ab 0%, #824078 52%, #a24545 100%);
+  --gradient-peach: linear-gradient(135deg, #d08a50 0%, #cf7480 58%, #c96d95 100%);
+  --gradient-orb: radial-gradient(
+    closest-side,
+    #bcdde2 0%,
+    #74b5cf 34%,
+    #426dba 70%,
+    rgba(66, 109, 186, 0) 100%
+  );
+  --gradient-ring: radial-gradient(
+    circle closest-side,
+    #bdbbae 0%,
+    #bdbbae 44%,
+    #bf8d7d 66%,
+    #bd6a50 86%,
+    #b9532f 100%
+  );
+  /* No elevation shadows; only a floating layer keeps a soft dark edge. */
+  --shadow-1: 0 0 #0000;
+  --shadow-2: 0 0 #0000;
+  --shadow-3: 0 8px 24px rgb(0 0 0 / 0.32);
+  --tone-charcoal: #5a5a5a;
+  --mark-memory: #d6bf45;
+  --kind-deadline: #b5544f;
+  --kind-appointment: #4d72b8;
+  --kind-milestone: #7c62b5;
+  --kind-period: #3d8066;
+  --kind-reminder: #a06f34;
+  --kind-other: #68717f;
+  --kind-priority-now: #cf6f69;
+  --kind-priority-urgent: #cc8452;
+  --kind-priority-important: #63ad7d;
+  --kind-done: #7d7d80;
+  /* Solid status fills (bg-red-600, bg-emerald-500, …): the same hues, less chroma.
+     Text in these hues takes --destructive / --warning / --success in dark. */
+  --color-red-500: oklch(0.64 0.12 25);
+  --color-red-600: oklch(0.54 0.13 26);
+  --color-red-700: oklch(0.48 0.12 27);
+  --color-amber-400: oklch(0.78 0.1 84);
+  --color-amber-500: oklch(0.72 0.1 74);
+  --color-amber-600: oklch(0.55 0.09 62);
+  --color-emerald-500: oklch(0.68 0.1 160);
+  --color-emerald-600: oklch(0.52 0.085 162);
+  --color-emerald-700: oklch(0.46 0.075 164);
+  --color-blue-500: oklch(0.68 0.11 262);
+  --color-violet-600: oklch(0.54 0.14 293);
 }
 
 /* Fonts are a NON-inline theme block on purpose (B4): the font-* utilities
@@ -700,6 +780,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -782,6 +863,58 @@
     --sidebar-accent-foreground: #000000;
     --sidebar-border: rgb(0 0 0 / 10%);
     --sidebar-ring: #2f3a52;
+    /* The accents and shadows .dark quiets down, back at their light values
+       (initial: the shadow-* utilities fall through to their own recipe). */
+    --gradient-ring: radial-gradient(
+      circle closest-side,
+      #d6d4c6 0%,
+      #d6d4c6 44%,
+      #e4a08b 66%,
+      #ef6a46 86%,
+      #f2541f 100%
+    );
+    --warning: oklch(0.47 0.1 60);
+    --tone-coral: #f2541f;
+    --tone-yellow: #ffc800;
+    --tone-ice: #dcedf3;
+    --tone-blue: #1f43ff;
+    --tone-green: #2ee86a;
+    --tone-paper: #ece9e3;
+    --tone-tile: #efefef;
+    --gradient-violet: linear-gradient(140deg, #5a2fe0 0%, #9b2f8e 52%, #cf2f2f 100%);
+    --gradient-peach: linear-gradient(135deg, #ff9a3c 0%, #ff7386 58%, #ff5fa8 100%);
+    --gradient-orb: radial-gradient(
+      closest-side,
+      #d8fbff 0%,
+      #6fdcff 34%,
+      #2f7bff 70%,
+      rgba(31, 67, 255, 0) 100%
+    );
+    --tone-charcoal: #3b3b3b;
+    --kind-deadline: #dc2626;
+    --kind-appointment: #2563eb;
+    --kind-milestone: #7c3aed;
+    --kind-period: #059669;
+    --kind-reminder: #d97706;
+    --kind-other: #64748b;
+    --kind-priority-now: #ef4444;
+    --kind-priority-urgent: #f97316;
+    --kind-priority-important: #22c55e;
+    --kind-done: #a1a1aa;
+    --color-red-500: oklch(63.7% 0.237 25.331);
+    --color-red-600: oklch(57.7% 0.245 27.325);
+    --color-red-700: oklch(50.5% 0.213 27.518);
+    --color-amber-400: oklch(82.8% 0.189 84.429);
+    --color-amber-500: oklch(76.9% 0.188 70.08);
+    --color-amber-600: oklch(66.6% 0.179 58.318);
+    --color-emerald-500: oklch(69.6% 0.17 162.48);
+    --color-emerald-600: oklch(59.6% 0.145 163.225);
+    --color-emerald-700: oklch(50.8% 0.118 165.612);
+    --color-blue-500: oklch(62.3% 0.214 259.815);
+    --color-violet-600: oklch(54.1% 0.281 293.009);
+    --shadow-1: initial;
+    --shadow-2: initial;
+    --shadow-3: initial;
   }
 
   /* The app frame: the board's black gutters. The sidebar and top bar sit on
@@ -820,7 +953,7 @@
 
   /* The app frame's sidebar and top bar (app-shell.svelte), following the
      person's theme (wish b8ee8878). Light: dark text on the grey frame;
-     dark: the board's ink, exactly .ink-scope. Held to AA by
+     dark: off-white on near-black, one step below the page. Held to AA by
      layout.contrast.spec.ts ("app frame, light" / "app frame, dark"). */
   .frame-scope {
     color-scheme: light;
@@ -855,32 +988,32 @@
 
   .dark .frame-scope {
     color-scheme: dark;
-    --background: #000000;
-    --foreground: #f2f2f2;
-    --card: #161616;
-    --card-foreground: #f2f2f2;
-    --popover: #161616;
-    --popover-foreground: #f2f2f2;
-    --primary: #ffffff;
-    --primary-foreground: #000000;
-    --secondary: #1f1f1f;
-    --secondary-foreground: #f2f2f2;
-    --muted: #1f1f1f;
-    --muted-foreground: #a3a3a3;
-    --accent: #1f1f1f;
-    --accent-foreground: #f2f2f2;
-    --destructive: oklch(0.765 0.14 22.216);
-    --success: oklch(0.75 0.16 150);
-    --border: rgb(255 255 255 / 10%);
-    --input: rgb(255 255 255 / 40%);
+    --background: #101010;
+    --foreground: #e4e4e2;
+    --card: #1b1b1b;
+    --card-foreground: #e4e4e2;
+    --popover: #242424;
+    --popover-foreground: #e4e4e2;
+    --primary: #d6d6d3;
+    --primary-foreground: #161616;
+    --secondary: #242424;
+    --secondary-foreground: #e4e4e2;
+    --muted: #242424;
+    --muted-foreground: #a3a3a0;
+    --accent: #242424;
+    --accent-foreground: #e4e4e2;
+    --destructive: oklch(0.76 0.1 22);
+    --success: oklch(0.75 0.09 152);
+    --border: rgb(255 255 255 / 8%);
+    --input: rgb(255 255 255 / 36%);
     --ring: #a9b4cc;
-    --sidebar: #000000;
-    --sidebar-foreground: #f2f2f2;
-    --sidebar-primary: #ffffff;
-    --sidebar-primary-foreground: #000000;
-    --sidebar-accent: #1f1f1f;
-    --sidebar-accent-foreground: #f2f2f2;
-    --sidebar-border: rgb(255 255 255 / 10%);
+    --sidebar: #101010;
+    --sidebar-foreground: #e4e4e2;
+    --sidebar-primary: #d6d6d3;
+    --sidebar-primary-foreground: #161616;
+    --sidebar-accent: #242424;
+    --sidebar-accent-foreground: #e4e4e2;
+    --sidebar-border: rgb(255 255 255 / 8%);
     --sidebar-ring: #a9b4cc;
   }
 }

@@ -63,7 +63,7 @@
           </span>
           <span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
             {#if msg.hasAttachments}<Paperclip class="size-3.5" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_has_attachments()}&nbsp;</span>{/if}
-            {#if msg.starred}<Star class="size-3.5 fill-current text-amber-500" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_starred()}&nbsp;</span>{/if}
+            {#if msg.starred}<Star class="size-3.5 fill-current text-amber-500 dark:text-(--tone-yellow)" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_starred()}&nbsp;</span>{/if}
             <time datetime={msg.receivedAt}>{shortWhen(msg.receivedAt, now)}</time>
           </span>
           <span class="col-span-2 truncate text-sm {msg.unread ? 'font-medium text-foreground' : 'text-foreground/90'}">{msg.subject || m.email_inbox_no_subject()}</span>

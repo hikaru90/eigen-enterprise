@@ -43,7 +43,7 @@ describe('theme-switch.svelte', () => {
     meta.name = 'theme-color'
     meta.content = 'stale'
     document.head.append(meta)
-    root().style.setProperty('--theme-color', '#000000')
+    root().style.setProperty('--theme-color', '#101010')
   })
 
   afterEach(() => {
@@ -93,7 +93,7 @@ describe('theme-switch.svelte', () => {
 
     expect(root().classList.contains('dark')).toBe(true)
     expect(root().style.colorScheme).toBe('dark')
-    expect(meta.content).toBe('#000000')
+    expect(meta.content).toBe('#101010')
     expect(localStorage.getItem('theme-preference')).toBe('dark')
     await expect
       .element(page.getByRole('radio', { name: 'Dark' }))

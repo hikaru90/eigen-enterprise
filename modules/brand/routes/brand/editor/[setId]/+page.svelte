@@ -162,11 +162,11 @@
 
 <!-- Fills the shell's content pane (flex-1), never the viewport: min-h-dvh
      inside the pane overflowed it by the top bar's height (Contribute df2f73e7). -->
-<div class="flex flex-1 flex-col bg-neutral-50 text-neutral-900">
-  <header class="flex flex-wrap items-center gap-3 border-b bg-white px-4 py-2">
+<div class="flex flex-1 flex-col bg-neutral-50 dark:bg-background text-neutral-900 dark:text-foreground">
+  <header class="flex flex-wrap items-center gap-3 border-b bg-card px-4 py-2">
     <a class="text-sm underline" href={resolve('/brand')}>{m.brand_editor_back()}</a>
     <label class="flex items-center gap-2 text-sm">
-      <span class="text-neutral-500">{m.brand_editor_draft()}</span>
+      <span class="text-neutral-500 dark:text-muted-foreground">{m.brand_editor_draft()}</span>
       <input
         type="text"
         class="rounded border px-2 py-1 text-sm"
@@ -177,12 +177,12 @@
         }}
       />
     </label>
-    <span class="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium uppercase"
+    <span class="rounded-full bg-neutral-200 dark:bg-muted px-2 py-0.5 text-xs font-medium uppercase"
       >{set.status}</span
     >
     <button
       type="button"
-      class="ml-auto rounded border px-3 py-1 text-sm hover:bg-neutral-100"
+      class="ml-auto rounded border px-3 py-1 text-sm hover:bg-neutral-100 dark:hover:bg-muted"
       aria-pressed={dark}
       onclick={() => (dark = !dark)}
     >
@@ -192,7 +192,7 @@
 
   {#if error}
     <ErrorNotice
-      class="whitespace-pre-wrap rounded border border-red-400 bg-red-50 p-3 text-xs"
+      class="whitespace-pre-wrap rounded border border-red-400 dark:border-destructive/35 bg-red-50 dark:bg-destructive/10 p-3 text-xs"
       error={error.error}
       agent={error.agent}
       attempted={`Editing the visual set ${set.id} in the brand editor`}
@@ -210,9 +210,9 @@
       />
     </div>
 
-    <aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-white p-4">
+    <aside class="flex w-96 shrink-0 flex-col gap-6 overflow-y-auto border-l bg-card p-4">
       {#if selectedSection}
-        <div class="flex flex-col gap-2 rounded border border-amber-400 bg-amber-50 p-3">
+        <div class="flex flex-col gap-2 rounded border border-amber-400 dark:border-warning/35 bg-amber-50 dark:bg-warning/10 p-3">
           <h2 class="text-sm font-semibold">{m.brand_editor_driven_by({ section: selectedSection })}</h2>
           <ul class="flex flex-wrap gap-1">
             {#each SECTION_DRIVERS[selectedSection] as token (token)}
@@ -220,14 +220,14 @@
                 {#if CONTROLLED.has(token)}
                   <button
                     type="button"
-                    class="rounded bg-white px-1.5 py-0.5 font-mono text-xs underline hover:bg-neutral-100"
+                    class="rounded bg-card px-1.5 py-0.5 font-mono text-xs underline hover:bg-neutral-100 dark:hover:bg-muted"
                     onclick={() => scrollToControl(token)}
                   >
                     {token}
                   </button>
                 {:else}
                   <span
-                    class="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-neutral-500"
+                    class="rounded bg-neutral-100 dark:bg-muted px-1.5 py-0.5 font-mono text-xs text-neutral-500 dark:text-muted-foreground"
                     >{token}</span
                   >
                 {/if}
@@ -240,7 +240,7 @@
       <section class="flex flex-col gap-3">
         <h2 class="text-lg font-medium">{m.brand_editor_seeds()}</h2>
         {#if seedForm}
-          <p class="text-xs text-neutral-500">
+          <p class="text-xs text-neutral-500 dark:text-muted-foreground">
             {m.brand_editor_seeds_hint()}
           </p>
 
@@ -465,7 +465,7 @@
             </button>
           </div>
         {:else}
-          <p class="text-sm text-neutral-500">
+          <p class="text-sm text-neutral-500 dark:text-muted-foreground">
             {m.brand_editor_no_seeds()}
           </p>
         {/if}
@@ -473,7 +473,7 @@
 
       <section class="flex flex-col gap-2">
         <h2 class="text-lg font-medium">{m.brand_editor_resolved_values()}</h2>
-        <p class="text-xs text-neutral-500">
+        <p class="text-xs text-neutral-500 dark:text-muted-foreground">
           {m.brand_editor_resolved_hint()}
         </p>
         {#each RESOLVED_COLOR_ROLES as role (role)}
@@ -482,10 +482,10 @@
           <div
             id={`ctl${token}`}
             class="flex items-center gap-2 rounded p-1"
-            class:bg-amber-100={isHighlighted(token)}
+            class:highlighted={isHighlighted(token)}
           >
             <span
-              class="h-5 w-5 shrink-0 rounded-full border border-neutral-300"
+              class="h-5 w-5 shrink-0 rounded-full border border-neutral-300 dark:border-border"
               style:background={value}
             ></span>
             <code class="w-40 shrink-0 text-xs">{token}</code>
@@ -504,7 +504,7 @@
               onchange={(e) => applyResolved(token, e.currentTarget.value.trim())}
             />
             {#if isPinned(token)}
-              <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
+              <span class="shrink-0 text-amber-600 dark:text-warning" title={m.brand_editor_pinned()}>●</span>
               <button
                 type="button"
                 class="shrink-0 text-xs underline disabled:opacity-50"
@@ -520,7 +520,7 @@
         <div
           id="ctl--radius"
           class="mt-2 flex items-center gap-2 rounded p-1"
-          class:bg-amber-100={isHighlighted('--radius')}
+          class:highlighted={isHighlighted('--radius')}
         >
           <code class="w-40 shrink-0 text-xs">--radius</code>
           <input
@@ -530,7 +530,7 @@
             onchange={(e) => applyResolved('--radius', e.currentTarget.value.trim())}
           />
           {#if isPinned('--radius')}
-            <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
+            <span class="shrink-0 text-amber-600 dark:text-warning" title={m.brand_editor_pinned()}>●</span>
             <button
               type="button"
               class="shrink-0 text-xs underline disabled:opacity-50"
@@ -546,10 +546,10 @@
           <div
             id={`ctl${font.token}`}
             class="flex items-center gap-2 rounded p-1"
-            class:bg-amber-100={isHighlighted(font.token)}
+            class:highlighted={isHighlighted(font.token)}
           >
             <code class="w-40 shrink-0 text-xs">{font.token}</code>
-            <span class="w-16 shrink-0 text-xs text-neutral-500">{font.label}</span>
+            <span class="w-16 shrink-0 text-xs text-neutral-500 dark:text-muted-foreground">{font.label}</span>
             <input
               type="text"
               class="w-full rounded border px-2 py-1 text-xs"
@@ -557,7 +557,7 @@
               onchange={(e) => applyResolved(font.token, e.currentTarget.value.trim())}
             />
             {#if isPinned(font.token)}
-              <span class="shrink-0 text-amber-600" title={m.brand_editor_pinned()}>●</span>
+              <span class="shrink-0 text-amber-600 dark:text-warning" title={m.brand_editor_pinned()}>●</span>
               <button
                 type="button"
                 class="shrink-0 text-xs underline disabled:opacity-50"
@@ -573,3 +573,12 @@
     </aside>
   </div>
 </div>
+
+<style>
+  .highlighted {
+    background: oklch(96.2% 0.059 95.617);
+  }
+  :global(.dark) .highlighted {
+    background: color-mix(in srgb, var(--warning) 18%, transparent);
+  }
+</style>

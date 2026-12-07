@@ -5,7 +5,7 @@ import { m } from '$lib/paraglide/messages.js'
  * Colours are the website's tones (layout.css), in small doses on neutral ground.
  */
 
-const TONES = ['#1f43ff', '#f2541f', '#ffc800', '#2ee86a', '#8a6457', '#767676', '#3b3b3b'] as const
+const TONES = ['var(--tone-blue)', 'var(--tone-coral)', 'var(--tone-yellow)', 'var(--tone-green)', 'var(--tone-taupe)', 'var(--tone-grey)', 'var(--tone-charcoal)'] as const
 
 /** One colour per reporting module, stable across the page (known modules first, then by name). */
 const MODULE_ORDER = ['drive', 'messages', 'memory', 'website', 'brain'] as const
@@ -20,18 +20,18 @@ export function moduleColor(moduleId: string): string {
 
 /** The wiki's points on the embedding map, and entities: the page's ink and grey. */
 export const WIKI_COLOR = 'var(--foreground)'
-export const ENTITY_COLOR = '#767676'
+export const ENTITY_COLOR = 'var(--tone-grey)'
 
 const ENTITY_KIND_COLORS: Record<string, string> = {
-  person: '#1f43ff',
-  project: '#f2541f',
-  organisation: '#8a6457',
-  product: '#2ee86a',
-  role: '#ffc800',
+  person: 'var(--tone-blue)',
+  project: 'var(--tone-coral)',
+  organisation: 'var(--tone-taupe)',
+  product: 'var(--tone-green)',
+  role: 'var(--tone-yellow)',
 }
 
 export function entityKindColor(kind: string): string {
-  return ENTITY_KIND_COLORS[kind] ?? '#767676'
+  return ENTITY_KIND_COLORS[kind] ?? 'var(--tone-grey)'
 }
 
 /** Whether a kind has its own colour (the rest share the grey, and one legend entry). */

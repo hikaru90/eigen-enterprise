@@ -42,7 +42,7 @@
     <label for="approval-mode" class="shrink-0">{m.ui_approval_mode_label()}</label>
     <select
       id="approval-mode"
-      class="min-w-0 border border-black/30 bg-white px-1.5 py-0.5 text-xs text-black"
+      class="min-w-0 border border-black/30 bg-card px-1.5 py-0.5 text-xs text-primary dark:border-input dark:text-foreground"
       value={current}
       disabled={saving}
       onchange={handleChange}

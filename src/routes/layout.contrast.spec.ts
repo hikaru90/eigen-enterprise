@@ -180,8 +180,6 @@ describe('website accents meet WCAG 2.1 AA', () => {
     for (const token of ['--sidebar', '--background', '--foreground', '--card'] as const) {
       expect(light[token], token).not.toBe(dark[token])
     }
-    // The dark frame keeps the board's ink look.
-    expect(dark).toMatchObject(block('.ink-scope'))
   })
 
   it(`the light frame (wish e1ac469b): frame text on every stop of its blue corner ≥ ${AA_TEXT}:1`, () => {
@@ -198,6 +196,78 @@ describe('website accents meet WCAG 2.1 AA', () => {
     for (const token of ['--foreground', '--muted-foreground'] as const) {
       expect(worst(frame[token], root['--gradient-night'])).toBeGreaterThanOrEqual(AA_TEXT)
     }
+  })
+})
+
+/**
+ * Calm dark (owner wish, 2026-12-07: the dark mode was tiring to look at).
+ * Small, clear steps between the surfaces, nothing pure black or white, and the
+ * website's accents re-tuned for dark still AA.
+ */
+describe('calm dark', () => {
+  const page = CONTEXTS.dark
+  const frame = CONTEXTS['app frame, dark']
+  const lightness = (value: string) => {
+    const c = parseColor(value, value)
+    return Math.round(((c.r + c.g + c.b) / 3) * 255)
+  }
+
+  it('frame, page, card, raised and hover surfaces rise in small, visible steps', () => {
+    const steps = [
+      frame['--sidebar'],
+      page['--background'],
+      page['--card'],
+      page['--popover'],
+      page['--accent'],
+    ].map(lightness)
+    for (let i = 1; i < steps.length; i++) {
+      expect(steps[i] - steps[i - 1], steps.join(' → ')).toBeGreaterThanOrEqual(5)
+      expect(steps[i] - steps[i - 1], steps.join(' → ')).toBeLessThanOrEqual(10)
+    }
+  })
+
+  it('no pure black ground, no pure white text or button', () => {
+    for (const tokens of [page, frame]) {
+      for (const t of ['--background', '--card', '--popover', '--sidebar'] as const)
+        expect(lightness(tokens[t]), t).toBeGreaterThan(8)
+      for (const t of ['--foreground', '--primary'] as const)
+        expect(lightness(tokens[t]), t).toBeLessThan(235)
+    }
+  })
+
+  it('warning text is AA on every surface, in light and dark', () => {
+    for (const name of ['light', 'dark', 'public surface, dark mode'] as const)
+      for (const surface of ['--background', '--card', '--popover', '--muted'] as const) {
+        const tokens = CONTEXTS[name]
+        expect(
+          contrastRatio(
+            parseColor(tokens['--warning'], '--warning'),
+            parseColor(tokens[surface], surface),
+          ),
+          `${name} ${surface}`,
+        ).toBeGreaterThanOrEqual(AA_TEXT)
+      }
+  })
+
+  it('the quiet accents keep their labels readable', () => {
+    const ratio = (fg: string, bg: string) =>
+      contrastRatio(parseColor(fg, fg), parseColor(bg, bg))
+    // White counts and labels on coral and blue; dark glyphs on the light tones.
+    for (const t of ['--tone-coral', '--tone-blue'] as const)
+      expect(ratio('#ffffff', page[t]), t).toBeGreaterThanOrEqual(AA_TEXT)
+    for (const t of ['--tone-ice', '--tone-green', '--tone-yellow', '--tone-tile'] as const)
+      expect(ratio('#111111', page[t]), t).toBeGreaterThanOrEqual(AA_TEXT)
+    const stops = (v: string) => v.match(/#[0-9a-f]{6}/gi)!
+    for (const c of stops(page['--gradient-violet']))
+      expect(ratio('#ffffff', c), c).toBeGreaterThanOrEqual(AA_UI)
+    for (const c of stops(page['--gradient-peach']))
+      expect(ratio('#111111', c), c).toBeGreaterThanOrEqual(AA_UI)
+  })
+
+  it('the public light surface does not inherit the quiet accents', () => {
+    const pub = CONTEXTS['public surface, dark mode']
+    for (const t of Object.keys(block('.dark')).filter((k) => /^--(tone|gradient|warning)/.test(k)))
+      expect(pub[t].replace(/\s+/g, ''), t).toBe(CONTEXTS.light[t].replace(/\s+/g, ''))
   })
 })
 

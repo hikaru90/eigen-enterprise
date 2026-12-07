@@ -56,7 +56,7 @@
       {#if m_.id !== meId}
         <form method="post" action="?/remove" use:enhance>
           <input type="hidden" name="userId" value={m_.id} />
-          <button type="submit" class="px-2 py-1 text-xs text-red-700 hover:underline" data-testid="member-remove">{m.settings_member_row_remove()}</button>
+          <button type="submit" class="px-2 py-1 text-xs text-red-700 dark:text-destructive hover:underline" data-testid="member-remove">{m.settings_member_row_remove()}</button>
         </form>
       {/if}
     </div>

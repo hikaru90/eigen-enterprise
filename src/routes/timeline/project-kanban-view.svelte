@@ -56,19 +56,19 @@
       {
         id: 'open' as const,
         label: m.graph_timeline_project_kanban_open(),
-        color: '#22c55e',
+        color: 'var(--kind-priority-important)',
         items: grouped.open,
       },
       {
         id: 'completed' as const,
         label: m.graph_timeline_project_kanban_completed(),
-        color: '#64748b',
+        color: 'var(--kind-other)',
         items: grouped.completed,
       },
       {
         id: 'archived' as const,
         label: m.graph_timeline_project_kanban_archived(),
-        color: '#a1a1aa',
+        color: 'var(--kind-done)',
         items: grouped.archived,
       },
     ]
