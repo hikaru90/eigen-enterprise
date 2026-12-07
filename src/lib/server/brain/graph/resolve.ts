@@ -45,7 +45,7 @@ export type SameAnswer = { choice: 'same' | 'different'; confidence: number | nu
  * At or above this Jev confidence a `same` attaches the name to the candidate (alias + mention).
  * Below it the candidate is passed over: an unsure `same` once glued "Bengt", "Marion", "Martin Mai"
  * onto the owner's member entity (prod 2026-12-04). A name left new costs nothing — the background
- * dedupe (dedupe.ts) merges it later when it is sure, or asks; a wrong alias poisons every later mention.
+ * dedupe (dedupe.ts) merges it later when it is sure; a wrong alias poisons every later mention.
  */
 export const ENTITY_SAME_SURE = 0.9
 

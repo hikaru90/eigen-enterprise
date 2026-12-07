@@ -18,7 +18,7 @@ import { BRAIN_GRAPH_TOOL_NAMES } from './manifest'
  * - `brain.entity_merge` (admin): two entities are one; aliases, mentions and activity move over.
  * - `brain.dedupe_status` / `brain.dedupe_suggestions` / `brain.dedupe_decide` (admin): the
  *   background dedupe (src/lib/server/brain/graph/dedupe.ts, round 6 X8) — what it merged and
- *   remembered, the pairs it was unsure about (also a Needs-you question), and the answer to one.
+ *   remembered, the pairs it was not sure about and left apart, and a person's decision on one.
  */
 
 export { BRAIN_GRAPH_TOOL_NAMES }
@@ -215,7 +215,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       name: 'brain.dedupe_status',
       module: 'memory',
       summary:
-        'The company brain’s background dedupe of people and organisations: how many pairs it merged (a model was sure, or a person said merge), remembered as different, or is waiting on you for, and the most recently settled pairs.',
+        'The company brain’s background dedupe of people and organisations: how many pairs it merged (a model was sure, or a person said merge), remembered as different, or left apart because it was not sure (`waiting`), and the pairs it looked at most recently.',
       permission: { roles: ['admin'] },
       auditClass: 'read',
       inputSchema: dedupeStatusInput,
@@ -229,7 +229,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       name: 'brain.dedupe_suggestions',
       module: 'memory',
       summary:
-        'Pairs of company-brain people or organisations the background dedupe was unsure about: each waits for a person to say whether they are the same (brain.dedupe_decide). They are also questions in Needs you.',
+        'Pairs of company-brain people or organisations the background dedupe was not sure about and left apart. No one is asked and nothing has to be done: it looks at a pair again by itself when there is new evidence. Use brain.dedupe_decide to decide one yourself.',
       permission: { roles: ['admin'] },
       auditClass: 'read',
       inputSchema: dedupeSuggestionsInput,
@@ -242,7 +242,7 @@ export function createBrainGraphTools(deps: BrainGraphToolDeps = {}): ToolDescri
       name: 'brain.dedupe_decide',
       module: 'memory',
       summary:
-        'Answer one dedupe suggestion: choice `same` merges the two entries (the member’s, or the more mentioned, lives on), `different` keeps them apart and the pair is never asked again.',
+        'Decide one dedupe suggestion yourself: choice `same` merges the two entries (the member’s, or the more mentioned, lives on), `different` keeps them apart and the pair is never looked at again.',
       permission: { roles: ['admin'] },
       auditClass: 'mutate',
       inputSchema: dedupeDecideInput,

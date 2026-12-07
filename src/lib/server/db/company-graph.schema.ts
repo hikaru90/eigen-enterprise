@@ -4,6 +4,7 @@ import {
   check,
   customType,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -179,7 +180,9 @@ export const brainActivity = pgTable(
 /**
  * The background dedupe's pair memory (migration 0238, round 6 X8; src/lib/server/brain/graph/dedupe.ts).
  * One row per pair of entities the job looked at (entity_a < entity_b): `merged`, `different`
- * (never asked again) or `waiting` (a Needs-you question, decision_id). Only the job writes.
+ * (never looked at again) or `waiting`: not sure, so left apart — no one is asked; an admin may
+ * decide it (brain.dedupe_decide), the job looks again only on new evidence (`names_seen`,
+ * `mentions_seen`, migration 0249).
  */
 export const BRAIN_DEDUPE_STATUSES = ['merged', 'different', 'waiting'] as const
 export type BrainDedupeStatus = (typeof BRAIN_DEDUPE_STATUSES)[number]
@@ -201,6 +204,10 @@ export const brainDedupePair = pgTable(
     /** `jev` (sure), or the user id of the person who answered. */
     decidedBy: text('decided_by'),
     mergedInto: uuid('merged_into').references(() => brainEntity.id, { onDelete: 'set null' }),
+    /** The known names of both entries at the last look; null: looked at before 0249, without evidence. */
+    namesSeen: integer('names_seen'),
+    /** The mentions of the less mentioned entry at the last look. */
+    mentionsSeen: integer('mentions_seen'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

@@ -6,8 +6,7 @@ import { pgDedupeStore } from './dedupe-store'
 
 /**
  * The dedupe's live wiring: Jev through decide() (the gateway, the company's provider, the owner's
- * daily AI cap — llmDecide refuses past it and the pass fails loud), billed to the company owner,
- * who also answers the unsure pairs. Merges run brain.entity_merge's path (mergeLive).
+ * daily AI cap — llmDecide refuses past it and the pass fails loud), billed to the company owner. Merges run brain.entity_merge's path (mergeLive).
  */
 
 async function asOwner<T>(owner: string, fn: () => Promise<T>): Promise<T> {
@@ -22,9 +21,7 @@ export async function companyOwner(): Promise<string> {
   const { companyOwnerId } = await import('$lib/server/llm/company-provider')
   const owner = await companyOwnerId()
   if (!owner)
-    throw new Error(
-      'The company has no owner yet, so the company brain dedupe has no one to bill or ask.',
-    )
+    throw new Error('The company has no owner yet, so the company brain dedupe has no one to bill.')
   return owner
 }
 
@@ -60,32 +57,20 @@ export function liveDedupeDeps(db: AppDatabase): DedupeDeps {
   return {
     store: pgDedupeStore(db),
     owner: companyOwner,
-    decide: async (input) => {
+    decide: async (input, payer) => {
       const { decide } = await import('$lib/server/decisions/decide')
-      const r = await asOwner(input.askUserId, () =>
+      const r = await asOwner(payer, () =>
         decide(brainEntityDuplicate, input, {
-          requestedBy: input.askUserId,
+          requestedBy: payer,
           subjectUserId: null,
           judge: { none: true },
         }),
       )
-      if (r.outcome === 'decided')
-        return { outcome: 'decided', choice: r.choice, source: r.source, decisionId: r.decisionId }
-      return { outcome: r.outcome, decisionId: r.decisionId }
-    },
-    answerOf: async (decisionId) => {
-      const { liveDecisionStore } = await import('$lib/server/decisions/store')
-      const row = await asOwner(await companyOwner(), () => liveDecisionStore.get(decisionId))
-      if (!row) throw new Error(`The dedupe question ${decisionId} is not in the decision log.`)
-      if (row.humanChoice === null) return null
-      if (row.humanChoice !== 'same' && row.humanChoice !== 'different')
+      if (r.outcome !== 'decided' || r.confidence === null)
         throw new Error(
-          `The dedupe question ${decisionId} has an answer outside its set: ${row.humanChoice}`,
+          `brain.entity_duplicate must be enforced and ask no one (got ${r.outcome}).`,
         )
-      return {
-        choice: row.humanChoice as EntityDuplicateChoice,
-        by: row.labelledBy ?? row.askUserId ?? 'unknown',
-      }
+      return { choice: r.choice, confidence: r.confidence, decisionId: r.decisionId }
     },
     merge: async (fromId, intoId, decisionId) => {
       await mergeLive(db, fromId, intoId, [decisionId])
@@ -93,7 +78,7 @@ export function liveDedupeDeps(db: AppDatabase): DedupeDeps {
   }
 }
 
-/** brain.dedupe_decide: a person answers a waiting pair; the answer labels its question, then applies at once. */
+/** brain.dedupe_decide: a person decides a pair left apart; the answer labels its decision, then applies at once. */
 export async function decideSuggestionLive(
   pairId: string,
   choice: EntityDuplicateChoice,
@@ -109,8 +94,13 @@ export async function decideSuggestionLive(
   if (!pair || pair.status !== 'waiting' || !pair.decisionId)
     throw new Error(`No dedupe suggestion ${pairId} is waiting.`)
   const decisionId = pair.decisionId
-  const labelled = await asOwner(await companyOwner(), () =>
-    liveDecisionStore.label(decisionId, choice, userId, new Date()),
+  const now = new Date()
+  // A question from before 0249 is answered; any other decision asked no one and is labelled.
+  const labelled = await asOwner(
+    await companyOwner(),
+    async () =>
+      (await liveDecisionStore.label(decisionId, choice, userId, now)) ||
+      (await liveDecisionStore.labelDecision(decisionId, choice, userId, now)),
   )
   if (!labelled) throw new Error('This dedupe suggestion was already answered.')
   return applyAnswer(deps, pair, { choice, by: userId })

@@ -5949,7 +5949,7 @@
   "brain_overview_coverage": "How much of each module is where",
   "brain_overview_entity_kinds": "Entities by kind",
   "brain_overview_page_vectors": "{current} of {total} wiki pages have a current vector.",
-  "brain_overview_dedupe": "{count} possible duplicates wait for a decision in Needs you.",
+  "brain_overview_dedupe": "{count} similar entries stay separate because the company brain is not sure they are the same.",
   "brain_overview_failed_items": "{count} items failed.",
   "brain_overview_maintenance_link": "Maintenance",
   "brain_overview_graph_map": "Graph map",
