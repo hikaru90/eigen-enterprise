@@ -1,7 +1,7 @@
 import type { WikiCompileDeps, WikiJev, WikiWriteRequest, WikiWriteResult } from './compile'
+import type { WikiFileDeps } from './file-answer'
 import type { WikiLintDeps, WikiLintJev } from './lint'
 import type { LintSchedule } from './night'
-import type { WikiFileDeps } from './file-answer'
 import type { WikiOrgPerson } from './people'
 import { and, eq } from 'drizzle-orm'
 import type { OrgChartEntry } from '$lib/ports/coworkers'

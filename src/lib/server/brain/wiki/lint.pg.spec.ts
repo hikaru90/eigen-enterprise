@@ -7,6 +7,7 @@ import { sealPlainBrainItems } from '$lib/server/brain/intake/store'
 import type { BrainItem, BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
+import { teamQuestionAnswers, teamQuestions } from '$lib/server/db/team-questions.schema'
 import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiJev, type WikiWriteRequest } from './compile'
 import { correctWiki } from './correct'
 import { lintWiki, type WikiLintDeps, type WikiLintJev } from './lint'
@@ -240,6 +241,51 @@ describe.skipIf(!url)('company wiki lint + corrections (Postgres)', () => {
       expect((await lintWiki(lintDeps(tx, f))).questions).toEqual([])
       expect((await lintWiki(lintDeps(tx, f, '2026-12-04'))).questions).toEqual([])
       expect(f.ask).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('does not ask every night: one question per page and title, at most three a week, none while one is unanswered', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain([{ op: 'upsert', item: item('src') }], tx)
+      const src = await idOf(tx, 'src')
+      const section = [{ anchor: 'goal', heading: 'Goal', text: 'Something.', cites: [src] }]
+      await page(tx, 'project/deck', 'Pitch deck', section)
+      await page(tx, 'outcome/deck', 'Pitch deck', section)
+      for (const n of [1, 2, 3, 4]) await page(tx, `project/p${n}`, `Project ${n}`, section)
+      let now = new Date('2026-12-03T02:00:00Z')
+      let gap: 'owner' | 'status' = 'status'
+      const f = lintFakes({ gap: vi.fn(async (inputs) => inputs.map(() => gap)) })
+      // Asking stores the question, as questions.ask does.
+      f.ask.mockImplementation(async (q) => {
+        await tx.insert(teamQuestions).values({
+          id: crypto.randomUUID(), authorId: owner, text: q.text, tags: q.tags, audienceKind: 'chosen', audienceGroupIds: [], audienceUserIds: [q.toUserId], createdVia: 'person', createdAt: now,
+        })
+      })
+      const night = async (day: string) => {
+        now = new Date(`${day}T02:00:00Z`)
+        f.ask.mockClear()
+        await lintWiki({ ...lintDeps(tx, f, day), now: () => now })
+        return f.ask.mock.calls.map(([q]) => q.text)
+      }
+      const first = await night('2026-12-03')
+      expect(first).toHaveLength(3)
+      expect(first.filter((t) => t.includes('Pitch deck')).length).toBeLessThanOrEqual(1)
+      // Nothing answered: nothing new, not the next night and not weeks later; another gap changes nothing.
+      gap = 'owner'
+      expect(await night('2026-12-04')).toEqual([])
+      expect(await night('2026-12-20')).toEqual([])
+      const asked = await tx.select().from(teamQuestions).where(dsql`author_id = ${owner}`)
+      await tx.insert(teamQuestionAnswers).values({ id: crypto.randomUUID(), questionId: asked[0]!.id, authorId: anna, body: 'Anna.', createdVia: 'person' })
+      await tx.execute(dsql`insert into "user" (id, name, email) values (${anna}, 'Anna', ${`${anna}@example.test`})`)
+      await tx.insert(schema.dashboardDone).values({ userId: anna, itemKey: `question:${asked[1]!.id}` })
+      expect(await night('2026-12-20')).toEqual([])
+      await tx.execute(dsql`update team_questions set status = 'closed', closed_at = now() where id = ${asked[2]!.id}`)
+      // All three settled (answered, ticked off, closed), but within the week: still quiet.
+      expect(await night('2026-12-05')).toEqual([])
+      const later = await night('2026-12-21')
+      expect(later).toHaveLength(2)
+      const titles = [...first, ...later].map((t) => /“(.+)”/.exec(t)![1])
+      expect(new Set(titles).size).toBe(5)
     })
   })
 

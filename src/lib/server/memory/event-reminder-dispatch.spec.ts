@@ -120,7 +120,7 @@ describe('dispatchDueEventReminders', () => {
     const result = await dispatchDueEventReminders(new Date('2026-01-01T10:05:00.000Z'))
     expect(result.sent).toBe(1)
     expect(sendPushMock).not.toHaveBeenCalled()
-    expect(queueEmailMock).toHaveBeenCalledWith('u1', expect.objectContaining({ title: 'Reminder' }))
+    expect(queueEmailMock).toHaveBeenCalledWith('u1', expect.objectContaining({ title: 'Reminder' }), 'event_reminder')
   })
 
   it('delivers non-reminder kinds with zero push subscriptions via email', async () => {
@@ -149,6 +149,7 @@ describe('dispatchDueEventReminders', () => {
         title: 'Appointment',
         body: 'In 30 min · Dentist',
       }),
+      'event_reminder',
     )
   })
 

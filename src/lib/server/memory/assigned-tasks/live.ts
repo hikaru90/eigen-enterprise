@@ -9,7 +9,7 @@ import { dbAssignedTaskStore } from './db-store'
  * notification channels: web push when the recipient turned it on (their
  * subscription, read in their own RLS scope), mirrored to their email through
  * company mail for the assignment and the completion (queueNotificationEmail:
- * a no-op until company mail is set up).
+ * a no-op until company mail is set up, or when they turned task mails off).
  */
 
 async function liveNotify(userId: string, n: TaskNotification): Promise<void> {
@@ -22,7 +22,7 @@ async function liveNotify(userId: string, n: TaskNotification): Promise<void> {
   })
   if (n.email) {
     const { queueNotificationEmail } = await import('$lib/server/notify/notification-email')
-    await queueNotificationEmail(userId, payload)
+    await queueNotificationEmail(userId, payload, 'task')
   }
 }
 

@@ -93,4 +93,14 @@ describe('notification-bell.svelte', () => {
     await page.getByTestId('notification-bell').click()
     await expect.element(page.getByText(/db down/)).toBeVisible()
   })
+
+  it('a failed mark names the marking, not the loading', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 }))
+    render(NotificationBell)
+    await page.getByTestId('notification-bell').click()
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'db down' }) })
+    await page.getByTestId('notification-bell-mark-all').click()
+    await expect.element(page.getByText(/db down/)).toBeVisible()
+    await expect.element(page.getByText(/Loading your notifications/)).not.toBeInTheDocument()
+  })
 })

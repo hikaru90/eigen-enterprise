@@ -61,7 +61,7 @@ function buildTemplateSelectionPrompt(input: {
     '',
     'Rules:',
     '- Skip if no concrete blank — never ask just to fill a card.',
-    '- Prefer facets not already covered in the profile below.',
+    '- Never pick a template about a facet already captured (listed below): return {"skip": true} instead.',
     '- Use anchor only when that exact label appears in recent captures (company, project, or person name).',
     '- Anchored templates (person_disambiguation, self_name_disambiguation) require anchor.',
     '- Never pick psychology-style or narrative questions — they are not in the list.',
@@ -114,7 +114,9 @@ export async function generateGroundingQuestion(userId: string): Promise<Groundi
   try {
     const selection = parseTemplateSelectionOutput(content)
     if (!selection) return null
-    return buildGroundingQuestionFromTemplate(selection)
+    const question = buildGroundingQuestionFromTemplate(selection)
+    // Answered once, never asked again: a second answer would also replace the first (one per facet).
+    return question && filledFacets.includes(question.facetKey) ? null : question
   } catch {
     return null
   }

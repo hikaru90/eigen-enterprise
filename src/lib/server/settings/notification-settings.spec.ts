@@ -20,6 +20,12 @@ describe('parseNotificationSettingsBody', () => {
     })
   })
 
+  it('takes the task mails switch, and leaves it out when it is not given', () => {
+    const base = { timezoneOffsetMinutes: 60, eventNotificationsEnabled: false, eventReminderLeadMinutes: 10, dailySummaryEnabled: false, dailySummaryTimeLocal: '08:00' }
+    expect(parseNotificationSettingsBody({ ...base, taskEmailsEnabled: false })).toEqual({ ...base, taskEmailsEnabled: false })
+    expect(parseNotificationSettingsBody(base)).not.toHaveProperty('taskEmailsEnabled')
+  })
+
   it('rejects invalid lead minutes', () => {
     expect(() =>
       parseNotificationSettingsBody({

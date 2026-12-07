@@ -51,6 +51,12 @@ describe('generateGroundingQuestion', () => {
     })
   })
 
+  it('never asks again about a facet the person already answered', async () => {
+    loadGroundingProfileRowMock.mockResolvedValue({ facets: { work: 'At SPACE' }, narrativeSummary: '' })
+    llmChatCompletionMock.mockResolvedValue({ choices: [{ message: { content: JSON.stringify({ templateId: 'work_where', anchor: 'SPACE' }) } }] })
+    expect(await generateGroundingQuestion('u1')).toBeNull()
+  })
+
   it('returns null when LLM skips', async () => {
     llmChatCompletionMock.mockResolvedValue({
       choices: [{ message: { content: JSON.stringify({ skip: true }) } }],

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import {
   eventReminderSchedule,
@@ -87,10 +87,16 @@ async function cancelPending(temporalEventId: string): Promise<void> {
     )
 }
 
+/**
+ * Arms the reminder. A sync runs on every re-read of the event (an edit, a settings save), so one
+ * that was already sent stays sent: it is armed again only when the event moved, i.e. it now falls
+ * due later than it was sent (`dueAt`, before any clamping; null = no time of its own).
+ */
 async function upsertPending(input: {
   userId: string
   temporalEventId: string
   fireAt: Date
+  dueAt: Date | null
   leadMinutes: number
 }): Promise<void> {
   await getDb()
@@ -110,6 +116,11 @@ async function upsertPending(input: {
         sentAt: null,
         updatedAt: new Date(),
       },
+      setWhere: or(
+        ne(eventReminderSchedule.status, 'sent'),
+        isNull(eventReminderSchedule.sentAt),
+        ...(input.dueAt ? [lt(eventReminderSchedule.sentAt, input.dueAt)] : []),
+      ),
     })
 }
 
@@ -158,6 +169,7 @@ export async function syncReminderScheduleForEvent(input: {
       userId: input.userId,
       temporalEventId: input.temporalEventId,
       fireAt: computeExplicitReminderDefaultFireAt(prefs.preferredTimezone, new Date()),
+      dueAt: null,
       leadMinutes: prefs.eventReminderLeadMinutes,
     })
     return
@@ -175,6 +187,7 @@ export async function syncReminderScheduleForEvent(input: {
         userId: input.userId,
         temporalEventId: input.temporalEventId,
         fireAt: new Date(now.getTime() + CLAMP_DELAY_MS),
+        dueAt: fireAt,
         leadMinutes: prefs.eventReminderLeadMinutes,
       })
       return
@@ -187,6 +200,7 @@ export async function syncReminderScheduleForEvent(input: {
     userId: input.userId,
     temporalEventId: input.temporalEventId,
     fireAt,
+    dueAt: fireAt,
     leadMinutes: prefs.eventReminderLeadMinutes,
   })
 }

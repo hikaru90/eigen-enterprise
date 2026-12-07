@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import { applySections, parseOutput, type WikiWriteRequest, type WikiWriteResult } from './compile'
+import { GAP_QUESTION, GAP_QUESTION_TAG, loadGapQuestions } from './gap-questions'
 import { pageLinks, parsePage, renderPage, WikiValidationError } from './markdown'
 import * as store from './store'
 import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, WIKI_NEW_PAGE_KINDS, type WikiNewPageKind, type WikiPageKind, type WikiSection } from './types'
@@ -28,7 +29,8 @@ import { COMPANY_PAGE_SLUG, WIKI_CODE_BUILT_KINDS, WIKI_NEW_PAGE_KINDS, type Wik
  *   disputed by a newer source cited on the page linking it / linked from it;
  * - `brain.wiki_gap` (owner | outcome | status | none) for project, outcome, product and stakeholder
  *   pages → a normal question to the person who owns the page's newest source, asked through the
- *   questions module as the company owner, once per page and gap (the wiki itself is never shown).
+ *   questions module as the company owner, once per page and never to someone still owing an answer
+ *   or asked enough this week (./gap-questions.ts; the wiki itself is never shown).
  *
  * LLM (gateway, mode `lint`): rewrites only the sections lint resolved, validated like every write
  * (compile.ts applySections) and stored as revisions with cause `lint`; one log line per finding.
@@ -60,6 +62,7 @@ export type WikiLintDeps = {
   /** The night this lint runs for (YYYY-MM-DD, company time): marks what was done once. */
   night: string
   spendCapUsd?: number
+  now?: () => Date
 }
 
 export type WikiLintReport = {
@@ -94,12 +97,6 @@ type Work = {
 }
 
 type Planned = { page: store.StoredPage | null; slug: string; kind: WikiPageKind; title: string; indexLine: string; sections: WikiSection[]; entityKey: string | null; costUsd: number | null }
-
-const GAP_QUESTION: Record<Exclude<WikiGap, 'none'>, (title: string) => string> = {
-  owner: (t) => `Who owns “${t}” now?`,
-  outcome: (t) => `What came out of “${t}”?`,
-  status: (t) => `Where does “${t}” stand right now?`,
-}
 
 export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
   const { db } = deps
@@ -253,8 +250,15 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
     })
   }
 
-  // ── Jev: data gaps → a question to the owner (once per page and gap) ──
-  const gapPages = pages.filter((p) => GAP_KINDS.includes(p.kind))
+  // ── Jev: data gaps → a question to the owner (once per page, few per person: ./gap-questions.ts) ──
+  const book = await loadGapQuestions(db, deps.askerId, deps.now ? deps.now() : new Date())
+  const gapMark = (slug: string, gap: string) => `gap:${slug}:${gap}`
+  const gapPages: store.StoredPage[] = []
+  for (const p of pages) {
+    if (!GAP_KINDS.includes(p.kind) || book.askedAbout(p.title)) continue
+    const marks = await Promise.all(Object.keys(GAP_QUESTION).map((gap) => store.hasMark(db, gapMark(p.slug, gap))))
+    if (!marks.includes(true)) gapPages.push(p)
+  }
   if (gapPages.length) {
     const inputs = gapPages.map((p) => ({ slug: p.slug, kind: p.kind, title: p.title, sections: parsed.get(p.slug)!.map((s) => ({ heading: s.heading, text: s.text })) }))
     const gaps = await deps.jev.gap(inputs)
@@ -269,10 +273,11 @@ export async function lintWiki(deps: WikiLintDeps): Promise<WikiLintReport> {
         log.push({ subject: `gap ${page.slug}: ${gap}`, detail: 'no one to ask' })
         continue
       }
-      const mark = `gap:${page.slug}:${gap}`
-      if (await store.hasMark(db, mark)) continue
-      await deps.ask({ toUserId: target, text: GAP_QUESTION[gap](page.title), tags: ['company-knowledge'] })
-      await store.markOnce(db, mark, deps.night)
+      // Asked about tonight already under a page of the same title, or this person has enough to answer: a later night.
+      if (book.askedAbout(page.title) || !book.mayAsk(target)) continue
+      await deps.ask({ toUserId: target, text: GAP_QUESTION[gap](page.title), tags: [GAP_QUESTION_TAG] })
+      book.asked(target, page.title)
+      await store.markOnce(db, gapMark(page.slug, gap), deps.night)
       report.questions.push(`${page.slug}: ${gap}`)
       log.push({ subject: `gap ${page.slug}: ${gap}`, detail: `asked ${target}` })
     }

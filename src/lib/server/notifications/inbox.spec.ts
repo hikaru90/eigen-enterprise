@@ -30,10 +30,10 @@ describe('notification inbox', () => {
   })
 
   it('marking read keeps the item but drops it from the unread count, per person', async () => {
-    const d = setup([item('a', '2026-11-01T00:00:00Z'), item('b', '2026-11-02T00:00:00Z')])
-    const after = await markInboxRead(d, 'u', ['a'])
+    const d = setup([item('question:a', '2026-11-01T00:00:00Z'), item('question:b', '2026-11-02T00:00:00Z')])
+    const after = await markInboxRead(d, 'u', ['question:a'])
     expect(after.unread).toBe(1)
-    expect(after.items.find((i) => i.key === 'a')?.unread).toBe(false)
+    expect(after.items.find((i) => i.key === 'question:a')?.unread).toBe(false)
     expect((await loadInbox(d, 'other')).unread).toBe(2)
   })
 
@@ -74,9 +74,21 @@ describe('notification inbox', () => {
     expect(after.serverAlerts[0].unread).toBe(false)
   })
 
-  it('refuses keys that are not in the person’s inbox, and an empty list', async () => {
-    const d = setup([item('a', '2026-11-01T00:00:00Z')])
-    await expect(markInboxRead(d, 'u', ['nope'])).rejects.toThrow(InboxError)
+  it('an item that left meanwhile (answered in another tab) is no error: the rest is marked, the key is named gone and never stored', async () => {
+    const items = [item('question:a', '2026-11-01T00:00:00Z'), item('question:b', '2026-11-02T00:00:00Z')]
+    const d = setup(items)
+    items.splice(1, 1)
+    const after = await markInboxRead(d, 'u', ['question:a', 'question:b'])
+    expect(after).toMatchObject({ unread: 0, gone: ['question:b'] })
+    expect(await d.reads.readKeys('u', ['question:a', 'question:b'])).toEqual(new Set(['question:a']))
+    items.length = 0
+    expect(await markInboxRead(d, 'u', ['question:a'])).toMatchObject({ items: [], gone: ['question:a'] })
+  })
+
+  it('refuses what is no inbox key at all, and an empty list', async () => {
+    const d = setup([item('question:a', '2026-11-01T00:00:00Z')])
+    for (const bad of ['nope', 'question:', 'thing:1']) await expect(markInboxRead(d, 'u', ['question:a', bad])).rejects.toThrow(InboxError)
+    expect((await loadInbox(d, 'u')).unread).toBe(1)
     await expect(markInboxRead(d, 'u', [])).rejects.toThrow(InboxError)
   })
 })

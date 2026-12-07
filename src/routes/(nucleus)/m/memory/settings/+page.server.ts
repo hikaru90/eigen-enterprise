@@ -86,6 +86,7 @@ export const actions: Actions = {
         eventReminderLeadMinutes: Number(form.get('eventReminderLeadMinutes')),
         dailySummaryEnabled: form.get('dailySummaryEnabled') === 'on',
         dailySummaryTimeLocal: String(form.get('dailySummaryTimeLocal') ?? ''),
+        taskEmailsEnabled: form.get('taskEmailsEnabled') === 'on',
       })
     } catch (e) {
       return fail(

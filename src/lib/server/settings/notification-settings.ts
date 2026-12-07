@@ -19,9 +19,12 @@ export type NotificationSettingsInput = {
   eventReminderLeadMinutes: number
   dailySummaryEnabled: boolean
   dailySummaryTimeLocal: string
+  /** Mails about tasks (given to the person, or given out by them and completed). Left out: unchanged. */
+  taskEmailsEnabled?: boolean
 }
 
-export type NotificationSettingsSaved = NotificationSettingsInput & {
+export type NotificationSettingsStored = Required<NotificationSettingsInput>
+export type NotificationSettingsSaved = NotificationSettingsStored & {
   message: string
 }
 
@@ -55,6 +58,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
     eventReminderLeadMinutes,
     dailySummaryEnabled,
     dailySummaryTimeLocal: formatMinutesLocal(dailySummaryMinutesLocal),
+    ...(typeof o.taskEmailsEnabled === 'boolean' ? { taskEmailsEnabled: o.taskEmailsEnabled } : {}),
   }
 }
 
@@ -74,10 +78,13 @@ export async function saveNotificationSettings(
       preferredTimezoneOffsetMinutes: userPreference.preferredTimezoneOffsetMinutes,
       eventNotificationsEnabled: userPreference.eventNotificationsEnabled,
       eventReminderLeadMinutes: userPreference.eventReminderLeadMinutes,
+      taskEmailsEnabled: userPreference.taskEmailsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
     .limit(1)
+
+  const taskEmailsEnabled = input.taskEmailsEnabled ?? existing?.taskEmailsEnabled ?? true
 
   await getDb()
     .insert(userPreference)
@@ -89,6 +96,7 @@ export async function saveNotificationSettings(
       eventReminderLeadMinutes: input.eventReminderLeadMinutes,
       dailySummaryEnabled: input.dailySummaryEnabled,
       dailySummaryMinutesLocal,
+      taskEmailsEnabled,
     })
     .onConflictDoUpdate({
       target: userPreference.userId,
@@ -99,6 +107,7 @@ export async function saveNotificationSettings(
         eventReminderLeadMinutes: input.eventReminderLeadMinutes,
         dailySummaryEnabled: input.dailySummaryEnabled,
         dailySummaryMinutesLocal,
+        taskEmailsEnabled,
         updatedAt: new Date(),
       },
     })
@@ -119,6 +128,7 @@ export async function saveNotificationSettings(
 
   return {
     ...input,
+    taskEmailsEnabled,
     message: `Notification settings saved.${syncMessage}`,
   }
 }
@@ -127,7 +137,7 @@ export async function saveNotificationSettings(
  * The stored reminder/summary settings in the shape the form edits (defaults
  * when nothing is stored yet). Read by the Memory page's settings section.
  */
-export async function loadNotificationSettings(userId: string): Promise<NotificationSettingsInput> {
+export async function loadNotificationSettings(userId: string): Promise<NotificationSettingsStored> {
   const [row] = await getDb()
     .select({
       preferredTimezone: userPreference.preferredTimezone,
@@ -136,6 +146,7 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
       eventReminderLeadMinutes: userPreference.eventReminderLeadMinutes,
       dailySummaryEnabled: userPreference.dailySummaryEnabled,
       dailySummaryMinutesLocal: userPreference.dailySummaryMinutesLocal,
+      taskEmailsEnabled: userPreference.taskEmailsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -148,5 +159,6 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
     eventReminderLeadMinutes: row?.eventReminderLeadMinutes ?? 10,
     dailySummaryEnabled: row?.dailySummaryEnabled ?? false,
     dailySummaryTimeLocal: formatMinutesLocal(row?.dailySummaryMinutesLocal ?? 480),
+    taskEmailsEnabled: row?.taskEmailsEnabled ?? true,
   }
 }

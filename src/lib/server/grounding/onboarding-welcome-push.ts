@@ -8,7 +8,7 @@ import { GROUNDING_CHECK_IN_TAG } from '$lib/server/grounding/constants'
 import type { GroundingQuestion } from '$lib/server/grounding/next-question'
 import { loadGroundingProfileRow } from '$lib/server/grounding/profile'
 import {
-  canSendGroundingPushToday,
+  canSendGroundingPush,
   recordGroundingPushSent,
 } from '$lib/server/grounding/push-throttle'
 import { buildGroundingQuestionFromTemplate } from '$lib/server/grounding/question-templates'
@@ -174,7 +174,7 @@ export async function processOnboardingGroundingPushJob(userId: string): Promise
   }
 
   const profile = await loadGroundingProfileRow(userId)
-  if (!canSendGroundingPushToday(profile)) {
+  if (!canSendGroundingPush(profile)) {
     return
   }
 

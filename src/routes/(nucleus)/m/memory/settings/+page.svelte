@@ -104,6 +104,16 @@
         </div>
       </div>
 
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="taskEmailsEnabled"
+          class="size-4 accent-primary"
+          checked={data.settings.taskEmailsEnabled}
+        />
+        {m.memory_settings_task_emails()}
+      </label>
+
       <div class="flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" disabled={saving}>{saving
             ? m.memory_settings_saving()

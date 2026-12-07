@@ -5,11 +5,10 @@ import {
 import { generateCheckInQuestion } from '$lib/server/grounding/next-check-in'
 import { loadGroundingProfileRow } from '$lib/server/grounding/profile'
 import {
-  canSendGroundingPushToday,
-  recordGroundingPushSent,
+  canSendGroundingPush,
+  claimGroundingPush,
 } from '$lib/server/grounding/push-throttle'
 import { isCheckInQuestionDue } from '$lib/server/grounding/question-due'
-import { queueNotificationEmail } from '$lib/server/notify/notification-email'
 import { sendPushToUser } from '$lib/server/push/send'
 import { listPushSubscriptionsForUser } from '$lib/server/push/subscription'
 
@@ -24,9 +23,9 @@ function truncateBody(text: string, max = 140): string {
 }
 
 /**
- * After a capture milestone, nudge the user with an optional check-in push
- * (grounding blank or thought relevance). Skips silently when not due, no
- * push subscription, daily cap already used, or delivery fails.
+ * After a capture milestone, nudge the person once with an optional check-in (a grounding blank or a
+ * thought's relevance): a push to their devices, never a mail. Nothing is sent when there is nothing
+ * to ask, while the last question is unanswered, within a week of the last one, or without a device.
  */
 export async function maybeNotifyGroundingQuestionPush(
   userId: string,
@@ -39,37 +38,25 @@ export async function maybeNotifyGroundingQuestionPush(
   if (!due) return
 
   const profile = await loadGroundingProfileRow(userId)
-  if (!canSendGroundingPushToday(profile)) return
+  if (!canSendGroundingPush(profile)) return
 
   const subs = await listPushSubscriptionsForUser(userId)
   if (subs.length === 0) return
 
   try {
-    const generated = await generateCheckInQuestion(userId)
-    const isRelevance = generated?.kind === 'relevance'
-    const body =
-      generated?.question.trim() ||
-      (isRelevance
-        ? 'A quick check on Capture about whether an older memory still matters.'
-        : 'Answer a quick question on Capture to improve classification.')
+    const question = await generateCheckInQuestion(userId)
+    if (!question) return
+    // Claimed before sending: the question waits on Capture (/m/memory/capture?checkin=1) until it is
+    // answered or dismissed, and is never pushed a second time, even when this push fails. The answer
+    // cooldown (last_session_at) starts only with the answer or the dismissal.
+    if (!(await claimGroundingPush(userId, question))) return
 
     await sendPushToUser(userId, {
-      title: isRelevance ? RELEVANCE_NOTIFY_TITLE : GROUNDING_NOTIFY_TITLE,
-      body: truncateBody(body),
+      title: question.kind === 'relevance' ? RELEVANCE_NOTIFY_TITLE : GROUNDING_NOTIFY_TITLE,
+      body: truncateBody(question.question),
       url: CHECK_IN_CAPTURE_URL,
       tag: GROUNDING_CHECK_IN_TAG,
     })
-    await queueNotificationEmail(userId, {
-      title: isRelevance ? RELEVANCE_NOTIFY_TITLE : GROUNDING_NOTIFY_TITLE,
-      body: truncateBody(body),
-      url: CHECK_IN_CAPTURE_URL,
-      tag: GROUNDING_CHECK_IN_TAG,
-    })
-
-    // Persist the pushed question for notification taps and start the 24h send
-    // cap. Do NOT bump last_session_at here — that cooldown stays deferred until
-    // the user answers or dismisses (so /m/memory/capture?checkin=1 can still serve the card).
-    await recordGroundingPushSent(userId, generated)
   } catch (err) {
     console.error('[check-in-notify] push failed', {
       userId,

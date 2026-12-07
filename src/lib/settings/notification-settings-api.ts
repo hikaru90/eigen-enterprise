@@ -4,6 +4,7 @@ export type NotificationSettingsPayload = {
   eventReminderLeadMinutes: number
   dailySummaryEnabled: boolean
   dailySummaryTimeLocal: string
+  taskEmailsEnabled?: boolean
 }
 
 export type NotificationSettingsResponse = NotificationSettingsPayload & {

@@ -31,6 +31,10 @@
   let open = $state(false)
   let inbox = $state<Inbox | null>(null)
   let error = $state<string | null>(null)
+  const LOADING = 'Loading your notifications (GET /api/notifications)'
+  const MARKING = 'Marking notifications read (POST /api/notifications)'
+  /** What failed, for the error notice. */
+  let attempted = $state(LOADING)
 
   async function apply(res: Response) {
     const body = await res.json()
@@ -43,6 +47,7 @@
     try {
       await apply(await fetch('/api/notifications'))
     } catch (e) {
+      attempted = LOADING
       error = e instanceof Error ? e.message : String(e)
     }
   }
@@ -58,6 +63,7 @@
         }),
       )
     } catch (e) {
+      attempted = MARKING
       error = e instanceof Error ? e.message : String(e)
     }
   }
@@ -120,7 +126,7 @@
         <ErrorNotice
           class="text-xs"
           {error}
-          attempted="Loading your notifications (GET /api/notifications)"
+          {attempted}
         />
       </div>
     {:else if inbox && entries.length === 0}
