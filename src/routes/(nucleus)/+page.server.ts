@@ -1,7 +1,5 @@
 import type { Actions, PageServerLoad } from './$types'
 import { fail, redirect } from '@sveltejs/kit'
-import type { Inbox } from '$lib/dashboard/inbox'
-import type { SectionPrefs } from '$lib/dashboard/sections'
 import { KernelError } from '$lib/kernel/errors'
 import { eq } from 'drizzle-orm'
 import { splitDisplayName } from '$lib/server/auth-user-name'
@@ -29,9 +27,8 @@ import {
 } from '$lib/server/onboarding/member-first-run'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 import { setAccountName } from '$lib/server/onboarding/welcome'
-import { loadDashboard } from '$lib/server/overview/dashboard'
+import { dashboardFor } from '$lib/server/overview/dashboard-for'
 import { foundingCompanyName } from '$lib/server/overview/sources'
-import { loadEmbed } from '$lib/module-host/embed'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
 
 export const load: PageServerLoad = async (event) => {
@@ -109,17 +106,11 @@ export const load: PageServerLoad = async (event) => {
     providerMissing,
     showWelcome,
     // The dashboard (polish P-2) once the full-screen first-run tour is done.
-    // Its product signals notice is the traces module's embed (traces.signals-notice; Got it is its own action).
-    // Wish 57d4249f: the person's inbox (dashboard.inbox) and their section choice (dashboard.sections),
-    // read through the registry as them, like the CLI and the agent.
-    dashboard: showWelcome
-      ? null
-      : {
-          ...(await loadDashboard(userId)),
-          signalsNotice: await loadEmbed(event, 'traces.signals-notice'),
-          inbox: await _dashboardDeps.run<Inbox>(event.locals.user, 'dashboard.inbox', {}),
-          sections: await _dashboardDeps.run<SectionPrefs>(event.locals.user, 'dashboard.sections', {}),
-        },
+    dashboardShown: !showWelcome,
+    // Its data (lib/server/overview/dashboard-for.ts): inline on a full page load only. A navigation
+    // inside the app (a data request) leaves it out — the browser's dashboard cache shows what it has
+    // at once and reads GET /api/dashboard in the background (dashboard-cache.svelte.ts, +page.ts).
+    dashboard: showWelcome || event.isDataRequest ? null : await dashboardFor(event, event.locals.user, _dashboardDeps.run),
     greetingName: greetingName(event.locals.user, displayName),
     // Back from the provider's sign-in redirect (OpenRouter callback): don't replay the tour.
     returnedFromProvider: event.url.searchParams.get('provider') === 'connected',

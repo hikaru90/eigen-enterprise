@@ -395,7 +395,7 @@ describe('nucleus page server load', () => {
   it('the dashboard loads only once the first-run flows are done', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(false)
     const first = await load(withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
-    expect(first).toMatchObject({ showWelcome: true, dashboard: null })
+    expect(first).toMatchObject({ showWelcome: true, dashboardShown: false, dashboard: null })
     expect(loadDashboardMock).not.toHaveBeenCalled()
     expect(orgChartRunMock).not.toHaveBeenCalledWith(expect.anything(), 'dashboard.inbox', {})
 
@@ -421,6 +421,18 @@ describe('nucleus page server load', () => {
     expect(loadEmbedMock).toHaveBeenCalledWith(expect.objectContaining({ url: new URL('https://os.test/') }), 'traces.signals-notice')
     // Got it is the embed's own action now (/_embed/traces/signals-notice ?/signalsNoticeSeen).
     expect('signalsNoticeSeen' in actions).toBe(false)
+  })
+
+  it('a navigation inside the app leaves the dashboard data to the browser cache (no dashboard reads)', async () => {
+    isCompanyProviderReadyMock.mockResolvedValue(true)
+    getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date() }))
+    const nav = await load(
+      withFetch({ parent: async () => ({}), locals: { user: { id: 'u1' } }, url: new URL('https://os.test/'), isDataRequest: true } as never),
+    )
+    expect(nav).toMatchObject({ showWelcome: false, dashboardShown: true, dashboard: null })
+    expect(loadDashboardMock).not.toHaveBeenCalled()
+    expect(loadEmbedMock).not.toHaveBeenCalled()
+    expect(orgChartRunMock).not.toHaveBeenCalledWith(expect.anything(), 'dashboard.inbox', {})
   })
 
   it('greets by the first name of the account, else of the onboarding name', async () => {

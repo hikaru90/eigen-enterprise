@@ -64,8 +64,8 @@
   } = $props()
 
   // The board shows the person's choice at once; the saved choice catches up behind it.
-  // svelte-ignore state_referenced_locally
-  let prefs = $state<SectionPrefs>({ ...dashboard.sections, hidden: [...dashboard.sections.hidden], order: [...dashboard.sections.order] })
+  // A newer saved choice (a background read: changed on another device) replaces it.
+  let prefs = $derived<SectionPrefs>(dashboard.sections)
   let customizing = $state(false)
   let sectionsError = $state<string | null>(null)
 
