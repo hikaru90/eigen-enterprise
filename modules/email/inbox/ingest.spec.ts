@@ -321,6 +321,15 @@ describe('after a mail is stored (calendar K7 queues its appointment reading her
     expect(s.stored).toHaveLength(2)
   })
 
+  it('says whether the mail has a text/calendar part (by its content type)', async () => {
+    const s = await setup()
+    s.put('plain', PLAIN)
+    await s.ingest(received({ sesMessageId: 'plain' }))
+    s.put('invite', PLAIN.replace('Content-Type: text/plain; charset=utf-8', 'Content-Type: text/calendar; charset=utf-8; method=REQUEST'))
+    await s.ingest(received({ sesMessageId: 'invite' }))
+    expect(s.stored.map((m) => m.calendarPart)).toEqual([false, true])
+  })
+
   it('a failing hook is logged with ids only and keeps the stored mail', async () => {
     const s = await setup()
     s.put('ses-msg-1', PLAIN)

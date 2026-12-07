@@ -15,11 +15,11 @@
  * in `unread` and mark read the same way. Due reminders (`reminders`, kind
  * reminder) and a new platform release for the owner/admins (`releases`, kind
  * release) are their own lists for the same reason. The person's daily recap (kind recap, wish
- * b91e73fa) is one of `items`: the bell lists every item the same way. A hung slot ee's watchdog
- * restarted (kind server, owner only) is its own list `serverAlerts` (substrate/watchdog-notice.ts).
+ * b91e73fa) and calendar invitations received by mail (kind calendar_invite) are in `items`: the
+ * bell lists every item the same way. A hung slot ee's watchdog restarted (kind server, owner only) is its own list `serverAlerts` (substrate/watchdog-notice.ts).
  */
 
-export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server'
+export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server' | 'calendar_invite'
 
 export type InboxItem = {
   key: string

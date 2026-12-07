@@ -3,7 +3,7 @@ import type { AttachmentRow, InboxStore, MailboxRow, MessageRow, MessageVerdicts
 import type { Folder } from './types'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { parseMime } from './mime'
+import { isCalendarPart, parseMime } from './mime'
 import { RawMailTooLarge } from './raw-source'
 import { VERDICTS } from './types'
 
@@ -87,7 +87,7 @@ export function folderOf(n: ReceivedNotification): Folder {
 export type IngestLog = (event: 'received' | 'discarded', fields: Record<string, string | number>) => void
 
 /** One mail newly stored in one mailbox (what the calendar reads appointments from, K7). */
-export type StoredMail = { messageId: string; mailbox: MailboxRow; folder: Folder }
+export type StoredMail = { messageId: string; mailbox: MailboxRow; folder: Folder; calendarPart: boolean }
 
 export type IngestDeps = {
   store: InboxStore
@@ -224,7 +224,7 @@ export async function ingestReceived(
     if (out.stored) {
       stored += 1
       try {
-        await deps.received({ messageId: id, mailbox, folder })
+        await deps.received({ messageId: id, mailbox, folder, calendarPart: mail.attachments.some(isCalendarPart) })
       } catch (err) {
         console.error('[inbox] after-receive work failed', { messageId: id, mailboxId: mailbox.id, error: err instanceof Error ? err.message : String(err) })
       }

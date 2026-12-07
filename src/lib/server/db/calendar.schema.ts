@@ -82,8 +82,9 @@ export const calendarAttendees = pgTable(
 
 /**
  * A member's calendar settings: what colleagues see of a new event by
- * default, whether their views show ISO week numbers (migration 0154), and
- * how many minutes before an event their phone is reminded (migration 0185;
+ * default, whether their views show ISO week numbers (migration 0154),
+ * whether their week shows all seven days instead of the company's work days
+ * (migration 0252), and how many minutes before an event their phone is reminded (migration 0185;
  * null = no reminders).
  */
 export const calendarPreferences = pgTable('calendar_preferences', {
@@ -91,6 +92,16 @@ export const calendarPreferences = pgTable('calendar_preferences', {
   defaultVisibility: text('default_visibility', { enum: ['company', 'busy', 'private'] }).notNull().default('busy'),
   showWeekNumbers: boolean('show_week_numbers').notNull().default(false),
   reminderMinutes: integer('reminder_minutes').default(10),
+  fullWeek: boolean('full_week').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** The company's calendar settings (migration 0252): one row, none = the defaults (work days Monday to Friday). */
+export const calendarCompanySettings = pgTable('calendar_company_settings', {
+  id: text('id').primaryKey().default('company'),
+  /** RFC 5545 weekday codes, Monday first. */
+  workDays: text('work_days', { enum: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] }).array().notNull(),
+  updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
@@ -141,12 +152,56 @@ export const calendarProposals = pgTable(
     /** The people outside the company it is with: `{ email, name }` (email lower case). */
     attendees: jsonb('attendees').$type<Array<{ email: string; name: string | null }>>().notNull().default([]),
     eventId: uuid('event_id').references((): AnyPgColumn => calendarEvents.id, { onDelete: 'set null' }),
+    /** A real invitation (text/calendar REQUEST, migration 0252): who organises it; null = found in the mail's text. */
+    organizer: jsonb('organizer').$type<{ email: string; name: string | null }>(),
+    allDay: boolean('all_day').notNull().default(false),
+    rrule: text('rrule'),
+    /** An updated invitation whose earlier version was accepted: the event that Accept changes. */
+    replacesEventId: uuid('replaces_event_id').references((): AnyPgColumn => calendarEvents.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('calendar_proposals_message_uniq').on(t.messageId),
     index('calendar_proposals_member_state_idx').on(t.memberId, t.state, t.startsAt),
+  ],
+)
+
+/**
+ * The invitations a member got by mail (migration 0252), one row per invitation (UID and
+ * RECURRENCE-ID), however many of their mailboxes received it: its latest state. `changed_at` is
+ * when it last changed in a way the member is told about; `pushed_at` when that went to their devices.
+ */
+export const calendarMailInvites = pgTable(
+  'calendar_mail_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    memberId: text('member_id').notNull(),
+    uid: text('uid').notNull(),
+    /** One changed instance of a series (RECURRENCE-ID); '' = the event or the whole series. */
+    recurrenceId: text('recurrence_id').notNull().default(''),
+    sequence: integer('sequence').notNull(),
+    kind: text('kind', { enum: ['invited', 'moved', 'cancelled'] }).notNull(),
+    title: text('title').notNull(),
+    organizer: jsonb('organizer').$type<{ email: string; name: string | null }>().notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    allDay: boolean('all_day').notNull(),
+    /** As the invitation says it (also a rule Calendar can't expand). */
+    rrule: text('rrule'),
+    mailboxId: uuid('mailbox_id')
+      .notNull()
+      .references(() => mailboxes.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => inboxMessages.id, { onDelete: 'cascade' }),
+    proposalId: uuid('proposal_id').references(() => calendarProposals.id, { onDelete: 'set null' }),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    pushedAt: timestamp('pushed_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('calendar_mail_invites_uniq').on(t.memberId, t.uid, t.recurrenceId),
+    index('calendar_mail_invites_member_changed_idx').on(t.memberId, t.changedAt),
   ],
 )
 

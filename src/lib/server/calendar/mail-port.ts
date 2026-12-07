@@ -9,6 +9,39 @@ import type { PersonalMail } from '$lib/ports/email'
  */
 export function personalMailPort(): PersonalMail {
   return {
+    async readers(mailboxId) {
+      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
+      const { mailboxReaders } = await import('../../../../modules/email/inbox/service')
+      return mailboxReaders(await inboxDeps(), mailboxId)
+    },
+    async invitationMail(userId, messageId) {
+      const { inboxDeps } = await import('../../../../modules/email/inbox/live')
+      const { getMessage, readableMailbox } = await import('../../../../modules/email/inbox/service')
+      const { InboxError } = await import('../../../../modules/email/inbox/errors')
+      const deps = await inboxDeps()
+      try {
+        const message = await getMessage(deps, userId, messageId)
+        const box = await readableMailbox(deps, userId, message.mailboxId)
+        return {
+          messageId: message.id,
+          folder: message.folder,
+          mailbox: { id: box.id, kind: box.kind, addresses: [box.address, ...box.aliases].map((a) => a.toLowerCase()) },
+        }
+      } catch (err) {
+        if (err instanceof InboxError && err.code === 'not_found') return null
+        throw err
+      }
+    },
+    async calendarParts(userId, messageId) {
+      const { downloadDeps } = await import('../../../../modules/email/inbox/live')
+      const { downloadAttachment } = await import('../../../../modules/email/inbox/attachments')
+      const { isCalendarPart } = await import('../../../../modules/email/inbox/mime')
+      const deps = await downloadDeps()
+      const out: string[] = []
+      for (const a of (await deps.inbox.store.listAttachments(messageId)).filter(isCalendarPart))
+        out.push(new TextDecoder().decode((await downloadAttachment(deps, userId, a.id, { inline: false })).bytes))
+      return out
+    },
     async personalMail(userId, messageId) {
       const { inboxDeps } = await import('../../../../modules/email/inbox/live')
       const { readableMailbox } = await import('../../../../modules/email/inbox/service')

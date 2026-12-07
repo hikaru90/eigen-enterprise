@@ -100,12 +100,15 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   const { releaseInboxSource } = await import('$lib/server/updates/live')
   // The person's daily recap (wish b91e73fa): the recap is an official module, its item comes through its `recap.inbox` port.
   const { recapInboxFor } = await import('./recap-source')
+  // Calendar invitations received by mail, through Calendar's `calendar.invites` port.
+  const { calendarInvitesFor } = await import('./calendar-source')
   // A hung slot ee's watchdog restarted, for the owner (incident 2026-12-03, step 10).
   const { serverAlertInboxSource } = await import('$lib/server/substrate/watchdog-notice-live')
   return [
     ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions }),
     ...(await releaseInboxSource(userId)),
     ...(await recapInboxFor(userId)),
+    ...(await calendarInvitesFor(userId)),
     ...(await serverAlertInboxSource(userId)),
   ]
 }

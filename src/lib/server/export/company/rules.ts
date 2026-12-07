@@ -408,10 +408,16 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     `EXISTS (SELECT 1 FROM calendar_events ev WHERE ev.id = t.event_id AND ev.visibility <> 'company')`, ['id', 'event_id', 'member_id', 'role', 'rsvp', 'created_at', 'updated_at'], ['email', 'name']),
   calendar_proposals: meta(
     always,
-    ['id', 'member_id', 'mailbox_id', 'state', 'event_id', 'created_at', 'decided_at'],
-    ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees'],
+    ['id', 'member_id', 'mailbox_id', 'state', 'event_id', 'replaces_event_id', 'created_at', 'decided_at'],
+    ['message_id', 'title', 'starts_at', 'ends_at', 'time_zone', 'location', 'call', 'attendees', 'organizer', 'all_day', 'rrule'],
+  ),
+  calendar_mail_invites: meta(
+    always,
+    ['id', 'member_id', 'mailbox_id', 'kind', 'proposal_id', 'changed_at', 'pushed_at'],
+    ['uid', 'recurrence_id', 'sequence', 'title', 'organizer', 'starts_at', 'ends_at', 'all_day', 'rrule', 'message_id'],
   ),
   calendar_preferences: full,
+  calendar_company_settings: full,
   calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
   calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
   calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),

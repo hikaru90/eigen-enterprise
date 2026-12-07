@@ -401,6 +401,16 @@ async function canRead(deps: InboxDeps, userId: string, m: MailboxRow, groups?: 
   return all.some((g) => g.id === m.groupId && g.memberIds.includes(userId))
 }
 
+/** The members who read a mailbox now: its holder, or its group's people. */
+export async function mailboxReaders(deps: InboxDeps, mailboxId: string): Promise<string[]> {
+  const box = await deps.store.getMailbox(mailboxId)
+  if (!box) return []
+  const groups = await deps.groups()
+  const out: string[] = []
+  for (const member of await deps.members()) if ((await deps.roleOf(member.id)) && (await canRead(deps, member.id, box, groups))) out.push(member.id)
+  return out
+}
+
 /** The mailboxes this person reads: their own first, then shared ones by address. */
 export async function readableMailboxes(deps: InboxDeps, userId: string): Promise<MailboxView[]> {
   if (!(await deps.roleOf(userId))) return []

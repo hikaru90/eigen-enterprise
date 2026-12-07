@@ -7,6 +7,7 @@ import {
   createSharedMailbox,
   getMessage,
   listMessages,
+  mailboxReaders,
   mailboxAdmin,
   readableMailboxes,
   receivingAddresses,
@@ -20,6 +21,15 @@ async function anaWithMailbox() {
   const box = await assignPersonalMailbox(f.deps, 'olga', { memberId: 'ana', localPart: 'Ana.Lind', domainId: 'd-1' })
   return { ...f, box }
 }
+
+describe('who reads a mailbox (invitations tell them)', () => {
+  it('the group of a shared one; nobody for a mailbox that is gone', async () => {
+    const { deps } = fixture()
+    const box = await createSharedMailbox(deps, 'olga', { groupId: 'g-sales', localPart: 'sales', domainId: 'd-1' })
+    expect(await mailboxReaders(deps, box.id)).toEqual(['ana', 'sam'])
+    expect(await mailboxReaders(deps, '00000000-0000-4000-8000-999999999999')).toEqual([])
+  })
+})
 
 describe('assigning a personal mailbox', () => {
   it('gives the member their address on a verified domain and audits it without content', async () => {

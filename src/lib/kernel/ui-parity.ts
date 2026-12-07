@@ -138,6 +138,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/calendar ?/removeCall': tool('calendar.remove_call'),
   '/(nucleus)/m/calendar ?/save': tool('calendar.update_event'),
   '/(nucleus)/m/calendar ?/weekNumbers': noEffect(VIEW_STATE),
+  '/(nucleus)/m/calendar ?/weekView': tool('calendar.set_week_view'),
+  '/(nucleus)/m/calendar ?/workDays': tool('calendar.set_work_days'),
 
   // ─── Email ────────────────────────────────────────────────────────────────
   '/(nucleus)/m/email/domains/[id] ?/delete': tool('email.domain_delete'),

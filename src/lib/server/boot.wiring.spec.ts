@@ -433,6 +433,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calendar.remove_call',
   'calendar.set_default_visibility',
   'calendar.set_reminder',
+  'calendar.set_week_view',
   'calendar.settings_get',
   'calendar.sync_now',
   'calendar.update_event',
@@ -728,6 +729,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
  * that module is on). The recap's tools are a member's own since wish b91e73fa (their own daily recap).
  */
 const MEMBER_LOSES_VIA_BRAIN = [
+  'calendar.set_work_days',
   'coworkers.avatar_upload',
   'coworkers.create',
   'coworkers.disable',
