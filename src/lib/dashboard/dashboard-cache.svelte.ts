@@ -22,6 +22,8 @@ export const DASHBOARD_FRESH_MS = 30_000
 export type DashboardCacheDeps = {
   fetch: typeof globalThis.fetch
   now: () => number
+  /** The page is being left (pagehide): the browser aborts its running reads. */
+  leaving: () => boolean
 }
 
 export class DashboardCache {
@@ -97,7 +99,9 @@ export class DashboardCache {
       this.#readAt = this.#deps.now()
       this.error = null
     } catch (err) {
-      console.error('[dashboard] reading the dashboard failed', err)
+      // Cut off because the person left the page: not a failure to report. The state is still set, so a
+      // page that comes back (back/forward cache) offers Try again.
+      if (!this.#deps.leaving()) console.error('[dashboard] reading the dashboard failed', err)
       if (seq !== this.#seq || owner !== this.#owner) return
       this.error = err instanceof Error ? err.message : String(err)
     } finally {
@@ -121,10 +125,17 @@ export class DashboardCache {
   }
 }
 
+let leaving = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => (leaving = true))
+  window.addEventListener('pageshow', () => (leaving = false))
+}
+
 /** The one cache of this tab (the page, its load and the shell's idle prefetch share it). */
 export const dashboardCache = new DashboardCache({
   fetch: (input, init) => globalThis.fetch(input, init),
   now: () => Date.now(),
+  leaving: () => leaving,
 })
 
 /**

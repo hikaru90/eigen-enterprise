@@ -30,6 +30,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Decisions:** "current thread" read as the assistant's chat thread plus the browser's idle time. 30 s freshness and a 2-min warm-up interval are tunable constants (`DASHBOARD_FRESH_MS`, `PREFETCH_EVERY_MS`). Nothing removed: the page load returns the same shape on full loads; no registry tool changed (the endpoint is a read of existing tools).
 - **Tests:** unit specs for the cache, the idle prefetch, the endpoint and the page load's data-request path. Not run: component/e2e (owner looks first).
 - **Fixed on merge:** v0.5.66 added drag order and widths, which save without reloading the page, so the kept dashboard brought the old layout back. A saved layout now goes into the cache (`keepSections`), and the board follows a newer one from a background read.
+- **Found by the release gate:** `/api/dashboard` was missing from the core routes; a background read cut off by leaving the page was logged as an error (`coworkers.e2e.ts`). Both fixed. `brand-picker.e2e.ts` failed again with ECONNRESET on one POST (as at v0.5.64 and v0.5.65). Cause still unknown. Lead: the request came 6.03 s after the previous API call, close to Node's 5 s + 1 s idle limit, but a longer `keepAliveTimeout` could not be shown to matter (no drop in 240 tries with the default either), so nothing was changed.
 - **Next:** merged for v0.5.67 (owner, 12-07: include everything in the pipeline); owner looks at it on ee-one.
 
 ## 2026-12-04 — Wish round 12-04b (both boards) → v0.5.66

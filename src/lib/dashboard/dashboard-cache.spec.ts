@@ -13,7 +13,7 @@ function setup() {
         answers.push(resolve)
       }),
   )
-  const cache = new DashboardCache({ fetch: fetch as never, now: () => now })
+  const cache = new DashboardCache({ fetch: fetch as never, now: () => now, leaving: () => false })
   const answer = async (i: number, body: unknown, status = 200) => {
     answers[i](new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
     await new Promise((r) => setTimeout(r, 0))
@@ -113,5 +113,20 @@ describe('the dashboard cache', () => {
     await answer(1, { sections: saved })
     expect(cache.value?.sections).toEqual(saved)
     expect(cache.loading).toBe(false)
+  })
+
+  it('a read cut off by leaving the page is not logged as a failure; any other failed read is', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const cut = () => Promise.reject(new TypeError('Failed to fetch'))
+    let leaving = false
+    const cache = new DashboardCache({ fetch: cut as never, now: () => 1, leaving: () => leaving })
+    await cache.refresh('u1')
+    expect(log).toHaveBeenCalledOnce()
+    leaving = true
+    await cache.refresh('u1')
+    expect(log).toHaveBeenCalledOnce()
+    expect(cache.error).toBe('Failed to fetch')
+    expect(cache.loading).toBe(false)
+    log.mockRestore()
   })
 })
