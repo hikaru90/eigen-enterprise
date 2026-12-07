@@ -276,6 +276,85 @@ describe('upload manager: uploads in the background', () => {
     expect(h.calls.map((c) => c.file.name)).toEqual(['a', 'c'])
   })
 
+  it('Cancel all stops running, queued and asking files of every upload; what finished stays, later uploads run', async () => {
+    const h = harness({ concurrency: 3 })
+    h.manager.add(picked(file('a'), file('b'), file('c')), 'f1')
+    h.manager.add(picked(file('d'), file('e')), 'f2')
+    await flush()
+    h.landedOk(h.calls[0]!)
+    h.calls[1]!.ok({ uploaded: [], errors: [], conflicts: [{ name: 'b', error: 'there', existing: item('x', 'b') }] })
+    await flush()
+    expect(statuses(h.manager)).toEqual(['a:done', 'b:asking', 'c:uploading', 'd:uploading', 'e:uploading'])
+    h.manager.add(picked(file('g')), 'f2')
+    h.manager.cancelAll()
+    await flush()
+    expect(h.calls.slice(2).every((c) => c.signal.aborted)).toBe(true)
+    expect(statuses(h.manager)).toEqual([
+      'a:done', 'b:cancelled', 'c:cancelled', 'd:cancelled', 'e:cancelled', 'g:cancelled',
+    ])
+    expect(h.calls).toHaveLength(5)
+    expect(h.manager.snapshot().question).toBeNull()
+    expect(h.listeners.has('beforeunload')).toBe(false)
+    h.manager.add(picked(file('later')), 'f1')
+    await flush()
+    expect(h.calls.at(-1)!.file.name).toBe('later')
+  })
+
+  it('Cancel all while folders are being created creates no more of them; files without a folder offer no Retry', async () => {
+    const h = harness()
+    let made: (i: DriveItem) => void = () => {}
+    h.createFolder.mockImplementationOnce(() => new Promise((ok) => (made = ok)))
+    h.manager.add(picked(file('a', 'One/a'), file('b', 'Two/b')), 'f1')
+    expect(h.manager.snapshot().preparing).toBe(1)
+    h.manager.cancelAll()
+    expect(h.manager.snapshot().preparing).toBe(0)
+    made(item('d1', 'One', 'folder'))
+    await turns()
+    expect(h.createFolder).toHaveBeenCalledTimes(1)
+    expect(h.calls).toHaveLength(0)
+    expect(h.manager.snapshot().jobs.map((j) => [j.status, j.retryable])).toEqual([
+      ['cancelled', false],
+      ['cancelled', false],
+    ])
+  })
+
+  it('Cancel all ends the wait for a busy server while creating folders', async () => {
+    const h = harness({ resendDelayMs: () => 60_000 })
+    h.createFolder.mockRejectedValueOnce(new ServerBusyError('busy', 503, null, null))
+    h.manager.add(picked(file('a', 'One/a')), 'f1')
+    await flush()
+    h.manager.cancelAll()
+    await turns()
+    expect(h.manager.snapshot().batches[0]!.settled).toBe(true)
+    expect(h.createFolder).toHaveBeenCalledTimes(1)
+  })
+
+  it('a drop being read counts as under way; Cancel all ends it and nothing of it uploads', async () => {
+    const h = harness()
+    let read: (p: ReturnType<typeof picked>) => void = () => {}
+    let signal: AbortSignal | null = null
+    const added = h.manager.addDropped((s) => {
+      signal = s
+      return new Promise((ok) => (read = ok))
+    }, 'f1')
+    expect(h.manager.snapshot().preparing).toBe(1)
+    expect(h.listeners.has('beforeunload')).toBe(true)
+    h.manager.cancelAll()
+    expect(signal!.aborted).toBe(true)
+    expect(h.manager.snapshot().preparing).toBe(0)
+    read(picked(file('a')))
+    await added
+    await flush()
+    expect(h.calls).toHaveLength(0)
+    expect(h.manager.snapshot().jobs).toHaveLength(0)
+  })
+
+  it('a drop that can’t be read rejects with why and is no longer under way', async () => {
+    const h = harness()
+    await expect(h.manager.addDropped(() => Promise.reject(new Error('gone')), 'f1')).rejects.toThrow('gone')
+    expect(h.manager.snapshot().preparing).toBe(0)
+  })
+
   it('a lost connection is sent again by itself; once resends run out the file fails with a sentence and Retry, the queue keeps going', async () => {
     const h = harness({ concurrency: 1, maxResends: 2 })
     h.manager.add(picked(file('a'), file('b')), null)

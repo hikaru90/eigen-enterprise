@@ -21,7 +21,9 @@ import {
  *   person answers (`question` / `answer`); the rest keep going. “Apply to
  *   all” answers that upload's other clashes the same way.
  * - Every file that doesn't land says why (`error`); Retry sends it again,
- *   Cancel aborts it (running) or takes it out of the queue.
+ *   Cancel aborts it (running) or takes it out of the queue. Cancel all does
+ *   that for every file, stops creating folders and ends the reading of
+ *   dropped folders (`addDropped`); what already landed stays.
  * - "Not now" from the server (429 with Retry-After when every upload slot is
  *   taken, 503 overloaded, 502/504, 408 a stalled body) or a broken
  *   connection is not a refusal: the file goes back to its place in the queue
@@ -37,7 +39,7 @@ import {
  *   then refreshed through the registered refresher — once when the queue goes
  *   idle (a batch is one refresh), at most every `busyRefreshMs` while it
  *   runs — and what landed before that refresh is dropped from `landed`.
- * - While anything is queued, uploading or asking, closing the tab warns.
+ * - While anything is being prepared, queued, uploading or asking, closing the tab warns.
  *
  * Plain TypeScript on purpose: Drive's pages are separate island bundles
  * (each its own Svelte), so one manager is kept on `globalThis` (see
@@ -124,6 +126,8 @@ export type UploadSnapshot = {
   question: UploadQuestion | null
   landed: readonly LandedItem[]
   summary: UploadSummary
+  /** Uploads not sending yet: dropped folders still being read, or folders still being created. */
+  preparing: number
   refreshError: string | null
 }
 
@@ -134,6 +138,7 @@ export const NO_UPLOADS: UploadSnapshot = {
   question: null,
   landed: [],
   summary: { total: 0, done: 0, failed: 0, active: 0, loaded: 0, size: 0 },
+  preparing: 0,
   refreshError: null,
 }
 
@@ -174,6 +179,8 @@ type Batch = {
   ready: boolean
   always: ConflictDecision['choice'] | null
   folders: number
+  /** Aborted by Cancel all: no more of its folders are created. */
+  stop: AbortController
 }
 
 export type UploadManager = ReturnType<typeof createUploadManager>
@@ -192,6 +199,8 @@ export function createUploadManager(deps: UploadManagerDeps) {
   let holdTimer: ReturnType<typeof setTimeout> | null = null
   let jobs: Job[] = []
   const batches = new Map<string, Batch>()
+  /** Drops whose folders are still being read. */
+  const reading = new Set<AbortController>()
   let landed: Array<LandedItem & { seq: number }> = []
   let seq = 0
   let nextId = 0
@@ -213,9 +222,12 @@ export function createUploadManager(deps: UploadManagerDeps) {
   const isActive = () => jobs.some((j) => ACTIVE.has(j.status))
   const isBusy = () => jobs.some((j) => j.status === 'queued' || j.status === 'uploading')
 
+  const preparing = () =>
+    reading.size + [...batches.values()].filter((b) => !b.ready && !b.stop.signal.aborted).length
+
   function changed() {
     cached = null
-    const active = isActive()
+    const active = isActive() || preparing() > 0
     if (active !== warning && deps.win) {
       if (active) deps.win.addEventListener('beforeunload', onBeforeUnload)
       else deps.win.removeEventListener('beforeunload', onBeforeUnload)
@@ -270,6 +282,7 @@ export function createUploadManager(deps: UploadManagerDeps) {
         loaded: files.reduce((n, j) => n + (j.status === 'done' ? j.size : j.loaded), 0),
         size: files.reduce((n, j) => n + j.size, 0),
       },
+      preparing: preparing(),
       refreshError,
     }
     return cached
@@ -436,25 +449,37 @@ export function createUploadManager(deps: UploadManagerDeps) {
     }
   }
 
-  /** Runs `fn`, waiting out a "not now" (as files do) before trying again. */
-  async function withResends<T>(fn: () => Promise<T>): Promise<T> {
+  /** Runs `fn`, waiting out a "not now" (as files do) before trying again; aborting `signal` ends the wait and throws. */
+  async function withResends<T>(fn: () => Promise<T>, signal: AbortSignal): Promise<T> {
     const tries = { resends: 0, waits: 0 }
     for (;;) {
       try {
         return await fn()
       } catch (err) {
+        signal.throwIfAborted()
         const later = resendAfter(err, tries)
         if (later === null) throw err
         if (!(err instanceof DriveApiError && err.status === 429)) tries.resends++
         tries.waits++
-        await new Promise((done) => setTimeout(done, later))
+        await new Promise<void>((done) => {
+          const end = () => {
+            clearTimeout(timer)
+            signal.removeEventListener('abort', end)
+            done()
+          }
+          const timer = setTimeout(end, later)
+          signal.addEventListener('abort', end)
+        })
+        signal.throwIfAborted()
       }
     }
   }
 
   async function createFolders(batch: Batch, plan: UploadPlan, folderJobs: Map<string, Job>) {
     const missing = new Map<string, string>()
+    const stopped = batch.stop.signal
     for (const dirs of plan.folders) {
+      if (stopped.aborted) break
       const path = joined(dirs)
       const parent = joined(dirs.slice(0, -1))
       const above = missing.get(parent)
@@ -463,11 +488,16 @@ export function createUploadManager(deps: UploadManagerDeps) {
         continue
       }
       try {
-        const folder = await withResends(() => deps.createFolder(batch.ids.get(parent)!, dirs[dirs.length - 1]!))
+        const folder = await withResends(
+          () => deps.createFolder(batch.ids.get(parent)!, dirs[dirs.length - 1]!),
+          stopped,
+        )
         batch.ids.set(path, folder.id)
         batch.folders++
         land(batch.ids.get(parent)!, folder)
       } catch (err) {
+        // Cancel all already settled this upload's files.
+        if (stopped.aborted) break
         const job = folderJobs.get(path)!
         job.status = 'failed'
         job.error = m.upload_folder_failed({ why: message(err) })
@@ -497,6 +527,58 @@ export function createUploadManager(deps: UploadManagerDeps) {
     pump()
   }
 
+  /** Adds a plan for `targetId` (null: the top of My drive) and returns at once. */
+  function add(plan: UploadPlan, targetId: string | null, targetName: string | null = null) {
+    if (plan.files.length === 0 && plan.folders.length === 0 && plan.failures.length === 0) return
+    const batch: Batch = {
+      id: `b${++nextId}`,
+      targetId,
+      targetName,
+      ids: new Map([['', targetId]]),
+      ready: plan.folders.length === 0,
+      always: null,
+      folders: 0,
+      stop: new AbortController(),
+    }
+    batches.set(batch.id, batch)
+    const job = (path: string, name: string, kind: 'file' | 'folder', file: File | null, dir: string): Job => ({
+      id: `j${++nextId}`,
+      batchId: batch.id,
+      path,
+      name,
+      kind,
+      size: file?.size ?? 0,
+      loaded: 0,
+      status: 'queued',
+      error: null,
+      retryable: kind === 'file' && file !== null,
+      outcome: null,
+      file,
+      resends: 0,
+      waits: 0,
+      dir,
+      mode: 'fail',
+      abort: null,
+      existing: null,
+      clashMessage: null,
+    })
+    for (const f of plan.failures) {
+      const j = job(f.path, f.path.split('/').pop() ?? f.path, 'file', null, '')
+      j.status = 'failed'
+      j.error = f.reason
+      jobs.push(j)
+    }
+    for (const e of plan.files) jobs.push(job(joined(e.dirs, e.file.name), e.file.name, 'file', e.file, joined(e.dirs)))
+    changed()
+    if (batch.ready) pump()
+    else {
+      const folderJobs = new Map(
+        plan.folders.map((d) => [joined(d), job(joined(d), d[d.length - 1]!, 'folder', null, joined(d.slice(0, -1)))]),
+      )
+      void createFolders(batch, plan, folderJobs)
+    }
+  }
+
   return {
     snapshot,
     subscribe(listener: () => void): () => void {
@@ -510,54 +592,27 @@ export function createUploadManager(deps: UploadManagerDeps) {
         if (refresher === fn) refresher = null
       }
     },
-    /** Adds a plan for `targetId` (null: the top of My drive) and returns at once. */
-    add(plan: UploadPlan, targetId: string | null, targetName: string | null = null) {
-      if (plan.files.length === 0 && plan.folders.length === 0 && plan.failures.length === 0) return
-      const batch: Batch = {
-        id: `b${++nextId}`,
-        targetId,
-        targetName,
-        ids: new Map([['', targetId]]),
-        ready: plan.folders.length === 0,
-        always: null,
-        folders: 0,
-      }
-      batches.set(batch.id, batch)
-      const job = (path: string, name: string, kind: 'file' | 'folder', file: File | null, dir: string): Job => ({
-        id: `j${++nextId}`,
-        batchId: batch.id,
-        path,
-        name,
-        kind,
-        size: file?.size ?? 0,
-        loaded: 0,
-        status: 'queued',
-        error: null,
-        retryable: kind === 'file' && file !== null,
-        outcome: null,
-        file,
-        resends: 0,
-        waits: 0,
-        dir,
-        mode: 'fail',
-        abort: null,
-        existing: null,
-        clashMessage: null,
-      })
-      for (const f of plan.failures) {
-        const j = job(f.path, f.path.split('/').pop() ?? f.path, 'file', null, '')
-        j.status = 'failed'
-        j.error = f.reason
-        jobs.push(j)
-      }
-      for (const e of plan.files) jobs.push(job(joined(e.dirs, e.file.name), e.file.name, 'file', e.file, joined(e.dirs)))
+    add,
+    /**
+     * Adds what `read` finds in a drop (walking its folders can take a while; Cancel all ends it).
+     * Rejects when the drop can't be read; resolves without adding anything when it was cancelled.
+     */
+    async addDropped(
+      read: (signal: AbortSignal) => Promise<UploadPlan>,
+      targetId: string | null,
+      targetName: string | null = null,
+    ): Promise<void> {
+      const stop = new AbortController()
+      reading.add(stop)
       changed()
-      if (batch.ready) pump()
-      else {
-        const folderJobs = new Map(
-          plan.folders.map((d) => [joined(d), job(joined(d), d[d.length - 1]!, 'folder', null, joined(d.slice(0, -1)))]),
-        )
-        void createFolders(batch, plan, folderJobs)
+      try {
+        const plan = await read(stop.signal)
+        if (!stop.signal.aborted) add(plan, targetId, targetName)
+      } catch (err) {
+        if (!stop.signal.aborted) throw err
+      } finally {
+        reading.delete(stop)
+        changed()
       }
     },
     cancel(jobId: string) {
@@ -565,6 +620,27 @@ export function createUploadManager(deps: UploadManagerDeps) {
       if (!job || !ACTIVE.has(job.status)) return
       job.abort?.abort()
       settle(job, 'cancelled')
+      changed()
+      pump()
+    },
+    /**
+     * Stops every upload of this tab: files running, queued or asking, folders still to be created and
+     * drops still being read. Files and folders that landed stay.
+     */
+    cancelAll() {
+      for (const r of reading) r.abort()
+      reading.clear()
+      for (const batch of batches.values()) {
+        if (batch.ready) continue
+        batch.stop.abort()
+        // Their folder won't exist, so there is nothing Retry could send them into.
+        for (const j of jobs) if (j.batchId === batch.id && !batch.ids.has(j.dir)) j.retryable = false
+      }
+      for (const job of jobs) {
+        if (!ACTIVE.has(job.status)) continue
+        job.abort?.abort()
+        settle(job, 'cancelled')
+      }
       changed()
       pump()
     },

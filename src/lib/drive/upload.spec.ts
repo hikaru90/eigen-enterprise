@@ -104,6 +104,28 @@ describe('a dropped CAD folder arrives whole (wish a85fa3a4)', () => {
     expect(plan.failures).toEqual([])
   })
 
+  it('walks several dropped folders, all of them', async () => {
+    const roots = ['One', 'Two', 'Three'].map(
+      (n): DropSource => ({ kind: 'dir', entry: dir(n, [fileEntry('a.txt'), dir('sub', [fileEntry('b.txt')])]) }),
+    )
+    const plan = await collectDropped(roots)
+    expect(plan.files.map((f) => [...f.dirs, f.file.name].join('/'))).toEqual([
+      'One/a.txt', 'One/sub/b.txt', 'Two/a.txt', 'Two/sub/b.txt', 'Three/a.txt', 'Three/sub/b.txt',
+    ])
+  })
+
+  it('stops walking once its signal is aborted', async () => {
+    const stop = new AbortController()
+    const later = dir('Later', [])
+    const opened: string[] = []
+    const reader = later.createReader
+    later.createReader = () => (opened.push('Later'), reader())
+    const walking = collectDropped([{ kind: 'dir', entry: dir('One', [fileEntry('a')]) }, { kind: 'dir', entry: later }], stop.signal)
+    stop.abort()
+    await expect(walking).rejects.toThrow()
+    expect(opened).toEqual([])
+  })
+
   it('walks deep nesting and folders that hold only folders', async () => {
     let inner: FileSystemEntry = dir('7', [fileEntry('deep.dwg')])
     for (let depth = 6; depth >= 1; depth--) inner = dir(String(depth), [inner as FileSystemDirectoryEntry])
