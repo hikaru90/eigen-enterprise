@@ -42,6 +42,8 @@ export const companyAi = pgTable('company_ai', {
   embeddingModel: text('embedding_model'),
   /** Per-person daily AI cap in USD for role `member` (migration 0167, DC3); null = no cap. */
   memberDailyCapUsd: numeric('member_daily_cap_usd', { precision: 12, scale: 4 }),
+  /** The company's eigenInference limit in EUR per UTC month, as invoiced (migration 0245); null = no limit. */
+  monthlyLimitEur: numeric('monthly_limit_eur', { precision: 12, scale: 2 }),
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import StatusPill from '$lib/components/page/status-pill.svelte'
+  import AiMonthlyLimit from '$lib/components/settings/ai-monthly-limit.svelte'
   import MemberAiCap from '$lib/components/settings/member-ai-cap.svelte'
   import SpeechStatus from '$lib/components/settings/speech-status.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -179,6 +180,10 @@
     models={data.speech.models}
     providerLabel={data.speech.providerLabel}
   />
+
+  {#if data.ai.useEigenInference && data.aiMonthlyLimit && data.aiMonthlyLimit.spentEur !== null}
+    <AiMonthlyLimit limit={data.aiMonthlyLimit} spentEur={data.aiMonthlyLimit.spentEur} message={form?.limitMessage} />
+  {/if}
 
   <MemberAiCap usage={data.memberAiCap.usage} canManage={data.canManageAi} message={form?.capMessage} />
 

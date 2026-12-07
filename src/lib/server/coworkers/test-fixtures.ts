@@ -60,8 +60,8 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
   addCoworker(f, { id: 'cw-mkt', slug: 'marketing', name: 'Marketing' })
   addCoworker(f, { id: 'cw-gtm', slug: 'gtm', name: 'GTM' })
   const coworkers = new Map<string, CoworkerView>([
-    ['cw-mkt', view('cw-mkt', 'marketing', 'Marketing', 'Marketing Manager', 'google/gemini-3.8-flash')],
-    ['cw-gtm', view('cw-gtm', 'gtm', 'GTM', 'Go-to-Market Manager', 'google/gemini-3.8-flash')],
+    ['cw-mkt', view('cw-mkt', 'marketing', 'Marketing', 'Marketing Manager', 'mistralai/mistral-large-4-0')],
+    ['cw-gtm', view('cw-gtm', 'gtm', 'GTM', 'Go-to-Market Manager', 'mistralai/mistral-large-4-0')],
   ])
   const chart = (): { people: OrgChartEntry[] } => ({
     people: [

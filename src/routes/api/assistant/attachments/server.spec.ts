@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const completeMock = vi.hoisted(() => vi.fn())
 vi.mock('$lib/server/agent/db-scoped-complete', () => ({ dbScopedGatewayComplete: completeMock }))
-const visionMock = vi.hoisted(() => vi.fn(async () => 'google/gemini-3.8-flash'))
+const visionMock = vi.hoisted(() => vi.fn(async () => 'mistralai/mistral-large-4-0'))
 vi.mock('$lib/server/llm/vision', () => ({ resolveVisionModel: visionMock }))
 
 function upload(files: File[]) {
@@ -49,7 +49,7 @@ describe('POST /api/assistant/attachments', () => {
     const res = await POST({ locals: { user: { id: 'u1' } }, request: upload([pdf]) } as never)
     expect(res.status).toBe(200)
     expect((await res.json()).attachment).toMatchObject({ kind: 'pdf', text: 'Revenue grew 12%.' })
-    expect(completeMock.mock.calls[0]![0]).toMatchObject({ userId: 'u1', modelOverride: 'google/gemini-3.8-flash' })
+    expect(completeMock.mock.calls[0]![0]).toMatchObject({ userId: 'u1', modelOverride: 'mistralai/mistral-large-4-0' })
     expect(visionMock).toHaveBeenCalledWith('u1')
   })
 

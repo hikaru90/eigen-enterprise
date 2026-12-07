@@ -55,11 +55,13 @@ export const PLATFORM_AI_SECRETS = ['PLATFORM_LLM_BASE_URL', 'PLATFORM_LLM_API_K
  */
 export const PLATFORM_AI_USAGE_TAG = 'PLATFORM_LLM_USAGE_TAG'
 /**
- * Feature `platformAiSearch`: the hosting's Tavily key for web.search on eigenInference (desired
- * platformAi.searchTavilyApiKey). Optional like the usage tag: set with the four when sent, brought to absent when not,
+ * Feature `platformAiSearchLinkup`: the hosting's Linkup key for web.search on eigenInference (desired
+ * platformAi.searchLinkupApiKey). Optional like the usage tag: set with the four when sent, brought to absent when not,
  * removed with them. Never logged.
  */
-export const PLATFORM_SEARCH_TAVILY_API_KEY = 'PLATFORM_SEARCH_TAVILY_API_KEY'
+export const PLATFORM_SEARCH_LINKUP_API_KEY = 'PLATFORM_SEARCH_LINKUP_API_KEY'
+/** What an older ee set for web.search (Tavily, replaced 2026-12-07): never set any more, brought to absent on the next poll. */
+export const RETIRED_SEARCH_SECRET = 'PLATFORM_SEARCH_TAVILY_API_KEY'
 /**
  * Feature `aiUsage`: how the company is billed for eigenInference, for os's Settings → AI usage (€ = provider USD ×
  * markup × usdToEur, at the rate of rateDay); all or none, from desired.aiUsage (currency is always EUR).
@@ -85,8 +87,8 @@ export const FLEET_AUTHOR = 'fleet'
 export const FLEET_BACKUP_SCHEDULE = { hour: 3 } as const
 export const FLEET_BACKUP_RETENTION_DAYS = 30
 
-/** Exactly the desired-state features this box implements. */
-export const IMPLEMENTED_FEATURES: FleetFeature[] = [...FLEET_FEATURES]
+/** Exactly the desired-state features this box implements: all but the retired `platformAiSearch` (Tavily). */
+export const IMPLEMENTED_FEATURES: FleetFeature[] = FLEET_FEATURES.filter((f) => f !== 'platformAiSearch')
 
 export class FleetError extends Error {
   constructor(
@@ -424,14 +426,14 @@ export class FleetAgent {
   }
 
   private async applyPlatformAi(ai: DesiredV1['platformAi']): Promise<void> {
-    type Optional = typeof PLATFORM_AI_USAGE_TAG | typeof PLATFORM_SEARCH_TAVILY_API_KEY
+    type Optional = typeof PLATFORM_AI_USAGE_TAG | typeof PLATFORM_SEARCH_LINKUP_API_KEY | typeof RETIRED_SEARCH_SECRET
     type Name = (typeof PLATFORM_AI_SECRETS)[number] | Optional
     const tag = ai?.usageTag
     // The optional ones go with the others; set only when sent, so a box never keeps a value the control plane dropped.
     const optional: Partial<Record<Optional, string>> = ai
-      ? { ...(tag ? { [PLATFORM_AI_USAGE_TAG]: tag } : {}), ...(ai.searchTavilyApiKey ? { [PLATFORM_SEARCH_TAVILY_API_KEY]: ai.searchTavilyApiKey } : {}) }
+      ? { ...(tag ? { [PLATFORM_AI_USAGE_TAG]: tag } : {}), ...(ai.searchLinkupApiKey ? { [PLATFORM_SEARCH_LINKUP_API_KEY]: ai.searchLinkupApiKey } : {}) }
       : {}
-    const optionalNames: Optional[] = [PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_TAVILY_API_KEY]
+    const optionalNames: Optional[] = [PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_LINKUP_API_KEY, RETIRED_SEARCH_SECRET]
     const want: Partial<Record<Name, string>> | null = ai
       ? {
           PLATFORM_LLM_BASE_URL: ai.llmBaseUrl,
@@ -452,7 +454,7 @@ export class FleetAgent {
         removed: 'managed: platform AI removed from os',
         type: 'fleet.platform_ai',
         log: want
-          ? `platform AI set for os (${want.PLATFORM_LLM_PROVIDER}, ${ai!.llmBaseUrl}, ${ai!.llmModelChat}${tag ? `, usage tag ${tag}` : ''}${ai!.searchTavilyApiKey ? ', web search on Tavily' : ''})`
+          ? `platform AI set for os (${want.PLATFORM_LLM_PROVIDER}, ${ai!.llmBaseUrl}, ${ai!.llmModelChat}${tag ? `, usage tag ${tag}` : ''}${ai!.searchLinkupApiKey ? ', web search on Linkup' : ''})`
           : 'platform AI removed from os',
       },
       { retired: LEGACY_PLATFORM_AI_SECRETS, absent: want ? optionalNames.filter((n) => !sent.includes(n)) : [] },

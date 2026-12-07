@@ -60,7 +60,6 @@ describe('the model pool', () => {
     expect(opper).toEqual({
       '~deepseek/deepseek-flash-latest': 'mistral/deepseek-v4-1-flash-1017',
       'openai/gpt-5-mini': 'azure/gpt-5-mini',
-      'google/gemini-3.8-flash': 'vertexai/gemini-3.8-flash-eu',
       'qwen/qwen3.8-flash': 'alibaba:eu/qwen3.8-flash',
       'mistralai/mistral-large-4-0': 'mistral:eu/mistral-large-4',
       'qwen/qwen3-embedding-8b': 'ovhcloud/Qwen3-Embedding-8B',
@@ -126,7 +125,6 @@ describe('the model pool', () => {
 
   it('offers co-workers chat models from distinct families (AI Co-workers C2, vetted 2026-11-23)', () => {
     const widened = [
-      'google/gemini-3.8-flash',
       'qwen/qwen3.8-flash',
       'mistralai/mistral-large-4-0',
     ]
@@ -136,7 +134,12 @@ describe('the model pool', () => {
       expect(entry?.recommendedOn, id).toBeUndefined()
     }
     const families = new Set(poolFor('chat', 'openrouter').map((m) => m.id.replace(/^~/, '').split('/')[0]))
-    expect([...families].sort()).toEqual(['deepseek', 'google', 'mistralai', 'openai', 'qwen'])
+    expect([...families].sort()).toEqual(['deepseek', 'mistralai', 'openai', 'qwen'])
+  })
+
+  it('holds no Google model and no Google route in any slot (owner, 2026-12-07)', () => {
+    const ids = MODEL_POOL.flatMap((m) => [m.id, ...Object.values(m.routes)])
+    expect(ids.filter((id) => /google|gemini|vertex/i.test(id))).toEqual([])
   })
 
   it('holds no Claude Sonnet model in any slot (owner, 2026-11-26: too expensive, never offered)', () => {
@@ -154,12 +157,12 @@ describe('the model pool', () => {
 
     expect(modelSupportsTemperature('openai/gpt-5-mini')).toBe(false)
     expect(modelSupportsTemperature('~deepseek/deepseek-flash-latest')).toBe(true)
-    expect(modelSupportsTemperature('google/gemini-3.8-flash')).toBe(true)
+    expect(modelSupportsTemperature('mistralai/mistral-large-4-0')).toBe(true)
     expect(modelSupportsTemperature('custom/unlisted')).toBe(true)
 
     expect(modelMaxTools('openai/gpt-5-mini')).toBe(128)
     expect(modelMaxTools('~deepseek/deepseek-flash-latest')).toBeNull()
-    expect(modelMaxTools('google/gemini-3.8-flash')).toBeNull()
+    expect(modelMaxTools('mistralai/mistral-large-4-0')).toBeNull()
     expect(modelMaxTools('custom/unlisted')).toBeNull()
   })
 
@@ -183,8 +186,8 @@ describe('vision (images and PDFs, vision.ts)', () => {
   it('keeps a chat model that reads images; routes a text-only one to the pick', async () => {
     const { visionModel } = await import('./model-pool')
     expect(visionModel('openai/gpt-5-mini', 'openrouter')).toBe('openai/gpt-5-mini')
-    expect(visionModel('~deepseek/deepseek-flash-latest', 'openrouter')).toBe('google/gemini-3.8-flash')
-    expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('google/gemini-3.8-flash')
-    expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('google/gemini-3.8-flash')
+    expect(visionModel('~deepseek/deepseek-flash-latest', 'openrouter')).toBe('mistralai/mistral-large-4-0')
+    expect(visionModel('~deepseek/deepseek-flash-latest', 'opper')).toBe('mistralai/mistral-large-4-0')
+    expect(visionModel('qwen/qwen3.8-flash', 'opper')).toBe('mistralai/mistral-large-4-0')
   })
 })

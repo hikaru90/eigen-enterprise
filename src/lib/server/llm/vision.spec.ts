@@ -32,7 +32,7 @@ describe('vision', () => {
   })
 
   it('a text-only chat model hands images to the vision pick; a seeing one keeps them', async () => {
-    expect(await resolveVisionModel('u1', deps(target('~deepseek/deepseek-flash-latest', 'opper')))).toBe('google/gemini-3.8-flash')
+    expect(await resolveVisionModel('u1', deps(target('~deepseek/deepseek-flash-latest', 'opper')))).toBe('mistralai/mistral-large-4-0')
     expect(await resolveVisionModel('u1', deps(target('openai/gpt-5-mini', 'openrouter')))).toBe('openai/gpt-5-mini')
     expect(await resolveVisionModel('u1', deps(target(null, null)))).toBeUndefined()
   })
@@ -43,10 +43,10 @@ describe('vision', () => {
       { userId: 'u1', task: 'drive.image_read', name: 'logo.png', attachment: { type: 'image', mime: 'image/png', base64: 'AAA' }, question: 'What colour?' },
       d,
     )
-    expect(out).toEqual({ text: 'A red logo with the word Kindred.', model: 'google/gemini-3.8-flash' })
+    expect(out).toEqual({ text: 'A red logo with the word Kindred.', model: 'mistralai/mistral-large-4-0' })
     const call = d.complete.mock.calls[0]![0]
     expect(call.task).toBe('drive.image_read')
-    expect(call.modelOverride).toBe('google/gemini-3.8-flash')
+    expect(call.modelOverride).toBe('mistralai/mistral-large-4-0')
     expect(call.messages[1].attachments).toEqual([{ type: 'image', mime: 'image/png', base64: 'AAA' }])
     expect(call.messages[1].content).toContain('What colour?')
   })

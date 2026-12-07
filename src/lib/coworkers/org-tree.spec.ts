@@ -87,7 +87,7 @@ describe('modelFamily', () => {
     expect(modelFamily('~deepseek/deepseek-flash-latest')).toBe('DeepSeek')
     expect(modelFamily('mistralai/mistral-large-4-0')).toBe('Mistral')
     expect(modelFamily('newmaker/model-1')).toBe('newmaker')
-    expect(modelName('google/gemini-3.8-flash')).toBe('gemini-3.8-flash')
+    expect(modelName('mistralai/mistral-large-4-0')).toBe('mistral-large-4-0')
   })
   it('fails loud on an id without a namespace', () => {
     expect(() => modelFamily('gpt')).toThrow(/no provider namespace/)

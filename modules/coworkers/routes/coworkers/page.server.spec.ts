@@ -57,8 +57,8 @@ const coworker = {
   title: 'Marketing Manager',
   accountabilities: ['Pipeline'],
   lens: 'Cares about reach.',
-  modelId: 'google/gemini-3.8-flash',
-  modelLabel: 'google/gemini-3.8-flash',
+  modelId: 'mistralai/mistral-large-4-0',
+  modelLabel: 'mistralai/mistral-large-4-0',
   enabled: true,
   dailyCapUsd: 2,
   templateId: 'marketing-manager',
@@ -111,9 +111,9 @@ beforeEach(() => {
   _coworkersPageDeps.timeZone = async () => 'Europe/Berlin'
   _coworkersPageDeps.chatModels = () => [
     {
-      id: 'google/gemini-3.8-flash',
+      id: 'mistralai/mistral-large-4-0',
       family: 'Google',
-      name: 'gemini-3.8-flash',
+      name: 'mistral-large-4-0',
       note: 'n',
       recommended: false,
     },
@@ -147,7 +147,7 @@ describe('load', () => {
     expect((data.people as { id: string; modelLabel: string | null }[]).map((p) => [p.id, p.modelLabel])).toEqual([
       ['owner', null],
       ['me', null],
-      ['cw1', 'google/gemini-3.8-flash'],
+      ['cw1', 'mistralai/mistral-large-4-0'],
     ])
     expect(data.coworkers).toEqual([])
     expect(data.rhythms).toEqual({})
@@ -300,7 +300,7 @@ describe('actions', () => {
         title: 'Marketing Manager',
         accountabilities: 'Pipeline',
         lens: 'Reach',
-        model_id: 'google/gemini-3.8-flash',
+        model_id: 'mistralai/mistral-large-4-0',
         reports_to_user_id: '',
         daily_cap_usd: '3',
       }),
@@ -310,7 +310,7 @@ describe('actions', () => {
       tool: 'coworkers.update',
       input: {
         user_id: 'cw1',
-        model_id: 'google/gemini-3.8-flash',
+        model_id: 'mistralai/mistral-large-4-0',
         reports_to_user_id: null,
         daily_cap_usd: 3,
         accountabilities: ['Pipeline'],
@@ -344,7 +344,7 @@ describe('actions', () => {
         ['title', 'Marketing Manager'],
         ['accountabilities', 'Pipeline'],
         ['lens', 'Reach'],
-        ['model_id', 'google/gemini-3.8-flash'],
+        ['model_id', 'mistralai/mistral-large-4-0'],
         ['daily_cap_usd', '2'],
         ['reports_to_sent', '1'],
         ['reports_to_user_ids', 'owner'],
@@ -359,7 +359,7 @@ describe('actions', () => {
       name: 'Mara',
       title: 'Marketing Manager',
       lens: 'Reach',
-      model_id: 'google/gemini-3.8-flash',
+      model_id: 'mistralai/mistral-large-4-0',
       accountabilities: ['Pipeline'],
       reports_to_user_ids: ['owner', 'me'],
       avatar_preset: 'orbit',

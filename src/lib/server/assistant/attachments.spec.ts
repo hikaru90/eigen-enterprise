@@ -23,7 +23,7 @@ function modelSays(content: string, finishReason = 'stop') {
   return vi.fn(async () => ({ choices: [{ message: { content }, finish_reason: finishReason }] }))
 }
 
-const visionModel = vi.fn(async () => 'google/gemini-3.8-flash' as string | undefined)
+const visionModel = vi.fn(async () => 'mistralai/mistral-large-4-0' as string | undefined)
 
 function bytesOf(text: string): Uint8Array {
   return new TextEncoder().encode(text)
@@ -81,7 +81,7 @@ describe('readAssistantAttachment', () => {
       { type: 'image', mime: 'image/png', base64: Buffer.from(PNG).toString('base64') },
     ])
     // A text-only chat model never gets the image: the vision model reads it.
-    expect((call as { modelOverride?: string }).modelOverride).toBe('google/gemini-3.8-flash')
+    expect((call as { modelOverride?: string }).modelOverride).toBe('mistralai/mistral-large-4-0')
   })
 
   it('a provider outside the pool reads with its own chat model (no override)', async () => {

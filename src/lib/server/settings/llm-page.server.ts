@@ -18,6 +18,7 @@ import { checkSpeechModelEndpoints, speechModels } from '$lib/server/llm/speech-
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { BYOK_ENDPOINT_PROVIDER } from '$lib/server/llm/types'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
+import { loadAiMonthlyLimit, setAiMonthlyLimitAction } from '$lib/server/settings/ai-monthly-limit-page'
 import { loadMemberAiCap, setMemberAiCapAction } from '$lib/server/settings/member-ai-cap-page'
 
 export function getSafeErrorMessage(error: unknown, fallback: string) {
@@ -35,11 +36,12 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
   }
 
   const userId = event.locals.user.id
-  const [isAdmin, ownerId, ai, memberAiCap] = await Promise.all([
+  const [isAdmin, ownerId, ai, memberAiCap, aiMonthlyLimit] = await Promise.all([
     isUserAdmin(userId),
     companyOwnerId(),
     readCompanyAiView(),
     loadMemberAiCap(userId),
+    loadAiMonthlyLimit(userId),
   ])
 
   const [activeRow] = await getDb()
@@ -89,6 +91,8 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
     activeProvider,
     /** Daily AI cap per member (DC3): the cap and the person's own usage today (settings.my_ai_usage). */
     memberAiCap,
+    /** The company's monthly eigenInference limit (owner and admins; null for others). */
+    aiMonthlyLimit,
     /** Whether dictation can work on the company's source, and each speech model's endpoints. */
     speech: { dictation, models: speechModelStatus, providerLabel: ai.useEigenInference ? EIGEN_INFERENCE : null },
     /** Bring your own key: one endpoint + key (Settings → AI provider → Advanced). */
@@ -103,6 +107,7 @@ export async function loadLlmSettingsPage(event: RequestEvent) {
 
 export const llmSettingsActions: Actions = {
   setMemberAiCap: setMemberAiCapAction,
+  setAiMonthlyLimit: setAiMonthlyLimitAction,
 
   setEigenInference: async (event) => {
     if (!event.locals.user) return fail(401, { aiMessage: 'You must be signed in.' })

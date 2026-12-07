@@ -67,8 +67,8 @@ const coworker = {
   slug: 'mia-mwujrl74',
   image: '/avatars/coworkers/prism.svg',
   lens: 'Reach first.',
-  modelId: 'google/gemini-3.8-flash',
-  modelLabel: 'google/gemini-3.8-flash',
+  modelId: 'mistralai/mistral-large-4-0',
+  modelLabel: 'mistralai/mistral-large-4-0',
   enabled: true,
   dailyCapUsd: 2,
   accountableHuman: { id: 'owner', name: 'Olga', reason: 'chain' },
@@ -128,7 +128,7 @@ describe('org chart load', () => {
     expect(data.people.map((p) => [p.id, p.modelLabel])).toEqual([
       ['owner', null],
       ['me', null],
-      ['cw1', 'google/gemini-3.8-flash'],
+      ['cw1', 'mistralai/mistral-large-4-0'],
     ])
     expect(data.me).toEqual({ id: 'me', canManage: false })
   })
@@ -220,7 +220,7 @@ describe('profile load', () => {
     expect(data.coworker).toEqual({
       handle: 'mia-mwujrl74',
       lens: 'Reach first.',
-      modelLabel: 'google/gemini-3.8-flash',
+      modelLabel: 'mistralai/mistral-large-4-0',
       enabled: true,
       dailyCapUsd: 2,
       accountableHuman: { id: 'owner', name: 'Olga', reason: 'chain' },

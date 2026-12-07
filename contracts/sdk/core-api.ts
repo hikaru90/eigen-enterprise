@@ -5748,6 +5748,24 @@ export type CoreApiTools = {
       }>
     }
   }
+  "settings.ai_monthly_limit_get": {
+    input: Record<string, never>
+    output: {
+      "limitEur": number | null
+      "resetsAt": string
+      "spentEur": number | null
+    }
+  }
+  "settings.ai_monthly_limit_set": {
+    input: {
+      "limit_eur": number | null
+    }
+    output: {
+      "limitEur": number | null
+      "resetsAt": string
+      "spentEur": number | null
+    }
+  }
   "settings.ai_usage_overview": {
     input: {
       "from"?: string
@@ -7108,6 +7126,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "roadmap.list_items",
   "roadmap.update_item",
   "search.quick",
+  "settings.ai_monthly_limit_get",
+  "settings.ai_monthly_limit_set",
   "settings.ai_usage_overview",
   "settings.get",
   "settings.logo_recrop",

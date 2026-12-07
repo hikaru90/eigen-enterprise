@@ -108,6 +108,18 @@ export async function readAiUsageRows(
   }))
 }
 
+/** Provider USD (base_cost_usd) of every eigenInference call of the company since a moment (the monthly limit's count). */
+export async function readEigenInferenceUsdSince(sql: postgres.Sql | postgres.TransactionSql, since: Date): Promise<number> {
+  await assertReadsEveryRow(sql, 'The monthly AI limit')
+  const [row] = await sql<{ usd: string }[]>`
+    SELECT COALESCE(SUM(a.base_cost_usd::numeric), 0)::text AS usd
+    FROM activity_call_log a
+    WHERE a.provider = ${PLATFORM_AI_ACTIVITY_PROVIDER}
+      AND a.created_at >= ${since.toISOString()}::timestamp
+  `
+  return amount(row!.usd, 'eigenInference base cost')
+}
+
 export const liveAiUsagePort: AiUsagePort = {
   billing: async () => aiBillingFromEnv(),
   async rows(period) {

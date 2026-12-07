@@ -1660,6 +1660,20 @@
       "when": 1795200000244,
       "tag": "0244_mailbox_catch_alls",
       "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1795200000245,
+      "tag": "0245_company_ai_monthly_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1795200000246,
+      "tag": "0246_no_google_models",
+      "breakpoints": true
     }
   ]
 }

@@ -134,8 +134,8 @@ describe('coworkers on eigenInference (wish cd140a7a: no model to pick, none nam
     const { approved, registry, ownerCtx } = setup('allow_all', { source: 'byok' })
     const cw = (await approved('coworkers.create', { template_id: 'designer', model_id: 'qwen/qwen3.8-flash' }, ownerCtx)) as { id: string; modelId: string; modelLabel: string }
     expect(cw).toMatchObject({ modelId: 'qwen/qwen3.8-flash', modelLabel: 'qwen/qwen3.8-flash' })
-    const up = (await registry.execute('coworkers.update', { user_id: cw.id, model_id: 'google/gemini-3.8-flash' }, ownerCtx)) as { modelId: string; modelLabel: string }
-    expect(up).toMatchObject({ modelId: 'google/gemini-3.8-flash', modelLabel: 'google/gemini-3.8-flash' })
+    const up = (await registry.execute('coworkers.update', { user_id: cw.id, model_id: 'mistralai/mistral-large-4-0' }, ownerCtx)) as { modelId: string; modelLabel: string }
+    expect(up).toMatchObject({ modelId: 'mistralai/mistral-large-4-0', modelLabel: 'mistralai/mistral-large-4-0' })
   })
 })
 
@@ -228,7 +228,7 @@ describe('coworkers module', () => {
     })
     try {
       const cw = (await approved('coworkers.create', { template_id: 'designer' }, ownerCtx)) as { id: string }
-      await registry.execute('coworkers.update', { user_id: cw.id, model_id: 'google/gemini-3.8-flash' }, ownerCtx)
+      await registry.execute('coworkers.update', { user_id: cw.id, model_id: 'mistralai/mistral-large-4-0' }, ownerCtx)
       await registry.execute('coworkers.disable', { user_id: cw.id }, ownerCtx)
       await registry.execute('coworkers.enable', { user_id: cw.id }, ownerCtx)
       await approved('coworkers.remove', { user_id: cw.id }, ownerCtx)

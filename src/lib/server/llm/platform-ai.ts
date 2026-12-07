@@ -126,15 +126,15 @@ export function readPlatformAiConfig(env: Record<string, string | undefined>): P
 }
 
 /**
- * Web search on eigenInference (owner decision 2026-11-28): Opper offers none, so the hosting
- * rents Tavily (https://api.tavily.com/search) with one platform key, fleet
- * `platformAi.searchTavilyApiKey`. Optional and independent of the four PLATFORM_LLM_*: present
- * → web.search on eigenInference runs on Tavily; absent → web.search on Opper fails loud.
+ * Web search on eigenInference (owner decisions 2026-11-28, 2026-12-07): Opper offers none, so the hosting
+ * rents Linkup (https://api.linkup.so/v1/search) with one platform key, fleet
+ * `platformAi.searchLinkupApiKey`. Optional and independent of the four PLATFORM_LLM_*: present
+ * → web.search on eigenInference runs on Linkup; absent → web.search on Opper fails loud.
  */
-export const PLATFORM_SEARCH_TAVILY_API_KEY_ENV = 'PLATFORM_SEARCH_TAVILY_API_KEY' as const
+export const PLATFORM_SEARCH_LINKUP_API_KEY_ENV = 'PLATFORM_SEARCH_LINKUP_API_KEY' as const
 
-/** The platform Tavily key, or null when the hosting sent none. Never a default. */
-export function readPlatformSearchTavilyKey(env: Record<string, string | undefined>): string | null {
-  const value = env[PLATFORM_SEARCH_TAVILY_API_KEY_ENV]?.trim() ?? ''
+/** The platform Linkup key, or null when the hosting sent none. Never a default. */
+export function readPlatformSearchLinkupKey(env: Record<string, string | undefined>): string | null {
+  const value = env[PLATFORM_SEARCH_LINKUP_API_KEY_ENV]?.trim() ?? ''
   return value === '' ? null : value
 }

@@ -20,6 +20,7 @@ import { createAiUsageTools, KERNEL_AI_USAGE_TOOL_NAMES, type AiUsagePort } from
 import { createDecisionTools, KERNEL_DECISION_TOOL_NAMES, type DecisionsPort } from './decision-tools'
 import { KernelError } from './errors'
 import { createExportTools, KERNEL_EXPORT_TOOL_NAMES, type ExportPort } from './export-tools'
+import { createAiMonthlyLimitTools, KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES, type AiMonthlyLimitPort } from './ai-monthly-limit-tools'
 import {
   createMemberAiCapTools,
   KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
@@ -60,6 +61,7 @@ export type RegisterAdminToolsOptions = {
   moduleReleases?: ModuleReleasePort
   /** Overrides the live daily-AI-cap-per-member port (tests inject fakes). */
   memberAiCap?: MemberAiCapPort
+  aiMonthlyLimit?: AiMonthlyLimitPort
   /** Overrides the live AI-usage read behind the company overview (tests inject fakes). */
   aiUsage?: AiUsagePort
   /** Overrides the live company-export port (tests inject fakes). */
@@ -99,6 +101,7 @@ export async function registerAdminTools(
       ...KERNEL_OPERATIONS_TOOL_NAMES,
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
+      ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
       ...KERNEL_AI_USAGE_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
@@ -129,6 +132,7 @@ export async function registerAdminTools(
     ...createOperationsTools({ port: options.operations ?? liveOperationsPort() }),
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
+    ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
     ...createAiUsageTools({ port: aiUsagePort }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
@@ -188,6 +192,15 @@ function liveMemberAiCapPort(): MemberAiCapPort {
     replyCost: async (userId, messageId) => (await store()).replyCost(userId, messageId),
     billing: async () => (await import('$lib/server/ai-usage/billing-env')).aiBillingFromEnv(),
     eigenInferenceUsdToday: async (userId) => (await store()).eigenInferenceUsdSince(userId, (await cap()).utcDayStart(new Date())),
+  }
+}
+
+/** The live monthly-AI-limit port, loaded on first use. */
+function liveAiMonthlyLimitPort(): AiMonthlyLimitPort {
+  return {
+    read: async () => (await import('$lib/server/llm/company-monthly-limit')).companyMonthlyAi(),
+    setLimitEur: async (value, actor) =>
+      (await import('$lib/server/llm/company-monthly-limit-store')).companyMonthlyLimitStore.setLimitEur(value, actor),
   }
 }
 

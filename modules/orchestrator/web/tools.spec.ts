@@ -14,7 +14,7 @@ function page(over: Partial<FetchedPage>): FetchedPage {
 function tools(p: Partial<WebToolPorts>) {
   const ports: WebToolPorts = {
     fetch: vi.fn(async () => page({})),
-    lookAt: vi.fn(async () => ({ text: 'A logo.', model: 'google/gemini-3.8-flash' })),
+    lookAt: vi.fn(async () => ({ text: 'A logo.', model: 'mistralai/mistral-large-4-0' })),
     search: vi.fn(async () => ({ answer: 'a', results: [] })),
     ...p,
   }

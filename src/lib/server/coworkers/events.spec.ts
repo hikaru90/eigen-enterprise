@@ -66,7 +66,7 @@ const view = (over: Partial<CoworkerView> = {}): CoworkerView => ({
   title: 'Marketing Manager',
   accountabilities: ['Launch communication', 'The blog'],
   lens: 'Is it on-brand and on time?',
-  modelId: 'google/gemini-3.8-flash',
+  modelId: 'mistralai/mistral-large-4-0',
   enabled: true,
   dailyCapUsd: 2,
   templateId: null,

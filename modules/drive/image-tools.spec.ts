@@ -18,7 +18,7 @@ afterEach(async () => {
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7])
 const coworker = (id: string) => ({ principal: { id, kind: 'coworker' as const, roles: ['member'], agentId: 'a1' }, requestId: 'r' })
 
-async function setup(lookAt = vi.fn(async () => ({ text: 'A blue hero banner reading “Kindred”.', model: 'google/gemini-3.8-flash' }))) {
+async function setup(lookAt = vi.fn(async () => ({ text: 'A blue hero banner reading “Kindred”.', model: 'mistralai/mistral-large-4-0' }))) {
   const dir = await mkdtemp(join(tmpdir(), 'drive-image-'))
   dirs.push(dir)
   const access = memoryDriveAccess({ users: { alice: { role: 'member' }, cw: { role: 'member' } } })

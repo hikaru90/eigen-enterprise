@@ -45,6 +45,8 @@ export type PoolModel = {
   maxTools?: number
   /** Chat models only: reads images and PDFs sent as content parts (llm-client ChatAttachment). */
   readsImages?: true
+  /** Reads images but no PDF files: the gateway sends a PDF as one image per page (llm-client). */
+  pdfAsPageImages?: true
   /**
    * Chat models only: the providers on which this is THE model that reads images when the
    * company's chat model does not (vision.ts). Exactly one per provider (pinned by the spec).
@@ -78,15 +80,7 @@ export const MODEL_POOL: readonly PoolModel[] = [
   // OpenRouter's model list: chat, `tools` in supported_parameters, live tool-capable endpoints.
   // Claude Sonnet 5.5 was removed 2026-11-26 (owner): one co-worker turn cost up to $1, 50–100×
   // a DeepSeek Flash turn. No Sonnet model is offered in any slot.
-  {
-    id: 'google/gemini-3.8-flash',
-    slot: 'chat',
-    routes: { openrouter: 'google/gemini-3.8-flash', opper: 'vertexai/gemini-3.8-flash-eu' },
-    vettedOn: '2026-11-23',
-    note: 'Google family for co-workers: fast and mid-priced, 1M context; reads images, PDFs, audio and video.',
-    readsImages: true,
-    visionPickOn: ['openrouter', 'opper'],
-  },
+  // Gemini was removed 2026-12-07 (owner): nothing runs on Google. Mistral reads images and PDFs.
   {
     id: 'qwen/qwen3.8-flash',
     slot: 'chat',
@@ -99,7 +93,10 @@ export const MODEL_POOL: readonly PoolModel[] = [
     slot: 'chat',
     routes: { openrouter: 'mistralai/mistral-large-4-0', opper: 'mistral:eu/mistral-large-4' },
     vettedOn: '2026-11-23',
-    note: 'Mistral family for co-workers: a European model, tool calls on Mistral endpoints.',
+    note: 'Mistral family for co-workers: a European model, tool calls on Mistral endpoints; reads images and PDFs.',
+    readsImages: true,
+    pdfAsPageImages: true,
+    visionPickOn: ['openrouter', 'opper'],
   },
   {
     id: 'qwen/qwen3-asr-1.7b',
@@ -290,6 +287,11 @@ export function modelSupportsTemperature(modelId: string): boolean {
 export function modelMaxTools(modelId: string): number | null {
   const entry = MODEL_POOL.find((m) => m.id === modelId)
   return entry?.maxTools ?? null
+}
+
+/** Whether a PDF goes to this model as one image per page (it reads images, no PDF files). */
+export function modelTakesPdfAsPageImages(modelId: string): boolean {
+  return MODEL_POOL.find((m) => m.id === modelId)?.pdfAsPageImages === true
 }
 
 /** Whether a text-to-speech call sends the app's voice for this model (false: the model's default voice). */

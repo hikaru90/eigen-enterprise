@@ -78,6 +78,11 @@ export function isLlmNotConfiguredError(e: unknown): boolean {
 export const LLM_DAILY_CAP_MESSAGE =
   "You've used today's AI allowance for this company. It resets at midnight UTC."
 
+/** What everyone reads once the company's monthly eigenInference limit is reached. */
+export function companyMonthlyLimitMessage(limitEur: number): string {
+  return `The company has reached its AI limit of €${limitEur.toFixed(2)} for this month. AI is paused until the 1st (UTC); an owner or admin can raise the limit in Settings → AI.`
+}
+
 /** What a login-free demo visitor reads once their network's daily AI calls are spent. */
 export function demoGuestAiLimitMessage(limit: number): string {
   if (limit <= 0) {
@@ -88,7 +93,8 @@ export function demoGuestAiLimitMessage(limit: number): string {
 
 /**
  * The person's model calls today reached the company's per-person daily AI cap
- * (plan/phase-demo-company.md D2) or the demo visitor's per-IP AI call limit:
+ * (plan/phase-demo-company.md D2), the company its monthly eigenInference limit
+ * (company-monthly-limit.ts), or the demo visitor their per-IP AI call limit:
  * the gateway refuses before any provider call. Typed so chat and features show
  * the plain message without message matching.
  */

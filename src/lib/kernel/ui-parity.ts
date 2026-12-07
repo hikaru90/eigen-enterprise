@@ -545,6 +545,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/domains ?/setTarget': tool('domains.set_target'),
   '/(nucleus)/settings/domains ?/useHosted': tool('domains.use_hosted_address'),
   '/(nucleus)/settings/llm ?/saveLlmConfig': human(PROVIDER_SECRET),
+  '/(nucleus)/settings/llm ?/setAiMonthlyLimit': tool('settings.ai_monthly_limit_set'),
   '/(nucleus)/settings/llm ?/setEigenInference': tool('settings.update'),
   '/(nucleus)/settings/llm ?/setMemberAiCap': tool('settings.member_ai_cap_set'),
   '/(nucleus)/settings/llm ?/setSlot': tool('settings.update'),

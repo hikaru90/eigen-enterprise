@@ -9,7 +9,7 @@ import { COWORKER_DIRECT_TOOLS } from './direct-tools'
  * meta tool (src/cli/brain-tool.spec.ts: co-workers get it too).
  */
 describe('coworkerAgentConfig — the pinned direct tools', () => {
-  const view = { id: 'cw-1', agentId: 'coworker-cw-1', name: 'Marketing', title: 'Marketing Manager', modelId: 'google/gemini-3.8-flash', dailyCapUsd: 5 } as CoworkerView
+  const view = { id: 'cw-1', agentId: 'coworker-cw-1', name: 'Marketing', title: 'Marketing Manager', modelId: 'mistralai/mistral-large-4-0', dailyCapUsd: 5 } as CoworkerView
   const prompts = { get: () => 'prompt' } as never
 
   it('pins exactly COWORKER_DIRECT_TOOLS, a small, distinct list, on every AI source', () => {

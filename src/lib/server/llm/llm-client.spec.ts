@@ -23,6 +23,9 @@ const { capStore } = vi.hoisted(() => ({
     spent: {} as Record<string, number>,
   },
 }))
+vi.mock('$lib/server/llm/company-monthly-limit-store', () => ({
+  companyMonthlyLimitStore: { read: async () => ({ limitEur: null, useEigenInference: true }) },
+}))
 vi.mock('$lib/server/llm/member-daily-cap-store', () => ({
   memberDailyCapStore: {
     readCapUsd: async () => capStore.cap,
@@ -698,10 +701,10 @@ describe('llmChatCompletion model override (AI Co-workers C2: only vetted pool m
       task: 'memory.split_capture',
       userId: 'coworker-1',
       messages: [{ role: 'user', content: 'hi' }],
-      modelOverride: 'google/gemini-3.8-flash',
+      modelOverride: 'mistralai/mistral-large-4-0',
     })
     const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { model: string }
-    expect(body.model).toBe('google/gemini-3.8-flash')
+    expect(body.model).toBe('mistralai/mistral-large-4-0')
     expect(logActivityCallMock).toHaveBeenCalledWith(
       expect.anything(),
       'coworker-1',
@@ -892,6 +895,23 @@ describe('llmChatCompletion attachments (files the model reads)', () => {
       ],
     })
     expect(body.messages[1]).not.toHaveProperty('attachments')
+  })
+
+  it('sends a PDF to a model that reads images only (Mistral) as one image per page', async () => {
+    const { PDFDocument } = await import('pdf-lib')
+    const doc = await PDFDocument.create()
+    doc.addPage([200, 200])
+    doc.addPage([200, 200])
+    const fetchMock = okFetch()
+    await llmChatCompletion({
+      task: 'drive.image_read',
+      userId: 'u1',
+      modelOverride: 'mistralai/mistral-large-4-0',
+      messages: [{ role: 'user', content: 'Read it.', attachments: [{ type: 'pdf', filename: 'a.pdf', base64: await doc.saveAsBase64() }] }],
+    })
+    const body = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as { messages: Array<{ content: Array<{ type: string; image_url?: { url: string } }> }> }
+    expect(body.messages[0]!.content.map((p) => p.type)).toEqual(['text', 'image_url', 'image_url'])
+    expect(body.messages[0]!.content[1]!.image_url!.url).toMatch(/^data:image\/jpeg;base64,/)
   })
 
   it('leaves messages without attachments exactly as before (string content)', async () => {

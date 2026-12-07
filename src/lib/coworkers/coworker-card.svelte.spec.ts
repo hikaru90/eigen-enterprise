@@ -11,7 +11,7 @@ import CoworkerCard from './coworker-card.svelte'
  */
 
 const models = [
-  { id: 'google/gemini-3.8-flash', family: 'Google', name: 'gemini-3.8-flash', note: 'Careful tool use.', recommended: false },
+  { id: 'mistralai/mistral-large-4-0', family: 'Mistral', name: 'mistral-large-4-0', note: 'Careful tool use.', recommended: false },
 ]
 const seats = [
   { id: 'olga', name: 'Olga Owner', kind: 'human' as const },
@@ -25,7 +25,7 @@ const coworker = {
   title: 'Marketing Manager',
   accountabilities: ['Pipeline'],
   lens: 'Cares about reach.',
-  modelLabel: 'google/gemini-3.8-flash',
+  modelLabel: 'mistralai/mistral-large-4-0',
   enabled: true,
   dailyCapUsd: 2,
   // Primary manager Ony, second Olga: not the order the checkboxes are listed in.
@@ -105,7 +105,7 @@ describe('coworker-card.svelte', () => {
   it('on eigenInference (no models, modelLabel eigenInference): no model named, no picker, no model_id posted', async () => {
     render(CoworkerCard, { coworker: { ...coworker, modelLabel: 'eigenInference' }, models: [], seats, rhythms, timeZone: 'Europe/Berlin' })
     await expect.element(page.getByText('Runs on eigenInference').first()).toBeVisible()
-    expect(document.body.textContent).not.toContain('gemini')
+    expect(document.body.textContent).not.toContain('mistral-large')
     expect(document.body.textContent).not.toContain('Google')
     await page.getByTestId('coworker-edit').click()
     expect(document.querySelector('[data-testid="coworker-mara-model"]')).toBeNull()

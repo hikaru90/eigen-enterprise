@@ -136,9 +136,10 @@ describe('platform AI provider (feature platformAiProvider)', () => {
   })
 })
 
-describe('platformAiSearch (feature)', () => {
-  it('is appended after aiUsage', () => {
-    expect(FLEET_FEATURES.at(-1)).toBe('platformAiSearch')
+describe('platformAiSearchLinkup (feature)', () => {
+  it('is appended after the retired platformAiSearch', () => {
+    expect(FLEET_FEATURES.at(-1)).toBe('platformAiSearchLinkup')
+    expect(FLEET_FEATURES.indexOf('platformAiSearchLinkup')).toBe(FLEET_FEATURES.indexOf('platformAiSearch') + 1)
     expect(FLEET_FEATURES.indexOf('platformAiSearch')).toBe(FLEET_FEATURES.indexOf('aiUsage') + 1)
   })
 })
@@ -168,8 +169,8 @@ describe('AI usage (feature aiUsage)', () => {
     const ai = { llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'k', llmModelChat: 'c', llmModelEmbedding: 'e', provider: 'opper' as const }
     expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, usageTag: 'box_1a2b' } }).platformAi?.usageTag).toBe('box_1a2b')
     expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, usageTag: 'a b' } })).toThrow()
-    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, searchTavilyApiKey: 'tvly-1' } }).platformAi?.searchTavilyApiKey).toBe('tvly-1')
-    expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, searchTavilyApiKey: '' } })).toThrow()
+    expect(desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, searchLinkupApiKey: 'lk-1' } }).platformAi?.searchLinkupApiKey).toBe('lk-1')
+    expect(() => desiredV1.parse({ protocol: 1, pollSeconds: 60, platformAi: { ...ai, searchLinkupApiKey: '' } })).toThrow()
   })
 })
 

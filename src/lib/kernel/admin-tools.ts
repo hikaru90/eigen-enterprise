@@ -7,6 +7,7 @@ import { KERNEL_AI_USAGE_TOOL_NAMES } from './ai-usage-tools'
 import { KERNEL_DECISION_TOOL_NAMES } from './decision-tools'
 import { KernelError } from './errors'
 import { KERNEL_EXPORT_TOOL_NAMES } from './export-tools'
+import { KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES } from './ai-monthly-limit-tools'
 import { KERNEL_MEMBER_AI_CAP_TOOL_NAMES } from './member-ai-cap-tools'
 import { moduleSwitchedOff, type ActivationStore, type ModuleManifest, type ModuleRegistry } from './modules'
 import { KERNEL_NOTIFICATION_TOOL_NAMES } from './notification-tools'
@@ -65,6 +66,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_OPERATIONS_TOOL_NAMES,
     ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
     ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
+    ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
     ...KERNEL_AI_USAGE_TOOL_NAMES,
     ...KERNEL_EXPORT_TOOL_NAMES,
     ...KERNEL_DECISION_TOOL_NAMES,

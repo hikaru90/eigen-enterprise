@@ -89,6 +89,9 @@ vi.mock('$lib/server/llm/company-ai', () => ({
     },
   }),
 }))
+vi.mock('$lib/server/llm/company-monthly-limit-store', () => ({
+  companyMonthlyLimitStore: { read: async () => ({ limitEur: null, useEigenInference: true }) },
+}))
 vi.mock('$lib/server/llm/member-daily-cap-store', () => ({
   // no daily AI cap per member set (DC3)
   memberDailyCapStore: { readCapUsd: async () => null },

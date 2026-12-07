@@ -10,7 +10,6 @@
 const FAMILY_NAMES: Readonly<Record<string, string>> = {
   anthropic: 'Anthropic',
   deepseek: 'DeepSeek',
-  google: 'Google',
   mistralai: 'Mistral',
   openai: 'OpenAI',
   qwen: 'Qwen',

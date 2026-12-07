@@ -102,7 +102,7 @@ describe.skipIf(!url)('co-worker event reactions (Postgres) + Jev on the mock de
     title: 'Marketing Manager',
     accountabilities: ['Launch communication'],
     lens: 'On brand, on time.',
-    modelId: 'google/gemini-3.8-flash',
+    modelId: 'mistralai/mistral-large-4-0',
     enabled: true,
     dailyCapUsd: 2,
     templateId: null,

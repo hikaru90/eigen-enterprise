@@ -15,7 +15,7 @@ const coworker = {
   title: 'Marketing Manager',
   accountabilities: ['Pipeline', 'Launch posts'],
   lens: 'Cares about reach.',
-  modelLabel: 'google/gemini-3.8-flash',
+  modelLabel: 'mistralai/mistral-large-4-0',
   enabled: true,
   dailyCapUsd: 2,
   templateId: null,

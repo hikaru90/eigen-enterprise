@@ -35,7 +35,7 @@ const people: OrgPerson[] = [
     title: 'Marketing Manager',
     accountabilities: ['Pipeline', 'Launches'],
     enabled: true,
-    modelLabel: 'google/gemini-3.8-flash',
+    modelLabel: 'mistralai/mistral-large-4-0',
   }),
   seat('dana', {
     name: 'Dana',

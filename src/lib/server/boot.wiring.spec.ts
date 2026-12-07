@@ -939,6 +939,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'roadmap.list_items',
   'roadmap.update_item',
   'settings.get',
+  'settings.ai_monthly_limit_get',
+  'settings.ai_monthly_limit_set',
   'settings.ai_usage_overview',
   'settings.logo_recrop',
   'settings.logo_remove',

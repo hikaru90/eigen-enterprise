@@ -34,7 +34,7 @@ const people: DiagramPerson[] = [
     title: 'Marketing Manager',
     accountabilities: ['Pipeline', 'Launches', 'Messaging', 'Analytics'],
     enabled: true,
-    modelLabel: 'google/gemini-3.8-flash',
+    modelLabel: 'mistralai/mistral-large-4-0',
   }),
   seat('dana', {
     name: 'Dana',

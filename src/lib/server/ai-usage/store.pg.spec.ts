@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { readAiUsageRows, readFleetAiUsage } from './store'
+import { readAiUsageRows, readEigenInferenceUsdSince, readFleetAiUsage } from './store'
 
 /**
  * The overview's grouped read and migration 0190's backfill on the test database. Every case
@@ -51,6 +51,17 @@ describe.skipIf(!url)('AI usage (Postgres)', () => {
             ${row.model ?? null}, ${row.base ?? '0'}, '0', ${row.cost ?? '0.5'}, 100, ${row.completion ?? null}, ${row.cached ?? null},
             ${row.at ?? '2026-11-20T12:00:00Z'}::timestamp)
   `
+
+  it('sums every person’s and co-worker’s eigenInference base cost since a moment (the monthly limit)', async () => {
+    await inRolledBackTx(async (tx) => {
+      const since = new Date('2031-01-01T00:00:00Z')
+      await call(tx, mia, { provider: 'platform', base: '1.5', cost: '9', at: '2031-01-01T00:00:00Z' })
+      await call(tx, bot, { provider: 'platform', base: '0.25', at: '2031-01-20T00:00:00Z' })
+      await call(tx, mia, { provider: 'platform', base: '7', at: '2030-12-31T23:59:59Z' })
+      await call(tx, mia, { provider: 'openrouter', base: '7', at: '2031-01-02T00:00:00Z' })
+      expect(await readEigenInferenceUsdSince(tx, since)).toBe(1.75)
+    })
+  })
 
   it('groups LLM calls by principal, task, model and UTC day, within the period', async () => {
     await inRolledBackTx(async (tx) => {

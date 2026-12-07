@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { assertWithinCompanyMonthlyLimit, companyMonthlyAi, parseStoredLimitEur, type CompanyMonthlyLimitDeps } from './company-monthly-limit'
+import { LlmDailyCapError } from './errors'
+
+const BILLING = { currency: 'EUR', markup: 1.2, usdToEur: 0.9, rateDay: '2026-12-07' } as const
+
+function deps(input: { limit: number | null; usd?: number; on?: boolean; billing?: typeof BILLING | null; now?: string }) {
+  const asked: string[] = []
+  const d: CompanyMonthlyLimitDeps = {
+    read: async () => ({ limitEur: input.limit, useEigenInference: input.on ?? true }),
+    billing: async () => (input.billing === undefined ? BILLING : input.billing),
+    providerUsdSince: async (since) => {
+      asked.push(since.toISOString())
+      return input.usd ?? 0
+    },
+    now: () => new Date(input.now ?? '2026-12-31T23:59:59Z'),
+  }
+  return { d, asked }
+}
+
+describe('the company’s monthly eigenInference limit', () => {
+  it('counts what the month is invoiced at (provider USD × markup × rate), from the 1st UTC', async () => {
+    const under = deps({ limit: 20, usd: 18.51 }) // €19.99
+    await expect(assertWithinCompanyMonthlyLimit(under.d)).resolves.toBeUndefined()
+    expect(under.asked).toEqual(['2026-12-01T00:00:00.000Z'])
+    const over = await assertWithinCompanyMonthlyLimit(deps({ limit: 20, usd: 18.52 }).d).catch((e) => e) // €20.00
+    expect(over).toBeInstanceOf(LlmDailyCapError)
+    expect(over.message).toMatch(/AI limit of €20\.00 for this month/)
+  })
+
+  it('no limit, or a company on its own key: nothing is refused or counted', async () => {
+    for (const input of [{ limit: null, usd: 999 }, { limit: 1, usd: 999, on: false }]) {
+      const { d, asked } = deps(input)
+      await expect(assertWithinCompanyMonthlyLimit(d)).resolves.toBeUndefined()
+      expect(asked).toEqual([])
+    }
+  })
+
+  it('a limit without EUR billing fails loud, never as "no limit"', async () => {
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: 20, billing: null }).d)).rejects.toThrow(/EE_AI_BILLING_/)
+  })
+
+  it('reads the month for Settings; the count starts again on the 1st, across the year', async () => {
+    expect(await companyMonthlyAi(deps({ limit: 20, usd: 10 }).d)).toEqual({ limitEur: 20, spentEur: 10.8, resetsAt: '2027-01-01T00:00:00.000Z' })
+    expect(await companyMonthlyAi(deps({ limit: null, billing: null }).d)).toMatchObject({ limitEur: null, spentEur: null })
+  })
+
+  it('a broken stored value fails loud', () => {
+    expect(parseStoredLimitEur('20.00')).toBe(20)
+    expect(parseStoredLimitEur(null)).toBeNull()
+    for (const raw of ['', '0', '-1', 'x']) expect(() => parseStoredLimitEur(raw)).toThrow(/monthly_limit_eur/)
+  })
+})

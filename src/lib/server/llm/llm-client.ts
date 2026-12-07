@@ -14,7 +14,7 @@ import {
 } from '$lib/server/llm/gateway-cost'
 import { fitEmbeddingResponse } from '$lib/server/llm/matryoshka'
 import { assertGatewayCallWithinMemberDailyCap } from '$lib/server/llm/member-daily-cap'
-import { assertPoolModel, modelSupportsTemperature, ttsSendsVoice } from '$lib/server/llm/model-pool'
+import { assertPoolModel, modelSupportsTemperature, modelTakesPdfAsPageImages, ttsSendsVoice } from '$lib/server/llm/model-pool'
 import { opperAudioUrl, opperSpeechAudio, opperTranscriptionBody, opperUsageTagHeaders } from '$lib/server/llm/opper'
 import { companySlotSource, resolveSlot, slotRoute, type SlotTarget } from '$lib/server/llm/slots'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
@@ -33,7 +33,8 @@ export type AssistantToolCalls = Array<{
 /**
  * A file the model reads together with a user message's text (e.g. an uploaded
  * brand guide). Sent as an OpenAI chat-completions content part: `image_url`
- * (data URL) for images, `file` (`file_data` data URL) for PDFs. A provider or
+ * (data URL) for images, `file` (`file_data` data URL) for PDFs — or one image per
+ * page for a pool model that reads no PDF files (pdfAsPageImages). A provider or
  * model without that input answers with an HTTP error, surfaced as
  * LlmHttpError — never a silent text-only call. The bytes go to the provider
  * only: logs and analytics record the type, name and size.
@@ -79,6 +80,25 @@ function toWireMessage(message: ChatMessage): Record<string, unknown> {
     ...rest,
     content: [{ type: 'text', text: message.content }, ...attachments.map(attachmentContentPart)],
   }
+}
+
+/** PDFs as page images, for a model that reads images only (model-pool.ts pdfAsPageImages). */
+async function withPdfsAsPageImages(messages: ChatMessage[]): Promise<ChatMessage[]> {
+  if (!messages.some((m) => m.attachments?.some((a) => a.type === 'pdf'))) return messages
+  const { pdfPageImages } = await import('$lib/office/pdf/page-images')
+  return Promise.all(
+    messages.map(async (m) => {
+      if (!m.attachments) return m
+      const attachments = await Promise.all(
+        m.attachments.map(async (a): Promise<ChatAttachment[]> =>
+          a.type === 'pdf'
+            ? (await pdfPageImages(Buffer.from(a.base64, 'base64'))).map((jpeg) => ({ type: 'image', mime: 'image/jpeg', base64: jpeg.toString('base64') }))
+            : [a],
+        ),
+      )
+      return { ...m, attachments: attachments.flat() }
+    }),
+  )
 }
 
 function assertAttachmentsOnUserMessages(messages: ChatMessage[]): void {
@@ -646,6 +666,9 @@ async function llmChatCompletionInner(input: {
   const operation = input.operationLabel ?? aiTaskOperation(task)
   // sanitizeChatMessages spreads each message, so tool calls and attachments pass through it.
   const messages = sanitizeChatMessages(input.messages) as ChatMessage[]
+  const wireMessages = (
+    modelTakesPdfAsPageImages(routing.poolModel ?? routing.model) ? await withPdfsAsPageImages(messages) : messages
+  ).map(toWireMessage)
   const origin = input.contentOrigin
   const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
   // OpenRouter pins a session's calls to one provider endpoint, so its prompt cache stays warm
@@ -691,7 +714,7 @@ async function llmChatCompletionInner(input: {
           },
           body: JSON.stringify({
             model: routing.model,
-            messages: messages.map(toWireMessage),
+            messages: wireMessages,
             ...(input.temperature !== undefined && modelSupportsTemperature(routing.poolModel ?? routing.model)
               ? { temperature: input.temperature }
               : {}),

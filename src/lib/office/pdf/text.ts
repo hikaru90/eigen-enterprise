@@ -27,10 +27,33 @@ function pdfjs(): Promise<PdfJs> {
   return loaded
 }
 
-/** pdf.js's data folders (CMaps for CJK text, the standard 14 fonts' metrics), read from disk. */
-function dataDir(name: 'cmaps' | 'standard_fonts'): string {
+/** pdf.js's data folders (CMaps for CJK text, the standard 14 fonts, the JPEG 2000 / JBIG2 decoders), read from disk. */
+function dataDir(name: 'cmaps' | 'standard_fonts' | 'wasm'): string {
   const pkg = createRequire(import.meta.url).resolve('pdfjs-dist/package.json')
   return path.join(path.dirname(pkg), name) + path.sep
+}
+
+/** Opens a PDF (its document loaded). The caller destroys the task. Encrypted without a password → PdfPasswordError. */
+export async function openPdf(bytes: Uint8Array) {
+  const { getDocument, PasswordException } = await pdfjs()
+  const task = getDocument({
+    // pdf.js takes ownership of the buffer it is given and refuses a Node Buffer: a plain copy.
+    data: new Uint8Array(bytes),
+    cMapUrl: dataDir('cmaps'),
+    cMapPacked: true,
+    standardFontDataUrl: dataDir('standard_fonts'),
+    wasmUrl: dataDir('wasm'),
+    stopAtErrors: true,
+    verbosity: 0,
+  })
+  try {
+    await task.promise
+  } catch (err) {
+    await task.destroy()
+    if (err instanceof PasswordException) throw new PdfPasswordError()
+    throw err
+  }
+  return task
 }
 
 /**
@@ -41,24 +64,8 @@ function dataDir(name: 'cmaps' | 'standard_fonts'): string {
  * without text (a scan) says so. Encrypted without a password → PdfPasswordError.
  */
 export async function extractText(bytes: Uint8Array): Promise<string> {
-  const { getDocument, PasswordException } = await pdfjs()
-  const task = getDocument({
-    // pdf.js takes ownership of the buffer it is given; keep the caller's intact.
-    data: bytes.slice(),
-    cMapUrl: dataDir('cmaps'),
-    cMapPacked: true,
-    standardFontDataUrl: dataDir('standard_fonts'),
-    stopAtErrors: true,
-    verbosity: 0,
-  })
-  let doc
-  try {
-    doc = await task.promise
-  } catch (err) {
-    await task.destroy()
-    if (err instanceof PasswordException) throw new PdfPasswordError()
-    throw err
-  }
+  const task = await openPdf(bytes)
+  const doc = await task.promise
   try {
     const out: string[] = []
     const annotations = await annotationsOf(bytes)

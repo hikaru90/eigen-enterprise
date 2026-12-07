@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { settingsSchema, type DesiredState } from '../company-repo.ts'
 import { addDomain, OS_HOME_PATH, OS_PUBLIC_SURFACE } from '../domains.ts'
 import { EE_VERSION } from '../version.ts'
-import { AI_BILLING_SECRETS, AI_USAGE_MAX_ROWS, BOX_KEY, FLEET_BACKUP_MARK, FLEET_SCOPE, FleetAgent, FleetError, IMPLEMENTED_FEATURES, LEGACY_PLATFORM_AI_SECRETS, LOCAL_TOKEN, PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_TAVILY_API_KEY, UPGRADE_UNIT, type FleetHost } from './agent.ts'
+import { AI_BILLING_SECRETS, AI_USAGE_MAX_ROWS, BOX_KEY, FLEET_BACKUP_MARK, FLEET_SCOPE, FleetAgent, FleetError, IMPLEMENTED_FEATURES, LEGACY_PLATFORM_AI_SECRETS, LOCAL_TOKEN, PLATFORM_AI_USAGE_TAG, PLATFORM_SEARCH_LINKUP_API_KEY, RETIRED_SEARCH_SECRET, UPGRADE_UNIT, type FleetHost } from './agent.ts'
 import { escrowRequestV1, FLEET_FEATURES, FLEET_PATHS, newBoxKey, reportV1, verifyFleetRequest, type AiUsageDayV1, type DomainClaimV1 } from './protocol.ts'
 
 const BOX = '0b9a7c3e-1f2d-4c5b-8a6e-9d8c7b6a5f4e'
@@ -419,32 +419,44 @@ describe('fleet: desired state (level-triggered)', () => {
     for (const l of f.logs) expect(l.message).not.toContain('sk-OPPER')
   })
 
-  it('platformAi: searchTavilyApiKey reaches os as PLATFORM_SEARCH_TAVILY_API_KEY; dropped when no longer sent; removed with the rest; never logged', async () => {
+  it('platformAi: searchLinkupApiKey reaches os as PLATFORM_SEARCH_LINKUP_API_KEY; dropped when no longer sent; removed with the rest; never logged', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)
-    const ai = { provider: 'opper' as const, searchTavilyApiKey: 'tvly-SECRET', llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
+    const ai = { provider: 'opper' as const, searchLinkupApiKey: 'lk-SECRET', llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
     f.setAnswer(desired({ platformAi: ai }))
     expect((await agent.poll()).ok).toBe(true)
-    expect(PLATFORM_SEARCH_TAVILY_API_KEY).toBe('PLATFORM_SEARCH_TAVILY_API_KEY')
-    expect(f.secrets['os']).toMatchObject({ PLATFORM_LLM_PROVIDER: 'opper', PLATFORM_SEARCH_TAVILY_API_KEY: 'tvly-SECRET' })
+    expect(PLATFORM_SEARCH_LINKUP_API_KEY).toBe('PLATFORM_SEARCH_LINKUP_API_KEY')
+    expect(f.secrets['os']).toMatchObject({ PLATFORM_LLM_PROVIDER: 'opper', PLATFORM_SEARCH_LINKUP_API_KEY: 'lk-SECRET' })
     expect(f.secrets['os']![PLATFORM_AI_USAGE_TAG]).toBeUndefined()
-    expect(f.state().workloads[0]!.secrets).toContain(PLATFORM_SEARCH_TAVILY_API_KEY)
+    expect(f.state().workloads[0]!.secrets).toContain(PLATFORM_SEARCH_LINKUP_API_KEY)
     const n = f.commits.length
     await agent.poll()
     expect(f.commits).toHaveLength(n)
-    const { searchTavilyApiKey: _k, ...without } = ai
+    const { searchLinkupApiKey: _k, ...without } = ai
     f.setAnswer(desired({ platformAi: { ...without, usageTag: 'box_1' } }))
     expect((await agent.poll()).ok).toBe(true)
-    expect(f.secrets['os']![PLATFORM_SEARCH_TAVILY_API_KEY]).toBeUndefined()
-    expect(f.state().workloads[0]!.secrets).not.toContain(PLATFORM_SEARCH_TAVILY_API_KEY)
+    expect(f.secrets['os']![PLATFORM_SEARCH_LINKUP_API_KEY]).toBeUndefined()
+    expect(f.state().workloads[0]!.secrets).not.toContain(PLATFORM_SEARCH_LINKUP_API_KEY)
     expect(f.secrets['os']![PLATFORM_AI_USAGE_TAG]).toBe('box_1')
     f.setAnswer(desired({ platformAi: ai }))
     await agent.poll()
     f.setAnswer(desired({ platformAi: null }))
     await agent.poll()
-    expect(f.secrets['os']![PLATFORM_SEARCH_TAVILY_API_KEY]).toBeUndefined()
-    expect(f.state().workloads[0]!.secrets).not.toContain(PLATFORM_SEARCH_TAVILY_API_KEY)
-    for (const l of f.logs) expect(l.message).not.toContain('tvly-SECRET')
+    expect(f.secrets['os']![PLATFORM_SEARCH_LINKUP_API_KEY]).toBeUndefined()
+    expect(f.state().workloads[0]!.secrets).not.toContain(PLATFORM_SEARCH_LINKUP_API_KEY)
+    for (const l of f.logs) expect(l.message).not.toContain('lk-SECRET')
+  })
+
+  it('platformAi: a Tavily key set by an older ee is removed from os', async () => {
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.secrets['os'] = { ...f.secrets['os'], [RETIRED_SEARCH_SECRET]: 'old-key' }
+    f.state().workloads[0]!.secrets.push(RETIRED_SEARCH_SECRET)
+    f.setAnswer(desired({ platformAi: { provider: 'opper' as const, searchLinkupApiKey: 'lk-1', llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' } }))
+    expect((await agent.poll()).ok).toBe(true)
+    expect(f.secrets['os']![RETIRED_SEARCH_SECRET]).toBeUndefined()
+    expect(f.state().workloads[0]!.secrets).not.toContain(RETIRED_SEARCH_SECRET)
+    expect(f.secrets['os']![PLATFORM_SEARCH_LINKUP_API_KEY]).toBe('lk-1')
   })
 
   describe('aiUsage (feature aiUsage)', () => {
@@ -731,7 +743,7 @@ describe('fleet: desired state (level-triggered)', () => {
     const siteRoute = { host: hostedAddress.siteHost, workload: 'os', allowPaths: OS_PUBLIC_SURFACE, rootRewrite: OS_HOME_PATH }
 
     it('is announced: every enroll and report lists every feature', async () => {
-      expect(IMPLEMENTED_FEATURES).toEqual([...FLEET_FEATURES])
+      expect(IMPLEMENTED_FEATURES).toEqual(FLEET_FEATURES.filter((f) => f !== 'platformAiSearch'))
       const f = fakeHost({ managed: true })
       f.setAnswer(desired())
       await new FleetAgent(f.host).poll()

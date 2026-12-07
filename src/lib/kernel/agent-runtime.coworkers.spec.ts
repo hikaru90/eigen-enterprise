@@ -35,7 +35,7 @@ function coworker(id: string, principal: ToolPrincipal, overrides: Partial<Agent
     memoryScope: 'company',
     verificationPolicy: 'none',
     instructions: (turn) => `You are ${id}. You act as ${turn.principal.id}.`,
-    modelId: 'google/gemini-3.8-flash',
+    modelId: 'mistralai/mistral-large-4-0',
     actsAs: selfActing(principal),
     task: 'coworkers.turn',
     enabled: true,
@@ -212,7 +212,7 @@ describe('AgentRuntime — agents that act as themselves (AI co-workers)', () =>
       },
     })
     fx.runtime.registerAgent(coworker('coworker-marketing', marketing))
-    fx.runtime.registerAgent(coworker('coworker-gtm', gtm, { modelId: 'google/gemini-3.8-flash' }))
+    fx.runtime.registerAgent(coworker('coworker-gtm', gtm, { modelId: 'mistralai/mistral-large-4-0' }))
 
     const [a, b] = await Promise.all([
       fx.runtime.dispatchAsAgent('coworker-marketing', 's', 'x', undefined, {}),
@@ -222,12 +222,12 @@ describe('AgentRuntime — agents that act as themselves (AI co-workers)', () =>
     const byId = new Map(fx.contexts.map((c) => [c.principal.id, c]))
     expect(byId.get('cw-marketing')).toMatchObject({
       llmUserId: 'cw-marketing',
-      agent: { id: 'coworker-marketing', modelId: 'google/gemini-3.8-flash' },
+      agent: { id: 'coworker-marketing', modelId: 'mistralai/mistral-large-4-0' },
       instructions: { kind: 'own', text: 'You are coworker-marketing. You act as cw-marketing.' },
     })
     expect(byId.get('cw-gtm')).toMatchObject({
       llmUserId: 'cw-gtm',
-      agent: { id: 'coworker-gtm', modelId: 'google/gemini-3.8-flash' },
+      agent: { id: 'coworker-gtm', modelId: 'mistralai/mistral-large-4-0' },
       instructions: { kind: 'own', text: 'You are coworker-gtm. You act as cw-gtm.' },
     })
   })
@@ -409,7 +409,7 @@ describe('AgentRuntime — registering many agents (register / replace / unregis
         instructions: 'own',
         actsAs: 'self',
         dailySpendCapUsd: 2,
-        modelId: 'google/gemini-3.8-flash',
+        modelId: 'mistralai/mistral-large-4-0',
       }),
       expect.objectContaining({ id: 'orchestrator', instructions: 'engine-default', actsAs: 'person' }),
     ])
