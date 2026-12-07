@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
+import { driveApi } from '$lib/drive/api'
 import FilePage from './+page.svelte'
 
-const { gotoMock, invalidateAllMock, declareFocusMock } = vi.hoisted(() => ({
+const { gotoMock, invalidateAllMock, declareFocusMock, beforeNavigateMock } = vi.hoisted(() => ({
+  beforeNavigateMock: vi.fn(),
   gotoMock: vi.fn(),
   invalidateAllMock: vi.fn(),
   declareFocusMock: vi.fn(),
 }))
-vi.mock('$app/navigation', () => ({ goto: gotoMock, invalidateAll: invalidateAllMock }))
+vi.mock('$app/navigation', () => ({ goto: gotoMock, invalidateAll: invalidateAllMock, beforeNavigate: beforeNavigateMock }))
 // The nucleus layout owns the focus keeper; here the page only has to declare its file.
 vi.mock('$lib/presence/focus.svelte', () => ({ declarePresenceFocus: declareFocusMock }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
@@ -50,6 +52,7 @@ function data(overrides: Record<string, unknown> = {}) {
     authors: {},
     editable: false,
     content: null,
+    htmlSha256: null,
     heartbeatMs: 10_000,
     described: { ownerName: 'Ada Owner', shared: null, readOnlyFrom: null },
     returnTo: null,
@@ -208,6 +211,122 @@ describe('drive file page: HTML files render as pages', () => {
     await expect.element(open).toHaveAttribute('href', '/api/drive/view/tok.sig/report.html')
     await expect.element(open).toHaveAttribute('target', '_blank')
     await expect.element(open).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+})
+
+describe('drive file page: a page people fill in saves as a new version', () => {
+  const A = 'a'.repeat(64)
+  const B = 'b'.repeat(64)
+  /** A page that speaks the save protocol; `mute` never hands over its content. */
+  const doc = (mute = false) =>
+    `data:text/html,${encodeURIComponent(`<button id="b">type</button><p id="h"></p><script>
+      let n = 0
+      const tell = (m) => parent.postMessage(m, '*')
+      addEventListener('message', (e) => {
+        if (e.data.type === 'ee-page:host') h.textContent = 'canSave ' + e.data.canSave
+        if (e.data.type === 'ee-page:save' && !${mute}) tell({ type: 'ee-page:html', id: e.data.id, html: '<p>answers ' + n + '</p>' })
+      })
+      b.onclick = () => { n++; tell({ type: 'ee-page:changed' }) }
+      tell({ type: 'ee-page:hello' })
+    </script>`)}`
+  const fillable = (overrides: Record<string, unknown> = {}) =>
+    data({
+      file: { ...data().file, id: 'h1', name: 'workbook.html', mime: 'text/html', dated: null },
+      kind: 'html',
+      text: '<p>blank</p>',
+      viewUrl: doc(),
+      htmlSha256: A,
+      canEdit: true,
+      ...overrides,
+    })
+  /** The frame is cross-origin: it can be clicked into (which waits for the element), not read. */
+  const frame = () => page.frameLocator(page.getByTestId('drive-html'))
+  const type = () => frame().getByRole('button', { name: 'type' }).click()
+  const saveButton = () => page.getByTestId('drive-html-save')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('offers Save version once the page has changes, saves what the page hands over, and builds the next save on it', async () => {
+    const write = vi
+      .spyOn(driveApi, 'writeHtml')
+      .mockImplementation(async () => ({ file: fillable().file as never, revision: { id: 'r1', sha256: B } }))
+    render(FilePage, props(fillable()))
+    await frame().getByText('canSave true').click()
+    await expect.element(saveButton()).not.toBeInTheDocument()
+    await type()
+    await expect.element(page.getByTestId('drive-html-status')).toHaveTextContent('Unsaved changes')
+    expect(write).not.toHaveBeenCalled()
+    await saveButton().click()
+    await expect.element(page.getByTestId('drive-html-status')).toHaveTextContent('Saved')
+    expect(write).toHaveBeenLastCalledWith('h1', '<p>answers 1</p>', A)
+    expect(invalidateAllMock).toHaveBeenCalled()
+    await expect.element(saveButton()).toBeDisabled()
+    await type()
+    await saveButton().click()
+    await vi.waitFor(() => expect(write).toHaveBeenLastCalledWith('h1', '<p>answers 2</p>', B))
+  })
+
+  it('keeps the unsaved page when the data reloads with a fresh address, and behind the source', async () => {
+    const view = await render(FilePage, props(fillable()))
+    await type()
+    await expect.element(saveButton()).toBeEnabled()
+    const before = page.getByTestId('drive-html').element()
+    await view.rerender(props(fillable({ viewUrl: '/api/drive/view/new.sig/workbook.html' })))
+    await page.getByRole('button', { name: 'Source' }).click()
+    await page.getByRole('button', { name: 'Page' }).click()
+    expect(page.getByTestId('drive-html').element()).toBe(before)
+    expect(before.getAttribute('src')).toBe(doc())
+  })
+
+  it('says so when the save is refused, and keeps the changes unsaved', async () => {
+    vi.spyOn(driveApi, 'writeHtml').mockRejectedValue(new Error('“workbook.html” was changed while this edit was made'))
+    render(FilePage, props(fillable()))
+    await type()
+    await saveButton().click()
+    await expect.element(page.getByText(/was changed while this edit was made/)).toBeVisible()
+    await expect.element(saveButton()).toBeEnabled()
+  })
+
+  it('saves nothing when the page never hands over its content', async () => {
+    const write = vi.spyOn(driveApi, 'writeHtml')
+    render(FilePage, props(fillable({ viewUrl: doc(true) })))
+    await type()
+    await saveButton().click()
+    await expect.element(page.getByText(/didn’t hand over its content/), { timeout: 8_000 }).toBeVisible()
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('asks before leaving with unsaved changes', async () => {
+    render(FilePage, props(fillable()))
+    const guard = beforeNavigateMock.mock.calls[0]![0] as (nav: { type: string; cancel: () => void }) => void
+    const cancel = vi.fn()
+    guard({ type: 'link', cancel })
+    expect(cancel).not.toHaveBeenCalled()
+    await type()
+    await expect.element(saveButton()).toBeEnabled()
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    guard({ type: 'link', cancel })
+    expect(ask).toHaveBeenCalledOnce()
+    guard({ type: 'leave', cancel })
+    expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('tells the page it cannot be saved by someone who may only view it, and offers no save', async () => {
+    render(FilePage, props(fillable({ canEdit: false })))
+    await frame().getByText('canSave false').click()
+    await type()
+    await expect.element(saveButton()).not.toBeInTheDocument()
+  })
+
+  it('ignores messages that do not come from the page’s own frame', async () => {
+    render(FilePage, props(fillable()))
+    await frame().getByText('canSave true').click()
+    window.postMessage({ type: 'ee-page:changed' }, '*')
+    await new Promise((r) => setTimeout(r, 50))
+    await expect.element(saveButton()).not.toBeInTheDocument()
   })
 })
 

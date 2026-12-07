@@ -348,6 +348,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Drive ────────────────────────────────────────────────────────────────
   '/api/drive/apps/[previewId] DELETE': tool('drive.app_stop'),
   '/api/drive/archive DELETE': tool('drive.unarchive'),
+  '/api/drive/artifacts/[id] PUT': tool('artifacts.update'),
   '/api/drive/artifacts/[id]/pdf POST': tool('artifacts.export_pdf'),
   '/api/drive/artifacts/[id]/pptx POST': tool('artifacts.export_pptx'),
   '/api/drive/archive POST': tool('drive.archive'),

@@ -2,7 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-07 — Cerberus restarts: request-pool deadlock found and fixed (not released)
+## 2026-12-07 — Drive: HTML pages people fill in save as a new version (owner: "i want to be able to save versioned files") → v0.5.67
+
+- **Why:** HTML files keep revisions since 11-28, but only an agent (`artifacts.update`) or an upload could make one. The sandboxed view (since `bb12a018`, 11-20) never had a save, so a form filled in there was lost. Not a regression: it was never built.
+- **Built:** `modules/drive/components/html-file.svelte` (the HTML view, moved out of the file page). A page posts `ee-page:changed`; Drive shows "Unsaved changes" and **Save version**; the click asks the page for its whole document (`ee-page:save` → `ee-page:html`) and stores it with `PUT /api/drive/artifacts/[id]` (= `artifacts.update`). A newer version in between is refused (`conflict`), leaving or restoring with unsaved changes asks first.
+- **Decision: the sandbox stays as it is** (`allow-scripts` only, no same origin, no network). The page cannot write by itself; only the person's click in Drive's own bar does.
+- **Decision: opt-in per page.** Serialising any page's DOM would double what its scripts render. `artifacts.create` tells agents how a page takes part. Existing HTML files get no save button until they do.
+- **Not covered:** the assistant's artifact panel and "Open in new tab" still only show the page.
+- **Content on ee-one:** a fill-in workbook and a one-page canvas from `docs/brand-strategy.md` in Drive; both take part in saving.
+- **Open:** the save bar was not seen with the app's real styling before the release; owner looks at it on ee-one.
+
+## 2026-12-07 — Cerberus restarts: request-pool deadlock found and fixed → v0.5.67
 
 - **Cause:** opening a Drive folder with many images deadlocked the request pool; the watchdog restarted the app three times. Full write-up: `plan/incident-2026-12-07-cerberus-pool-deadlock.md`.
 - **Fix:** statements on `appSql` run on their own pools (`DB_STATEMENT_POOL_MAX`, default 5 each for requests and background), never the pool their caller holds a connection of.
@@ -132,6 +142,7 @@ Orchestrated: 6 workstreams on low effort in worktrees, merged one at a time on 
 - **Also seen:** "Stop receiving" on Email › Setup › Mailboxes switches one mailbox off; it says nothing about the domain receiving — the domain switch sits on the domain page. Not changed here.
 - **Owner action:** Cloudflare MX for cerberusblue.com → `10 inbound-smtp.eu-north-1.amazonaws.com` (the receipt rule follows report.mail.domains on the control plane; the box key cannot read it).
 - **Next:** rides the next `v*` tag to reach os.cerberusblue.com.
+- **Correction (same day, Ony gets no mail on o.yan@):** the "receipt rule follows report.mail.domains" line above is wrong for cerberus. cerberus is self-hosted and not enrolled, so the control plane never syncs it, and the 12-02 hand setup was sending-only with **no receipt rule**. With the MX now on `inbound-smtp.eu-north-1`, SES has no rule for cerberusblue.com and the mail never reaches the box. DNS is correct. **Owner action (AWS console, account 234768039527, eu-north-1):** SES → Email receiving → rule set `ee-mail` → rule `ee-cerberusblue`: recipient `cerberusblue.com`, spam/virus scan on, one S3 action (bucket `ee-mail-inbound-234768039527-eu-north-1`, prefix `cerberusblue/`, SNS topic `ee-cerberusblue-inbound`). The 12-02 "delivered" test to a.bueckner@ went to Outlook (MX still Microsoft then). Gap: no tool shows managed receiving state, and nothing syncs a non-enrolled managed box's rule.
 
 ## 2026-12-04 — Release v0.5.62 (round 6; tag on `81e4934e`)
 

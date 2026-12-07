@@ -5,7 +5,6 @@
   import type { load } from './+page.server'
   import ArchiveIcon from '@lucide/svelte/icons/archive'
   import DownloadIcon from '@lucide/svelte/icons/download'
-  import ExternalLinkIcon from '@lucide/svelte/icons/external-link'
   import FileIcon from '@lucide/svelte/icons/file'
   import LockIcon from '@lucide/svelte/icons/lock'
   import Maximize2Icon from '@lucide/svelte/icons/maximize-2'
@@ -20,6 +19,7 @@
   import { resolve } from '$app/paths'
   import ArchiveBanner from '../../../../components/archive-banner.svelte'
   import DocEditor from '../../../../components/doc-editor.svelte'
+  import HtmlFile from '../../../../components/html-file.svelte'
   import RevisionsPanel from '../../../../components/revisions-panel.svelte'
   import ShareDialog from '../../../../components/share-dialog.svelte'
   import ErrorNotice from '$lib/components/error-notice.svelte'
@@ -82,12 +82,8 @@
   const kindLabel = $derived(KIND_LABEL[driveItemKind(data.file)]())
   const dated = $derived(data.file.dated ? datedLabel(data.file.dated) : null)
   let sharing = $state(false)
-  /** HTML files: the rendered page or its source text (view state only). */
-  let htmlView = $state<'page' | 'source'>('page')
-  const HTML_VIEWS = [
-    ['page', m.drive_file_html_view_page],
-    ['source', m.drive_file_html_view_source],
-  ] as const
+  /** HTML files: the page's frame, which may hold unsaved answers. */
+  let htmlFile = $state<HtmlFile | null>(null)
 
   /** Closing the viewer returns to Messages when opened from there, else the folder the file is in (or the path's root). */
   const back = $derived.by(() => {
@@ -168,7 +164,9 @@
   }
 
   async function restore(revisionId: string) {
+    if (htmlFile && !htmlFile.mayDiscard()) return
     await driveApi.restoreRevision(data.file.id, revisionId)
+    htmlFile?.reset()
     await invalidateAll()
   }
 
@@ -470,50 +468,22 @@
                 </p>{/if}
             {/if}
           {:else if data.kind === 'html'}
-            <div class="flex items-center justify-between gap-2 border-b px-3 py-2">
-              <div
-                class="inline-flex rounded-md border p-0.5 text-sm"
-                role="group"
-                aria-label={m.drive_file_html_show_as()}
-              >
-                {#each HTML_VIEWS as [value, label] (value)}
-                  <button
-                    type="button"
-                    class="rounded px-2.5 py-1 {htmlView === value
-                      ? 'bg-muted font-medium text-foreground'
-                      : 'text-muted-foreground hover:text-foreground'}"
-                    aria-pressed={htmlView === value}
-                    onclick={() => (htmlView = value)}>{label()}</button
-                  >
-                {/each}
-              </div>
-              {#if data.viewUrl}
-                <a
-                  href={data.viewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                  data-testid="drive-html-open"
-                  ><ExternalLinkIcon class="size-4" aria-hidden="true" /> {m.drive_file_open_new_tab()}</a
-                >
-              {/if}
-            </div>
-            {#if htmlView === 'page' && data.viewUrl}
-              <iframe
-                src={data.viewUrl}
-                title={data.file.name}
-                sandbox="allow-scripts"
-                referrerpolicy="no-referrer"
-                class="min-h-[75vh] w-full flex-1 bg-white"
-                data-testid="drive-html"
-              ></iframe>
-            {:else if data.textError}
-              {@render tooLarge(data.textError)}
-            {:else}
-              <pre
-                class="flex-1 overflow-auto px-6 py-5 text-sm whitespace-pre-wrap"
-                data-testid="drive-html-source">{data.text}</pre>
-            {/if}
+            {#snippet htmlTooLarge()}{@render tooLarge(data.textError ?? '')}{/snippet}
+            {#key data.file.id}
+              <HtmlFile
+                bind:this={htmlFile}
+                file={data.file}
+                viewUrl={data.viewUrl}
+                text={data.text}
+                sha256={data.htmlSha256}
+                canSave={data.canEdit && !data.file.archivedAt && data.htmlSha256 !== null}
+                tooLarge={data.textError ? htmlTooLarge : null}
+                onsaved={async (f) => {
+                  saved = f
+                  await invalidateAll()
+                }}
+              />
+            {/key}
           {:else if data.kind === 'image'}
             <div class="flex flex-1 items-center justify-center bg-muted/30 p-4">
               <img

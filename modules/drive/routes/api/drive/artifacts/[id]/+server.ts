@@ -1,5 +1,6 @@
 import type { RequestHandler } from '$lib/module-kit/types'
-import { driveJson, driveService, requestActor } from '../../../../../seam'
+import { z } from 'zod'
+import { driveJson, driveService, parseBody, requestActor } from '../../../../../seam'
 import { driveViewUrl } from '$lib/server/drive-view'
 import { artifactViewFor } from '../../../../../artifact-tools'
 
@@ -12,3 +13,13 @@ export const GET: RequestHandler = async (event) => {
   if (actor.kind !== 'user') throw new Error('requestActor returned a non-person actor')
   return driveJson(event, async () => artifactViewFor(await driveService(), actor.userId, event.params.id, async (s) => driveViewUrl(s)))
 }
+
+const body = z.object({ content: z.string().min(1), baseSha256: z.string().regex(/^[0-9a-f]{64}$/) }).strict()
+
+/** PUT: the page as the person filled it in, a new version (= artifacts.update with content); refused when the file changed since `baseSha256`. */
+export const PUT: RequestHandler = (event) =>
+  driveJson(event, async () => {
+    const actor = requestActor(event)
+    const b = await parseBody(event.request, body)
+    return (await driveService()).writeHtml(actor, event.params.id, b.content, { baseSha256: b.baseSha256 })
+  })

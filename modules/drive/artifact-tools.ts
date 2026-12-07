@@ -250,7 +250,7 @@ export function createArtifactTools(deps: ArtifactToolDeps): ToolDescriptor[] {
       name: 'artifacts.create',
       module: DRIVE_MODULE_ID,
       summary:
-        'Create an artifact in Drive: a rendered HTML page (kind "page": content = the whole HTML document, inline CSS/JS, images as https or data: URLs) or a slide deck (kind "deck": slides = [{ html } or { markdown }], each laid out on a 1920×1080 stage; css = styles for all slides). Use it for pitch decks, one-pagers, layouts, carousels, mockups — anything visual. The person sees it rendered next to the chat, and it updates when you change it (artifacts.update). Lands in their Drive as theirs (folder_id, omit for the top level).',
+        'Create an artifact in Drive: a rendered HTML page (kind "page": content = the whole HTML document, inline CSS/JS, images as https or data: URLs; storage, downloads and network calls are blocked, so a page people fill in saves through Drive’s Save version button: parent.postMessage({type:"ee-page:changed"},"*") on every change, and on a message {type:"ee-page:save",id} answer {type:"ee-page:html",id,html} with the whole document, answers included) or a slide deck (kind "deck": slides = [{ html } or { markdown }], each laid out on a 1920×1080 stage; css = styles for all slides). Use it for pitch decks, one-pagers, layouts, carousels, mockups — anything visual. The person sees it rendered next to the chat, and it updates when you change it (artifacts.update). Lands in their Drive as theirs (folder_id, omit for the top level).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof createInput>, output: unknown) => {

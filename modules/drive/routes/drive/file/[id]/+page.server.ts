@@ -24,7 +24,8 @@ const TEXT_PREVIEW_TOO_LARGE = 'This file is too large to preview, download it i
  * get the in-place editor (D2: `content` is its text); everyone else the
  * preview: Markdown rendered and sanitized server side, CSV parsed into a
  * table, HTML as the page itself (a sandboxed frame from /api/drive/view,
- * its source text alongside), images and PDF from the content endpoint,
+ * its source text alongside; a page people fill in saves as a new version,
+ * components/html-file.svelte), images and PDF from the content endpoint,
  * else a download.
  * Revisions are listed with their authors (Markdown/CSV and office files
  * keep one per save; any file has them once an upload replaced it).
@@ -42,6 +43,8 @@ export const load = (async (event) => {
     let table: { rows: string[][]; truncated: boolean } | null = null
     let content: string | null = null
     let viewUrl: string | null = null
+    /** The content an HTML page's save starts from (null: not HTML, or too large to edit in place). */
+    let htmlSha256: string | null = null
     if (kind === 'html' && actor.kind === 'user') {
       viewUrl = driveViewUrl({ userId: actor.userId, folderId: info.file.parentId ?? null, fileId: info.file.id, fileName: info.file.name })
     }
@@ -50,7 +53,11 @@ export const load = (async (event) => {
     if (previewsText && info.file.size! > TEXT_PREVIEW_MAX_BYTES) {
       textError = TEXT_PREVIEW_TOO_LARGE
     } else if (previewsText) {
-      content = (await drive.readText(actor, event.params.id)).content
+      if (kind === 'html') {
+        const read = await drive.readFile(actor, event.params.id)
+        content = new TextDecoder().decode(read.bytes)
+        htmlSha256 = read.file.sha256
+      } else content = (await drive.readText(actor, event.params.id)).content
       if (kind === 'markdown') html = renderDriveMarkdown(content)
       else if (kind === 'csv') {
         const rows = parseCsv(content)
@@ -75,6 +82,7 @@ export const load = (async (event) => {
       textError,
       table,
       viewUrl,
+      htmlSha256,
       revisions,
       authors,
       editable,

@@ -345,6 +345,12 @@ export const driveApi = {
   readText: (fileId: string) => call<{ content: string }>(`/api/drive/files/${fileId}/text`),
   writeText: (fileId: string, content: string, session: string) =>
     call<{ file: DriveItem }>(`/api/drive/files/${fileId}/text`, send('PUT', { content, session })),
+  /** An HTML page as the person filled it in: a new version, refused (`conflict`) when the file is no longer `baseSha256`. */
+  writeHtml: (fileId: string, content: string, baseSha256: string) =>
+    call<{ file: DriveItem; revision: { id: string; sha256: string } }>(
+      `/api/drive/artifacts/${fileId}`,
+      send('PUT', { content, baseSha256 }),
+    ),
   /** A last save while the page goes away (keepalive outlives the unload); its result is not waited for. */
   writeTextOnExit: (fileId: string, content: string, session: string) =>
     fetch(`/api/drive/files/${fileId}/text`, {
