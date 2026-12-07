@@ -424,7 +424,6 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   ),
   inbox_labels: meta(personalMailbox('t.mailbox_id'), ['id', 'mailbox_id', 'created_by', 'created_at'], ['name', 'color']),
   inbox_message_labels: full,
-  mailbox_catch_alls: full,
   // Drafts (0250): as private as the mailbox they are in.
   inbox_drafts: meta(
     personalMailbox('t.mailbox_id'),

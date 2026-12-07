@@ -219,6 +219,11 @@
     {
       "module": "email",
       "payload": null,
+      "type": "email.mailbox_ai_set"
+    },
+    {
+      "module": "email",
+      "payload": null,
       "type": "email.mailbox_alias_added"
     },
     {
@@ -21562,6 +21567,352 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentBase64": {
+                  "contentEncoding": "base64",
+                  "description": "the file bytes, base64",
+                  "format": "base64",
+                  "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+                  "type": "string"
+                },
+                "contentType": {
+                  "description": "the mime type",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "filename": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contentBase64",
+                "contentType",
+                "filename"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "bcc": {
+            "type": "string"
+          },
+          "body": {
+            "description": "plain text",
+            "type": "string"
+          },
+          "cc": {
+            "type": "string"
+          },
+          "mailboxId": {
+            "description": "the mailbox it will go out from (one you read)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "mode": {
+            "default": "new",
+            "enum": [
+              "new",
+              "reply",
+              "replyAll",
+              "forward"
+            ],
+            "type": "string"
+          },
+          "parentId": {
+            "description": "the mail replied to or forwarded (required unless mode is new)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "description": "recipients as typed, comma-separated; may be unfinished",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_create",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "draftId": {
+            "description": "the draft id (email.draft_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "version": {
+            "description": "the draft’s version you read: a draft changed since is refused, not overwritten",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "mailboxId": {
+            "description": "the mailbox id (email.mailbox_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_list",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "draftId": {
+            "description": "the draft id (email.draft_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draftId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_read",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "external"
+      },
+      "auditClass": "external",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "draftId": {
+            "description": "the draft id (email.draft_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "version": {
+            "description": "the draft’s version you read: a draft changed since is refused, not overwritten",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_send",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "addAttachments": {
+            "default": [],
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentBase64": {
+                  "contentEncoding": "base64",
+                  "description": "the file bytes, base64",
+                  "format": "base64",
+                  "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+                  "type": "string"
+                },
+                "contentType": {
+                  "description": "the mime type",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "filename": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "contentBase64",
+                "contentType",
+                "filename"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "bcc": {
+            "type": "string"
+          },
+          "body": {
+            "description": "plain text",
+            "type": "string"
+          },
+          "cc": {
+            "type": "string"
+          },
+          "draftId": {
+            "description": "the draft id (email.draft_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "mailboxId": {
+            "description": "send from another mailbox you read (new mail only)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "removeAttachmentIds": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "description": "recipients as typed, comma-separated; may be unfinished",
+            "type": "string"
+          },
+          "version": {
+            "description": "the draft’s version you read: a draft changed since is refused, not overwritten",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "draftId",
+          "version"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.draft_update",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "listId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -22664,6 +23015,39 @@
     {
       "approval": {
         "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "todoId": {
+            "description": "a to-do of a mail (email.mail_read aiNotes.todos)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "todoId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.mail_todo_to_task",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": false,
         "risk": null
       },
@@ -23003,6 +23387,47 @@
         "roles": [
           "admin",
           "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "mailboxId": {
+            "description": "the mailbox id (email.mailbox_list)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "replies": {
+            "description": "prepare a reply as a draft when a mail needs one (never sent by itself)",
+            "type": "boolean"
+          },
+          "triage": {
+            "description": "to-dos or a short summary above arrived mail",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mailboxId"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.mailbox_set_ai",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
         ]
       }
     },

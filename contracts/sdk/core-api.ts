@@ -3550,6 +3550,69 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.draft_create": {
+    input: {
+      "attachments"?: Array<{
+        "contentBase64": string
+        "contentType": string
+        "filename": string
+      }>
+      "bcc"?: string
+      "body"?: string
+      "cc"?: string
+      "mailboxId": string
+      "mode"?: "new" | "reply" | "replyAll" | "forward"
+      "parentId"?: string
+      "subject"?: string
+      "to"?: string
+    }
+    output: unknown
+  }
+  "email.draft_delete": {
+    input: {
+      "draftId": string
+      "version": number
+    }
+    output: unknown
+  }
+  "email.draft_list": {
+    input: {
+      "mailboxId": string
+    }
+    output: unknown
+  }
+  "email.draft_read": {
+    input: {
+      "draftId": string
+    }
+    output: unknown
+  }
+  "email.draft_send": {
+    input: {
+      "draftId": string
+      "version": number
+    }
+    output: unknown
+  }
+  "email.draft_update": {
+    input: {
+      "addAttachments"?: Array<{
+        "contentBase64": string
+        "contentType": string
+        "filename": string
+      }>
+      "bcc"?: string
+      "body"?: string
+      "cc"?: string
+      "draftId": string
+      "mailboxId"?: string
+      "removeAttachmentIds"?: Array<string>
+      "subject"?: string
+      "to"?: string
+      "version": number
+    }
+    output: unknown
+  }
   "email.flow_create": {
     input: {
       "listId"?: string
@@ -3750,6 +3813,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.mail_todo_to_task": {
+    input: {
+      "todoId": string
+    }
+    output: unknown
+  }
   "email.mailbox_admin": {
     input: Record<string, never>
     output: unknown
@@ -3809,6 +3878,14 @@ export type CoreApiTools = {
       "domainId": string
       "localPart": string
       "mailboxId": string
+    }
+    output: unknown
+  }
+  "email.mailbox_set_ai": {
+    input: {
+      "mailboxId": string
+      "replies"?: boolean
+      "triage"?: boolean
     }
     output: unknown
   }
@@ -7145,6 +7222,12 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.domain_set_catch_all",
   "email.domain_set_receiving",
   "email.domain_set_tracking",
+  "email.draft_create",
+  "email.draft_delete",
+  "email.draft_list",
+  "email.draft_read",
+  "email.draft_send",
+  "email.draft_update",
   "email.flow_create",
   "email.flow_delete",
   "email.flow_list",
@@ -7170,6 +7253,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mail_read",
   "email.mail_send",
   "email.mail_star",
+  "email.mail_todo_to_task",
   "email.mailbox_admin",
   "email.mailbox_alias_add",
   "email.mailbox_alias_remove",
@@ -7179,6 +7263,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mailbox_delete",
   "email.mailbox_list",
   "email.mailbox_set_address",
+  "email.mailbox_set_ai",
   "email.mailbox_set_disabled",
   "email.mailbox_set_owner",
   "email.recipient_suggest",
