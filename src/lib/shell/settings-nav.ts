@@ -43,6 +43,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   // for the same dropdown was removed, not moved.
   // Every plugin, on or off, and the switch (owner, 2026-11-12) — owner and admins.
   section('modules', () => m.settings_section_plugins(), '/settings/modules'),
+  // Read-only checks of this company's own server — owner and admins.
+  section('security', () => m.settings_section_security(), '/settings/security'),
   // Updating eigenEnterprise on this server (ee does it) — owner and admins.
   section('updates', () => m.settings_section_updates(), '/settings/updates'),
   // Where Drive keeps its files: this server's disk or an S3 bucket (plan/phase-drive-storage.md) — owner and admins.

@@ -64,6 +64,14 @@ describe('notification inbox', () => {
     expect(after.unread).toBe(1)
   })
 
+  it('a critical security finding comes in its own list (securityAlerts), unread until marked', async () => {
+    const item = { key: 'security:console_https:t', kind: 'security' as const, title: 'T', detail: 'D', href: '/settings/security', at: '2026-12-07T06:00:00.000Z' }
+    const read = new Set<string>()
+    const deps = { sources: async () => [item], reads: { readKeys: async () => read, markRead: async (_: string, keys: string[]) => keys.forEach((k) => read.add(k)) } }
+    expect(await loadInbox(deps, 'ana')).toMatchObject({ items: [], serverAlerts: [], securityAlerts: [{ key: item.key, unread: true }], unread: 1 })
+    expect((await markInboxRead(deps, 'ana', [item.key])).securityAlerts[0]!.unread).toBe(false)
+  })
+
   it('a slot ee restarted comes in its own list (serverAlerts), unread until marked', async () => {
     const alert: InboxSourceItem = { key: 'server:k1', kind: 'server', title: 'eigenEnterprise was restarted', detail: 'x', href: '/m/website/settings', at: '2026-11-06T00:00:00Z' }
     const d = setup([item('a', '2026-11-01T00:00:00Z'), alert])

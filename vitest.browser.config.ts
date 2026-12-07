@@ -94,6 +94,7 @@ export default defineConfig({
       'src/routes/(nucleus)/settings/members/members-page.svelte.spec.ts',
       'src/routes/(nucleus)/settings/org/org-page.svelte.spec.ts',
       'src/lib/components/settings/ai-usage-overview.svelte.spec.ts',
+      'src/lib/components/settings/security-checks.svelte.spec.ts',
       'src/lib/components/ai-usage-meter.svelte.spec.ts',
       'src/lib/components/settings/logo-cropper.svelte.spec.ts',
       'modules/brand/routes/brand/material/flyer-preview.svelte.spec.ts',

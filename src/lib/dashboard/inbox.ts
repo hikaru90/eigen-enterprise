@@ -64,5 +64,15 @@ export const inboxSchema = z.object({
       nextAt: z.string().nullable(),
     })
     .nullable(),
+  /** The last security checks (security.status): open findings and when they ran; null for everyone but the owner and admins. */
+  security: z
+    .object({
+      critical: z.number().int(),
+      attention: z.number().int(),
+      unknown: z.number().int(),
+      checkedAt: z.string().nullable(),
+      href: z.string(),
+    })
+    .nullable(),
 })
 export type Inbox = z.infer<typeof inboxSchema>

@@ -7,6 +7,7 @@ function deps(active: string[], answers: Record<string, (input: Record<string, u
   const calls: string[] = []
   return {
     calls,
+    admin: false,
     now: () => NOW,
     active: async (id) => active.includes(id),
     run: async <T,>(tool: string, input: unknown) => {
@@ -21,8 +22,24 @@ function deps(active: string[], answers: Record<string, (input: Record<string, u
 describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
   it('a switched-off module is null and its tools are never run', async () => {
     const d = deps([], {})
-    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null })
+    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null })
     expect(d.calls).toEqual([])
+  })
+
+  it('security: the open findings and when they were checked, for the owner and admins only', async () => {
+    const answers = {
+      'security.status': () => ({ counts: { critical: 1, attention: 2, unknown: 3, ok: 9, accepted: 1 }, lastCheckedAt: '2026-12-03T03:00:00.000Z' }),
+    }
+    expect((await buildInbox({ ...deps([], answers), admin: true })).security).toEqual({
+      critical: 1,
+      attention: 2,
+      unknown: 3,
+      checkedAt: '2026-12-03T03:00:00.000Z',
+      href: '/settings/security',
+    })
+    const member = deps([], answers)
+    expect((await buildInbox(member)).security).toBeNull()
+    expect(member.calls).toEqual([])
   })
 
   it('messages: the unread total and the conversations with unread, newest message first, linked', async () => {

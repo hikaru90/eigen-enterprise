@@ -24,6 +24,8 @@ const RULES: Record<Capability, (role: MemberRole | null) => boolean> = {
   'export.manage': (role) => role === 'owner',
   // Updating the server takes a safety copy first and can be rolled back: owner and admins.
   'updates.manage': isAdminRole,
+  // The checks name people, keys and gaps: owner and admins.
+  'security.manage': isAdminRole,
   // Switching a plugin off takes it away from the whole company: owner and admins.
   'modules.manage': isAdminRole,
   'website.manage': isAdminRole,

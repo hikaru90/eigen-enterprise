@@ -61,15 +61,21 @@ export async function markRecoveryCodePending(env: NodeJS.ProcessEnv = process.e
   await writeFile(join(resolveCompanyKeysDir(env), PENDING_MARKER), `${new Date().toISOString()}\n`, { mode: 0o600 })
 }
 
-/** The recovery code the owner has not seen yet, once: taking it marks it shown. Null when none is pending. */
-export async function takePendingRecoveryCode(env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
-  const marker = join(resolveCompanyKeysDir(env), PENDING_MARKER)
+/** Whether the owner still has to be shown the recovery code. Only looks: nothing is marked or unsealed. */
+export async function recoveryCodePending(env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   try {
-    await stat(marker)
+    await stat(join(resolveCompanyKeysDir(env), PENDING_MARKER))
+    return true
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return false
     throw err
   }
+}
+
+/** The recovery code the owner has not seen yet, once: taking it marks it shown. Null when none is pending. */
+export async function takePendingRecoveryCode(env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+  if (!(await recoveryCodePending(env))) return null
+  const marker = join(resolveCompanyKeysDir(env), PENDING_MARKER)
   const { recoveryCode } = await companyBackupKey(env)
   await rm(marker)
   return recoveryCode

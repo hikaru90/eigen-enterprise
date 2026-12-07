@@ -1,4 +1,5 @@
 import type { Inbox } from '$lib/dashboard/inbox'
+import { SECURITY_HREF, type SecurityView } from '$lib/security/types'
 
 /**
  * dashboard.inbox (wish 57d4249f): the dashboard's sections, each read through the module's own
@@ -8,6 +9,8 @@ import type { Inbox } from '$lib/dashboard/inbox'
 export type InboxDeps = {
   now: () => Date
   active: (moduleId: string) => Promise<boolean>
+  /** The caller is the owner or an admin (the Security section is theirs). */
+  admin: boolean
   run: <T>(tool: string, input: unknown) => Promise<T>
 }
 
@@ -144,12 +147,17 @@ async function recap(d: InboxDeps): Promise<Inbox['recap']> {
   return d.run<NonNullable<Inbox['recap']>>('recap.latest', {})
 }
 
+async function security(d: InboxDeps): Promise<Inbox['security']> {
+  const { counts, lastCheckedAt } = await d.run<SecurityView>('security.status', {})
+  return { critical: counts.critical, attention: counts.attention, unknown: counts.unknown, checkedAt: lastCheckedAt, href: SECURITY_HREF }
+}
+
 async function when<T>(d: InboxDeps, moduleId: string, read: (d: InboxDeps) => Promise<T>): Promise<T | null> {
   return (await d.active(moduleId)) ? read(d) : null
 }
 
 export async function buildInbox(d: InboxDeps): Promise<Inbox> {
-  const [m, w, c, t, e, f, r] = await Promise.all([
+  const [m, w, c, t, e, f, r, s] = await Promise.all([
     when(d, 'messages', messages),
     when(d, 'coworkers', coworkers),
     when(d, 'calls', calls),
@@ -157,6 +165,7 @@ export async function buildInbox(d: InboxDeps): Promise<Inbox> {
     when(d, 'email', email),
     when(d, 'drive', drive),
     when(d, 'recap', recap),
+    d.admin ? security(d) : null,
   ])
-  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f, recap: r }
+  return { messages: m, coworkers: w, calls: c, today: t, email: e, drive: f, recap: r, security: s }
 }

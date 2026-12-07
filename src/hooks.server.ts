@@ -27,6 +27,7 @@ import { platformAiFromEnv } from '$lib/server/llm/platform-llm'
 import { runWithRequestAiContext } from '$lib/server/llm/request-context'
 import { reportSpeechModelsAtStartup } from '$lib/server/llm/speech-models'
 import { startNotificationDispatchTicker } from '$lib/server/memory/notification-dispatch-ticker'
+import { startSecurityTicker } from '$lib/server/security/live'
 import { startReleaseNoticeTicker } from '$lib/server/updates/live'
 import { logOpsStartupDiagnostics } from '$lib/server/ops/startup-diagnostics'
 import { pluginHandle } from '$lib/server/plugins/handle'
@@ -60,6 +61,8 @@ if (!building) {
   startReleaseNoticeTicker()
   // ee's watchdog restarted a hung slot: one push to the owner and a bell item (incident 2026-12-03, step 10).
   startWatchdogNoticeTicker()
+  // The read-only security checks of this install, once a day (Settings → Security).
+  startSecurityTicker()
   // Composition root: kernel → orchestrator → chat gateway. bootApp memoizes,
   // so repeated hook loads boot once per process; a failed boot logs and fails
   // loud (unhandled rejection) — the memo is cleared so the next call retries.

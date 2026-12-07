@@ -83,6 +83,7 @@ import { _driveStorageDeps, load as driveStorage } from './settings/drive-storag
 import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
+import { _securityDeps, load as security } from './settings/security/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
 
 type Load = (event: never) => Promise<unknown>
@@ -96,6 +97,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/drive-storage': { path: '/settings/drive-storage', load: driveStorage as Load },
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
+  '/settings/security': { path: '/settings/security', load: security as Load },
   '/settings/updates': { path: '/settings/updates', load: updates as Load },
   '/m/website': { path: '/m/website', load: website as Load },
   '/brand/extract': { path: '/brand/extract', load: brandExtract as Load },
@@ -143,6 +145,7 @@ describe('role-aware UI: the capability set and the route guards agree', () => {
       }) as never
     _driveStorageDeps.admin = () => ({ get: async () => ({ backend: 'local', s3: null, copy: { state: 'idle' } }) }) as never
     _exportDeps.port = async () => ({ list: async () => [] }) as never
+    _securityDeps.run = (async () => ({})) as never
     _updatesDeps.client = () =>
       ({
         upgrade: async () => {
@@ -201,6 +204,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
       '/settings/export',
       '/settings/members',
       '/settings/modules',
+      '/settings/security',
       '/settings/updates',
     ])
     roleMock.mockResolvedValue('member')

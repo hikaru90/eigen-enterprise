@@ -135,7 +135,7 @@ describe('nucleus page server load', () => {
         { id: 'a1', name: 'Al', image: null, kind: 'human', title: null },
       ],
     }
-  const INBOX = { messages: { unread: 0, conversations: [] }, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null }
+  const INBOX = { messages: { unread: 0, conversations: [] }, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null }
 
   it('a managed box asks for the domain and the sender too (no keys) until a sender exists; buying where EE_DOMAINS_* is set', async () => {
     isCompanyProviderReadyMock.mockResolvedValue(true)

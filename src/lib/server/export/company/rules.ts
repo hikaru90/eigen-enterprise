@@ -455,6 +455,10 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- Notifications, dashboard digest, reminders (0192, 0193) ----------------
   // Which inbox items a person has seen: keys and times only.
   notification_reads: full,
+  // Settings → Security (0253): what the owner sees there (people, key names and hosts; never a key).
+  security_check: full,
+  security_history: full,
+  security_run: full,
   // The brain's company digest every member reads (observations, counts per person × module).
   pattern_digest: full,
   calendar_reminders_sent: full,
