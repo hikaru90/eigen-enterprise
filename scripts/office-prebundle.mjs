@@ -29,6 +29,13 @@ export function bareImports(source) {
 }
 
 /**
+ * Files under <format>/ that only the server loads, never the browser: text.ts, the agent text
+ * (plan/phase-office-files.md §3), and page-images.ts, PDF pages drawn for the vision model with a
+ * native library (@napi-rs/canvas) that cannot be pre-bundled.
+ */
+const SERVER_ONLY = new Set(['text.ts', 'page-images.ts'])
+
+/**
  * Every bare import under `dir` in shipped office code (no specs, no test utils), sorted.
  * @param {string} dir
  * @returns {string[]}
@@ -45,8 +52,7 @@ export function officePrebundle(dir) {
         continue
       }
       if (!/\.(ts|svelte)$/.test(entry.name) || /\.(spec|test)\.ts$/.test(entry.name) || entry.name.endsWith('.d.ts')) continue
-      // <format>/text.ts: the server-side agent text (plan/phase-office-files.md §3), never in the browser.
-      if (entry.name === 'text.ts') continue
+      if (SERVER_ONLY.has(entry.name)) continue
       for (const dep of bareImports(readFileSync(p, 'utf8'))) {
         // Svelte is the Svelte plugin's to handle, never pre-bundled.
         if (dep === 'svelte' || dep.startsWith('svelte/')) continue

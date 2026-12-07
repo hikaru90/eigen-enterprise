@@ -36,6 +36,8 @@ describe('office pre-bundle list (dev only: no mid-interaction reloads)', () => 
     await writeFile(path.join(root, 'pdf', 'test-utils', 'build.ts'), `import { zipSync } from 'only-in-tests'`)
     // The agent-text extractors run only on the server (plan §3): never in the browser bundle.
     await writeFile(path.join(root, 'pdf', 'text.ts'), `const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')`)
+    // PDF pages as images for the vision model: server only, with a native library no bundler can read.
+    await writeFile(path.join(root, 'pdf', 'page-images.ts'), `const { createCanvas } = await import('@napi-rs/canvas')`)
     // Svelte itself is the plugin's to handle, never pre-bundled.
     await writeFile(path.join(root, 'pdf', 'store.ts'), `import { onMount } from 'svelte'\nimport { fade } from 'svelte/transition'`)
     expect(officePrebundle(root)).toEqual(['@lucide/svelte/icons/x', 'pdf-lib'])
