@@ -131,6 +131,15 @@ describe('diffContracts — tools', () => {
     expect(breaking(diffContracts(contract([tight]), contract([loose])))).toEqual([])
   })
 
+  it('a record’s allowed keys follow the enum rules: gaining one is compatible, an input losing one is breaking', () => {
+    const widths = (keys: string[]) => obj({ widths: { type: 'object', propertyNames: { type: 'string', enum: keys }, additionalProperties: { type: 'string' } } })
+    const a = tool('x.t', { input: widths(['a']), output: widths(['a']) })
+    const ab = tool('x.t', { input: widths(['a', 'b']), output: widths(['a', 'b']) })
+    expect(breaking(diffContracts(contract([a]), contract([ab])))).toEqual([])
+    const lost = tool('x.t', { input: widths(['a']), output: widths(['a', 'b']) })
+    expect(breaking(diffContracts(contract([ab]), contract([lost])))).toEqual(['tool:x.t.input.widths.{key}'])
+  })
+
   it('an output enum gaining a value is compatible (consumers tolerate unknown values); a retyped one stays breaking', () => {
     const a = tool('x.t', { output: obj({ kind: { type: 'string', enum: ['a'] } }, ['kind']) })
     const ab = tool('x.t', { output: obj({ kind: { type: 'string', enum: ['a', 'b'] } }, ['kind']) })

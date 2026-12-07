@@ -762,6 +762,18 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.set_week_view": {
+    input: {
+      "week": "work" | "full"
+    }
+    output: unknown
+  }
+  "calendar.set_work_days": {
+    input: {
+      "days": Array<"MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU">
+    }
+    output: unknown
+  }
   "calendar.settings_get": {
     input: Record<string, never>
     output: unknown
@@ -1774,6 +1786,13 @@ export type CoreApiTools = {
         "nextAt": string | null
         "timeZone": string | null
       }) | null
+      "security": ({
+        "attention": number
+        "checkedAt": string | null
+        "critical": number
+        "href": string
+        "unknown": number
+      }) | null
       "today": ({
         "date": string
         "events": Array<{
@@ -1862,20 +1881,20 @@ export type CoreApiTools = {
   "dashboard.sections": {
     input: Record<string, never>
     output: {
-      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
-      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
       "widths"?: Record<string, "full" | "half" | "quarter">
     }
   }
   "dashboard.set_sections": {
     input: {
-      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
-      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
       "widths"?: Record<string, "full" | "half" | "quarter">
     }
     output: {
-      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
-      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive">
+      "hidden": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
+      "order": Array<"brain" | "needs_you" | "recap" | "messages" | "coworkers" | "calls" | "today" | "email" | "drive" | "security">
       "widths"?: Record<string, "full" | "half" | "quarter">
     }
   }
@@ -5274,7 +5293,7 @@ export type CoreApiTools = {
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite"
         "title": string
         "unread": boolean
       }>
@@ -5302,6 +5321,15 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
+      "securityAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "security"
         "title": string
         "unread": boolean
       }>
@@ -5322,12 +5350,13 @@ export type CoreApiTools = {
       "keys": Array<string>
     }
     output: {
+      "gone": Array<string>
       "items": Array<{
         "at": string
         "detail": string
         "href": string
         "key": string
-        "kind": "question" | "task" | "task_update" | "coworker" | "recap"
+        "kind": "question" | "task" | "task_update" | "coworker" | "recap" | "calendar_invite"
         "title": string
         "unread": boolean
       }>
@@ -5355,6 +5384,15 @@ export type CoreApiTools = {
         "href": string
         "key": string
         "kind": "reminder"
+        "title": string
+        "unread": boolean
+      }>
+      "securityAlerts": Array<{
+        "at": string
+        "detail": string
+        "href": string
+        "key": string
+        "kind": "security"
         "title": string
         "unread": boolean
       }>
@@ -5377,6 +5415,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number
     }
   }
@@ -5386,6 +5425,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "taskEmailsEnabled"?: boolean
       "timezoneOffsetMinutes": number
     }
     output: {
@@ -5394,6 +5434,7 @@ export type CoreApiTools = {
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
       "message": string
+      "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number
     }
   }
@@ -5746,6 +5787,187 @@ export type CoreApiTools = {
         "subtitle": string | null
         "title": string
       }>
+    }
+  }
+  "security.accept": {
+    input: {
+      "check_id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+      "note": string
+    }
+    output: {
+      "checks": Array<{
+        "accepted": ({
+          "at": string
+          "by": string | null
+          "note": string
+        }) | null
+        "fix": string
+        "found": string
+        "href": string
+        "id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "items": Array<{
+          "detail": string | null
+          "label": string
+        }>
+        "listing": boolean
+        "since": string | null
+        "status": "critical" | "attention" | "unknown" | "ok"
+        "title": string
+        "why": string
+      }>
+      "counts": {
+        "accepted": number
+        "attention": number
+        "critical": number
+        "ok": number
+        "unknown": number
+      }
+      "history": Array<{
+        "at": string
+        "by": string | null
+        "checkId": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "event": "appeared" | "worse" | "changed" | "resolved" | "accepted" | "accept_undone"
+        "id": string
+        "note": string | null
+        "status": "critical" | "attention"
+        "title": string
+      }>
+      "lastCheckedAt": string | null
+      "running": boolean
+    }
+  }
+  "security.check_now": {
+    input: Record<string, never>
+    output: {
+      "checks": Array<{
+        "accepted": ({
+          "at": string
+          "by": string | null
+          "note": string
+        }) | null
+        "fix": string
+        "found": string
+        "href": string
+        "id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "items": Array<{
+          "detail": string | null
+          "label": string
+        }>
+        "listing": boolean
+        "since": string | null
+        "status": "critical" | "attention" | "unknown" | "ok"
+        "title": string
+        "why": string
+      }>
+      "counts": {
+        "accepted": number
+        "attention": number
+        "critical": number
+        "ok": number
+        "unknown": number
+      }
+      "history": Array<{
+        "at": string
+        "by": string | null
+        "checkId": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "event": "appeared" | "worse" | "changed" | "resolved" | "accepted" | "accept_undone"
+        "id": string
+        "note": string | null
+        "status": "critical" | "attention"
+        "title": string
+      }>
+      "lastCheckedAt": string | null
+      "running": boolean
+    }
+  }
+  "security.status": {
+    input: Record<string, never>
+    output: {
+      "checks": Array<{
+        "accepted": ({
+          "at": string
+          "by": string | null
+          "note": string
+        }) | null
+        "fix": string
+        "found": string
+        "href": string
+        "id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "items": Array<{
+          "detail": string | null
+          "label": string
+        }>
+        "listing": boolean
+        "since": string | null
+        "status": "critical" | "attention" | "unknown" | "ok"
+        "title": string
+        "why": string
+      }>
+      "counts": {
+        "accepted": number
+        "attention": number
+        "critical": number
+        "ok": number
+        "unknown": number
+      }
+      "history": Array<{
+        "at": string
+        "by": string | null
+        "checkId": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "event": "appeared" | "worse" | "changed" | "resolved" | "accepted" | "accept_undone"
+        "id": string
+        "note": string | null
+        "status": "critical" | "attention"
+        "title": string
+      }>
+      "lastCheckedAt": string | null
+      "running": boolean
+    }
+  }
+  "security.undo_accept": {
+    input: {
+      "check_id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+    }
+    output: {
+      "checks": Array<{
+        "accepted": ({
+          "at": string
+          "by": string | null
+          "note": string
+        }) | null
+        "fix": string
+        "found": string
+        "href": string
+        "id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "items": Array<{
+          "detail": string | null
+          "label": string
+        }>
+        "listing": boolean
+        "since": string | null
+        "status": "critical" | "attention" | "unknown" | "ok"
+        "title": string
+        "why": string
+      }>
+      "counts": {
+        "accepted": number
+        "attention": number
+        "critical": number
+        "ok": number
+        "unknown": number
+      }
+      "history": Array<{
+        "at": string
+        "by": string | null
+        "checkId": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
+        "event": "appeared" | "worse" | "changed" | "resolved" | "accepted" | "accept_undone"
+        "id": string
+        "note": string | null
+        "status": "critical" | "attention"
+        "title": string
+      }>
+      "lastCheckedAt": string | null
+      "running": boolean
     }
   }
   "settings.ai_monthly_limit_get": {
@@ -6716,6 +6938,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.remove_call",
   "calendar.set_default_visibility",
   "calendar.set_reminder",
+  "calendar.set_week_view",
+  "calendar.set_work_days",
   "calendar.settings_get",
   "calendar.sync_now",
   "calendar.update_booking_page",
@@ -7178,6 +7402,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "roadmap.list_items",
   "roadmap.update_item",
   "search.quick",
+  "security.accept",
+  "security.check_now",
+  "security.status",
+  "security.undo_accept",
   "settings.ai_monthly_limit_get",
   "settings.ai_monthly_limit_set",
   "settings.ai_usage_overview",

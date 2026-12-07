@@ -147,6 +147,16 @@
       "type": "calendar.week_numbers_set"
     },
     {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.week_view_set"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
+      "type": "calendar.work_days_set"
+    },
+    {
       "module": "contacts",
       "payload": null,
       "type": "contacts.contact_logged"
@@ -4547,6 +4557,84 @@
           "admin",
           "agent",
           "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "description": "work = the company’s work days, full = all seven days",
+            "enum": [
+              "work",
+              "full"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "week"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.set_week_view",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "the days the company works, e.g. [\"MO\",\"TU\",\"WE\",\"TH\",\"FR\"]",
+            "items": {
+              "enum": [
+                "MO",
+                "TU",
+                "WE",
+                "TH",
+                "FR",
+                "SA",
+                "SU"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.set_work_days",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },
@@ -10581,6 +10669,50 @@
               }
             ]
           },
+          "security": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "attention": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "checkedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "critical": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "unknown": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "attention",
+                  "checkedAt",
+                  "critical",
+                  "href",
+                  "unknown"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "today": {
             "anyOf": [
               {
@@ -10651,6 +10783,7 @@
           "email",
           "messages",
           "recap",
+          "security",
           "today"
         ],
         "type": "object"
@@ -11105,7 +11238,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11122,7 +11256,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11147,7 +11282,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11188,7 +11324,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11205,7 +11342,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11230,7 +11368,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11259,7 +11398,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11276,7 +11416,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -11301,7 +11442,8 @@
                 "calls",
                 "today",
                 "email",
-                "drive"
+                "drive",
+                "security"
               ],
               "type": "string"
             },
@@ -30884,7 +31026,8 @@
                     "task",
                     "task_update",
                     "coworker",
-                    "recap"
+                    "recap",
+                    "calendar_invite"
                   ],
                   "type": "string"
                 },
@@ -31028,6 +31171,46 @@
             },
             "type": "array"
           },
+          "securityAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "security",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "serverAlerts": {
             "items": {
               "additionalProperties": false,
@@ -31077,6 +31260,7 @@
           "mentions",
           "releases",
           "reminders",
+          "securityAlerts",
           "serverAlerts",
           "unread"
         ],
@@ -31120,6 +31304,13 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "gone": {
+            "description": "Keys not in your inbox (any more): nothing was marked for them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "additionalProperties": false,
@@ -31142,7 +31333,8 @@
                     "task",
                     "task_update",
                     "coworker",
-                    "recap"
+                    "recap",
+                    "calendar_invite"
                   ],
                   "type": "string"
                 },
@@ -31286,6 +31478,46 @@
             },
             "type": "array"
           },
+          "securityAlerts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "security",
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "unread": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "at",
+                "detail",
+                "href",
+                "key",
+                "kind",
+                "title",
+                "unread"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "serverAlerts": {
             "items": {
               "additionalProperties": false,
@@ -31331,10 +31563,12 @@
           }
         },
         "required": [
+          "gone",
           "items",
           "mentions",
           "releases",
           "reminders",
+          "securityAlerts",
           "serverAlerts",
           "unread"
         ],
@@ -31375,6 +31609,9 @@
           "eventReminderLeadMinutes": {
             "type": "number"
           },
+          "taskEmailsEnabled": {
+            "type": "boolean"
+          },
           "timezoneOffsetMinutes": {
             "type": "number"
           }
@@ -31384,6 +31621,7 @@
           "dailySummaryTimeLocal",
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
+          "taskEmailsEnabled",
           "timezoneOffsetMinutes"
         ],
         "type": "object"
@@ -31420,6 +31658,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "taskEmailsEnabled": {
+            "description": "Mails about tasks given to you and tasks you gave out that were completed. Left out: unchanged.",
+            "type": "boolean"
+          },
           "timezoneOffsetMinutes": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -31455,6 +31697,9 @@
           "message": {
             "type": "string"
           },
+          "taskEmailsEnabled": {
+            "type": "boolean"
+          },
           "timezoneOffsetMinutes": {
             "type": "number"
           }
@@ -31465,6 +31710,7 @@
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
           "message",
+          "taskEmailsEnabled",
           "timezoneOffsetMinutes"
         ],
         "type": "object"
@@ -33507,6 +33753,1243 @@
           "admin",
           "agent",
           "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": true,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "check_id": {
+            "description": "The check’s id from security.status.",
+            "enum": [
+              "updates_available",
+              "updates_failed",
+              "backups_recent",
+              "backups_offsite",
+              "recovery_code",
+              "members_sign_in",
+              "members_admins",
+              "members_open_join",
+              "members_inactive_admins",
+              "keys_unused",
+              "keys_admin",
+              "console_https",
+              "certificates",
+              "domains_dns",
+              "mail_spf",
+              "mail_dkim",
+              "mail_dmarc",
+              "public_sites",
+              "public_booking"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "description": "Why this is on purpose; the other admins read it.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id",
+          "note"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "security.accept",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accepted": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "detail",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "listing": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention",
+                    "unknown",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accepted",
+                "fix",
+                "found",
+                "href",
+                "id",
+                "items",
+                "listing",
+                "since",
+                "status",
+                "title",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "accepted": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "attention": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "critical": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "ok": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "unknown": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "accepted",
+              "attention",
+              "critical",
+              "ok",
+              "unknown"
+            ],
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "appeared",
+                    "worse",
+                    "changed",
+                    "resolved",
+                    "accepted",
+                    "accept_undone"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "checkId",
+                "event",
+                "id",
+                "note",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "counts",
+          "history",
+          "lastCheckedAt",
+          "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "security.check_now",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accepted": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "detail",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "listing": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention",
+                    "unknown",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accepted",
+                "fix",
+                "found",
+                "href",
+                "id",
+                "items",
+                "listing",
+                "since",
+                "status",
+                "title",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "accepted": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "attention": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "critical": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "ok": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "unknown": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "accepted",
+              "attention",
+              "critical",
+              "ok",
+              "unknown"
+            ],
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "appeared",
+                    "worse",
+                    "changed",
+                    "resolved",
+                    "accepted",
+                    "accept_undone"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "checkId",
+                "event",
+                "id",
+                "note",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "counts",
+          "history",
+          "lastCheckedAt",
+          "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "security.status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accepted": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "detail",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "listing": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention",
+                    "unknown",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accepted",
+                "fix",
+                "found",
+                "href",
+                "id",
+                "items",
+                "listing",
+                "since",
+                "status",
+                "title",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "accepted": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "attention": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "critical": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "ok": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "unknown": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "accepted",
+              "attention",
+              "critical",
+              "ok",
+              "unknown"
+            ],
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "appeared",
+                    "worse",
+                    "changed",
+                    "resolved",
+                    "accepted",
+                    "accept_undone"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "checkId",
+                "event",
+                "id",
+                "note",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "counts",
+          "history",
+          "lastCheckedAt",
+          "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "check_id": {
+            "description": "The check’s id from security.status.",
+            "enum": [
+              "updates_available",
+              "updates_failed",
+              "backups_recent",
+              "backups_offsite",
+              "recovery_code",
+              "members_sign_in",
+              "members_admins",
+              "members_open_join",
+              "members_inactive_admins",
+              "keys_unused",
+              "keys_admin",
+              "console_https",
+              "certificates",
+              "domains_dns",
+              "mail_spf",
+              "mail_dkim",
+              "mail_dmarc",
+              "public_sites",
+              "public_booking"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "security.undo_accept",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accepted": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "by": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "by",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fix": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "detail": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "detail",
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "listing": {
+                  "type": "boolean"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention",
+                    "unknown",
+                    "ok"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accepted",
+                "fix",
+                "found",
+                "href",
+                "id",
+                "items",
+                "listing",
+                "since",
+                "status",
+                "title",
+                "why"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "accepted": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "attention": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "critical": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "ok": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "unknown": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "accepted",
+              "attention",
+              "critical",
+              "ok",
+              "unknown"
+            ],
+            "type": "object"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "checkId": {
+                  "enum": [
+                    "updates_available",
+                    "updates_failed",
+                    "backups_recent",
+                    "backups_offsite",
+                    "recovery_code",
+                    "members_sign_in",
+                    "members_admins",
+                    "members_open_join",
+                    "members_inactive_admins",
+                    "keys_unused",
+                    "keys_admin",
+                    "console_https",
+                    "certificates",
+                    "domains_dns",
+                    "mail_spf",
+                    "mail_dkim",
+                    "mail_dmarc",
+                    "public_sites",
+                    "public_booking"
+                  ],
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "appeared",
+                    "worse",
+                    "changed",
+                    "resolved",
+                    "accepted",
+                    "accept_undone"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "critical",
+                    "attention"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "by",
+                "checkId",
+                "event",
+                "id",
+                "note",
+                "status",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checks",
+          "counts",
+          "history",
+          "lastCheckedAt",
+          "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
         ]
       }
     },

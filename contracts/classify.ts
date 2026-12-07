@@ -172,7 +172,7 @@ function lostFacets(wide: JsonSchema, narrow: JsonSchema): string[] {
     const n = narrow[key]
     if (typeof w === 'number' && !(typeof n === 'number' && w >= n)) lost.push(key)
   }
-  // Every other constraint (pattern, format, propertyNames, allOf, …) is exact:
+  // Every other constraint (pattern, format, allOf, …) is exact:
   // the wide side must have none, or the very same.
   const exact = new Set([...Object.keys(wide), ...Object.keys(narrow)])
   for (const key of exact) {
@@ -219,11 +219,17 @@ export function compareSchemas(
   // notification kind, a new status). Only a set → free value (or a retype) still breaks.
   if (direction === 'output' && valuesOf(old) !== ANY && valuesOf(next) !== ANY)
     lost = lost.filter((facet) => facet !== 'enum')
+  // A record's allowed keys are a value set like any other: compared as one, not as an exact facet.
+  if (isSchema(old.propertyNames) && isSchema(next.propertyNames))
+    lost = lost.filter((facet) => facet !== 'propertyNames')
   if (lost.length > 0)
     out.push(change(at, 'breaking', `${direction} narrowed or changed: ${lost.join(', ')}`))
 
   if (isObjectSchema(old) || isObjectSchema(next))
     out.push(...compareObjects(old, next, direction, at))
+
+  if (isSchema(old.propertyNames) && isSchema(next.propertyNames))
+    out.push(...compareSchemas(old.propertyNames, next.propertyNames, direction, child(at, '{key}')))
 
   if (isSchema(old.items) || isSchema(next.items)) {
     const oldItems = isSchema(old.items) ? old.items : {}
