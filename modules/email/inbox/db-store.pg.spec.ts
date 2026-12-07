@@ -7,6 +7,7 @@ import type { AppDatabase } from '$lib/server/db/context'
 import { dbInboxStore } from './db-store'
 import { dbDraftStore } from './draft-store'
 import { message } from './test-fixtures'
+import { dbTriageStore } from './triage-store'
 
 /**
  * The DB store against real Postgres (the test DB, :5433). Needs DATABASE_URL
@@ -50,6 +51,8 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     groupId: null,
     displayName: null,
     disabledAt: null,
+    aiTriage: true,
+    aiReplies: true,
     createdBy: run,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -364,5 +367,26 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     expect(await drafts.count(m.id)).toBe(1)
     await dbInboxStore(db).deleteMailbox(m.id)
     expect(await drafts.get(d.id)).toBeNull()
+  })
+
+  it('keeps what was read ahead once per mail; a to-do is taken once', async () => {
+    const store = dbInboxStore(db)
+    const triage = dbTriageStore(db)
+    const m = box({ kind: 'shared', ownerUserId: ben })
+    await store.insertMailbox(m, addr(m.id, 'triage'))
+    expect(await store.getMailbox(m.id)).toMatchObject({ aiTriage: true, aiReplies: true })
+    const mail = message(m.id, { id: randomUUID(), threadId: randomUUID(), sesMessageId: `tri-${run}` })
+    await store.insertMessage(mail)
+    const row = { messageId: mail.id, needsAction: true, needsReply: null, summary: null, replyState: 'none' as const, createdAt: new Date() }
+    const todo = { id: randomUUID(), messageId: mail.id, position: 0, text: 'Call Mara', takenBy: null, takenAt: null, taskId: null }
+    await triage.save(row, [todo])
+    await triage.save({ ...row, needsAction: false }, [{ ...todo, id: randomUUID() }])
+    expect((await triage.getMany([mail.id])).get(mail.id)).toEqual({ ...row, todos: [todo] })
+    expect(await triage.takeTodo(todo.id, ben, new Date())).toBe(true)
+    expect(await triage.takeTodo(todo.id, ana, new Date())).toBe(false)
+    await triage.setTodoTask(todo.id, 'task:1')
+    expect(await triage.getTodo(todo.id)).toMatchObject({ takenBy: ben, taskId: 'task:1' })
+    await store.deleteMailbox(m.id)
+    expect((await triage.getMany([mail.id])).size).toBe(0)
   })
 })

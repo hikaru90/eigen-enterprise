@@ -25,6 +25,10 @@ export const mailboxes = pgTable(
     groupId: text('group_id'),
     displayName: text('display_name'),
     disabledAt: timestamp('disabled_at', { withTimezone: true }),
+    /** Arrived mail is read ahead: to-dos or a summary above it (0251). */
+    aiTriage: boolean('ai_triage').notNull().default(true),
+    /** A reply is prepared as a draft when a mail needs one (0251). */
+    aiReplies: boolean('ai_replies').notNull().default(true),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -217,4 +221,37 @@ export const inboxDraftAttachments = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('inbox_draft_attachments_position_idx').on(t.draftId, t.position)],
+)
+
+/**
+ * An arrived mail, read ahead (migration 0251): Jev's answers (null = the mailbox's switch was off),
+ * the summary when there is nothing to do, and whether a reply is still to be prepared.
+ * Consumed only by modules/email/inbox/triage-store.ts.
+ */
+export const inboxTriage = pgTable('inbox_triage', {
+  messageId: uuid('message_id')
+    .primaryKey()
+    .references(() => inboxMessages.id, { onDelete: 'cascade' }),
+  needsAction: boolean('needs_action'),
+  needsReply: boolean('needs_reply'),
+  summary: text('summary'),
+  replyState: text('reply_state', { enum: ['none', 'wanted', 'done'] }).notNull().default('none'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** A mail's to-dos. `takenBy` turned it into their own task (`taskId`); nothing does that by itself. */
+export const inboxTodos = pgTable(
+  'inbox_todos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => inboxTriage.messageId, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    text: text('text').notNull(),
+    takenBy: text('taken_by'),
+    takenAt: timestamp('taken_at', { withTimezone: true }),
+    taskId: text('task_id'),
+  },
+  (t) => [uniqueIndex('inbox_todos_position_idx').on(t.messageId, t.position)],
 )

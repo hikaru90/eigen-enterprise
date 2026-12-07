@@ -27,6 +27,7 @@ const item = (over: Partial<MessageListItem> = {}): MessageListItem => ({
   starred: false,
   hasAttachments: false,
   labelIds: [],
+  needsAction: false,
   ...over,
 })
 
@@ -57,6 +58,7 @@ const reader = (over: Partial<ReaderView> = {}): ReaderView => ({
       starred: false,
       body: { kind: 'text', text: 'Hi Ana,\n\nhere are the numbers.' },
       attachments: [],
+      notes: null,
     },
   ],
   ...over,

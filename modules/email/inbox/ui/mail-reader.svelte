@@ -15,6 +15,7 @@
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { FOLDER_NAMES, fileSize, fullWhen, moveActions, personFull, personLabel } from './display'
+  import MailNotes from './mail-notes.svelte'
 
   /**
    * The open thread (oldest first). Actions apply to the opened mail and go
@@ -238,6 +239,7 @@
             </ul>
           </div>
         {/if}
+        {#if msg.notes}<MailNotes notes={msg.notes} {submit} {busy} />{/if}
         {#if msg.body.kind === 'html'}
           <iframe
             title={m.email_inbox_reader_mail_from({ name: personLabel(msg.from) })}

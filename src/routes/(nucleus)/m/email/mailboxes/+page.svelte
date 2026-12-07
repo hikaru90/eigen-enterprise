@@ -80,6 +80,27 @@
   description={m.email_mailboxes_description()}
 />
 
+{#snippet aiSwitches(b: { id: string; address: string; aiTriage: boolean; aiReplies: boolean })}
+  <form
+    method="POST"
+    action="?/ai"
+    class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs"
+    data-testid={`mailbox-ai-${b.address}`}
+    use:enhance={() => async ({ update }) => update({ reset: false })}
+    onchange={(e) => e.currentTarget.requestSubmit()}
+  >
+    <input type="hidden" name="mailboxId" value={b.id} />
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="triage" checked={b.aiTriage} />
+      {m.email_mailboxes_ai_triage()}
+    </label>
+    <label class="flex items-center gap-2">
+      <input type="checkbox" name="replies" checked={b.aiReplies} />
+      {m.email_mailboxes_ai_replies()}
+    </label>
+  </form>
+{/snippet}
+
 {#if receivingError}
   <ErrorNotice
     error={m.email_mailboxes_receiving_error({ error: receivingError.error })}
@@ -94,6 +115,8 @@
 {/if}
 
 {#if !data.admin}
+  {@const aiError = shownErrorOf(feedback('ai'))}
+  {#if aiError}<ErrorNotice {...aiError} class="mt-4" />{/if}
   {#if data.mine.length === 0}
     <p class="mt-4 text-sm text-muted-foreground" data-testid="mailboxes-none">
       {m.email_mailboxes_none()}
@@ -114,6 +137,7 @@
           {#if b.aliases.length}<span class="block text-xs text-muted-foreground"
               >{m.email_mailboxes_also({ aliases: b.aliases.join(', ') })}</span
             >{/if}
+          <div class="mt-2">{@render aiSwitches(b)}</div>
         </li>
       {/each}
     </ul>
@@ -289,7 +313,7 @@
     </section>
   {/if}
 
-  {#each ['alias', 'removeAlias', 'setAddress', 'setOwner', 'catchAll', 'deleteMailbox', 'disable', 'enable'] as a (a)}
+  {#each ['ai', 'alias', 'removeAlias', 'setAddress', 'setOwner', 'catchAll', 'deleteMailbox', 'disable', 'enable'] as a (a)}
     {@const shown = shownErrorOf(feedback(a))}
     {#if shown}<ErrorNotice {...shown} class="mt-4" />{/if}
   {/each}
@@ -349,6 +373,8 @@
               </ul>
             </div>
           {/if}
+
+          {@render aiSwitches(b)}
 
           <div class="flex flex-wrap items-center gap-2">
             <Button

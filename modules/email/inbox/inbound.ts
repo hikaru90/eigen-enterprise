@@ -1,7 +1,7 @@
-import type { ManagedMailConfig } from '$lib/server/mail/managed-config'
 import type { OwleryStore } from '../owlery/store'
 import type { SnsMessage } from '../platform/sns-signature'
 import type { IngestDeps } from './ingest'
+import type { ManagedMailConfig } from '$lib/server/mail/managed-config'
 import { isSnsUrl } from '../platform/sns-signature'
 import { IngestRejected, ingestReceived, parseReceipt } from './ingest'
 

@@ -6,6 +6,7 @@ import { error, fail } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { loadEmbed } from '$lib/module-host/embed'
 import { errorReport } from '$lib/server/errors/report'
+import { personRun } from '$lib/server/org/person-run'
 import { sendDraft } from '../../../../../../modules/email/inbox/draft-send'
 import { createDraft, deleteDraft, draftCount, listDrafts, updateDraft } from '../../../../../../modules/email/inbox/drafts'
 import { InboxError } from '../../../../../../modules/email/inbox/errors'
@@ -27,6 +28,7 @@ import {
   setRead,
   setStarred,
 } from '../../../../../../modules/email/inbox/service'
+import { todoToTask, triageOf } from '../../../../../../modules/email/inbox/todos'
 import { COMPOSE_MODES, type ComposeMode } from '../../../../../../modules/email/inbox/types'
 import { isUuid, parseInboxQuery } from '../../../../../../modules/email/inbox/url'
 import {
@@ -133,6 +135,9 @@ export const load: PageServerLoad = async (event) => {
     }
   }
 
+  const listNotes = await triageOf(deps, messages)
+  const threadNotes = thread ? await triageOf(deps, thread.messages) : new Map()
+
   // The embed (calendar.mail-proposal) finds the proposal for the mail in ?m= itself.
   const proposal =
     thread && box.kind === 'personal' ? await loadEmbed(event, 'calendar.mail-proposal') : null
@@ -157,10 +162,14 @@ export const load: PageServerLoad = async (event) => {
       searchError,
       folders: folderViews(await folderCounts(deps, me.userId, box.id)),
       labels: labels.map(labelView),
-      messages: messages.map(listItem),
+      messages: messages.map((m) => listItem(m, listNotes.get(m.id))),
       drafts: inDrafts ? (await listDrafts(deps, me.userId, box.id)).map(draftItem) : null,
       draftCount: await draftCount(deps, me.userId, box.id),
-      reader: thread ? readerView(thread, { origin: url.origin, images: state.images }) : null,
+      reader: thread ? readerView(
+            thread,
+            { origin: url.origin, images: state.images },
+            { userId: me.userId, triage: threadNotes },
+          ) : null,
       readerLabelIds: thread ? await messageLabelIds(deps, me.userId, thread.message.id) : [],
       receivingOff: me.isAdmin ? await receivingOffFor(box.address) : null,
       compose,
@@ -349,6 +358,19 @@ export const actions: Actions = {
     })
     // A refused send keeps the draft; the form goes on from the version just saved.
     return 'status' in out && draft ? fail(out.status as number, { ...(out.data as object), draft }) : out
+  },
+  /** One of a mail's to-dos becomes the person's own task, through Memory's task tool. */
+  todoTask: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return act('todoTask', 'Making a task from a mail’s to-do', async () => {
+      const todoId = field(form, 'todoId')
+      if (!isUuid(todoId)) throw new InboxError('not_found', 'No such to-do.')
+      return todoToTask(await inboxDeps(), me.userId, todoId, async (title) => {
+        const out = await personRun<{ task: { id: string } }>({ id: me.userId }, 'memory.create_task', { title })
+        return { taskId: out.task.id }
+      })
+    })
   },
   /** The owner or an admin gives themself a personal mailbox from the empty Inbox. */
   createMine: async ({ locals, request }) => {

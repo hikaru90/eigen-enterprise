@@ -1,9 +1,11 @@
 import type { DraftOrigin, DraftRow } from './draft-store'
 import type { ThreadView } from './service'
 import type { AttachmentRow, FolderCount, LabelRow, ListedMessage, MailPerson, MessageRow } from './store'
+import type { TriageView } from './triage-store'
 import type { Folder, LabelColor } from './types'
 import { attachmentUrl, mailDocument, sanitizeMailHtml } from './html'
 import { snippetOf } from './mime'
+import { needsAction } from './todos'
 import { FOLDERS } from './types'
 
 /**
@@ -31,6 +33,8 @@ export type MessageListItem = {
   starred: boolean
   hasAttachments: boolean
   labelIds: string[]
+  /** Something to do that nobody made a task of yet. */
+  needsAction: boolean
 }
 
 export type DraftListItem = {
@@ -100,6 +104,21 @@ export type ReaderMessage = {
   starred: boolean
   body: MailBody
   attachments: AttachmentView[]
+  /** Written by the AI when the mail arrived; null = not read, or nothing to show. */
+  notes: MailNotes | null
+}
+
+export type MailNotes = {
+  summary: string | null
+  todos: Array<{ id: string; text: string; taken: 'me' | 'other' | null }>
+}
+
+function notesOf(t: TriageView | undefined, userId: string): MailNotes | null {
+  if (!t || t.needsAction === null) return null
+  return {
+    summary: t.summary,
+    todos: t.todos.map((x) => ({ id: x.id, text: x.text, taken: x.takenBy === null ? null : x.takenBy === userId ? 'me' : 'other' })),
+  }
 }
 
 export type ReaderView = {
@@ -120,7 +139,7 @@ export function folderViews(counts: Record<Folder, FolderCount>): FolderView[] {
   return FOLDERS.map((folder) => ({ folder, label: FOLDER_LABELS[folder], ...counts[folder] }))
 }
 
-export function listItem(m: ListedMessage): MessageListItem {
+export function listItem(m: ListedMessage, notes: TriageView | undefined): MessageListItem {
   return {
     id: m.id,
     from: m.from,
@@ -131,6 +150,7 @@ export function listItem(m: ListedMessage): MessageListItem {
     starred: m.starred,
     hasAttachments: m.hasAttachments,
     labelIds: m.labelIds,
+    needsAction: needsAction(notes),
   }
 }
 
@@ -144,7 +164,9 @@ function bodyOf(m: MessageRow, attachments: AttachmentRow[], opts: { origin: str
   return { kind: 'empty' }
 }
 
-export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }): ReaderView {
+export type ReaderNotes = { userId: string; triage: Map<string, TriageView> }
+
+export function readerView(thread: ThreadView, opts: { origin: string; images: boolean }, notes: ReaderNotes): ReaderView {
   const messages = thread.messages.map((m): ReaderMessage => {
     const attachments = thread.attachments.get(m.id) ?? []
     return {
@@ -168,6 +190,7 @@ export function readerView(thread: ThreadView, opts: { origin: string; images: b
         kept: m.rawS3Key !== null,
         href: attachmentUrl('', a.id, false),
       })),
+      notes: notesOf(notes.triage.get(m.id), notes.userId),
     }
   })
   const open = thread.message

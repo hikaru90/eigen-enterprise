@@ -383,6 +383,17 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     ['id', 'mailbox_id', 'mode', 'origin', 'version', 'sending_at', 'created_by', 'updated_by', 'created_at', 'updated_at'],
     ['parent_id', 'to', 'cc', 'bcc', 'subject', 'body'],
   ),
+  // Read ahead (0251): as private as the mail it is about.
+  inbox_triage: meta(
+    personalMail('t.message_id'),
+    ['message_id', 'created_at'],
+    ['needs_action', 'needs_reply', 'summary', 'reply_state'],
+  ),
+  inbox_todos: meta(
+    personalMail('t.message_id'),
+    ['id', 'message_id', 'position', 'taken_by', 'taken_at'],
+    ['text', 'task_id'],
+  ),
   inbox_draft_attachments: meta(
     personalDraft('t.draft_id'),
     ['id', 'draft_id', 'position', 'size_bytes', 'created_at'],
