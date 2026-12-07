@@ -1,4 +1,5 @@
 import type { InboxDeps, InboxSourceItem } from './inbox'
+import { doneKey } from '$lib/dashboard/needs-you-done'
 import type { MessagesChat } from '$lib/ports/messages'
 
 /**
@@ -14,6 +15,8 @@ type TaskLike = { id: string; title: string; assigner: Person; assignee: Person;
 export type InboxSourceData = {
   /** The person's due reminders, not snoozed (Memory › Reminders, needsYouReminders). */
   reminders: Array<{ id: string; title: string; note: string; due: { oldestAt: string; latestAt: string; count: number } | null }>
+  /** What the person ticked off in Needs you (dashboard.inbox_done): a question ticked off there leaves the bell too. */
+  done: ReadonlySet<string>
   /** Team questions for the person (questions.list for_me). */
   questions: Array<{ id: string; text: string; author: Person; createdAt: string }>
   /** Needs you tasks (tasks given to the person; news on the ones they gave out). */
@@ -30,7 +33,7 @@ const TASKS_HREF = '/m/memory/tasks#assigned'
 const ASSIGNER_NEWS: Record<string, string> = { completed: 'completed your task', commented: 'commented on your task' }
 
 export function inboxItemsFrom(data: InboxSourceData): InboxSourceItem[] {
-  const questions = data.questions.map((q) => ({
+  const questions = data.questions.filter((q) => !data.done.has(doneKey('question', q.id))).map((q) => ({
     key: `question:${q.id}`,
     kind: 'question' as const,
     title: `${q.author.name} asks`,
@@ -89,12 +92,14 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   // Messages is an official module: its mentions come through its `messages.chat` port, looked up now.
   const { getPort } = await import('$lib/module-host/ports')
   const chat = await getPort<MessagesChat>('messages.chat')
-  const [reminders, questions, tasks, notices, mentions] = await Promise.all([
+  const { getDoneKeys } = await import('$lib/server/dashboard/port')
+  const [reminders, questions, tasks, notices, mentions, done] = await Promise.all([
     needsYouReminders(await reminderDeps(), userId),
     listQuestions(await teamQuestionDeps(), userId, { forMe: true }),
     needsYouTasks(await assignedTaskDeps(), userId),
     coworkerNoticesFor(userId),
     chat.mentionsOf(userId),
+    getDoneKeys(userId),
   ])
   // A new platform release for the people who may install it (wish 9641ea7f).
   const { releaseInboxSource } = await import('$lib/server/updates/live')
@@ -103,7 +108,7 @@ export async function liveInboxSources(userId: string): Promise<InboxSourceItem[
   // A hung slot ee's watchdog restarted, for the owner (incident 2026-12-03, step 10).
   const { serverAlertInboxSource } = await import('$lib/server/substrate/watchdog-notice-live')
   return [
-    ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions }),
+    ...inboxItemsFrom({ reminders, questions: questions.questions, tasks, notices, mentions, done: new Set(done) }),
     ...(await releaseInboxSource(userId)),
     ...(await recapInboxFor(userId)),
     ...(await serverAlertInboxSource(userId)),

@@ -1683,6 +1683,13 @@
       "breakpoints": true
     },
     {
+      "idx": 248,
+      "version": "7",
+      "when": 1795200000248,
+      "tag": "0248_task_emails_setting",
+      "breakpoints": true
+    },
+    {
       "idx": 249,
       "version": "7",
       "when": 1795200000249,

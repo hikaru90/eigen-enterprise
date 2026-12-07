@@ -79,7 +79,7 @@ export async function dispatchDueDailySummaries(
           body: push.body,
           url: push.url,
           tag: `daily-summary-${todayKey}`,
-        })
+        }, 'daily_summary')
         await getDb()
           .update(userPreference)
           .set({

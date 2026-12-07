@@ -14,7 +14,7 @@ const {
   sqlEndMock,
   sqlQueryMock,
   loadGroundingProfileRowMock,
-  canSendGroundingPushTodayMock,
+  canSendGroundingPushMock,
   recordGroundingPushSentMock,
 } = vi.hoisted(() => ({
   listPushSubscriptionsForUserMock: vi.fn(),
@@ -24,7 +24,7 @@ const {
   sqlEndMock: vi.fn(),
   sqlQueryMock: vi.fn(),
   loadGroundingProfileRowMock: vi.fn(),
-  canSendGroundingPushTodayMock: vi.fn(),
+  canSendGroundingPushMock: vi.fn(),
   recordGroundingPushSentMock: vi.fn(),
 }))
 
@@ -49,7 +49,7 @@ vi.mock('$lib/server/grounding/profile', () => ({
 }))
 
 vi.mock('$lib/server/grounding/push-throttle', () => ({
-  canSendGroundingPushToday: canSendGroundingPushTodayMock,
+  canSendGroundingPush: canSendGroundingPushMock,
   recordGroundingPushSent: recordGroundingPushSentMock,
 }))
 
@@ -63,7 +63,7 @@ describe('onboarding welcome push', () => {
     sqlEndMock.mockResolvedValue(undefined)
     createAdminSqlMock.mockReturnValue(Object.assign(sqlQueryMock, { end: sqlEndMock }))
     loadGroundingProfileRowMock.mockResolvedValue(null)
-    canSendGroundingPushTodayMock.mockReturnValue(true)
+    canSendGroundingPushMock.mockReturnValue(true)
     recordGroundingPushSentMock.mockResolvedValue(undefined)
   })
 
@@ -93,8 +93,8 @@ describe('onboarding welcome push', () => {
     })
   })
 
-  it('skips sending when a grounding push was already sent within 24h (shared cap)', async () => {
-    canSendGroundingPushTodayMock.mockReturnValue(false)
+  it('skips sending when a grounding push was already sent recently (shared cap)', async () => {
+    canSendGroundingPushMock.mockReturnValue(false)
     loadGroundingProfileRowMock.mockResolvedValue({
       lastGroundingPushAt: new Date(),
     })

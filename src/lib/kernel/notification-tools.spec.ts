@@ -7,6 +7,7 @@ import {
   KERNEL_NOTIFICATION_TOOL_NAMES,
   type NotificationDevice,
   type NotificationSettings,
+  type NotificationSettingsChange,
   type NotificationsPort,
 } from './notification-tools'
 import { delegatedPrincipal } from './principals'
@@ -25,6 +26,7 @@ const settings: NotificationSettings = {
   eventReminderLeadMinutes: 10,
   dailySummaryEnabled: false,
   dailySummaryTimeLocal: '08:00',
+  taskEmailsEnabled: true,
 }
 
 const iphone: NotificationDevice = {
@@ -48,7 +50,7 @@ const inboxItem = {
 
 function setup() {
   const sent: Array<{ userId: string; deviceId?: string }> = []
-  const saved: Array<{ userId: string; input: NotificationSettings }> = []
+  const saved: Array<{ userId: string; input: NotificationSettingsChange }> = []
   const marked: Array<{ userId: string; keys: string[] }> = []
   const port: NotificationsPort = {
     devices: async () => [{ ...iphone, endpoint: 'https://secret-capability-url' } as NotificationDevice],
@@ -59,12 +61,12 @@ function setup() {
     loadSettings: async () => settings,
     saveSettings: async (userId, input) => {
       saved.push({ userId, input })
-      return { ...input, message: 'Saved.' }
+      return { ...settings, ...input, message: 'Saved.' }
     },
     inbox: async () => ({ items: [inboxItem], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 }),
     markRead: async (userId, keys) => {
       marked.push({ userId, keys })
-      return { items: [{ ...inboxItem, unread: false }], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 0 }
+      return { items: [{ ...inboxItem, unread: false }], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 0, gone: [] }
     },
   }
   const registry = new KernelRegistry({
@@ -94,7 +96,7 @@ describe('notification tools', () => {
     expect(await registry.execute('notifications.inbox', {}, viaBrain)).toEqual({ items: [inboxItem], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 })
     const out = await registry.execute('notifications.mark_read', { keys: ['question:q1'] }, person)
     expect(marked).toEqual([{ userId: 'u1', keys: ['question:q1'] }])
-    expect(out).toMatchObject({ unread: 0 })
+    expect(out).toMatchObject({ unread: 0, gone: [] })
     await expect(registry.execute('notifications.mark_read', { keys: [] }, person)).rejects.toMatchObject({ code: 'invalid_input' })
     await expect(registry.execute('notifications.inbox', {}, bareAgent)).rejects.toThrow(/person/)
   })
@@ -125,6 +127,10 @@ describe('notification tools', () => {
     const out = await registry.execute('notifications.settings_set', input, person)
     expect(saved).toEqual([{ userId: 'u1', input }])
     expect(out).toMatchObject({ dailySummaryTimeLocal: '07:30', message: 'Saved.' })
+    // The switch for task mails came later: a caller that leaves it out changes nothing about it.
+    const { taskEmailsEnabled: _, ...older } = settings
+    await registry.execute('notifications.settings_set', older, person)
+    expect(saved[1]!.input).toEqual(older)
   })
 
   it('refuses a reminder lead under one minute or a bad time before saving', async () => {

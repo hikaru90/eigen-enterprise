@@ -21,6 +21,15 @@
 
 export type InboxKind = 'reminder' | 'question' | 'task' | 'task_update' | 'coworker' | 'mention' | 'release' | 'recap' | 'server'
 
+/** What an inbox key starts with: every source's keys are `<source>:<id>` (a task and news on it share `task`). */
+const KEY_SOURCES: ReadonlySet<string> = new Set(['reminder', 'question', 'task', 'coworker', 'mention', 'release', 'recap', 'server'])
+
+/** Shaped like a key the inbox gives out (its source and an id). */
+function isInboxKey(key: string): boolean {
+  const colon = key.indexOf(':')
+  return colon > 0 && colon < key.length - 1 && KEY_SOURCES.has(key.slice(0, colon))
+}
+
 export type InboxItem = {
   key: string
   kind: InboxKind
@@ -73,15 +82,24 @@ export async function loadInbox(d: InboxDeps, userId: string): Promise<Inbox> {
   }
 }
 
-/** Marks items read; only keys of the person's own current inbox count, anything else fails loud. */
-export async function markInboxRead(d: InboxDeps, userId: string, keys: string[]): Promise<Inbox> {
+/** The inbox after marking; `gone` = the keys that are not in it (any more), for which nothing was marked. */
+export type MarkedInbox = Inbox & { gone: string[] }
+
+/**
+ * Marks items read. An item can leave between the list and the mark (answered in another tab, closed
+ * by its asker, a task's key moved on with its news): there is nothing left to mark, so the rest is
+ * marked and the key is named in `gone`. Only keys of the person's own current inbox are ever
+ * stored; something that is no inbox key at all fails loud.
+ */
+export async function markInboxRead(d: InboxDeps, userId: string, keys: string[]): Promise<MarkedInbox> {
   const wanted = [...new Set(keys)]
   if (wanted.length === 0) throw new InboxError('Name at least one item key (from notifications.inbox).')
+  const bad = wanted.filter((k) => !isInboxKey(k))
+  if (bad.length) throw new InboxError(`Not an inbox key: ${bad.join(', ')} (keys come from notifications.inbox).`)
   const current = new Set((await d.sources(userId)).map((i) => i.key))
-  const unknown = wanted.filter((k) => !current.has(k))
-  if (unknown.length) throw new InboxError(`Not in your inbox: ${unknown.join(', ')} (keys come from notifications.inbox).`)
-  await d.reads.markRead(userId, wanted, d.now ? d.now() : new Date())
-  return loadInbox(d, userId)
+  const here = wanted.filter((k) => current.has(k))
+  if (here.length) await d.reads.markRead(userId, here, d.now ? d.now() : new Date())
+  return { ...(await loadInbox(d, userId)), gone: wanted.filter((k) => !current.has(k)) }
 }
 
 export class InboxError extends Error {

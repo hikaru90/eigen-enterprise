@@ -683,6 +683,8 @@ export const userPreference = pgTable(
     /** Morning timeline summary push at this local time (minutes from midnight). */
     dailySummaryEnabled: boolean('daily_summary_enabled').notNull().default(false),
     dailySummaryMinutesLocal: integer('daily_summary_minutes_local').notNull().default(480),
+    /** Mails about tasks given to the person and tasks they gave out that were completed (0248). */
+    taskEmailsEnabled: boolean('task_emails_enabled').notNull().default(true),
     /** YYYY-MM-DD in preferred timezone — last daily summary push sent. */
     lastDailySummaryLocalDate: text('last_daily_summary_local_date'),
     /** Set when the most recent dispatch attempt failed; cleared on successful delivery. */
@@ -740,7 +742,7 @@ export const userGroundingProfile = pgTable('user_grounding_profile', {
   initialCompletedAt: timestamp('initial_completed_at'),
   lastSessionAt: timestamp('last_session_at'),
   sessionCount: integer('session_count').notNull().default(0),
-  /** When a grounding/check-in push was last sent (shared 24h cap). */
+  /** When a grounding/check-in push was last sent (GROUNDING_PUSH_MIN_INTERVAL_MS between two). */
   lastGroundingPushAt: timestamp('last_grounding_push_at', { withTimezone: true }),
   /** Persisted check-in question from the last push, served on notification tap. */
   pendingCheckIn: jsonb('pending_check_in').$type<Record<string, unknown> | null>(),

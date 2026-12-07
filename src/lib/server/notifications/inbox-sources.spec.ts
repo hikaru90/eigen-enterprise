@@ -4,8 +4,15 @@ import { inboxItemsFrom } from './inbox-sources'
 const person = (id: string, name: string) => ({ id, name })
 
 describe('inbox sources', () => {
+  it('a question ticked off in Needs you leaves the bell too', () => {
+    const q = (id: string) => ({ id, text: id, author: person('ony', 'Ony'), createdAt: '2026-11-27T10:00:00.000Z' })
+    const items = inboxItemsFrom({ reminders: [], questions: [q('q1'), q('q2')], tasks: { assignedToMe: [], updates: [] }, notices: [], mentions: [], done: new Set(['question:q1']) })
+    expect(items.map((i) => i.key)).toEqual(['question:q2'])
+  })
+
   it('maps questions for me, tasks given to me, news on tasks I gave and co-worker results into items with stable keys', () => {
     const items = inboxItemsFrom({
+      done: new Set(),
       reminders: [],
       questions: [{ id: 'q1', text: 'Van key?', author: person('ony', 'Ony'), createdAt: '2026-11-27T10:00:00.000Z' }],
       tasks: {
@@ -29,6 +36,7 @@ describe('inbox sources', () => {
 
   it('an open task without news keeps its creation as its moment; a comment reads as a comment', () => {
     const items = inboxItemsFrom({
+      done: new Set(),
       reminders: [],
       questions: [],
       tasks: {
@@ -47,6 +55,7 @@ describe('inbox sources', () => {
 
   it('maps mentions in channel messages and thread replies to items that link to the message', () => {
     const items = inboxItemsFrom({
+      done: new Set(),
       reminders: [],
       questions: [],
       tasks: { assignedToMe: [], updates: [] },
@@ -65,6 +74,7 @@ describe('inbox sources', () => {
   // Contribute a9c7441f: a due reminder is in the bell, unread again at each new occurrence.
   it('lists a due reminder, keyed by its latest occurrence', () => {
     const items = inboxItemsFrom({
+      done: new Set(),
       reminders: [{ id: 'rem1', title: 'LinkedIn posts', note: 'Prepare', due: { oldestAt: '2026-11-23T08:00:00.000Z', latestAt: '2026-11-30T08:00:00.000Z', count: 2 } }],
       questions: [],
       tasks: { assignedToMe: [], updates: [] },

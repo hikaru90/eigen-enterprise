@@ -41,6 +41,7 @@ const settingsSchema = z.object({
   eventReminderLeadMinutes: z.number(),
   dailySummaryEnabled: z.boolean(),
   dailySummaryTimeLocal: z.string(),
+  taskEmailsEnabled: z.boolean(),
 })
 export type NotificationSettings = z.infer<typeof settingsSchema>
 
@@ -51,8 +52,11 @@ const settingsSetInput = z
     eventReminderLeadMinutes: z.number().int().min(1),
     dailySummaryEnabled: z.boolean(),
     dailySummaryTimeLocal: z.string().regex(/^\d{1,2}:\d{2}$/),
+    taskEmailsEnabled: z.boolean().optional().describe('Mails about tasks given to you and tasks you gave out that were completed. Left out: unchanged.'),
   })
   .strict()
+
+export type NotificationSettingsChange = z.infer<typeof settingsSetInput>
 
 /** One item of a person's inbox (src/lib/server/notifications/inbox.ts). */
 const inboxItemSchema = z.object({
@@ -81,6 +85,10 @@ const inboxSchema = z.object({
   unread: z.number(),
 })
 export type InboxView = z.infer<typeof inboxSchema>
+const markedInboxSchema = inboxSchema.extend({
+  gone: z.array(z.string()).describe('Keys not in your inbox (any more): nothing was marked for them.'),
+})
+export type MarkedInboxView = z.infer<typeof markedInboxSchema>
 const markReadInput = z
   .object({ keys: z.array(z.string().min(1)).min(1).max(200).describe('Item keys from notifications.inbox.') })
   .strict()
@@ -88,11 +96,11 @@ const markReadInput = z
 export type NotificationsPort = {
   /** The person's inbox: what needs them, newest first, each read or unread. */
   inbox(userId: string): Promise<InboxView>
-  /** Marks items of their own inbox read; fails loud on a key not in it. */
-  markRead(userId: string, keys: string[]): Promise<InboxView>
+  /** Marks items of their own inbox read; names the keys no longer in it (`gone`), fails loud on what is no inbox key. */
+  markRead(userId: string, keys: string[]): Promise<MarkedInboxView>
   loadSettings(userId: string): Promise<NotificationSettings>
   /** Saves exactly as the settings pages do (the same parse and save); fails loud on a bad value. */
-  saveSettings(userId: string, input: NotificationSettings): Promise<NotificationSettings & { message: string }>
+  saveSettings(userId: string, input: NotificationSettingsChange): Promise<NotificationSettings & { message: string }>
   devices(userId: string): Promise<NotificationDevice[]>
   /** Fails loud when nothing could be delivered (no device, or every push service refused). */
   sendTest(userId: string, deviceId?: string): Promise<TestNotificationResult>
@@ -139,7 +147,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.settings_get',
       module: 'kernel',
       summary:
-        'Your own notification settings: time zone offset (minutes), event reminders on/off and how many minutes before, the daily summary on/off and its local time (HH:MM).',
+        'Your own notification settings: time zone offset (minutes), event reminders on/off and how many minutes before, the daily summary on/off and its local time (HH:MM), and whether you get mails about tasks (taskEmailsEnabled).',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: settingsSchema,
@@ -150,7 +158,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.settings_set',
       module: 'kernel',
       summary:
-        'Save your own notification settings (all five fields, as notifications.settings_get returns them): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
+        'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled left out stays as it is): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed my notification settings',
@@ -173,12 +181,12 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
     {
       name: 'notifications.mark_read',
       module: 'kernel',
-      summary: 'Mark items of your own inbox read (keys from notifications.inbox): they stay until done but no longer count as unread. Returns the inbox.',
+      summary: 'Mark items of your own inbox read (keys from notifications.inbox): they stay until done but no longer count as unread. Returns the inbox, and in `gone` the keys that are not in it any more (answered or done meanwhile).',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: { keys: string[] }) => (input.keys.length === 1 ? 'Marked a notification read' : `Marked ${input.keys.length} notifications read`),
       inputSchema: markReadInput,
-      outputSchema: inboxSchema,
+      outputSchema: markedInboxSchema,
       permission: { roles: ['admin', 'member'] },
       handler: async (ctx, input) => deps.port.markRead(personOf(ctx), markReadInput.parse(input).keys),
     },

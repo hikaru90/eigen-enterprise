@@ -34,8 +34,8 @@ export const CHECK_IN_QUESTION_MIN_DAYS = GROUNDING_QUESTION_MIN_DAYS
 /** Shared Web Push tag so multi-subscription sends collapse on the same device. */
 export const GROUNDING_CHECK_IN_TAG = 'grounding-checkin'
 
-/** Minimum interval between grounding/check-in pushes (onboarding + milestone share this). */
-export const GROUNDING_PUSH_MIN_INTERVAL_MS = 86_400_000
+/** Minimum interval between grounding/check-in pushes (onboarding + milestone share this): as between two check-ins. */
+export const GROUNDING_PUSH_MIN_INTERVAL_MS = GROUNDING_QUESTION_MIN_DAYS * 86_400_000
 
 /**
  * Minimum inactive days (no retrieval access, else since create) before a thought

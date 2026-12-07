@@ -139,6 +139,7 @@ describe('dispatchDueDailySummaries', () => {
         body: 'Summary',
         url: '/m/memory/tasks',
       }),
+      'daily_summary',
     )
     expect(update).toHaveBeenCalled()
   })

@@ -8,8 +8,8 @@ const {
   generateCheckInQuestionMock,
   sendPushToUserMock,
   loadGroundingProfileRowMock,
-  canSendGroundingPushTodayMock,
-  recordGroundingPushSentMock,
+  canSendGroundingPushMock,
+  claimGroundingPushMock,
   queueEmailMock,
 } = vi.hoisted(() => ({
   isCheckInQuestionDueMock: vi.fn(),
@@ -17,8 +17,8 @@ const {
   generateCheckInQuestionMock: vi.fn(),
   sendPushToUserMock: vi.fn(),
   loadGroundingProfileRowMock: vi.fn(),
-  canSendGroundingPushTodayMock: vi.fn(),
-  recordGroundingPushSentMock: vi.fn(),
+  canSendGroundingPushMock: vi.fn(),
+  claimGroundingPushMock: vi.fn(),
   queueEmailMock: vi.fn(),
 }))
 
@@ -47,8 +47,8 @@ vi.mock('$lib/server/grounding/profile', () => ({
 }))
 
 vi.mock('$lib/server/grounding/push-throttle', () => ({
-  canSendGroundingPushToday: canSendGroundingPushTodayMock,
-  recordGroundingPushSent: recordGroundingPushSentMock,
+  canSendGroundingPush: canSendGroundingPushMock,
+  claimGroundingPush: claimGroundingPushMock,
 }))
 
 const SAMPLE_QUESTION = {
@@ -66,8 +66,8 @@ describe('maybeNotifyGroundingQuestionPush', () => {
     sendPushToUserMock.mockResolvedValue({ sent: 1, failed: 0, removed: 0, errors: [] })
     queueEmailMock.mockResolvedValue(undefined)
     loadGroundingProfileRowMock.mockResolvedValue(null)
-    canSendGroundingPushTodayMock.mockReturnValue(true)
-    recordGroundingPushSentMock.mockResolvedValue(undefined)
+    canSendGroundingPushMock.mockReturnValue(true)
+    claimGroundingPushMock.mockResolvedValue(true)
   })
 
   it('skips off-interval capture counts', async () => {
@@ -75,7 +75,7 @@ describe('maybeNotifyGroundingQuestionPush', () => {
     expect(isCheckInQuestionDueMock).not.toHaveBeenCalled()
   })
 
-  it('sends grounding push with shared tag and check-in link when due and subscribed', async () => {
+  it('sends one push with shared tag and check-in link when due and subscribed, and never a mail', async () => {
     await maybeNotifyGroundingQuestionPush('u1', 10)
 
     expect(sendPushToUserMock).toHaveBeenCalledWith('u1', {
@@ -84,34 +84,32 @@ describe('maybeNotifyGroundingQuestionPush', () => {
       url: '/m/memory/capture?checkin=1',
       tag: GROUNDING_CHECK_IN_TAG,
     })
-    expect(queueEmailMock).toHaveBeenCalledWith('u1', {
-      title: 'Improve capture quality',
-      body: 'What kind of work do you do?',
-      url: '/m/memory/capture?checkin=1',
-      tag: GROUNDING_CHECK_IN_TAG,
-    })
+    expect(queueEmailMock).not.toHaveBeenCalled()
   })
 
-  it('persists pending check-in after a successful push (does not bump last_session_at)', async () => {
+  it('stores the pushed question as the pending check-in', async () => {
     await maybeNotifyGroundingQuestionPush('u1', 10)
 
-    expect(recordGroundingPushSentMock).toHaveBeenCalledTimes(1)
-    expect(recordGroundingPushSentMock).toHaveBeenCalledWith('u1', SAMPLE_QUESTION)
+    expect(claimGroundingPushMock).toHaveBeenCalledTimes(1)
+    expect(claimGroundingPushMock).toHaveBeenCalledWith('u1', SAMPLE_QUESTION)
   })
 
-  it('does not record the push before send succeeds', async () => {
-    let sendResolved = false
-    sendPushToUserMock.mockImplementation(async () => {
-      sendResolved = true
-      return { sent: 1, failed: 0, removed: 0, errors: [] }
+  it('claims before sending: of captures enriched at once only the one that got the claim pushes', async () => {
+    let free = true
+    claimGroundingPushMock.mockImplementation(async () => {
+      const got = free
+      free = false
+      return got
     })
-    recordGroundingPushSentMock.mockImplementation(async () => {
-      expect(sendResolved).toBe(true)
-    })
+    await Promise.all([10, 10, 20].map((n) => maybeNotifyGroundingQuestionPush('u1', n)))
+    expect(sendPushToUserMock).toHaveBeenCalledTimes(1)
+  })
 
+  it('sends nothing when there is nothing to ask', async () => {
+    generateCheckInQuestionMock.mockResolvedValue(null)
     await maybeNotifyGroundingQuestionPush('u1', 10)
-
-    expect(recordGroundingPushSentMock).toHaveBeenCalledTimes(1)
+    expect(claimGroundingPushMock).not.toHaveBeenCalled()
+    expect(sendPushToUserMock).not.toHaveBeenCalled()
   })
 
   it('uses memory-check title for relevance questions', async () => {
@@ -132,18 +130,18 @@ describe('maybeNotifyGroundingQuestionPush', () => {
       url: '/m/memory/capture?checkin=1',
       tag: GROUNDING_CHECK_IN_TAG,
     })
-    expect(recordGroundingPushSentMock).toHaveBeenCalledWith('u1', relevance)
+    expect(claimGroundingPushMock).toHaveBeenCalledWith('u1', relevance)
   })
 
   it('skips when not due', async () => {
     isCheckInQuestionDueMock.mockResolvedValue(false)
     await maybeNotifyGroundingQuestionPush('u1', 10)
     expect(sendPushToUserMock).not.toHaveBeenCalled()
-    expect(recordGroundingPushSentMock).not.toHaveBeenCalled()
+    expect(claimGroundingPushMock).not.toHaveBeenCalled()
   })
 
-  it('skips when a grounding push was already sent within 24h', async () => {
-    canSendGroundingPushTodayMock.mockReturnValue(false)
+  it('skips while the last push is unanswered or recent', async () => {
+    canSendGroundingPushMock.mockReturnValue(false)
     loadGroundingProfileRowMock.mockResolvedValue({
       lastGroundingPushAt: new Date(),
     })
@@ -151,35 +149,37 @@ describe('maybeNotifyGroundingQuestionPush', () => {
     await maybeNotifyGroundingQuestionPush('u1', 10)
 
     expect(sendPushToUserMock).not.toHaveBeenCalled()
-    expect(recordGroundingPushSentMock).not.toHaveBeenCalled()
+    expect(claimGroundingPushMock).not.toHaveBeenCalled()
   })
 
   it('skips when user has no push subscription', async () => {
     listPushSubscriptionsForUserMock.mockResolvedValue([])
     await maybeNotifyGroundingQuestionPush('u1', 10)
     expect(sendPushToUserMock).not.toHaveBeenCalled()
-    expect(recordGroundingPushSentMock).not.toHaveBeenCalled()
+    expect(claimGroundingPushMock).not.toHaveBeenCalled()
   })
 
-  it('does not record when push delivery fails', async () => {
+  it('a failed push is not tried again and not mailed: the question waits on Capture', async () => {
     sendPushToUserMock.mockRejectedValue(new Error('Push delivery failed: all endpoints failed'))
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     await maybeNotifyGroundingQuestionPush('u1', 10)
 
     expect(sendPushToUserMock).toHaveBeenCalledTimes(1)
-    expect(recordGroundingPushSentMock).not.toHaveBeenCalled()
+    expect(claimGroundingPushMock).toHaveBeenCalledTimes(1)
     expect(queueEmailMock).not.toHaveBeenCalled()
+    errSpy.mockRestore()
   })
 
   it('does not re-send when called again at the same milestone after the due gate blocks', async () => {
     await maybeNotifyGroundingQuestionPush('u1', 10)
     expect(sendPushToUserMock).toHaveBeenCalledTimes(1)
-    expect(recordGroundingPushSentMock).toHaveBeenCalledTimes(1)
+    expect(claimGroundingPushMock).toHaveBeenCalledTimes(1)
 
     isCheckInQuestionDueMock.mockResolvedValue(false)
 
     await maybeNotifyGroundingQuestionPush('u1', 10)
     expect(sendPushToUserMock).toHaveBeenCalledTimes(1)
-    expect(recordGroundingPushSentMock).toHaveBeenCalledTimes(1)
+    expect(claimGroundingPushMock).toHaveBeenCalledTimes(1)
   })
 })

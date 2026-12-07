@@ -108,7 +108,7 @@ async function dispatchOneEventReminder(
   }
 
   try {
-    await queueNotificationEmail(row.userId, { title, body, url, tag })
+    await queueNotificationEmail(row.userId, { title, body, url, tag }, 'event_reminder')
   } catch (err) {
     emailFailed = true
     console.error('[event-reminder-dispatch] email failed', {
