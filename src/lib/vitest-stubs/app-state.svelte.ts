@@ -12,3 +12,6 @@ export const page = $state<{ data: Record<string, unknown>; url: URL }>({
 
 /** SvelteKit's `updated`: no new build in component specs (specs pass their own `check`). */
 export const updated = { current: false, check: async (): Promise<boolean> => false }
+
+/** SvelteKit's `navigating`: no page change is running in component specs. */
+export const navigating: { to: { url: URL } | null } = { to: null }
