@@ -3,6 +3,7 @@ import { fail } from '@sveltejs/kit'
 import { env } from '$env/dynamic/private'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { errorReport } from '$lib/server/errors/report'
+import { isPlanRefusal } from '$lib/server/plan/gate'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import {
   backupKeyFromRecoveryCode,
@@ -55,6 +56,8 @@ export const _backupsDeps = {
    * encrypted copy of the backup key (plan/phase-managed-box.md D7), so the page must say so.
    */
   hostingKeepsKey: (): boolean => Boolean(env.EE_FLEET_LOCAL_TOKEN),
+  /** Throws `plan_limit` when the company's plan has no backups of its own (the hosting's emergency ones run either way). */
+  assertIncluded: async (): Promise<void> => (await import('$lib/server/plan')).planGate.assertBackups(),
 }
 
 export async function _requireOwner(locals: App.Locals): Promise<string> {
@@ -76,8 +79,15 @@ export const load: PageServerLoad = async ({
   backups: BackupsPageData
   pendingRecoveryCode?: string | null
   hostingKeepsKey: boolean
+  notIncluded?: true
 }> => {
   await requireOwner(locals)
+  try {
+    await _backupsDeps.assertIncluded()
+  } catch (err) {
+    if (!isPlanRefusal(err)) throw err
+    return { backups: { managed: false, reason: err.message }, hostingKeepsKey: _backupsDeps.hostingKeepsKey(), notIncluded: true }
+  }
   const backups = await loadBackups()
   // Shown once: a managed box got its backup key from os before the owner ever set backups up.
   return {
@@ -181,6 +191,7 @@ async function act<T extends Record<string, unknown>>(
   input?: unknown,
 ) {
   try {
+    await _backupsDeps.assertIncluded()
     return { action, ok: true as const, ...(await run()) }
   } catch (err) {
     const report = (step: string) =>
@@ -190,6 +201,7 @@ async function act<T extends Record<string, unknown>>(
         plain: (e) => (e as Error).message,
         nextSteps: [step],
       })
+    if (isPlanRefusal(err)) return fail(402, { action, ...report('The company’s plan has no backups of its own (src/lib/server/plan/gate.ts). Nothing to fix.') })
     if (err instanceof FormError) return fail(400, { action, ...report(STEPS.form) })
     if (err instanceof SubstrateUnavailableError)
       return fail(503, { action, ...report(STEPS.unavailable) })

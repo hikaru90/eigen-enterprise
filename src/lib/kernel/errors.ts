@@ -46,6 +46,8 @@ export type KernelErrorCode =
   | 'data_quota'
   // Official modules (plan/phase-module-releases.md §11): a port no loaded, switched-on module provides.
   | 'port_unavailable'
+  // The company's plan on our hosting doesn't include it, or it is used up (plan/plan-limits.md).
+  | 'plan_limit'
 
 const KNOWN_CODES: readonly KernelErrorCode[] = [
   'permission_denied',
@@ -92,6 +94,7 @@ const KNOWN_CODES: readonly KernelErrorCode[] = [
   'data_conflict',
   'data_quota',
   'port_unavailable',
+  'plan_limit',
 ]
 
 /** Exhaustive per code — adding a KernelErrorCode without a title is a type error. */
@@ -140,6 +143,7 @@ const PROBLEM_TITLES: Record<KernelErrorCode, string> = {
   data_conflict: 'Module data changed meanwhile',
   data_quota: 'Module data over its limit',
   port_unavailable: 'Module port unavailable',
+  plan_limit: 'Not included in the plan',
 }
 
 const PROBLEM_STATUS: Partial<Record<KernelErrorCode, number>> = {
@@ -196,6 +200,7 @@ const PROBLEM_STATUS: Partial<Record<KernelErrorCode, number>> = {
   data_conflict: 409,
   data_quota: 413,
   port_unavailable: 409,
+  plan_limit: 402,
 }
 
 /** RFC 9457 problem-details object as produced by `KernelError.toProblemJson`. */

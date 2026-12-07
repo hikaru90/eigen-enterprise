@@ -44,6 +44,9 @@ export async function runAgentWithEvent(input: RunAgentInput): Promise<RunAgentR
     throw new Error(`Agent ${input.agentId} not found or disabled`)
   }
 
+  // A full brain learns nothing new (the plan's memory limit).
+  await (await import('$lib/server/plan')).planGate.assertMemory()
+
   // Create a thought from the webhook event
   const eventSummary = formatEventSummary(input.eventType, input.payload)
   const rawText = `[Webhook: ${input.eventType}] ${eventSummary}`

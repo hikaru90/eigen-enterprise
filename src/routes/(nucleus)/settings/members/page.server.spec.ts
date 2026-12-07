@@ -36,11 +36,11 @@ vi.mock('$lib/server/members', async () => {
   }
 })
 
-const { actions, load } = await import('./+page.server')
+const { actions, load, _planDeps } = await import('./+page.server')
 
 const post = (fields: Record<string, string>, userId = 'o') =>
   ({
-    locals: { user: { id: userId } },
+    locals: { user: { id: userId, email: `${userId}@k.co` } },
     request: new Request('http://x/settings/members', {
       method: 'POST',
       body: new URLSearchParams(fields),
@@ -180,5 +180,40 @@ describe('Settings → Members: open join', () => {
     const out = (await actions.setOpenJoin(post({ on: 'true' }, 'm'))) as { status: number; data: { error: string } }
     expect(out.status).toBe(403)
     expect(out.data.error).toMatch(/owner or an admin/)
+  })
+})
+
+describe('the plan is full: the owner accepts the price, then the invite goes out', () => {
+  const upgrade = vi.spyOn(_planDeps, 'upgrade').mockResolvedValue()
+  const invite = (fields: Record<string, string>) => actions.invite!(post({ role: 'member', ...fields }))
+
+  it('upgrades at exactly the price the owner saw, then invites', async () => {
+    roleOf.value = 'owner'
+    upgrade.mockClear()
+    expect(await invite({ email: 'third@k.co', acceptSeatCents: '3000' })).toMatchObject({ ok: true, inviteEmail: 'third@k.co' })
+    expect(upgrade).toHaveBeenCalledExactlyOnceWith({ seatCents: 3000, confirmedBy: 'o@k.co' })
+  })
+  it('an admin can’t spend the company’s money, and no upgrade happens for an invite that can’t be made', async () => {
+    upgrade.mockClear()
+    roleOf.value = 'owner'
+    for (const email of ['nope', 'm@k.co']) expect(await invite({ email, acceptSeatCents: '3000' })).toMatchObject({ status: 400 })
+    expect(await invite({ email: 'x@k.co', acceptSeatCents: 'abc' })).toMatchObject({ status: 400 })
+    roleOf.value = 'admin'
+    expect(await invite({ email: 'x@k.co', acceptSeatCents: '3000' })).toMatchObject({ status: 403 })
+    roleOf.value = 'owner'
+    expect(upgrade).not.toHaveBeenCalled()
+  })
+})
+
+describe('payment and invoices', () => {
+  it('sends the owner to the portal; an admin is refused and no link is made', async () => {
+    const portal = vi.spyOn(_planDeps, 'portalUrl').mockResolvedValue('https://billing.stripe.com/x')
+    roleOf.value = 'owner'
+    await expect(actions.billing!(post({}))).rejects.toMatchObject({ status: 303, location: 'https://billing.stripe.com/x' })
+    portal.mockClear()
+    roleOf.value = 'admin'
+    expect(await actions.billing!(post({}))).toMatchObject({ status: 403 })
+    expect(portal).not.toHaveBeenCalled()
+    roleOf.value = 'owner'
   })
 })

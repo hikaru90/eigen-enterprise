@@ -21,6 +21,13 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Not installed yet:** the owner installs from Settings → Updates on each server (the MCP key runs as no person). Then set wish `e041e4b2` to shipped.
 - **Left out on purpose:** `../ee-breadcrumb-fix` (October, about 100 uncommitted files, 1,900 commits behind), older unmerged branches, the open dependency PRs and PR #7.
 
+## 2026-12-07 — Plan limits enforced on hosted companies (branch `plan-limits`) → v0.5.68
+
+- Owner decisions, mechanism and open points: `plan/plan-limits.md`. New: fleet feature `plan` → `EE_PLAN`; `src/lib/server/plan/`; tools `settings.plan_get`, `settings.plan_upgrade`; error code `plan_limit`; plan card and price confirmation in Settings → Members.
+- Control plane half: eigenEnterprise-cloud `self-serve-signup` (`planFor`, `POST /api/plan/v1/upgrade`). Either side can ship first: a box without the feature is sent nothing.
+- Behaviour change for hosted Free companies (and Professional ones with 1 or 2 people): AI co-workers stop and Settings → Backups says it is not included.
+- Not built: retention.
+
 ## 2026-12-07 — Drive: HTML pages people fill in save as a new version (owner: "i want to be able to save versioned files") → v0.5.67
 
 - **Why:** HTML files keep revisions since 11-28, but only an agent (`artifacts.update`) or an upload could make one. The sandboxed view (since `bb12a018`, 11-20) never had a save, so a form filled in there was lost. Not a regression: it was never built.

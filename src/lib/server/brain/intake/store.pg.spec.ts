@@ -63,6 +63,22 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
   })
   const key = { sourceModule: 'memory', sourceKind: 'document', sourceId: `doc_${tag}` }
 
+  it('a full brain (onlyKnown) takes nothing new, but still follows what it holds and every deletion', async () => {
+    await inRolledBackTx(async (tx) => {
+      const id = (n: string) => `full_${tag}_${n}`
+      for (const n of ['new', 'known', 'gone']) await reportToBrain({ op: 'upsert', item: item({ sourceModule: 'drive', sourceId: id(n) }) }, tx)
+      await tx.execute(sql_`
+        INSERT INTO brain_content (item_id, item_version, source_module, source_kind, source_id, ref, audience, sealed_text, embedding, tsv, occurred_at, access_keys)
+        SELECT id, version, source_module, source_kind, source_id, ref, audience, 'x', array_fill(0.1::real, ARRAY[1536])::vector, ''::tsvector, occurred_at, '{company}'
+        FROM brain_item WHERE source_id = ${id('known')}`)
+      await reportToBrain({ op: 'delete', key: { sourceModule: 'drive', sourceKind: 'document', sourceId: id('gone') }, version: 11 }, tx)
+      const mine = (items: { sourceId: string }[]) => items.map((x) => x.sourceId).filter((x) => x.startsWith(`full_${tag}`)).sort()
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { onlyKnown: true }))).toEqual([id('gone'), id('known')])
+      // After an upgrade the waiting item is picked up.
+      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([id('new')])
+    })
+  })
+
   it('a reported item reaches both compiler queues; the same version again is a no-op, an older one is ignored', async () => {
     await inRolledBackTx(async (tx) => {
       expect(await reportToBrain({ op: 'upsert', item: item() }, tx)).toEqual(['inserted'])

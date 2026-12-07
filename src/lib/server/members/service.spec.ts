@@ -56,6 +56,17 @@ describe('members: invites', () => {
     expect(await inviteStatus(token, deps)).toMatchObject({ ok: true, invite: { email: 'n@k.co' } })
   })
 
+  it('a full plan refuses the next invite; an open invite holds a place, and its link can be renewed', async () => {
+    const { store, deps } = setup()
+    const at2 = { ...deps, seats: async () => ({ people: 1, max: 2 }) }
+    const invite = (email: string, d: typeof at2 = at2) => inviteMember({ id: 'o', role: 'owner' }, { email, role: 'member' }, d)
+    await invite('second@k.co')
+    await expect(invite('third@k.co')).rejects.toMatchObject({ code: 'plan_full' })
+    await invite('second@k.co')
+    expect(store.invites.some((i) => i.email === 'third@k.co')).toBe(false)
+    await invite('third@k.co', { ...deps, seats: async () => ({ people: 9, max: null as never }) })
+  })
+
   it('accept path: valid → consumed once → reuse refused', async () => {
     const { store, mail, deps } = setup()
     await inviteMember({ id: 'o', role: 'owner' }, { email: 'n@k.co', role: 'member' }, deps)

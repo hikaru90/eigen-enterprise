@@ -1,5 +1,9 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, fail, redirect } from '@sveltejs/kit'
+import { z } from 'zod'
+import { KernelError } from '$lib/kernel/errors'
+import { PLAN_OWNER_ONLY } from '$lib/kernel/plan-tools'
+import type { PlanUsage } from '$lib/plan/plan'
 import { roleCan } from '$lib/server/auth/capabilities'
 import { errorReport } from '$lib/server/errors/report'
 import {
@@ -34,6 +38,17 @@ import { dbLanguageStore } from '$lib/server/members/language-db'
  * is switched here too: the same service as members.set_open_join.
  */
 
+/** The hosting plan (the same port as settings.plan_get / settings.plan_upgrade). Overridable in tests. */
+export const _planDeps = {
+  /** null: no plan (self-hosted), so nothing to show. */
+  usage: async (): Promise<PlanUsage | null> => {
+    const { currentPlan, planGate } = await import('$lib/server/plan')
+    return currentPlan() ? planGate.usage() : null
+  },
+  portalUrl: async (): Promise<string> => (await import('$lib/server/plan')).billingPortalUrl(),
+  upgrade: async (input: { seatCents: number; confirmedBy: string }): Promise<void> => (await import('$lib/server/plan')).upgradePlan(input),
+}
+
 export const load: PageServerLoad = async (event) => {
   // Layout loads finish inside the request before this load may redirect (round 6 X3b).
   await event.parent()
@@ -43,17 +58,19 @@ export const load: PageServerLoad = async (event) => {
   if (!roleCan(actor.role, 'members.manage'))
     error(403, 'Only the owner or an admin can manage members.')
   const deps = await memberDeps()
-  const [list, groups, openJoin, companyLanguage] = await Promise.all([
+  const [list, groups, openJoin, companyLanguage, plan] = await Promise.all([
     listMembers(actor, deps),
     listGroups(actor, await groupDeps()),
     readOpenJoin(actor, await openJoinDeps()),
     readCompanyLanguage(actor, { store: dbLanguageStore }),
+    _planDeps.usage(),
   ])
   return {
     ...list,
     groups,
     ...openJoin,
     companyLanguage: companyLanguage.locale,
+    plan,
     me: { id: user.id, role: actor.role },
     companyName: deps.companyName,
   }
@@ -68,6 +85,7 @@ type MembersAction =
   | 'deleteGroup'
   | 'setOpenJoin'
   | 'setCompanyLanguage'
+  | 'billing'
 
 const ATTEMPTED: Record<MembersAction, string> = {
   invite: 'Inviting someone (Settings → Members)',
@@ -78,6 +96,7 @@ const ATTEMPTED: Record<MembersAction, string> = {
   deleteGroup: 'Deleting a group (Settings → Members)',
   setOpenJoin: 'Switching open join (Settings → Members)',
   setCompanyLanguage: 'Setting the company language (Settings → Members)',
+  billing: 'Opening payment and invoices (Settings → Members)',
 }
 
 /** What the agent may see of the form: ids, role and group fields — never the invitee's address. */
@@ -94,6 +113,8 @@ function agentInput(action: MembersAction, form: FormData): Record<string, unkno
       return { groupId: str('groupId') }
     case 'setOpenJoin':
       return { on: str('on') }
+    case 'billing':
+      return {}
     case 'setCompanyLanguage':
       return { locale: str('locale') }
     case 'createGroup':
@@ -118,7 +139,7 @@ async function act<T extends Record<string, unknown> | void>(
     const extra = await run(form)
     return { action, ok: true as const, ...(extra ?? {}) }
   } catch (err) {
-    const member = err instanceof MemberError
+    const member = err instanceof MemberError || (err instanceof KernelError && (err.code === 'plan_limit' || err.code === 'invalid_input'))
     if (!member) console.error(`[settings/members] ${action} failed`, err)
     const report = errorReport(err, {
       attempted: ATTEMPTED[action],
@@ -136,12 +157,35 @@ async function act<T extends Record<string, unknown> | void>(
 }
 
 export const actions: Actions = {
+  /** Payment and invoices: on to Stripe's customer portal. The owner's alone (the card and the invoices are theirs). */
+  billing: async (event) => {
+    let url = ''
+    const out = await act(event, 'billing', async () => {
+      if ((await humanActor(event.locals.user!.id)).role !== 'owner') throw new MemberError('forbidden', 'Only the owner can open payment and invoices.')
+      url = await _planDeps.portalUrl()
+    })
+    if (url) redirect(303, url)
+    return out
+  },
   invite: (event) =>
     act(event, 'invite', async (form) => {
       const role = invitableRole.safeParse(form.get('role')?.toString())
       if (!role.success) throw new MemberError('invalid_role', 'Pick a role: admin or member.')
+      const actor = await humanActor(event.locals.user!.id)
+      // The owner ticked "I agree to … per month": the price they saw goes along, and only that price is accepted.
+      const accepted = form.get('acceptSeatCents')?.toString()
+      if (accepted !== undefined) {
+        if (actor.role !== 'owner') throw new MemberError('forbidden', PLAN_OWNER_ONLY)
+        const seatCents = Number(accepted)
+        if (!Number.isSafeInteger(seatCents) || seatCents <= 0) throw new MemberError('invalid_input', 'The price is missing. Reload the page.')
+        // Nobody upgrades for an invite that can't be made.
+        const email = z.email().safeParse(form.get('email')?.toString().trim().toLowerCase())
+        if (!email.success) throw new MemberError('invalid_email', 'Enter a valid email address.')
+        if (await (await memberDeps()).store.findMemberByEmail(email.data)) throw new MemberError('already_member', `${email.data} is already a member.`)
+        await _planDeps.upgrade({ seatCents, confirmedBy: event.locals.user!.email })
+      }
       const out = await inviteMember(
-        await humanActor(event.locals.user!.id),
+        actor,
         { email: form.get('email')?.toString() ?? '', role: role.data },
         await memberDeps(),
       )

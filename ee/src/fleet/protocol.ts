@@ -48,7 +48,7 @@ export const POLL_SECONDS = { min: 15, max: 3600, default: 60 } as const
  * must leave every other field at its neutral value for that box. New features
  * are added here (append only), never repurposed.
  */
-export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup'] as const
+export const FLEET_FEATURES = ['release', 'suspended', 'backup', 'platformAi', 'backupRequestedAt', 'escrowBackupKey', 'mail', 'domains', 'claims', 'hostedAddress', 'platformAiProvider', 'aiUsage', 'platformAiSearch', 'platformAiSearchLinkup', 'plan'] as const
 export type FleetFeature = (typeof FLEET_FEATURES)[number]
 
 /**
@@ -272,6 +272,40 @@ export const aiUsageDesiredV1 = z
   .strict()
 export type AiUsageDesiredV1 = z.infer<typeof aiUsageDesiredV1>
 
+/** An amount that may grow with the company: `base` + `perSeat` × people. */
+const planAmountV1 = z.object({ base: z.number().int().min(0), perSeat: z.number().int().min(0) })
+
+/** What a company may use. null = no limit. Not strict: a newer control plane may add a limit an older box doesn't know. */
+export const planLimitsV1 = z.object({
+  /** Files and mail, in bytes. */
+  storageBytes: planAmountV1.nullable(),
+  /** What the company brain may hold. */
+  memories: planAmountV1.nullable(),
+  coworkers: z.boolean(),
+  /** The company sees, makes and restores backups itself (the hosting's own emergency backups run either way). */
+  backups: z.boolean(),
+})
+export type PlanLimitsV1 = z.infer<typeof planLimitsV1>
+
+/**
+ * Feature `plan`: what the company's plan includes, for os to enforce. The limits depend on how many
+ * people it has (os counts them, so they change the moment somebody joins): the tier with the highest
+ * `fromSeats` ≤ people applies. `maxSeats`: nobody beyond that can join until the owner accepts
+ * `upgrade` (the price of each further person; os asks the control plane's plan API). Never sent
+ * values = no limits (self-hosted, comped).
+ */
+export const planV1 = z.object({
+  maxSeats: z.number().int().min(1).nullable(),
+  tiers: z
+    .array(z.object({ fromSeats: z.number().int().min(1), limits: planLimitsV1 }))
+    .min(1)
+    .max(10)
+    .refine((t) => t[0]!.fromSeats === 1 && t.every((x, i) => i === 0 || x.fromSeats > t[i - 1]!.fromSeats), 'tiers start at 1 person and ascend'),
+  /** What each further person costs per month, in EUR cents before VAT; null = not self-serve. */
+  upgrade: z.object({ seatCents: z.number().int().positive() }).nullable(),
+})
+export type PlanV1 = z.infer<typeof planV1>
+
 /** Known fields, each optional so a box can tell "not sent" from "sent as null". */
 const desiredKnown = {
   protocol: z.literal(FLEET_PROTOCOL),
@@ -303,6 +337,8 @@ const desiredKnown = {
   hostedAddress: hostedAddressV1.nullable().optional(),
   /** Feature `aiUsage`: what to report and how the company is billed for eigenInference; null = no eigenInference. */
   aiUsage: aiUsageDesiredV1.nullable().optional(),
+  /** Feature `plan`: the limits os enforces; null = none. */
+  plan: planV1.nullable().optional(),
 }
 
 export const desiredV1 = z.object(desiredKnown).strip()

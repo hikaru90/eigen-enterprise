@@ -49,7 +49,13 @@ function liveRepo(): DriveStorageRepo {
 
 /** Drive's own blob store, backend chosen per call (local disk or the bucket). */
 export function liveDriveBlobStore(env: Record<string, string | undefined> = process.env): StagingBlobStore {
-  return driveBlobStoreFrom({ repo: liveRepo(), env, localRoot: resolveDriveStorageDir(env), objectsFor: liveObjectsFor })
+  return driveBlobStoreFrom({
+    repo: liveRepo(),
+    env,
+    localRoot: resolveDriveStorageDir(env),
+    objectsFor: liveObjectsFor,
+    assertStorage: async (size, isStored) => (await import('$lib/server/plan')).planGate.assertStorage(size, isStored),
+  })
 }
 
 /** The same through a given postgres handle (the company export runs on its own). */

@@ -28,6 +28,7 @@ import {
 } from './member-ai-cap-tools'
 import { createNotificationTools, KERNEL_NOTIFICATION_TOOL_NAMES, type NotificationsPort } from './notification-tools'
 import { createOperationsTools, KERNEL_OPERATIONS_TOOL_NAMES, type OperationsPort } from './operations-tools'
+import { createPlanTools, KERNEL_PLAN_TOOL_NAMES, type PlanPort } from './plan-tools'
 import { createPatternTools, KERNEL_PATTERN_TOOL_NAMES, type PatternsPort } from './pattern-tools'
 import { createSearchTools, KERNEL_SEARCH_TOOL_NAMES, type QuickSearchPort } from './search-tools'
 import { createDashboardTools, KERNEL_DASHBOARD_TOOL_NAMES, type DashboardPort } from './dashboard-tools'
@@ -64,6 +65,8 @@ export type RegisterAdminToolsOptions = {
   aiMonthlyLimit?: AiMonthlyLimitPort
   /** Overrides the live AI-usage read behind the company overview (tests inject fakes). */
   aiUsage?: AiUsagePort
+  /** Overrides the live hosting-plan port (tests inject fakes). */
+  plan?: PlanPort
   /** Overrides the live company-export port (tests inject fakes). */
   exports?: ExportPort
   /** Overrides the live decision-log port (tests inject fakes). */
@@ -103,6 +106,7 @@ export async function registerAdminTools(
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
       ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
       ...KERNEL_AI_USAGE_TOOL_NAMES,
+      ...KERNEL_PLAN_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
@@ -134,6 +138,7 @@ export async function registerAdminTools(
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
     ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
     ...createAiUsageTools({ port: aiUsagePort }),
+    ...createPlanTools({ port: options.plan ?? livePlanPort() }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
@@ -201,6 +206,20 @@ function liveAiMonthlyLimitPort(): AiMonthlyLimitPort {
     read: async () => (await import('$lib/server/llm/company-monthly-limit')).companyMonthlyAi(),
     setLimitEur: async (value, actor) =>
       (await import('$lib/server/llm/company-monthly-limit-store')).companyMonthlyLimitStore.setLimitEur(value, actor),
+  }
+}
+
+/** The live hosting plan, loaded on first use (registering the tools touches no server module). */
+function livePlanPort(): PlanPort {
+  const live = () => import('$lib/server/plan')
+  return {
+    usage: async () => (await live()).planGate.usage(),
+    ownerEmail: async (userId) => {
+      const { dbMemberStore } = await import('$lib/server/members/db-store')
+      const m = await dbMemberStore.getMember(userId)
+      return m?.role === 'owner' ? m.email : null
+    },
+    upgrade: async (input) => (await live()).upgradePlan(input),
   }
 }
 

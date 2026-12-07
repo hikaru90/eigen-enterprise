@@ -163,7 +163,7 @@
     class="mt-8 rounded-lg border border-border px-4 py-3 text-sm text-foreground/60"
     data-testid="backups-unmanaged"
   >
-    {m.settings_backups_unmanaged()}
+    {data.notIncluded ? m.settings_backups_not_included() : m.settings_backups_unmanaged()}
   </p>
 {:else if status}
   {#if recoveryCode}

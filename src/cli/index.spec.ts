@@ -301,6 +301,8 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.ai_monthly_limit_get',
           'settings.ai_monthly_limit_set',
           'settings.ai_usage_overview',
+          'settings.plan_get',
+          'settings.plan_upgrade',
           'kernel.export_company',
           'kernel.export_status',
           'kernel.export_list',

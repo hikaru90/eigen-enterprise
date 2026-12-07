@@ -23,6 +23,7 @@ import {
 } from '$lib/server/memory/authorship'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { ensureUserOntologySeeded, loadOntologyForUser } from '$lib/server/ontology-db'
+import { planGate } from '$lib/server/plan'
 
 /** Placeholder category until background worker classifies. */
 export const QUEUE_PLACEHOLDER_CATEGORY = 'observation'
@@ -112,6 +113,8 @@ export async function queueCapture(
   rawInput: string,
   options?: QueueCaptureOptions,
 ): Promise<QueueCaptureResult> {
+  // A full brain learns nothing new (the plan's memory limit). A task is work, not a memory.
+  if (options?.category !== 'task') await planGate.assertMemory()
   const { normalized, metadata } = normalizeThoughtText(rawInput)
   const lexicalText = computeLexicalText(normalized)
   const personCategory = options?.category

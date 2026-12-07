@@ -81,6 +81,8 @@ export const LEGACY_PLATFORM_AI_SECRETS = ['LLM_BASE_URL', 'LLM_API_KEY', 'LLM_M
 export const MAIL_SECRETS = ['EE_MAIL_REGION', 'EE_MAIL_ACCESS_KEY_ID', 'EE_MAIL_SECRET_ACCESS_KEY', 'EE_MAIL_TENANT', 'EE_MAIL_CONFIG_SET', 'EE_MAIL_TRACKING_CONFIG_SET', 'EE_MAIL_EVENTS_TOPIC_ARN', 'EE_MAIL_INBOUND_TOPIC_ARN', 'EE_MAIL_INBOUND_BUCKET', 'EE_MAIL_INBOUND_PREFIX'] as const
 /** os's credential for the control plane's domains API (plan/managed-domains.md DM6); all or none. */
 export const DOMAINS_SECRETS = ['EE_DOMAINS_API_BASE', 'EE_DOMAINS_TOKEN'] as const
+/** Feature `plan`: the company's plan limits as JSON (protocol planV1), for os to enforce; absent = no limits. */
+export const PLAN_SECRETS = ['EE_PLAN'] as const
 export const UPGRADE_UNIT = 'ee-fleet-upgrade'
 export const FLEET_AUTHOR = 'fleet'
 /** Fleet-set backups: daily at 03:xx UTC, kept 30 days (the target is the control plane's; the cadence is ee's). */
@@ -338,6 +340,7 @@ export class FleetAgent {
     if (d.mail !== undefined) await step('mail', () => this.applyMail(d.mail!))
     if (d.domains !== undefined) await step('domains', () => this.applyDomains(d.domains!))
     if (d.aiUsage !== undefined) await step('aiUsage', () => this.applyAiUsage(d.aiUsage!))
+    if (d.plan !== undefined) await step('plan', () => this.applyPlan(d.plan!))
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
     if (d.hostedAddress !== undefined) await step('hostedAddress', () => this.applyHostedAddress(d.hostedAddress!))
@@ -475,6 +478,16 @@ export class FleetAgent {
       removed: 'managed: AI billing removed from os',
       type: 'fleet.ai_billing',
       log: usage ? `eigenInference billing set for os (markup ×${usage.markup}, 1 USD = ${usage.usdToEur} EUR on ${usage.rateDay})` : 'eigenInference billing removed from os',
+    })
+  }
+
+  /** Feature `plan`: the limits reach os as one value, so it never runs with half a plan. */
+  private async applyPlan(plan: DesiredV1['plan']): Promise<void> {
+    await this.applyOsSecrets(PLAN_SECRETS, plan ? { EE_PLAN: JSON.stringify(plan) } : null, {
+      set: 'managed: plan limits set for os',
+      removed: 'managed: plan limits removed from os',
+      type: 'fleet.plan',
+      log: plan ? `plan limits set for os (${plan.maxSeats === null ? 'any number of people' : `up to ${plan.maxSeats} people`})` : 'plan limits removed from os',
     })
   }
 

@@ -113,6 +113,9 @@ const KERNEL_STEPS: Record<KernelErrorCode, string[]> = {
   data_not_found: ['The module asked for a data file that does not exist under extensions/<id>/.'],
   data_conflict: ['The data file changed since the etag the module had: read it again, then write with the new etag.'],
   data_quota: ['A module data file is at most 1 MiB, and a module holds at most 200 MiB: split the data or delete old files.'],
+  plan_limit: [
+    'The company’s hosting plan does not include this, or it is used up (src/lib/server/plan/gate.ts). Nothing is broken: settings.plan_get shows what is used; only the owner can upgrade (settings.plan_upgrade).',
+  ],
   port_unavailable: [
     'An official module asked for a port (`details.port`) that no loaded, switched-on module provides (plan/phase-module-releases.md §11).',
     "If `details.module` is set, that provider is switched off: switch it on (`ee kernel module_activate`). Otherwise install or load the provider module (`kernel.module_release_status`).",

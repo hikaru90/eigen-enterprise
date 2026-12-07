@@ -8,6 +8,8 @@
   import { formerMemberLabel } from '$lib/members/former-member'
   import { m as msg } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
+  import PlanCard from '$lib/components/settings/plan-card.svelte'
+  import { formatEur } from '$lib/domains/contract'
   import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
@@ -42,6 +44,11 @@
     copied = true
     setTimeout(() => (copied = false), 2000)
   }
+
+  /** The plan is full: the next person needs the owner's yes to the price. */
+  const next = $derived(data.plan?.nextPerson ?? null)
+  const needsUpgrade = $derived(next?.needsUpgrade === true)
+  const isOwner = $derived(data.me.role === 'owner')
 
   const roleLabel = (role: string) =>
     role === 'owner'
@@ -191,11 +198,26 @@
     {/if}
   </section>
 
+  {#if data.plan}<PlanCard plan={data.plan} {isOwner} />
+    {@const b = feedback('billing')}
+    {#if b?.error}<ErrorNotice class="text-xs" testid="billing-feedback" error={b.text} agent={b.agent} attempted="Opening payment and invoices" />{/if}
+  {/if}
+
   <section class="mt-10 space-y-3" data-testid="members-invite">
     <h3 class="text-sm font-semibold">{msg.settings_members_invite_title()}</h3>
     <p class="text-muted-foreground text-xs">
       {msg.settings_members_invite_body()}
     </p>
+    {#if needsUpgrade && next}
+      <p class="border border-border p-3 text-xs" data-testid="plan-upgrade">
+        {isOwner
+          ? msg.settings_plan_upgrade_body({ max: data.plan?.people.max ?? 0, price: formatEur(next.seatCents) })
+          : msg.settings_plan_ask_owner({ max: data.plan?.people.max ?? 0 })}
+      </p>
+    {:else if next && data.plan && data.plan.people.used + data.plan.people.invited >= 2}
+      <p class="text-xs" data-testid="plan-next-price">{msg.settings_plan_next_price({ price: formatEur(next.seatCents) })}</p>
+    {/if}
+    {#if !needsUpgrade || isOwner}
     <form method="post" action="?/invite" use:enhance class="flex flex-wrap items-end gap-2">
       <div class="min-w-0 flex-1 space-y-1">
         <label class="text-xs" for="invite-email">{msg.settings_members_email()}</label>
@@ -214,12 +236,19 @@
           <option value="admin">{msg.settings_members_role_admin()}</option>
         </select>
       </div>
+      {#if needsUpgrade && next}
+        <label class="flex w-full items-start gap-2 text-xs">
+          <input type="checkbox" name="acceptSeatCents" value={next.seatCents} required class="mt-0.5" data-testid="plan-accept" />
+          <span>{msg.settings_plan_accept({ price: formatEur(next.seatCents) })}</span>
+        </label>
+      {/if}
       <button
         type="submit"
         class="h-9 bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-        >{msg.settings_members_create_invite()}</button
+        >{needsUpgrade ? msg.settings_plan_upgrade_invite() : msg.settings_members_create_invite()}</button
       >
     </form>
+    {/if}
     {#if invited}
       {@const url = invited.inviteUrl}
       <div class="space-y-2 border border-border p-3" data-testid="invite-link">

@@ -1,6 +1,7 @@
 import type { AccessLevel, GrantSubject } from './access-port'
 import { error, json, type RequestEvent } from '@sveltejs/kit'
 import { z } from 'zod'
+import { KernelError } from '$lib/kernel/errors'
 import { AppBusyError } from './app-preview'
 import { DriveError, formatBytes, UploadConflictError, type Actor, type ItemType } from './service'
 
@@ -44,6 +45,8 @@ export async function driveJson(run: () => Promise<unknown>): Promise<Response> 
     return json((await run()) ?? { ok: true })
   } catch (err) {
     if (err instanceof DriveError) return json(driveErrorBody(err), { status: DRIVE_STATUS[err.code] })
+    // The plan's storage is used up: its sentence says how much and what to do.
+    if (err instanceof KernelError && err.code === 'plan_limit') return json({ error: err.message, code: 'too_large' }, { status: 413 })
     throw err
   }
 }

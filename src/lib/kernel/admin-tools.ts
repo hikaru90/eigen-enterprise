@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { approvalActionLabel } from '$lib/chat/approval-copy'
 import { KERNEL_MODULE_RELEASE_TOOL_NAMES } from '$lib/module-host/tools'
 import { KERNEL_AI_USAGE_TOOL_NAMES } from './ai-usage-tools'
+import { KERNEL_PLAN_TOOL_NAMES } from './plan-tools'
 import { KERNEL_DECISION_TOOL_NAMES } from './decision-tools'
 import { KernelError } from './errors'
 import { KERNEL_EXPORT_TOOL_NAMES } from './export-tools'
@@ -68,6 +69,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
     ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
     ...KERNEL_AI_USAGE_TOOL_NAMES,
+    ...KERNEL_PLAN_TOOL_NAMES,
     ...KERNEL_EXPORT_TOOL_NAMES,
     ...KERNEL_DECISION_TOOL_NAMES,
     ...KERNEL_PATTERN_TOOL_NAMES,
