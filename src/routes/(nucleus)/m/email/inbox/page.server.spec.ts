@@ -441,3 +441,37 @@ describe('Email › Inbox: an appointment found in the opened mail (calendar K7)
     expect(embeds.placed).toEqual([])
   })
 })
+
+describe('Email › Inbox drafts', () => {
+  const form = () => ({ mailboxId: anaBox, mode: 'new', parentId: '', to: 'mara@sen', cc: '', bcc: '', subject: 'Offer', body: '  Hi' })
+  const save = async (over: Record<string, string> = {}, files: File[] = []) =>
+    (await post('saveDraft', { ...form(), ...over }, files)) as unknown as { status?: number; data?: { code: string }; draft: { id: string; version: number } }
+
+  it('saves, lists, opens, refuses an older copy, and sends with what is on screen', async () => {
+    const { draft } = await save({}, [new File(['x'], 'x.txt', { type: 'text/plain' })])
+    const listed = (await run(`?box=${anaBox}&view=drafts`)).inbox as unknown as { drafts: unknown[]; draftCount: number }
+    expect(listed.draftCount).toBe(1)
+    expect(listed.drafts).toMatchObject([{ id: draft.id, to: 'mara@sen', subject: 'Offer', hasAttachments: true }])
+    expect((await run(`?draft=${draft.id}`)).inbox!.compose).toMatchObject({ to: 'mara@sen', body: '  Hi', saved: { id: draft.id, version: 1 } })
+    const ref = { draftId: draft.id, draftVersion: '1' }
+    expect((await save({ ...ref, body: 'two' })).draft.version).toBe(2)
+    expect(await save({ ...ref, body: 'stale' })).toMatchObject({ status: 400, data: { code: 'conflict' } })
+
+    // A refused send keeps the draft and says which version it is at now.
+    const refused = await post('send', { ...form(), draftId: draft.id, draftVersion: '2' })
+    expect(refused).toMatchObject({ status: 400, data: { draft: { id: draft.id, version: 3 } } })
+    const ok = await post('send', { ...form(), to: 'mara@sender.example', draftId: draft.id, draftVersion: '3' })
+    expect(ok).toMatchObject({ ok: true, sent: { mailboxId: anaBox } })
+    expect(sent).toHaveLength(1)
+    expect((await run(`?draft=${draft.id}`)).inbox!.compose).toMatchObject({ saved: { gone: true } })
+  })
+
+  it('someone else can’t open or delete it', async () => {
+    const { draft } = await save()
+    me = { userId: 'sam', email: 'sam@home.example', isAdmin: false }
+    expect((await run(`?draft=${draft.id}`)).inbox!.compose).toMatchObject({ body: '', saved: { gone: true } })
+    expect(await post('deleteDraft', { draftId: draft.id, draftVersion: '1' })).toMatchObject({ status: 400, data: { code: 'not_found' } })
+    me = { userId: 'ana', email: 'ana@home.example', isAdmin: false }
+    expect(await post('deleteDraft', { draftId: draft.id, draftVersion: '1' })).toMatchObject({ ok: true })
+  })
+})

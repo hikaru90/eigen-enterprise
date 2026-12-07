@@ -1,13 +1,16 @@
-import type { ComposeDraft, Upload } from '../../../../../../modules/email/inbox/send'
+import type { DraftFields, DraftView } from '../../../../../../modules/email/inbox/drafts'
+import type { ComposeDraft, SavedDraft, Upload } from '../../../../../../modules/email/inbox/send'
 import type { MoveTarget } from '../../../../../../modules/email/inbox/types'
 import type { Actions, PageServerLoad } from './$types'
-import { error } from '@sveltejs/kit'
+import { error, fail } from '@sveltejs/kit'
 import type { ErrorReport } from '$lib/errors/agent-report'
 import { loadEmbed } from '$lib/module-host/embed'
 import { errorReport } from '$lib/server/errors/report'
+import { sendDraft } from '../../../../../../modules/email/inbox/draft-send'
+import { createDraft, deleteDraft, draftCount, listDrafts, updateDraft } from '../../../../../../modules/email/inbox/drafts'
 import { InboxError } from '../../../../../../modules/email/inbox/errors'
 import { inboxDeps, sendDeps } from '../../../../../../modules/email/inbox/live'
-import { composeDraft, sendMail } from '../../../../../../modules/email/inbox/send'
+import { composeDraft, composeSaved, sendMail } from '../../../../../../modules/email/inbox/send'
 import {
   assignPersonalMailbox,
   createLabel,
@@ -27,6 +30,7 @@ import {
 import { COMPOSE_MODES, type ComposeMode } from '../../../../../../modules/email/inbox/types'
 import { isUuid, parseInboxQuery } from '../../../../../../modules/email/inbox/url'
 import {
+  draftItem,
   folderViews,
   labelView,
   listItem,
@@ -44,6 +48,8 @@ import { INBOX_DEPENDENCY } from './dependency'
  * Opening a mail does not mark it read here — the page posts ?/read.
  * S5: `?compose=…` opens the compose form (prefilled for a reply or forward of
  * the opened mail); ?/send sends it from a mailbox you read.
+ * Drafts: `?view=drafts` lists the mailbox's drafts, `?draft=…` opens one in the compose form;
+ * ?/saveDraft keeps what is typed (autosave and the button), ?/send of a saved draft removes it.
  * Calendar K7: an appointment found in an opened mail of your own personal
  * mailbox shows on it (Accept / Edit in Calendar / Dismiss) — only while the
  * Calendar plugin is on, and only to you: Calendar's `calendar.mail-proposal` embed
@@ -61,7 +67,7 @@ export const load: PageServerLoad = async (event) => {
   const boxes = await readableMailboxes(deps, me.userId)
   if (boxes.length === 0) {
     // Nothing is readable: a named mailbox or mail is not found, like for anyone else.
-    if (state.box || state.m) error(404, state.m ? 'No such mail.' : 'No such mailbox.')
+    if (state.box || state.m || state.draft) error(404, state.m ? 'No such mail.' : 'No such mailbox.')
     return { inbox: null, start: await startState(me) }
   }
 
@@ -74,7 +80,10 @@ export const load: PageServerLoad = async (event) => {
       throw err
     }
   }
-  const boxId = state.box ?? thread?.message.mailboxId ?? boxes[0]!.id
+  const saved = state.draft
+    ? await composeSaved(deps, me.userId, { draftId: state.draft, mailboxId: state.box ?? boxes[0]!.id })
+    : null
+  const boxId = state.box ?? thread?.message.mailboxId ?? saved?.mailboxId ?? boxes[0]!.id
   const box = boxes.find((b) => b.id === boxId)
   if (!box) error(404, 'No such mailbox.')
   if (thread && thread.message.mailboxId !== box.id) error(404, 'No such mail.')
@@ -87,11 +96,12 @@ export const load: PageServerLoad = async (event) => {
 
   let searchError: ErrorReport | null = null
   let messages: Awaited<ReturnType<typeof listFolder>> = []
+  const inDrafts = state.view === 'drafts'
   try {
-    messages = await listFolder(deps, me.userId, {
+    if (!inDrafts) messages = await listFolder(deps, me.userId, {
       mailboxId: box.id,
       ...(folder ? { folder } : {}),
-      ...(state.view ? { view: state.view } : {}),
+      ...(state.view === 'starred' ? { view: state.view } : {}),
       ...(label ? { labelId: label.id } : {}),
       search: state.q,
       filter: state.filter,
@@ -109,7 +119,7 @@ export const load: PageServerLoad = async (event) => {
     })
   }
 
-  let compose: ComposeDraft | null = null
+  let compose: ComposeDraft | null = saved?.compose ?? null
   if (state.compose) {
     try {
       compose = await composeDraft(deps, me.userId, {
@@ -148,6 +158,8 @@ export const load: PageServerLoad = async (event) => {
       folders: folderViews(await folderCounts(deps, me.userId, box.id)),
       labels: labels.map(labelView),
       messages: messages.map(listItem),
+      drafts: inDrafts ? (await listDrafts(deps, me.userId, box.id)).map(draftItem) : null,
+      draftCount: await draftCount(deps, me.userId, box.id),
       reader: thread ? readerView(thread, { origin: url.origin, images: state.images }) : null,
       readerLabelIds: thread ? await messageLabelIds(deps, me.userId, thread.message.id) : [],
       receivingOff: me.isAdmin ? await receivingOffFor(box.address) : null,
@@ -211,33 +223,132 @@ async function uploadsOf(form: FormData): Promise<Upload[]> {
   return out
 }
 
+/** The compose form's text fields; the body keeps its own spacing (field() would trim it). */
+function textFields(form: FormData): DraftFields {
+  const raw = (key: string) => {
+    const v = form.get(key)
+    return typeof v === 'string' ? v : ''
+  }
+  return { to: raw('to'), cc: raw('cc'), bcc: raw('bcc'), subject: raw('subject'), body: raw('body') }
+}
+
+/** Which saved draft (and which version of it) a form was made from; null before the first save. */
+function draftRef(form: FormData): { draftId: string; version: number } | null {
+  const draftId = field(form, 'draftId')
+  if (draftId === '') return null
+  const version = Number(field(form, 'draftVersion'))
+  if (!isUuid(draftId) || !Number.isInteger(version) || version < 1)
+    throw new InboxError('not_found', 'No such draft.')
+  return { draftId, version }
+}
+
+const savedView = (d: DraftView): SavedDraft => ({
+  id: d.id,
+  version: d.version,
+  origin: d.origin,
+  attachments: d.attachments.map((a) => ({
+    id: a.id,
+    filename: a.filename,
+    sizeBytes: a.sizeBytes,
+  })),
+  gone: false,
+})
+
+/** What was opened to write: mailbox, mode and the mail it answers. */
+function composeTarget(form: FormData): { mailboxId: string; mode: ComposeMode; parentId: string | null } {
+  const mailboxId = field(form, 'mailboxId')
+  if (!isUuid(mailboxId)) throw new InboxError('not_found', 'No such mailbox.')
+  const mode = field(form, 'mode')
+  if (!(COMPOSE_MODES as readonly string[]).includes(mode))
+    throw new InboxError('invalid', 'This form doesn’t say what to send.')
+  const parent = field(form, 'parentId')
+  if (parent !== '' && !isUuid(parent)) throw new InboxError('not_found', 'No such mail.')
+  return { mailboxId, mode: mode as ComposeMode, parentId: parent === '' ? null : parent }
+}
+
+const idsOf = (form: FormData, key: string) =>
+  form.getAll(key).filter((v): v is string => typeof v === 'string' && isUuid(v))
+
+async function saveForm(userId: string, form: FormData): Promise<DraftView> {
+  const deps = await inboxDeps()
+  const ref = draftRef(form)
+  const target = composeTarget(form)
+  const fields = textFields(form)
+  const uploads = await uploadsOf(form)
+  if (ref)
+    return updateDraft(deps, userId, {
+      ...ref,
+      ...(target.mode === 'new' ? { mailboxId: target.mailboxId } : {}),
+      fields,
+      uploads,
+      removeAttachmentIds: idsOf(form, 'removeAttachment'),
+    })
+  const copyFrom = field(form, 'copyFrom')
+  return createDraft(deps, userId, {
+    ...target,
+    fields,
+    uploads,
+    ...(isUuid(copyFrom)
+      ? { copyAttachments: { draftId: copyFrom, ids: idsOf(form, 'copyAttachment') } }
+      : {}),
+  })
+}
+
+/** `act`, and a refused draft also says whether it changed elsewhere or is gone (the form offers a way out). */
+async function actOnDraft<T extends Record<string, unknown>>(
+  name: string,
+  attempted: string,
+  run: () => Promise<T>,
+) {
+  let code: InboxError['code'] | null = null
+  const out = await act(name, attempted, async () => {
+    try {
+      return await run()
+    } catch (err) {
+      if (err instanceof InboxError) code = err.code
+      throw err
+    }
+  })
+  return 'status' in out && code ? fail(out.status as number, { ...(out.data as object), code }) : out
+}
+
 export const actions: Actions = {
+  saveDraft: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return actOnDraft('saveDraft', 'Saving a mail draft in the inbox', async () => ({
+      draft: savedView(await saveForm(me.userId, form)),
+    }))
+  },
+  deleteDraft: async ({ locals, request }) => {
+    const me = await requireMember(locals)
+    const form = await request.formData()
+    return actOnDraft('deleteDraft', 'Deleting a mail draft in the inbox', async () => {
+      const ref = draftRef(form)
+      if (!ref) throw new InboxError('not_found', 'No such draft.')
+      await deleteDraft(await inboxDeps(), me.userId, ref)
+      return { draftId: ref.draftId }
+    })
+  },
   send: async ({ locals, request }) => {
     const me = await requireMember(locals)
     const form = await request.formData()
-    return act('send', 'Sending a mail from the inbox', async () => {
-      const mailboxId = field(form, 'mailboxId')
-      if (!isUuid(mailboxId)) throw new InboxError('not_found', 'No such mailbox.')
-      const mode = field(form, 'mode')
-      if (!(COMPOSE_MODES as readonly string[]).includes(mode))
-        throw new InboxError('invalid', 'This form doesn’t say what to send.')
-      const parent = field(form, 'parentId')
-      if (parent !== '' && !isUuid(parent)) throw new InboxError('not_found', 'No such mail.')
-      // The body keeps its own spacing: field() would trim it.
-      const body = form.get('body')
+    // A saved draft: what is on screen is saved into it first (refused if it changed elsewhere), then sent.
+    let draft: SavedDraft | null = null
+    const out = await actOnDraft('send', 'Sending a mail from the inbox', async () => {
+      if (draftRef(form)) {
+        draft = savedView(await saveForm(me.userId, form))
+        return { sent: await sendDraft(await sendDeps(), me.userId, { draftId: draft.id, version: draft.version }) }
+      }
       const sent = await sendMail(await sendDeps(), me.userId, {
-        mailboxId,
-        mode: mode as ComposeMode,
-        parentId: parent === '' ? null : parent,
-        to: field(form, 'to'),
-        cc: field(form, 'cc'),
-        bcc: field(form, 'bcc'),
-        subject: field(form, 'subject'),
-        body: typeof body === 'string' ? body : '',
+        ...composeTarget(form),
+        ...textFields(form),
         uploads: await uploadsOf(form),
       })
       return { sent }
     })
+    // A refused send keeps the draft; the form goes on from the version just saved.
+    return 'status' in out && draft ? fail(out.status as number, { ...(out.data as object), draft }) : out
   },
   /** The owner or an admin gives themself a personal mailbox from the empty Inbox. */
   createMine: async ({ locals, request }) => {

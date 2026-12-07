@@ -5,6 +5,7 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AppDatabase } from '$lib/server/db/context'
 import { dbInboxStore } from './db-store'
+import { dbDraftStore } from './draft-store'
 import { message } from './test-fixtures'
 
 /**
@@ -335,5 +336,33 @@ describe.skipIf(!url)('inbox store (Postgres)', () => {
     const at = new Date('2026-11-12T10:00:00Z')
     await store.updateMailbox(m.id, { disabledAt: at, updatedAt: at })
     expect((await store.getMailbox(m.id))?.disabledAt?.toISOString()).toBe(at.toISOString())
+  })
+
+  it('keeps drafts with their files; a write or send only from the current version; gone with the mailbox', async () => {
+    const drafts = dbDraftStore(db)
+    const m = box({ kind: 'shared', ownerUserId: ben })
+    await dbInboxStore(db).insertMailbox(m, addr(m.id, 'drafts'))
+    const at = new Date()
+    const d = { id: randomUUID(), mailboxId: m.id, mode: 'new' as const, parentId: null, to: 'mara@sen', cc: '', bcc: 'b@x.co', subject: 's', body: 'b', origin: 'person' as const, version: 1, sendingAt: null, createdBy: ben, updatedBy: ben, createdAt: at, updatedAt: at }
+    const file = (position: number) => ({ id: randomUUID(), draftId: d.id, position, filename: `${position}.txt`, contentType: 'text/plain', sizeBytes: 3, bytes: new Uint8Array([0, 255, position]), createdAt: at })
+    const first = file(0)
+    await drafts.insert(d, [first])
+    expect(await drafts.get(d.id)).toEqual(d)
+    expect((await drafts.files(d.id))[0]!.bytes).toEqual(new Uint8Array([0, 255, 0]))
+    const patch = { body: 'b2', updatedBy: ben, updatedAt: new Date() }
+    expect(await drafts.update(d.id, 1, patch, { add: [file(1)], remove: [first.id] })).toMatchObject({ version: 2, body: 'b2' })
+    expect(await drafts.update(d.id, 1, patch, { add: [file(2)], remove: [] })).toBeNull()
+    expect((await drafts.attachments(d.id)).map((a) => a.filename)).toEqual(['1.txt'])
+    expect(await drafts.list(m.id, 10)).toMatchObject([{ id: d.id, hasAttachments: true }])
+    expect(await drafts.claimSending(d.id, 2, new Date())).toBe(true)
+    expect(await drafts.claimSending(d.id, 2, new Date())).toBe(false)
+    expect(await drafts.update(d.id, 2, patch, { add: [], remove: [] })).toBeNull()
+    expect(await drafts.delete(d.id, 2)).toBe(false)
+    await drafts.releaseSending(d.id)
+    expect(await drafts.delete(d.id, 2)).toBe(true)
+    await drafts.insert(d, [])
+    expect(await drafts.count(m.id)).toBe(1)
+    await dbInboxStore(db).deleteMailbox(m.id)
+    expect(await drafts.get(d.id)).toBeNull()
   })
 })

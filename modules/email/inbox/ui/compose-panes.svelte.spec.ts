@@ -15,13 +15,22 @@ const draft: ComposeDraft = {
   fromChoices: [{ id: 'b1', address: 'ana@example.com', name: 'Ana Lind' }],
   to: '',
   cc: '',
+  bcc: '',
   subject: '',
   body: '',
+  saved: null,
   forwarded: [],
   notForwarded: [],
   blocked: null,
 }
-const props = { submit: () => undefined, discardHref: '/m/email/inbox' }
+const props = {
+  submit: () => undefined,
+  save: async () => ({ kind: 'failed' as const, error: 'no server in this test', agent: null }),
+  discard: async () => null,
+  openSaved: () => {},
+  close: () => {},
+  discardHref: '/m/email/inbox',
+}
 
 const people: Suggestion[] = [
   { name: 'Mara Voss', address: 'mara@sender.example', source: 'contact' },

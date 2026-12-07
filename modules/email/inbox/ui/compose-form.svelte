@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { ComposeDraft } from '../send'
+  import type { ComposeDraft, SavedDraft } from '../send'
+  import type { DraftSaveError, DraftSaveResult, DraftSaverStatus } from './draft-saver'
   import type { Suggestion } from './recipient-field'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Maximize2 from '@lucide/svelte/icons/maximize-2'
@@ -7,7 +8,7 @@
   import Minus from '@lucide/svelte/icons/minus'
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import X from '@lucide/svelte/icons/x'
-  import { onMount, tick } from 'svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
   import { enhance } from '$app/forms'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -16,6 +17,7 @@
   import type { AgentReport } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { fileSize } from './display'
+  import { DraftSaver } from './draft-saver'
   import RecipientInput from './recipient-input.svelte'
 
   /**
@@ -23,10 +25,19 @@
    * multipart POST to ?/send with `use:enhance` (`submit` is the page's
    * callback). Fields are this component's own state, so nothing typed is lost
    * when a send fails or the page reloads its data while you write.
+   *
+   * Drafts: every edit is saved after a short pause (`save`, the page's ?/saveDraft), files as soon
+   * as they are picked; Save draft does it at once, closing keeps the draft, Discard deletes it. When
+   * the draft changed elsewhere nothing is overwritten: the person opens that version or keeps
+   * theirs as a draft of its own.
    */
   let {
     draft,
     submit,
+    save,
+    discard,
+    openSaved,
+    close,
     discardHref,
     busy = false,
     error = null,
@@ -35,6 +46,14 @@
   }: {
     draft: ComposeDraft
     submit: SubmitFunction
+    /** Saves the form as a draft (creates it on the first save). */
+    save: (form: FormData) => Promise<DraftSaveResult<SavedDraft>>
+    /** Deletes the saved draft; null when done. */
+    discard: (draft: SavedDraft) => Promise<DraftSaveError | null>
+    /** Opens the draft as it is saved now, in place of this form. */
+    openSaved: (draftId: string) => void
+    /** Leaves the form (to discardHref). */
+    close: () => void
     discardHref: string
     busy?: boolean
     error?: string | null
@@ -63,10 +82,179 @@
   let from = $state(start.fromMailboxId ?? '')
   let to = $state(start.to)
   let cc = $state(start.cc)
-  let bcc = $state('')
-  let showBcc = $state(false)
+  let bcc = $state(start.bcc)
+  let showBcc = $state(start.bcc.trim() !== '')
   let subject = $state(start.subject)
   let body = $state(start.body)
+
+  // ── the draft ───────────────────────────────────────────────────────────────
+  let saved = $state.raw<SavedDraft | null>(start.saved?.gone ? null : start.saved)
+  /** Picked files not yet in the saved draft. */
+  let files = $state.raw<File[]>([])
+  let removed = $state.raw<string[]>([])
+  /** Keep mine: the draft whose files the new one takes along. */
+  let copyFrom: SavedDraft | null = null
+  let status = $state<DraftSaverStatus>('clean')
+  let saveError = $state.raw<DraftSaveError | null>(null)
+  let discarding = $state(false)
+  /** Sent, discarded, or given up for the other version: nothing is left to keep. */
+  let finished = $state(false)
+  let left = false
+  const origin = $derived(saved?.origin ?? 'person')
+  /** The page reloaded and the open draft is no longer there (sent or deleted elsewhere). */
+  const gone = $derived(
+    !busy &&
+      !finished &&
+      (status === 'gone' ||
+        (draft.saved?.gone === true && (saved === null || saved.id === draft.saved.id))),
+  )
+  const keptFiles = $derived(saved?.attachments.filter((a) => !removed.includes(a.id)) ?? [])
+
+  /** Which files a request takes along; `sent` names them so later picks stay. */
+  function addDraftTo(form: FormData): { files: File[]; removed: string[] } {
+    form.set('draftId', saved?.id ?? '')
+    form.set('draftVersion', saved ? String(saved.version) : '')
+    form.delete('attachments')
+    for (const f of files) form.append('attachments', f)
+    for (const id of removed) form.append('removeAttachment', id)
+    if (!saved && copyFrom) {
+      form.set('copyFrom', copyFrom.id)
+      for (const a of copyFrom.attachments) if (!removed.includes(a.id)) form.append('copyAttachment', a.id)
+    }
+    return { files, removed }
+  }
+  function adopt(next: SavedDraft, sent: { files: File[]; removed: string[] }) {
+    saved = next
+    copyFrom = null
+    files = files.filter((f) => !sent.files.includes(f))
+    removed = removed.filter((id) => !sent.removed.includes(id))
+  }
+
+  let inFlight: { files: File[]; removed: string[] } = { files: [], removed: [] }
+  const saver = new DraftSaver<SavedDraft>({
+    save: async () => {
+      const form = new FormData()
+      form.set('mode', start.mode)
+      form.set('parentId', start.parentId ?? '')
+      form.set('mailboxId', from)
+      form.set('to', to)
+      form.set('cc', cc)
+      form.set('bcc', bcc)
+      form.set('subject', subject)
+      form.set('body', body)
+      inFlight = addDraftTo(form)
+      try {
+        const result = await save(form)
+        if (!left || (result.kind !== 'conflict' && result.kind !== 'gone')) return result
+        // The form is already closed: nobody can choose, so the text is kept as a draft of its own.
+        form.set('draftId', '')
+        form.set('draftVersion', '')
+        return await save(form)
+      } catch (err) {
+        console.error('[inbox] saving a draft failed', err)
+        return { kind: 'failed', error: m.email_draft_save_failed(), agent: null }
+      }
+    },
+    onsaved: (next) => adopt(next, inFlight),
+    onstatus: (next, error) => {
+      status = next
+      saveError = error
+    },
+  })
+
+  function edited(event: Event) {
+    // The file input has its own handler.
+    if (event.target instanceof HTMLInputElement && event.target.type === 'file') return
+    saver.edited()
+  }
+  function pickFiles(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    files = [...files, ...(input.files ?? [])]
+    input.value = ''
+    saver.edited()
+    void saver.flush()
+  }
+  function dropFile(file: File) {
+    files = files.filter((f) => f !== file)
+    saver.edited()
+  }
+  function removeKept(id: string) {
+    removed = [...removed, id]
+    saver.edited()
+  }
+
+  /** Mine stays as it is on screen and becomes a draft of its own; the other version stays too. */
+  function keepMine() {
+    copyFrom = status === 'conflict' ? saved : null
+    saved = null
+    void saver.unblock()
+  }
+  function openOther() {
+    const id = saved?.id
+    finished = true
+    saver.stop()
+    if (id) openSaved(id)
+  }
+
+  async function closeForm(event: MouseEvent) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    await saver.flush()
+    // Not saved: the form stays open and says why.
+    if (status === 'failed' || status === 'conflict' || status === 'gone') return
+    close()
+  }
+  async function discardForm(event: MouseEvent) {
+    event.preventDefault()
+    if (discarding) return
+    discarding = true
+    const notMine = status === 'conflict' || gone
+    await saver.hold()
+    const failed = saved && !notMine ? await discard(saved) : null
+    discarding = false
+    if (failed) {
+      saver.resume()
+      status = 'failed'
+      saveError = failed
+      return
+    }
+    finished = true
+    saver.stop()
+    close()
+  }
+
+  /** Send waits for a running save, then sends the saved draft with what is on screen. */
+  const sendForm: SubmitFunction = async (input) => {
+    await saver.hold()
+    const sent = addDraftTo(input.formData)
+    const after = await submit(input)
+    return async (opts) => {
+      const { result } = opts
+      if (result.type === 'success') {
+        finished = true
+        saver.stop()
+      } else {
+        const data = result.type === 'failure' ? (result.data as { draft?: SavedDraft; code?: string } | undefined) : undefined
+        if (data?.draft) adopt(data.draft, sent)
+        if (data?.code === 'conflict' && !data.draft) saver.block('conflict')
+        else saver.resume()
+      }
+      if (typeof after === 'function') await after(opts)
+    }
+  }
+
+  function onHidden() {
+    if (document.visibilityState === 'hidden') void saver.flush()
+  }
+  onDestroy(() => {
+    // Leaving by any link keeps the draft.
+    left = true
+    if (!finished) {
+      if (status === 'conflict' || status === 'gone') keepMine()
+      else void saver.flush()
+    }
+    saver.stop()
+  })
 
   let toInput: HTMLInputElement | null = $state(null)
   let bodyInput: HTMLTextAreaElement | null = $state(null)
@@ -111,6 +299,8 @@
   const labelClass = 'text-[13px] text-muted-foreground'
 </script>
 
+<svelte:document onvisibilitychange={onHidden} />
+
 <section
   class="fixed z-50 flex min-w-0 flex-col overflow-hidden border border-border bg-background shadow-2xl md:rounded-t-lg {size ===
   'large'
@@ -154,7 +344,7 @@
           />{/if}</Button
       >
     {/if}
-    <Button href={discardHref} size="icon-sm" variant="ghost" aria-label={m.graph_close()}
+    <Button href={discardHref} onclick={closeForm} size="icon-sm" variant="ghost" aria-label={m.graph_close()}
       ><X aria-hidden="true" /></Button
     >
   </header>
@@ -162,7 +352,8 @@
     method="POST"
     action="?/send"
     enctype="multipart/form-data"
-    use:enhance={submit}
+    use:enhance={sendForm}
+    oninput={edited}
     class="min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 {size === 'minimised'
       ? 'hidden'
       : 'flex'}"
@@ -182,6 +373,35 @@
         attempted={m.email_inbox_compose_attempted()}
         testid="compose-error"
       />
+    {/if}
+
+    {#if gone || status === 'conflict'}
+      <div
+        class="grid gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[13px]"
+        role="alert"
+        data-testid="draft-conflict"
+      >
+        <p>{gone ? m.email_draft_gone() : m.email_draft_conflict()}</p>
+        <div class="flex flex-wrap gap-2">
+          {#if !gone}
+            <Button type="button" size="sm" variant="outline" onclick={openOther}>{m.email_draft_open_other()}</Button>
+          {/if}
+          <Button type="button" size="sm" variant="outline" onclick={keepMine}>{m.email_draft_keep_mine()}</Button>
+        </div>
+      </div>
+    {/if}
+    {#if saveError}
+      <ErrorNotice
+        error={saveError.error}
+        agent={saveError.agent as AgentReport | null}
+        attempted={m.email_draft_save_attempted()}
+        testid="draft-save-error"
+      />
+    {/if}
+    {#if origin === 'ai'}
+      <p class="rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground" data-testid="draft-by-ai">
+        {m.email_draft_by_ai_hint()}
+      </p>
     {/if}
 
     <input type="hidden" name="mode" value={draft.mode} />
@@ -211,12 +431,12 @@
 
     <div class={fieldClass}>
       <label for="compose-to" class={labelClass}>{m.email_inbox_compose_to()}</label>
-      <RecipientInput id="compose-to" name="to" bind:ref={toInput} bind:value={to} {suggest} testid="compose-to" />
+      <RecipientInput id="compose-to" name="to" bind:ref={toInput} bind:value={to} {suggest} onpick={() => saver.edited()} testid="compose-to" />
     </div>
     <div class={fieldClass}>
       <label for="compose-cc" class={labelClass}>{m.email_inbox_compose_cc()}</label>
       <div class="flex min-w-0 items-center gap-2">
-        <RecipientInput id="compose-cc" name="cc" bind:value={cc} {suggest} testid="compose-cc" />
+        <RecipientInput id="compose-cc" name="cc" bind:value={cc} {suggest} onpick={() => saver.edited()} testid="compose-cc" />
         {#if !showBcc}
           <Button
             type="button"
@@ -239,6 +459,7 @@
           bind:ref={bccInput}
           bind:value={bcc}
           {suggest}
+          onpick={() => saver.edited()}
           testid="compose-bcc"
         />
       </div>
@@ -293,6 +514,35 @@
       </ul>
     {/if}
 
+    {#if keptFiles.length > 0 || files.length > 0}
+      <ul class="flex flex-wrap gap-2" aria-label={m.email_inbox_attachments()} data-testid="draft-attachments">
+        {#each keptFiles as a (a.id)}
+          <li class="inline-flex items-center gap-1.5 rounded-md border border-border py-0.5 pr-1 pl-2 text-xs">
+            <Paperclip class="size-3.5" aria-hidden="true" />{a.filename}
+            <span class="text-muted-foreground">{fileSize(a.sizeBytes)}</span>
+            <button
+              type="button"
+              class="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+              aria-label={m.email_draft_remove_file({ name: a.filename })}
+              onclick={() => removeKept(a.id)}><X class="size-3.5" aria-hidden="true" /></button
+            >
+          </li>
+        {/each}
+        {#each files as f (f)}
+          <li class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border py-0.5 pr-1 pl-2 text-xs">
+            <Paperclip class="size-3.5" aria-hidden="true" />{f.name}
+            <span class="text-muted-foreground">{fileSize(f.size)}</span>
+            <button
+              type="button"
+              class="rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+              aria-label={m.email_draft_remove_file({ name: f.name })}
+              onclick={() => dropFile(f)}><X class="size-3.5" aria-hidden="true" /></button
+            >
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
     <div class="grid gap-1">
       <label for="compose-attachments" class={labelClass}>{m.email_inbox_compose_attach()}</label
       >
@@ -301,6 +551,7 @@
         name="attachments"
         type="file"
         multiple
+        onchange={pickFiles}
         class="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1 file:text-sm"
         data-testid="compose-attachments"
       />
@@ -310,13 +561,23 @@
       <Button
         type="submit"
         size="sm"
-        disabled={busy || draft.blocked !== null}
+        disabled={busy || draft.blocked !== null || gone || status === 'conflict'}
         data-testid="compose-send">{busy ? m.email_inbox_compose_sending() : m.wish_composer_send()}</Button
       >
-      <Button href={discardHref} size="sm" variant="outline" data-testid="compose-discard"
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy || status === 'saving' || gone || status === 'conflict'}
+        onclick={() => void saver.saveNow()}
+        data-testid="compose-save-draft">{m.email_draft_save()}</Button
+      >
+      <Button href={discardHref} onclick={discardForm} size="sm" variant="ghost" data-testid="compose-discard"
         >{m.email_inbox_compose_discard()}</Button
       >
-      {#if busy}<span class="text-xs text-muted-foreground" role="status">{m.email_inbox_compose_sending()}</span>{/if}
+      {#if busy}<span class="text-xs text-muted-foreground" role="status">{m.email_inbox_compose_sending()}</span>
+      {:else if status === 'saving'}<span class="text-xs text-muted-foreground" role="status">{m.email_draft_saving()}</span>
+      {:else if status === 'saved'}<span class="text-xs text-muted-foreground" role="status" data-testid="draft-saved">{m.email_draft_saved()}</span>{/if}
     </div>
   </form>
 </section>

@@ -1,3 +1,4 @@
+import type { DraftStore } from './draft-store'
 import type { AddressRow, AttachmentRow, FolderCount, InboxStore, LabelRow, ListedMessage, ListQuery, MailboxRow, MessageRow, MessageSummary } from './store'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import type { MemberRole } from '$lib/server/auth/user-role'
@@ -38,6 +39,7 @@ export type InboxAudit = (event: { type: CoreEventType; principalId: string; pay
 
 export type InboxDeps = {
   store: InboxStore
+  drafts: DraftStore
   roleOf: (userId: string) => Promise<MemberRole | null>
   members: () => Promise<InboxMember[]>
   groups: () => Promise<InboxGroup[]>

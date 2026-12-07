@@ -5,6 +5,7 @@ import type { DeletableRawMailSource } from './raw-source'
 import type { SendDeps } from './send'
 import type { InboxAudit, InboxDeps, InboxMember } from './service'
 import { dbInboxStore } from './db-store'
+import { dbDraftStore } from './draft-store'
 
 /**
  * Live wiring: the DB store over the app pool (company-level tables, no RLS),
@@ -42,6 +43,7 @@ export function inboxDeps(): Promise<InboxDeps> {
     const { emailPlatform } = await import('../platform/service')
     return {
       store: dbInboxStore(createScopedDrizzle(appSql)),
+      drafts: dbDraftStore(createScopedDrizzle(appSql)),
       roleOf: getUserRole,
       members,
       groups: async () => (await (await groupDeps()).groups.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),

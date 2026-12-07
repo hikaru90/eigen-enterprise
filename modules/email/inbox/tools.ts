@@ -1,9 +1,13 @@
+import type { DraftRow } from './draft-store'
+import type { DraftUpload, DraftView } from './drafts'
 import type { SendDeps } from './send'
 import type { InboxDeps, MailboxView } from './service'
 import type { AttachmentRow, MessageRow } from './store'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
+import { sendDraft } from './draft-send'
+import { createDraft, deleteDraft, getDraft, listDrafts, updateDraft } from './drafts'
 import { InboxError } from './errors'
 import { RECIPIENT_LIMIT_MAX, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
@@ -123,6 +127,37 @@ const sendInput = z
     attachments: z.array(attachment).default([]).describe('same size limits as the compose form'),
   })
   .strict()
+const draftId = id('the draft id (email.draft_list)')
+const version = z.number().int().min(1).describe('the draft’s version you read: a draft changed since is refused, not overwritten')
+const draftText = {
+  to: z.string().optional().describe('recipients as typed, comma-separated; may be unfinished'),
+  cc: z.string().optional(),
+  bcc: z.string().optional(),
+  subject: z.string().optional(),
+  body: z.string().optional().describe('plain text'),
+}
+const draftListInput = z.object({ mailboxId }).strict()
+const draftReadInput = z.object({ draftId }).strict()
+const draftCreateInput = z
+  .object({
+    mailboxId: id('the mailbox it will go out from (one you read)'),
+    mode: z.enum(COMPOSE_MODES).default('new'),
+    parentId: z.uuid().optional().describe('the mail replied to or forwarded (required unless mode is new)'),
+    ...draftText,
+    attachments: z.array(attachment).default([]),
+  })
+  .strict()
+const draftUpdateInput = z
+  .object({
+    draftId,
+    version,
+    mailboxId: z.uuid().optional().describe('send from another mailbox you read (new mail only)'),
+    ...draftText,
+    addAttachments: z.array(attachment).default([]),
+    removeAttachmentIds: z.array(z.uuid()).default([]),
+  })
+  .strict()
+const draftRefInput = z.object({ draftId, version }).strict()
 const suggestInput = z
   .object({
     query: z.string().max(200).describe('what is typed so far: part of a name or address'),
@@ -147,6 +182,28 @@ function mailboxOut(b: MailboxView) {
 function attachmentOut(a: AttachmentRow) {
   return { id: a.id, filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, blocked: a.blocked }
 }
+
+const uploadsOf = (list: z.infer<typeof attachment>[]): DraftUpload[] =>
+  list.map((a) => ({ filename: a.filename, contentType: a.contentType, bytes: new Uint8Array(Buffer.from(a.contentBase64, 'base64')) }))
+
+const draftSummary = (d: DraftRow) => ({
+  id: d.id,
+  version: d.version,
+  mailboxId: d.mailboxId,
+  mode: d.mode,
+  parentId: d.parentId,
+  to: d.to,
+  cc: d.cc,
+  bcc: d.bcc,
+  subject: d.subject,
+  preparedByAi: d.origin === 'ai',
+  updatedAt: d.updatedAt.toISOString(),
+})
+const draftOut = (d: DraftView) => ({
+  ...draftSummary(d),
+  body: d.body,
+  attachments: d.attachments.map((a) => ({ id: a.id, filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes })),
+})
 
 function mailOut(m: MessageRow, attachments: AttachmentRow[]) {
   return {
@@ -317,6 +374,17 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
           messages: thread.messages.map((m) => mailOut(m, thread.attachments.get(m.id) ?? [])),
         }
       },
+    ),
+    read(
+      'email.draft_list',
+      'The drafts of a mailbox you read, last changed first (up to 100): id, version, recipients, subject, what it answers, and whether the AI prepared it.',
+      draftListInput,
+      async (ctx, i: z.infer<typeof draftListInput>) => ({
+        drafts: (await listDrafts(await inbox(), actor(ctx), i.mailboxId)).map((d) => ({ ...draftSummary(d), hasAttachments: d.hasAttachments })),
+      }),
+    ),
+    read('email.draft_read', 'Read one draft: its fields, text, attachments (metadata) and version.', draftReadInput, async (ctx, i: z.infer<typeof draftReadInput>) =>
+      draftOut(await getDraft(await inbox(), actor(ctx), i.draftId)),
     ),
 
     write(
@@ -489,13 +557,61 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
           bcc: i.bcc,
           subject: i.subject,
           body: i.body,
-          uploads: i.attachments.map((a) => ({
-            filename: a.filename,
-            contentType: a.contentType,
-            bytes: new Uint8Array(Buffer.from(a.contentBase64, 'base64')),
-          })),
+          uploads: uploadsOf(i.attachments),
         })
       },
+      { auditClass: 'external', approvalRisk: 'external' },
+    ),
+    write(
+      'email.draft_create',
+      'Save a draft in a mailbox you read (new mail, reply, reply all or forward), with attachments (base64). Nothing is sent; everyone who reads the mailbox sees it.',
+      draftCreateInput,
+      () => 'Saved a mail draft',
+      async (ctx, i: z.infer<typeof draftCreateInput>) =>
+        draftOut(
+          await createDraft(await inbox(), actor(ctx), {
+            mailboxId: i.mailboxId,
+            mode: i.mode,
+            parentId: i.parentId ?? null,
+            fields: i,
+            uploads: uploadsOf(i.attachments),
+          }),
+        ),
+    ),
+    write(
+      'email.draft_update',
+      'Change a draft: only the fields you give, plus attachments added or removed. Needs the version you read; a draft changed elsewhere since is refused.',
+      draftUpdateInput,
+      () => 'Changed a mail draft',
+      async (ctx, i: z.infer<typeof draftUpdateInput>) =>
+        draftOut(
+          await updateDraft(await inbox(), actor(ctx), {
+            draftId: i.draftId,
+            version: i.version,
+            ...(i.mailboxId ? { mailboxId: i.mailboxId } : {}),
+            fields: i,
+            uploads: uploadsOf(i.addAttachments),
+            removeAttachmentIds: i.removeAttachmentIds,
+          }),
+        ),
+    ),
+    write(
+      'email.draft_delete',
+      'Delete a draft for good (with its attachments).',
+      draftRefInput,
+      () => 'Deleted a mail draft',
+      async (ctx, i: z.infer<typeof draftRefInput>) => {
+        await deleteDraft(await inbox(), actor(ctx), i)
+        return { draftId: i.draftId, deleted: true }
+      },
+      { approvalRisk: 'destructive' },
+    ),
+    write(
+      'email.draft_send',
+      'Send a draft as it is saved. It leaves Drafts; the copy is in Sent. Replies stay in their thread.',
+      draftRefInput,
+      () => 'Sent a mail draft from a mailbox',
+      async (ctx, i: z.infer<typeof draftRefInput>) => sendDraft(await send(), actor(ctx), i),
       { auditClass: 'external', approvalRisk: 'external' },
     ),
     write(

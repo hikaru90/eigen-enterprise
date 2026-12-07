@@ -1,7 +1,9 @@
+import type { DraftOrigin, DraftRow } from './draft-store'
 import type { ThreadView } from './service'
 import type { AttachmentRow, FolderCount, LabelRow, ListedMessage, MailPerson, MessageRow } from './store'
 import type { Folder, LabelColor } from './types'
 import { attachmentUrl, mailDocument, sanitizeMailHtml } from './html'
+import { snippetOf } from './mime'
 import { FOLDERS } from './types'
 
 /**
@@ -29,6 +31,36 @@ export type MessageListItem = {
   starred: boolean
   hasAttachments: boolean
   labelIds: string[]
+}
+
+export type DraftListItem = {
+  id: string
+  version: number
+  mode: DraftRow['mode']
+  /** The mail it answers or forwards. */
+  parentId: string | null
+  /** The To field as typed. */
+  to: string
+  subject: string
+  snippet: string
+  updatedAt: string
+  hasAttachments: boolean
+  origin: DraftOrigin
+}
+
+export function draftItem(d: DraftRow & { hasAttachments: boolean }): DraftListItem {
+  return {
+    id: d.id,
+    version: d.version,
+    mode: d.mode,
+    parentId: d.parentId,
+    to: d.to,
+    subject: d.subject,
+    snippet: snippetOf(d.body),
+    updatedAt: d.updatedAt.toISOString(),
+    hasAttachments: d.hasAttachments,
+    origin: d.origin,
+  }
 }
 
 export type LabelView = { id: string; name: string; color: LabelColor }

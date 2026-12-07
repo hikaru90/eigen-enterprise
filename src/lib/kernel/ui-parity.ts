@@ -146,10 +146,14 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/domains/[id] ?/tracking': tool('email.domain_set_tracking'),
   '/(nucleus)/m/email/inbox ?/createLabel': tool('email.label_create'),
   '/(nucleus)/m/email/inbox ?/createMine': tool('email.mailbox_create_mine'),
+  '/(nucleus)/m/email/inbox ?/deleteDraft': tool('email.draft_delete'),
   '/(nucleus)/m/email/inbox ?/deleteLabel': tool('email.label_delete'),
   '/(nucleus)/m/email/inbox ?/label': tool('email.mail_label'),
   '/(nucleus)/m/email/inbox ?/move': tool('email.mail_move'),
   '/(nucleus)/m/email/inbox ?/read': tool('email.mail_mark_read'),
+  // Creates on the first save (email.draft_create), updates after it.
+  '/(nucleus)/m/email/inbox ?/saveDraft': tool('email.draft_update'),
+  // With a saved draft open this is email.draft_send.
   '/(nucleus)/m/email/inbox ?/send': tool('email.mail_send'),
   '/(nucleus)/m/email/inbox ?/star': tool('email.mail_star'),
   '/(nucleus)/m/email/inbox ?/unread': tool('email.mail_mark_read'),

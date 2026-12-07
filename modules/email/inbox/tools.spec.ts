@@ -219,3 +219,31 @@ describe('mailbox administration', () => {
     expect(cancelled).toEqual(['22222222-2222-4222-8222-222222222222'])
   })
 })
+
+describe('email.draft_*', () => {
+  it('creates, lists, reads, changes, sends and deletes a draft as the calling person', async () => {
+    const { t, ana, sent, mail } = await setup()
+    const run = (name: string, input: unknown, who = 'ana') => t(name).handler(as(who), input) as Promise<Record<string, unknown>>
+    const made = await run('email.draft_create', {
+      mailboxId: ana.id,
+      mode: 'reply',
+      parentId: mail.id,
+      to: 'mara@sen',
+      body: 'Yes',
+      attachments: [{ filename: 'n.txt', contentType: 'text/plain', contentBase64: 'aGk=' }],
+    })
+    expect(made).toMatchObject({ version: 1, preparedByAi: false, attachments: [{ filename: 'n.txt', sizeBytes: 2 }] })
+    const draftId = made.id as string
+    expect(await run('email.draft_list', { mailboxId: ana.id })).toMatchObject({ drafts: [{ id: draftId, hasAttachments: true }] })
+    await expect(run('email.draft_read', { draftId }, 'olga')).rejects.toMatchObject({ code: 'not_found' })
+    const changed = await run('email.draft_update', { draftId, version: 1, to: 'mara@sender.example' })
+    expect(changed).toMatchObject({ version: 2, body: 'Yes' })
+    await expect(run('email.draft_update', { draftId, version: 1, body: 'x' })).rejects.toMatchObject({ code: 'conflict' })
+    expect(sent).toEqual([])
+    expect(await run('email.draft_send', { draftId, version: 2 })).toMatchObject({ threadId: mail.threadId })
+    expect(sent).toHaveLength(1)
+    const other = await run('email.draft_create', { mailboxId: ana.id, body: 'x' })
+    await run('email.draft_delete', { draftId: other.id, version: 1 })
+    expect(await run('email.draft_list', { mailboxId: ana.id })).toEqual({ drafts: [] })
+  })
+})

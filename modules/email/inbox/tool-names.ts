@@ -4,6 +4,8 @@ export const EMAIL_INBOX_READ_TOOLS = [
   'email.mailbox_admin',
   'email.mail_list',
   'email.mail_read',
+  'email.draft_list',
+  'email.draft_read',
   'email.recipient_suggest',
 ] as const
 
@@ -26,5 +28,9 @@ export const EMAIL_INBOX_WRITE_TOOLS = [
   'email.mail_mark_read',
   'email.mail_star',
   'email.mail_send',
+  'email.draft_create',
+  'email.draft_update',
+  'email.draft_delete',
+  'email.draft_send',
   'email.log_cancel',
 ] as const

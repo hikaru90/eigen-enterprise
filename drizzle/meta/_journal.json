@@ -1674,6 +1674,13 @@
       "when": 1795200000246,
       "tag": "0246_no_google_models",
       "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1795200000250,
+      "tag": "0250_inbox_drafts",
+      "breakpoints": true
     }
   ]
 }

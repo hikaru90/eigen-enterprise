@@ -1,6 +1,7 @@
 import type { InboxDeps } from './service'
 import type { MessageRow } from './store'
 import type { MemberRole } from '$lib/server/auth/user-role'
+import { memoryDraftStore } from './memory-draft-store'
 import { memoryInboxStore } from './memory-store'
 
 /**
@@ -10,12 +11,14 @@ import { memoryInboxStore } from './memory-store'
  */
 export function fixture() {
   const store = memoryInboxStore()
+  const drafts = memoryDraftStore(store.notified)
   const events: Array<{ type: string; principalId: string; payload: Record<string, unknown> }> = []
   const roles: Record<string, MemberRole> = { olga: 'owner', adam: 'admin', ana: 'member', ben: 'member', sam: 'member' }
   let clock = Date.parse('2026-11-12T09:00:00Z')
   let ids = 0
   const deps: InboxDeps = {
     store,
+    drafts,
     roleOf: async (userId) => roles[userId] ?? null,
     members: async () => [
       { id: 'olga', name: 'Olga Owner', email: 'olga@home.example', firstName: 'Olga', lastName: 'Owner' },
@@ -35,7 +38,7 @@ export function fixture() {
     now: () => new Date((clock += 1000)),
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
   }
-  return { deps, store, events }
+  return { deps, store, drafts, events }
 }
 
 /** A received mail in a mailbox, for read-side tests (S3 writes these for real). */
