@@ -112,7 +112,7 @@ beforeEach(() => {
   _coworkersPageDeps.chatModels = () => [
     {
       id: 'mistralai/mistral-large-4-0',
-      family: 'Google',
+      family: 'Mistral',
       name: 'mistral-large-4-0',
       note: 'n',
       recommended: false,
@@ -173,7 +173,7 @@ describe('load', () => {
     })
     expect(data.timeZone).toBe('Europe/Berlin')
     expect((data.templates as { id: string }[]).map((t) => t.id)).toEqual(['designer'])
-    expect((data.models as { family: string }[])[0]!.family).toBe('Google')
+    expect((data.models as { family: string }[])[0]!.family).toBe('Mistral')
     expect(data.seats).toEqual([
       { id: 'owner', name: 'Olga', kind: 'human' },
       { id: 'me', name: 'Ony', kind: 'human' },

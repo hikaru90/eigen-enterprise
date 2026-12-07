@@ -112,7 +112,7 @@ describe('org-diagram.svelte', () => {
 
     const mara = seatEl('mara')
     const mark = mara.querySelector(':scope > article [data-testid="ai-mark"]')!
-    expect(mark.getAttribute('data-family')).toBe('Google')
+    expect(mark.getAttribute('data-family')).toBe('Mistral')
     expect(mark.textContent).toContain('AI')
     await expect
       .element(page.getByRole('list', { name: 'Accountabilities of Mara' }))

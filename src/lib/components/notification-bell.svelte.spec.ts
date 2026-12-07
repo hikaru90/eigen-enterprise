@@ -95,7 +95,7 @@ describe('notification-bell.svelte', () => {
   })
 
   it('a failed mark names the marking, not the loading', async () => {
-    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], unread: 1 }))
+    fetchMock.mockResolvedValueOnce(ok({ items: [item('question:a', true)], mentions: [], reminders: [], releases: [], serverAlerts: [], securityAlerts: [], unread: 1 }))
     render(NotificationBell)
     await page.getByTestId('notification-bell').click()
     fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'db down' }) })

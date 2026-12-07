@@ -106,7 +106,7 @@ describe('coworker-card.svelte', () => {
     render(CoworkerCard, { coworker: { ...coworker, modelLabel: 'eigenInference' }, models: [], seats, rhythms, timeZone: 'Europe/Berlin' })
     await expect.element(page.getByText('Runs on eigenInference').first()).toBeVisible()
     expect(document.body.textContent).not.toContain('mistral-large')
-    expect(document.body.textContent).not.toContain('Google')
+    expect(document.body.textContent).not.toContain('Mistral')
     await page.getByTestId('coworker-edit').click()
     expect(document.querySelector('[data-testid="coworker-mara-model"]')).toBeNull()
     await page.getByTestId('coworker-save').click()
