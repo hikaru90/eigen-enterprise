@@ -76,17 +76,22 @@ async function children(dir: FileSystemDirectoryEntry): Promise<{ entries: FileS
   }
 }
 
-/** Walks dropped folders into a plan: every folder (empty ones too), every file, and what couldn't be read. */
-export async function collectDropped(sources: DropSource[]): Promise<UploadPlan> {
+/**
+ * Walks dropped folders (one or several) into a plan: every folder (empty ones too), every file, and what
+ * couldn't be read. Aborting `signal` ends the walk (it rejects with the signal's reason).
+ */
+export async function collectDropped(sources: DropSource[], signal?: AbortSignal): Promise<UploadPlan> {
   const files: UploadEntry[] = []
   const folders: string[][] = []
   const failures: UploadFailure[] = []
   async function walk(dir: FileSystemDirectoryEntry, dirs: string[]) {
     folders.push(dirs)
     const { entries, error } = await children(dir)
+    signal?.throwIfAborted()
     // What could be read still goes up; the folder says the rest couldn't be read.
     if (error !== null) failures.push({ path: joined(dirs), reason: m.upload_folder_unreadable({ why: message(error) }) })
     for (const child of entries) {
+      signal?.throwIfAborted()
       if (child.isDirectory) await walk(child as FileSystemDirectoryEntry, [...dirs, child.name])
       else {
         try {

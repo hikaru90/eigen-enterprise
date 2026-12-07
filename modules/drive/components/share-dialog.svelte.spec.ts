@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { DriveItem, GrantEntry } from '$lib/drive/api'
@@ -16,6 +16,35 @@ vi.mock('$lib/drive/api', () => ({ driveApi: api }))
 
 const item = { type: 'folder', id: 'fo1', name: 'Projects' } as unknown as DriveItem
 const owner: GrantEntry = { subject: { kind: 'user', userId: 'u1' }, level: 'manage' }
+
+describe('share dialog: Copy link', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.grants.mockResolvedValue({ grants: [owner] })
+    api.shareTargets.mockResolvedValue({ people: [], groups: [] })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  for (const [type, path] of [['folder', '/drive/folder/x1'], ['file', '/drive/file/x1']] as const)
+    it(`copies the ${type}’s own link (the one its row links to), says so, and saves nothing`, async () => {
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+      const onclose = vi.fn()
+      render(ShareDialog, { props: { item: { ...item, type, id: 'x1' } as DriveItem, onclose } })
+      await page.getByRole('button', { name: 'Copy link' }).click()
+      expect(write).toHaveBeenCalledWith(`${location.origin}${path}`)
+      await expect.element(page.getByTestId('drive-share-copy-link')).toHaveTextContent('Copied')
+      expect(api.setGrants).not.toHaveBeenCalled()
+      expect(onclose).not.toHaveBeenCalled()
+    })
+
+  it('a browser that refuses the clipboard says so, never “Copied”', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+    render(ShareDialog, { props: { item, onclose: vi.fn() } })
+    await page.getByTestId('drive-share-copy-link').click()
+    await expect.element(page.getByTestId('drive-share-error')).toHaveTextContent('Couldn’t copy the link: denied')
+    await expect.element(page.getByTestId('drive-share-copy-link')).toHaveTextContent('Copy link')
+  })
+})
 
 describe('share dialog: picking is adding', () => {
   beforeEach(() => {

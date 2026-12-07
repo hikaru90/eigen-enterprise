@@ -9,9 +9,10 @@ import { xhrUpload } from './upload-xhr'
  * self-contained build per page), so a module variable would give /drive and
  * /drive/folder/<id> separate queues, and an upload would vanish from view on
  * opening a folder. Browser only — never call it during a server render (one
- * process serves everyone).
+ * process serves everyone). The number in the key goes up when the manager's
+ * shape changes, so a newer page never picks up an older page's manager.
  */
-export const DRIVE_UPLOADS_KEY = Symbol.for('eigen.drive.uploads/1')
+export const DRIVE_UPLOADS_KEY = Symbol.for('eigen.drive.uploads/2')
 
 export function driveUploads(): UploadManager {
   if (typeof window === 'undefined')

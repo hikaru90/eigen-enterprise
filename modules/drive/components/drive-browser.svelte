@@ -482,19 +482,19 @@
   }
 
   /**
-   * Hands a plan to the tab's upload manager for `target` (null: this view's folder) and returns
-   * at once: the uploads run in the background, nothing here waits or is disabled.
+   * Hands a plan to the tab's upload manager for this view's folder and returns at once: the
+   * uploads run in the background, nothing here waits or is disabled.
    */
-  function upload(plan: UploadPlan, target: DropTarget | null) {
+  function upload(plan: UploadPlan) {
     if (!uploads) throw new Error(m.drive_browser_not_ready())
-    uploads.add(plan, target ? target.id : folderId, target ? target.name : null)
+    uploads.add(plan, folderId)
   }
 
   function uploadPicked(input: HTMLInputElement) {
     const plan = planUpload(entriesFromPicked([...(input.files ?? [])]))
     input.value = ''
     try {
-      upload(plan, null)
+      upload(plan)
     } catch (err) {
       error = driveShownError(err)
     }
@@ -577,20 +577,19 @@
     if (!event.dataTransfer || !carriesFiles(event)) return
     // Read the items now: the browser empties them once this handler returns.
     const sources = droppedSources(event.dataTransfer)
-    void collectDropped(sources).then(
-      (plan) => {
-        try {
-          upload(plan, target)
-        } catch (err) {
-          error = driveShownError(err)
-        }
-      },
-      (err: unknown) =>
-        (error = {
-          error: m.drive_browser_drop_unreadable({ reason: err instanceof Error ? err.message : String(err) }),
-          agent: null,
-        }),
-    )
+    if (!uploads) {
+      error = driveShownError(new Error(m.drive_browser_not_ready()))
+      return
+    }
+    uploads
+      .addDropped((signal) => collectDropped(sources, signal), target ? target.id : folderId, target?.name ?? null)
+      .catch(
+        (err: unknown) =>
+          (error = {
+            error: m.drive_browser_drop_unreadable({ reason: err instanceof Error ? err.message : String(err) }),
+            agent: null,
+          }),
+      )
   }
 
   function onRowDragStart(event: DragEvent, item: Listed) {
@@ -902,10 +901,17 @@
                 role="menuitem"
                 onclick={pickFolder}
                 title={m.drive_upload_folder_hint()}
+                aria-label={m.drive_upload_menu_folder()}
+                aria-describedby="drive-upload-folders-hint"
                 data-testid="drive-upload-folder"
               >
-                <FolderUpIcon class="size-4 text-muted-foreground" aria-hidden="true" />
-                {m.drive_upload_menu_folder()}
+                <FolderUpIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span class="flex flex-col">
+                  {m.drive_upload_menu_folder()}
+                  <span id="drive-upload-folders-hint" class="text-xs text-muted-foreground"
+                    >{m.drive_upload_folders_hint()}</span
+                  >
+                </span>
               </button>
             </div>
           {/if}
@@ -1630,7 +1636,7 @@
 </section>
 
 {#if uploads}
-  <UploadTray snapshot={ups} manager={uploads} />
+  <UploadTray snapshot={ups} manager={uploads} onaddfolder={dropEnabled ? pickFolder : undefined} />
 {/if}
 
 {#if ups.question && uploads}

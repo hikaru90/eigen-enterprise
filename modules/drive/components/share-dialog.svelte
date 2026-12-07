@@ -1,6 +1,9 @@
 <script lang="ts">
+  import CheckIcon from '@lucide/svelte/icons/check'
+  import LinkIcon from '@lucide/svelte/icons/link'
   import { onMount } from 'svelte'
   import { invalidateAll } from '$app/navigation'
+  import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import * as Dialog from '$lib/components/ui/dialog'
@@ -19,6 +22,7 @@
   /**
    * Share a folder or file with people, groups or everyone in the company, at
    * view / edit / manage. A folder's sharing reaches everything inside it.
+   * Copy link copies the item's address (what its row links to); it gives nobody access.
    */
   let { item, onclose }: { item: DriveItem; onclose: () => void } = $props()
 
@@ -39,6 +43,7 @@
   let announce = $state('')
   let loading = $state(true)
   let saving = $state(false)
+  let copied = $state(false)
   let search = $state<HTMLInputElement | null>(null)
 
   const keyOf = (s: GrantSubject) =>
@@ -92,6 +97,22 @@
     event.preventDefault()
     const first = candidates[0]
     if (query.trim() && first) pick(first)
+  }
+
+  async function copyLink() {
+    error = null
+    copied = false
+    const path = item.type === 'folder' ? resolve(`/drive/folder/${item.id}`) : resolve(`/drive/file/${item.id}`)
+    try {
+      await navigator.clipboard.writeText(new URL(path, window.location.origin).href)
+      copied = true
+      announce = m.drive_share_link_copied()
+    } catch (err) {
+      error = {
+        error: m.drive_share_link_failed({ reason: err instanceof Error ? err.message : String(err) }),
+        agent: null,
+      }
+    }
   }
 
   async function save() {
@@ -221,9 +242,20 @@
             {/each}
           </ul>
         </section>
-        <p class="sr-only" aria-live="polite">{announce}</p>
       </div>
     {/if}
+    <p class="sr-only" aria-live="polite">{announce}</p>
+
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button variant="outline" size="sm" onclick={copyLink} data-testid="drive-share-copy-link">
+        {#if copied}
+          <CheckIcon class="size-4" aria-hidden="true" /> {m.drive_share_link_copied()}
+        {:else}
+          <LinkIcon class="size-4" aria-hidden="true" /> {m.drive_share_copy_link()}
+        {/if}
+      </Button>
+      <p class="min-w-0 flex-1 text-xs text-muted-foreground">{m.drive_share_link_help()}</p>
+    </div>
 
     {#if error}<ErrorNotice
         testid="drive-share-error"
