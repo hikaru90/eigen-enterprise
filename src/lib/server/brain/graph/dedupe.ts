@@ -1,17 +1,24 @@
 import type { EntityDuplicateChoice, EntityDuplicateInput } from './dedupe-kind'
 import type { BrainEntityKind } from './kinds'
+import type { IdPair, NamedEntity, NamedKind, NamePairs } from './name-match'
 import type { BrainDedupeStatus } from '$lib/server/db/company-graph.schema'
 import { ENTITY_DUPLICATE_SURE } from './dedupe-kind'
+import { compareNames } from './name-match'
 
 /**
  * The company brain's background dedupe (round 6 X8). Duplicates made before the intake's own
  * dedupe (resolve.ts) stay in the graph; a recurring pass on the brain lane finds them:
  *
- *   candidates (structure + vectors only: same kind, live, not two members, cosine distance under
- *   DEDUPE_MAX_DISTANCE, never a pair looked at before) + what the graph observed about both
- *   → Jev `brain.entity_duplicate` per pair → sure `same` → merge (the brain.entity_merge path; who =
- *   the dedupe job, decision id logged); sure `different` → remembered; not sure → left apart
- *   (status `waiting`). No one is asked (owner, 2026-12-07).
+ *   candidates: same kind, live, not two members, never looked at before, and the two names are
+ *   spellings of each other (name-match.ts) — or two organisations so near by vector that one name
+ *   can be a translation of the other (DEDUPE_TRANSLATION_DISTANCE). Two different names are never a pair.
+ *   → identical names → merged, no model
+ *   → else Jev `brain.entity_duplicate` with what the graph observed about both → sure `same` → merge
+ *   (the brain.entity_merge path; decision id logged); sure `different` → remembered; not sure → left
+ *   apart (status `waiting`). No one is asked (owner, 2026-12-07).
+ *
+ * A pair left apart whose names do not match is forgotten (the vector search of before 2026-12-08 left
+ * hundreds; a rename can do it too).
  *
  * A pair left apart is looked at again only on new evidence since the last look: a name was added to
  * or removed from either entry, or the less mentioned one is mentioned at least twice as often (so a
@@ -22,9 +29,13 @@ import { ENTITY_DUPLICATE_SURE } from './dedupe-kind'
  * pass loud (the pair stays as it was, so the next pass looks at it again).
  */
 
-export const DEDUPE_KINDS: BrainEntityKind[] = ['person', 'organisation']
-/** Cosine distance under which two entities of one kind are a pair worth asking Jev about. */
-export const DEDUPE_MAX_DISTANCE = 0.25
+export const DEDUPE_KINDS: NamedKind[] = ['person', 'organisation']
+/**
+ * Two organisations with different names are asked about only under this cosine distance: "Weltbank"
+ * and "The World Bank" are at 0.034. Measured on 630 real organisations: two unrelated pairs are
+ * nearer. People's names have no translation, and their vectors say nothing.
+ */
+export const DEDUPE_TRANSLATION_DISTANCE = 0.04
 export const DEDUPE_PAIRS_PER_RUN = 6
 
 export type DedupeEntity = {
@@ -36,7 +47,7 @@ export type DedupeEntity = {
   createdAt: Date
 }
 export type DedupeCandidate = {
-  kind: BrainEntityKind
+  kind: NamedKind
   a: DedupeEntity
   b: DedupeEntity
   distance: number
@@ -68,12 +79,16 @@ export type DedupePair = {
 }
 
 export type DedupeStore = {
-  /** Live pairs (entity_a < entity_b) of these kinds within maxDistance, never recorded, nearest first. */
+  /** The names of all live entities of these kinds. */
+  names(kinds: NamedKind[]): Promise<NamedEntity[]>
+  /** Of these pairs and the organisations within `translationDistance`: live, never recorded, nearest first. */
   candidates(
-    kinds: BrainEntityKind[],
-    maxDistance: number,
+    byName: IdPair[],
+    translationDistance: number,
     limit: number,
   ): Promise<DedupeCandidate[]>
+  /** Drops the pairs left apart that are neither in `byName` nor within `translationDistance`; how many. */
+  forget(byName: IdPair[], translationDistance: number): Promise<number>
   /** Live pairs left apart (`waiting`, never two members) with new evidence since the last look, longest ago first. */
   reconsider(limit: number): Promise<DedupeCandidate[]>
   evidence(aId: string, bId: string): Promise<DedupeEvidence>
@@ -103,7 +118,8 @@ export type DedupeStore = {
 /** What one Jev decision means for the pair. */
 export type PairVerdict = {
   action: 'merge' | 'different' | 'waiting'
-  decisionId: string
+  /** null: the names are identical, no model was asked. */
+  decisionId: string | null
   decidedBy: string | null
 }
 
@@ -111,11 +127,13 @@ export type JevAnswer = { choice: EntityDuplicateChoice; confidence: number; dec
 
 export type DedupeDeps = {
   store: DedupeStore
+  /** Kept between passes: only new names are compared. */
+  names: NamePairs
   /** The company owner: pays for the Jev calls. */
   owner: () => Promise<string>
   decide: (input: EntityDuplicateInput, payer: string) => Promise<JevAnswer>
   /** brain.entity_merge's path (aliases, mentions, activity, the projection), logging the decision. */
-  merge: (fromId: string, intoId: string, decisionId: string) => Promise<void>
+  merge: (fromId: string, intoId: string, decisionId: string | null) => Promise<void>
 }
 
 /** Only a sure answer counts; anything else leaves the pair apart. */
@@ -147,6 +165,7 @@ export type DedupeRunResult = {
   different: number
   waiting: number
   settled: number
+  forgotten: number
 }
 
 const sideOf = (e: DedupeEntity, observed: string[]) => ({
@@ -228,17 +247,43 @@ export async function applyAnswer(
   return { ...(await apply(deps, p.kind, a, b, p.distance, v)), gone: false }
 }
 
-/** One dedupe pass: apply answered questions, then up to `limit` pairs. Throws on the first failure. */
+/** Identical names need no model; the row says `name` decided. */
+const IDENTICAL: PairVerdict = { action: 'merge', decisionId: null, decidedBy: 'name' }
+
+async function ask(deps: DedupeDeps, c: DedupeCandidate, owner: string): Promise<JevAnswer> {
+  const seen = await deps.store.evidence(c.a.id, c.b.id)
+  return deps.decide(
+    {
+      kind: c.kind,
+      a: sideOf(c.a, seen.a),
+      b: sideOf(c.b, seen.b),
+      namedTogether: seen.namedTogether,
+      between: seen.between,
+    },
+    owner,
+  )
+}
+
+/** One dedupe pass: apply answered questions, forget pairs of different names, then up to `limit` pairs. Throws on the first failure. */
 export async function runDedupePass(
   deps: DedupeDeps,
   limit = DEDUPE_PAIRS_PER_RUN,
 ): Promise<DedupeRunResult> {
-  const result: DedupeRunResult = { looked: 0, merged: 0, different: 0, waiting: 0, settled: 0 }
+  const result: DedupeRunResult = {
+    looked: 0,
+    merged: 0,
+    different: 0,
+    waiting: 0,
+    settled: 0,
+    forgotten: 0,
+  }
   for (const { pair, answer } of await deps.store.answered()) {
     await applyAnswer(deps, pair, answer)
     result.settled++
   }
-  const candidates = await deps.store.candidates(DEDUPE_KINDS, DEDUPE_MAX_DISTANCE, limit)
+  const byName = await deps.names.update(await deps.store.names(DEDUPE_KINDS))
+  result.forgotten = await deps.store.forget(byName, DEDUPE_TRANSLATION_DISTANCE)
+  const candidates = await deps.store.candidates(byName, DEDUPE_TRANSLATION_DISTANCE, limit)
   if (candidates.length < limit)
     candidates.push(...(await deps.store.reconsider(limit - candidates.length)))
   if (candidates.length === 0) return result
@@ -247,18 +292,11 @@ export async function runDedupePass(
   for (const c of candidates) {
     // An entity merged earlier in this pass is no longer live: its other pairs wait for the next pass.
     if (merged.has(c.a.id) || merged.has(c.b.id)) continue
-    const seen = await deps.store.evidence(c.a.id, c.b.id)
-    const answer = await deps.decide(
-      {
-        kind: c.kind,
-        a: sideOf(c.a, seen.a),
-        b: sideOf(c.b, seen.b),
-        namedTogether: seen.namedTogether,
-        between: seen.between,
-      },
-      owner,
-    )
-    const { status } = await apply(deps, c.kind, c.a, c.b, c.distance, verdictOf(answer))
+    const verdict =
+      compareNames(c.kind, c.a.label, c.b.label) === 'identical'
+        ? IDENTICAL
+        : verdictOf(await ask(deps, c, owner))
+    const { status } = await apply(deps, c.kind, c.a, c.b, c.distance, verdict)
     result.looked++
     if (status === 'merged') {
       result.merged++

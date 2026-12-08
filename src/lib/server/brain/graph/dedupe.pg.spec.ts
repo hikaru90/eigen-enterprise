@@ -11,11 +11,12 @@ import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { runDedupePass, type DedupeDeps, type JevAnswer } from './dedupe'
 import { pgDedupeStore } from './dedupe-store'
+import { NamePairs } from './name-match'
 import { mergeEntities, writeContent } from './store'
 import { TEST_DIMS } from './testing'
 
 /**
- * The background dedupe on the test database (round 6 X8): candidates by structure + vectors,
+ * The background dedupe on the test database (round 6 X8): candidates by name (and near organisations),
  * the pair log, and a full pass with the real store and the real merge (mergeEntities, as
  * mergeLive runs it). Runs on the superuser handle like production's brain admin pool
  * (brainIntakeDb: brain_dedupe_pair has RLS forced and no member policy). Every case runs in a
@@ -154,26 +155,34 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
 
   const ordered = (x: string, y: string) => (x < y ? [x, y] : [y, x]) as [string, string]
 
-  it('candidates: near same-kind live pairs once, a < b, never members, merged or recorded ones', async () => {
+  it('candidates: matching names however far, different names only for very near organisations', async () => {
     await inRolledBackTx(async (tx) => {
       const store = pgDedupeStore(tx)
-      const near1 = await entity(tx, 'person', 'Jon Smith', vec(base))
-      const near2 = await entity(tx, 'person', 'Jonathan Smith', vec(base, 0.2))
-      const far1 = await entity(tx, 'person', 'Far One', vec(base + 10))
-      const far2 = await entity(tx, 'person', 'Far Two', vec(base + 10, 1.2))
-      // Same vectors, different kinds: never a pair.
-      const kindP = await entity(tx, 'person', 'Acme Person', vec(base + 20))
-      const kindO = await entity(tx, 'organisation', 'Acme Org', vec(base + 20, 0.1))
-      // Two members never pair.
-      const memA = await entity(tx, 'person', 'Anna Berg', vec(base + 30), { member: anna })
-      const memB = await entity(tx, 'person', 'Anna B.', vec(base + 30, 0.1), { member: ben })
-      // A merged-away entity never appears.
-      const live = await entity(tx, 'person', 'Live Lee', vec(base + 40))
-      const gone = await entity(tx, 'person', 'Gone Lee', vec(base + 40, 0.1))
+      const find = async (limit = 50) =>
+        store.candidates(
+          await new NamePairs().update(await store.names(['person', 'organisation'])),
+          0.04,
+          limit,
+        )
+      // Spellings of one name, far apart by vector.
+      const slade1 = await entity(tx, 'person', 'Matt Sladeworth', vec(base))
+      const slade2 = await entity(tx, 'person', 'Matthew Sladeworth', vec(base, 1.2))
+      // Two different people with nearly the same vector: never a pair.
+      const heiko = await entity(tx, 'person', 'Heikolas', vec(base + 10))
+      const stein = await entity(tx, 'person', 'Steinhagener', vec(base + 10, 0.05))
+      // Organisations: a translation is very near; a merely similar one is not.
+      const bankDe = await entity(tx, 'organisation', 'Weltenbank', vec(base + 20))
+      const bankEn = await entity(tx, 'organisation', 'The Global Lender', vec(base + 20, 0.1))
+      const lkm = await entity(tx, 'organisation', 'LKMX GmbH', vec(base + 30))
+      const hasen = await entity(tx, 'organisation', 'Joscha Hasenfeld GmbH', vec(base + 30, 0.6))
+      // Two members, a merged one and a recorded pair never come back.
+      const memA = await entity(tx, 'person', 'Annabel Bergson', vec(base + 40), { member: anna })
+      const memB = await entity(tx, 'person', 'A. Bergson', vec(base + 40, 0.1), { member: ben })
+      const live = await entity(tx, 'person', 'Livia Leeward', vec(base + 50))
+      const gone = await entity(tx, 'person', 'Liv Leeward', vec(base + 50, 0.1))
       await tx.execute(dsql`UPDATE brain_entity SET merged_into = ${live} WHERE id = ${gone}`)
-      // A recorded pair is not returned again.
-      const rec1 = await entity(tx, 'person', 'Rec One', vec(base + 50))
-      const rec2 = await entity(tx, 'person', 'Rec Two', vec(base + 50, 0.1))
+      const rec1 = await entity(tx, 'person', 'Recarda Onefield', vec(base + 60))
+      const rec2 = await entity(tx, 'person', 'R. Onefield', vec(base + 60, 0.1))
       const [ra, rb] = ordered(rec1, rec2)
       await store.record({
         entityA: ra,
@@ -189,48 +198,56 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
       })
 
       const mine = new Set([
-        near1,
-        near2,
-        far1,
-        far2,
-        kindP,
-        kindO,
-        memA,
-        memB,
-        live,
-        gone,
-        rec1,
-        rec2,
+        ...[slade1, slade2, heiko, stein, bankDe, bankEn, lkm, hasen],
+        ...[memA, memB, live, gone, rec1, rec2],
       ])
-      const got = (await store.candidates(['person', 'organisation'], 0.25, 50)).filter(
-        (c) => mine.has(c.a.id) || mine.has(c.b.id),
-      )
-      expect(got).toHaveLength(1)
-      const [c] = got
-      const [a, b] = ordered(near1, near2)
-      expect(c!.a.id).toBe(a)
-      expect(c!.b.id).toBe(b)
-      expect(c!.a.id < c!.b.id).toBe(true)
-      expect(c!.kind).toBe('person')
-      expect(c!.distance).toBeGreaterThan(0)
-      expect(c!.distance).toBeLessThanOrEqual(0.25)
-      expect(c!.distance).toBeCloseTo(1 - 1 / Math.hypot(1, 0.2), 4)
-      expect([c!.a.label, c!.b.label].sort()).toEqual(['Jon Smith', 'Jonathan Smith'])
+      const got = (await find()).filter((c) => mine.has(c.a.id) || mine.has(c.b.id))
+      expect(got.map((c) => [c.a.id, c.b.id])).toEqual([
+        ordered(bankDe, bankEn),
+        ordered(slade1, slade2),
+      ])
+      expect(got.map((c) => c.kind)).toEqual(['organisation', 'person'])
+      expect(got[1]!.distance).toBeCloseTo(1 - 1 / Math.hypot(1, 1.2), 4)
+      expect(await find(1)).toHaveLength(1)
+      expect(await store.candidates([], 0, 50)).toEqual([])
+    })
+  })
 
-      // A member and a non-member of one kind do pair (only two members never do).
-      const memNear = await entity(tx, 'person', 'Anna Berg (ext)', vec(base + 30, 0.05))
-      const withMember = (await store.candidates(['person'], 0.25, 50)).filter((x) =>
-        [x.a.id, x.b.id].includes(memNear),
-      )
-      expect(withMember.length).toBeGreaterThan(0)
-      expect(
-        withMember.every(
-          (x) => !([x.a.id, x.b.id].includes(memA) && [x.a.id, x.b.id].includes(memB)),
-        ),
-      ).toBe(true)
-
-      // The limit is honoured.
-      expect(await store.candidates(['person', 'organisation'], 0.25, 1)).toHaveLength(1)
+  it('forget: drops only pairs left apart whose names do not match and that are no near organisations', async () => {
+    await inRolledBackTx(async (tx) => {
+      const store = pgDedupeStore(tx)
+      const left = async (
+        kind: 'person' | 'organisation',
+        distance: number,
+        status: 'waiting' | 'different' = 'waiting',
+      ) => {
+        const [a, b] = ordered(
+          await entity(tx, kind, `x ${randomUUID()}`, vec(base)),
+          await entity(tx, kind, `y ${randomUUID()}`, vec(base)),
+        )
+        await store.record({
+          entityA: a,
+          entityB: b,
+          kind,
+          distance,
+          status,
+          decisionId: 'd',
+          decidedBy: null,
+          mergedInto: null,
+          namesSeen: null,
+          mentionsSeen: null,
+        })
+        return { a, b }
+      }
+      const silly = await left('person', 0.01)
+      const sillyOrg = await left('organisation', 0.15)
+      const named = await left('person', 0.2)
+      const nearOrg = await left('organisation', 0.03)
+      const decided = await left('person', 0.1, 'different')
+      expect(await store.forget([named], 0.04)).toBeGreaterThanOrEqual(2)
+      const still = new Set((await store.pairs(null, 1000)).map((p) => p.entityA))
+      expect([silly, sillyOrg].map((p) => still.has(p.a))).toEqual([false, false])
+      expect([named, nearOrg, decided].map((p) => still.has(p.a))).toEqual([true, true, true])
     })
   })
 
@@ -324,7 +341,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
     await inRolledBackTx(async (tx) => {
       // Pair 1 (sure same): the loser has fewer mentions, and its own activity and alias.
       const keep = await entity(tx, 'person', 'Maria Lopez', vec(base + 100))
-      const lose = await entity(tx, 'person', 'Maria López', vec(base + 100, 0.1))
+      const lose = await entity(tx, 'person', 'Mariana Lopez', vec(base + 100, 0.1))
       await alias(tx, lose, 'person', 'M. Lopez')
       const project = await entity(tx, 'project', 'Atlas', vec(base + 110))
       await content(tx, 'k1', [keep])
@@ -345,7 +362,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
 
       const asked: EntityDuplicateInput[] = []
       const verdicts: Record<string, { choice: 'same' | 'different'; confidence: number }> = {
-        'Maria Lopez|Maria López': { choice: 'same', confidence: 0.95 },
+        'Maria Lopez|Mariana Lopez': { choice: 'same', confidence: 0.95 },
         'Northwind|Northwind Traders': { choice: 'different', confidence: 0.95 },
         'Sam Lee|Samuel Lee': { choice: 'same', confidence: 0.4 },
       }
@@ -361,19 +378,27 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         if (!decisionIds.has(key)) decisionIds.set(key, randomUUID())
         return { ...v, decisionId: decisionIds.get(key)! }
       }
-      const merges: string[] = []
+      const merges: Array<string | null> = []
       const deps: DedupeDeps = {
         store: pgDedupeStore(tx),
+        names: new NamePairs(),
         owner: async () => anna,
         decide,
         merge: async (from, into, decisionId) => {
           merges.push(decisionId)
-          await mergeEntities(tx, from, into, { decisionIds: [decisionId] })
+          await mergeEntities(tx, from, into, { decisionIds: decisionId ? [decisionId] : [] })
         },
       }
 
       const first = await runDedupePass(deps, 50)
-      expect(first).toEqual({ looked: 3, merged: 1, different: 1, waiting: 1, settled: 0 })
+      expect(first).toEqual({
+        looked: 3,
+        merged: 1,
+        different: 1,
+        waiting: 1,
+        settled: 0,
+        forgotten: 0,
+      })
       expect(asked).toHaveLength(3)
 
       // Pair 1 merged: the less mentioned one into the other; mentions, activity and aliases moved.
@@ -394,9 +419,9 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
       )) as unknown as Array<{ actor_entity_id: string }>
       expect(acts.map((r) => r.actor_entity_id)).toEqual([keep])
       const aliasOwners = (await tx.execute(
-        dsql`SELECT label, entity_id FROM brain_entity_alias WHERE label IN ('M. Lopez', 'Maria López') AND entity_id IN (${keep}, ${lose})`,
+        dsql`SELECT label, entity_id FROM brain_entity_alias WHERE label IN ('M. Lopez', 'Mariana Lopez') AND entity_id IN (${keep}, ${lose})`,
       )) as unknown as Array<{ label: string; entity_id: string }>
-      expect(aliasOwners.map((r) => r.label).sort()).toEqual(['M. Lopez', 'Maria López'])
+      expect(aliasOwners.map((r) => r.label).sort()).toEqual(['M. Lopez', 'Mariana Lopez'])
       expect(aliasOwners.every((r) => r.entity_id === keep)).toBe(true)
       const [log] = (await tx.execute(
         dsql`SELECT method, entity_id, candidate_ids, decision_ids FROM brain_resolution_log WHERE method = 'merge' AND entity_id = ${keep}`,
@@ -408,7 +433,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
       }>
       expect(log).toMatchObject({
         candidate_ids: [lose],
-        decision_ids: [decisionIds.get('Maria Lopez|Maria López')!],
+        decision_ids: [decisionIds.get('Maria Lopez|Mariana Lopez')!],
       })
 
       const store = pgDedupeStore(tx)
@@ -422,7 +447,7 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         status: 'merged',
         mergedInto: keep,
         decidedBy: 'jev',
-        decisionId: decisionIds.get('Maria Lopez|Maria López')!,
+        decisionId: decisionIds.get('Maria Lopez|Mariana Lopez')!,
         kind: 'person',
       })
       expect(byPair(d1, d2)).toMatchObject({
@@ -439,17 +464,31 @@ describe.skipIf(!url)('brain dedupe (Postgres)', () => {
         decidedBy: null,
         decisionId: decisionIds.get('Sam Lee|Samuel Lee')!,
       })
-      expect(merges).toEqual([decisionIds.get('Maria Lopez|Maria López')!])
+      expect(merges).toEqual([decisionIds.get('Maria Lopez|Mariana Lopez')!])
 
       // Second pass: no new evidence, so nothing is looked at.
       const second = await runDedupePass(deps, 50)
-      expect(second).toEqual({ looked: 0, merged: 0, different: 0, waiting: 0, settled: 0 })
+      expect(second).toEqual({
+        looked: 0,
+        merged: 0,
+        different: 0,
+        waiting: 0,
+        settled: 0,
+        forgotten: 0,
+      })
       expect(asked).toHaveLength(3)
 
       // A question from before 0249 that a person answered in Needs you is applied by the next pass.
       await question(tx, waiting.decisionId!, 'pending', 'same')
       const third = await runDedupePass(deps, 50)
-      expect(third).toEqual({ looked: 0, merged: 0, different: 0, waiting: 0, settled: 1 })
+      expect(third).toEqual({
+        looked: 0,
+        merged: 0,
+        different: 0,
+        waiting: 0,
+        settled: 1,
+        forgotten: 0,
+      })
       expect(asked).toHaveLength(3)
       const settled = await store.pair(waiting.id)
       expect(settled).toMatchObject({ status: 'merged', decidedBy: anna })

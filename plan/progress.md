@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-08 — Company brain duplicates: pairs come from the names, not from name vectors (owner: "two completely different names … obviously it's not the same person"; not released)
+
+- **Cause:** the dedupe took every pair of people or organisations whose bare-name vectors were within 0.25. On os.cerberusblue.com 54 % of a sample of random pairs of people are. Until v0.5.67 an answer under 0.9 confidence, even `different`, became a question: 278 were open (236 of them leaning `different`). v0.5.68 stopped the questions, not the pairing.
+- **Now (`name-match.ts`):** identical names (case, spaces, punctuation, accents, https/www, a title before a full name) are merged without a model (`decided_by = 'name'`); spellings of one name (typo, short form, initial, abbreviation, words added) go to Jev as before; different names are never a pair. Exception: two organisations within 0.04 still go to Jev (translations: "Weltbank" / "The World Bank").
+- **Measured on cerberus' 1,476 judged pairs:** 1,412 would never be a pair, among them 253 of the 278 left apart. Of the 33 merges 29 are still found (26 by name, 3 as translations); not found: "Finanzbehörde" / "Finanzamt", two Norwegian Air companies, "Participating States" / "Mitgliedstaaten", "Weltbank" / "WORLDBANK" (an admin can merge such pairs). New: 118 pairs the vector search never looked at, 4 of them identical ("Dr. X Y" / "X Y").
+- **Decision (owner asked for string matching here):** comparing spelling is structure and picks what is asked; Jev still decides every pair that is not letter for letter the same. Known names (aliases) are not compared: wrong ones from before 12-04 pair an entry with everything.
+- **Data:** the first pass deletes the pairs left apart (`waiting`) whose names do not match; the decision log keeps the answers. No migration.
+- **Not changed:** the intake (`resolve.ts`) still asks Jev about near names when a new name comes in; it attaches only on a sure `same` and asks no one.
+
 ## 2026-12-07 — Settings → Encryption: a button that encrypts a self-hosted server's data → v0.5.69
 
 - **Decision (owner):** no full-disk encryption of Linux by hand; "es muss ein Knopf im Backend geben". The key for os.cerberusblue.com may be kept in eCloud. Reverses "self-hosted is out of scope" (2026-11-27). Plan: `plan/phase-server-encryption.md`.

@@ -13,6 +13,7 @@ import {
   type JevAnswer,
 } from './dedupe'
 import { brainEntityDuplicate, type EntityDuplicateInput } from './dedupe-kind'
+import { NamePairs, type IdPair } from './name-match'
 
 const ent = (id: string, over: Partial<DedupeEntity> = {}): DedupeEntity => ({
   id,
@@ -39,6 +40,7 @@ function fakeStore(cands: DedupeCandidate[]) {
   })
   const human = new Map<string, { choice: 'same' | 'different'; by: string }>()
   const changed: DedupeCandidate[] = []
+  const forgetWith: IdPair[][] = []
   const store: DedupeStore = {
     reconsider: async (limit) => changed.splice(0, limit),
     evidence: async (a, b) => ({
@@ -51,7 +53,18 @@ function fakeStore(cands: DedupeCandidate[]) {
       [...rows.values()]
         .filter((r) => r.status === 'waiting' && human.has(r.decisionId!))
         .map((r) => ({ pair: pairOf(r), answer: human.get(r.decisionId!)! })),
-    candidates: async (_k, _d, limit) =>
+    names: async () =>
+      [...live.values()].map((e) => ({
+        id: e.id,
+        label: e.label,
+        kind: 'person' as const,
+        member: e.memberUserId !== null,
+      })),
+    forget: async (byName) => {
+      forgetWith.push(byName)
+      return 0
+    },
+    candidates: async (_names, _d, limit) =>
       cands
         .filter((c) => !rows.has(key(c.a.id, c.b.id)) && live.has(c.a.id) && live.has(c.b.id))
         .slice(0, limit),
@@ -69,16 +82,17 @@ function fakeStore(cands: DedupeCandidate[]) {
     },
     liveEntities: async (ids) => ids.flatMap((id) => (live.has(id) ? [live.get(id)!] : [])),
   }
-  return { store, rows, live, human, changed }
+  return { store, rows, live, human, changed, forgetWith }
 }
 
 function deps(cands: DedupeCandidate[], answers: Record<string, JevAnswer>) {
   const f = fakeStore(cands)
-  const merges: Array<[string, string, string]> = []
+  const merges: Array<[string, string, string | null]> = []
   const asked: string[] = []
   const inputs: EntityDuplicateInput[] = []
   const d: DedupeDeps = {
     store: f.store,
+    names: new NamePairs(),
     owner: async () => 'owner-1',
     decide: async (input, payer) => {
       asked.push(`${input.a.id}|${input.b.id}`)
@@ -190,7 +204,7 @@ describe('runDedupePass', () => {
       'e|f': { choice: 'same', confidence: 0.6, decisionId: 'Q3' },
     })
     const r = await runDedupePass(t.d)
-    expect(r).toEqual({ looked: 3, merged: 1, different: 1, waiting: 1, settled: 0 })
+    expect(r).toEqual({ looked: 3, merged: 1, different: 1, waiting: 1, settled: 0, forgotten: 0 })
     expect(t.merges).toEqual([['b', 'a', 'D1']])
     expect(await t.store.counts()).toEqual({ merged: 1, different: 1, waiting: 1 })
     expect((await t.store.pairs('merged', 10))[0]).toMatchObject({
@@ -207,8 +221,42 @@ describe('runDedupePass', () => {
     })
     await runDedupePass(t.d)
     const again = await runDedupePass(t.d)
-    expect(again).toEqual({ looked: 0, merged: 0, different: 0, waiting: 0, settled: 0 })
+    expect(again).toEqual({
+      looked: 0,
+      merged: 0,
+      different: 0,
+      waiting: 0,
+      settled: 0,
+      forgotten: 0,
+    })
     expect(t.asked).toEqual(['c|d', 'e|f'])
+  })
+
+  it('merges identical names without asking the model', async () => {
+    const t = deps(
+      [pair(ent('a', { label: 'Jörg Müller' }), ent('b', { label: 'joerg  mueller ' }))],
+      {},
+    )
+    expect(await runDedupePass(t.d)).toMatchObject({ looked: 1, merged: 1 })
+    expect(t.asked).toEqual([])
+    expect(t.merges).toEqual([['b', 'a', null]])
+    expect([...t.rows.values()][0]).toMatchObject({
+      status: 'merged',
+      decidedBy: 'name',
+      decisionId: null,
+    })
+  })
+
+  it('hands the store only the pairs whose names match, to find and to keep', async () => {
+    const [a, b, c] = [
+      ent('a', { label: 'Matt Slade' }),
+      ent('b', { label: 'Matthew Slade' }),
+      ent('c', { label: 'Heiko' }),
+    ]
+    const t = deps([pair(a, b)], { 'a|b': { choice: 'same', confidence: 0.5, decisionId: 'D' } })
+    t.live.set('c', c)
+    await runDedupePass(t.d)
+    expect(t.forgetWith).toEqual([[{ a: 'a', b: 'b' }]])
   })
 
   it('asks with the evidence of both entries', async () => {

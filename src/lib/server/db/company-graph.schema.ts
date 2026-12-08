@@ -201,7 +201,7 @@ export const brainDedupePair = pgTable(
     distance: real('distance').notNull(),
     status: text('status').$type<BrainDedupeStatus>().notNull(),
     decisionId: text('decision_id'),
-    /** `jev` (sure), or the user id of the person who answered. */
+    /** `name` (identical names), `jev` (sure), or the user id of the person who answered. */
     decidedBy: text('decided_by'),
     mergedInto: uuid('merged_into').references(() => brainEntity.id, { onDelete: 'set null' }),
     /** The known names of both entries at the last look; null: looked at before 0249, without evidence. */

@@ -4,15 +4,15 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
 /**
  * `brain.entity_duplicate` (round 6 X8, the background dedupe — ./dedupe.ts): are two entities the
  * company graph already holds one real-world person or organisation? A closed-set question, so
- * Jev's (AGENTS.md "decision shape picks the engine"); the pair comes from structure and vectors only.
+ * Jev's (AGENTS.md "decision shape picks the engine"). Only pairs whose names are spellings (or, for
+ * organisations, translations) of each other get here; identical names are merged without it (dedupe.ts).
  *
  * ENFORCED, and it asks no one (owner, 2026-12-07: the decision model should figure it out by
  * itself): `same` at or above ENTITY_DUPLICATE_SURE merges, everything else stays apart (dedupe.ts).
  * The kind has no low-confidence question; the log keeps Jev's answer, brain_dedupe_pair what was done.
  *
- * The pair is found by the vectors of the bare names, and those put unrelated names side by side (two
- * first names are as near as a name and its short form). So the question says that being shown
- * together means nothing, and carries what the graph observed about both — not the names alone.
+ * Similar names are often two people ("Christian Schult", "Christian Schulz"), so the question says
+ * that being shown together means nothing, and carries what the graph observed about both.
  */
 
 export type EntityDuplicateSide = {

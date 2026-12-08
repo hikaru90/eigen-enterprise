@@ -1,5 +1,6 @@
 import type { DedupeAnswer, DedupeCandidate, DedupeEntity, DedupePair, DedupeStore } from './dedupe'
 import type { BrainEntityKind } from './kinds'
+import type { IdPair, NamedEntity, NamedKind } from './name-match'
 import { sql } from 'drizzle-orm'
 import {
   BRAIN_DEDUPE_STATUSES,
@@ -41,6 +42,10 @@ const ENTITY_FIELDS = (alias: string) =>
 
 const rows = <T>(r: unknown) => r as unknown as T[]
 
+/** The pairs as a table `f(a, b)`. */
+const idPairs = (pairs: IdPair[]) =>
+  sql`jsonb_to_recordset(${JSON.stringify(pairs)}::text::jsonb) AS f(a uuid, b uuid)`
+
 export function pgDedupeStore(db: AppDatabase): DedupeStore {
   const pairSelect = (where: ReturnType<typeof sql>, limit: number) =>
     db.execute(sql`
@@ -76,7 +81,7 @@ export function pgDedupeStore(db: AppDatabase): DedupeStore {
     mergedInto: r.merged_into,
     updatedAt: new Date(r.updated_at),
   })
-  type Found = { kind: BrainEntityKind; distance: number; a_id: string; b_id: string }
+  type Found = { kind: NamedKind; distance: number; a_id: string; b_id: string }
   const withEntities = async (found: Found[]): Promise<DedupeCandidate[]> => {
     if (found.length === 0) return []
     const ids = [...new Set(found.flatMap((f) => [f.a_id, f.b_id]))]
@@ -100,29 +105,49 @@ export function pgDedupeStore(db: AppDatabase): DedupeStore {
   const factsOf = (id: string) =>
     facts(sql`(x.actor_entity_id = ${id}::uuid OR x.object_entity_id = ${id}::uuid)`)
   return {
-    candidates: async (kinds, maxDistance, limit) => {
-      const found = rows<Found>(
+    names: async (kinds) =>
+      rows<NamedEntity>(
         await db.execute(sql`
-          SELECT a.kind, a.id AS a_id, n.id AS b_id, (a.embedding <=> n.embedding)::real AS distance
-          FROM brain_entity a
-          CROSS JOIN LATERAL (
-            SELECT b.id, b.embedding FROM brain_entity b
-            WHERE b.kind = a.kind AND b.id <> a.id AND b.merged_into IS NULL AND b.embedding IS NOT NULL
+          SELECT id, kind, label, member_user_id IS NOT NULL AS member FROM brain_entity
+          WHERE merged_into IS NULL AND embedding IS NOT NULL
+            AND kind IN (${sql.join(
+              kinds.map((k) => sql`${k}`),
+              sql`, `,
+            )})
+          ORDER BY id`),
+      ),
+    candidates: async (byName, translationDistance, limit) =>
+      withEntities(
+        rows<Found>(
+          await db.execute(sql`
+            WITH found AS (
+              SELECT a, b FROM ${idPairs(byName)}
+              UNION
+              SELECT a.id, n.id FROM brain_entity a
+              CROSS JOIN LATERAL (
+                SELECT b.id, b.embedding FROM brain_entity b
+                WHERE b.kind = a.kind AND b.id <> a.id AND b.merged_into IS NULL AND b.embedding IS NOT NULL
+                ORDER BY b.embedding <=> a.embedding LIMIT ${NEIGHBOURS}) n
+              WHERE a.kind = 'organisation' AND a.merged_into IS NULL AND a.embedding IS NOT NULL
+                AND a.id < n.id AND (a.embedding <=> n.embedding) <= ${translationDistance})
+            SELECT a.kind, a.id AS a_id, b.id AS b_id, (a.embedding <=> b.embedding)::real AS distance
+            FROM found f JOIN brain_entity a ON a.id = f.a JOIN brain_entity b ON b.id = f.b
+            WHERE a.merged_into IS NULL AND b.merged_into IS NULL
               AND NOT (a.member_user_id IS NOT NULL AND b.member_user_id IS NOT NULL)
-            ORDER BY b.embedding <=> a.embedding LIMIT ${NEIGHBOURS}) n
-          WHERE a.kind IN (${sql.join(
-            kinds.map((k) => sql`${k}`),
-            sql`, `,
-          )})
-            AND a.merged_into IS NULL AND a.embedding IS NOT NULL
-            AND a.id < n.id
-            AND (a.embedding <=> n.embedding) <= ${maxDistance}
-            AND NOT EXISTS (SELECT 1 FROM brain_dedupe_pair p WHERE p.entity_a = a.id AND p.entity_b = n.id)
-          ORDER BY distance, a.id, n.id
-          LIMIT ${limit}`),
-      )
-      return withEntities(found)
-    },
+              AND NOT EXISTS (SELECT 1 FROM brain_dedupe_pair p WHERE p.entity_a = a.id AND p.entity_b = b.id)
+            ORDER BY distance, a.id, b.id
+            LIMIT ${limit}`),
+        ),
+      ),
+    forget: async (byName, translationDistance) =>
+      rows<{ id: string }>(
+        await db.execute(sql`
+          DELETE FROM brain_dedupe_pair p
+          WHERE p.status = 'waiting'
+            AND NOT (p.kind = 'organisation' AND p.distance <= ${translationDistance})
+            AND NOT EXISTS (SELECT 1 FROM ${idPairs(byName)} WHERE f.a = p.entity_a AND f.b = p.entity_b)
+          RETURNING p.id`),
+      ).length,
     reconsider: async (limit) =>
       withEntities(
         rows<Found>(

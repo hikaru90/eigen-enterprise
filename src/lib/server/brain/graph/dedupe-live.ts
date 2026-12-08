@@ -3,6 +3,7 @@ import type { EntityDuplicateChoice } from './dedupe-kind'
 import type { AppDatabase } from '$lib/server/db/context'
 import { brainEntityDuplicate } from './dedupe-kind'
 import { pgDedupeStore } from './dedupe-store'
+import { NamePairs } from './name-match'
 
 /**
  * The dedupe's live wiring: Jev through decide() (the gateway, the company's provider, the owner's
@@ -53,9 +54,13 @@ export async function removeAliasLive(db: AppDatabase, entityId: string, alias: 
   return { entityId: result.entityId, alias: result.alias, requeuedItems: result.requeuedItems }
 }
 
+/** One per process: each pass compares only the names that are new since the last one. */
+const names = new NamePairs()
+
 export function liveDedupeDeps(db: AppDatabase): DedupeDeps {
   return {
     store: pgDedupeStore(db),
+    names,
     owner: companyOwner,
     decide: async (input, payer) => {
       const { decide } = await import('$lib/server/decisions/decide')
@@ -73,7 +78,7 @@ export function liveDedupeDeps(db: AppDatabase): DedupeDeps {
       return { choice: r.choice, confidence: r.confidence, decisionId: r.decisionId }
     },
     merge: async (fromId, intoId, decisionId) => {
-      await mergeLive(db, fromId, intoId, [decisionId])
+      await mergeLive(db, fromId, intoId, decisionId ? [decisionId] : [])
     },
   }
 }
