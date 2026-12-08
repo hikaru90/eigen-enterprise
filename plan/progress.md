@@ -8,7 +8,8 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Built:** `ee/src/volume/` (LUKS2 container in a file; Postgres, ee-state, ee, /etc/ee and the logs move into it and are bind-mounted back), `eevolume.service` (fetches the key from eCloud at boot, everything that reads the data waits), the page, `kernel.encryption_status`, `ee volume …`. eCloud side: branch `server-keys` there (/ops → Server keys).
 - **Checked on a throwaway Debian 13 server** (`ee/e2e/volume/full.sh`, published v0.5.67 plus this ee, a fake eCloud): the move; eCloud refusing; a power cut in the middle (puts itself back); the app failing its health check on the volume (rolls back); reboot; reboot with eCloud down (stays closed) and the recovery code; a reinstall of an ee without this feature; a power cut while encrypted. A row and a 300 MB file were unchanged every time.
 - **Found there:** an ee that does not know `volume unlock` (rollback, older installer) would have locked the server out at the next boot. The boot unit now runs its own copy of ee and node in `/opt/ee/volume`.
-- **Not checked:** the app against the real eCloud (only each side's tests), x64, a server with much data. e2e not run.
+- **2026-12-08:** ee's client against eCloud's real routes and database, in one process: connect, the same key twice, a wrong server key and a blocked server refused.
+- **Not checked:** the deployed eCloud behind its proxy, x64, a server with much data.
 - **Next:** owner approved the page and the release (2026-12-08). eCloud redeploy (needs `ADDRESS_HEADER`/`XFF_DEPTH`, in the compose file), update on cerberus, the button there, then the contract line.
 
 ## 2026-12-07 — Wish round 12-07 (both boards) → v0.5.68

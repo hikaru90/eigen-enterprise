@@ -138,7 +138,7 @@ describe('platform AI provider (feature platformAiProvider)', () => {
 
 describe('platformAiSearchLinkup (feature)', () => {
   it('is appended after the retired platformAiSearch', () => {
-    expect(FLEET_FEATURES.at(-1)).toBe('platformAiSearchLinkup')
+    // The order is part of the protocol: later features come after it, none in between.
     expect(FLEET_FEATURES.indexOf('platformAiSearchLinkup')).toBe(FLEET_FEATURES.indexOf('platformAiSearch') + 1)
     expect(FLEET_FEATURES.indexOf('platformAiSearch')).toBe(FLEET_FEATURES.indexOf('aiUsage') + 1)
   })
