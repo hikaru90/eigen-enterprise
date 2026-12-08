@@ -41,11 +41,18 @@ export const BRAND_TABS: readonly AreaTab[] = [
   // sent you back to Style while no style was chosen (Contribute polish).
   // Labels are read in the current locale each time (Paraglide getters), not frozen at import.
   {
+    id: 'guideline',
+    get label() {
+      return m.brand_tab_guideline()
+    },
+    href: '/brand',
+  },
+  {
     id: 'style',
     get label() {
       return m.brand_tab_style()
     },
-    href: '/brand',
+    href: '/brand/style' as Pathname,
     match: ['/brand/system'],
   },
   {

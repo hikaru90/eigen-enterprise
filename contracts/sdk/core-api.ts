@@ -385,6 +385,59 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "brand.guide_decide": {
+    input: {
+      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+    }
+    output: unknown
+  }
+  "brand.guide_get": {
+    input: {
+      "locale"?: "en" | "de"
+    }
+    output: unknown
+  }
+  "brand.guide_picture_add": {
+    input: {
+      "dataB64": string
+      "mime": "image/webp" | "image/png" | "image/jpeg"
+    }
+    output: unknown
+  }
+  "brand.guide_picture_get": {
+    input: {
+      "pictureId": string
+    }
+    output: unknown
+  }
+  "brand.guide_reset": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "brand.guide_review": {
+    input: {
+      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+    }
+    output: unknown
+  }
+  "brand.guide_save": {
+    input: {
+      "answers"?: Record<string, unknown>
+      "confirmed"?: Record<string, boolean>
+      "today"?: Record<string, {
+          "text": string
+          "verdict": "" | "keep" | "sharpen" | "replace"
+        }>
+    }
+    output: unknown
+  }
+  "brand.guide_suggest": {
+    input: {
+      "locale"?: "en" | "de"
+      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+    }
+    output: unknown
+  }
   "brand.lexicon_add": {
     input: {
       "contextKey"?: string
@@ -7000,6 +7053,14 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "brand.extract_session_get",
   "brand.extract_start",
   "brand.glossary_add",
+  "brand.guide_decide",
+  "brand.guide_get",
+  "brand.guide_picture_add",
+  "brand.guide_picture_get",
+  "brand.guide_reset",
+  "brand.guide_review",
+  "brand.guide_save",
+  "brand.guide_suggest",
   "brand.lexicon_add",
   "brand.material_export",
   "brand.material_text_suggest",

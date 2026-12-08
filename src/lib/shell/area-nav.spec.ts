@@ -6,7 +6,7 @@ describe('area sub-navigation (one page frame)', () => {
   it('lists the tabs of each area in one order', () => {
     expect(ASSISTANT_TABS.map((t) => t.label)).toEqual(['Conversations', 'Activity'])
     expect(WEBSITE_TABS.map((t) => t.label)).toEqual(['Apps', 'Site', 'Settings'])
-    expect(BRAND_TABS.map((t) => t.label)).toEqual(['Style', 'Material', 'Social', 'Extract'])
+    expect(BRAND_TABS.map((t) => t.label)).toEqual(['Guideline', 'Style', 'Material', 'Social', 'Extract'])
     expect(DRIVE_TABS.map((t) => t.label)).toEqual(['My drive', 'Shared with me', 'Trash'])
   })
   it.each([
@@ -19,7 +19,8 @@ describe('area sub-navigation (one page frame)', () => {
     [WEBSITE_TABS, '/m/website/apps/blog', 'apps'],
     [WEBSITE_TABS, '/m/website/site', 'site'],
     [WEBSITE_TABS, '/m/website/settings', 'settings'],
-    [BRAND_TABS, '/brand', 'style'],
+    [BRAND_TABS, '/brand', 'guideline'],
+    [BRAND_TABS, '/brand/style', 'style'],
     [BRAND_TABS, '/brand/system', 'style'],
     [BRAND_TABS, '/brand/material', 'material'],
     [BRAND_TABS, '/brand/social', 'social'],
@@ -42,7 +43,7 @@ describe('area tabs follow the capability set (Contribute 2bda4814)', () => {
     Object.fromEntries(CAPABILITIES.map((c) => [c, granted])) as Capabilities
 
   it('a member is not offered Brand → Extract (it answers 403); an admin is', () => {
-    expect(openableTabs(BRAND_TABS, caps(false)).map((t) => t.id)).toEqual(['style', 'material', 'social'])
-    expect(openableTabs(BRAND_TABS, caps(true)).map((t) => t.id)).toEqual(['style', 'material', 'social', 'extract'])
+    expect(openableTabs(BRAND_TABS, caps(false)).map((t) => t.id)).toEqual(['guideline', 'style', 'material', 'social'])
+    expect(openableTabs(BRAND_TABS, caps(true)).map((t) => t.id)).toEqual(['guideline', 'style', 'material', 'social', 'extract'])
   })
 })

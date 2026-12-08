@@ -1,5 +1,8 @@
+import { sql } from 'drizzle-orm'
 import {
   bigint,
+  boolean,
+  customType,
   date,
   index,
   integer,
@@ -9,8 +12,13 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+})
 
 /**
  * Brand kernel tables (phase-2c) — the company's brand as executable context.
@@ -323,3 +331,55 @@ export const brandSocialMedia = pgTable(
     index('brand_social_media_sha_idx').on(table.sha256),
   ],
 )
+
+/**
+ * The brand guideline (plan/phase-brand-process.md): what the company wrote, step by step, in one
+ * open row. Starting over archives the row and opens a new one; nothing is deleted. `answers` is
+ * keyed by the process's field ids (modules/brand/guide/steps.ts), `reviews` holds the decision
+ * model's answers with a mark of the text each one read. Company-level, like the other brand tables.
+ */
+export const brandGuides = pgTable(
+  'brand_guides',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    answers: jsonb('answers').$type<Record<string, unknown>>().default({}).notNull(),
+    today: jsonb('today').$type<Record<string, unknown>>().default({}).notNull(),
+    confirmed: jsonb('confirmed').$type<Record<string, boolean>>().default({}).notNull(),
+    reviews: jsonb('reviews').$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedBy: text('updated_by'),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    archivedBy: text('archived_by'),
+  },
+  (table) => [uniqueIndex('brand_guides_one_open').on(sql`(true)`).where(sql`${table.archivedAt} is null`)],
+)
+
+/** Every decision of a step, newest last: who decided what, when, and whether its test held. */
+export const brandGuideDecisions = pgTable(
+  'brand_guide_decisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    guideId: uuid('guide_id')
+      .notNull()
+      .references(() => brandGuides.id, { onDelete: 'cascade' }),
+    stepId: text('step_id').notNull(),
+    /** The step's answers as decided. */
+    answers: jsonb('answers').$type<Record<string, unknown>>().notNull(),
+    ownMark: text('own_mark').notNull(),
+    beforeMark: text('before_mark').notNull(),
+    tested: boolean('tested').notNull(),
+    decidedBy: text('decided_by').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('brand_guide_decisions_step_idx').on(table.guideId, table.stepId, table.decidedAt)],
+)
+
+/** The guideline's pictures, made small in the browser before they are sent. */
+export const brandGuidePictures = pgTable('brand_guide_pictures', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  mime: text('mime').notNull(),
+  bytes: bytea('bytes').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})

@@ -55,7 +55,7 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   expect(promoted).toHaveLength(1)
 
   // Level 1 — the genres.
-  await page.goto('/brand')
+  await page.goto('/brand/style')
   await expect(page.getByRole('heading', { name: 'Pick a direction' })).toBeVisible()
   await expect(page.locator('a[data-picker-card]')).toHaveCount(2)
   await expect(page.getByTestId('active-style')).toContainText('No style chosen yet')
@@ -63,7 +63,7 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
 
   // Level 2 — styles in the genre (the grid is replaced, the URL carries the path).
   await page.locator('a[data-picker-card="swiss-minimal"]').click()
-  await expect(page).toHaveURL(/\/brand\?style=swiss-minimal$/)
+  await expect(page).toHaveURL(/\/brand\/style\?style=swiss-minimal$/)
   await expect(page.getByRole('heading', { name: 'Styles in Swiss minimal' })).toBeVisible()
   await expect(page.locator('a[data-picker-card]')).toHaveCount(2)
   await page.screenshot({ path: `${SHOTS}/2-styles.png`, fullPage: true })
@@ -114,11 +114,11 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Variants of International grid' })).toBeVisible()
   await page.getByRole('navigation', { name: 'Style path' }).getByRole('link', { name: 'All styles' }).click()
-  await expect(page).toHaveURL(/\/brand$/)
+  await expect(page).toHaveURL(/\/brand\/style$/)
   await expect(page.getByRole('heading', { name: 'Pick a direction' })).toBeVisible()
 
   // Choosing again retires the previous set.
-  await page.goto('/brand?style=editorial-modern-amber')
+  await page.goto('/brand/style?style=editorial-modern-amber')
   // A full load (not a client navigation): wait for hydration before clicking.
   // Not 'networkidle': the shell keeps a call feed open (an SSE stream on
   // /api/calls/stream, every signed-in page), so the network never goes idle.
@@ -134,7 +134,7 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
 
   // A non-owner browses but cannot choose — the page hides the action, the endpoint refuses (fail closed).
   await sql()`update "user" set role = 'admin' where email = ${email}`
-  await page.goto('/brand?style=swiss-soft-mint')
+  await page.goto('/brand/style?style=swiss-soft-mint')
   await expect(page.getByText('Only the company owner can choose the style.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Choose this style' })).toHaveCount(0)
   const refused = await page.request.post('/api/brand/picker/choose', { data: { nodeId: 'swiss-soft-mint' } })
@@ -142,6 +142,6 @@ test('owner drills genre → style → variant, chooses it, and the app wears th
   await page.screenshot({ path: `${SHOTS}/7-non-owner.png`, fullPage: true })
 
   // Unknown style ids fail loud.
-  const missing = await page.goto('/brand?style=ghost')
+  const missing = await page.goto('/brand/style?style=ghost')
   expect(missing?.status()).toBe(404)
 })

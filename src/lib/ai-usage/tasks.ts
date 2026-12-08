@@ -19,7 +19,7 @@ export const AI_PRODUCTS = {
   calendar: { label: 'Calendar', description: 'Appointment proposals from mail, events from a description.' },
   handover: { label: 'Handover', description: 'Handover sentences.' },
   repos: { label: 'Repos', description: 'Repository summaries.' },
-  branding: { label: 'Branding', description: 'Brand extraction, captions and material texts.' },
+  branding: { label: 'Branding', description: 'Brand guideline, extraction, captions and material texts.' },
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
@@ -119,6 +119,8 @@ export const AI_TASKS = {
   'branding.extract': { product: 'branding', label: 'Brand extraction', op: 'brand_extract' },
   'branding.extract_guide': { product: 'branding', label: 'Brand guide extraction', op: 'brand_extract_guide' },
   'branding.social_captions': { product: 'branding', label: 'Social captions', op: 'brand_social_captions' },
+  'branding.guide_review': { product: 'branding', label: 'Checking the brand guideline' },
+  'branding.guide_suggest': { product: 'branding', label: 'Suggestions for the brand guideline' },
   'branding.material_texts': { product: 'branding', label: 'Material texts', op: 'brand_material_texts' },
 
   'website.page_audience': { product: 'website', label: 'Page audience check', op: 'website_page_audience' },

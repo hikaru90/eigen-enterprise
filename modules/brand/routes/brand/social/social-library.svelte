@@ -126,7 +126,7 @@
   </div>
   {#if !style}
     <p class="text-sm text-muted-foreground">
-      {m.brand_social_graphics_need_style_before()} <a class="underline" href={resolve('/brand')}
+      {m.brand_social_graphics_need_style_before()} <a class="underline" href={resolve('/brand/style' as '/brand')}
         >{m.brand_social_choose_style()}</a
       > {m.brand_social_to_make_one()}
     </p>

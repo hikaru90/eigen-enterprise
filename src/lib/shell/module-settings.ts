@@ -18,7 +18,7 @@ export type ModuleSettingsSlot = {
 
 const slots: Record<string, ModuleSettingsSlot> = {
   brand: {
-    links: [{ label: 'Brand studio', href: '/brand', text: 'Pick and edit the visual set.' }],
+    links: [{ label: 'Brand studio', href: '/brand', text: 'Write the brand guideline, choose and edit the look.' }],
   },
   website: {
     links: [

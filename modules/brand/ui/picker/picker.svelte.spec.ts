@@ -25,7 +25,7 @@ describe('brand picker components', () => {
     const light = render(PickerGrid, { cards, mode: 'light' })
     mounted.push(light.unmount)
     const links = [...light.container.querySelectorAll('a[data-picker-card]')]
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/brand?style=a', '/brand?style=b'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/brand/style?style=a', '/brand/style?style=b'])
     expect(light.container.querySelector('img')?.getAttribute('src')).toBe('/p/a-light.svg')
     expect(light.container.textContent).toContain('Name a')
     expect(light.container.textContent).toContain('About b')
@@ -40,7 +40,7 @@ describe('brand picker components', () => {
     const { container, unmount } = render(PickerBreadcrumb, { trail })
     mounted.push(unmount)
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/brand', '/brand?style=g', '/brand?style=s'])
+    expect(hrefs).toEqual(['/brand/style', '/brand/style?style=g', '/brand/style?style=s'])
     expect(container.querySelector('[aria-current="page"]')?.textContent).toContain('Name v')
   })
 

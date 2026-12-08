@@ -33,7 +33,7 @@
       <p class="max-w-sm text-sm text-muted-foreground">
         {m.brand_material_empty_body()}
       </p>
-      <Button href="/brand">{m.brand_material_choose_style()}</Button>
+      <Button href="/brand/style">{m.brand_material_choose_style()}</Button>
     </div>
   {:else}
     <MaterialWorkbench style={data.style} logoUrl={page.data.shell?.companyLogo ?? null} />

@@ -114,7 +114,7 @@ test('without an active style the page shows the choose-a-style empty state', as
   await expect(empty.getByRole('heading', { name: 'Choose a style first' })).toBeVisible()
   await expect(empty.getByRole('link', { name: 'Choose a style' })).toHaveAttribute(
     'href',
-    /\/brand$/,
+    /\/brand\/style$/,
   )
   await page.screenshot({ path: `${SHOTS}/empty.png`, fullPage: true })
 })

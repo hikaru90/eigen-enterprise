@@ -214,7 +214,7 @@
         >
           {m.brand_social_graphic_needs_style_before()} <a
             class="underline"
-            href={resolve('/brand')}>{m.brand_social_choose_style()}</a
+            href={resolve('/brand/style' as '/brand')}>{m.brand_social_choose_style()}</a
           > {m.brand_social_to_see_it()}
         </p>
       {/if}

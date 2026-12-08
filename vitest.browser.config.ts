@@ -239,6 +239,7 @@ export default defineConfig({
       'modules/email/inbox/ui/*.svelte.spec.ts',
       'src/lib/components/email/*.svelte.spec.ts',
       'modules/brand/ui/picker/picker.svelte.spec.ts',
+      'modules/brand/guide/guide-state.svelte.spec.ts',
       'src/routes/login/login-page.svelte.spec.ts',
       // Official modules' page host (plan/phase-module-releases.md §9).
       'src/lib/components/island-host.svelte.spec.ts',

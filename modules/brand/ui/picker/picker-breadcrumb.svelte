@@ -13,7 +13,7 @@
       {#if trail.length === 0}
         <span aria-current="page" class="text-foreground font-medium">{m.brand_picker_all_styles()}</span>
       {:else}
-        <a class="hover:text-foreground underline-offset-4 hover:underline" href={resolve('/brand')}>{m.brand_picker_all_styles()}</a>
+        <a class="hover:text-foreground underline-offset-4 hover:underline" href={resolve('/brand/style' as '/brand')}>{m.brand_picker_all_styles()}</a>
       {/if}
     </li>
     {#each trail as node, i (node.id)}
@@ -22,7 +22,7 @@
         {#if i === trail.length - 1}
           <span aria-current="page" class="text-foreground font-medium">{node.name}</span>
         {:else}
-          <a class="hover:text-foreground underline-offset-4 hover:underline" href={resolve(`/brand${pickerQuery(node.id)}` as '/brand')}>{node.name}</a>
+          <a class="hover:text-foreground underline-offset-4 hover:underline" href={resolve(`/brand/style${pickerQuery(node.id)}` as '/brand')}>{node.name}</a>
         {/if}
       </li>
     {/each}

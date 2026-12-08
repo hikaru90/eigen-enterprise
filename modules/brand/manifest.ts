@@ -43,6 +43,14 @@ export const BRAND_TOOL_NAMES = [
   'brand.social_caption_suggest',
   'brand.material_export',
   'brand.material_text_suggest',
+  'brand.guide_get',
+  'brand.guide_save',
+  'brand.guide_review',
+  'brand.guide_suggest',
+  'brand.guide_decide',
+  'brand.guide_reset',
+  'brand.guide_picture_add',
+  'brand.guide_picture_get',
 ] as const
 
 /** Brand writes the approval policy gates (APPROVAL_REQUIRED_TOOLS): deleting a social post and its files. */
@@ -61,7 +69,7 @@ export const brandManifest: ModuleManifest = {
   name: 'Brand',
   version: '0.5.0',
   description:
-    'Brand kernel: versioned guideline sets (voice exemplars, lexicon, criteria, visual tokens, glossary) with exemplar-first activation guards, the phase-2d design-system extraction judge loop (site capture or brand guide upload -> propose -> judge -> stage), the phase-2d selection wizard (cluster grid -> centroid matches -> draft visual set), the phase-2d approval-gated go-live (visual_set_activate applies the active set globally), the phase-2d visual editor (seed re-expansion + owner pins, draft-only), and the Social post library (branded graphics or uploaded media, captions per network suggested in the brand voice; nothing is posted to the networks).',
+    'The brand guideline (a process of five phases the company writes and decides step by step, checked by the decision model), and the brand kernel: versioned guideline sets (voice exemplars, lexicon, criteria, visual tokens, glossary) with exemplar-first activation guards, the phase-2d design-system extraction judge loop (site capture or brand guide upload -> propose -> judge -> stage), the phase-2d selection wizard (cluster grid -> centroid matches -> draft visual set), the phase-2d approval-gated go-live (visual_set_activate applies the active set globally), the phase-2d visual editor (seed re-expansion + owner pins, draft-only), and the Social post library (branded graphics or uploaded media, captions per network suggested in the brand voice; nothing is posted to the networks).',
   tools: [...BRAND_TOOL_NAMES],
   permissions: { roles: ['admin', 'agent'] },
   // Phase-2c (G8/D5): guideline-set activation is a strategic brand decision; phase-2d M5 (V9):

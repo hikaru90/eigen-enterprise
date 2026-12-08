@@ -12,7 +12,7 @@
     <li>
       <a
         data-picker-card={card.id}
-        href={resolve(`/brand${pickerQuery(card.id)}` as '/brand')}
+        href={resolve(`/brand/style${pickerQuery(card.id)}` as '/brand')}
         class="group border-border bg-card text-card-foreground focus-visible:ring-ring flex h-full flex-col overflow-hidden rounded-xl border transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       >
         <img

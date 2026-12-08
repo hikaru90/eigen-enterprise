@@ -10,7 +10,7 @@ export type PickerCard = {
 
 export type PreviewMode = 'light' | 'dark'
 
-/** The picker's URL state on /brand: `?style=<node id>`; no query = the genres. */
+/** The picker's URL state on /brand/style: `?style=<node id>`; no query = the genres. */
 export function pickerQuery(nodeId: string): string {
   return `?style=${encodeURIComponent(nodeId)}`
 }

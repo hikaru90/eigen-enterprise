@@ -2,7 +2,26 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-08 — Port 80 served the app unencrypted on every server; HTTPS only by default, a setting per address (on main, not released)
+## 2026-12-08 — Brand process: form with saving, decision model and both languages → v0.5.72
+
+- **Owner asked for:** a branding process every onboarded company can use, from research plus the Brand Workbook and Brand Canvas, not based on eigenEnterprise's own brand. Concept: `plan/phase-brand-process.md` (PROPOSED, third version).
+- **Found:** the module has no strategy step. The voice has tables and tools but no page, and the tools refuse the assistant. Only social captions and material texts read the voice; co-workers read the founding interview's tone instead.
+- **Decided (owner):** one person decides, others give input when asked. The look cannot come first: "branding is not looks". The process is general.
+- **Proposed:** five phases (Understand, Define, Speak, Show, Use) with two checks, each writing a part of the brand guideline. Three routes for companies with no brand, a grown brand or an existing guideline.
+- **Dropped:** the second version's ten steps, and running them on eigenEnterprise.
+- **Look (owner: "everything looked the same and bad"):** confirmed. A style is only colours, fonts and shape values on one fixed page, and the distinctness check passes on a palette change alone.
+- **Would remove working functions (proposed, not shipped):** the style catalogue and its picker. An active look keeps working.
+- **Built:** `/brand` is now the guideline: 21 steps in five phases, one question at a time, the guideline written beside it (`modules/brand/guide`, `modules/brand/ui/guide`). The style picker moved unchanged to `/brand/style`; old `/brand?style=` links redirect. "Show" and "Use" stay locked until the canvas is approved.
+- **Saving (owner asked):** migration 0254 (`brand_guides`, `brand_guide_decisions`, `brand_guide_pictures`). One open guideline per company, saved by field, every decision kept with who and when, starting over archives. Owner and admins write, every member reads, only the named decider decides. Tools: `brand.guide_get/save/review/suggest/decide/reset/picture_add/picture_get`.
+- **Decision model (owner asked):** seven kinds in `modules/brand/decision-kinds.ts`, enforced from the start because nothing acts on them: is an answer good or what is wrong with it, keep / sharpen / replace an existing text, which values show, where the voice sits, do two parts fit, does an answer still hold after a change, did a reader understand. The language model only writes suggestions, and the decision model judges each. Both run through the company's slots, so on eigenInference where that is on. Without AI everything can still be written and decided; it then counts as an assumption.
+- **Both languages (owner asked):** the whole process is in `guide/steps.ts` in English and German (a test fails on a missing one); answers are stored by id, so switching the language changes nothing.
+- **Checked:** all steps filled in by script in both languages, unit and component tests of what changed, typecheck, lint. **Not checked:** how well the real decision model judges. The local `.env` has no AI key, so the preview runs on a stand-in with fixed answers. No e2e run, no full gate.
+- **Not done:** social, material, email and co-workers do not read the guideline yet (agents can with `brand.guide_get`).
+- **Changed for users:** Brand opens on the guideline; the style picker is one tab further ("Style").
+- **Found while releasing:** in a worktree under `.claude/`, `npm run check` (svelte-check `--incremental`) reports no errors in `.svelte` files: a deliberate type error went through. Without `--incremental` (needs `NODE_OPTIONS=--max-old-space-size=12288`) it is found. The full check was run by hand for this release: 0 errors. Not fixed; the main checkout was not tested.
+- **Next:** owner said release (2026-12-08). Try the real judgement on ee-one and adjust the criteria.
+
+## 2026-12-08 — Port 80 served the app unencrypted on every server; HTTPS only by default, a setting per address → v0.5.72
 
 - **Seen (owner):** Settings → Security "Encrypted connection: critical" on all cloud instances. The check is right: `http://one.eigenenterprise.app/` and `http://os.cerberusblue.com/` both answered from the app.
 - **Cause:** `ee/src/caddy.ts` had one Caddy server on `:443` and `:80`. The app's host routes matched on `:80` before Caddy's automatic redirect. So since the first ee (`e56194bc`), self-hosted servers too.

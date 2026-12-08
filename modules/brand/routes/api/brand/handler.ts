@@ -2,8 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
+import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { GuideError } from '../../../guide/types'
+
+const GUIDE_STATUS: Record<GuideError['code'], number> = { invalid: 400, forbidden: 403, not_found: 404, unavailable: 503, upstream: 502 }
 
 /**
  * Route-side executor for the brand selection wizard tools (phase-2d M4).
@@ -45,6 +49,9 @@ export async function executeBrandTool(
         { status: 400 },
       )
     }
+    if (err instanceof GuideError) {
+      return json({ message: err.message, ...errorReport(err, { ...ctx, plain: () => err.message }) }, { status: GUIDE_STATUS[err.code] })
+    }
     if (err instanceof KernelError) {
       // The problem JSON stays (type/title/status/detail); `error` + `agent` are the one error shape.
       const problem = err.toProblemJson()
@@ -63,4 +70,12 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
   } catch {
     error(400, 'Invalid JSON')
   }
+}
+
+/** A brand.guide_* tool as the signed-in person, with the roles they really have. */
+export async function guideRoute(name: string, input: unknown, user: { id: string } | null | undefined): Promise<Response> {
+  if (!user) error(401, 'Sign in first.')
+  const role = await getUserRole(user.id)
+  if (!role) error(403, 'You are not a member of this company.')
+  return executeBrandTool(name, input, user, kernelRolesFor(role))
 }

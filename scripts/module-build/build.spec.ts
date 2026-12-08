@@ -286,7 +286,8 @@ describe('module build: Svelte components are compiled with the module’s own S
       ],
       { cwd: REPO, stdio: 'pipe' },
     )
-    const server = readFileSync(path.join(dist, 'brand/1.0.0/server.mjs'), 'utf8')
+    const { version } = JSON.parse(readFileSync(path.join(REPO, 'modules/brand/release.json'), 'utf8'))
+    const server = readFileSync(path.join(dist, `brand/${version}/server.mjs`), 'utf8')
     expect(server).not.toContain('"$lib/shell/module-icon"')
     expect(server).not.toMatch(/(?:from|import)\s*["']@lucide\/svelte/)
     expect(server).toContain('lucide')

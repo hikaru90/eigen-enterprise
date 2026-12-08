@@ -1723,6 +1723,13 @@
       "when": 1795200000253,
       "tag": "0253_security_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1795200000254,
+      "tag": "0254_brand_guides",
+      "breakpoints": true
     }
   ]
 }

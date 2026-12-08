@@ -12,9 +12,9 @@
   <h3 class="font-medium">{m.email_brand_heading()}</h3>
   <p class="mt-1 text-muted-foreground">
     {#if brand.source === 'visual_set'}
-      {m.email_brand_from_set()} <a class="underline underline-offset-4" href={resolve('/brand')}>{m.email_brand_link()}</a> {m.email_brand_from_set_after()}
+      {m.email_brand_from_set()} <a class="underline underline-offset-4" href={resolve('/brand/style' as '/brand')}>{m.email_brand_link()}</a> {m.email_brand_from_set_after()}
     {:else}
-      {m.email_brand_default()} <a class="underline underline-offset-4" href={resolve('/brand')}>{m.email_brand_link()}</a>.
+      {m.email_brand_default()} <a class="underline underline-offset-4" href={resolve('/brand/style' as '/brand')}>{m.email_brand_link()}</a>.
     {/if}
   </p>
   <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">

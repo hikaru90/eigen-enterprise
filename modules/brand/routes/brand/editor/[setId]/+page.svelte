@@ -164,7 +164,7 @@
      inside the pane overflowed it by the top bar's height (Contribute df2f73e7). -->
 <div class="flex flex-1 flex-col bg-neutral-50 dark:bg-background text-neutral-900 dark:text-foreground">
   <header class="flex flex-wrap items-center gap-3 border-b bg-card px-4 py-2">
-    <a class="text-sm underline" href={resolve('/brand')}>{m.brand_editor_back()}</a>
+    <a class="text-sm underline" href={resolve('/brand/style' as '/brand')}>{m.brand_editor_back()}</a>
     <label class="flex items-center gap-2 text-sm">
       <span class="text-neutral-500 dark:text-muted-foreground">{m.brand_editor_draft()}</span>
       <input

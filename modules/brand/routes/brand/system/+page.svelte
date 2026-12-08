@@ -112,7 +112,7 @@
       <p class="max-w-sm text-sm text-muted-foreground">
         {m.brand_system_empty_body()}
       </p>
-      <Button href="/brand">{m.brand_system_choose_style()}</Button>
+      <Button href="/brand/style">{m.brand_system_choose_style()}</Button>
     </div>
   {:else}
     <div
