@@ -1,5 +1,6 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
+import { isLlmDailyCapError } from '$lib/server/llm/errors'
 import { synthesizeSpeech } from '$lib/server/llm/tts-client'
 
 /**
@@ -25,6 +26,8 @@ export const POST: RequestHandler = async (event) => {
       },
     })
   } catch (err) {
+    // AI is off or over a limit: the voice stays silent, and that is no error.
+    if (isLlmDailyCapError(err)) return json({ error: 'ai_off' }, { status: 402 })
     const message = err instanceof Error ? err.message : 'Speech synthesis failed'
     console.error('tts failed', { userId: user.id, message })
     return json({ error: message }, { status: 500 })

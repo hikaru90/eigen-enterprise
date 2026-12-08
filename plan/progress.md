@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-08 — Prepaid AI credit in the app and the owner's onboarding → v0.5.73 (needs eCloud `ai-credit` deployed first)
+
+- **Owner:** nothing may be spent on AI before somebody agreed; "add a prepaid product for eigenInference", "buying eigenInference should come up on the onboarding", €5 steps.
+- **Rule:** on a hosted plan AI runs on credit the owner bought. None bought or all used: off, at the one gateway check (`AiCreditEmptyError`). The monthly limit is an extra brake. Billed by contract (Enterprise): v0.5.71's budget rule. Self-hosted, comped, own key: unchanged.
+- **Counting:** the hosting says what is paid and what the finished days took (`GET /api/ai-credit/v1`, kept on `company_ai.credit_statement`, 0255); os subtracts its own calls since. The hosting unreachable: credit left goes on; no statement yet: no AI.
+- **Buying:** `POST /api/ai-credit`, owner only, a person's click on a button that names the amount. No tool buys (`human` in ui-parity); `settings.ai_credit_get` reads. One order id until there is a definite answer, so a lost connection never pays twice. A bank that wants a confirmation: Stripe's page, the app waits for it.
+- **Onboarding:** after Email, "Would you like to switch on AI?" with the purchase or "Start without AI". Without credit the assistant's greeting is not asked for, and the voice stays silent (`/api/tts` 402, no error log).
+- **Not built:** automatic top-up, free starting credit.
+
 ## 2026-12-08 — Brand process: form with saving, decision model and both languages → v0.5.72
 
 - **Owner asked for:** a branding process every onboarded company can use, from research plus the Brand Workbook and Brand Canvas, not based on eigenEnterprise's own brand. Concept: `plan/phase-brand-process.md` (PROPOSED, third version).

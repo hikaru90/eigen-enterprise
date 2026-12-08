@@ -171,6 +171,8 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/coworkers',
   // The dashboard at `/`, read again by the browser's dashboard cache.
   '/api/dashboard',
+  // Prepaid AI credit: Settings › AI and the onboarding's credit act.
+  '/api/ai-credit',
   // The company's domains (buy, connect): Settings › Domains and the onboarding's Domain act (plan/managed-domains.md).
   '/api/domains',
   // The company export download (plan/phase-export.md): the kernel's, owner only.

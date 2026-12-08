@@ -29,8 +29,10 @@ import { errorReport } from '$lib/server/errors/report'
 import { EmptyReplyError, emptyReplyReport, emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
 import {
   AI_BUDGET_NOT_SET_MESSAGE,
+  AI_CREDIT_EMPTY_MESSAGE,
   dailyCapErrorMessage,
   isAiBudgetNotSetError,
+  isAiCreditEmptyError,
   isLlmCutShortError,
   isLlmDailyCapError,
   isLlmNotConfiguredError,
@@ -144,6 +146,10 @@ export function chatErrorTerminalPayload(err: unknown): {
   // detection, never message string matching.
   if (isLlmNotConfiguredError(err)) {
     return { type: 'error', error: CHAT_LLM_NOT_CONFIGURED_MESSAGE, code: 'llm_not_configured' }
+  }
+  // No AI credit (none bought yet, or used up): the chat says it calmly and links to the purchase.
+  if (isAiCreditEmptyError(err)) {
+    return { type: 'error', error: AI_CREDIT_EMPTY_MESSAGE, code: 'ai_credit_empty' }
   }
   // A hosted company without an AI budget: the chat says it calmly and links to the setting.
   if (isAiBudgetNotSetError(err)) {

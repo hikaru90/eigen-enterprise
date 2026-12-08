@@ -28,6 +28,8 @@ vi.mock('$lib/server/members/joined', async (orig) => ({
   ...(await orig<typeof import('$lib/server/members/joined')>()),
   joinedTheCompany: invitedMock,
 }))
+const { loadAiCreditMock } = vi.hoisted(() => ({ loadAiCreditMock: vi.fn(async (): Promise<unknown> => null) }))
+vi.mock('$lib/server/settings/ai-monthly-limit-page', () => ({ loadAiCredit: loadAiCreditMock }))
 vi.mock('$lib/server/onboarding/welcome', () => ({
   completeWelcomeOnboarding: completeWelcomeMock,
   setAccountName: setAccountNameMock,
@@ -372,6 +374,21 @@ describe('nucleus page server load', () => {
       displayName: 'Ada',
       needsMail: false,
     })
+  })
+
+  it('only the owner’s first run carries the AI credit to offer; afterwards it is not even asked for', async () => {
+    const credit = { leftEur: 0, paidEur: 0, stepEuros: 5, minEuros: 5, maxEuros: 500 }
+    loadAiCreditMock.mockClear().mockResolvedValue(credit)
+    isCompanyProviderReadyMock.mockResolvedValue(true)
+    const open = () => load(withFetch({ locals: { user: { id: 'u1' } }, url: new URL('https://os.test/') } as never))
+    getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: null, displayName: 'Ada' }))
+    roleMock.mockResolvedValue('owner')
+    expect(await open()).toMatchObject({ showWelcome: true, aiCredit: credit })
+    loadAiCreditMock.mockClear()
+    getDbMock.mockReturnValue(selectChain({ welcomeCompletedAt: new Date(), displayName: 'Ada' }))
+    expect(await open()).toMatchObject({ showWelcome: false, aiCredit: null })
+    expect(loadAiCreditMock).not.toHaveBeenCalled()
+    loadAiCreditMock.mockResolvedValue(null)
   })
 
   it('never gates harness accounts — no wizard, no tour', async () => {

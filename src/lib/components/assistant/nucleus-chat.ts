@@ -18,8 +18,8 @@ export type NucleusConversationTurn = {
   failed?: boolean
   /** On a failed turn: render the provider-setup action link (view owns the URL). */
   providerSetup?: true
-  /** On a failed turn: the company has no AI budget yet — no error, a choice the owner makes (view owns the URL). */
-  aiBudget?: true
+  /** On a failed turn: AI is off because the company has no credit (or, by contract, no budget) — no error, a choice the owner makes (view owns the URL). */
+  aiOff?: 'credit' | 'budget'
   /** A member turn's attached files (chips: name, kind, size — the text went to the model). */
   attachments?: AssistantAttachmentMeta[]
   /** A member turn's stored message id (chat_message) — what Edit names; absent until the server accepted it. */
@@ -119,14 +119,14 @@ export function assistantTurnFromResponse(
 
 export function failedTurn(
   message: string,
-  opts?: { providerSetup?: true; aiBudget?: true },
+  opts?: { providerSetup?: true; aiOff?: 'credit' | 'budget' },
 ): NucleusConversationTurn {
   return {
     role: 'assistant',
     content: message,
     failed: true,
     ...(opts?.providerSetup ? { providerSetup: true } : {}),
-    ...(opts?.aiBudget ? { aiBudget: true } : {}),
+    ...(opts?.aiOff ? { aiOff: opts.aiOff } : {}),
   }
 }
 

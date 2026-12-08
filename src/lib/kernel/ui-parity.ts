@@ -76,6 +76,7 @@ const RESTORE = 'Replaces the whole company’s data (the running app included) 
 const WIPE =
   'An irreversible wipe of everything a person put in Memory, behind a typed confirmation.'
 const MONEY = 'Spends money: buys a domain at a price the owner accepted, with registrant data.'
+const AI_CREDIT = 'Spends money: buys AI credit for an amount the owner chose. An agent must never do it.'
 const CONSENT_HUB =
   'Consent to send company data outside the company (the central Contribute board).'
 const APPROVAL_MODE = 'The approval mode is the agent’s own leash: the agent must never loosen it.'
@@ -212,6 +213,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/domains/connected POST': tool('email.domain_add'),
   '/api/domains/connected/[id]/check POST': tool('email.domain_recheck'),
   '/api/domains/purchases POST': human(MONEY),
+  '/api/ai-credit POST': human(AI_CREDIT),
   '/api/onboarding/hosted-address POST': tool('domains.use_hosted_address'),
   '/api/onboarding/sender POST': tool('email.sender_set_default'),
   '/mail/confirm/[token] ?/default': transport(PUBLIC),
