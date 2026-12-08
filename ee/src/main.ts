@@ -56,6 +56,7 @@ const USAGE = `ee — the company's init (plan/phase-substrate.md)
   ee reconcile
   ee domain add <host> [--workload os] [--role console|public|app]
   ee domain remove <host>
+  ee domain http <host> on|off           (on: a website or app also answers unencrypted; off: redirect to https)
   ee certificate retry <host>            (Caddy retries that host's certificate now: graceful reload,
                                           ends an ACME backoff; status shows each host's certificate)
   ee secret set <workload> <NAME>        (value read from stdin)
@@ -389,6 +390,9 @@ async function main(argv: string[]): Promise<void> {
         return print(call('POST', '/v1/domains', { host, workload: values.workload ?? 'os', role: values.role ?? 'app', author: who() }))
       }
       if (verb === 'remove') return print(call('DELETE', '/v1/domains', { host, author: who() }))
+      if (verb === 'http' && (flags[0] === 'on' || flags[0] === 'off')) {
+        return print(call('POST', '/v1/domains/http', { host, allow: flags[0] === 'on', author: who() }))
+      }
       throw new Error(USAGE)
     }
     case 'certificate': {

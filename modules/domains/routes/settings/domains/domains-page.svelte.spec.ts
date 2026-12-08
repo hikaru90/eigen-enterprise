@@ -48,6 +48,7 @@ const apex: HostView = {
     nextRetryAt: null,
     notAfter: '2027-02-01T00:00:00.000Z',
   },
+  httpsOnly: true,
 }
 const shop: HostView = {
   host: 'shop.acme.eu',
@@ -81,6 +82,7 @@ const shop: HostView = {
     nextRetryAt: '2026-11-22T10:00:00.000Z',
     notAfter: null,
   },
+  httpsOnly: true,
 }
 const calls: HostView = {
   host: 'rtc.one.acme.eu',
@@ -89,6 +91,7 @@ const calls: HostView = {
   records: [],
   claim: null,
   certificate: null,
+  httpsOnly: true,
 }
 
 const list = (o: Partial<DomainsList> = {}): DomainsList => ({
@@ -186,6 +189,24 @@ describe('Settings › Domains — the one place', () => {
       .toHaveTextContent('acme.eu shows company website now. Show app shop instead?')
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect.element(page.getByTestId('shows-confirm')).not.toBeInTheDocument()
+  })
+
+  it('encryption: a choice for the website and apps, asked first; calls has none', async () => {
+    render(DomainsPage, props({}))
+    const rows = page.getByTestId('host-row')
+    await expect.element(rows.nth(1).getByTestId('host-encryption')).toHaveTextContent('HTTPS only')
+    await expect.element(rows.nth(1).getByRole('combobox')).not.toBeInTheDocument()
+    const picker = page.getByRole('combobox', { name: 'Encryption of acme.eu' })
+    await expect.element(picker).toHaveValue('true')
+    await picker.selectOptions('false')
+    const confirm = page.getByTestId('encryption-confirm')
+    await expect.element(confirm).toHaveTextContent(/Allow HTTP for acme\.eu\?/)
+    const form = confirm.element().querySelector('form')!
+    expect(form.getAttribute('action')).toBe('?/setHttpsOnly')
+    expect(Object.fromEntries(new FormData(form))).toEqual({ host: 'acme.eu', httpsOnly: 'false' })
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(confirm).not.toBeInTheDocument()
+    await expect.element(picker).toHaveValue('true')
   })
 
   it('add a hostname under each domain; the tool’s answer is shown', async () => {

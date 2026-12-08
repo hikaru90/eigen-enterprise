@@ -170,7 +170,7 @@ describe('renderCaddyConfig', () => {
       internal: [{ port: 4000, workload: 'os' }],
     }) as { apps: { http: { servers: Record<string, Record<string, unknown>> } } }
     const servers = cfg.apps.http.servers
-    expect(servers.ee!.listen).toEqual([':443', ':80'])
+    expect(servers.ee!.listen).toEqual([':443'])
     expect(servers.ee!.listener_wrappers).toEqual([
       { wrapper: 'proxy_protocol', allow: ['10.0.0.1/32'], timeout: '5s' },
       { wrapper: 'tls' },

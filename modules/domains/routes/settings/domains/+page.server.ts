@@ -9,7 +9,7 @@ import type { Actions, PageServerLoad } from '$lib/module-kit/types'
 import { requireCapability } from '$lib/server/auth/require-capability'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { registrantDefaults } from '$lib/server/domains/registrant-defaults'
-import { HostTargetError, type TargetChange } from '$lib/server/domains/targets'
+import { HostTargetError, type HttpsChange, type TargetChange } from '$lib/server/domains/targets'
 import { SubstrateError } from '$lib/server/ee/client'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
@@ -108,7 +108,7 @@ async function run<T>(
   }
 }
 
-function changed(action: string, out: TargetChange) {
+function changed(action: string, out: TargetChange | HttpsChange) {
   return {
     action,
     ok: true as const,
@@ -149,6 +149,33 @@ export const actions = {
       `Changing what ${host} shows (Settings › Domains)`,
     )
     return r.ok ? changed('setTarget', r.out) : r.failure
+  },
+  /** "Encryption" picker, after its confirmation: HTTPS only, or HTTP as well. */
+  setHttpsOnly: async ({ locals, request }) => {
+    const { user } = await requireCapability(locals, 'company.manage', REASON)
+    const f = await request.formData()
+    const host = field(f, 'host')
+    const value = field(f, 'httpsOnly')
+    const attempted = `Changing the encryption of ${host} (Settings › Domains)`
+    if (value !== 'true' && value !== 'false') {
+      return fail(400, {
+        action: 'setHttpsOnly',
+        host,
+        ...refusalReport('Choose HTTPS only or HTTP allowed.', {
+          attempted,
+          input: { host, httpsOnly: value },
+          nextSteps: ['The form sent an "httpsOnly" value that is not true or false; fix the picker.'],
+        }),
+      })
+    }
+    const r = await run<HttpsChange>(
+      user,
+      'setHttpsOnly',
+      'domains.set_https_only',
+      { host, httpsOnly: value === 'true' },
+      attempted,
+    )
+    return r.ok ? changed('setHttpsOnly', r.out) : r.failure
   },
   /** "Add a hostname": a name under this domain (empty = the domain itself) and what it shows. */
   addHost: async ({ locals, request }) => {

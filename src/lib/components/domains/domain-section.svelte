@@ -43,6 +43,8 @@
   /** A picked target waiting for its confirmation. */
   let pending = $state<{ host: string; to: ShowsTarget } | null>(null)
   let removing = $state<string | null>(null)
+  /** A picked encryption waiting for its confirmation. */
+  let encryption = $state<{ host: string; httpsOnly: boolean } | null>(null)
 
   const choices = $derived(targetChoices(apps))
   const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
@@ -97,6 +99,8 @@
 
   const removable = (h: HostView) =>
     managed && h.shows.kind !== 'console' && h.shows.kind !== 'calls' && h.shows.kind !== 'nothing'
+  /** Only the website and apps may answer on HTTP; the console and calls never do. */
+  const httpChoice = (h: HostView) => managed && (h.shows.kind === 'site' || h.shows.kind === 'app')
   const certWaiting = (h: HostView) =>
     managed && (h.certificate?.state === 'failing' || h.certificate?.state === 'pending')
 
@@ -106,6 +110,7 @@
       await update()
       pending = null
       removing = null
+      encryption = null
     }
   }
 </script>
@@ -156,7 +161,7 @@
     <p class="px-4 py-4 text-sm text-muted-foreground">{m.domains_no_hostnames()}</p>
   {:else}
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[48rem] text-left text-sm">
+      <table class="w-full min-w-[56rem] text-left text-sm">
         <thead class="border-b border-border text-xs text-muted-foreground">
           <tr>
             <th class="px-4 py-2.5 font-medium">{m.domains_col_address()}</th>
@@ -165,6 +170,7 @@
             <th class="px-4 py-2.5 font-medium">{m.domains_col_dns()}</th>
             {#if anyClaim}<th class="px-4 py-2.5 font-medium">{m.domains_col_claim()}</th>{/if}
             <th class="px-4 py-2.5 font-medium">{m.domains_col_certificate()}</th>
+            <th class="px-4 py-2.5 font-medium">{m.domains_col_encryption()}</th>
             <th class="px-4 py-2.5"><span class="sr-only">{m.domains_col_actions()}</span></th>
           </tr>
         </thead>
@@ -173,7 +179,7 @@
             {@const dns = dnsSummary(h.records)}
             <tr id={h.host} data-testid="host-row" class="target:bg-muted/40">
               <td class="px-4 py-3">
-                <p class="font-medium break-all">{h.host}</p>
+                <p class="min-w-36 font-medium break-words">{h.host}</p>
                 <div class="mt-1"><StatusPill {...hostReadinessPill(h)} /></div>
               </td>
               <td class="px-4 py-3">
@@ -231,6 +237,26 @@
                   {/if}
                 {/if}
               </td>
+              <td class="px-4 py-3 text-xs" data-testid="host-encryption">
+                {#if h.httpsOnly === null}
+                  <span class="text-muted-foreground">—</span>
+                {:else if httpChoice(h)}
+                  <select
+                    class="h-9 border border-input bg-card px-2 text-xs"
+                    aria-label={m.domains_encryption_of_host({ host: h.host })}
+                    value={String(encryption?.host === h.host ? encryption.httpsOnly : h.httpsOnly)}
+                    onchange={(e) => {
+                      const httpsOnly = e.currentTarget.value === 'true'
+                      encryption = httpsOnly === h.httpsOnly ? null : { host: h.host, httpsOnly }
+                    }}
+                  >
+                    <option value="true">{m.domains_https_only()}</option>
+                    <option value="false">{m.domains_http_allowed()}</option>
+                  </select>
+                {:else}
+                  {m.domains_https_only()}
+                {/if}
+              </td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap justify-end gap-2">
                   {#if certWaiting(h)}
@@ -255,7 +281,7 @@
             {#if pending?.host === h.host}
               {@const to = pending.to}
               <tr data-testid="shows-confirm">
-                <td colspan="7" class="bg-muted/30 px-4 py-3">
+                <td colspan="8" class="bg-muted/30 px-4 py-3">
                   <form
                     method="POST"
                     action="?/setTarget"
@@ -279,9 +305,36 @@
                 </td>
               </tr>
             {/if}
+            {#if encryption?.host === h.host}
+              <tr data-testid="encryption-confirm">
+                <td colspan="8" class="bg-muted/30 px-4 py-3">
+                  <form
+                    method="POST"
+                    action="?/setHttpsOnly"
+                    use:enhance={closing}
+                    class="flex flex-wrap items-center gap-3"
+                  >
+                    <input type="hidden" name="host" value={h.host} />
+                    <input type="hidden" name="httpsOnly" value={String(encryption.httpsOnly)} />
+                    <p class="text-sm">
+                      {encryption.httpsOnly
+                        ? m.domains_https_only_confirm({ host: h.host })
+                        : m.domains_http_allowed_confirm({ host: h.host })}
+                    </p>
+                    <Button type="submit" size="sm">{m.one_door_change()}</Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onclick={() => (encryption = null)}>{m.graph_cancel()}</Button
+                    >
+                  </form>
+                </td>
+              </tr>
+            {/if}
             {#if removing === h.host}
               <tr data-testid="remove-confirm">
-                <td colspan="7" class="bg-muted/30 px-4 py-3">
+                <td colspan="8" class="bg-muted/30 px-4 py-3">
                   <form
                     method="POST"
                     action="?/remove"

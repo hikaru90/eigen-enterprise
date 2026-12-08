@@ -53,6 +53,13 @@ const pausedHandler: Json = {
   body: PAUSED_PAGE,
 }
 
+/** What port 80 answers, except for hosts with allowHttp. Caddy handles ACME HTTP challenges before any route. 308 keeps method and body. */
+const httpsRedirect: Json = {
+  handler: 'static_response',
+  status_code: 308,
+  headers: { Location: ['https://{http.request.host}{http.request.uri}'], Connection: ['close'] },
+}
+
 type Json = Record<string, unknown>
 
 /** RFC 2606 / 6761 names that no public CA will ever issue for. */
@@ -69,6 +76,8 @@ function handlerFor(up: Upstream): Json {
 
 export function renderCaddyConfig(input: CaddyInput): Json {
   const routes: Json[] = []
+  /** The hosts a company also serves unencrypted (Route.allowHttp): the same routes, before the redirect. */
+  const httpRoutes: Json[] = []
   for (const r of input.routes) {
     const up = input.upstreams[r.workload]
     if (!up) throw new Error(`route ${r.host} → ${r.workload}: workload has no live upstream`)
@@ -89,11 +98,13 @@ export function renderCaddyConfig(input: CaddyInput): Json {
       })
     }
     subroutes.push({ handle: [handlerFor(up)] })
-    routes.push({
+    const route: Json = {
       match: [{ host: [r.host] }],
       handle: [{ handler: 'subroute', routes: subroutes }],
       terminal: true,
-    })
+    }
+    routes.push(route)
+    if (r.allowHttp) httpRoutes.push(route)
   }
 
   for (const p of input.previews ?? []) {
@@ -117,16 +128,18 @@ export function renderCaddyConfig(input: CaddyInput): Json {
   // Reserved TLDs can never get a public certificate: Caddy's local CA covers them (test boxes only).
   if (local.length > 0) policies.push({ subjects: local, issuers: [{ module: 'internal' }] })
 
-  const publicServer: Json = { listen: [':443', ':80'], routes }
+  const publicServer: Json = { listen: [':443'], routes }
+  // Its own server: app routes on a server that also listens on :80 win over Caddy's automatic
+  // redirect, and the app then answers unencrypted.
+  const httpServer: Json = { listen: [':80'], routes: [...httpRoutes, { handle: [httpsRedirect] }] }
   if (input.trustedProxy) {
     // Behind a shared-IP router (SNI passthrough + PROXY v2): the real client
     // address comes from the PROXY header, accepted only from the router.
-    publicServer.listener_wrappers = [
-      { wrapper: 'proxy_protocol', allow: [input.trustedProxy], timeout: '5s' },
-      { wrapper: 'tls' },
-    ]
+    const proxyProtocol: Json = { wrapper: 'proxy_protocol', allow: [input.trustedProxy], timeout: '5s' }
+    publicServer.listener_wrappers = [proxyProtocol, { wrapper: 'tls' }]
+    httpServer.listener_wrappers = [proxyProtocol]
   }
-  const servers: Json = { ee: publicServer }
+  const servers: Json = { ee: publicServer, 'ee-http': httpServer }
   for (const i of input.internal ?? []) {
     const up = input.upstreams[i.workload]
     if (!up) continue

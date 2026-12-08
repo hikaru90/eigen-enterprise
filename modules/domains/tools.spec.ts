@@ -95,6 +95,10 @@ class Ee implements DomainsEe {
     this.calls.push({ verb: 'removeDomain', input: i })
     return { rev: 'r', reconcileError: null }
   }
+  async setDomainHttp(i: { host: string; allow: boolean; author: string }) {
+    this.calls.push({ verb: 'setDomainHttp', input: i })
+    return { rev: 'r', reconcileError: null }
+  }
   async retryCertificate(host: string, author: string) {
     this.calls.push({ verb: 'retryCertificate', input: { host, author } })
     return { host, reloaded: true as const }
@@ -383,6 +387,7 @@ describe('changes are a human’s own act (D11)', () => {
     ['domains.set_target', { host: 'www.eigenenterprise.app', shows: { kind: 'site' } }],
     ['domains.remove', { host: 'eigenenterprise.app' }],
     ['domains.retry_certificate', { host: 'eigenenterprise.app' }],
+    ['domains.set_https_only', { host: 'eigenenterprise.app', httpsOnly: false }],
   ])('%s refuses the agent before ee is touched', async (name, input) => {
     const { by, ee } = tools()
     await expect(by.get(name)!.handler(agent, input)).rejects.toMatchObject({
@@ -573,5 +578,51 @@ describe('the free hosted address (plan/hosted-address.md §1)', () => {
     expect(
       by.get('domains.use_hosted_address')!.inputSchema.safeParse({ mailDomain: 'other.eigenenterprise.app' }).success,
     ).toBe(false)
+  })
+})
+
+describe('domains.set_https_only: the company chooses for its website and apps', () => {
+  const app = 'eigenenterprise.app'
+  const set = (ee: Ee, input: { host: string; httpsOnly: boolean }) =>
+    tools({ ee }).by.get('domains.set_https_only')!.handler(human, input)
+
+  it('allows HTTP for an app, and says so', async () => {
+    const ee = new Ee()
+    expect(await set(ee, { host: app, httpsOnly: false })).toEqual({
+      host: app,
+      httpsOnly: false,
+      changed: true,
+      reconcileError: null,
+      message: `${app} now also answers on HTTP, without encryption.`,
+    })
+    expect(ee.calls).toEqual([
+      { verb: 'setDomainHttp', input: { host: app, allow: true, author: expect.any(String) } },
+    ])
+  })
+
+  it('goes back to HTTPS only; already set makes no change; domains.list shows the choice', async () => {
+    const ee = new Ee()
+    expect(await set(ee, { host: app, httpsOnly: true })).toMatchObject({ changed: false })
+    expect(ee.calls).toEqual([])
+    ee.status_ = {
+      ...ee.status_,
+      routes: ee.status_.routes.map((r) => (r.host === app ? { ...r, allowHttp: true } : r)),
+    }
+    const list = (await tools({ ee }).by.get('domains.list')!.handler(agent, {})) as DomainsList
+    expect(list.domains[0]!.hosts.map((h) => [h.host, h.httpsOnly])).toEqual([
+      [app, false],
+      ['one.eigenenterprise.app', true],
+      ['rtc.one.eigenenterprise.app', true],
+    ])
+    expect(await set(ee, { host: app, httpsOnly: true })).toMatchObject({ changed: true, httpsOnly: true })
+  })
+
+  it('the console and calls are always HTTPS only; a host the server does not serve is refused', async () => {
+    const ee = new Ee()
+    for (const host of ['one.eigenenterprise.app', 'rtc.one.eigenenterprise.app']) {
+      await expect(set(ee, { host, httpsOnly: false })).rejects.toThrow(/always HTTPS only/)
+    }
+    await expect(set(ee, { host: 'x.example.com', httpsOnly: false })).rejects.toThrow(/shows nothing/)
+    expect(ee.calls).toEqual([])
   })
 })

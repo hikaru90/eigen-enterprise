@@ -1,6 +1,6 @@
 import type { DesiredState } from './company-repo.ts'
 import { LIVEKIT_WORKLOAD } from './livekit.ts'
-import type { Route } from './spec.ts'
+import { mayAllowHttp, type Route } from './spec.ts'
 
 /**
  * Domains (§3.7, D10). eigenEnterprise (`os`) has two kinds of host:
@@ -30,6 +30,12 @@ export const OS_PUBLIC_SURFACE = [
 ]
 
 export const OS_HOME_PATH = '/s/home'
+
+/** A host set again to what it already shows keeps its http choice; anything else starts encrypted only. */
+function keepHttp(routes: Route[], next: Route): Route {
+  const before = routes.find((r) => r.host === next.host)
+  return before?.allowHttp && before.workload === next.workload && mayAllowHttp(next) ? { ...next, allowHttp: true } : next
+}
 
 function withoutHost(routes: Route[], host: string): Route[] {
   return routes.filter((r) => r.host !== host)
@@ -85,12 +91,12 @@ export function addDomain(s: State, i: { host: string; workload: string; role: '
   if (i.role === 'public') {
     if (i.workload !== 'os') throw new Error('the public website host belongs to eigenEnterprise (os)')
     const routes = withoutHost(s.settings.publicHost ? withoutHost(s.routes, s.settings.publicHost) : s.routes, i.host)
-    routes.push({ host: i.host, workload: 'os', allowPaths: OS_PUBLIC_SURFACE, rootRewrite: OS_HOME_PATH })
+    routes.push(keepHttp(s.routes, { host: i.host, workload: 'os', allowPaths: OS_PUBLIC_SURFACE, rootRewrite: OS_HOME_PATH }))
     return { ...s, routes, settings: { ...s.settings, publicHost: i.host } }
   }
   if (target.tier === 'system') throw new Error(`${i.workload} is a system workload; give it a console or public host`)
   const routes = withoutHost(s.routes, i.host)
-  routes.push({ host: i.host, workload: i.workload })
+  routes.push(keepHttp(s.routes, { host: i.host, workload: i.workload }))
   return { ...s, routes }
 }
 
@@ -106,6 +112,16 @@ export function setDomain(
   const previous = s.routes.find((r) => r.host === i.host)?.workload ?? null
   const state = addDomain(s, i)
   return { state, replaced: previous !== null && previous !== i.workload ? previous : null }
+}
+
+/** Whether a website or app host also answers unencrypted (off: port 80 redirects to https). */
+export function setAllowHttp(s: State, host: string, allow: boolean): State {
+  const route = s.routes.find((r) => r.host === host)
+  if (!route) throw new Error(`no domain ${host}`)
+  if (allow && !mayAllowHttp(route)) throw new Error(`${host} is always encrypted: only a website or an app may answer on http`)
+  const { allowHttp: _, ...rest } = route
+  const next: Route = allow ? { ...rest, allowHttp: true } : rest
+  return { ...s, routes: s.routes.map((r) => (r === route ? next : r)) }
 }
 
 export function removeDomain(s: State, host: string): State {

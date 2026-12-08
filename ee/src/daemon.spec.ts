@@ -239,6 +239,17 @@ describe('control API: domains and certificates (plan/domains-one-claim.md D1)',
     expect(ee.journal.events.map((x) => x.type)).not.toContain('domain.replaced')
   })
 
+  it('POST /v1/domains/http changes a website or app host; the console is refused', async () => {
+    const { ee, call } = await start()
+    committing(ee)
+    const r = await call('POST', '/v1/domains/http', { host: 'www.example.com', allow: true, author: 'human:u1' })
+    expect(r.status).toBe(200)
+    expect(r.data).toEqual({ rev: 'r'.repeat(40), reconcileError: null })
+    const refused = await call('POST', '/v1/domains/http', { host: 'os.example.com', allow: true, author: 'human:u1' })
+    expect(refused.status).toBeGreaterThanOrEqual(400)
+    expect(JSON.stringify(refused.data)).toMatch(/always encrypted/)
+  })
+
   it('GET /v1/status reports a certificate for every host ee serves (routes + calls host)', async () => {
     const { ee, call } = await start()
     vi.spyOn(ee.repo, 'read').mockResolvedValue({ rev: 'x', ...state() } as never)

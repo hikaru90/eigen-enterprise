@@ -9,7 +9,9 @@ import { DomainsApiError } from '$lib/server/domains/client'
 import {
   HostTargetError,
   removeTarget,
+  setHttpsOnly,
   setTarget,
+  type HttpsChange,
   type ShowsTarget,
   type TargetChange,
 } from '$lib/server/domains/targets'
@@ -41,7 +43,10 @@ import {
  * requireHuman) — exactly the rule `substrate.*` keeps.
  */
 
-export type DomainsEe = Pick<EeClient, 'status' | 'addDomain' | 'removeDomain' | 'retryCertificate'>
+export type DomainsEe = Pick<
+  EeClient,
+  'status' | 'addDomain' | 'removeDomain' | 'retryCertificate' | 'setDomainHttp'
+>
 
 export type DomainsToolDeps = {
   ee?: DomainsEe
@@ -90,6 +95,7 @@ const showsSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('nothing') }).strict(),
 ])
 const setTargetInput = z.object({ host: hostnameSchema, shows: showsSchema }).strict()
+const setHttpsOnlyInput = z.object({ host: hostnameSchema, httpsOnly: z.boolean() }).strict()
 const hostInput = z.object({ host: hostnameSchema }).strict()
 
 /** HostTargetError and ee failures as the plain sentence the person reads. */
@@ -233,7 +239,7 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
       name: 'domains.list',
       module: DOMAINS_MODULE_ID,
       summary:
-        "The company's domains: each domain (bought or connected) with its hostnames, what each shows (console, company website, an app, calls or nothing), its email use, the DNS records it needs with what live DNS returns (ok, missing, wrong, lookup_failed), its claim on a managed box and its certificate; the apps a host can show. managed:false when not running under ee. A source that cannot be read (bought domains, ee status, mail domains) is reported in errors[] and the rest is still listed.",
+        "The company's domains: each domain (bought or connected) with its hostnames, what each shows (console, company website, an app, calls or nothing), its email use, the DNS records it needs with what live DNS returns (ok, missing, wrong, lookup_failed), its claim on a managed box, its certificate and whether it is HTTPS only (httpsOnly); the apps a host can show. managed:false when not running under ee. A source that cannot be read (bought domains, ee status, mail domains) is reported in errors[] and the rest is still listed.",
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: { roles: ['admin', 'agent'] },
@@ -299,6 +305,21 @@ export function createDomainsTools(deps: DomainsToolDeps): ToolDescriptor[] {
         const author = requireHuman(ctx, 'domains.set_target', WHERE)
         const i = setTargetInput.parse(input)
         return setTarget(ee, { host: i.host, shows: i.shows as ShowsTarget, author })
+      },
+    },
+    {
+      name: 'domains.set_https_only',
+      module: DOMAINS_MODULE_ID,
+      summary:
+        'Set whether a hostname answers on HTTPS only (the default: HTTP redirects to HTTPS) or on HTTP as well, without encryption (human only). For the company website and apps; the console and calls are always HTTPS only. A hostname that starts to show something else is HTTPS only again.',
+      auditClass: 'mutate',
+      activity: (input: z.infer<typeof setHttpsOnlyInput>, output: unknown) =>
+        (output as HttpsChange | undefined)?.message ?? `Changed the encryption of ${input.host}`,
+      inputSchema: setHttpsOnlyInput,
+      permission: { roles: ['admin'] },
+      handler: async (ctx, input): Promise<HttpsChange> => {
+        const author = requireHuman(ctx, 'domains.set_https_only', WHERE)
+        return setHttpsOnly(ee, { ...setHttpsOnlyInput.parse(input), author })
       },
     },
     {

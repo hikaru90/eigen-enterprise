@@ -5,6 +5,7 @@ export const DOMAINS_MODULE_ID = 'domains'
 export const DOMAINS_TOOL_NAMES = [
   'domains.list',
   'domains.set_target',
+  'domains.set_https_only',
   'domains.remove',
   'domains.recheck',
   'domains.retry_certificate',

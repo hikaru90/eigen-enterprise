@@ -112,7 +112,7 @@ const LABEL = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"/g
 
 /**
  * The app's answers on the public server from Caddy's Prometheus metrics: every
- * reverse_proxy request on server "ee", and the ones answered with a 5xx.
+ * reverse_proxy request on the servers "ee" and "ee-http" (hosts also served unencrypted), and the ones answered with a 5xx.
  */
 export function edgeCounts(metrics: string): { total: number; errors: number } {
   let total = 0
@@ -121,7 +121,7 @@ export function edgeCounts(metrics: string): { total: number; errors: number } {
     const m = LINE.exec(line.trim())
     if (!m || m[1] !== 'caddy_http_request_duration_seconds_count') continue
     const labels = Object.fromEntries([...m[2]!.matchAll(LABEL)].map((l) => [l[1], l[2]]))
-    if (labels['server'] !== 'ee' || labels['handler'] !== 'reverse_proxy') continue
+    if ((labels['server'] !== 'ee' && labels['server'] !== 'ee-http') || labels['handler'] !== 'reverse_proxy') continue
     const n = Number(m[3])
     if (!Number.isFinite(n)) throw new Error(`Caddy's metrics have an unreadable count: ${line.slice(0, 120)}`)
     total += n

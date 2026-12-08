@@ -2,6 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-08 — Port 80 served the app unencrypted on every server; HTTPS only by default, a setting per address (on main, not released)
+
+- **Seen (owner):** Settings → Security "Encrypted connection: critical" on all cloud instances. The check is right: `http://one.eigenenterprise.app/` and `http://os.cerberusblue.com/` both answered from the app.
+- **Cause:** `ee/src/caddy.ts` had one Caddy server on `:443` and `:80`. The app's host routes matched on `:80` before Caddy's automatic redirect. So since the first ee (`e56194bc`), self-hosted servers too.
+- **Fix:** the app server listens on `:443` only. A second server, `ee-http`, on `:80` redirects to https (308) and takes the router's PROXY header on cloud instances.
+- **Decided (owner):** a setting in the module, for every install. Settings → Domains has an "Encryption" column: HTTPS only (default) or HTTP allowed, per address, for the company website and apps. The console and calls have no choice: sign-ins and company data. Tool `domains.set_https_only`, ee `POST /v1/domains/http`, `ee domain http <host> on|off`. An address that starts to show something else is HTTPS only again.
+- **Changes working behaviour (say it in the release notes):** websites and apps that answered on http now redirect unless the company allows http. A self-hosted server behind a proxy that speaks http to it (Cloudflare "Flexible") gets a redirect loop until the proxy uses https ("Full").
+- **Known limit:** `allowHttp` is written to `routes.json` only while on. A company that turned it on cannot go back to an ee from before this release without turning it off first (older ee refuses unknown keys).
+- **Checked:** ee tests, domains tool and page tests, the push gate; in Caddy 2.11.7: the redirect direct and with PROXY protocol, a live reload from the old config, and a host with http allowed next to one without. Certificate challenges on `:80`: read in Caddy's source, not run. No e2e (release gate).
+- **Next:** rides the next release tag; each server gets it with its update. Then "Check now" in Settings → Security.
+
 ## 2026-12-08 — No AI cost before somebody set a budget; the dashboard survives a mail domain Amazon doesn't know yet → v0.5.71
 
 - **Owner, on the first company from the website sign-up:** "why does a free company have inference", "a user has to explicitly state they want to spend money". It had spent $0.015 in its first 4 minutes (spoken welcome, greeting, embeddings): an unset monthly limit meant unlimited.

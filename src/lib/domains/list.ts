@@ -45,6 +45,8 @@ export type HostView = {
   claim: { verified: boolean } | null
   /** ee's certificate for the host; null when ee does not serve it. */
   certificate: EeCertificate | null
+  /** HTTP redirects to HTTPS (true), or the host also answers unencrypted (false); null when ee does not serve it. */
+  httpsOnly: boolean | null
 }
 
 export type DomainView = {

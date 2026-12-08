@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addDomain, callsHostFor, removeDomain, setConsoleHost, setDomain, withCallsHost } from './domains.ts'
+import { addDomain, callsHostFor, removeDomain, setAllowHttp, setConsoleHost, setDomain, withCallsHost } from './domains.ts'
 import { livekitWorkload } from './livekit.ts'
-import { workloadSchema } from './spec.ts'
+import { routesSchema, workloadSchema } from './spec.ts'
 
 const source = { kind: 'release', tarball: '/var/lib/ee/releases/x.tar.gz', sha256: 'a'.repeat(64) } as const
 const os = workloadSchema.parse({ name: 'os', tier: 'system', source, env: { ORIGIN: 'https://os.example.com' } })
@@ -92,5 +92,38 @@ describe('setting what a host shows replaces its previous target and says which'
   it('addDomain is the state half of setDomain', () => {
     const i = { host: 'www.example.com', workload: 'shop', role: 'app' } as const
     expect(addDomain(withSite(), i)).toEqual(setDomain(withSite(), i).state)
+  })
+})
+
+describe('http on a website or app host (the company chooses; https only by default)', () => {
+  const shop = { host: 'shop.example.com', workload: 'site', role: 'app' } as const
+  const www = { host: 'www.example.com', workload: 'os', role: 'public' } as const
+  const route = (s: ReturnType<typeof base>, host: string) => s.routes.find((r) => r.host === host)
+
+  it('is written only while on, so nothing changes for a company that never uses it', () => {
+    for (const d of [shop, www]) {
+      const s = addDomain(base(), d)
+      expect(route(s, d.host)).not.toHaveProperty('allowHttp')
+      const on = setAllowHttp(s, d.host, true)
+      expect(route(on, d.host)).toEqual({ ...route(s, d.host), allowHttp: true })
+      expect(setAllowHttp(on, d.host, false)).toEqual(s)
+    }
+  })
+
+  it('is refused for the console, an earlier console address, calls and unknown hosts', () => {
+    const s = base()
+    const old = { ...s, routes: [...s.routes, { host: 'old.example.com', workload: 'os' }] }
+    for (const host of ['os.example.com', 'old.example.com', 'rtc.os.example.com']) {
+      expect(() => setAllowHttp(old, host, true)).toThrow(/always encrypted/)
+    }
+    expect(() => setAllowHttp(s, 'nope.example.com', true)).toThrow(/no domain/)
+    expect(routesSchema.safeParse([{ host: 'os.example.com', workload: 'os', allowHttp: true }]).success).toBe(false)
+  })
+
+  it('stays when the host is set to the same thing again, and ends when it shows something else', () => {
+    const on = setAllowHttp(addDomain(base(), shop), shop.host, true)
+    expect(route(addDomain(on, shop), shop.host)).toHaveProperty('allowHttp', true)
+    expect(route(addDomain(on, { ...shop, workload: 'os', role: 'public' }), shop.host)).not.toHaveProperty('allowHttp')
+    expect(route(setConsoleHost(on, shop.host), shop.host)).not.toHaveProperty('allowHttp')
   })
 })

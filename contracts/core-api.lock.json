@@ -12264,6 +12264,40 @@
             "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$",
             "type": "string"
           },
+          "httpsOnly": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "host",
+          "httpsOnly"
+        ],
+        "type": "object"
+      },
+      "module": "domains",
+      "name": "domains.set_https_only",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$",
+            "type": "string"
+          },
           "shows": {
             "oneOf": [
               {

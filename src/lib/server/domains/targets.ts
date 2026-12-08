@@ -258,3 +258,45 @@ async function remove(
     message: changeSentence(host, shows, before, null),
   }
 }
+
+export type HttpsChange = {
+  host: string
+  httpsOnly: boolean
+  /** False when the host already was set that way (no ee call was made). */
+  changed: boolean
+  reconcileError: string | null
+  message: string
+}
+
+/** HTTPS only, or also plain HTTP: null when the server does not serve the host. */
+export function httpsOnlyOf(status: HostState, host: string): boolean | null {
+  const route = status.routes.find((r) => r.host === host)
+  return route ? route.allowHttp !== true : null
+}
+
+/**
+ * Whether a host answers on HTTPS only (HTTP redirects) or on HTTP as well. The company's choice for
+ * its website and apps; the console and calls carry sign-ins and company data and are always HTTPS.
+ */
+export async function setHttpsOnly(
+  ee: Pick<EeClient, 'status' | 'setDomainHttp'>,
+  i: { host: string; httpsOnly: boolean; author: string },
+): Promise<HttpsChange> {
+  const status = await readStatus(ee)
+  const shows = showsOf(status, i.host)
+  const now = httpsOnlyOf(status, i.host)
+  if (now === null) throw new HostTargetError(`${i.host} shows nothing on this server, so there is nothing to set.`)
+  if (!i.httpsOnly && shows.kind !== 'site' && shows.kind !== 'app') {
+    throw new HostTargetError(
+      `${i.host} shows ${describeShows(shows)}, which is always HTTPS only. HTTP can be allowed for the company website and for apps.`,
+    )
+  }
+  const state = i.httpsOnly ? 'answers on HTTPS only; HTTP redirects there' : 'also answers on HTTP, without encryption'
+  if (now === i.httpsOnly) {
+    return { host: i.host, httpsOnly: now, changed: false, reconcileError: null, message: `${i.host} already ${state}.` }
+  }
+  const out = await viaEe(`change the encryption of ${i.host}`, () =>
+    ee.setDomainHttp({ host: i.host, allow: !i.httpsOnly, author: i.author }),
+  )
+  return { host: i.host, httpsOnly: i.httpsOnly, changed: true, reconcileError: out.reconcileError, message: `${i.host} now ${state}.` }
+}

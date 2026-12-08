@@ -317,6 +317,11 @@ export const routeSchema = z
     allowPaths: z.array(z.string().startsWith('/')).optional(),
     /** Optional rewrite of "/" (e.g. to the website home page). */
     rootRewrite: z.string().startsWith('/').optional(),
+    /**
+     * The company's choice for a website or app host: also answer unencrypted. Written only when on
+     * (absent = port 80 redirects to https), so an ee from before the key still reads every other file.
+     */
+    allowHttp: z.literal(true).optional(),
   })
   .strict()
 
@@ -325,8 +330,15 @@ export const routesSchema = z.array(routeSchema).superRefine((routes, ctx) => {
   for (const r of routes) {
     if (seen.has(r.host)) ctx.addIssue({ code: 'custom', message: `duplicate host: ${r.host}` })
     seen.add(r.host)
+    if (r.allowHttp && !mayAllowHttp(r)) ctx.addIssue({ code: 'custom', message: `${r.host} is always encrypted: only a website or an app may answer on http` })
   }
 })
+
+/** Sign-in and company data (the console: os without a path allowlist) and calls are never served unencrypted. */
+export function mayAllowHttp(r: { workload: string; allowPaths?: string[] }): boolean {
+  if (r.workload === 'livekit') return false
+  return r.workload !== 'os' || r.allowPaths !== undefined
+}
 
 export type Route = z.infer<typeof routeSchema>
 

@@ -2036,6 +2036,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "domains.set_https_only": {
+    input: {
+      "host": string
+      "httpsOnly": boolean
+    }
+    output: unknown
+  }
   "domains.set_target": {
     input: {
       "host": string
@@ -7122,6 +7129,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "domains.recheck",
   "domains.remove",
   "domains.retry_certificate",
+  "domains.set_https_only",
   "domains.set_target",
   "domains.use_hosted_address",
   "drive.app_run",

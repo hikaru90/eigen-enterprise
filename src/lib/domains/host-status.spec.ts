@@ -33,6 +33,7 @@ const host = (o: Partial<HostView> = {}): HostView => ({
     nextRetryAt: null,
     notAfter: '2027-01-01T00:00:00Z',
   },
+  httpsOnly: true,
   ...o,
 })
 

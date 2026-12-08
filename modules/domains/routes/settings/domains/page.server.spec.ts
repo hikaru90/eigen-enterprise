@@ -66,6 +66,10 @@ class Ee implements DomainsEe {
     this.calls.push({ verb: 'removeDomain', input: i })
     return { rev: 'r', reconcileError: null }
   }
+  async setDomainHttp(i: { host: string; allow: boolean; author: string }) {
+    this.calls.push({ verb: 'setDomainHttp', input: i })
+    return { rev: 'r', reconcileError: null }
+  }
   async retryCertificate(host: string, author: string) {
     this.calls.push({ verb: 'retryCertificate', input: { host, author } })
     return { host, reloaded: true as const }
@@ -219,6 +223,17 @@ describe('/settings/domains actions — each one the registry tool, answered in 
       verb: 'addDomain',
       input: { host: 'shop.acme.eu', workload: 'shop' },
     })
+  })
+
+  it('setHttpsOnly: domains.set_https_only as the person; another value is refused before any tool runs', async () => {
+    const out = outOf(await actions.setHttpsOnly(formEvent({ host: 'acme.eu', httpsOnly: 'false' })))
+    expect(out).toMatchObject({ ok: true, message: 'acme.eu now also answers on HTTP, without encryption.' })
+    expect(ee.calls).toEqual([
+      { verb: 'setDomainHttp', input: { host: 'acme.eu', allow: true, author: 'human:u1' } },
+    ])
+    const bad = outOf(await actions.setHttpsOnly(formEvent({ host: 'acme.eu', httpsOnly: 'maybe' })))
+    expect(bad.error).toBe('Choose HTTPS only or HTTP allowed.')
+    expect(ee.calls).toHaveLength(1)
   })
 
   it('a picker value that is no target is refused before any tool runs', async () => {

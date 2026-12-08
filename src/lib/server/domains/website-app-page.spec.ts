@@ -65,6 +65,9 @@ class FakeEeWithDomains extends FakeEe implements DomainEe {
     const s = await super.status()
     return { ...s, settings: { ...s.settings, rtcNodeIp: BOX } as typeof s.settings }
   }
+  async setDomainHttp() {
+    return { rev: 's5', reconcileError: null }
+  }
   async retryCertificate(host: string) {
     return { host, reloaded: true as const }
   }

@@ -152,7 +152,8 @@ export type EeStatus = {
   }
   /** Hosted on our cloud: the company's free address (plan/hosted-address.md H1/H5, ee GET /v1/status top level); null = none (self-hosted, adopted, or an older ee). */
   hostedAddress: HostedAddress | null
-  routes: Array<{ host: string; workload: string; allowPaths?: string[] }>
+  /** allowHttp: the host also answers unencrypted (websites and apps only); absent = http redirects to https. */
+  routes: Array<{ host: string; workload: string; allowPaths?: string[]; allowHttp?: true }>
   /** One per host ee serves (console, calls, every route), observed from Caddy (ee/src/certificates.ts). */
   certificates: EeCertificate[]
   /** Managed box: every domain claim the company holds at the control plane, with its TXT; null = not managed / nothing received yet (ee/src/fleet/claims.ts). */
@@ -540,6 +541,10 @@ export class EeClient {
     author: string
   }): Promise<DomainSetResult> {
     return this.call('POST', '/v1/domains', i)
+  }
+  /** Whether a website or app host also answers unencrypted; ee refuses it for the console and calls. */
+  setDomainHttp(i: { host: string; allow: boolean; author: string }): Promise<ChangeResult> {
+    return this.call('POST', '/v1/domains/http', i)
   }
   /** Caddy retries the host's certificate now (graceful reload; ends an ACME backoff). 404: ee does not serve the host. */
   retryCertificate(host: string, author: string): Promise<{ host: string; reloaded: true }> {

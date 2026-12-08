@@ -23,6 +23,7 @@ export const host = (name: string, over: Partial<HostView> = {}): HostView => ({
   records: [],
   claim: null,
   certificate: { host: name, state: 'issued', lastError: null, nextRetryAt: null, notAfter: daysAgo(-60).toISOString() },
+  httpsOnly: true,
   ...over,
 })
 

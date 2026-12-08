@@ -12,7 +12,7 @@ import { previewRoute, PreviewService, type PreviewDeps } from './previews.ts'
 import { SecretStore } from './secret-store.ts'
 import { appContractSchema, assertInCatalog, CATALOG, CatalogGapError, gitSource, NAME, routeSchema, workloadSchema, type Route, type Workload } from './spec.ts'
 import { mustRun, type System } from './system.ts'
-import { removeDomain, setConsoleHost, setDomain } from './domains.ts'
+import { removeDomain, setAllowHttp, setConsoleHost, setDomain } from './domains.ts'
 import { readCertificates, servedHosts } from './certificates.ts'
 import { fetchSource, readRepoFile, readTree, SourceReadError, TREE_MAX_DEPTH } from './sources.ts'
 import { checkDeployKey, createDeployKey, deleteDeployKey, KEY_ID, REPO } from './deploy-keys.ts'
@@ -520,6 +520,10 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
           await saveJournal(ee.sys, ee.journal)
         }
         return send(res, 200, { ...result, replaced })
+      }
+      if (route === 'POST /v1/domains/http') {
+        const i = z.object({ host: routeSchema.shape.host, allow: z.boolean(), author }).strict().parse(await body(req))
+        return send(res, 200, await ee.change(`domain: ${i.host} ${i.allow ? 'also on http' : 'https only'}`, i.author, (s) => setAllowHttp(s, i.host, i.allow)))
       }
       if (route === 'POST /v1/certificates/retry') {
         const i = z.object({ host: routeSchema.shape.host, author }).strict().parse(await body(req))

@@ -3,7 +3,7 @@ import type { BoughtDomain } from '$lib/domains/contract'
 import { registrableDomainOf } from '$lib/domains/hostname'
 import type { DomainView, HostedAddressView, HostView } from '$lib/domains/list'
 import { KernelError } from '$lib/kernel/errors'
-import { showsOf, type Shows } from '$lib/server/domains/targets'
+import { httpsOnlyOf, showsOf, type Shows } from '$lib/server/domains/targets'
 import type { EeStatus, HostedAddress } from '$lib/server/ee/client'
 import {
   callsRecords,
@@ -103,6 +103,7 @@ export function planHosts(input: {
       claim: claim ? { verified: claim.verified } : null,
       expected,
       certificate: status?.certificates?.find((c) => c.host === host) ?? null,
+      httpsOnly: status ? httpsOnlyOf(status, host) : null,
     }
   })
 }

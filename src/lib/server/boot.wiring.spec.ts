@@ -824,6 +824,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'domains.recheck',
   'domains.remove',
   'domains.retry_certificate',
+  'domains.set_https_only',
   'domains.set_target',
   'domains.use_hosted_address',
   'drive.app_run',

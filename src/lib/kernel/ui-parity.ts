@@ -556,6 +556,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/domains ?/recheck': tool('domains.recheck'),
   '/(nucleus)/settings/domains ?/remove': tool('domains.remove'),
   '/(nucleus)/settings/domains ?/retryCertificate': tool('domains.retry_certificate'),
+  '/(nucleus)/settings/domains ?/setHttpsOnly': tool('domains.set_https_only'),
   '/(nucleus)/settings/domains ?/setTarget': tool('domains.set_target'),
   '/(nucleus)/settings/domains ?/useHosted': tool('domains.use_hosted_address'),
   '/(nucleus)/settings/llm ?/saveLlmConfig': human(PROVIDER_SECRET),
