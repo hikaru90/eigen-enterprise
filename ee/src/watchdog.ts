@@ -327,11 +327,26 @@ export async function holdWatchdog<T>(
   }
 }
 
+/** Is `pid` this process (`selfPid`) or one it was started by, at any distance (PPid in /proc/<pid>/status)? */
+async function isSelfOrParent(sys: Pick<System, 'readFile'>, pid: number, selfPid: number): Promise<boolean> {
+  const seen = new Set<number>()
+  for (let p = selfPid; p > 1 && !seen.has(p); ) {
+    if (p === pid) return true
+    seen.add(p)
+    const parent = /^PPid:\s*(\d+)$/m.exec((await sys.readFile(`/proc/${p}/status`)) ?? '')
+    if (!parent) return false
+    p = Number(parent[1])
+  }
+  return false
+}
+
 /**
  * Why the watchdog is held by another process, or null. The same hold keeps the daemon's
  * reconcile out of the way (daemon.ts Ee.reconcile): an installer switching slots beside the
  * daemon must not have them restarted under it. `selfPid` is the caller's own pid: the
- * installer reconciles inside its own hold.
+ * installer reconciles inside its own hold, and inside that of the update that started it
+ * (`ee upgrade` → sh install.sh → `ee bootstrap`). That is read from the process tree, not passed
+ * along: the update is run by the ee installed before this one.
  */
 export async function watchdogHeld(
   sys: Pick<System, 'readFile' | 'exists' | 'remove'>,
@@ -349,7 +364,7 @@ export async function watchdogHeld(
       // Never guess: an unreadable hold keeps the watchdog out of the way and says so.
       return `${file} is unreadable (${(err as Error).message.split('\n')[0]}); remove it once no install or upgrade runs`
     }
-    if (hold.pid === selfPid) continue
+    if (selfPid !== undefined && (await isSelfOrParent(sys, hold.pid, selfPid))) continue
     if (await sys.exists(`/proc/${hold.pid}`)) return `an ${name} is running (pid ${hold.pid}, since ${hold.since})`
     log(`✗ watchdog: removing ${file}: its ${name} (pid ${hold.pid}, since ${hold.since}) is no longer running`)
     await sys.remove(file)

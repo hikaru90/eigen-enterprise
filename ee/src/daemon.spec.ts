@@ -820,4 +820,19 @@ describe('the watchdog in the daemon (watchdog.ts)', () => {
     sys.files.set(`/proc/${process.pid}`, '')
     await expect(ee.reconcile()).rejects.not.toThrow(/held off/)
   })
+
+  it('reconciles inside the hold of the update that started it: ee upgrade → sh install.sh → ee bootstrap (12-08: every update since 0.5.61 refused itself)', async () => {
+    const { ee, sys } = await box({ watchdog: { path: '/healthz' } })
+    const [upgrade, sh] = [99_000_001, 99_000_002]
+    const hold = (pid: number) => sys.files.set(`${PATHS.root}/watchdog-hold-upgrade.json`, JSON.stringify({ pid, since: '2026-12-08T10:17:16Z' }))
+    sys.files.set(`/proc/${process.pid}/status`, `Name:\tnode\nPPid:\t${sh}\n`)
+    sys.files.set(`/proc/${sh}/status`, `Name:\tsh\nPPid:\t${upgrade}\n`)
+    sys.files.set(`/proc/${upgrade}/status`, 'Name:\tnode\nPPid:\t1\n')
+    sys.files.set(`/proc/${upgrade}`, '')
+    hold(upgrade)
+    await expect(ee.reconcile()).rejects.not.toThrow(/held off/)
+    sys.files.set('/proc/123', '')
+    hold(123)
+    await expect(ee.reconcile()).rejects.toThrow(/held off.*upgrade is running \(pid 123/)
+  })
 })

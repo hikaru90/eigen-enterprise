@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-08 — Updates refused themselves since v0.5.61; ee-one and ee-demo put on the right ee by hand (branch `upgrade-hold`, not released)
+
+- **Seen (owner):** Settings → Encryption on `one`: 500, "no such verb: GET /v1/volume". The app was 0.5.69, its ee 0.5.59. Same on `demo`.
+- **Cause:** `ee upgrade` holds the box under its own pid; the `ee bootstrap` it starts (through install.sh) asked `watchdogHeld` with only its own pid, so its reconcile was "held off: an upgrade is running" (`97bd1bf7`). The update failed, ee was pointed back at 0.5.59, and that ee then deployed the app release the company repo already named.
+- **Fix:** a hold of any process this one was started by counts as its own, read from /proc: the update is run by the ee installed before, so nothing can be passed along. Test in `daemon.spec.ts`.
+- **By hand on both boxes:** `/opt/ee/ee.mjs` → 0.5.69, `ee.previous.mjs` → 0.5.59, `ee.service` restarted; health 200, no reconcile error, `ee volume status` answers (`managed: true`).
+- **Open:** release it: until then every update from Settings or eCloud fails the same way. The upgrade rehearsal in the gate did not catch it; look at why. The update is also tried a second time right after a failure, which is what left the two versions mixed.
+
 ## 2026-12-08 — Company brain duplicates: pairs come from the names, not from name vectors (owner: "two completely different names … obviously it's not the same person"; not released)
 
 - **Cause:** the dedupe took every pair of people or organisations whose bare-name vectors were within 0.25. On os.cerberusblue.com 54 % of a sample of random pairs of people are. Until v0.5.67 an answer under 0.9 confidence, even `different`, became a question: 278 were open (236 of them leaning `different`). v0.5.68 stopped the questions, not the pairing.
