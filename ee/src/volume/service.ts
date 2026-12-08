@@ -10,7 +10,7 @@ import { newRecoveryCode, normalizeRecoveryCode, readConfig, writeConfig } from 
 /**
  * Settings → Encryption → Encrypt server data, the daemon's side:
  *
- *   GET  /v1/volume           { state, cloud, encryptedAt, wipedAt, job, backup }
+ *   GET  /v1/volume           { state, cloud, encryptedAt, wipedAt, job, backup, waiting }
  *   POST /v1/volume/connect   { code, author }          one-time code from eCloud
  *   POST /v1/volume/recovery  { author } → { recoveryCode }   shown once, kept nowhere
  *   POST /v1/volume/encrypt   { recoveryCode, author } → 202 { job }
@@ -50,6 +50,9 @@ export async function readJob(sys: Pick<System, 'readFile'>): Promise<VolumeJob 
 }
 const writeJob = (sys: Pick<System, 'writeFile'>, j: VolumeJob) => sys.writeFile(VOLUME.job, JSON.stringify(j, null, 2) + '\n', 0o600)
 
+/** What the encryption waits for. `until` when the end is known: an update watches itself for a fixed time. */
+export type VolumeWaiting = { for: 'update' | 'backup' | 'restore'; until: string | null; message: string }
+
 export type VolumeServiceDeps = {
   sys: System
   cloud: CloudDeps
@@ -58,8 +61,8 @@ export type VolumeServiceDeps = {
   managed(): Promise<boolean>
   /** When the newest complete backup was taken; null without one. */
   lastBackupAt(): Promise<string | null>
-  /** Why nothing may start now (an update, a restore, a backup), or null. */
-  busy(): Promise<string | null>
+  /** What must finish before anything may start, or null. */
+  waiting(): Promise<VolumeWaiting | null>
   launch(jobId: string): Promise<void>
   unitActive(): Promise<boolean>
   emit(type: string, message: string, data: Record<string, unknown>): Promise<void>
@@ -83,8 +86,17 @@ export class VolumeService {
       wipedAt: c?.wipedAt ?? null,
       managed: await this.d.managed(),
       backup: { lastAt: lastBackupAt, fresh: this.fresh(lastBackupAt) },
+      /** Set: none of the three steps may start yet. The page says so before the first one. */
+      waiting: await this.d.waiting(),
       job,
     }
+  }
+
+  /** Every step asks this first, so nobody handles codes for a move that can't start. */
+  private async assertCanStart(): Promise<void> {
+    const w = await this.d.waiting()
+    if (w) throw new VolumeError(409, w.message)
+    if (!this.fresh(await this.d.lastBackupAt())) throw new VolumeError(409, 'the last backup is older than a day, or there is none; run one first (Settings → Backups)')
   }
 
   private fresh(at: string | null): boolean {
@@ -123,6 +135,7 @@ export class VolumeService {
     const c = await readConfig(this.d.sys)
     if (c && c.state !== 'connected') throw new VolumeError(409, 'this server is already encrypted')
     if ((await this.job())?.status === 'running') throw new VolumeError(409, 'the server data is being encrypted')
+    await this.assertCanStart()
     const { cloud, token } = parseConnectCode(i.code)
     const key = newBoxKey()
     const { serverId } = await connectServer(this.d.cloud, { cloud, token, publicKey: key.publicKey, name: await this.d.serverName() })
@@ -136,6 +149,7 @@ export class VolumeService {
     z.object({ author }).strict().parse(raw)
     if ((await readConfig(this.d.sys))?.state !== 'connected') throw new VolumeError(409, 'connect this server to eCloud first')
     if ((await this.job())?.status === 'running') throw new VolumeError(409, 'the server data is being encrypted')
+    await this.assertCanStart()
     const recoveryCode = newRecoveryCode()
     this.issued = sha(recoveryCode)
     return { recoveryCode }
@@ -155,9 +169,7 @@ export class VolumeService {
         throw new VolumeError(400, (err as Error).message)
       }
       if (this.issued === null || sha(code) !== this.issued) throw new VolumeError(409, 'that is not the recovery code this server showed last; show a new one')
-      const busy = await this.d.busy()
-      if (busy) throw new VolumeError(409, busy)
-      if (!this.fresh(await this.d.lastBackupAt())) throw new VolumeError(409, 'the last backup is older than a day, or there is none; run one first (Settings → Backups)')
+      await this.assertCanStart()
       const now = this.d.sys.now().toISOString()
       const job: VolumeJob = { id: randomUUID(), author: i.author, status: 'running', step: 'handover', startedAt: now, updatedAt: now, endedAt: null, error: null, log: [], announced: false }
       await this.d.sys.mkdirp(VOLUME.keyDir, 0o700)

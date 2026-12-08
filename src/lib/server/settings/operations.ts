@@ -39,6 +39,7 @@ export const liveOperationsPort: OperationsPort = {
       plainCopiesGoneAt: v.wipedAt,
       managed: v.managed,
       lastBackupAt: v.backup.lastAt,
+      waiting: v.waiting && { for: v.waiting.for, until: v.waiting.until },
       job: v.job && { id: v.job.id, status: v.job.status, step: v.job.step, error: v.job.error, endedAt: v.job.endedAt },
     }
   },

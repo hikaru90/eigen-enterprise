@@ -27,7 +27,7 @@ import { readClaims } from './fleet/claims.ts'
 import { readHostedAddress } from './fleet/hosted-address.ts'
 import { UPGRADE_UNIT as FLEET_UPGRADE_UNIT } from './fleet/agent.ts'
 import { fetchReleaseText, hostArch, installedOsRelease } from './upgrade.ts'
-import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, type UpgradeServiceDeps } from './upgrade-job.ts'
+import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, watchEndsAt, type UpgradeServiceDeps } from './upgrade-job.ts'
 import { boxRollbackDeps, lastUpgradeOutcome } from './rollback-box.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
 import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
@@ -200,10 +200,14 @@ export class Ee {
       },
       managed: async () => (await this.repo.read()).settings.managed !== null,
       lastBackupAt: async () => (await this.backups.status()).runs.find((r) => r.status === 'succeeded')?.endedAt ?? null,
-      busy: async () => {
-        if (await unitActive(UPGRADE_UNIT)) return 'an update is running; wait for it to finish'
-        if ((await this.backups.status()).runs.some((r) => r.status === 'running')) return 'a backup is running; wait for it to finish'
-        return this.restore.busy()
+      waiting: async () => {
+        if (await unitActive(UPGRADE_UNIT)) {
+          const until = watchEndsAt(await this.upgrades.job())
+          return { for: 'update', until, message: until ? `the server watches its last update until ${until}; the encryption can start after that` : 'an update is running; wait for it to finish' }
+        }
+        if ((await this.backups.status()).runs.some((r) => r.status === 'running')) return { for: 'backup', until: null, message: 'a backup is running; wait for it to finish' }
+        const restore = await this.restore.busy()
+        return restore === null ? null : { for: 'restore', until: null, message: restore }
       },
       launch: (id) => launchMove(sys, id),
       unitActive: () => unitActive(ENCRYPT_UNIT),

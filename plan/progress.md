@@ -11,6 +11,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **2026-12-08:** ee's client against eCloud's real routes and database, in one process: connect, the same key twice, a wrong server key and a blocked server refused.
 - **Not checked:** the deployed eCloud behind its proxy, x64, a server with much data.
 - **Release v0.5.69 (tag on `368711b1`):** CI gate, upgrade rehearsal and e2e green (80 passed, 6 skipped); GitHub build and publish green. eCloud side pushed (`26b0e39`), not deployed. From a worktree the gate needs `COMPOSE_PROJECT_NAME=eigenenterprise`, or compose tries to make a second test database container.
+- **Fixed after v0.5.69 (owner hit it on cerberus; branch `server-encryption`, rides the next tag):** an update in its 30-minute watch, a backup or a restore was refused only at the last click, after both codes. `GET /v1/volume` now has `waiting` (what, until when); connect, recovery and encrypt all check it and the backup's age first; the page shows it instead of the steps and goes on by itself. A refused start no longer takes the recovery code off the page.
 - **Next:** owner approved the page and the release (2026-12-08). eCloud redeploy (needs `ADDRESS_HEADER`/`XFF_DEPTH`, in the compose file), update on cerberus, the button there, then the contract line.
 
 ## 2026-12-07 — Wish round 12-07 (both boards) → v0.5.68

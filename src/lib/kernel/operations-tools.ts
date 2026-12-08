@@ -59,6 +59,8 @@ export type EncryptionStatus = {
   plainCopiesGoneAt: string | null
   managed: boolean
   lastBackupAt: string | null
+  /** What must finish before it can be set up. */
+  waiting: { for: 'update' | 'backup' | 'restore'; until: string | null } | null
   job: { id: string; status: 'running' | 'succeeded' | 'failed'; step: string; error: string | null; endedAt: string | null } | null
 }
 
@@ -158,6 +160,7 @@ const encryptionStatusOutput = z.object({
   plainCopiesGoneAt: z.string().nullable(),
   managed: z.boolean(),
   lastBackupAt: z.string().nullable(),
+  waiting: z.object({ for: z.enum(['update', 'backup', 'restore']), until: z.string().nullable() }).nullable(),
   job: z
     .object({ id: z.string(), status: z.enum(['running', 'succeeded', 'failed']), step: z.string(), error: z.string().nullable(), endedAt: z.string().nullable() })
     .nullable(),
@@ -294,7 +297,7 @@ export function createOperationsTools(deps: { port: OperationsPort }): ToolDescr
       name: 'kernel.encryption_status',
       module: 'kernel',
       summary:
-        'Read Settings → Encryption: whether this server’s data (database, files, logs) is on an encrypted volume (state encrypted, since encryptedAt), where its key is kept, whether the old unencrypted copies are gone, and the last move with its step and error. Owner only. Starting it is the owner’s click, because it shows a recovery code.',
+        'Read Settings → Encryption: whether this server’s data (database, files, logs) is on an encrypted volume (state encrypted, since encryptedAt), where its key is kept, whether the old unencrypted copies are gone, what must finish before it can be set up (waiting), and the last move with its step and error. Owner only. Starting it is the owner’s click, because it shows a recovery code.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       outputSchema: encryptionStatusOutput,

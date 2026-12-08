@@ -417,6 +417,8 @@ export type VolumeInfo = {
   wipedAt: string | null
   managed: boolean
   backup: { lastAt: string | null; fresh: boolean }
+  /** What must finish before the encryption can be set up; until when, if known. */
+  waiting: { for: 'update' | 'backup' | 'restore'; until: string | null; message: string } | null
   job: VolumeJob | null
 }
 
