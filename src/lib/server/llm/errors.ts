@@ -110,6 +110,26 @@ export class LlmDailyCapError extends Error {
   }
 }
 
+/** What everyone reads on a hosted company whose owner has not set an AI budget yet. */
+export const AI_BUDGET_NOT_SET_MESSAGE =
+  'AI is off for this company: nobody has set a monthly AI budget yet, so it cannot cost anything. An owner or admin can set one in Settings → AI.'
+
+/**
+ * A hosted company pays for eigenInference by use, so nothing may be spent before an owner or admin
+ * said how much (owner, 2026-12-08: "a user has to explicitly state they want to spend money").
+ * A LlmDailyCapError, so every surface that understands a reached limit stops the same way.
+ */
+export class AiBudgetNotSetError extends LlmDailyCapError {
+  constructor() {
+    super({ capUsd: 0, spentUsd: 0, message: AI_BUDGET_NOT_SET_MESSAGE })
+    this.name = 'AiBudgetNotSetError'
+  }
+}
+
+export function isAiBudgetNotSetError(e: unknown): boolean {
+  return inCauseChain(e, AiBudgetNotSetError)
+}
+
 /** Walks the error's cause chain (bounded) looking for LlmDailyCapError. */
 export function isLlmDailyCapError(e: unknown): boolean {
   return inCauseChain(e, LlmDailyCapError)

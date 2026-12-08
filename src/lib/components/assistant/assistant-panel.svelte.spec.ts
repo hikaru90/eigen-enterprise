@@ -709,6 +709,17 @@ describe('assistant panel', () => {
     expect(document.querySelector('[data-testid="assistant-usage"]')).toBeNull()
   })
 
+  it('a hosted company without an AI budget reads a calm notice with the way to set one, no error', async () => {
+    chatReplies = [() => ndjson([{ type: 'error', error: 'AI is off for this company', code: 'ai_budget_not_set' }])]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('hello')
+    await page.getByTestId('assistant-send').click()
+    const notice = page.getByTestId('ai-budget-not-set')
+    await expect.element(notice).toHaveTextContent('AI is still off, so it costs nothing.')
+    await expect.element(notice.getByRole('link')).toHaveAttribute('href', '/settings/llm')
+    await expect.element(page.getByText('AI is off for this company')).not.toBeInTheDocument()
+  })
+
   it('without an AI provider it says so and links straight to the setup', async () => {
     conversation = { ...conversation, providerReady: false, turns: [] }
     await openPanel()

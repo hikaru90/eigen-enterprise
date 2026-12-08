@@ -203,6 +203,14 @@ describe('OwleryService in managed mode (eigenEnterprise Mail)', () => {
     logged.mockRestore()
   })
 
+  it('status before the control plane created the domain at Amazon (AccessDenied, no tag to match): not verified yet, never an error', async () => {
+    const { service, ses } = setup()
+    ses.tagScopedReads = true
+    await service.setDefaultSender('hello@kindred.test', 'u1')
+    expect(await service.status()).toMatchObject({ configured: true, sender: 'hello@kindred.test', senderVerified: false, paused: false })
+    expect(await service.senderVerified('hello@kindred.test')).toBe(false)
+  })
+
   it('status: managed, no sandbox, the pause from GetTenant, the sender checked by its domain only', async () => {
     const { service, ses } = setup()
     await service.setDefaultSender('hello@kindred.test', 'u1')

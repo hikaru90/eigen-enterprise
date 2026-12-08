@@ -28,7 +28,9 @@ import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
 import { errorReport } from '$lib/server/errors/report'
 import { EmptyReplyError, emptyReplyReport, emptyReplySentence, findEmptyReplyError } from '$lib/server/llm/empty-reply'
 import {
+  AI_BUDGET_NOT_SET_MESSAGE,
   dailyCapErrorMessage,
+  isAiBudgetNotSetError,
   isLlmCutShortError,
   isLlmDailyCapError,
   isLlmNotConfiguredError,
@@ -142,6 +144,10 @@ export function chatErrorTerminalPayload(err: unknown): {
   // detection, never message string matching.
   if (isLlmNotConfiguredError(err)) {
     return { type: 'error', error: CHAT_LLM_NOT_CONFIGURED_MESSAGE, code: 'llm_not_configured' }
+  }
+  // A hosted company without an AI budget: the chat says it calmly and links to the setting.
+  if (isAiBudgetNotSetError(err)) {
+    return { type: 'error', error: AI_BUDGET_NOT_SET_MESSAGE, code: 'ai_budget_not_set' }
   }
   // The company's daily AI cap per member (DC3) or demo visitor's per-IP limit:
   // the person reads why, and when it resets.

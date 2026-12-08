@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-08 — No AI cost before somebody set a budget; the dashboard survives a mail domain Amazon doesn't know yet → v0.5.71
+
+- **Owner, on the first company from the website sign-up:** "why does a free company have inference", "a user has to explicitly state they want to spend money". It had spent $0.015 in its first 4 minutes (spoken welcome, greeting, embeddings): an unset monthly limit meant unlimited.
+- **Now:** on a hosted plan (`EE_PLAN`) an unset limit means AI is off (`AiBudgetNotSetError`, a `LlmDailyCapError`, at the one gateway check: chat, embeddings, decisions, speech, web search, co-workers). An owner or admin sets an amount in Settings → AI; 0 or empty switches it off again. Free and Professional alike. Self-hosted and comped companies (`one`, `demo`) have no plan: unchanged. A company on its own key: unchanged.
+- **Order:** ee applies the plan before the AI key, and holds the key back when the plan did not get through.
+- **The chat** says it as a notice with a link, not as an error. `settings.ai_monthly_limit_get` has `budgetRequired`.
+- **Dashboard 500 in a new company's first minutes:** Amazon answers AccessDenied for a domain the control plane hasn't created yet (no tag to match); the domain check knew, `owlery.status` did not. Now "not verified yet".
+- **Not built:** buying AI credit upfront (the owner's other idea).
+
 ## 2026-12-08 — Updates refused themselves since v0.5.61; ee-one and ee-demo put on the right ee by hand → v0.5.70
 
 - **Seen (owner):** Settings → Encryption on `one`: 500, "no such verb: GET /v1/volume". The app was 0.5.69, its ee 0.5.59. Same on `demo`.

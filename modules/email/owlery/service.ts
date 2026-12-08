@@ -130,11 +130,20 @@ async function identityState(ses: SesApi, address: string): Promise<'verified' |
   return own.exists ? 'pending' : 'missing'
 }
 
-/** Managed mode: the box may only read its tagged domain identities (D3), so only the domain is asked. */
+/**
+ * Managed mode: the box may only read its tagged domain identities (D3), so only the domain is asked.
+ * One the control plane hasn't created yet has no tag to match: Amazon says AccessDenied, not NotFound
+ * (a new company's first minutes; it took the whole dashboard down, 2026-12-08).
+ */
 async function managedIdentityState(ses: SesApi, address: string): Promise<'verified' | 'pending' | 'missing'> {
   const domain = address.slice(address.lastIndexOf('@') + 1)
-  const id = await ses.getIdentity(domain)
-  return id.verified ? 'verified' : id.exists ? 'pending' : 'missing'
+  try {
+    const id = await ses.getIdentity(domain)
+    return id.verified ? 'verified' : id.exists ? 'pending' : 'missing'
+  } catch (err) {
+    if (awsErrorCode(err) === 'AccessDeniedException') return 'missing'
+    throw err
+  }
 }
 
 function sandboxMessage(recipient: string): string {

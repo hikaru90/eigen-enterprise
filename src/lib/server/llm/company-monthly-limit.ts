@@ -1,5 +1,5 @@
 import { invoicedEur, type AiBilling } from '$lib/ai-usage/billing'
-import { companyMonthlyLimitMessage, LlmDailyCapError } from './errors'
+import { AiBudgetNotSetError, companyMonthlyLimitMessage, LlmDailyCapError } from './errors'
 
 /**
  * The company's monthly eigenInference limit (owner, 2026-12-07), enforced at the gateway boundary
@@ -10,9 +10,14 @@ import { companyMonthlyLimitMessage, LlmDailyCapError } from './errors'
  *
  * The amount is the invoiced one ($lib/ai-usage/billing): provider USD × markup × USD→EUR rate.
  * A limit without that billing cannot be counted and fails loud, never read as "no limit".
+ *
+ * On a hosted plan (EE_PLAN) the company pays for what it uses, so an unset limit means AI is OFF until
+ * an owner or admin sets one (owner, 2026-12-08). Self-hosted and comped companies have no plan: unset = no limit.
  */
 export type CompanyMonthlyLimitDeps = {
   read(): Promise<{ limitEur: number | null; useEigenInference: boolean }>
+  /** The company is on a hosted plan: nothing is spent before somebody set a budget. */
+  budgetRequired(): Promise<boolean>
   billing(): Promise<AiBilling | null>
   /** Provider USD of every eigenInference call of the company since a moment. */
   providerUsdSince(since: Date): Promise<number>
@@ -23,6 +28,7 @@ const store = async () => (await import('./company-monthly-limit-store')).compan
 
 export const liveCompanyMonthlyLimitDeps: CompanyMonthlyLimitDeps = {
   read: async () => (await store()).read(),
+  budgetRequired: async () => (await import('$lib/server/plan')).currentPlan() !== null,
   billing: async () => (await import('$lib/server/ai-usage/billing-env')).aiBillingFromEnv(),
   providerUsdSince: async (since) => (await store()).providerUsdSince(since),
   now: () => new Date(),
@@ -48,6 +54,8 @@ export function parseStoredLimitEur(raw: string | null): number | null {
 
 export type CompanyMonthlyAi = {
   limitEur: number | null
+  /** On a hosted plan: limitEur null = AI is off, not unlimited. */
+  budgetRequired: boolean
   /** Invoiced this UTC month so far; null when the company's AI is not invoiced in EUR here. */
   spentEur: number | null
   resetsAt: string
@@ -55,14 +63,18 @@ export type CompanyMonthlyAi = {
 
 export async function companyMonthlyAi(deps: CompanyMonthlyLimitDeps = liveCompanyMonthlyLimitDeps): Promise<CompanyMonthlyAi> {
   const now = deps.now()
-  const [{ limitEur }, billing] = await Promise.all([deps.read(), deps.billing()])
+  const [{ limitEur }, budgetRequired, billing] = await Promise.all([deps.read(), deps.budgetRequired(), deps.billing()])
   const spentEur = billing === null ? null : invoicedEur(await deps.providerUsdSince(utcMonthStart(now)), billing)
-  return { limitEur, spentEur, resetsAt: nextUtcMonth(now).toISOString() }
+  return { limitEur, budgetRequired, spentEur, resetsAt: nextUtcMonth(now).toISOString() }
 }
 
 export async function assertWithinCompanyMonthlyLimit(deps: CompanyMonthlyLimitDeps = liveCompanyMonthlyLimitDeps): Promise<void> {
   const { limitEur, useEigenInference } = await deps.read()
-  if (limitEur === null || !useEigenInference) return
+  if (!useEigenInference) return
+  if (limitEur === null) {
+    if (await deps.budgetRequired()) throw new AiBudgetNotSetError()
+    return
+  }
   const billing = await deps.billing()
   if (billing === null) {
     throw new Error('A monthly eigenInference limit is set, but this server has no EUR billing (EE_AI_BILLING_*), so it cannot be counted.')

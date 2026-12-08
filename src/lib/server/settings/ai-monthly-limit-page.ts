@@ -25,7 +25,9 @@ export async function setAiMonthlyLimitAction(event: RequestEvent) {
   if (!user) return fail(401, { limitMessage: m.settings_ai_limit_admins_only() })
   if (!isAdminRole(await getUserRole(user.id))) return fail(403, { limitMessage: m.settings_ai_limit_admins_only() })
   const text = ((await event.request.formData()).get('limitEur')?.toString() ?? '').trim()
-  const value = text === '' ? null : Number(text)
+  // On a hosted plan 0 says what leaving it empty says: no budget, AI off.
+  const off = text === '' || (Number(text) === 0 && (await loadAiMonthlyLimit(user.id))?.budgetRequired === true)
+  const value = off ? null : Number(text)
   if (value !== null && !(Number.isFinite(value) && value > 0)) return fail(400, { limitMessage: m.settings_ai_limit_invalid() })
   try {
     await ownerRun<AiMonthlyLimitView>({ id: user.id }, 'settings.ai_monthly_limit_set', { limit_eur: value })

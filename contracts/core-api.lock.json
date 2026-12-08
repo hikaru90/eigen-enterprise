@@ -35553,6 +35553,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "budgetRequired": {
+            "type": "boolean"
+          },
           "limitEur": {
             "anyOf": [
               {
@@ -35580,6 +35583,7 @@
           }
         },
         "required": [
+          "budgetRequired",
           "limitEur",
           "resetsAt",
           "spentEur"
@@ -35626,6 +35630,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "budgetRequired": {
+            "type": "boolean"
+          },
           "limitEur": {
             "anyOf": [
               {
@@ -35653,6 +35660,7 @@
           }
         },
         "required": [
+          "budgetRequired",
           "limitEur",
           "resetsAt",
           "spentEur"

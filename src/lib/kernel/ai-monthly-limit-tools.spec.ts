@@ -9,7 +9,7 @@ function setup(spentEur: number | null) {
   const sets: unknown[] = []
   const tools = createAiMonthlyLimitTools({
     port: {
-      read: async () => ({ limitEur, spentEur, resetsAt: '2027-01-01T00:00:00.000Z' }),
+      read: async () => ({ limitEur, budgetRequired: false, spentEur, resetsAt: '2027-01-01T00:00:00.000Z' }),
       setLimitEur: async (value, actor) => {
         sets.push([value, actor])
         limitEur = value

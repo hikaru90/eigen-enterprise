@@ -6068,6 +6068,7 @@ export type CoreApiTools = {
   "settings.ai_monthly_limit_get": {
     input: Record<string, never>
     output: {
+      "budgetRequired": boolean
       "limitEur": number | null
       "resetsAt": string
       "spentEur": number | null
@@ -6078,6 +6079,7 @@ export type CoreApiTools = {
       "limit_eur": number | null
     }
     output: {
+      "budgetRequired": boolean
       "limitEur": number | null
       "resetsAt": string
       "spentEur": number | null

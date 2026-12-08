@@ -682,6 +682,26 @@ describe('fleet: desired state (level-triggered)', () => {
     for (const c of f.commits) expect(c).not.toMatch(/DDDD|EEEE/)
   })
 
+  it('the AI key never reaches os before the plan (no spending before the owner set a budget); a plan that fails holds it back', async () => {
+    const ai = { provider: 'opper' as const, llmBaseUrl: 'https://api.opper.ai/v3/compat', llmApiKey: 'sk-OPPER', llmModelChat: 'chat-1', llmModelEmbedding: 'embed-1' }
+    const plan = { maxSeats: 2, tiers: [{ fromSeats: 1, limits: { storageBytes: null, memories: null, coworkers: false, backups: false } }], upgrade: null }
+    const f = fakeHost({ managed: true })
+    const agent = new FleetAgent(f.host)
+    f.setAnswer(desired({ platformAi: ai, plan }))
+    const order: string[] = []
+    const log = f.host.log.bind(f.host)
+    f.host.log = async (type, ...rest) => { order.push(type); return log(type, ...rest) }
+    expect((await agent.poll()).ok).toBe(true)
+    expect(order.filter((t) => t === 'fleet.plan' || t === 'fleet.platform_ai')).toEqual(['fleet.plan', 'fleet.platform_ai'])
+
+    const g = fakeHost({ managed: true })
+    const held = new FleetAgent(g.host)
+    ;(held as unknown as { applyPlan: () => Promise<void> }).applyPlan = async () => { throw new Error('no disk') }
+    g.setAnswer(desired({ platformAi: ai, plan }))
+    await held.poll()
+    expect(g.secrets['os']?.['PLATFORM_LLM_API_KEY']).toBeUndefined()
+  })
+
   it('plan: os gets the limits as EE_PLAN, redeploys only on change, null removes it, absent leaves it', async () => {
     const f = fakeHost({ managed: true })
     const agent = new FleetAgent(f.host)

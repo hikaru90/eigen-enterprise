@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { assertWithinCompanyMonthlyLimit, companyMonthlyAi, parseStoredLimitEur, type CompanyMonthlyLimitDeps } from './company-monthly-limit'
-import { LlmDailyCapError } from './errors'
+import { isAiBudgetNotSetError, isLlmDailyCapError, LlmDailyCapError } from './errors'
 
 const BILLING = { currency: 'EUR', markup: 1.2, usdToEur: 0.9, rateDay: '2026-12-07' } as const
 
-function deps(input: { limit: number | null; usd?: number; on?: boolean; billing?: typeof BILLING | null; now?: string }) {
+function deps(input: { limit: number | null; usd?: number; on?: boolean; billing?: typeof BILLING | null; now?: string; plan?: boolean }) {
   const asked: string[] = []
   const d: CompanyMonthlyLimitDeps = {
     read: async () => ({ limitEur: input.limit, useEigenInference: input.on ?? true }),
+    budgetRequired: async () => input.plan ?? false,
     billing: async () => (input.billing === undefined ? BILLING : input.billing),
     providerUsdSince: async (since) => {
       asked.push(since.toISOString())
@@ -36,12 +37,23 @@ describe('the company’s monthly eigenInference limit', () => {
     }
   })
 
+  it('on a hosted plan nothing is spent before somebody set a budget; on its own key or with a budget it runs', async () => {
+    const unset = deps({ limit: null, plan: true })
+    const err = await assertWithinCompanyMonthlyLimit(unset.d).catch((e) => e)
+    expect(isAiBudgetNotSetError(err)).toBe(true)
+    expect(isLlmDailyCapError(new Error('turn failed', { cause: err }))).toBe(true)
+    expect(unset.asked).toEqual([])
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: null, plan: true, on: false }).d)).resolves.toBeUndefined()
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: 5, plan: true, usd: 1 }).d)).resolves.toBeUndefined()
+    expect(await companyMonthlyAi(unset.d)).toMatchObject({ limitEur: null, budgetRequired: true, spentEur: 0 })
+  })
+
   it('a limit without EUR billing fails loud, never as "no limit"', async () => {
     await expect(assertWithinCompanyMonthlyLimit(deps({ limit: 20, billing: null }).d)).rejects.toThrow(/EE_AI_BILLING_/)
   })
 
   it('reads the month for Settings; the count starts again on the 1st, across the year', async () => {
-    expect(await companyMonthlyAi(deps({ limit: 20, usd: 10 }).d)).toEqual({ limitEur: 20, spentEur: 10.8, resetsAt: '2027-01-01T00:00:00.000Z' })
+    expect(await companyMonthlyAi(deps({ limit: 20, usd: 10 }).d)).toEqual({ limitEur: 20, budgetRequired: false, spentEur: 10.8, resetsAt: '2027-01-01T00:00:00.000Z' })
     expect(await companyMonthlyAi(deps({ limit: null, billing: null }).d)).toMatchObject({ limitEur: null, spentEur: null })
   })
 

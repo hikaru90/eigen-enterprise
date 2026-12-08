@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { AiBudgetNotSetError, LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {
   BRIEFING_BOOTSTRAP_MESSAGES,
   CHAT_LLM_NOT_CONFIGURED_MESSAGE,
@@ -43,6 +43,11 @@ describe('chatErrorTerminalPayload', () => {
     })
     const payload = chatErrorTerminalPayload(wrapped)
     expect(payload.code).toBe('llm_not_configured')
+  })
+
+  it('a hosted company without an AI budget is its own kind (the chat links to the setting), never a plain cap', () => {
+    const wrapped = new Error('agent loop failed', { cause: new AiBudgetNotSetError() })
+    expect(chatErrorTerminalPayload(wrapped)).toMatchObject({ type: 'error', code: 'ai_budget_not_set' })
   })
 
   it('a member over the daily AI cap reads the plain allowance message (tagged llm_daily_cap), through wrapped causes', () => {

@@ -534,7 +534,8 @@ export class AssistantChat {
         // Missing provider configuration gets a door, not just a wall: link to setup.
         const notConfigured = err instanceof ChatStreamError && err.code === 'llm_not_configured'
         if (notConfigured) this.providerReady = false
-        this.#append(failedTurn(message, notConfigured ? { providerSetup: true } : undefined))
+        const noBudget = err instanceof ChatStreamError && err.code === 'ai_budget_not_set'
+        this.#append(noBudget ? failedTurn(m.chat_ai_budget_not_set(), { aiBudget: true }) : failedTurn(message, notConfigured ? { providerSetup: true } : undefined))
       }
       return 'failed'
     } finally {

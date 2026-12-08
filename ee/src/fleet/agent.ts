@@ -336,11 +336,14 @@ export class FleetAgent {
     await step('localToken', () => this.applyLocalToken())
     await step('pollSeconds', () => this.applyPollSeconds(d.pollSeconds))
     if (d.suspended !== undefined) await step('suspended', () => this.applySuspended(d.suspended!))
-    if (d.platformAi !== undefined) await step('platformAi', () => this.applyPlatformAi(d.platformAi!))
+    // The plan and the billing before the AI key: on a plan os spends nothing until the owner set a budget, and it
+    // must never hold the key without knowing that. A plan that did not get through holds the key back this time.
+    if (d.aiUsage !== undefined) await step('aiUsage', () => this.applyAiUsage(d.aiUsage!))
+    const before = errors.length
+    if (d.plan !== undefined) await step('plan', () => this.applyPlan(d.plan!))
+    if (d.platformAi !== undefined && (d.platformAi === null || errors.length === before)) await step('platformAi', () => this.applyPlatformAi(d.platformAi!))
     if (d.mail !== undefined) await step('mail', () => this.applyMail(d.mail!))
     if (d.domains !== undefined) await step('domains', () => this.applyDomains(d.domains!))
-    if (d.aiUsage !== undefined) await step('aiUsage', () => this.applyAiUsage(d.aiUsage!))
-    if (d.plan !== undefined) await step('plan', () => this.applyPlan(d.plan!))
     // Absent = a control plane that doesn't send claims: nothing to show, so nothing kept.
     await step('claims', () => this.host.saveClaims(d.claims ?? null))
     if (d.hostedAddress !== undefined) await step('hostedAddress', () => this.applyHostedAddress(d.hostedAddress!))
