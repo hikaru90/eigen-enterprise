@@ -10,6 +10,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Found there:** an ee that does not know `volume unlock` (rollback, older installer) would have locked the server out at the next boot. The boot unit now runs its own copy of ee and node in `/opt/ee/volume`.
 - **2026-12-08:** ee's client against eCloud's real routes and database, in one process: connect, the same key twice, a wrong server key and a blocked server refused.
 - **Not checked:** the deployed eCloud behind its proxy, x64, a server with much data.
+- **Release v0.5.69 (tag on `368711b1`):** CI gate, upgrade rehearsal and e2e green (80 passed, 6 skipped); GitHub build and publish green. eCloud side pushed (`26b0e39`), not deployed. From a worktree the gate needs `COMPOSE_PROJECT_NAME=eigenenterprise`, or compose tries to make a second test database container.
 - **Next:** owner approved the page and the release (2026-12-08). eCloud redeploy (needs `ADDRESS_HEADER`/`XFF_DEPTH`, in the compose file), update on cerberus, the button there, then the contract line.
 
 ## 2026-12-07 — Wish round 12-07 (both boards) → v0.5.68
