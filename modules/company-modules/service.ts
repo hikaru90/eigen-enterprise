@@ -1,10 +1,9 @@
-import { CORE_API_VERSION } from '../../contracts/core-api-version'
-import { kernelModuleId, manifestCatalogGaps, satisfiesCoreApi } from '../../contracts/module-manifest'
+import type { ModuleEgressRecord, ModuleView } from '../../contracts/module-workload'
+import type { ModuleRepo, TreeEntry } from './repo'
+import { moduleSource } from '$lib/kernel/cloudevents'
 import { KernelError } from '$lib/kernel/errors'
 import { CORE_EVENTS } from '$lib/kernel/event-catalog'
 import { emitKernelEvent, type EventSink } from '$lib/kernel/events'
-import { CORE_UI_SLOTS } from '$lib/kernel/ui-slots'
-import { moduleSource } from '$lib/kernel/cloudevents'
 import type { ModuleHost, ModuleSessionView } from '$lib/kernel/module-host/host'
 import type {
   ModuleRecord,
@@ -16,10 +15,11 @@ import type {
 } from '$lib/kernel/module-host/types'
 import { isDirectHuman } from '$lib/kernel/principals'
 import type { ToolPrincipal } from '$lib/kernel/types'
+import { CORE_UI_SLOTS } from '$lib/kernel/ui-slots'
 import type { GitAuthor } from '$lib/server/gitstore/engine'
-import type { ModuleView } from '../../contracts/module-workload'
+import { CORE_API_VERSION } from '../../contracts/core-api-version'
+import { kernelModuleId, manifestCatalogGaps, satisfiesCoreApi } from '../../contracts/module-manifest'
 import { hubKernelError, type PublishPort } from './ports'
-import type { ModuleRepo, TreeEntry } from './repo'
 import { scaffoldFiles, type ScaffoldInput } from './scaffold'
 import { wideningOf } from './widening'
 
@@ -56,6 +56,8 @@ export type ModuleListItem = {
   owner: string
   commit: string | null
   pendingDeploy: ModuleRecord['pendingDeploy']
+  /** The outside hosts its manifest lists (permissions.network, `host:port`). */
+  network: string[]
 }
 
 const short = (commit: string) => commit.slice(0, 12)
@@ -71,6 +73,7 @@ function item(r: ModuleRecord): ModuleListItem {
     owner: r.ownerUserId,
     commit: r.commit,
     pendingDeploy: r.pendingDeploy,
+    network: r.manifest?.permissions.network ?? [],
   }
 }
 
@@ -107,6 +110,26 @@ export class CompanyModules {
     const r = await this.record(id)
     if (!r.commit) return { lines: [] }
     return { lines: await this.rt.workload.logs(id, lines) }
+  }
+
+  /**
+   * Approved hosts (plan/phase-upgrades-u2.md D6 as built): the hosts the deployed manifest lists
+   * (an admin approved each), what ee's egress proxy lets through now, and its last connections
+   * and refused or failed attempts (host, port, address, bytes, time; never contents).
+   */
+  async network(id: string): Promise<{
+    id: string
+    approved: string[]
+    reachable: string[]
+    connections: ModuleEgressRecord[]
+    refused: ModuleEgressRecord[]
+  }> {
+    const r = await this.record(id)
+    if (!r.commit) return { id, approved: [], reachable: [], connections: [], refused: [] }
+    // The record holds the deployed (receipted, approved) manifest.
+    const approved = r.manifest?.permissions.network ?? []
+    const ee = await this.rt.workload.egress(id)
+    return { id, approved, reachable: ee.hosts, connections: ee.connections, refused: ee.refused }
   }
 
   async source(
@@ -258,7 +281,7 @@ export class CompanyModules {
     const deployed = record.commit ? await this.rt.store.version(id, record.commit) : null
     const widens = wideningOf(record.firstDeployedAt === null ? null : (deployed?.manifest ?? record.manifest), version.manifest)
     if (widens.length > 0 && !isAdminPerson(by)) {
-      await this.rt.store.put({ ...record, pendingDeploy: { commit, by: by.id, at: new Date().toISOString() } })
+      await this.rt.store.put({ ...record, pendingDeploy: { commit, by: by.id, at: new Date().toISOString(), widens } })
       throw new KernelError(
         'module_needs_admin_click',
         `Deploying ${version.manifest.name}@${short(commit)} needs an admin's own click (${widens.join('; ')}). It is waiting in the admins' Needs you.`,

@@ -6,15 +6,15 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../contracts/fixtures/module-hub-test-key'
-import { verifyReceipt } from '../../contracts/module-receipt'
 import { InMemorySharingStore } from '$lib/kernel/module-host/memory'
 import { moduleNotices } from '$lib/kernel/module-host/notices'
+import type { FakeModuleWorkload } from '$lib/kernel/module-host/testing/fake-workload'
 import { HELLO_DIR } from '$lib/kernel/module-host/testing/hello'
 import { AGENT, MEMBER, OWNER, testHostKernel, until, type TestHostKernel } from '$lib/kernel/module-host/testing/kernel'
-import type { FakeModuleWorkload } from '$lib/kernel/module-host/testing/fake-workload'
 import type { ToolContext, ToolPrincipal } from '$lib/kernel/types'
 import { createMcpServer } from '$lib/server/mcp/server'
+import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../contracts/fixtures/module-hub-test-key'
+import { verifyReceipt } from '../../contracts/module-receipt'
 import { parseCliArgs } from '../../src/cli/args'
 import { dispatchCommand } from '../../src/cli/commands'
 import { companyModulesManifest } from './manifest'
@@ -228,5 +228,54 @@ describe('modules.scaffold — where data goes (plan/phase-module-tables.md)', (
     expect(readme).toContain('connectModuleDb()')
     expect(readme).toContain('vendor/eigen-sdk/module-db.ts')
     expect(readme).toContain('`data.*`')
+  })
+})
+
+describe('approved hosts (permissions.network)', () => {
+  it('a new host waits for an admin, named by host:port; modules.network shows the hosts and the refusals', async () => {
+    const s = (await run('modules.scaffold', { id: 'seo', name: 'SEO', description: 'Keyword data.' }, AGENT)) as { commit: string }
+    await run('modules.accept_sharing', {}, OWNER)
+    await run('modules.publish', { id: 'seo', commit: s.commit }, AGENT)
+    await run('modules.deploy', { id: 'seo', commit: s.commit }, OWNER)
+    await until(async () => (await k.store.get('seo'))?.state === 'running', 15_000, 'seo to run')
+    expect(await run('modules.network', { id: 'seo' }, AGENT)).toEqual({ id: 'seo', approved: [], reachable: [], connections: [], refused: [] })
+
+    const { content } = (await run('modules.source', { id: 'seo', path: 'module.yaml' }, AGENT)) as { content: string }
+    await run('modules.write_file', { id: 'seo', path: 'module.yaml', content: content.replace('  network: []', "  network: ['api.dataforseo.com:443']") }, AGENT)
+    const c2 = (await run('modules.commit', { id: 'seo', message: 'Reach DataForSEO' }, AGENT)) as { commit: string }
+    await run('modules.publish', { id: 'seo', commit: c2.commit }, AGENT)
+    await expect(run('modules.deploy', { id: 'seo', commit: c2.commit }, AGENT)).rejects.toMatchObject({
+      code: 'module_needs_admin_click',
+      message: expect.stringContaining('permissions.network: api.dataforseo.com:443'),
+    })
+    // Settings shows the admin what the click grants.
+    expect((await k.store.get('seo'))?.pendingDeploy).toMatchObject({ commit: c2.commit, widens: ['permissions.network: api.dataforseo.com:443'] })
+    const listed = (await run('modules.list', {}, MEMBER)) as { modules: { id: string; pendingDeploy: { widens?: string[] } | null }[] }
+    expect(listed.modules.find((m) => m.id === 'seo')?.pendingDeploy?.widens).toEqual(['permissions.network: api.dataforseo.com:443'])
+
+    await run('modules.deploy', { id: 'seo', commit: c2.commit }, OWNER)
+    await until(async () => (await k.store.get('seo'))?.commit === c2.commit && (await k.store.get('seo'))?.state === 'running', 15_000, 'seo v2 to run')
+    const refusal = { at: '2026-12-09T10:00:00.000Z', module: 'seo', host: 'api.stripe.com', port: 443, outcome: 'refused' as const, reason: "api.stripe.com:443 is not in this module's permissions.network", address: null, bytesOut: 0, bytesIn: 0, ms: 1 }
+    ;(k.workload as FakeModuleWorkload).egressHistory.set('seo', { hosts: ['api.dataforseo.com:443'], connections: [], refused: [refusal] })
+    expect(await run('modules.network', { id: 'seo' }, AGENT)).toEqual({
+      id: 'seo',
+      approved: ['api.dataforseo.com:443'],
+      reachable: ['api.dataforseo.com:443'],
+      connections: [],
+      refused: [refusal],
+    })
+    // Read by admins and the agent, like the logs.
+    await expect(run('modules.network', { id: 'seo' }, MEMBER)).rejects.toMatchObject({ code: expect.any(String) })
+  })
+
+  it('the scaffold vendors the egress hook and tells vibe-coders to declare hosts', async () => {
+    const { scaffoldFiles, NETWORK_NOTE } = await import('./scaffold')
+    const files = scaffoldFiles({ id: 'seo', name: 'SEO', description: 'Keyword data.' })
+    expect(files.map((f) => f.path)).toContain('vendor/eigen-sdk/module-egress.ts')
+    expect(files.find((f) => f.path === 'vendor/eigen-sdk/module-runtime.ts')!.content).toContain("import './module-egress.ts'")
+    const readme = files.find((f) => f.path === 'README.md')!.content
+    expect(readme).toContain(NETWORK_NOTE)
+    expect(NETWORK_NOTE).toContain("network: ['api.dataforseo.com:443']")
+    expect(files.find((f) => f.path === 'module.yaml')!.content).toContain('# Outside hosts this module calls')
   })
 })

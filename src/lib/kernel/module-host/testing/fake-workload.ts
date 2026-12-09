@@ -1,3 +1,4 @@
+import type { ModuleWorkloadPort } from '../types'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,10 +12,10 @@ import {
   moduleWorkload,
   type DeployModuleRequest,
   type DryRunAnswer,
+  type ModuleEgressAnswer,
   type ModuleRunState,
   type ModuleView,
 } from '../../../../../contracts/module-workload'
-import type { ModuleWorkloadPort } from '../types'
 
 /**
  * TEST ONLY — a stand-in for ee's module verbs (plan/phase-upgrades-u2.md §5,
@@ -134,6 +135,13 @@ export class FakeModuleWorkload implements ModuleWorkloadPort {
 
   async logs(id: string, lines: number): Promise<string[]> {
     return this.require(id).lines.slice(-lines)
+  }
+
+  /** What a test set as ee's egress history (ee/src/egress.spec.ts tests the proxy itself). */
+  egressHistory = new Map<string, ModuleEgressAnswer>()
+  async egress(id: string): Promise<ModuleEgressAnswer> {
+    this.require(id)
+    return this.egressHistory.get(id) ?? { hosts: [], connections: [], refused: [] }
   }
 
   async remove(id: string, body: { author: string }): Promise<ModuleView> {

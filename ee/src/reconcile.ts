@@ -5,7 +5,7 @@ import { assertCapabilitiesInstalled } from './capabilities.ts'
 import { DeployRun, secretValues } from './deploys.ts'
 import { saveJournal, workloadEntry, type EeEvent, type Journal } from './journal.ts'
 import { LIVEKIT_INTERNAL_PORT, LIVEKIT_WORKLOAD, linkedEnv, type LinkState } from './livekit.ts'
-import { isModuleWorkload, reconcileModules } from './modules.ts'
+import { isModuleWorkload, reconcileModules, type EgressControl } from './modules.ts'
 import { CONTROL_GROUP, PATHS } from './paths.ts'
 import { generateSecret, renderEnvFile, type SecretMap } from './secrets.ts'
 import {
@@ -42,6 +42,8 @@ export type ReconcileContext = {
    * adds the active Drive app previews (in memory, never in the repo); default: applyEdge.
    */
   edge?: (input: CaddyInput) => Promise<void>
+  /** ee's egress proxy for modules with approved hosts (egress.ts; the daemon's own). */
+  egress?: EgressControl
 }
 
 /** Lazily started deploy record for one workload in one pass (a no-op pass records nothing). */
@@ -598,7 +600,7 @@ export async function reconcile(ctx: ReconcileContext): Promise<DesiredState> {
   }
 
   // ── Module path (plan/phase-upgrades-u2.md §5, modules.ts): receipt check, build, one slot, health gate.
-  errors.push(...(await reconcileModules({ sys, journal, secrets: ctx.secrets }, desired)))
+  errors.push(...(await reconcileModules({ sys, journal, secrets: ctx.secrets, ...(ctx.egress ? { egress: ctx.egress } : {}) }, desired)))
 
   journal.appliedRev = desired.rev
   await saveJournal(sys, journal)

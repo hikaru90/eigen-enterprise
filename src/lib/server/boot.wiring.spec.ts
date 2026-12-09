@@ -946,6 +946,7 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'modules.delete_file',
   'modules.deploy',
   'modules.logs',
+  'modules.network',
   'modules.publish',
   'modules.remove',
   'modules.scaffold',

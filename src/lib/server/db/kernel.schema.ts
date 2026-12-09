@@ -97,7 +97,7 @@ export const kernelModules = pgTable('kernel_modules', {
     enum: ['unpublished', 'publishing', 'deploying', 'connecting', 'running', 'failed', 'off'],
   }),
   deployedBy: text('deployed_by'),
-  pendingDeploy: jsonb('pending_deploy').$type<{ commit: string; by: string; at: string }>(),
+  pendingDeploy: jsonb('pending_deploy').$type<{ commit: string; by: string; at: string; widens?: string[] }>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 

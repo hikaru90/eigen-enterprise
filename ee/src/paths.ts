@@ -14,6 +14,8 @@ export const PATHS = {
   /** Root-only env files for one build step each (removed right after). */
   buildEnvDir: '/run/ee/build-env',
   controlSocketDir: '/run/ee/control',
+  /** Each company module's egress socket (egress.ts): /run/ee/egress/<id>/egress.sock, bind-mounted into its unit. */
+  egressDir: '/run/ee/egress',
   controlSocket: '/run/ee/control/ee.sock',
   unitDir: '/etc/systemd/system',
   caddyConfig: '/etc/caddy/ee.json',

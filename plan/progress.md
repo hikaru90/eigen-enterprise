@@ -2,6 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Company modules reach approved hosts: built (branch `t3/company-module-egress-allowlist`, not merged, not released)
+
+- **Built** (owner decision below; as-built in `plan/phase-upgrades-u2.md` §10a, D6 struck through): `permissions.network: ['api.dataforseo.com:443']` (exact `host:port`, no wildcards, IPs or local names, max 16); a new host is a widening an admin approves, and Settings → Company modules now shows what a waiting deploy grants ("reach api.dataforseo.com:443 on the internet"); ee's daemon runs an egress proxy (`ee/src/egress.ts`): one unix socket per module bind-mounted into its unit, which stays `PrivateNetwork=yes`, `IPAddressDeny=any`, AF_UNIX only; CONNECT only, exactly the approved `host:port`, DNS resolved by ee and refused when any address is private/loopback/link-local/metadata (connects to the checked address: no rebinding); every connection and refusal logged as `ee egress {json}` without contents.
+- **Commits:** `7b5886de` (manifest, ee proxy, unit, SDK), `9c320d62` (read tool, widening shown, Settings, scaffold, locks), `d7d8d2e4` (plan).
+- **SDK:** `vendor/eigen-sdk/module-egress.ts` (imported by `module-runtime.ts`) points Node's own fetch at the socket through undici's global dispatcher hook: plain `fetch('https://…')` works, no TCP in the unit, no shim process, no dependency. Only https.
+- **Read tool:** `modules.network {id}` (admin, agent): approved hosts, what ee lets through now, last connections and refused attempts (ee: `GET /v1/modules/:id/egress`); Settings shows each module's hosts and its last five refusals. Scaffold README and module.yaml say how to declare hosts.
+- **Tests:** manifest parser (valid / 25 invalid entries), widening on a new host and port, a kernel run where an agent's deploy adding a host waits for an admin and `modules.network` reports, ee reconcile (socket opened with the receipted hosts, only that dir mounted, fails loud without the proxy, closed on stop/remove), the proxy over a real unix socket (allow, deny, plain HTTP, IP targets, names resolving to 127.0.0.1 / 10.x / 169.254.169.254 / 192.168.x / ::ffff:127.0.0.1 / fd00:ec2::254), and a child Node process whose plain fetch reaches a local HTTPS server through the real proxy (refusal reason in `cause`). ee 822 tests, kernel/module specs, `npm run check` (only the 7 known env-type errors of a worktree without `.env`), lint, surface check, contract check. No e2e or component tests (not asked).
+- **Also regenerated:** `contracts/core-api.lock.json` + SDK (was missing `kernel.module_data_*` from the module-tables merge) and the host-surface lock (was missing the module-tables Settings messages).
+- **Decisions (log; owner may veto):** socket 0666 in a 0711 dir like the kernel's (the unit user is dynamic); a name with any non-public address is refused whole; refusal history kept in ee's memory since start (journald has every line); only the ee daemon serves egress sockets.
+- **Needs the owner / others:** modules scaffolded before this (the DataForSEO module if it already vendored the SDK) need the new `vendor/eigen-sdk/module-egress.ts` and `module-runtime.ts`. The Settings additions (widening list, hosts, refusals) are unreviewed visually. Not on any box.
+- **Next:** orchestrator review and merge; DataForSEO module declares `api.dataforseo.com:443`.
+
+## 2026-12-09 — Host OAuth service: Google / Microsoft sign-in for every module (S5; branch `t3/host-oauth-service`, not released)
 ## 2026-12-09 — Search Console module works end to end (merged into main, not released)
 
 - **Built** (`plan/phase-seo-modules.md` §2.1): `modules/search-console` is an official module (release.json 0.1.0, page `/m/search-console`). Its own tables via a module migration + journal (`mod_search_console`: property, page, daily_page, daily_query); a Postgres store on `ctx.db()` that passes the same spec as the in-memory one, run as the module role on the test DB. Google sign-in through the host OAuth service; new tools `search_console.connect`, `.sites`, `.add_property`, `.disconnect`, `.top_pages` next to status / sync_now / top_queries / page_report / changes. Page: connect, add a property, last sync + status, last 28 days' top queries and pages. Registered: pinned official list, ui-parity map (+ plan/parity-debt.md), host-surface lock, core-api lock + SDK, brain member/admin tool lists.
@@ -38,7 +51,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Not run:** e2e and component tests (not asked); not on any box.
 - **Next:** orchestrator review and merge; then the Search Console module on these tables.
 
-## 2026-12-09 — Company modules may reach approved hosts (decided, building)
+## 2026-12-09 — Company modules may reach approved hosts (decided; built: see the entry on top)
 
 - **Found (DataForSEO module):** company modules have no network at all (`permissions.network` must be `[]`, D6 of `plan/phase-upgrades-u2.md`; ee runs them with `PrivateNetwork=yes`, `IPAddressDeny=any`, AF_UNIX only), and no core tool can make an authenticated POST for them. So no hub module can talk to an outside service.
 - **Decided (owner):** approved hosts. A module lists the hosts it needs in `permissions.network` (`host:port`, e.g. `api.dataforseo.com:443`); adding a host is a widening an admin approves; ee lets the module reach only those hosts through an egress proxy it runs. This builds the allowlist D6 deferred.

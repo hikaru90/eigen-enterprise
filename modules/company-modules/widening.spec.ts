@@ -32,4 +32,19 @@ describe('wideningOf (D13: what needs an admin’s own click)', () => {
     moreRoles.provides.tools[0]!.roles = ['admin', 'member']
     expect(wideningOf(narrower, moreRoles)).toEqual(['provides.tools.greet.roles: member'])
   })
+
+  it('a new approved host is a widening, named by host:port; dropping one is not', async () => {
+    const m = await helloManifest()
+    const one = structuredClone(m)
+    one.permissions.network = ['api.dataforseo.com:443']
+    expect(wideningOf(m, one)).toEqual(['permissions.network: api.dataforseo.com:443'])
+    const two = structuredClone(one)
+    two.permissions.network = ['api.dataforseo.com:443', 'sandbox.dataforseo.com:443']
+    expect(wideningOf(one, two)).toEqual(['permissions.network: sandbox.dataforseo.com:443'])
+    // Another port on the same host is another host:port, so another approval.
+    const port = structuredClone(one)
+    port.permissions.network = ['api.dataforseo.com:8443']
+    expect(wideningOf(one, port)).toEqual(['permissions.network: api.dataforseo.com:8443'])
+    expect(wideningOf(two, one)).toEqual([])
+  })
 })

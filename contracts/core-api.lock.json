@@ -31745,6 +31745,37 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "read",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.network",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "external",
       "input": {
         "properties": {

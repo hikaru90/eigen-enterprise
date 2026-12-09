@@ -18,6 +18,7 @@ import {
   ModuleManifestError,
   parseModuleManifest,
   parseModuleManifestYaml,
+  parseNetworkTarget,
   providedEventType,
   providedToolName,
   RESERVED_MODULE_IDS,
@@ -209,8 +210,55 @@ describe('module.yaml v1: refused', () => {
     refused(valid({ uses: { tools: ['contacts.get', 'contacts.get'] } }), 'uses.tools')
   })
 
-  it('refuses network egress, too many secrets and ee-owned env names', () => {
-    refused(valid({ permissions: { network: ['api.stripe.com'] } }), 'permissions.network')
+  it('takes approved hosts as exact host:port', () => {
+    const m = parseModuleManifest(
+      valid({ permissions: { network: ['api.dataforseo.com:443', 'sandbox.dataforseo.com:8443'] } }),
+    )
+    expect(m.permissions.network).toEqual(['api.dataforseo.com:443', 'sandbox.dataforseo.com:8443'])
+    expect(parseNetworkTarget('api.dataforseo.com:443')).toEqual({ host: 'api.dataforseo.com', port: 443 })
+  })
+
+  it('refuses a network entry that is not an exact public host:port', () => {
+    for (const bad of [
+      'api.stripe.com', // no port
+      'api.stripe.com:', // empty port
+      'api.stripe.com:0',
+      'api.stripe.com:65536',
+      'api.stripe.com:0443', // leading zero
+      'api.stripe.com:https',
+      '*.stripe.com:443', // wildcard
+      'api.*.com:443',
+      'API.Stripe.com:443', // not lowercase
+      'https://api.stripe.com:443', // a URL, not a host
+      'api.stripe.com:443/v1',
+      '127.0.0.1:443', // IPs
+      '10.0.0.1:443',
+      '169.254.169.254:80',
+      '[::1]:443',
+      '::1:443',
+      'localhost:443', // local names
+      'db.localhost:5432',
+      'printer.local:443',
+      'metadata.google.internal:80',
+      'router.home.arpa:443',
+      'stripe:443', // single label
+      '-api.stripe.com:443',
+      'api.stripe.com.:443', // trailing dot
+      `${'a'.repeat(64)}.com:443`, // label too long
+      ' api.stripe.com:443',
+    ]) {
+      refused(valid({ permissions: { network: [bad] } }), 'permissions.network[0]')
+      expect(() => parseNetworkTarget(bad), bad).toThrow()
+    }
+    refused(
+      valid({ permissions: { network: ['api.stripe.com:443', 'api.stripe.com:443'] } }),
+      'permissions.network',
+    )
+    const many = Array.from({ length: 17 }, (_, i) => `api${i}.example-host.com:443`)
+    refused(valid({ permissions: { network: many } }), 'permissions.network')
+  })
+
+  it('refuses too many secrets and ee-owned env names', () => {
     const many = Array.from({ length: 11 }, (_, i) => `KEY_${i}`)
     refused(valid({ permissions: { secrets: many } }), 'permissions.secrets')
     for (const name of ['EE_MODULE_TOKEN', 'PATH', 'NODE_ENV', 'lower'])

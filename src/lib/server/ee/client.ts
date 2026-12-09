@@ -1,4 +1,6 @@
 import { request } from 'node:http'
+import { z } from 'zod'
+import { HOSTNAME as HOSTNAME_RULE } from '$lib/domains/hostname'
 import {
   deployModuleRequestSchema,
   dryRunAnswerSchema,
@@ -6,6 +8,7 @@ import {
   moduleAnswerSchema,
   moduleIdParam,
   moduleListAnswerSchema,
+  moduleEgressAnswerSchema,
   moduleLogsAnswerSchema,
   moduleLogsQuerySchema,
   removeModuleRequestSchema,
@@ -13,13 +16,12 @@ import {
   stopModuleRequestSchema,
   type DeployModuleRequest,
   type DryRunAnswer,
+  type ModuleEgressAnswer,
   type ModuleView,
   type RemoveModuleRequest,
   type StartModuleRequest,
   type StopModuleRequest,
 } from '../../../../contracts/module-workload'
-import { z } from 'zod'
-import { HOSTNAME as HOSTNAME_RULE } from '$lib/domains/hostname'
 
 /** ee's AppContract (ee/src/spec.ts), as it travels over the control API. */
 export type AppContract = {
@@ -777,6 +779,11 @@ export class EeClient {
     const q = moduleLogsQuerySchema.parse({ lines })
     const path = `/v1/modules/${encodeURIComponent(moduleIdParam.parse(id))}/logs?lines=${q.lines}`
     return moduleLogsAnswerSchema.parse(await this.call('GET', path)).lines
+  }
+  /** The hosts ee's egress proxy lets the module reach now, its last connections and refused attempts. */
+  async moduleEgress(id: string): Promise<ModuleEgressAnswer> {
+    const path = `/v1/modules/${encodeURIComponent(moduleIdParam.parse(id))}/egress`
+    return moduleEgressAnswerSchema.parse(await this.call('GET', path))
   }
   async removeModule(id: string, body: RemoveModuleRequest): Promise<ModuleView> {
     const path = `/v1/modules/${encodeURIComponent(moduleIdParam.parse(id))}`

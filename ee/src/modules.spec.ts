@@ -107,13 +107,28 @@ class Secrets {
   }
 }
 
-function setup(opts: { moduleHub?: { origin: string; publicKeys: string[] } } = {}) {
+/** ee's egress proxy as the reconcile sees it: what was opened and closed (egress.spec.ts tests the proxy). */
+class FakeEgress {
+  calls: string[][] = []
+  async open(id: string, hosts: readonly string[], socketPath: string) {
+    this.calls.push(['open', id, hosts.join(','), socketPath])
+  }
+  async close(id: string) {
+    this.calls.push(['close', id])
+  }
+  history(id: string) {
+    return { hosts: [`${id}.example.com:443`], connections: [], refused: [] }
+  }
+}
+
+function setup(opts: { moduleHub?: { origin: string; publicKeys: string[] }; egress?: FakeEgress | null } = {}) {
   const box = new ModuleBox()
   const journal: Journal = emptyJournal()
   const secrets = new Secrets()
   let desired: DesiredState = { rev: 'r0', workloads: [], routes: [], settings: settings(opts.moduleHub) }
   let revs = 0
-  const ctx = { sys: box, journal, secrets }
+  const egress = opts.egress === undefined ? new FakeEgress() : opts.egress
+  const ctx = { sys: box, journal, secrets, ...(egress ? { egress } : {}) }
   // The kernel has opened the module's socket directory.
   box.files.set(`${socketDirOf('hello')}/kernel.sock`, '')
   const reconcile = () => reconcileModules(ctx, desired, box)
@@ -131,6 +146,7 @@ function setup(opts: { moduleHub?: { origin: string; publicKeys: string[] } } = 
     },
     exclusive: (fn) => fn(),
     io: box,
+    ...(egress ? { egress } : {}),
   })
   /** The kernel writes the bundle into its hand-off dir. */
   const handOff = (r: ReturnType<typeof release>) => {
@@ -144,6 +160,7 @@ function setup(opts: { moduleHub?: { origin: string; publicKeys: string[] } } = 
   }
   return {
     box,
+    egress,
     journal,
     secrets,
     svc,
@@ -491,6 +508,48 @@ describe('the module path of every reconcile', () => {
     t.box.files.delete(`${socketDirOf('hello')}/kernel.sock`)
     await t.deploy(release())
     expect(view(await t.svc.get('hello')).error).toMatch(/has not opened its socket directory/)
+  })
+})
+
+describe('approved hosts (permissions.network): the egress socket, nothing else', () => {
+  const withHosts = (): ModuleManifestV1 => {
+    const m = helloManifest()
+    return { ...m, permissions: { ...m.permissions, network: ['api.dataforseo.com:443'] } }
+  }
+
+  it('opens the module its own egress socket with the receipted hosts and mounts only that dir', async () => {
+    const t = setup()
+    await t.deploy(release({ manifest: withHosts() }))
+    expect(view(await t.svc.get('hello'))).toMatchObject({ state: 'running', error: null })
+    expect(t.egress!.calls).toContainEqual(['open', 'hello', 'api.dataforseo.com:443', '/run/ee/egress/hello/egress.sock'])
+    const unit = t.box.files.get(`/etc/systemd/system/${UNIT}`)!
+    expect(unit).toContain('BindPaths=/run/ee/egress/hello:/run/ee-egress')
+    expect(unit).toContain('Environment="EE_MODULE_EGRESS_SOCKET=/run/ee-egress/egress.sock"')
+    expect(unit).toContain('RestrictAddressFamilies=AF_UNIX\n')
+    expect(unit).toContain('PrivateNetwork=yes')
+    expect(t.box.ran('chmod')).toContainEqual(['chmod', '666', '/run/ee/egress/hello/egress.sock'])
+    // The read verb: what the proxy keeps.
+    expect(await t.svc.egress('hello')).toEqual({ hosts: ['hello.example.com:443'], connections: [], refused: [] })
+  })
+
+  it('a module without hosts gets no socket (and an old one is closed); stop and remove close it', async () => {
+    const t = setup()
+    await t.deploy(release())
+    expect(t.box.files.get(`/etc/systemd/system/${UNIT}`)).not.toContain('ee-egress')
+    expect(t.egress!.calls).toEqual([['close', 'hello']])
+    t.egress!.calls = []
+    await t.svc.stop('hello', { author: 'user:ada', reason: 'person', sentence: 'Off.' })
+    expect(t.egress!.calls).toContainEqual(['close', 'hello'])
+    t.egress!.calls = []
+    await t.svc.remove('hello', { author: 'user:ada' })
+    expect(t.egress!.calls).toContainEqual(['close', 'hello'])
+  })
+
+  it('without ee\'s egress proxy a module with hosts fails loud and never runs', async () => {
+    const t = setup({ egress: null })
+    await t.deploy(release({ manifest: withHosts() }))
+    expect(view(await t.svc.get('hello')).error).toMatch(/lists hosts in permissions.network, but ee's egress proxy is not running/)
+    expect(t.box.units.get(UNIT) ?? 'inactive').not.toBe('active')
   })
 })
 

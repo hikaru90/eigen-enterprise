@@ -317,6 +317,8 @@ async function main(argv: string[]): Promise<void> {
       await ee.load()
       // Previews are never restored: whatever ran before this start is stopped and wiped.
       await ee.previews.wipe()
+      // Company modules' approved hosts (egress.ts): the daemon serves every egress socket.
+      ee.serveEgress()
       await startControlServer(ee)
       console.log(`ee daemon listening on ${PATHS.controlSocket}`)
       const tick = async () => {

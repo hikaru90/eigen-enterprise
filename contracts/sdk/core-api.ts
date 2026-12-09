@@ -5401,6 +5401,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "modules.network": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
   "modules.publish": {
     input: {
       "commit": string
@@ -7788,6 +7794,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "modules.get",
   "modules.list",
   "modules.logs",
+  "modules.network",
   "modules.publish",
   "modules.remove",
   "modules.scaffold",

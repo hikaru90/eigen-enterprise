@@ -30,7 +30,8 @@ import { fetchReleaseText, hostArch, installedOsRelease } from './upgrade.ts'
 import { UPGRADE_UNIT, upgradeRoute, UpgradeService, upgradeTraceOutcomes, type UpgradeServiceDeps } from './upgrade-job.ts'
 import { boxRollbackDeps, lastUpgradeOutcome } from './rollback-box.ts'
 import { RELEASE_PUBLIC_KEY_PEM } from './release-key.ts'
-import { ModuleService, moduleRoute, moduleSecretRefusal, type ModuleServiceDeps } from './modules.ts'
+import { EgressProxy, egressServedByDaemon } from './egress.ts'
+import { ModuleService, moduleRoute, moduleSecretRefusal, type EgressControl, type ModuleServiceDeps } from './modules.ts'
 import { usageRoute, usageTarget } from './usage.ts'
 import { RESTORE_UNIT } from './backup/restore.ts'
 import { ENCRYPT_UNIT } from './volume/layout.ts'
@@ -64,6 +65,11 @@ export class Ee {
   readonly previews: PreviewService
   /** Module workloads (modules.ts, plan/phase-upgrades-u2.md §5). */
   readonly modules: ModuleService
+  /**
+   * Approved hosts of company modules (egress.ts): only the daemon serves the egress sockets
+   * (serveEgress); another ee process only checks that the daemon serves them.
+   */
+  egress: EgressControl = egressServedByDaemon
   /** Settings → Encryption: the encrypted data volume (volume/, plan/phase-server-encryption.md). */
   readonly volume: VolumeService
   /** Restarts a hung live slot (watchdog.ts); the daemon runs its steps. */
@@ -188,6 +194,7 @@ export class Ee {
       },
       change: (message, author, mutate) => this.change(message, author, mutate),
       exclusive: (fn) => this.exclusive(fn),
+      egress: { history: (id) => this.egress.history(id) },
       ...moduleDeps,
     })
     this.volume = new VolumeService({
@@ -286,6 +293,11 @@ export class Ee {
     return next
   }
 
+  /** The daemon's own egress proxy (main.ts daemon): from now on this process serves the sockets. */
+  serveEgress(proxy: EgressControl = new EgressProxy()): void {
+    this.egress = proxy
+  }
+
   reconcile(): Promise<DesiredState> {
     return this.exclusive(async () => {
       // An install/upgrade in another process is switching slots (ee bootstrap → reconcile):
@@ -293,7 +305,7 @@ export class Ee {
       const held = await watchdogHeld(this.sys, (line) => console.error(line), process.pid)
       if (held) throw new ReconcileHeldError(`reconcile held off: ${held}; it runs again once that finishes`)
       try {
-        const d = await reconcile({ sys: this.sys, repo: this.repo, journal: this.journal, secrets: this.secrets, edge: (input) => this.loadEdge(input) })
+        const d = await reconcile({ sys: this.sys, repo: this.repo, journal: this.journal, secrets: this.secrets, edge: (input) => this.loadEdge(input), egress: this.egress })
         this.lastReconcileError = null
         return d
       } catch (err) {
