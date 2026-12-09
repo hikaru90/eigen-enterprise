@@ -2,6 +2,21 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Wish round 12-09 (both boards) → v0.5.75
+
+Owner: "integrate the next round of contributions for both ee machines over the mcp". Plan, owner answers, low-effort subagents, one worktree each, merged on `round-1209`. Migrations 0262, 0263.
+
+- **Brand review 500 (ee-one 9c014cdd; `112bfbd3`):** Jev requests had a fixed 15 s timeout, retried 3×, and the plain Error escaped as a raw 500. Now there's a typed `LlmTimeoutError` that isn't retried; the timeout is 15 s + 3 s per extra question, at most 60 s; batches go in parallel chunks of 8; the brand handler never rethrows raw (error report). Values untuned.
+- **Calendar week (ee-one 50af80bb, 7f900620; `2f131447`):** owner decision: **keep the Mon–Fri default**. Phones open a week on its first day (they used to open on the page with today, so Mon/Tue were gone). "Work week | Full week" is now a visible segmented control.
+- **Colleagues' events (cerberus d08fe8dc; `812ed363`, 0262):** owner decision: your calendar shows colleagues' events read-only. Company events show the title; busy ones show "Busy" with the colleague's name; private ones are hidden; no notes, location or guests. Per-person switch, on by default (`calendar.set_show_colleagues`); `calendar.list` follows it. Dashboard "today" and recap stay own-only.
+- **Delete questions (ee-one 58fe92b1; `286fb438`, 0263):** the wiki lint's questions are `created_via 'system'` and show "asked by the company brain", no longer as the owner. `questions.delete`: the author, an owner/admin, or for brain questions anyone addressed. **Changed:** the lint calls the questions service directly, not the registry tool. **Open:** deleting a brain question drops the lint's "already asked" record, so it may ask again.
+- **Notes no longer become to-dos (ee-one bb238b3f; `6ed0591c`):** owner decision: the thought category is now the decision kind `memory.thought_category` with per-call choices (new `offer` in decision kinds). The LLM category step and `strict-category-retry.ts` are removed. `task` is never offered at capture. **Behaviour change (announced):** automatic captures, including the agent's `memory.capture_thought`, never become to-dos; tasks only come from route → task, `memory.create_task`, or a person picking the category. `memory.input_route` criteria tightened.
+- **Drive video (ee-one b97e636f; `17ce1b47`):** mp4/m4v/webm/mov/ogv play in the viewer. Byte ranges (206/416) are streamed from storage. A partial range does not verify the encryption tag; a full read does.
+- **Download all (ee-one 6d0f6655; `df1258dd`):** "Download all (N)" streams a zip (fflate), members only, Drive access per file. Tool `messages.download_all`.
+- **Calls (cerberus 064bd8d7, eae3f907, ac5eafcc; `1cf78fa1`, `78752abc`, `b84ef224`):** Auto quality no longer passes `resolution: undefined` to LiveKit. "You're muted" hint after 0.5 s of speech while muted (separate mic analyser). The PWA only hangs up on a non-persisted pagehide; on return the audio and an ended mic resume, plus wake lock and mediaSession. **Not proven on devices.**
+- **Mail like Gmail (cerberus 1af6fc32; `7d8a1949`):** owner decision: fixed folder rail, full-width list, an open mail replaces the list with Back/Esc. **Removed (announced):** the "Hide folders / Hide mail list" toggles and their remembered choice. Their strings remain unused in messages/*.json.
+- **Contracts regenerated** (`82c95258`).
+
 ## 2026-12-09 — Gates on release only (owner: "only test fully on release, not on building")
 
 - **Decision / removal (announced):** a push without a `v*` tag runs no gate any more. The local CI gate (unit, check, lint) now runs only together with the release gate when a `v*` tag is pushed (`.githooks/pre-push`, `scripts/push.sh`, spec `scripts/tag-gate.spec.ts`). Agents run no test suites while building; testing happens at release.
