@@ -543,7 +543,8 @@ export function recordManifests(ctx, closures) {
     for (const f of c.files) {
       if (!/\.(svelte|[cm]?[jt]sx?)$/.test(f) || coveredElsewhere(f)) continue
       const p = path.join(root, f)
-      if (!fs.existsSync(p)) continue
+      // A directory can carry a source-like name (a package such as chart.js): only files have message keys.
+      if (!fs.existsSync(p) || !fs.statSync(p).isFile()) continue
       for (const k of messageKeysNamed(fs.readFileSync(p, 'utf8'), allKeys)) keys.add(k)
     }
     const db = c.db ?? reachesDb(c.files, c.packages)
