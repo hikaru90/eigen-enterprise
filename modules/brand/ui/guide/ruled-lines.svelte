@@ -45,7 +45,7 @@
       <!-- Empty, it is as tall as its placeholder needs (field sizing ignores the placeholder). -->
       <textarea
         rows={line === '' && hintFor(i).length > 40 ? 2 : 1}
-        class="{line === '' ? '' : 'field-sizing-content'} min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted-foreground/75 {guide.example ? 'placeholder:italic' : ''} {dense ? 'text-sm' : ''}"
+        class="{line === '' ? '' : 'field-sizing-content'} min-w-0 flex-1 resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted-foreground {guide.example ? 'placeholder:italic' : ''} {dense ? 'text-sm' : ''}"
         aria-label="{field.label[guide.locale]} {i + 1}"
         placeholder={hintFor(i)}
         value={line}

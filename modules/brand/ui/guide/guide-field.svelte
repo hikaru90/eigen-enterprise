@@ -159,7 +159,7 @@
     {#if options.length > 0}
       <div class="flex flex-col items-start gap-1.5">
         {#each options as o (o)}
-          {@const review = currentReview(g, reviewKey.text(guide.stepId, o), reviewAbout.text(o))}
+          {@const review = currentReview(g, reviewKey.text(guide.step.id, o), reviewAbout.text(o))}
           <div class="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
           <button
             type="button"

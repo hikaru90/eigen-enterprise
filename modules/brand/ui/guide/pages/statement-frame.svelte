@@ -5,6 +5,7 @@
   import { exampleOf, shownPlaceholder } from '../../../guide/placeholder'
   import { blanksOf, frameOf, joined, labelsOf, listOf, textOf } from '../../../guide/progress'
   import { stepById, type Field, type Frame, type Step } from '../../../guide/steps'
+  import DictationField from '$lib/voice/dictation-field.svelte'
 
   /**
    * A statement page (1.4 purpose, 2.2 vision; workbook pages 5 and 7): the sentence frame with its
@@ -66,6 +67,7 @@
   }
   const missing = $derived(chosen ? blanksOf(chosen.text[loc]).filter((b) => !textOf(g, b).trim()).map((b) => fieldOf(b).label[loc]) : [])
   const pieces = (template: string) => template.split(/(\{\w+\})/).filter(Boolean)
+  let statementEl = $state<HTMLTextAreaElement | null>(null)
 </script>
 
 <div class="flex flex-col gap-8">
@@ -97,14 +99,14 @@
                 <!-- Empty, the blank is as tall as its placeholder needs (field sizing ignores the placeholder). -->
                 <textarea
                   rows={value === '' && hint.length > (blanksOf(frame.text[loc]).length > 1 ? 45 : 90) ? 2 : 1}
-                  class="{value === '' ? '' : 'field-sizing-content'} w-full resize-none overflow-hidden border-b-2 border-foreground/60 bg-transparent pb-1 text-lg leading-snug outline-none placeholder:text-base placeholder:text-muted-foreground/75 focus:border-foreground sm:text-xl {guide.example ? 'placeholder:italic' : ''}"
+                  class="{value === '' ? '' : 'field-sizing-content'} w-full resize-none overflow-hidden border-b-2 border-foreground/60 bg-transparent pb-1 text-lg leading-snug outline-none placeholder:text-base placeholder:text-muted-foreground focus:border-foreground sm:text-xl {guide.example ? 'placeholder:italic' : ''}"
                   aria-label={f.label[loc]}
                   placeholder={hint}
                   {value}
                   disabled={!guide.canEdit}
                   oninput={(e) => setBlank(frame, blank, e.currentTarget.value.replace(/\n/g, ' '))}
                 ></textarea>
-                <span class="mt-1.5 text-center text-[0.6875rem] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{f.label[loc]}</span>
+                <span class="mt-1.5 text-center text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{f.label[loc]}</span>
                 {#each offers(blank) as offer (offer.from)}
                   <span class="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
                     <span class="text-xs text-muted-foreground">{m.brand_guide_from({ where: offer.from })}</span>
@@ -130,7 +132,7 @@
   {/each}
 
   <!-- Greyed below the frames, like on paper: each frame filled with the example company's blanks. -->
-  <div class="flex flex-col gap-1.5 text-lg leading-relaxed text-muted-foreground/70" data-testid="guide-frame-example">
+  <div class="flex flex-col gap-1.5 text-lg leading-relaxed text-muted-foreground" data-testid="guide-frame-example">
     <span class="text-xs tracking-[0.08em] uppercase">{m.brand_guide_for_example()}</span>
     {#each frames as frame (frame.id)}
       <p>
@@ -144,15 +146,18 @@
       <label for="guide-statement" class="text-sm font-medium">{result.label[loc]}</label>
       <span class="flex items-center gap-1.5 text-xs text-muted-foreground"><CornerLeftDown class="size-3.5" aria-hidden="true" />{m.brand_guide_into_framework()}</span>
     </div>
+    <DictationField field={statementEl} kind="textarea" disabled={!guide.canEdit} testid="guide-statement-voice">
     <textarea
+      bind:this={statementEl}
       id="guide-statement"
       rows="2"
-      class="field-sizing-content w-full resize-none bg-transparent text-lg leading-snug outline-none placeholder:text-muted-foreground/75 sm:text-xl"
+      class="field-sizing-content w-full resize-none rounded-sm bg-transparent pr-10 text-lg leading-snug outline-none focus:bg-background/60 placeholder:text-muted-foreground sm:text-xl"
       placeholder={m.brand_guide_statement_placeholder()}
       value={statement}
       disabled={!guide.canEdit}
       oninput={(e) => guide.set(result.id, e.currentTarget.value)}
     ></textarea>
+    </DictationField>
     <p class="text-sm text-muted-foreground" role="status" data-testid="guide-missing">
       {#if missing.length > 0}{m.brand_guide_still_empty({ list: missing.join(', ') })}{:else if chosen && statement !== joined(g, chosen.text, loc)}{m.brand_guide_statement_own()}{:else}{m.brand_guide_statement_joined()}{/if}
     </p>

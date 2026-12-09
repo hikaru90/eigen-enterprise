@@ -13,11 +13,11 @@ const jo = { id: 'jo', kind: 'human', roles: ['admin', 'member'] } as ToolPrinci
 const brain = { id: 'mara', kind: 'human', roles: ['admin', 'member'], via: 'brain' } as unknown as ToolPrincipal
 
 const START = { name: 'Holm Joinery', route: 'grown', decider: 'mara' }
-const KNOWN = { ...START, what: 'We build kitchens.', customer: 'Couples with old houses', problem: 'have crooked walls' }
+const KNOWN = { ...START, contributions: ['build kitchens that fit crooked walls'], what: 'We build kitchens.', why: 'We believe old houses deserve kitchens made for them.', customer: 'Couples with old houses', problem: 'have crooked walls' }
 const CANVAS = {
   purpose: 'To build kitchens that fit the house, so that old houses stay lived in.',
   vision: 'To be the first name here.',
-  values: [{ name: 'Craft', means: 'We repair.', costs: 'Hours.' }],
+  values: [{ name: 'Craft', means: 'We repair.', costs: 'Hours.' }, { name: 'Care', means: 'We call back.', costs: 'Evenings.' }, { name: 'Honesty', means: 'We say no.', costs: 'Orders.' }],
   audience: 'Couples with old houses.',
   difference: 'Who measures also builds.',
   proof: [{ text: 'A wall of kitchens' }],
@@ -60,7 +60,7 @@ describe('brand.guide_* tools', () => {
   it.each([
     [{ answers: { nonsense: 'x' } }, /not a field/],
     [{ answers: { route: 'sideways' } }, /must be one of new, grown, documented/],
-    [{ answers: { values: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }] } }, /values/],
+    [{ answers: { values: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }, { name: 'e' }, { name: 'f' }] } }, /values/],
     [{ answers: { colours: [{ hex: 'red' }] } }, /colours/],
     [{}, /Nothing to save/],
   ])('refuses %j', async (input, message) => {
@@ -74,11 +74,13 @@ describe('brand.guide_* tools', () => {
   it('lets only the decider decide, and never an assistant acting for them', async () => {
     await call('guide_save', { answers: KNOWN })
     await call('guide_decide', { step: 'start' }, jo)
-    await expect(call('guide_decide', { step: 'us' }, jo)).rejects.toThrow(/Mara decides/)
-    await expect(call('guide_decide', { step: 'us' }, brain)).rejects.toThrow(/own click/)
-    const guide = await call('guide_decide', { step: 'us' })
-    expect(statusOf(guide, stepById('us'))).toBe('decided')
-    expect(store.history.at(-1)).toMatchObject({ stepId: 'us', by: 'mara', answers: { what: 'We build kitchens.' } })
+    await expect(call('guide_decide', { step: 'customers' }, jo)).rejects.toThrow(/Mara decides/)
+    await expect(call('guide_decide', { step: 'customers' }, brain)).rejects.toThrow(/own click/)
+    await expect(call('guide_decide', { step: 'golden' })).rejects.toThrow(/not filled in/) // a thinking page is noted, never decided
+    const guide = await call('guide_decide', { step: 'customers' })
+    expect(statusOf(guide, stepById('customers'))).toBe('decided')
+    expect(statusOf(guide, stepById('golden'))).toBe('noted')
+    expect(store.history.at(-1)).toMatchObject({ stepId: 'customers', by: 'mara', answers: { customer: 'Couples with old houses' } })
   })
 
   it('counts a decision as an assumption until its test holds: the model for a text, the person for a fact', async () => {
@@ -96,9 +98,9 @@ describe('brand.guide_* tools', () => {
 
   it('puts the steps that rest on a changed answer in question, and asks the model whether they still hold', async () => {
     await call('guide_save', { answers: { ...KNOWN, ...CANVAS } })
-    await decideAll(['customers', 'purpose', 'vision'])
-    const guide = await call('guide_save', { answers: { customer: 'Hotels' } })
-    expect(['customers', 'purpose', 'vision'].map((id) => statusOf(guide, stepById(id)))).toEqual(['again', 'again', 'decided'])
+    await decideAll(['purpose', 'vision'])
+    const guide = await call('guide_save', { answers: { why: 'We believe hotels need kitchens too.' } })
+    expect(['purpose', 'vision'].map((id) => statusOf(guide, stepById(id)))).toEqual(['again', 'decided'])
     verdict = (kind) => (kind === 'brand.guide_holds' ? 'rewrite' : 'good')
     expect((await call('guide_review', { step: 'purpose' })).reviews['holds:purpose']!.verdict).toBe('rewrite')
   })
@@ -146,14 +148,14 @@ describe('brand.guide_* tools', () => {
 
   it('suggests values and voice positions with the decision model alone', async () => {
     await call('guide_save', { answers: { ...KNOWN, personality: 'A neighbour' } })
-    verdict = (kind, question) => (kind === 'brand.guide_value' ? (question.includes('Craft') ? 'shown' : 'not_shown') : 's5')
-    expect(await call('guide_suggest', { step: 'values' })).toEqual({ values: ['craft'] })
+    verdict = (kind, question) => (kind === 'brand.guide_value' ? (question.includes('Honesty') ? 'shown' : 'not_shown') : 's5')
+    expect(await call('guide_suggest', { step: 'valueList' })).toEqual({ values: ['honesty'] })
     expect(chat).not.toHaveBeenCalled()
   })
 
   it('suggests nothing before the company said what it does, and no proof at all', async () => {
     await call('guide_save', { answers: START })
-    await expect(call('guide_suggest', { step: 'purpose' })).rejects.toThrow(/First say what you do/)
+    await expect(call('guide_suggest', { step: 'purpose' })).rejects.toThrow(/First write What, how, why/)
     await call('guide_save', { answers: KNOWN })
     await expect(call('guide_suggest', { step: 'proof' })).rejects.toThrow(/only you can know/)
   })
@@ -161,8 +163,8 @@ describe('brand.guide_* tools', () => {
   it('says plainly that no AI is set up; writing and deciding go on without it', async () => {
     await call('guide_save', { answers: KNOWN })
     decide.mockRejectedValue(new LlmNotConfiguredError('no slot'))
-    await expect(call('guide_review', { step: 'us' })).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('no AI set up') })
-    expect((await call('guide_decide', { step: 'us' })).decisions.us!.tested).toBe(false)
+    await expect(call('guide_review', { step: 'customers' })).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('no AI set up') })
+    expect((await call('guide_decide', { step: 'customers' })).decisions.customers!.tested).toBe(false)
   })
 
   it('starts over without deleting, only by the decider', async () => {
@@ -187,6 +189,6 @@ describe('brand.guide_* tools', () => {
     expect(de.guideline).toContain('# Holm Joinery')
     expect(de.guideline).toContain('### Zweck (Annahme)')
     expect(de.guideline).toContain('### Vision (noch nicht entschieden)')
-    expect((await call<{ guideline: string }>('guide_get', {})).guideline).toContain('## Who we are')
+    expect((await call<{ guideline: string }>('guide_get', {})).guideline).toContain('## Brand Core')
   })
 })

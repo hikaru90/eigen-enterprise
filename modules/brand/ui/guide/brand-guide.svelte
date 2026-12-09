@@ -4,6 +4,7 @@
   import Lock from '@lucide/svelte/icons/lock'
   import { tick, untrack } from 'svelte'
   import { replaceState } from '$app/navigation'
+  import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
@@ -51,7 +52,8 @@
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('step', id)
     else url.searchParams.delete('step')
-    replaceState(url, {})
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query string
+    replaceState(`${resolve('/brand')}${url.search}`, {})
   }
 
   async function open(id: string) {

@@ -55,7 +55,7 @@
       <GuideArea {guide} id="why" label={label('why')} rows={6} grow={false} class="text-center text-[0.8125rem] leading-snug" />
     </div>
     <div class="absolute top-[86.2%] left-[25%] w-[50%] text-center">
-      <span class="block text-[0.6875rem] text-muted-foreground">{label('known')}</span>
+      <span class="block text-xs text-muted-foreground">{label('known')}</span>
       <GuideArea {guide} id="known" label={label('known')} rows={2} grow={false} class="text-center text-xs leading-snug italic" />
     </div>
   </div>

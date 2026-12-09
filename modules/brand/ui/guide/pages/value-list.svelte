@@ -62,7 +62,7 @@
       }}
     >
       <Plus class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <input class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/75" aria-label={ownField.label[loc]} placeholder={m.brand_guide_add_own_value()} bind:value={adding} />
+      <input class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" aria-label={ownField.label[loc]} placeholder={m.brand_guide_add_own_value()} bind:value={adding} />
       {#if adding.trim()}<button type="submit" class="text-sm font-medium">{m.brand_guide_add()}</button>{/if}
     </form>
   {/if}

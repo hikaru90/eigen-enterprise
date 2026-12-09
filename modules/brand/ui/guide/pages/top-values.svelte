@@ -66,7 +66,7 @@
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:flex-nowrap">
               <input
-                class="w-full min-w-0 bg-transparent text-[1.0625rem] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/75 sm:w-56 sm:shrink-0 {guide.example ? 'placeholder:italic' : ''}"
+                class="w-full min-w-0 bg-transparent text-[1.0625rem] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground sm:w-56 sm:shrink-0 {guide.example ? 'placeholder:italic' : ''}"
                 aria-label="{col('name').label[loc]} {i + 1}"
                 placeholder={hint('name', row, i)}
                 value={row.name ?? ''}
@@ -76,7 +76,7 @@
               <span class="hidden text-muted-foreground sm:inline" aria-hidden="true">—</span>
               <textarea
                 rows="1"
-                class="field-sizing-content w-full min-w-0 flex-1 resize-none bg-transparent outline-none placeholder:text-muted-foreground/75 {guide.example ? 'placeholder:italic' : ''}"
+                class="field-sizing-content w-full min-w-0 flex-1 resize-none bg-transparent outline-none placeholder:text-muted-foreground {guide.example ? 'placeholder:italic' : ''}"
                 aria-label="{col('means').label[loc]} {i + 1}"
                 placeholder={hint('means', row, i)}
                 value={row.means ?? ''}
@@ -86,7 +86,7 @@
             </div>
             <textarea
               rows="1"
-              class="field-sizing-content w-full resize-none bg-transparent text-sm text-muted-foreground outline-none placeholder:text-muted-foreground/60 sm:pl-[15.25rem] {guide.example ? 'placeholder:italic' : ''}"
+              class="field-sizing-content w-full resize-none bg-transparent text-sm text-muted-foreground outline-none placeholder:text-muted-foreground sm:pl-[15.25rem] {guide.example ? 'placeholder:italic' : ''}"
               aria-label="{col('costs').label[loc]} {i + 1}"
               placeholder={hint('costs', row, i)}
               value={row.costs ?? ''}
@@ -104,7 +104,7 @@
       {/if}
     </div>
 
-    <aside class="flex flex-col text-muted-foreground/70 {guide.example ? 'lg:invisible' : ''}" aria-label={m.brand_guide_for_example()}>
+    <aside class="flex flex-col text-muted-foreground {guide.example ? 'lg:invisible' : ''}" aria-label={m.brand_guide_for_example()}>
       <span class="mb-2 text-xs tracking-[0.08em] uppercase">{m.brand_guide_for_example()}</span>
       {#if KIND_NAME?.type === 'cards'}<span class="mb-1 text-lg italic">{KIND_NAME.options.find((o) => o.id === guide.shownKind)?.text[loc]}</span>{/if}
       {#each exampleRows as r, i (i)}

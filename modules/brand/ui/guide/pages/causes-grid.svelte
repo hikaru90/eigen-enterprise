@@ -23,9 +23,9 @@
       {#each field.options as o (o.id)}
         <div class="flex min-h-28 items-center bg-card px-7 py-5">
           <CircleWord picked={on.includes(o.id)} ghost={ghost.includes(o.id)} wide disabled={on.length >= max} class="flex-col gap-1 px-1 py-0.5" onclick={() => guide.toggle(field.id, o.id, on, max)}>
-            <span class="text-[0.6875rem] text-muted-foreground tabular-nums">{o.id} · {o.label[guide.locale]}</span>
+            <span class="text-xs text-muted-foreground tabular-nums">{o.id} · {o.label[guide.locale]}</span>
             <span class="text-sm leading-snug font-semibold tracking-[0.01em] uppercase">
-              {#each parts(o.text?.[guide.locale] ?? '') as p, i (i)}<span class={p.kw ? 'font-bold text-foreground' : 'text-foreground/55'}>{p.t}</span>{/each}
+              {#each parts(o.text?.[guide.locale] ?? '') as p, i (i)}<span class={p.kw ? 'font-bold text-foreground' : 'text-muted-foreground'}>{p.t}</span>{/each}
             </span>
           </CircleWord>
         </div>

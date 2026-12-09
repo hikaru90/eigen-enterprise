@@ -74,7 +74,6 @@
   const checking = $derived(guide.checking.has(step.id))
   const suggestNeeds = $derived(step.suggest?.needs ?? (step.id === 'valueList' ? ['what'] : ['what', 'customer', 'problem']))
   const canSuggest = $derived(suggestNeeds.every((id) => has(g, id)))
-  const offersSuggestions = $derived(step.suggest !== undefined || step.id === 'valueList')
   const suggestions = $derived(guide.suggested?.step === step.id ? (guide.suggested.texts ?? []) : [])
   const decider = $derived(people.find((p) => p.id === textOf(g, 'decider')) ?? null)
   const mayDecide = $derived(guide.canEdit && (step.id === 'start' || decider?.id === me))

@@ -2,6 +2,18 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Brand Core follows the workbook: the framework as home, nine screens drawn like its pages → v0.5.74
+
+- **Owner asked for:** the brand-strategy workbook (private, `docs/secret/branding`) as the module's process, all of it, visually and explained ("Our brand under company brand is a joke. Nothing is explained, nothing entices the user to really think deeply"). Every field gets placeholders that explain the page and the question, plus guidance. A new tab, Touchpoints, shows every company–customer touchpoint as a map. Concept: `plan/phase-brand-process.md` v4.
+- **Built (Brand Core, 1.1–3.3, `056e7636` + gate fixes):** `/brand` opens on the framework (three pillars × three parts) with "continue with" and the Show/Use cards. Each Core page is a screen drawn like the workbook page: golden circle (what, how, why, contributions, impact), causes, action verbs, purpose frame, timeline (now, 5, 10, 15 years, aspiration, ideal), vision frame (ideal or aspiration + category), experiences and feelings grid, value list to circle, top values (3–5, each with what it means and costs). Placeholders, worked examples for three kinds of company ("show an example"), earlier answers offered under the blanks, "show me how" (`brand.guide_suggest` with `sharpen`). Thinking pages (○) are noted, not decided. EN + DE. Content in `modules/brand/guide/content/`, screens in `modules/brand/ui/guide/pages/`.
+- **Tools:** `brand.guide_get` returns the framework and what was circled; `brand.guide_suggest` takes `sharpen`, and value suggestions moved to the value list (3.2). No new tool, no migration, no new decision kind.
+- **Changed for users (announced):** the step "Who we are" (`us`) is gone; its fields (what, known) now sit in 1.1 "What, how, why". The guideline text no longer sits beside the questions; it opens from the home ("Read the guideline as text"). Top values take 3 to 5 (were up to 3). A v0.5.72 "contribution" is read as the first line of the new contributions list (`guide/upgrade.ts`); nothing is deleted.
+- **Owner:** approved the look without reviewing every screen ("its fine … if its not good, i will let you know").
+- **Gate fixes:** faded/tiny text and focus styles on the new screens (a11y guard), dictation on the long answers and the statement (short list lines, value words and value cards named in the dictation guard; follow-up: dictation in the value cards), host-surface lock for the new messages, tool spec moved to the new steps, upgrade + placeholder spec, `brand-wide` e2e expects the home.
+- **Not done yet:** Positioning (4.1–6.2) and Persona (7.1–9.2) are still the v0.5.72 steps under their pillars; the framework check; the Touchpoints tab and its tools; German screenshots; AI paths only run against the mock gateway.
+- **Release note:** a local tag v0.5.73 on the `ai-credit` worktree (`829265a1`, prepaid AI credit, gate green 12-08) was never pushed; this release takes v0.5.74 on top of origin/main and leaves it alone. Local `main` holds 31 unpushed commits of another session (module tables, Search Console, DataForSEO, approved hosts); not pushed with this.
+- **Next:** Positioning the same way, then Persona, the check, Touchpoints.
+
 ## 2026-12-08 — Brand process: form with saving, decision model and both languages → v0.5.72
 
 - **Owner asked for:** a branding process every onboarded company can use, from research plus the Brand Workbook and Brand Canvas, not based on eigenEnterprise's own brand. Concept: `plan/phase-brand-process.md` (PROPOSED, third version).
