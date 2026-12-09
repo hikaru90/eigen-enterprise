@@ -1,6 +1,6 @@
 # Search data: a Search Console module and a DataForSEO module
 
-**Status:** PROPOSED, 2026-12-09. Nothing is built yet. The shape may still change (owner: "it's subject for change").
+**Status:** Search Console module BUILT on branch `t3/search-console-module` (2026-12-09, not merged, not released; as built: §2.1). DataForSEO: PROPOSED, nothing built. The shape may still change (owner: "it's subject for change").
 
 **Owner's words (2026-12-09):** "we kind of need a little database for SEO and for GEO … which subpages we have, which queries are being searched on Google, what we rank on, what the click-through rate is, total impressions … average position." DataForSEO "should be its own distinct module in the app store or the modules hub". "We wouldn't resell anything, the people would have to include their own account."
 
@@ -26,9 +26,20 @@ The Website module stays as it is. Both modules read our pages through the Websi
 - **Stored, not stored:** clicks and impressions are stored, CTR is calculated from them (an average of CTRs is wrong). Position is weighted by impressions when combined.
 - **Sync:** daily, re-pulling the last 3 days (Google still changes them); a one-time backfill of 16 months (Google keeps no more, so from then on our history is longer than Google's).
 - **Page totals and query rows are stored separately.** Google hides rare queries, so the query rows do not add up to a page's total.
-- **Tools:** `search_console.connect`, `.sync_now`, `.top_queries`, `.page_report`, `.changes` (what rose or fell). Settings page with "Connect Search Console".
+- **Tools:** `search_console.connect`, `.sync_now`, `.top_queries`, `.page_report`, `.changes` (what rose or fell). Settings page with "Connect Search Console". (As built: §2.1.)
 - **Google sign-in:** the authorization code + PKCE + refresh code in `modules/calendar/sync/oauth.ts` moves into `@eigen/host`, so every module can connect an account.
 - **Google review:** the scope is, as far as known, "sensitive", not "restricted": the review is free but takes days to weeks. Until then the sign-in shows "unverified app" and has a user cap. Fine for Kindred first.
+
+### 2.1 As built (2026-12-09)
+
+- **Official module** `modules/search-console` (release.json 0.1.0, mount `/m/search-console`), off until a company switches it on.
+- **Tables** (`migrations/0001_init.sql` + journal, run by the kernel as role `mod_search_console` into its own schema): `property`, `page`, `daily_page` (page totals, dimensions page,date) and `daily_query` (page,query,date[,country][,device]). The plan's one `daily` table became two, because page totals and query rows are stored separately (above). `property.sync_requested_at` holds sync_now's request.
+- **Store:** `db-store.ts` (Postgres, on `ctx.db()`) and `memory-store.ts` pass one shared spec (`store-contract.ts`); the Postgres one runs as the module role on the test DB (`db-store.pg.spec.ts`). `replaceDay` deletes and re-inserts both daily tables of the day in one transaction; sums are Σclicks, Σimpressions, Σ(position × impressions).
+- **Google sign-in:** the host OAuth service (S5): `ctx.oauth.client('search-console', { providers: { google: { scopes: [webmasters.readonly] } } })`. The admin who connects owns the grant; every property they add reads through it: `property.connection_id` = `google:<owner id>` (`connection.ts`), the access token comes from `accessToken(owner, 'google')`. Disconnecting deletes the grant and keeps the numbers; its properties then show "not connected" and their syncs fail loud until someone connects again.
+- **Tools (10):** `search_console.status`, `.connect` (returns Google's sign-in URL), `.sites` (properties the signed-in account sees, asks Google), `.add_property` (only a site that account sees and is verified for), `.disconnect`, `.sync_now`, `.top_queries`, `.top_pages` (added: the page needs it, every read has a tool), `.page_report`, `.changes`. connect / sites / add_property / disconnect are admin-only; the reads and sync_now are for members.
+- **Sync runs only in the background.** `search_console.sync_now` records a request on the property and returns (`queued`, or `running` when one is under way). The module's own tick (official.ts `start()`, every minute, outside any request; the same pattern as recap and repos, no new mechanism) runs every due property: never synced (a property just added starts its 16-month backfill), asked for, or no sync yet on Google's current day (daily; a failed sync is tried again the next day or at once with sync_now). `beginSync` is one UPDATE, so both blue/green slots never sync the same property at once.
+- **Page** `/m/search-console`: Connect, the signed-in account with Disconnect, the properties to add, the property's stored days, last sync and status with Sync now, and the last 28 days' top queries and top pages (clicks, impressions, CTR, position). A client of the tools only (run through the kernel registry as the signed-in member); plain markup, waiting for the owner's look review before component tests.
+- **Not built:** linking URLs to the Website module's pages (`page.website_page_id` stays empty), removing a property, choosing country/device on the page (the tool takes them), sitemaps.
 
 ## 3. DataForSEO module
 
