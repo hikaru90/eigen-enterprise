@@ -10,6 +10,7 @@ import HardDrive from '@lucide/svelte/icons/hard-drive'
 import Mail from '@lucide/svelte/icons/mail'
 import MessagesSquare from '@lucide/svelte/icons/messages-square'
 import Palette from '@lucide/svelte/icons/palette'
+import Search from '@lucide/svelte/icons/search'
 import Settings from '@lucide/svelte/icons/settings'
 import ShieldCheck from '@lucide/svelte/icons/shield-check'
 import Sparkles from '@lucide/svelte/icons/sparkles'
@@ -33,6 +34,7 @@ const ICONS: Record<string, Component> = {
   drive: HardDrive,
   calendar: CalendarDays,
   recap: Sunrise,
+  'search-console': Search,
   calls: Video,
   contacts: Contact,
   // Not modules, but areas with a page header (their mark).

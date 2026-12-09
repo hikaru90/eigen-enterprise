@@ -47,6 +47,7 @@ export const CORE_MODULE_IDS = [
   'orchestrator',
   'recap',
   'repos',
+  'search-console',
   'trace-hub',
   'traces',
   'website',
