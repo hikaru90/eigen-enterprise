@@ -124,6 +124,7 @@ describe('the module host with the hello fixture', () => {
         prepare: async () => {
           throw new Error('module x-hello: its migrations break the add-only rule, so none was run')
         },
+        ensure: async () => {},
       },
     })
     try {

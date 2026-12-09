@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { AGE_REPAIR_SQL } from '../age-repair.ts'
 import { PATHS } from '../paths.ts'
 import { mustRun, type System } from '../system.ts'
+import { ensureModuleRolesForDump } from './module-roles.ts'
 import { RESTORE_UNIT, restoreWorkDir, stageSnapshot, type ApplyProgress } from './restore.ts'
 import { runToFile, type BackupSources, type Manifest } from './snapshot.ts'
 import { BACKUP_SERVICE, BACKUP_TIMER, defaultSchedule, renderBackupService, renderBackupTimer } from './timer.ts'
@@ -115,6 +116,15 @@ export async function applyRestore(sys: System, id: string, progress: ApplyProgr
 
   await progress('restoring-database', `→ restoring the company database (${COMPANY_DB})`)
   await mustRun(sys, 'runuser', ['-u', 'postgres', '--', 'dropdb', '--if-exists', COMPANY_DB])
+  // Module roles (mod_*) own their schemas but are not in a pg_dump: on a fresh server create the
+  // missing ones bare first; the kernel gives them login and password at its start (module-roles.ts).
+  const roles = await ensureModuleRolesForDump({
+    dump: join(work, 'db.dump'),
+    work,
+    pgRestore: ['runuser', '-u', 'postgres', '--', 'pg_restore'],
+    psql: ['runuser', '-u', 'postgres', '--', 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'],
+  })
+  if (roles.length) await progress('restoring-database', `→ module roles present: ${roles.join(', ')}`)
   // --create recreates the database (owner role "os" exists from bootstrap; reconcile re-keys its password).
   await runToFile(['runuser', '-u', 'postgres', '--', 'pg_restore', '--create', '--exit-on-error', '--dbname=postgres'], join(work, 'pg_restore.log'), {
     stdinFile: join(work, 'db.dump'),

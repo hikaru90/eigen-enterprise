@@ -88,11 +88,15 @@ export async function testHostKernel(
   const pins: { id: string; entry: unknown; by: string }[] = []
   const runReports: { moduleId: string; bundleSha256: string; state: string }[] = []
   const prepared: Parameters<ModuleDatabasePort['prepare']>[0][] = []
+  const ensured: string[] = []
   const databases: ModuleDatabasePort = options.databases ?? {
     prepare: async (input) => {
       prepared.push(input)
       const name = `mod_${input.kernelId.replaceAll('-', '_')}`
       return { url: `postgres://${name}:test@localhost/test?host=%2Frun%2Fpostgresql` }
+    },
+    ensure: async (kernelId) => {
+      ensured.push(kernelId)
     },
   }
   const host = new ModuleHost({
@@ -161,6 +165,7 @@ export async function testHostKernel(
   return {
     runReports,
     prepared,
+    ensured,
     stateDir,
     registry,
     modules,

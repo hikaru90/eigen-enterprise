@@ -148,6 +148,13 @@ export type ModuleDatabasePort = {
     kernelId: string
     migrations: { tag: string; sql: string; hash: string }[]
   }): Promise<{ url: string }>
+  /**
+   * Brings the module's role and schema back to shape (login, password, limit, search_path,
+   * grants) without running migrations: at the os start for a module ee still runs, since a
+   * restore onto a fresh server brings the role back only as a bare NOLOGIN owner (ee
+   * backup/module-roles.ts).
+   */
+  ensure(kernelId: string): Promise<void>
 }
 
 /** The ee module verbs (contracts/module-workload.ts §5) the kernel calls. */
