@@ -2,15 +2,16 @@ import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import { m } from '$lib/paraglide/messages.js'
 
-export type MemorySurfaceTab = 'tasks' | 'projects'
+export type MemorySurfaceTab = 'projects'
 
 /**
  * The pages under /m/memory and where each belongs (wish b3333130 + 1010d6d6):
  *
  *  - projects   the Projects area (the sidebar's "Projects"): a Getting-Things-Done
  *               view of the tasks and projects the brain derives from thoughts —
- *               Tasks (everything assigned to me, the landing tab) and Projects
- *               (list, roadmap, project page). Not a tracker of its own.
+ *               one page (team, company projects, my todos; plan/phase-projects-gtd.md)
+ *               plus the roadmap and project pages. The Tasks tab became its Todos
+ *               (/m/memory/tasks redirects there). Not a tracker of its own.
  *  - brain      the company brain's own pages — what it knows (/m/memory/capture),
  *               what it took in, its settings. No sidebar entry and no Projects
  *               tab: reached from the Ask bar's brain icon, ⌘K and Settings.
@@ -26,12 +27,6 @@ export const MEMORY_TABS: ReadonlyArray<{
   href: Pathname
   description: () => string
 }> = [
-  {
-    id: 'tasks',
-    label: () => m.memory_tab_tasks(),
-    href: '/m/memory/tasks',
-    description: () => m.projects_tasks_line(),
-  },
   {
     id: 'projects',
     label: () => m.memory_tab_projects(),

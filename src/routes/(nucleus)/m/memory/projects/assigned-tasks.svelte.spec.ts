@@ -83,12 +83,12 @@ describe('Memory › Tasks: assigned between members', () => {
   it('forms post to the given page actions; nothing renders without assigned tasks', async () => {
     const screen = render(AssignedTasks, {
       assigned: { assignedToMe: [task({ update: null })], assignedByMe: [] },
-      action: '/m/memory/tasks',
+      action: '/m/memory/projects#todos',
     })
     const forms = [...screen.container.querySelectorAll('form')].map((f) =>
       f.getAttribute('action'),
     )
-    expect(forms).toEqual(['/m/memory/tasks?/complete', '/m/memory/tasks?/comment'])
+    expect(forms).toEqual(['/m/memory/projects?/complete#todos', '/m/memory/projects?/comment#todos'])
     await expect.element(page.getByTestId('assigned-task-seen')).not.toBeInTheDocument()
     screen.unmount()
     render(AssignedTasks, { assigned: { assignedToMe: [], assignedByMe: [] } })

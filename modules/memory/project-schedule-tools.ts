@@ -30,6 +30,7 @@ export type ProjectScheduleServices = {
     (i: { userId: string; projectEntityId: string; label: string; milestoneId?: string; targetDate?: string | null; linkedThoughtId?: string | null; rank?: number; completed?: boolean }) => Promise<unknown>
   >
   dismissProject: Fn<(userId: string, entityId: string) => Promise<void>>
+  setProjectStatus: Fn<(userId: string, entityId: string, status: 'active' | 'someday' | 'completed') => Promise<unknown>>
   setProjectFocus: Fn<(i: { userId: string; projectEntityId: string; afterProjectEntityId?: string | null }) => Promise<unknown>>
   orderTaskInProject: Fn<(i: { userId: string; projectEntityId: string; thoughtId: string; afterThoughtId?: string | null; rank?: number }) => Promise<unknown>>
   designateNextAction: Fn<(userId: string, entityId: string, thoughtId: string) => Promise<unknown>>
@@ -72,6 +73,7 @@ async function liveServices(): Promise<ProjectScheduleServices> {
     setProjectDeadline: (i) => timeline.setProjectDeadline(i),
     setProjectMilestone: (i) => timeline.setProjectMilestone(i),
     dismissProject: (u, id) => list.dismissProject(u, id),
+    setProjectStatus: (u, id, st) => list.updateProjectStatus(u, id, st),
     setProjectFocus: (i) => focus.setProjectFocus(i),
     orderTaskInProject: (i) => sequence.orderTaskInProject(i),
     designateNextAction: (u, id, t) => nextAction.designateNextAction(u, id, t),
@@ -135,6 +137,9 @@ const focusInput = z
     project_entity_id: projectId,
     after_project_entity_id: z.string().min(1).nullable().optional().describe('Place it after this active project of yours; null or left out = first.'),
   })
+  .strict()
+const projectStatusInput = z
+  .object({ project_entity_id: projectId, status: z.enum(['active', 'someday', 'completed']).describe('active = working on it, someday = parked, completed = done.') })
   .strict()
 const reviewInput = z
   .object({
@@ -274,6 +279,13 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
           ...(i.after_project_entity_id !== undefined ? { afterProjectEntityId: i.after_project_entity_id } : {}),
         }),
       'Reordered project focus',
+    ),
+    tool(
+      'memory.set_project_status',
+      'Move one of the person’s own projects to active, someday or completed (the Projects board’s columns).',
+      projectStatusInput,
+      (s, u, i) => s.setProjectStatus(u, i.project_entity_id, i.status),
+      'Changed a project’s status',
     ),
     tool(
       'memory.apply_project_review',

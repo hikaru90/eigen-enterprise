@@ -12,8 +12,10 @@ const at = (path: string) => routeRedirectFor(new URL(`https://os.test${path}`))
 
 describe('routeRedirectFor: every old URL keeps its target, status and query', () => {
   it.each([
-    ['/m/memory', 307, '/m/memory/tasks'],
-    ['/m/memory?x=1', 307, '/m/memory/tasks'],
+    ['/m/memory', 307, '/m/memory/projects'],
+    ['/m/memory?x=1', 307, '/m/memory/projects'],
+    ['/m/memory/tasks', 308, '/m/memory/projects#todos'],
+    ['/m/memory/tasks?event=e1&segment=overdue', 308, '/m/memory/projects?event=e1&segment=overdue#todos'],
     ['/settings/coworkers', 308, '/coworkers'],
     ['/settings/coworkers/x?a=1', 308, '/coworkers/x?a=1'],
     ['/settings/coworkers/a/b', 308, '/coworkers/a/b'],
@@ -36,7 +38,8 @@ describe('routeRedirectFor: every old URL keeps its target, status and query', (
   })
 
   it.each([
-    '/m/memory/tasks',
+    '/m/memory/projects',
+    '/m/memory/tasks/x',
     '/m/email/domains/d1',
     '/m/email/marketing/lists',
     '/m/email',
@@ -74,7 +77,7 @@ describe('handleRouteRedirects', () => {
   it('redirects HEAD like GET', async () => {
     expect(() =>
       handleRouteRedirects({ event: event('/m/memory', 'HEAD'), resolve } as never),
-    ).toThrow(expect.objectContaining({ status: 307, location: '/m/memory/tasks' }))
+    ).toThrow(expect.objectContaining({ status: 307, location: '/m/memory/projects' }))
   })
 
   it('passes other methods and other paths through to the route', async () => {
@@ -85,7 +88,7 @@ describe('handleRouteRedirects', () => {
     ).toBe('page')
     expect(
       await (
-        await handleRouteRedirects({ event: event('/m/memory/tasks'), resolve } as never)
+        await handleRouteRedirects({ event: event('/m/memory/projects'), resolve } as never)
       ).text(),
     ).toBe('page')
   })

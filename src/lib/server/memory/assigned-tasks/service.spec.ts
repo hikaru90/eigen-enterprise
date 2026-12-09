@@ -111,7 +111,7 @@ describe('assigned tasks', () => {
     expect(notify).toHaveBeenCalledWith('ony', expect.objectContaining({
       title: 'Alex assigned you a task',
       body: 'Send the Q4 deck · due 2026-11-21',
-      url: '/m/memory/tasks#assigned',
+      url: '/m/memory/projects#assigned',
       email: true,
     }))
   })

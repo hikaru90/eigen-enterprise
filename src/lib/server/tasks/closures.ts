@@ -195,7 +195,7 @@ export async function applaud(d: ApplauseDeps, viewerId: string, closureId: stri
     const text = title
       ? m.task_applause_notice({ name: who, title }, { locale })
       : m.task_applause_notice_private({ name: who }, { locale })
-    await d.notify(c.principalId, { title: text, body: text, url: '/m/memory/tasks', tag: `task-applause-${closureId}` })
+    await d.notify(c.principalId, { title: text, body: text, url: '/m/memory/projects#todos', tag: `task-applause-${closureId}` })
   }
   return { applause: await applauseCount(d.db, closureId) }
 }

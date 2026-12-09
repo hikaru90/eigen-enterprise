@@ -28,7 +28,7 @@ describe('RunLog', () => {
     render(RunLog, {
       runs: [
         base,
-        { ...base, id: 'b', triggerKind: 'assignment', threadUrl: null, taskUrl: '/m/memory/tasks#assigned-t1', costUsd: 1.5 },
+        { ...base, id: 'b', triggerKind: 'assignment', threadUrl: null, taskUrl: '/m/memory/projects#assigned-t1', costUsd: 1.5 },
         { ...base, id: 'c', triggerKind: 'dm', status: 'stopped', stopReason: 'daily_cap', threadUrl: null, hidden: true, costUsd: 0 },
         { ...base, id: 'd', triggerKind: 'assignment', status: 'stopped', stopReason: 'unavailable', threadUrl: null, hidden: true },
       ],
@@ -37,7 +37,7 @@ describe('RunLog', () => {
     await expect.element(rows.nth(0)).toHaveTextContent(/Rhythm · Done.*\$0\.012.*Open thread/)
     await expect.element(rows.nth(0).getByTestId('run-link')).toHaveAttribute('href', '/messages?c=c1&t=p1')
     await expect.element(rows.nth(1)).toHaveTextContent(/Assigned task · Done.*\$1\.50.*Open task/)
-    await expect.element(rows.nth(1).getByTestId('run-link')).toHaveAttribute('href', '/m/memory/tasks#assigned-t1')
+    await expect.element(rows.nth(1).getByTestId('run-link')).toHaveAttribute('href', '/m/memory/projects#assigned-t1')
     await expect.element(rows.nth(2)).toHaveTextContent(/Direct message · Stopped: daily cap reached.*In a conversation you're not in/)
     await expect.element(rows.nth(3).getByTestId('run-hidden')).toHaveTextContent("On a task that isn't yours")
   })

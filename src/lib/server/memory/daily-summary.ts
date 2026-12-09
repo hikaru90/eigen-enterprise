@@ -48,6 +48,6 @@ export function buildDailySummaryPush(
   return {
     title: 'Daily summary',
     body,
-    url: overdue > 0 ? '/m/memory/tasks?segment=overdue' : '/m/memory/tasks',
+    url: overdue > 0 ? '/m/memory/projects?segment=overdue#todos' : '/m/memory/projects#todos',
   }
 }

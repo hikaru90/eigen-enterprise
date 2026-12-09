@@ -20,7 +20,7 @@ export type { CoworkerRunEntry } from '$lib/ports/coworkers'
 
 
 /** Where the assigner finds a task (Memory › Tasks, its row). */
-export const taskUrlOf = (taskId: string) => `/m/memory/tasks#assigned-${encodeURIComponent(taskId)}`
+export const taskUrlOf = (taskId: string) => `/m/memory/projects#assigned-${encodeURIComponent(taskId)}`
 
 export function runEntry(row: CoworkerRunRow, visible: ReadonlySet<string>, readerId: string): CoworkerRunEntry {
   const shown = row.conversationId !== null && visible.has(row.conversationId)

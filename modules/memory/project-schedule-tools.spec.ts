@@ -10,6 +10,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
     setProjectDeadline: vi.fn(async (i: { projectEntityId: string; targetDate: string | null }) => ({ projectEntityId: i.projectEntityId, targetDate: i.targetDate })),
     setProjectMilestone: vi.fn(async () => ({ id: 'm1' })),
     dismissProject: vi.fn(async () => {}),
+    setProjectStatus: vi.fn(async () => ({ entityId: 'p1', status: 'someday' })),
     setProjectFocus: vi.fn(async () => ({ orderedProjectEntityIds: ['p1'] })),
     orderTaskInProject: vi.fn(async () => ({ projectEntityId: 'p1', orderedThoughtIds: ['t1'] })),
     designateNextAction: vi.fn(async () => {}),
@@ -75,6 +76,13 @@ describe('project, schedule and timeline tools', () => {
     expect(s.setProjectFocus).toHaveBeenLastCalledWith({ userId: 'ony', projectEntityId: 'p1' })
     await tool('memory.set_project_focus').handler(agent, { project_entity_id: 'p1', after_project_entity_id: 'p0' })
     expect(s.setProjectFocus).toHaveBeenLastCalledWith({ userId: 'ony', projectEntityId: 'p1', afterProjectEntityId: 'p0' })
+  })
+
+  it('moves a project between active, someday and completed', async () => {
+    const { s, tool, agent } = setup()
+    await tool('memory.set_project_status').handler(agent, { project_entity_id: 'p1', status: 'someday' })
+    expect(s.setProjectStatus).toHaveBeenLastCalledWith('ony', 'p1', 'someday')
+    await expect(tool('memory.set_project_status').handler(agent, { project_entity_id: 'p1', status: 'dismissed' })).rejects.toThrow()
   })
 
   it('applies a project review with the service defaults filled in', async () => {
