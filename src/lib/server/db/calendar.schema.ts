@@ -93,6 +93,8 @@ export const calendarPreferences = pgTable('calendar_preferences', {
   showWeekNumbers: boolean('show_week_numbers').notNull().default(false),
   reminderMinutes: integer('reminder_minutes').default(10),
   fullWeek: boolean('full_week').notNull().default(false),
+  /** Colleagues' events in the person's own calendar, read-only (0262). */
+  showColleagues: boolean('show_colleagues').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 

@@ -1779,6 +1779,13 @@
       "when": 1795200000261,
       "tag": "0261_project_completed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1795200000262,
+      "tag": "0262_calendar_show_colleagues",
+      "breakpoints": true
     }
   ]
 }

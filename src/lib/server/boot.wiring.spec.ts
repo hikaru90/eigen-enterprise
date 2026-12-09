@@ -435,6 +435,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calendar.remove_call',
   'calendar.set_default_visibility',
   'calendar.set_reminder',
+  'calendar.set_show_colleagues',
   'calendar.set_week_view',
   'calendar.settings_get',
   'calendar.sync_now',
