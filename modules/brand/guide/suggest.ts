@@ -41,19 +41,43 @@ export function suggestMessages(guide: Guide, step: Step, locale: Locale): ChatM
   ]
 }
 
+/**
+ * "Show me how" (plan §2): the language model rewrites the person's own answer once, taking our
+ * tip for what the decision model found into account. It keeps their content; it never decides.
+ */
+export function sharpenMessages(guide: Guide, step: Step, locale: Locale, answer: string, tip: string | null): ChatMessage[] {
+  if (!step.suggest) throw new GuideError('invalid', `There is nothing to sharpen for "${step.title.en}".`)
+  const system = [
+    'You help a company write its brand guideline. A person wrote the answer below; you show them how it could read sharper. They choose whether to take it.',
+    `The answer is ${step.suggest.task}.`,
+    `What a good one does: ${step.judge?.criterion ?? step.good?.en ?? ''}`,
+    tip ? `What to improve: ${tip}` : '',
+    'Keep the person’s own content and meaning; change the wording and the focus only. Use only what they and the company wrote. Invent no facts, numbers, customers, promises or history.',
+    'Plain everyday words, short sentences, no advertising language, no dashes, no exclamation marks.',
+    `Write in ${LANGUAGE[locale]}.`,
+    'Return JSON only: { "suggestions": ["…"] } with exactly one rewritten answer.',
+  ]
+  return [
+    { role: 'system', content: system.filter(Boolean).join('\n') },
+    { role: 'user', content: JSON.stringify({ the_answer: answer, the_company_wrote: writtenSoFar(guide, step.id) }, null, 1) },
+  ]
+}
+
 const output = z.object({ suggestions: z.array(z.string().trim().min(1).max(600)).length(SUGGESTIONS) }).strict()
+const sharpened = z.object({ suggestions: z.array(z.string().trim().min(1).max(600)).length(1) }).strict()
 
 export async function suggestTexts(
   deps: { chat: GuideChat; decide: GuideDecide },
-  input: { guide: Guide; step: Step; locale: Locale; userId: string },
+  input: { guide: Guide; step: Step; locale: Locale; userId: string; sharpen?: { answer: string; tip: string | null } },
 ): Promise<Suggestion[]> {
-  const messages = suggestMessages(input.guide, input.step, input.locale)
+  const messages = input.sharpen ? sharpenMessages(input.guide, input.step, input.locale, input.sharpen.answer, input.sharpen.tip) : suggestMessages(input.guide, input.step, input.locale)
+  const shape = input.sharpen ? sharpened : output
   let lastError = ''
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const response = await deps.chat({ userId: input.userId, messages, temperature: 0.8, task: 'branding.guide_suggest', responseFormat: 'json_object' })
+    const response = await deps.chat({ userId: input.userId, messages, temperature: input.sharpen ? 0.4 : 0.8, task: 'branding.guide_suggest', responseFormat: 'json_object' })
     let texts: string[]
     try {
-      texts = output.parse(parseLlmJsonPayload(extractChatContent(response))).suggestions
+      texts = shape.parse(parseLlmJsonPayload(extractChatContent(response))).suggestions
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err)
       console.warn('[brand.guide_suggest] attempt failed', { attempt, error: lastError.slice(0, 200) })

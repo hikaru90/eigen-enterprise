@@ -132,12 +132,12 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   await newOwner(context, page)
 
   // Brand is a system module and a Company section (8a2ddc1d; no sidebar entry: wish 95027aca);
-  // /brand opens on the guideline, the picker is its Style tab.
+  // /brand opens on the guideline's home (the workbook framework), the picker is its Style tab.
   await page.goto('/settings/org')
   await expect(page.getByTestId('shell-nav-brand')).toHaveCount(0)
   await expect(page.getByTestId('company-nav-brand')).toHaveAttribute('href', '/brand')
   await page.goto('/brand')
-  await expect(page.getByTestId('guide-step')).toBeVisible()
+  await expect(page.getByTestId('guide-home-page')).toBeVisible()
   await page.getByTestId('brand-tab-style').click()
   await expect(page.getByRole('heading', { name: 'Pick a direction' })).toBeVisible()
   await expect(page.getByText('The branding module is inactive')).toHaveCount(0)

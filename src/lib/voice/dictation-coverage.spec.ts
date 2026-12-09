@@ -47,6 +47,9 @@ const NO_DICTATION: Record<string, string> = {
   'src/lib/office/pptx/pptx-viewer.svelte':
     'speaker notes commit on change after taking the deck’s edit lock on focus; a dictated insert does not go through that flow yet (follow-up)',
   'modules/brand/routes/brand/editor/[setId]/+page.svelte': 'design token values (colours, sizes, font names)',
+  'modules/brand/ui/guide/ruled-lines.svelte': 'one short line per row on the ruled page (a contribution, a cause), Enter starts the next: the longer answers of the guide (guide-area, the statement) take dictation',
+  'modules/brand/ui/guide/pages/value-list.svelte': 'one value word added to the list',
+  'modules/brand/ui/guide/pages/top-values.svelte': 'a value name and two short lines per card (follow-up: dictation in the value cards)',
   'modules/brand/routes/brand/extract/source-options.svelte': 'a web address (www.example.com)',
   'modules/brand/routes/brand/extract/specimen-mini.svelte': 'a type specimen preview, not a form',
   'modules/messages/routes/messages/+page.svelte':

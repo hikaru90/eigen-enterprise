@@ -10,7 +10,7 @@ export type Suggested = { texts?: { text: string; verdict: string }[]; values?: 
 export type GuideApi = {
   save(change: GuideChange, leaving?: boolean): Promise<Guide>
   review(step: string): Promise<Guide>
-  suggest(step: string, locale: Locale): Promise<Suggested>
+  suggest(step: string, locale: Locale, sharpen?: boolean): Promise<Suggested>
   decide(step: string): Promise<Guide>
   reset(): Promise<Guide>
   addPicture(mime: string, dataB64: string): Promise<string>
@@ -25,7 +25,7 @@ export function guideApi(what: string, f: typeof fetch = fetch): GuideApi {
   return {
     save: (change, leaving = false) => call('PATCH', '', change, leaving),
     review: (step) => call('POST', '/review', { step }),
-    suggest: (step, locale) => call('POST', '/suggest', { step, locale }),
+    suggest: (step, locale, sharpen = false) => call('POST', '/suggest', sharpen ? { step, locale, sharpen } : { step, locale }),
     decide: (step) => call('POST', '/decide', { step }),
     reset: () => call('DELETE', ''),
     addPicture: async (mime, dataB64) => (await call<{ pictureId: string }>('POST', '/pictures', { mime, dataB64 })).pictureId,

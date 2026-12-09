@@ -2,7 +2,7 @@ import type { GuideApi, GuideChange, Suggested } from './guide-api'
 import { SvelteSet } from 'svelte/reactivity'
 import type { ShownError } from '$lib/errors/agent-report'
 import { brandShownError } from '../routes/brand/brand-errors'
-import { answerReview, has, mergeConfirmed, needsReview, nextOpen, rowsOf, testHolds, textOf, type Guide, type Today } from './progress'
+import { answerReview, has, mergeConfirmed, needsReview, rawListOf, rowsOf, testHolds, textOf, type Guide, type Today } from './progress'
 import { STEPS, stepById, type Answer, type Kind, type Locale, type Step } from './steps'
 
 /**
@@ -15,7 +15,12 @@ const SAVE_AFTER_MS = 1_200
 
 export class GuideState {
   guide = $state.raw<Guide>(null as unknown as Guide)
-  stepId = $state('start')
+  /** The step on screen; null is the framework (the home of Company → Brand). */
+  stepId = $state<string | null>(null)
+  /** "Show an example": the page shows a worked example of one example company, greyed, where nothing is written yet. */
+  example = $state(false)
+  /** The example company shown, when the person switched it on the page; else the one chosen at Start. */
+  exampleKind = $state<Kind | null>(null)
   /** idle = everything is saved. */
   saving = $state<'idle' | 'waiting' | 'saving' | 'failed'>('idle')
   saveError = $state<ShownError | null>(null)
@@ -23,7 +28,7 @@ export class GuideState {
   readonly checking = new SvelteSet<string>()
   checkError = $state<ShownError | null>(null)
   suggesting = $state(false)
-  suggested = $state.raw<(Suggested & { step: string }) | null>(null)
+  suggested = $state.raw<(Suggested & { step: string; sharpen?: boolean }) | null>(null)
   deciding = $state(false)
   /** The step whose weak answer the decider was shown once; the next click decides anyway. */
   warned = $state<string | null>(null)
@@ -39,16 +44,22 @@ export class GuideState {
     readonly locale: Locale,
     readonly canEdit: boolean,
     private readonly api: GuideApi,
+    initialStep: string | null = null,
   ) {
     this.guide = initial
-    this.stepId = nextOpen(initial) ?? 'start'
+    this.stepId = initialStep && STEPS.some((s) => s.id === initialStep) ? initialStep : null
   }
 
   get step(): Step {
-    return stepById(this.stepId)
+    return stepById(this.stepId ?? 'start')
   }
+  /** The example company of the guideline (chosen at Start). */
   get kind(): Kind {
     return (textOf(this.guide, 'kind') || 'software') as Kind
+  }
+  /** The example company the page shows now. */
+  get shownKind(): Kind {
+    return this.exampleKind ?? this.kind
   }
   get hasHistory(): boolean {
     return ['grown', 'documented'].includes(textOf(this.guide, 'route'))
@@ -83,6 +94,16 @@ export class GuideState {
     while (rows.length <= index) rows.push({})
     rows[index]![column] = value
     this.set(id, rows)
+  }
+  /** One line of a `lines` field; the list keeps one empty line at its end while there is room. */
+  setLine(id: string, index: number, value: string): void {
+    const lines = [...rawListOf(this.guide, id)]
+    while (lines.length <= index) lines.push('')
+    lines[index] = value
+    this.set(id, lines)
+  }
+  removeLine(id: string, index: number): void {
+    this.set(id, rawListOf(this.guide, id).filter((_, i) => i !== index))
   }
   toggle(id: string, option: string, now: string[], max = Infinity): void {
     if (now.includes(option)) this.set(id, now.filter((o) => o !== option))
@@ -183,13 +204,13 @@ export class GuideState {
     }
   }
 
-  async suggest(step: Step): Promise<void> {
+  async suggest(step: Step, sharpen = false): Promise<void> {
     this.suggesting = true
     this.suggested = null
     this.actionError = null
     try {
       await this.flush()
-      this.suggested = { step: step.id, ...(await this.api.suggest(step.id, this.locale)) }
+      this.suggested = { step: step.id, sharpen, ...(await this.api.suggest(step.id, this.locale, sharpen)) }
       const { scales } = this.suggested
       if (scales) this.set('scales', [{ ...scales, ...rowsOf(this.guide, 'scales')[0] }])
     } catch (err) {
@@ -244,7 +265,7 @@ export class GuideState {
     try {
       await this.flush()
       this.guide = await this.api.reset()
-      this.stepId = 'start'
+      this.stepId = null
       this.suggested = null
     } catch (err) {
       this.actionError = brandShownError(err)

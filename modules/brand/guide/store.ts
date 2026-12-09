@@ -5,6 +5,7 @@ import { asc, eq, isNull, sql } from 'drizzle-orm'
 import { brandGuideDecisions, brandGuidePictures, brandGuides } from '$lib/server/db/brand.schema'
 import type { AppDatabase } from '$lib/server/db/context'
 import { emptyGuide, mergeConfirmed, type Decision, type Guide, type Review, type Today } from './progress'
+import { upgradeAnswers } from './upgrade'
 
 /**
  * The company's one open brand guideline (migration 0254). Saving merges by field in one statement,
@@ -42,7 +43,8 @@ export class InMemoryGuideStore implements GuideStore {
     if (this.guide?.id !== guideId) throw new Error(`Brand guideline ${guideId} is not open.`)
   }
   async open(): Promise<Guide | null> {
-    return structuredClone(this.guide)
+    const g = structuredClone(this.guide)
+    return g && { ...g, answers: upgradeAnswers(g.answers) }
   }
   async save(patch: GuidePatch): Promise<Guide> {
     return this.write((g) => ({
@@ -88,7 +90,7 @@ export class DbGuideStore implements GuideStore {
     for (const d of rows) decisions[d.stepId] = { own: d.ownMark, before: d.beforeMark, tested: d.tested, by: d.decidedBy, at: d.decidedAt.toISOString() }
     return {
       id: row.id,
-      answers: row.answers as Record<string, Answer>,
+      answers: upgradeAnswers(row.answers as Record<string, Answer>),
       today: row.today as Record<string, Today>,
       confirmed: Object.keys(row.confirmed).filter((id) => row.confirmed[id]),
       reviews: row.reviews as Record<string, Review>,
