@@ -31,7 +31,7 @@ file's outcome) and every spec no change reached stand on HEAD; failed ones keep
 So a global trigger costs one full run, and a red run re-runs only what failed plus what the fix
 touches. The old single-base record (`{ base, deps }`) is read as every spec file on that base.
 
-## Content manifests (unit and components, `manifest.mjs`)
+## Content manifests (unit, components and e2e, `manifest.mjs`)
 
 A second, independent proof that a spec file need not run: a selected spec file is skipped when
 one of its last 8 **passing manifests** matches the content now. Either proof suffices; the
@@ -77,6 +77,37 @@ whether a migration blob is additive.
 Limits: a repo file a spec loads through Node's own `import()` from a package (outside Vitest's
 runner), a worker thread's modules, files under `build/`, `dist/`, `.svelte-kit/` a spec reads
 (the recorder ignores those, like the commit rule), and environment variables are not inputs.
+
+### Content manifests for e2e (`e2e.mjs`)
+
+The browser e2e run has the same second proof: after selection (also when a global trigger
+selected every file), a selected e2e file is skipped when one of its last 8 passing manifests
+matches the content now. `EE_GATE_FULL=1` skips matching but still records. The log (and
+`--dry-run`) says `manifest match: N of M selected file(s) skipped (still run: …)`. A matched
+file keeps its commit record as it is, like an unselected one: its recorded deps belong to its
+own commit, so it is not moved to HEAD (the next run selects it again and the manifest skips it
+again).
+
+An e2e file's manifest (suite `e2e`, same record format and storage):
+
+- **closure**: the file itself; every repo file its tests ran in the recording run (`raw-*.jsonl`
+  takes of that file: server V8 coverage, modules the browser requested, files with browser line
+  coverage); what its test process imports (`e2eTestDeps`); the startup set (`startup.json`
+  `files`: every e2e file depends on server start); every runtime file coverage cannot see
+  (non-code files under `src/` or `modules/`, as the commit rule's "blind" files); the listings
+  of `src/routes` and `modules` (a new route or module file changes what the app serves).
+- **messages**: as above, the keys the closure's files name.
+- **schema**: always (every e2e file runs against the migrated database).
+- **toolchain**: `package.json` / lockfile without the root version, Vite / Svelte / TS config,
+  `.npmrc`, inlang settings, `vendor/`, the Node version, plus the e2e global triggers
+  (`E2E_EVERYWHERE` in `core.mjs`: Playwright config, harness and data fixtures, mocks, the
+  e2e / migrate / ensure scripts, `static/`, `src/app.html`, the service worker, hooks, every root
+  `.env*`, the gate scripts). Not `scripts/test-cache/**`: it changes what runs, not results.
+
+No manifest: a file that did not pass, a file with no coverage take, a run without
+`startup.json` or `graph.json`, a file whose closure (or the startup set) holds a module that ran
+without a source map (`graph.json` `noMap`: its record is not trusted as complete), and a file
+whose inputs changed during the run. Recorded from the content at run start, dirty trees too.
 
 ## e2e: every file against the commit it last passed on
 

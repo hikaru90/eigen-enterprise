@@ -8,11 +8,15 @@
 // file touched; files that passed are recorded even when others failed. Harness, toolchain and
 // non-additive schema changes, code that runs at server start, a file never recorded and
 // EE_GATE_FULL=1 run the file(s) they concern.
+// Second proof (content manifests, manifest.mjs): a selected file whose recorded passing manifest
+// matches the content now is skipped too (also after a global trigger); every file that passed
+// with a complete record leaves one (dirty trees included: manifests are content, not commits).
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { mergeE2eRun, passedE2eFiles, selectE2e, toE2eState } from './core.mjs'
+import { diskReadRuntime, e2eClosure, matchManifests, recordManifests, startContext } from './manifest.mjs'
 import { mergeRanges } from './lines.mjs'
 import { changedSince, e2eTestDeps, forcedFull, linesSince, head, isCommit, noteSelection, playwrightReport, readJsonl, readState, resolveSince, root, treeClean, writeState } from './lib.mjs'
 
@@ -25,6 +29,8 @@ const allE2e = fs
   .sort()
 
 const startHead = head()
+// The content at run start: manifests are matched against it now and recorded from it after the run.
+const content = startContext('e2e')
 const state = toE2eState(readState('e2e'))
 
 /** @type {Record<string, { changed: string[], global: string | null }>} */
@@ -38,15 +44,36 @@ for (const at of new Set(Object.values(state.files).map((r) => r.at))) {
   if (state.lineMaps?.[at]) linesByBase[at] = linesSince(at, r.messageLines)
   for (const n of r.notes) log(`since ${at.slice(0, 12)}: ${n}`)
 }
-const sel = forcedFull()
-  ? { all: true, reason: 'full run asked for (EE_GATE_FULL=1)', files: allE2e, why: {} }
-  : selectE2e({ allE2e, state, changesByBase, testDeps: e2eTestDeps(allE2e), linesByBase })
+const testDeps = e2eTestDeps(allE2e)
+const sel = byContent(
+  forcedFull()
+    ? { all: true, reason: 'full run asked for (EE_GATE_FULL=1)', files: allE2e, why: {} }
+    : selectE2e({ allE2e, state, changesByBase, testDeps, linesByBase }),
+)
+
+/**
+ * Drops the selected files whose passing manifest matches the content now. Applies after a global
+ * trigger too (it selected everything; unchanged content still proves those files green). A
+ * matched file keeps its record as it is, like an unselected one (its deps belong to its own
+ * commit; moving it to HEAD would pair them with code they were not recorded on).
+ * @param {{ all: boolean, reason?: string, files: string[], why: Record<string, string> }} s
+ */
+function byContent(s) {
+  if (forcedFull() || s.files.length === 0) return s
+  const { matched, misses } = matchManifests(content, s.files)
+  const still = Object.entries(misses).filter(([, n]) => n > 0).map(([w, n]) => `${n}× ${w}`).join('; ')
+  log(`manifest match: ${matched.size} of ${s.files.length} selected file(s) skipped${still ? ` (still run: ${still})` : ''}`)
+  if (matched.size === 0) return s
+  const files = s.files.filter((f) => !matched.has(f))
+  const why = Object.fromEntries(files.map((f) => [f, s.why[f] ?? s.reason ?? 'selected']))
+  return { all: false, reason: '', files, why, matched: matched.size }
+}
 const bases = [...new Set(Object.values(state.files).map((r) => r.at))].map((b) => b.slice(0, 12)).join(', ') || 'none'
 
 const dry = process.argv.includes('--dry-run')
 if (sel.files.length === 0) {
-  log(`nothing to run: no e2e file ran any code changed since it last passed (on ${bases})`)
-  if (!dry) noteSelection({ suite: 'e2e', base: null, selected: 0, total: allE2e.length, reason: `bases ${bases}` })
+  log(sel.matched ? `nothing to run: every selected file matched a passing manifest (bases ${bases})` : `nothing to run: no e2e file ran any code changed since it last passed (on ${bases})`)
+  if (!dry) noteSelection({ suite: 'e2e', base: null, selected: 0, total: allE2e.length, reason: sel.matched ? `${sel.matched} skipped by manifest match; bases ${bases}` : `bases ${bases}` })
   process.exit(0)
 }
 if (sel.all && sel.reason) log(`all ${allE2e.length} files: ${sel.reason}`)
@@ -62,7 +89,7 @@ if (!dry) noteSelection({
   base: null,
   selected: sel.all ? 'all' : sel.files.length,
   total: allE2e.length,
-  reason: sel.reason || counts.slice(0, 3).map(([w, n]) => `${n}× ${w}`).join('; '),
+  reason: (sel.reason || counts.slice(0, 3).map(([w, n]) => `${n}× ${w}`).join('; ')) + (sel.matched ? `; ${sel.matched} skipped by manifest match` : ''),
 })
 
 if (process.argv.includes('--dry-run')) process.exit(0)
@@ -80,10 +107,11 @@ record()
 fs.rmSync(out, { recursive: true, force: true })
 process.exit(run.status ?? 1)
 
-/** Files that passed vouch for HEAD only when HEAD did not move and nothing was uncommitted. */
+/**
+ * Content manifests for every passing file (any tree), then the commit record: files that passed
+ * vouch for HEAD only when HEAD did not move and nothing was uncommitted.
+ */
 function record() {
-  if (head() !== startHead) return log('HEAD moved during the run; not recording it')
-  if (!treeClean()) return log('uncommitted changes; this run is not recorded')
   if (!fs.existsSync(playwrightReport) || fs.statSync(playwrightReport).mtimeMs < startedAt) {
     return log(`no Playwright report from this run (${playwrightReport}); not recording it`)
   }
@@ -96,12 +124,16 @@ function record() {
   }
   const startup = read('startup.json')
   const graph = read('graph.json')
+  const raw = readJsonl(out, 'raw')
+  recordContent(passed, raw, startup, graph)
+  if (head() !== startHead) return log('HEAD moved during the run; not recording it')
+  if (!treeClean()) return log('uncommitted changes; this run is not recorded')
   if (!startup || !graph) return log('the run left no startup/graph record; not recording it')
   /** @type {Record<string, Set<string>>} */
   const deps = Object.fromEntries(passed.map((f) => [f, new Set()]))
   /** @type {Record<string, Record<string, [number, number][]>>} executed lines per e2e file, over its tests */
   const lines = Object.fromEntries(passed.map((f) => [f, {}]))
-  for (const { file, files, lines: ran } of readJsonl(out, 'raw')) {
+  for (const { file, files, lines: ran } of raw) {
     if (!deps[file]) continue
     for (const f of files) deps[file].add(f)
     for (const [f, r] of Object.entries(ran ?? {})) lines[file][f] = mergeRanges([...(lines[file][f] ?? []), ...r])
@@ -121,4 +153,41 @@ function record() {
   )
   const failed = sel.files.length - passed.length
   log(`recorded ${passed.length} file(s) as green on ${startHead.slice(0, 12)}${failed ? `; ${failed} did not pass and keep their last green commit` : ''}`)
+}
+
+/**
+ * Records a manifest for each passing file whose record is complete (e2eClosure): what its tests
+ * ran (server V8 coverage + browser requests + browser line coverage), its test process imports,
+ * the startup set, the runtime files coverage cannot see. A module that ran without a source map
+ * in its closure, or a missing startup/graph record, leaves the file without one.
+ * @param {string[]} passed
+ * @param {{ file: string, files: string[], lines?: Record<string, unknown> }[]} raw
+ * @param {{ files: string[] } | null} startup
+ * @param {{ noMap?: string[] } | null} graph
+ */
+function recordContent(passed, raw, startup, graph) {
+  /** @type {Record<string, { takes: number, files: Set<string> }>} */
+  const ran = Object.fromEntries(passed.map((f) => [f, { takes: 0, files: new Set() }]))
+  for (const { file, files, lines } of raw) {
+    const r = ran[file]
+    if (!r) continue
+    r.takes++
+    for (const f of [...files, ...Object.keys(lines ?? {})]) r.files.add(f)
+  }
+  const diskRead = [...content.snap.hashes.keys()].filter(diskReadRuntime)
+  const closures = passed
+    .map((spec) =>
+      e2eClosure(spec, {
+        takes: ran[spec].takes,
+        files: [...ran[spec].files],
+        testDeps: testDeps[spec] ?? [],
+        startup: startup ? startup.files : null,
+        noMap: graph && Array.isArray(graph.noMap) ? graph.noMap : null,
+        diskRead,
+      }),
+    )
+    .filter((c) => c !== null)
+  const { recorded, changed } = recordManifests(content, closures)
+  const without = passed.length - closures.length
+  log(`content manifests: ${recorded} recorded${without ? `; ${without} passing file(s) without a complete record` : ''}${changed.length ? `; ${changed.length} whose inputs changed during the run` : ''}`)
 }

@@ -7,6 +7,11 @@ import {
   addManifest,
   buildManifest,
   digestPairs,
+  diskReadRuntime,
+  E2E_LISTINGS,
+  e2eClosure,
+  e2eGap,
+  inToolchain,
   graphGap,
   matchManifest,
   messageKeysNamed,
@@ -149,5 +154,46 @@ describe('inputs', () => {
   it('one record file per suite and spec', () => {
     expect(recordName('unit', 'a.spec.ts')).not.toBe(recordName('components', 'a.spec.ts'))
     expect(recordName('unit', 'a.spec.ts')).toMatch(/^[0-9a-f]{32}\.json$/)
+  })
+})
+
+describe('e2e manifests', () => {
+  const rec = { takes: 2, files: ['src/lib/a.ts'], testDeps: ['src/routes/e2e/helpers.ts'], startup: ['src/hooks.server.ts'], noMap: [], diskRead: ['modules/x/q.sql'] }
+
+  it('toolchain: common entries and the e2e triggers, never the cache scripts or Vitest files', () => {
+    expect(inToolchain('e2e', 'vite.config.ts')).toBe(true)
+    expect(inToolchain('e2e', 'playwright.config.ts')).toBe(true)
+    expect(inToolchain('e2e', 'static/logo.svg')).toBe(true)
+    expect(inToolchain('e2e', 'src/hooks.server.ts')).toBe(true)
+    expect(inToolchain('e2e', 'scripts/mock-gateway.mjs')).toBe(true)
+    expect(inToolchain('e2e', 'vitest.config.ts')).toBe(false)
+    expect(inToolchain('e2e', 'scripts/test-cache/e2e.mjs')).toBe(false)
+    expect(inToolchain('unit', 'playwright.config.ts')).toBe(false)
+    expect(inToolchain('unit', 'vitest.config.ts')).toBe(true)
+    expect(inToolchain('components', 'static/logo.svg')).toBe(true)
+  })
+
+  it('runtime files coverage cannot see', () => {
+    expect(diskReadRuntime('modules/email/templates/a.html')).toBe(true)
+    expect(diskReadRuntime('src/lib/a.ts')).toBe(false)
+    expect(diskReadRuntime('src/routes/e2e/data.json')).toBe(false)
+    expect(diskReadRuntime('scripts/x.json')).toBe(false)
+  })
+
+  it('closure: ran + test imports + startup + disk-read files + listings, always on the schema', () => {
+    const c = e2eClosure('src/routes/e2e/a.e2e.ts', rec)
+    expect(c?.files).toEqual(['modules/x/q.sql', 'src/hooks.server.ts', 'src/lib/a.ts', 'src/routes/e2e/a.e2e.ts', 'src/routes/e2e/helpers.ts'])
+    expect(c?.listings).toEqual(E2E_LISTINGS)
+    expect(c?.db).toBe(true)
+  })
+
+  it('no manifest when the record is incomplete', () => {
+    expect(e2eGap(rec)).toBeNull()
+    expect(e2eGap({ ...rec, startup: null })).toBe('no startup record')
+    expect(e2eGap({ ...rec, noMap: null })).toBe('no source-map record')
+    expect(e2eGap({ ...rec, takes: 0 })).toBe('no coverage take recorded for it')
+    expect(e2eGap({ ...rec, noMap: ['src/lib/a.ts'] })).toBe('src/lib/a.ts ran without a source map')
+    expect(e2eGap({ ...rec, noMap: ['src/hooks.server.ts'] })).toMatch(/without a source map/)
+    expect(e2eClosure('x.e2e.ts', { ...rec, noMap: ['src/lib/a.ts'] })).toBeNull()
   })
 })

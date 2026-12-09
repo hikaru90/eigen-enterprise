@@ -27,7 +27,7 @@ const VITEST_EVERYWHERE = [
 ]
 
 /** Browser e2e only: the harness, mock services and files the server sends as they are. */
-const E2E_EVERYWHERE = [
+export const E2E_EVERYWHERE = [
   /^playwright\.config\.[cm]?[jt]s$/,
   // The harness every file runs (global setup, the fixture-wrapped `test`) and data fixtures the
   // tests read from disk. Helper modules are not here: a file runs when it imports one (testDeps).
@@ -48,11 +48,11 @@ const E2E_EVERYWHERE = [
 ]
 
 /** Where code the e2e server runs lives. */
-const RUNTIME = /^(src|modules)\//
+export const RUNTIME = /^(src|modules)\//
 /** What the recorder can see: modules the dev server transforms. */
-const RECORDABLE = /\.([cm]?[jt]sx?|svelte)$/
+export const RECORDABLE = /\.([cm]?[jt]sx?|svelte)$/
 /** Never loaded by the running app. */
-const NOT_RUNTIME = /\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)(README|CHANGELOG)\.md$|^src\/routes\/e2e\//
+export const NOT_RUNTIME = /\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)(README|CHANGELOG)\.md$|^src\/routes\/e2e\//
 
 /** The root manifests a release commit (`[release] vX.Y.Z`) bumps. */
 const VERSIONED = new Set(['package.json', 'package-lock.json'])

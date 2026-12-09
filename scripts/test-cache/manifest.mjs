@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { E2E_EVERYWHERE, NOT_RUNTIME, RECORDABLE, RUNTIME } from './core.mjs'
 import { additiveMigration } from './derive.mjs'
 import { cacheDir, root } from './lib.mjs'
 
@@ -345,24 +346,51 @@ export function hashEntries(entries, hashes, sinceMs) {
 }
 
 const ENV_FILES = ['.env', '.env.local', '.env.test', '.env.test.local']
-const TOOLCHAIN = [
+/** Toolchain files every suite (Vite / Svelte / TS) stands on. */
+const TOOLCHAIN_COMMON = [
   /^vite\.config\.[cm]?[jt]s$/,
   /^svelte\.config\.[cm]?js$/,
   /^tsconfig(\..+)?\.json$/,
-  /^vitest(\.browser)?\.config\.[cm]?[jt]s$/,
-  /^vitest\.global-[^/]+$/,
-  /^scripts\/patch-vitest-browser-iframeid\.mjs$/,
   /^\.npmrc$/,
   /^project\.inlang\/settings\.json$/,
   /^vendor\//,
 ]
+const TOOLCHAIN_VITEST = [
+  /^vitest(\.browser)?\.config\.[cm]?[jt]s$/,
+  /^vitest\.global-[^/]+$/,
+  /^scripts\/patch-vitest-browser-iframeid\.mjs$/,
+]
+
+/**
+ * Is `file` part of the toolchain hash of `suite`? e2e: the common entries plus the e2e global
+ * triggers (core.mjs E2E_EVERYWHERE: Playwright config, harness, data fixtures, mocks, the
+ * e2e/migrate/ensure scripts, static/, app.html, service worker, hooks, .env*, gate scripts),
+ * never scripts/test-cache/** (it changes what is selected, not what a test does).
+ * @param {'unit'|'components'|'e2e'} suite
+ * @param {string} file repo-relative
+ */
+export function inToolchain(suite, file) {
+  if (TOOLCHAIN_COMMON.some((re) => re.test(file))) return true
+  if (suite === 'e2e') return !file.startsWith('scripts/test-cache/') && E2E_EVERYWHERE.some((re) => re.test(file))
+  return TOOLCHAIN_VITEST.some((re) => re.test(file)) || (suite === 'components' && file.startsWith('static/'))
+}
+
+/**
+ * A file the e2e server may read from disk or send as is (SQL, JSON, templates under src/ or
+ * modules/): coverage cannot see it, so every e2e closure holds all of them.
+ * @param {string} file repo-relative
+ */
+export function diskReadRuntime(file) {
+  return RUNTIME.test(file) && !RECORDABLE.test(file) && !NOT_RUNTIME.test(file)
+}
 
 /**
  * One hash over the toolchain: package.json + lockfile without the root version, the Vite /
  * Svelte / TS / Vitest configs and setup files, .npmrc, inlang settings, vendor/, the env files
  * Vite loads in test mode, the Node version; for components also static/ (served to the browser
- * by URL, outside the module graph).
- * @param {'unit'|'components'} suite
+ * by URL, outside the module graph); for e2e the e2e global triggers instead of the Vitest
+ * files (inToolchain) and every root `.env*` on disk.
+ * @param {'unit'|'components'|'e2e'} suite
  * @param {Map<string, string>} hashes snapshot().hashes
  */
 export function toolchainDigest(suite, hashes) {
@@ -372,8 +400,9 @@ export function toolchainDigest(suite, hashes) {
     const p = path.join(root, f)
     pairs.push([f, fs.existsSync(p) ? sha(withoutRootVersion(fs.readFileSync(p, 'utf8'))) : ABSENT])
   }
-  for (const [f, h] of hashes) if (TOOLCHAIN.some((re) => re.test(f)) || (suite === 'components' && f.startsWith('static/'))) pairs.push([f, h])
-  for (const [f, h] of hashEntries(ENV_FILES, hashes)) pairs.push([f, h ?? ABSENT])
+  for (const [f, h] of hashes) if (inToolchain(suite, f)) pairs.push([f, h])
+  const env = suite === 'e2e' ? [...new Set([...ENV_FILES, ...fs.readdirSync(root).filter((n) => /^\.env(\..+)?$/.test(n))])].filter((f) => !hashes.has(f)) : ENV_FILES
+  for (const [f, h] of hashEntries(env, hashes)) if (suite !== 'e2e' || !hashes.has(f)) pairs.push([f, h ?? ABSENT])
   return digestPairs(pairs)
 }
 
@@ -426,7 +455,7 @@ function readRecord(suite, spec) {
  * The inputs at run start, shared by matching and recording: the snapshot, the toolchain (read
  * now), the schema key and the messages (read when first needed; recording checks that their
  * files did not change since the start).
- * @param {'unit'|'components'} suite
+ * @param {'unit'|'components'|'e2e'} suite
  */
 export function startContext(suite) {
   const snap = snapshot()
@@ -482,7 +511,7 @@ export function matchManifests(ctx, specs) {
  * Records a manifest for every passing spec file with a complete closure whose inputs did not
  * change during the run.
  * @param {StartContext} ctx
- * @param {{ spec: string, files: string[], packages: string[], listings: string[] }[]} closures
+ * @param {{ spec: string, files: string[], packages: string[], listings: string[], db?: boolean }[]} closures
  * @returns {{ recorded: number, changed: string[] }}
  */
 export function recordManifests(ctx, closures) {
@@ -517,7 +546,7 @@ export function recordManifests(ctx, closures) {
       if (!fs.existsSync(p)) continue
       for (const k of messageKeysNamed(fs.readFileSync(p, 'utf8'), allKeys)) keys.add(k)
     }
-    const db = reachesDb(c.files, c.packages)
+    const db = c.db ?? reachesDb(c.files, c.packages)
     const built = buildManifest({
       entries,
       hashOf: (e) => /** @type {string} */ (startHash(e)),
@@ -564,6 +593,42 @@ export function componentClosure(spec, files) {
     if (fs.existsSync(p) && graphGap(fs.readFileSync(p, 'utf8'))) return null
   }
   return { spec, files: [...new Set([spec, ...files])], packages: [], listings: [] }
+}
+
+/** Directory listings every e2e closure holds: a new route or module file can change what the app serves. */
+export const E2E_LISTINGS = ['ls-r:src/routes', 'ls-r:modules']
+
+/**
+ * Why an e2e file's recorded run cannot be a manifest, or null.
+ * @param {{ takes: number, files: string[], startup: string[] | null, noMap: string[] | null }} rec
+ */
+export function e2eGap({ takes, files, startup, noMap }) {
+  if (!startup) return 'no startup record'
+  if (!noMap) return 'no source-map record'
+  if (takes === 0) return 'no coverage take recorded for it'
+  const blind = new Set(noMap)
+  const hit = [...files, ...startup].find((f) => blind.has(f))
+  if (hit) return `${hit} ran without a source map`
+  return null
+}
+
+/**
+ * An e2e file's closure: itself, what its tests ran (server coverage + browser requests, every
+ * take of the file), what its test process imports (e2eTestDeps), the startup set, every
+ * runtime file coverage cannot see (diskReadRuntime) and the route/module listings. Always
+ * stands on the schema. Null when the record is incomplete (e2eGap).
+ * @param {string} spec
+ * @param {{ takes: number, files: string[], testDeps: string[], startup: string[] | null, noMap: string[] | null, diskRead: string[] }} rec
+ */
+export function e2eClosure(spec, rec) {
+  if (e2eGap(rec)) return null
+  return {
+    spec,
+    files: [...new Set([spec, ...rec.files, ...rec.testDeps, ...(rec.startup ?? []), ...rec.diskRead])].sort(),
+    packages: [],
+    listings: E2E_LISTINGS,
+    db: true,
+  }
 }
 
 export { roots as manifestRoots }
