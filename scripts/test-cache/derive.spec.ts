@@ -141,6 +141,44 @@ describe('resolveChanges (what selection sees instead of the raw change list)', 
     const destructive = { ...io, now: (f: string) => (f === 'drizzle/0002_b.sql' ? 'UPDATE "a" SET "id" = 1;' : io.now(f)) }
     expect(resolveChanges(['drizzle/0002_b.sql', 'drizzle/meta/_journal.json'], destructive).changed).toEqual(['drizzle/0002_b.sql', 'drizzle/meta/_journal.json'])
   })
+  describe('renumbered migrations (merged branches move NNNN, content identical)', () => {
+    const ent = (idx: number, tag: string, when = idx) => ({ idx, version: '7', when, tag, breakpoints: true })
+    const jn = (...entries: unknown[]) => JSON.stringify({ version: '7', dialect: 'postgresql', entries })
+    const add = 'CREATE TABLE "c" ("id" text);'
+    const mk = (beforeFiles: Record<string, string>, nowFiles: Record<string, string>) => ({
+      before: (f: string) => beforeFiles[f] ?? null,
+      now: (f: string) => nowFiles[f] ?? null,
+      sources: () => [],
+    })
+    const b0 = { 'drizzle/0001_a.sql': 'CREATE TABLE "a" ("id" text);', 'drizzle/0002_c.sql': add }
+    const bj = jn(ent(0, '0001_a'), ent(1, '0002_c', 50))
+    // main brought 0002_b; the branch's 0002_c moved to 0003_c
+    const n0 = { 'drizzle/0001_a.sql': b0['drizzle/0001_a.sql'], 'drizzle/0002_b.sql': 'CREATE TABLE "b" ("id" text);', 'drizzle/0003_c.sql': add }
+    const nj = jn(ent(0, '0001_a'), ent(1, '0002_b', 40), ent(2, '0003_c', 60))
+    const files = ['drizzle/0002_b.sql', 'drizzle/0002_c.sql', 'drizzle/0003_c.sql', 'drizzle/meta/_journal.json']
+    it('a renamed additive migration and its renumbered journal entry count as nothing', () => {
+      const r = resolveChanges(files, mk({ ...b0, 'drizzle/meta/_journal.json': bj }, { ...n0, 'drizzle/meta/_journal.json': nj }))
+      expect(r.changed).toEqual([])
+      expect(r.notes.join('\n')).toMatch(/0002_c\.sql.*renamed.*0003_c\.sql/)
+    })
+    it('a renamed non-additive migration stays global (both paths)', () => {
+      const bad = 'UPDATE "a" SET "id" = 1;'
+      const r = resolveChanges(files, mk({ ...b0, 'drizzle/0002_c.sql': bad, 'drizzle/meta/_journal.json': bj }, { ...n0, 'drizzle/0003_c.sql': bad, 'drizzle/meta/_journal.json': nj }))
+      expect(r.changed).toEqual(['drizzle/0002_c.sql', 'drizzle/0003_c.sql', 'drizzle/meta/_journal.json'])
+    })
+    it('a rename with changed content stays global', () => {
+      const r = resolveChanges(files, mk({ ...b0, 'drizzle/meta/_journal.json': bj }, { ...n0, 'drizzle/0003_c.sql': 'CREATE TABLE "c" ("id" int);', 'drizzle/meta/_journal.json': nj }))
+      expect(r.changed).toContain('drizzle/0002_c.sql')
+      expect(r.changed).toContain('drizzle/meta/_journal.json')
+    })
+    it('a journal with any other edit besides the renumbering stays global', () => {
+      const other = jn(ent(0, '0001_a', 99), ent(1, '0002_b', 40), ent(2, '0003_c', 60))
+      const r = resolveChanges(files, mk({ ...b0, 'drizzle/meta/_journal.json': bj }, { ...n0, 'drizzle/meta/_journal.json': other }))
+      expect(r.changed).toEqual(['drizzle/meta/_journal.json'])
+      const meta = JSON.stringify({ version: '8', dialect: 'postgresql', entries: JSON.parse(nj).entries })
+      expect(resolveChanges(files, mk({ ...b0, 'drizzle/meta/_journal.json': bj }, { ...n0, 'drizzle/meta/_journal.json': meta })).changed).toEqual(['drizzle/meta/_journal.json'])
+    })
+  })
   it('an unreadable message file is global, with the file named', () => {
     const broken = { ...io, now: (f: string) => (f === 'messages/en.json' ? '{' : io.now(f)) }
     expect(resolveChanges(['messages/en.json'], broken).global).toMatch(/^messages\/en\.json: /)
