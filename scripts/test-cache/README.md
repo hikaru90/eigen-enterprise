@@ -94,8 +94,15 @@ An e2e file's manifest (suite `e2e`, same record format and storage):
   takes of that file: server V8 coverage, modules the browser requested, files with browser line
   coverage); what its test process imports (`e2eTestDeps`); the startup set (`startup.json`
   `files`: every e2e file depends on server start); every runtime file coverage cannot see
-  (non-code files under `src/` or `modules/`, as the commit rule's "blind" files); the listings
-  of `src/routes` and `modules` (a new route or module file changes what the app serves).
+  (non-code files under `src/` or `modules/`, as the commit rule's "blind" files); the
+  discovery listings (`find:<key>`, `E2E_DISCOVERY` in `manifest.mjs`): only what the app finds
+  by listing, from the snapshot's file list: SvelteKit route files (`+*` under `src/routes` with
+  their directory path) and `src/params/`, the matches of runtime `import.meta.glob` patterns
+  (brand corpus, brand taxonomy), `modules/*/{release.json,official.ts}` (official module ids),
+  the `src/lib/office` files Vite's prebundle list walks, and the hello fixture `modules-dist` is
+  built from. A new component, helper or spec changes none of them. Each entry names the code
+  it mirrors (file:line); a new `import.meta.glob` or repo `readdir` in runtime code needs an
+  entry there. A listing that differs between run start and end records no manifest.
 - **messages**: as above, the keys the closure's files name.
 - **schema**: always (every e2e file runs against the migrated database).
 - **toolchain**: `package.json` / lockfile without the root version, Vite / Svelte / TS config,
