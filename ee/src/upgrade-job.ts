@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { sha256Hex } from './release-key.ts'
 import { compareVersions, newestFrom, pinnedFrom, releaseVersion, type ReleaseSource } from './release-source.ts'
 import { planRollback, type RollbackDeps, type RollbackPlan } from './rollback.ts'
+import { DEFAULT_WATCH } from './upgrade-watch.ts'
 import { latestName, releaseOf, signedManifest, type Arch, type UpgradeDeps, type UpgradeOutcome, type UpgradeStep } from './upgrade.ts'
 
 /**
@@ -95,6 +96,12 @@ export const upgradeJobSchema = z.object({
 })
 export type UpgradeJob = z.infer<typeof upgradeJobSchema>
 const stateFileSchema = z.object({ version: z.literal(1), job: upgradeJobSchema })
+
+/** When the watch after an update ends (updatedAt is when its step began); null outside the watch. */
+export function watchEndsAt(job: Pick<UpgradeJob, 'status' | 'step' | 'updatedAt'> | null): string | null {
+  if (job?.status !== 'running' || job.step !== 'watching') return null
+  return new Date(Date.parse(job.updatedAt) + DEFAULT_WATCH.durationMs).toISOString()
+}
 
 type Files = { readFile(path: string): Promise<string | null>; writeFile(path: string, content: string, mode?: number): Promise<void>; stateFile: string }
 

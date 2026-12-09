@@ -25471,6 +25471,37 @@
               "encrypted"
             ],
             "type": "string"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "for": {
+                    "enum": [
+                      "update",
+                      "backup",
+                      "restore"
+                    ],
+                    "type": "string"
+                  },
+                  "until": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "for",
+                  "until"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -25480,7 +25511,8 @@
           "lastBackupAt",
           "managed",
           "plainCopiesGoneAt",
-          "state"
+          "state",
+          "waiting"
         ],
         "type": "object"
       },

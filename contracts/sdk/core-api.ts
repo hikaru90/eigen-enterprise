@@ -4245,6 +4245,10 @@ export type CoreApiTools = {
       "managed": boolean
       "plainCopiesGoneAt": string | null
       "state": "none" | "connected" | "moving" | "encrypted"
+      "waiting": ({
+        "for": "update" | "backup" | "restore"
+        "until": string | null
+      }) | null
     }
   }
   "kernel.export_company": {

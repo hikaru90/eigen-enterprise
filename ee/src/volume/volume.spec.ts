@@ -4,7 +4,8 @@ import { CloudError, connectServer, fetchVolumeKey, parseConnectCode } from './c
 import { newBoxKey } from '../fleet/protocol.ts'
 import { ENCRYPT_UNIT, MOVED, plainPath, planSize, renderVolumeUnit, renderWipeUnit, VOLUME, VOLUME_UNIT, WIPE_UNIT, type VolumeConfig } from './layout.ts'
 import { move, type MoveDeps } from './move.ts'
-import { VolumeService, type VolumeServiceDeps } from './service.ts'
+import { VolumeService, type VolumeServiceDeps, type VolumeWaiting } from './service.ts'
+import { watchEndsAt } from '../upgrade-job.ts'
 import { newRecoveryCode, normalizeRecoveryCode, putBack, unlock, wipePlain } from './volume.ts'
 
 const GB = 1024 ** 3
@@ -212,7 +213,7 @@ describe('the button', () => {
     const launch = vi.fn(async () => {})
     const svc = new VolumeService({
       sys: b.sys, cloud: { now: () => 1, fetch: (async () => new Response(JSON.stringify({ serverId: ID }))) as unknown as typeof fetch },
-      serverName: async () => 'os.example.com', managed: async () => false, lastBackupAt: async () => '2026-12-08T02:00:00.000Z', busy: async () => null,
+      serverName: async () => 'os.example.com', managed: async () => false, lastBackupAt: async () => '2026-12-08T02:00:00.000Z', waiting: async () => null,
       launch, unitActive: async () => true, emit: async () => {}, ...patch,
     })
     return { b, svc, launch }
@@ -232,12 +233,33 @@ describe('the button', () => {
 
   it.each([
     ['no fresh backup', { lastBackupAt: async () => '2026-12-06T02:00:00.000Z' }, /backup/],
-    ['an update runs', { busy: async () => 'an update is running' }, /update is running/],
-  ] as Array<[string, Partial<VolumeServiceDeps>, RegExp]>)('refuses when %s', async (_n, patch, why) => {
-    const { svc, launch } = service(patch)
-    const { recoveryCode } = await svc.recovery({ author })
-    await expect(svc.encrypt({ recoveryCode, author })).rejects.toThrow(why)
+    ['an update runs', { waiting: async () => ({ for: 'update', until: null, message: 'an update is running' }) }, /update is running/],
+  ] as Array<[string, Partial<VolumeServiceDeps>, RegExp]>)('when %s it refuses at the first step, before any code is used or shown', async (_n, patch, why) => {
+    const fetch = vi.fn()
+    const { svc, launch } = service({ ...patch, cloud: { now: () => 1, fetch } })
+    await expect(svc.connect({ code: `eec1.${Buffer.from(CLOUD).toString('base64url')}.${'t'.repeat(43)}`, author })).rejects.toThrow(why)
+    expect(fetch).not.toHaveBeenCalled()
+    await expect(svc.recovery({ author })).rejects.toThrow(why)
     expect(launch).not.toHaveBeenCalled()
+  })
+
+  it('checks again at the last step, and the code shown before still works afterwards', async () => {
+    let w: VolumeWaiting | null = null
+    const { svc, launch } = service({ waiting: async () => w })
+    const { recoveryCode } = await svc.recovery({ author })
+    w = { for: 'backup', until: null, message: 'a backup is running' }
+    expect((await svc.status()).waiting).toEqual(w)
+    await expect(svc.encrypt({ recoveryCode, author })).rejects.toThrow(/backup is running/)
+    expect(launch).not.toHaveBeenCalled()
+    w = null
+    await svc.encrypt({ recoveryCode, author })
+    expect(launch).toHaveBeenCalledTimes(1)
+  })
+
+  it('knows when the watch after an update ends', () => {
+    const at = { status: 'running', step: 'watching', updatedAt: '2026-12-08T10:18:27.000Z' } as const
+    expect(watchEndsAt(at)).toBe('2026-12-08T10:48:27.000Z')
+    expect([watchEndsAt(null), watchEndsAt({ ...at, step: 'installing' }), watchEndsAt({ ...at, status: 'succeeded' })]).toEqual([null, null, null])
   })
 
   it('never reconnects an encrypted or a hosted server', async () => {

@@ -37,7 +37,7 @@ function setup() {
     },
     encryptionStatus: async () => {
       calls.push(['encryptionStatus'])
-      return { state: 'encrypted', keyKeptAt: 'https://cloud.example.com', encryptedAt: '2026-12-08T10:00:00.000Z', plainCopiesGoneAt: null, managed: false, lastBackupAt: null, job: null }
+      return { state: 'encrypted', keyKeptAt: 'https://cloud.example.com', encryptedAt: '2026-12-08T10:00:00.000Z', plainCopiesGoneAt: null, managed: false, lastBackupAt: null, waiting: null, job: null }
     },
     releaseStatus: async () => {
       calls.push(['releaseStatus'])
