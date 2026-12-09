@@ -157,4 +157,10 @@ export type CompanyExportSummary = {
   /** The embedding model that made the exported vectors (absent on exports before 2026-12-04). */
   embeddingModel?: string | null
   vectorTables?: number
+  /** Open formats (export format 2): .eml files, mail attachments, .ics calendars, vCards, app database dumps. */
+  mailMessages?: number
+  mailAttachments?: number
+  calendars?: number
+  contacts?: number
+  appDatabases?: number
 }

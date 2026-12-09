@@ -24,7 +24,18 @@ export type CompanyExportView = {
   finishedAt: string | null
   expiresAt: string | null
   bytes: number | null
-  summary: { tables: number; rows: number; privateRows: number; files: number; excluded: number } | null
+  summary: {
+    tables: number
+    rows: number
+    privateRows: number
+    files: number
+    excluded: number
+    mailMessages?: number
+    mailAttachments?: number
+    calendars?: number
+    contacts?: number
+    appDatabases?: number
+  } | null
   error: string | null
   /** Where the owner downloads it (signed in), only while `done` and not expired. */
   downloadPath: string | null
@@ -49,7 +60,18 @@ const viewSchema = z.object({
   expiresAt: z.string().nullable(),
   bytes: z.number().nullable(),
   summary: z
-    .object({ tables: z.number(), rows: z.number(), privateRows: z.number(), files: z.number(), excluded: z.number() })
+    .object({
+      tables: z.number(),
+      rows: z.number(),
+      privateRows: z.number(),
+      files: z.number(),
+      excluded: z.number(),
+      mailMessages: z.number().optional(),
+      mailAttachments: z.number().optional(),
+      calendars: z.number().optional(),
+      contacts: z.number().optional(),
+      appDatabases: z.number().optional(),
+    })
     .nullable(),
   error: z.string().nullable(),
   downloadPath: z.string().nullable(),
@@ -79,7 +101,7 @@ export function createExportTools(deps: { port: ExportPort }): ToolDescriptor[] 
       name: 'kernel.export_company',
       module: 'kernel',
       summary:
-        'Export everything the company owns as one zip in open formats (Settings → Export): every table as JSON Lines, every company file, a README and a manifest with checksums. A member’s private items are in it as metadata only (whose, when, with whom), never their content; secrets are never exported. Owner only; waits for the owner’s approval. Returns the export; kernel.export_status shows progress and the download.',
+        'Export everything the company owns as one zip in open formats (Settings → Export): every table as JSON Lines, every company file, shared mailboxes as .eml with their received attachments, calendars as .ics, contacts as vCard, each website app’s database as a SQL dump, a README and a manifest with checksums. A member’s private items are in it as metadata only (whose, when, with whom), never their content; secrets are never exported. Owner only; waits for the owner’s approval. Returns the export; kernel.export_status shows progress and the download.',
       auditClass: 'mutate',
       approvalRisk: 'external',
       approvalAlways: true,

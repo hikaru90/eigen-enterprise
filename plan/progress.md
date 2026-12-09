@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Company export complete: open formats, mail attachments, app databases, opened Memory texts (branch `export-complete`, not merged)
+
+- **Built:** export format 2. Next to `data/` + `files/`: shared mailboxes as `.eml` per message per folder (received = original raw MIME from S3 with attachments; sent = rebuilt, attachments were never kept), each received attachment's original bytes under `mail/<mailbox>/attachments/<id>/` linked by `mail/index.jsonl`, one `.ics` per member calendar, `contacts/contacts.vcf` (vCard 4.0), every website app's own database as `apps/<app>/database.sql` (new ee verb `GET /v1/apps/database`, plain `pg_dump --no-owner --no-privileges`, streamed; a dump cut off half-way fails the export). Company-sealed `thought` / `text_file` texts on non-private rows are written as plaintext (ciphertext dropped); private rows are never opened. README/manifest list it all (`formats`, `apps`, `unsealed`/`stillSealed` per table).
+- **Privacy:** personal mailboxes: no .eml/attachments; busy/private events: times only (CLASS:PRIVATE); DMs and private notes only as metadata rows. Attachments Amazon flagged as a virus are not taken out (still inside the original .eml).
+- **Decisions (owner may veto):** missing raw mail in S3 or an attachment that doesn't match its stored md5 stops the export (no silent gap); no ee socket = the export fails loud (it can't list apps); an envelope on a non-private row sealed with a member's own key stays sealed and is counted.
+
 ## 2026-12-09 — DataForSEO as a company module (merged into main, not released)
 
 - **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1. Commit `01c6923b`.

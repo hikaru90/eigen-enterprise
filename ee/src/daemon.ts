@@ -1,4 +1,5 @@
 import { forgetWorkload } from './forget.ts'
+import { appDatabaseExists, pgDumpPlain, streamAppDatabase, type DumpProcess } from './app-database.ts'
 import { forgetDeploys, readDeployLog } from './deploys.ts'
 import { chmod, chown, rm } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -70,6 +71,8 @@ export class Ee {
    * (serveEgress); another ee process only checks that the daemon serves them.
    */
   egress: EgressControl = egressServedByDaemon
+  /** Dumps a website app's own database for the company export (app-database.ts); tests swap it. */
+  dumpDatabase: DumpProcess = pgDumpPlain
   /** Settings → Encryption: the encrypted data volume (volume/, plan/phase-server-encryption.md). */
   readonly volume: VolumeService
   /** Restarts a hung live slot (watchdog.ts); the daemon runs its steps. */
@@ -812,6 +815,16 @@ export function controlHandler(ee: Ee): (req: IncomingMessage, res: ServerRespon
         await forgetWorkload({ journal: ee.journal, secrets: ee.secrets, name: i.name, author: i.author })
         await saveJournal(ee.sys, ee.journal)
         return send(res, 200, result)
+      }
+      if (route === 'GET /v1/apps/database') {
+        const name = z.string().regex(NAME).parse(url.searchParams.get('workload'))
+        const w = (await ee.repo.read()).workloads.find((x) => x.name === name)
+        if (!w) throw new HttpError(404, `no workload ${name}`)
+        if (w.tier !== 'app') throw new HttpError(403, `${name} is a ${w.tier} workload`)
+        if (!(await appDatabaseExists(ee.sys, name))) {
+          return send(res, 404, { type: 'urn:ee:no_database', title: 'no database', detail: `${name} has no database (its contract declares no postgres)` })
+        }
+        return await streamAppDatabase(ee.dumpDatabase, name, res)
       }
       if (route === 'GET /v1/logs') {
         const name = z.string().regex(NAME).parse(url.searchParams.get('workload'))

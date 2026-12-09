@@ -1,16 +1,24 @@
 import { stat } from 'node:fs/promises'
 import { StreamingArchive, type ArchiveEntry } from './archive'
+import { safeSegment } from './paths'
 import { planCompanyExport, type Catalog, type TablePlan, type TableRule } from './plan'
+import { emptyStandardReport, type StandardEntry, type StandardReport } from './standard'
+import { SEALED_COLUMNS, unsealRow, type OpenEnvelope, type UnsealCount } from './unseal'
 import { vectorManifest, type EmbeddingIdentity, type VectorColumns, type VectorManifest } from './vectors'
 
 /**
  * Builds the company export archive (plan/phase-export.md §3, X1): every
  * table of the company database as JSON Lines under `data/` (private rows as
- * metadata only, secrets never), the company's files under `files/`, and a
- * manifest, README and RECONNECT list. Ports keep it testable without the app.
+ * metadata only, secrets never, company-sealed Memory texts opened), the
+ * company's files under `files/`, the same mail, calendars and contacts in
+ * open standard formats (`mail/` .eml + attachments, `calendar/` .ics,
+ * `contacts/` .vcf — standard.ts), every website app's own database as plain
+ * SQL under `apps/`, and a manifest, README and RECONNECT list. Ports keep it
+ * testable without the app.
  */
 
-export const COMPANY_EXPORT_FORMAT = 1
+/** 2: adds mail/, calendar/, contacts/, apps/ and opened company-sealed texts. */
+export const COMPANY_EXPORT_FORMAT = 2
 
 export type ExportFile = {
   /** Path inside `files/`, e.g. `drive/Team/Plan.pdf`. */
@@ -27,6 +35,14 @@ export type CompanyExportPorts = {
   rows(sql: string): AsyncIterable<readonly Record<string, unknown>[]>
   /** The company's files the export carries (private ones already left out). */
   files(): AsyncIterable<ExportFile>
+  /** Opens a company-sealed envelope (null: sealed with a member's own key). */
+  openEnvelope: OpenEnvelope
+  /** Mail, calendars and contacts in open formats (standard.ts), filling `report` as it streams. */
+  standard(report: StandardReport): AsyncIterable<StandardEntry>
+  /** Every website app (ee app workload) by name. */
+  apps(): Promise<string[]>
+  /** An app's own database as plain SQL; null when it has none. */
+  appDatabase(app: string): Promise<AsyncIterable<Uint8Array> | null>
 }
 
 export type CompanyExportInput = {
@@ -42,7 +58,17 @@ export type CompanyExportInput = {
   embedding: EmbeddingIdentity
 }
 
-export type TableReport = { table: string; rows: number; privateRows: number; secretColumns: string[] }
+export type TableReport = {
+  table: string
+  rows: number
+  privateRows: number
+  secretColumns: string[]
+  /** Company-sealed texts written as plaintext / envelopes left sealed (a member's own key on a non-private row). */
+  unsealed?: number
+  stillSealed?: number
+}
+
+export type AppReport = { app: string; database: string | null; reason?: string }
 
 export type CompanyExportManifest = {
   format: number
@@ -54,6 +80,9 @@ export type CompanyExportManifest = {
   excluded: { table: string; reason: string }[]
   /** Which embedding model made the exported vectors, per table (an import reuses them only on a match). */
   vectors: VectorManifest
+  /** What mail/, calendar/ and contacts/ hold. */
+  formats: StandardReport
+  apps: AppReport[]
   entries: ArchiveEntry[]
 }
 
@@ -62,16 +91,19 @@ export type CompanyExportResult = { manifest: CompanyExportManifest; bytes: numb
 
 async function* jsonLines(plan: Extract<TablePlan, { export: 'rows' }>, ports: CompanyExportPorts, report: TableReport) {
   const enc = new TextEncoder()
+  const count: UnsealCount = { unsealed: 0, stillSealed: 0 }
+  const sealed = SEALED_COLUMNS[plan.table] !== undefined
   for await (const batch of ports.rows(plan.sql)) {
     let chunk = ''
     for (const r of batch) {
-      const row = r.row as Record<string, unknown>
+      const row = sealed ? await unsealRow(plan.table, r.row as Record<string, unknown>, ports.openEnvelope, count) : (r.row as Record<string, unknown>)
       report.rows += 1
       if (row._private === true) report.privateRows += 1
       chunk += JSON.stringify(row) + '\n'
     }
     if (chunk) yield enc.encode(chunk)
   }
+  if (count.unsealed || count.stillSealed) Object.assign(report, count)
 }
 
 export async function buildCompanyExport(input: CompanyExportInput, ports: CompanyExportPorts): Promise<CompanyExportResult> {
@@ -92,6 +124,19 @@ export async function buildCompanyExport(input: CompanyExportInput, ports: Compa
       tables.push(report)
     }
     for await (const f of ports.files()) await archive.add(`files/${f.path}`, f.open(), { store: true })
+    const formats = emptyStandardReport()
+    for await (const e of ports.standard(formats)) await archive.add(e.path, e.open(), { store: e.store })
+    const apps: AppReport[] = []
+    for (const app of await ports.apps()) {
+      const dump = await ports.appDatabase(app)
+      if (!dump) {
+        apps.push({ app, database: null, reason: 'the app declares no database' })
+        continue
+      }
+      const path = `apps/${safeSegment(app)}/database.sql`
+      await archive.add(path, dump)
+      apps.push({ app, database: path })
+    }
 
     const manifestBase = {
       format: COMPANY_EXPORT_FORMAT,
@@ -102,6 +147,8 @@ export async function buildCompanyExport(input: CompanyExportInput, ports: Compa
       tables,
       excluded,
       vectors,
+      formats,
+      apps,
     }
     await archive.addText('README.md', readme(manifestBase))
     await archive.addText('RECONNECT.md', reconnect(tables))
@@ -118,6 +165,7 @@ export async function buildCompanyExport(input: CompanyExportInput, ports: Compa
 
 function readme(m: Omit<CompanyExportManifest, 'entries'>): string {
   const privateRows = m.tables.reduce((n, t) => n + t.privateRows, 0)
+  const stillSealed = m.tables.reduce((n, t) => n + (t.stillSealed ?? 0), 0)
   return `# ${m.company ?? 'Company'} export
 
 Exported ${m.exportedAt} from eigenEnterprise ${m.appVersion} (export format ${m.format}).
@@ -128,8 +176,23 @@ eigenEnterprise to read it.
 - \`data/<table>.jsonl\`: every table of the company database, one JSON object per line.
   Columns keep their database names. Times are ISO 8601. Binary values are hex (\`\\\\x…\`).
 - \`files/\`: the company's files with their original bytes.
+- \`mail/<mailbox>/<folder>/<received>_<id>.eml\`: every message of every shared mailbox
+  (${m.formats.mailboxes.reduce((n, b) => n + b.messages, 0)} messages in ${m.formats.mailboxes.length} mailboxes), RFC 5322. Received mail is
+  the original as it arrived, attachments included; mail sent from here is rebuilt from its
+  headers and text (its attachments were never kept).
+- \`mail/<mailbox>/attachments/<attachment id>/<file name>\`: each received attachment's
+  original bytes (${m.formats.mailboxes.reduce((n, b) => n + b.attachments, 0)} files). \`mail/index.jsonl\` links every message and attachment row
+  of \`data/inbox_messages.jsonl\` / \`data/inbox_attachments.jsonl\` (by \`id\`) to its files.
+- \`calendar/<member>.ics\`: each member's calendar, iCalendar (RFC 5545), ${m.formats.events} events.
+- \`contacts/contacts.vcf\`: every contact as a vCard 4.0 (RFC 6350), ${m.formats.contacts} contacts.
+- \`apps/<app>/database.sql\`: each website app's own database as a plain SQL dump
+  (\`psql -f database.sql\` into an empty database; no owners or grants).
+- Memory texts every member may read (shared project tasks, AI co-workers' thoughts, notes
+  marked for the company) are stored encrypted; here they are plaintext in their columns
+  (\`raw_text\`, \`normalized_text\`, \`metadata\`, \`body_text\`), the \`*_encrypted\` copy dropped.
 - \`manifest.json\`: every file in this archive with its size and sha256, the row
-  count per table, and the tables left out with the reason.
+  count per table, the tables left out with the reason, what the open formats hold
+  (\`formats\`) and each app's database (\`apps\`).
 - Vector columns (\`embedding\`) are the brain's search index. \`manifest.json\` → \`vectors\` names the
   embedding model (${m.vectors.model ?? 'none pinned yet'}, ${m.vectors.dimensions} dimensions) that made them, so an import into an
   install with the same model reuses them instead of embedding everything again.
@@ -140,11 +203,16 @@ eigenEnterprise to read it.
 A member's private items (${privateRows} rows here) are in this export as
 metadata only: who they belong to, when they were made, who else was involved.
 Their content is not, because nobody but that member can read it in the app.
-
+The same holds in every format: personal mailboxes have no \`.eml\` and no
+attachments (${m.formats.personalMailboxesLeftOut} left out), a busy or private calendar event is in its \`.ics\` with its
+times only (${m.formats.privateEvents} events), DMs and private notes are only rows in \`data/\`.
+${m.formats.blockedAttachments ? `\n${m.formats.blockedAttachments} attachments Amazon flagged as a virus are not taken out of their mail (the .eml is the original).\n` : ''}
 ## Left out on purpose
 
 ${m.excluded.length ? m.excluded.map((e) => `- \`${e.table}\`: ${e.reason}`).join('\n') : '- nothing'}
-`
+${m.apps.filter((a) => !a.database).map((a) => `- app \`${a.app}\`: ${a.reason}`).join('\n')}
+- Attachments of mail sent from here: the server never kept them (the .eml has the text).
+${stillSealed ? `- ${stillSealed} encrypted texts on rows every member may read are sealed with their member's own key (a re-key that never ran); they stay encrypted (\`stillSealed\` per table in manifest.json).\n` : ''}`
 }
 
 function reconnect(tables: TableReport[]): string {

@@ -64,6 +64,10 @@ describe('the company modules’ data in the export (U2 D7)', () => {
               list: async () => ['extensions/hello/greetings/ann.json'],
               read: async () => Buffer.from('{"n":1}\n'),
             }),
+          openEnvelope: async () => null,
+          standard: async function* () {},
+          apps: async () => [],
+          appDatabase: async () => null,
         },
       )
       const zip = unzipSync(readFileSync(file))
