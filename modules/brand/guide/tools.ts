@@ -9,7 +9,7 @@ import { liveGuideDecide, reviewStep, suggestScales, suggestValues, type GuideDe
 import { PARTS, STEPS, stepById, type Answer, type Flaw } from './steps'
 import { liveGuideChat, suggestTexts, type GuideChat } from './suggest'
 import { guidelineMarkdown } from './text'
-import { GUIDE_FIELD_IDS, GUIDE_PICTURE_MAX_BYTES, GUIDE_PICTURE_TYPES, GuideError, guideSaveSchema, stepIdSchema, stepOfField } from './types'
+import { GUIDE_FIELD_IDS, GUIDE_PICTURE_MAX_BYTES, GUIDE_PICTURE_TYPES, GuideError, currentStepId, guideSaveSchema, stepIdSchema, stepOfField } from './types'
 
 /**
  * Kernel tools for Brand › Guideline (plan/phase-brand-process.md). Everyone in the company reads
@@ -155,7 +155,7 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
       inputSchema: stepInput,
       permission: write,
       handler: async (ctx, input) => {
-        const step = stepById(stepInput.parse(input).step)
+        const step = stepById(currentStepId(stepInput.parse(input).step))
         const guide = await opened()
         try {
           const reviews = await reviewStep(decide, guide, step, ctx.principal.id)
@@ -175,7 +175,7 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
       permission: write,
       handler: async (ctx, input) => {
         const { step: stepId, locale, sharpen } = suggestInput.parse(input)
-        const step = stepById(stepId)
+        const step = stepById(currentStepId(stepId))
         const guide = await opened()
         const needs = step.suggest?.needs ?? (step.id === 'valueList' ? ['what'] : ['what', 'customer', 'problem'])
         const missing = [...new Set(needs.filter((id) => !has(guide, id)).map((id) => stepById(stepOfField(id)).title[locale]))]
@@ -203,11 +203,11 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
       module: 'brand',
       summary: 'Decide a step of the brand guideline as it is saved now. The decider’s own click; assistants are refused. Without its test passed the step counts as an assumption. Deciding the canvas step approves the brand and opens the steps about the look.',
       auditClass: 'mutate',
-      activity: (input: { step: string }) => `Decided “${stepById(input.step).question.en}” in the brand guideline`,
+      activity: (input: { step: string }) => `Decided “${stepById(currentStepId(input.step)).question.en}” in the brand guideline`,
       inputSchema: stepInput,
       permission: { roles: ['admin'] },
       handler: async (ctx, input) => {
-        const step = stepById(stepInput.parse(input).step)
+        const step = stepById(currentStepId(stepInput.parse(input).step))
         const guide = await opened()
         await requireDecider(ctx, guide, step.id)
         if (isLocked(guide, step)) throw new GuideError('invalid', 'This step opens when the canvas is approved.')

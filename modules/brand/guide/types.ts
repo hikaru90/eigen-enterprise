@@ -67,7 +67,15 @@ export const GUIDE_FIELD_IDS = Object.keys(FIELD_SCHEMAS)
 /** The step a field belongs to. */
 export const stepOfField = (fieldId: string): string => STEPS.find((s) => s.fields.some((f) => f.id === fieldId))?.id ?? 'difference'
 
-export const stepIdSchema = z.enum(STEP_IDS as [string, ...string[]])
+/**
+ * Step ids of an earlier version, still accepted so callers of the core contract keep working
+ * (removing one is a breaking change: contracts/deprecations.ts, major bump): v0.5.72's
+ * "Who we are" is now 1.1 "What, how, why".
+ */
+export const RETIRED_STEP_IDS: Readonly<Record<string, string>> = { us: 'golden' }
+/** The current id for a step id a caller gave. */
+export const currentStepId = (id: string): string => RETIRED_STEP_IDS[id] ?? id
+export const stepIdSchema = z.enum([...STEP_IDS, ...Object.keys(RETIRED_STEP_IDS)] as [string, ...string[]])
 const todayStepIds = STEPS.filter((s) => s.today).map((s) => s.id)
 
 export const guideSaveSchema = z
@@ -90,6 +98,6 @@ export const guideSaveSchema = z
       if (parsed.success) answers[id] = parsed.data
       else ctx.addIssue({ code: 'custom', path: ['answers', id, ...(parsed.error.issues[0]?.path ?? [])], message: parsed.error.issues[0]?.message ?? 'is not valid' })
     }
-    return { answers, today: v.today ?? {}, confirmed: v.confirmed ?? {} }
+    return { answers, today: v.today ?? {}, confirmed: Object.fromEntries(Object.entries(v.confirmed ?? {}).map(([id, on]) => [currentStepId(id), on])) }
   })
 export type GuidePatch = z.output<typeof guideSaveSchema>

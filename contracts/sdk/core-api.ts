@@ -387,7 +387,7 @@ export type CoreApiTools = {
   }
   "brand.guide_decide": {
     input: {
-      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+      "step": "start" | "golden" | "causes" | "verbs" | "purpose" | "horizon" | "vision" | "feelings" | "valueList" | "values" | "customers" | "market" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care" | "us"
     }
     output: unknown
   }
@@ -416,7 +416,7 @@ export type CoreApiTools = {
   }
   "brand.guide_review": {
     input: {
-      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+      "step": "start" | "golden" | "causes" | "verbs" | "purpose" | "horizon" | "vision" | "feelings" | "valueList" | "values" | "customers" | "market" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care" | "us"
     }
     output: unknown
   }
@@ -434,7 +434,8 @@ export type CoreApiTools = {
   "brand.guide_suggest": {
     input: {
       "locale"?: "en" | "de"
-      "step": "start" | "us" | "customers" | "market" | "purpose" | "vision" | "values" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care"
+      "sharpen"?: boolean
+      "step": "start" | "golden" | "causes" | "verbs" | "purpose" | "horizon" | "vision" | "feelings" | "valueList" | "values" | "customers" | "market" | "audience" | "difference" | "proof" | "personality" | "voice" | "messages" | "canvas" | "idea" | "elements" | "rules" | "real" | "touchpoints" | "introduce" | "care" | "us"
     }
     output: unknown
   }

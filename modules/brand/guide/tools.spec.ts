@@ -167,6 +167,13 @@ describe('brand.guide_* tools', () => {
     expect((await call('guide_decide', { step: 'customers' })).decisions.customers!.tested).toBe(false)
   })
 
+  it('still takes the retired step id "us" for 1.1 until its deprecation window ends', async () => {
+    await call('guide_save', { answers: KNOWN, confirmed: { us: true } })
+    expect((await store.open())!.confirmed).toEqual(['golden'])
+    await expect(call('guide_decide', { step: 'us' })).rejects.toThrow(/not filled in/)
+    expect(stepById('golden').thinking).toBe(true)
+  })
+
   it('starts over without deleting, only by the decider', async () => {
     await call('guide_save', { answers: KNOWN })
     await expect(call('guide_reset', {}, jo)).rejects.toThrow(/Mara decides/)
