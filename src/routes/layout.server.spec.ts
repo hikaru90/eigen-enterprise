@@ -24,6 +24,15 @@ vi.mock('$lib/server/demo/guest-access-db', () => ({
 vi.mock('$lib/server/brand-theme/active-visual-set', () => ({
   findActiveVisualTokens: findActiveVisualSetMock,
 }))
+const brandFontFaceCssMock = vi.hoisted(() =>
+  vi.fn(async (_cache: unknown, families: string[]) =>
+    families.map((f) => `@font-face{font-family:"${f}";src:url("/fonts/brand/x/0123456789abcdef.woff2")}`).join('\n'),
+  ),
+)
+vi.mock('$lib/server/brand-theme/font-cache', () => ({
+  brandFontCache: () => ({}),
+  brandFontFaceCss: brandFontFaceCssMock,
+}))
 type Identity = { name: string | null; logo: { sha256: string } | null }
 const { companyIdentityMock } = vi.hoisted(() => ({
   companyIdentityMock: vi.fn(async (): Promise<Identity> => ({ name: null, logo: null })),
@@ -76,6 +85,7 @@ describe('layout server load', () => {
       preferredLanguage: 'de',
       authorLayers: [{ key: 'user', label: 'You', kind: 'user' }],
       activeVisualSet: null,
+      brandFontCss: '',
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
 
@@ -101,6 +111,7 @@ describe('layout server load', () => {
       preferredLanguage: 'en',
       authorLayers: [],
       activeVisualSet: null,
+      brandFontCss: '',
       app: { name: 'eigenEnterprise', iconVersion: null },
     })
   })
@@ -150,6 +161,11 @@ describe('layout server load', () => {
       cssVars: { '--background': '#e8ede5', '--font-sans': '"Inter"' },
       darkCssVars: { '--background': '#0b0f0c' },
     })
+    // The set's font comes from the box itself as @font-face, never a Google stylesheet.
+    expect(brandFontFaceCssMock).toHaveBeenLastCalledWith(expect.anything(), ['Inter'])
+    const css = (result as unknown as { brandFontCss: string }).brandFontCss
+    expect(css).toContain('url("/fonts/brand/')
+    expect(css).not.toMatch(/googleapis|gstatic/)
   })
 
   it("carries the app's identity for the head (home-screen name, branded icons)", async () => {

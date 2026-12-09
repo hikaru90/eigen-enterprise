@@ -1,6 +1,6 @@
 /**
  * Font stacks of a brand's token set (phase brand-picker, B4 §3.4): the font roles, their generic
- * fallbacks and the Google Fonts links. Core-owned: the root layout applies the active visual set
+ * fallbacks and the brand families the box self-hosts. Core-owned: the root layout applies the active visual set
  * to the whole app with them, and the brand module's design-system view and materials use the same.
  */
 import { FONT_CLASS_TABLE, type FontClass } from './fonts'
@@ -8,7 +8,7 @@ import { FONT_CLASS_TABLE, type FontClass } from './fonts'
 export const FONT_ROLES = ['--font-display', '--font-sans', '--font-mono'] as const
 type FontRole = (typeof FONT_ROLES)[number]
 
-/** CSS generic family keywords (exact list) — never fetched from Google Fonts. */
+/** CSS generic family keywords (exact list) — never fetched as web fonts. */
 const GENERIC_FAMILIES = new Set([
   'serif',
   'sans-serif',
@@ -71,27 +71,21 @@ export function withFontFallback(role: FontRole, value: string): string {
 }
 
 /**
- * One Google Fonts stylesheet link per distinct brand family of the active
- * set's font roles (display, sans, mono). One link per family on purpose: an
- * unknown family 400s only its own link instead of the whole stylesheet.
+ * The distinct brand families of a token record's font roles (display, sans,
+ * mono), in role order. Their files are self-hosted by the box (font-face.ts);
+ * generic keywords are never fetched.
  */
-export function googleFontLinks(
-  cssVars: Record<string, string>,
-): { family: string; href: string }[] {
+export function brandFontFamilies(...records: (Record<string, string> | null | undefined)[]): string[] {
   const seen = new Set<string>()
-  const links: { family: string; href: string }[] = []
-  for (const role of FONT_ROLES) {
-    const value = cssVars[role]
-    if (!value) continue
-    const family = primaryFamily(value)
-    if (!family || seen.has(family)) continue
-    seen.add(family)
-    links.push({
-      family,
-      href: `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}&display=swap`,
-    })
+  for (const cssVars of records) {
+    if (!cssVars) continue
+    for (const role of FONT_ROLES) {
+      const value = cssVars[role]
+      const family = value ? primaryFamily(value) : null
+      if (family) seen.add(family)
+    }
   }
-  return links
+  return [...seen]
 }
 
 /** Every font role of a token record with its generic fallback stack appended. */

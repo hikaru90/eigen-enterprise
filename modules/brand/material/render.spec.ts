@@ -94,8 +94,8 @@ describe('renderMaterial (stand-in browser)', () => {
     ])
       await handler(route(url))
     expect(seen).toEqual([
-      'go https://fonts.googleapis.com/css2?family=Inter',
-      'go https://fonts.gstatic.com/s/inter.woff2',
+      'abort https://fonts.googleapis.com/css2?family=Inter',
+      'abort https://fonts.gstatic.com/s/inter.woff2',
       'go data:image/png;base64,AA==',
       'abort http://169.254.169.254/latest/meta-data',
       'abort https://evil.example/x.png',

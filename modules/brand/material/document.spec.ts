@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { materialDocument, REQUIRED_MATERIAL_TOKENS } from './document'
+import { materialDocument, materialFontFamilies, REQUIRED_MATERIAL_TOKENS } from './document'
 import { formatById } from './formats'
 
 const cssVars = {
@@ -34,15 +34,15 @@ describe('materialDocument', () => {
     expect(html).toContain('data-layout="landscape"')
   })
 
-  it('draws from the active style: its tokens in the chosen theme scope, its fonts linked', () => {
-    const html = doc({ mode: 'dark' })
+  it('draws from the active style: its tokens in the chosen theme scope, its fonts inlined', () => {
+    const html = doc({ mode: 'dark', fontCss: '@font-face{font-family:"Fraunces";src:url("data:font/woff2;base64,AA==")}' })
     expect(html).toContain('<html lang="en" data-system-theme="dark" class="dark">')
     expect(html).toContain('--primary: #b00000')
     expect(html).toContain('--background: #000000')
-    expect(html).toContain('https://fonts.googleapis.com/css2?family=Fraunces&display=swap')
-    expect(html).toContain('https://fonts.googleapis.com/css2?family=Inter&display=swap')
-    // Material never sets code: the mono face is not fetched.
-    expect(html).not.toContain('family=JetBrains')
+    expect(html).toContain('<style>@font-face{font-family:"Fraunces"')
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/)
+    // Material never sets code: the mono face is not among its families.
+    expect(materialFontFamilies(style.cssVars)).toEqual(['Fraunces', 'Inter'])
   })
 
   it('escapes the copy (it is the person’s or the AI’s text, never markup)', () => {

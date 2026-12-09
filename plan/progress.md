@@ -117,6 +117,14 @@ Owner: "integrate the next round of contributions for both ee machines over the 
 - **SECURITY.md:** `security@eigenenterprise.app` beside the GitHub private advisory.
 - **Decisions (log; owner may veto):** the DM folder's own row in the export stays full (its name lists the participants, as the DM's metadata does); a subfolder a participant makes inside a DM folder is closed to admins too (the access check walks the chain), but the export's `DM_FILE` only looks at the DM folder itself.
 
+## 2026-12-09 — Brand fonts self-hosted: browsers never contact Google Fonts (branch selfhost-fonts, not merged)
+
+- Owner decision: a person's browser never requests fonts.googleapis.com / fonts.gstatic.com. On first need the box downloads a brand family's woff2 files once, server-side (`src/lib/server/brand-theme/font-cache.ts`), into `$BRAND_FONT_DIR` or `$EE_STATE_DIR/brand-fonts/<slug>/` (content-named files + `faces.json`), and serves them at `/fonts/brand/<slug>/<hash>.woff2` (immutable, one year).
+- Root layout inlines `@font-face` rules over those local URLs (`brandFontCss` from `+layout.server.ts`); the Google stylesheet links are gone. Not downloaded yet / offline / unknown family: no rule, the stack's generic fallback renders, the failure is logged and retried after 10 minutes.
+- Brand material export inlines the fonts as data URLs; its headless browser now allows only `data:` (Google origins refused).
+- Replaced: `googleFontLinks` → `brandFontFamilies`; `materialFontLinks` → `materialFontFamilies`. Guard test `src/routes/no-google-fonts.spec.ts`.
+- Left as is: the build-time picker preview screenshots (`modules/brand/taxonomy/preview/render.ts`) still load Google Fonts in the build machine's headless browser, never a person's browser.
+
 ## 2026-12-09 — DataForSEO as a company module (merged into main, not released)
 
 - **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1. Commit `01c6923b`.

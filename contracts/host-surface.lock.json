@@ -49,8 +49,8 @@
     ],
     "$lib/brand-theme/font-stack": [
       "FONT_ROLES",
+      "brandFontFamilies",
       "fontFamilies",
-      "googleFontLinks",
       "primaryFamily",
       "withFontFallback",
       "withFontFallbacks"
@@ -5079,6 +5079,7 @@
       "llm_project_timeline_system",
       "llm_relation_extraction_system",
       "llm_temporal_extraction_system",
+      "login_email_code_fallback",
       "login_send_code_backup",
       "m",
       "material_brief_label",
@@ -7669,6 +7670,13 @@
       "sourceStates"
     ],
     "$lib/server/brand-theme/active-visual-set": ["findActiveVisualTokens"],
+    "$lib/server/brand-theme/font-cache": [
+      "brandFontCache",
+      "brandFontFaceCss",
+      "createBrandFontCache",
+      "inlineBrandFontFaceCss",
+      "resolveBrandFontDir"
+    ],
     "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],
     "$lib/server/browser/executable": [
       "BROWSER_UNAVAILABLE_MESSAGE",

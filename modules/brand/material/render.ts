@@ -9,8 +9,8 @@ import { MaterialError } from './types'
  * same chrome-headless-shell the website capture uses (ee's chromium
  * capability, EE_CAP_CHROMIUM): paper formats printed to a PDF at their exact
  * page size, the social header and merch shot as a PNG at their pixel / 300
- * dpi size. The page may load only the style's web fonts (Google Fonts) and
- * its own inline data; every other request is refused. A style font that
+ * dpi size. The page may load only its own inline data (the style's fonts come
+ * inlined from the box's copies); every other request is refused. A style font that
  * did not load fails the export loud rather than printing in a stand-in face.
  */
 
@@ -19,7 +19,6 @@ export const MATERIAL_BROWSER_UNAVAILABLE =
 
 const RENDER_TIMEOUT_MS = 30_000
 const CSS_PX_PER_MM = 96 / 25.4
-const ALLOWED_ORIGINS = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/']
 
 type RouteLike = { request(): { url(): string }; abort(): Promise<void>; continue(): Promise<void> }
 
@@ -46,7 +45,7 @@ const playwrightLauncher: MaterialBrowserLauncher = async (executablePath) => {
 export type RenderDeps = {
   browser?: BrowserProbe
   launch?: MaterialBrowserLauncher
-  /** The style's web font families the page must have loaded (googleFontLinks). */
+  /** The style's web font families the page must have loaded (materialFontFamilies). */
   fonts?: string[]
 }
 
@@ -80,7 +79,7 @@ export async function renderMaterial(html: string, format: MaterialFormat, deps:
     })
     await page.route('**/*', async (route) => {
       const url = route.request().url()
-      if (url.startsWith('data:') || ALLOWED_ORIGINS.some((o) => url.startsWith(o))) await route.continue()
+      if (url.startsWith('data:')) await route.continue()
       else await route.abort()
     })
     await page.setContent(html, { waitUntil: 'networkidle', timeout: RENDER_TIMEOUT_MS })
