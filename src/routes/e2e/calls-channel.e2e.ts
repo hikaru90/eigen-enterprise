@@ -1,6 +1,7 @@
 import {
   callsSuite,
   member,
+  openDm,
   openMessages,
   startCall,
   toast,
@@ -16,7 +17,7 @@ import {
   SHOTS,
   PHONE,
 } from './calls-helpers'
-import { expect, test } from './e2e-test'
+import { expect, test, type Page } from './e2e-test'
 
 callsSuite()
 
