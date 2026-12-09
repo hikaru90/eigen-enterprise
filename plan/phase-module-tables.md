@@ -1,6 +1,6 @@
 # Module tables: every module can have its own tables in the company's Postgres
 
-**Status:** PROPOSED, 2026-12-09. Nothing is built yet.
+**Status:** BUILT 2026-12-09 on branch `t3/module-tables` (not merged, not released). What was built and what differs: §5.
 
 **Owner's words (2026-12-09):** "why wouldn't a module not get the ability to have its own table in the Postgres database … We just would have to make sure that it's like a unique slug for the table." And on SQLite: "we'll keep postgres for now".
 
@@ -41,3 +41,15 @@ A company module (vibe-coded, from the Module hub) can store only JSON files und
 - **T2** Modules never share tables; between modules only tools.
 - **T3** Removing a module keeps its data; deleting it is a separate, explicit action.
 - **T4** No SQLite or other datastore in modules (D16 stays, owner 2026-12-09).
+
+## 5. As built (2026-12-09)
+
+- **Names.** Schema and role are both `mod_<kernel id, - as _>`: `mod_contacts` for an official module, `mod_x_time_tracking` for the company module `time-tracking` (kernel id `x-time-tracking`). Ids hold no `_`, so a name maps back to one id. Code: `src/lib/server/module-db.ts`.
+- **The role.** LOGIN only (no superuser, createdb, createrole, inherit, replication, RLS bypass), `CONNECTION LIMIT 4`, `search_path` = its schema. It **owns** its schema, so its migrations run **as the role**: a migration file can reach nothing outside its schema, not even with `RESET ROLE`. Password: HMAC of the module id under `TENANT_MASTER_KEY` (both blue/green slots, a restart and ee's copy agree; nothing new is stored).
+- **Core migration 0256.** `REVOKE USAGE ON SCHEMA public FROM PUBLIC` (until now any role could call core functions, SECURITY DEFINER ones included; `eigen_app` gets USAGE explicitly) and row-level security on `drizzle.__ee_module_migrations` (one policy per module role: it reads and writes only its own rows, so a migration and its bookkeeping commit in one transaction).
+- **Migrations.** `src/lib/module-host/migrations.ts` for both kinds: every file passes the drizzle/ add-only lint first (`lintMigrations` with the module's folder), then runs in its own transaction as the module role. Official modules: `modules/<id>/migrations` + journal (now also in `npm run lint:migrations`). Company modules: `migrations/NNNN_name.sql` in the bundle, run in name order on every deploy before ee is asked; a misnamed `.sql` under `migrations/` is refused.
+- **Official modules.** `ctx.db()` in tools/ports/start: the module role's pool (max 2 per slot). From source (CLI, specs) it throws: there is no module database there.
+- **Company modules.** The deploy request carries `database.url`; ee keeps it sealed (`_module-databases`), writes `EE_MODULE_DATABASE_URL` into the EnvironmentFile and bind-mounts `/run/postgresql` read-only into the network-less unit (unix socket, SCRAM). SDK: `vendor/eigen-sdk/module-db.ts`, `connectModuleDb()`, no dependencies. The scaffold README says where data goes.
+- **Delete.** `kernel.module_data_list` / `kernel.module_data_delete` (admin only, destructive, confirmed by naming the id twice, refused while the module is installed); Settings → Plugins → "Data of removed plugins".
+- **Export.** Every table of every `mod_*` schema in full, without a per-table rule.
+- **Backups.** Unchanged: `pg_dump` of the whole company database holds every schema (`ee/src/backup/box.ts`). **Open:** roles are not in a `pg_dump`; restoring onto a box where the module roles do not exist stops at `ALTER … OWNER TO mod_*` (`pg_restore --exit-on-error`). Same box: fine.

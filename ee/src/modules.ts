@@ -20,6 +20,7 @@ import {
   MODULE_RELEASES_KEPT,
   MODULE_TEST_TIMEOUT_MS,
   MODULE_TOKEN_ENV,
+  MODULE_DATABASE_ENV,
   MODULE_UNIT_ENV,
   deployModuleRequestSchema,
   moduleIdParam,
@@ -76,6 +77,8 @@ export const storedBundlePath = (id: string, bundleSha256: string): string => `$
 export const moduleEnvFile = (id: string): string => `${PATHS.envDir}/${workloadName(id)}.env`
 /** The sealed-store scope that holds each module's EE_MODULE_TOKEN (internal: no verb can set it). */
 export const MODULE_TOKEN_SCOPE = '_module-tokens'
+/** The sealed-store scope that holds each module's EE_MODULE_DATABASE_URL (internal, like the token). */
+export const MODULE_DATABASE_SCOPE = '_module-databases'
 /** The kernel's socket dir for this module (bind-mounted to /run/ee-module). */
 export const socketDirOf = (id: string): string => moduleSocketDir(PATHS.osState, id)
 
@@ -87,6 +90,8 @@ export const socketDirOf = (id: string): string => moduleSocketDir(PATHS.osState
 export const MODULE_RESERVED_ENV: readonly string[] = [
   ...MODULE_UNIT_ENV,
   MODULE_TOKEN_ENV,
+  MODULE_DATABASE_ENV,
+  MODULE_DATABASE_ENV,
   'HOME',
   'DATABASE_URL',
   'DATABASE_ADMIN_URL',
@@ -338,6 +343,9 @@ function moduleEnv(secrets: SecretAccess, w: ModuleWorkload, m: ModuleManifestV1
   if (!token) throw new Error(`module ${w.module.id} has no ${MODULE_TOKEN_ENV} in ee's store; deploy it again`)
   const stored = all[w.name] ?? {}
   const values: Record<string, string> = { [MODULE_TOKEN_ENV]: token }
+  // Its own database connection (plan/phase-module-tables.md), when the kernel handed one over.
+  const database = all[MODULE_DATABASE_SCOPE]?.[w.module.id]
+  if (database) values[MODULE_DATABASE_ENV] = database
   // The declared secrets that have a value (§5); an unset one is simply not there.
   for (const name of m.permissions.secrets) if (stored[name] !== undefined) values[name] = stored[name]
   return values
@@ -835,6 +843,7 @@ export class ModuleService {
       // The new token goes in with the commit that uses it; until then the running release keeps its own.
       await this.d.exclusive(async () => {
         await this.d.secrets.set(MODULE_TOKEN_SCOPE, id, i.token)
+        if (i.database) await this.d.secrets.set(MODULE_DATABASE_SCOPE, id, i.database.url)
         // An explicit deploy retries a commit that failed to start before.
         const s = await loadModuleState(this.sys)
         const rec = s.modules[id]

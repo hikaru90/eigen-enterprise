@@ -138,6 +138,18 @@ export type ModuleDataRepo = {
   ): Promise<void>
 }
 
+/**
+ * A company module's own database (plan/phase-module-tables.md): its schema mod_x_<id> and login
+ * role are made (or brought back to shape), its bundle's migrations run as that role, and the
+ * connection URL ee hands the module (over Postgres's socket directory) comes back.
+ */
+export type ModuleDatabasePort = {
+  prepare(input: {
+    kernelId: string
+    migrations: { tag: string; sql: string; hash: string }[]
+  }): Promise<{ url: string }>
+}
+
 /** The ee module verbs (contracts/module-workload.ts §5) the kernel calls. */
 export type ModuleWorkloadPort = {
   deploy(request: DeployModuleRequest & { dryRun?: false }): Promise<ModuleView>

@@ -77,7 +77,17 @@ export type PluginRow = {
   unavailable: boolean
 }
 
-export type PluginsData = { plugins: PluginRow[]; core: { id: string; name: string }[] }
+/**
+ * A removed plugin's own tables (plan/phase-module-tables.md T3): kept when it was removed, deleted
+ * only here (or with kernel.module_data_delete), for good.
+ */
+export type RemovedModuleData = { moduleId: string; tables: number; bytes: number }
+
+export type PluginsData = {
+  plugins: PluginRow[]
+  core: { id: string; name: string }[]
+  removedData: RemovedModuleData[]
+}
 
 function personCtx(user: { id: string }): ToolContext {
   // Callers passed requireCapability first: owner or admin.
@@ -92,6 +102,9 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
     {},
     personCtx(user),
   )) as ListedModule[]
+  const stored = (await kernel.registry.execute('kernel.module_data_list', {}, personCtx(user))) as {
+    modules: { moduleId: string; tables: number; bytes: number; installed: boolean }[]
+  }
   const byId = new Map(listed.map((m) => [m.id, m]))
   // A required module the kernel has not registered (a boot stage that is off) is named by its id, and off.
   const ref = (id: string): PluginRef => ({
@@ -121,6 +134,9 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
     core: listed
       .filter((m) => m.core && (m.active || !OFF_UNLESS_SWITCHED_ON.has(m.id)))
       .map((m) => ({ id: m.id, name: m.name })),
+    removedData: stored.modules
+      .filter((d) => !d.installed)
+      .map((d) => ({ moduleId: d.moduleId, tables: d.tables, bytes: d.bytes })),
   }
 }
 
@@ -173,7 +189,35 @@ async function flip(action: SwitchAction, { locals, request }: Parameters<Action
   }
 }
 
+/** Deletes a removed plugin's stored tables: the person confirmed in the page; the tool checks it again. */
+async function deleteData({ locals, request }: Parameters<Actions[string]>[0]) {
+  const { user } = await requireCapability(locals, 'modules.manage', REASON)
+  const body = await request.formData()
+  const moduleId = (body.get('module_id') ?? '').toString()
+  const confirm = (body.get('confirm') ?? '').toString()
+  const input = { module_id: moduleId, confirm }
+  try {
+    await ownerRun(user, 'kernel.module_data_delete', input)
+    return { action: 'deleteData' as const, moduleId, ok: true as const }
+  } catch (err) {
+    if (err instanceof KernelError) {
+      return fail(err.toProblemJson().status, {
+        action: 'deleteData' as const,
+        moduleId,
+        ...errorReport(err, {
+          attempted: `Deleting the stored data of the removed plugin ${moduleId} (Settings → Plugins)`,
+          tool: 'kernel.module_data_delete',
+          input,
+          plain: (e) => (e as Error).message,
+        }),
+      })
+    }
+    throw err
+  }
+}
+
 export const actions: Actions = {
   activate: (event) => flip('activate', event),
   deactivate: (event) => flip('deactivate', event),
+  deleteData,
 }

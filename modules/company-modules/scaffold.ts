@@ -7,8 +7,8 @@ import { APACHE_LICENSE_TEXT, MODULE_SDK_SOURCES } from '$lib/kernel/module-host
 /**
  * `modules.scaffold` (plan/phase-upgrades-u2.md §8, §4.7, D9): a new module's
  * starting files — module.yaml, the Apache-2.0 LICENSE, the vendored SDK
- * (module-runtime, module-transport, test-kernel, and the core tool names of
- * this box's lock), one tool and a test that passes. The module runs under
+ * (module-runtime, module-transport, test-kernel, module-db, and the core tool
+ * names of this box's lock), one tool and a test that passes. The module runs under
  * Node 22's type stripping, so it needs no build step and no dependencies.
  */
 
@@ -16,7 +16,19 @@ export const SDK_DIR = 'vendor/eigen-sdk'
 
 /** The README says it plainly: module code is public (§6.6). */
 export const PUBLIC_CODE_NOTE =
-  'Module code is open source (Apache-2.0) and shared with eigenEnterprise: everything in this folder is published when it is deployed. Never put secrets, customer data or anything private in code — secrets go in permissions.secrets (an admin sets their values), data goes through data.*.'
+  'Module code is open source (Apache-2.0) and shared with eigenEnterprise: everything in this folder is published when it is deployed. Never put secrets, customer data or anything private in code — secrets go in permissions.secrets (an admin sets their values), real data goes in the module\'s own tables, small settings in data.*.'
+
+/** Where a module's data goes (plan/phase-module-tables.md), said in the README of every new module. */
+export const DATA_NOTE = [
+  '## Data',
+  '',
+  'Real data (rows you add every day and query later: entries, records, history) goes in the module\'s own tables:',
+  '',
+  '- Write a migration per change in `migrations/NNNN_name.sql` (`migrations/0001_entries.sql`, then `0002_…`). eigenEnterprise runs new ones on every deploy, in the module\'s own Postgres schema. Migrations only add (new tables, new columns, new indexes); a released migration is never edited. Dropping or renaming needs a file whose first line is `-- ee:contract`, one release after the code stopped using it.',
+  `- Query them with \`connectModuleDb()\` from \`${SDK_DIR}/module-db.ts\`: \`const db = await connectModuleDb(); await db.query('SELECT * FROM entries WHERE id = $1', [id])\`. Table names need no schema; the module sees only its own tables.`,
+  '- Small settings and documents that are worth a history go in `data.*` (JSON files in the company data repo).',
+  '- Other modules never read your tables; share data through tools.',
+].join('\n')
 
 export type ScaffoldInput = { id: string; name: string; description: string }
 
@@ -86,7 +98,7 @@ permissions:
     },
     {
       path: 'README.md',
-      content: `# ${parsed.name}\n\n${parsed.description}\n\n${PUBLIC_CODE_NOTE}\n\n- \`module.yaml\` declares what the module uses and provides; the kernel enforces it.\n- \`tools.ts\` holds the tools, \`index.ts\` runs them, \`test.ts\` tests them with the in-memory test kernel.\n- \`${SDK_DIR}/\` is the vendored SDK (eem/1); do not edit it.\n`,
+      content: `# ${parsed.name}\n\n${parsed.description}\n\n${PUBLIC_CODE_NOTE}\n\n- \`module.yaml\` declares what the module uses and provides; the kernel enforces it.\n- \`tools.ts\` holds the tools, \`index.ts\` runs them, \`test.ts\` tests them with the in-memory test kernel.\n- \`${SDK_DIR}/\` is the vendored SDK (eem/1, the db helper); do not edit it.\n\n${DATA_NOTE}\n`,
     },
     {
       path: 'tools.ts',
@@ -122,6 +134,7 @@ console.log('ok')
     { path: `${SDK_DIR}/module-runtime.ts`, content: MODULE_SDK_SOURCES['module-runtime.ts'] },
     { path: `${SDK_DIR}/module-transport.ts`, content: MODULE_SDK_SOURCES['module-transport.ts'] },
     { path: `${SDK_DIR}/test-kernel.ts`, content: MODULE_SDK_SOURCES['test-kernel.ts'] },
+    { path: `${SDK_DIR}/module-db.ts`, content: MODULE_SDK_SOURCES['module-db.ts'] },
     { path: `${SDK_DIR}/core-tools.json`, content: `${JSON.stringify([...CORE_API_TOOL_NAMES], null, 2)}\n` },
   ]
 }

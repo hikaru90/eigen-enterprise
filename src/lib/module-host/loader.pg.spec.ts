@@ -23,6 +23,7 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
 import { BACKUP_PLACEHOLDER, sha256Hex } from '../../../ee/src/release-key'
 import { packBundle } from '../../../scripts/module-release-pack.mjs'
+import { dropModuleDb, ModuleDatabases } from '$lib/server/module-db'
 import { createOfficialModuleHost } from './boot'
 import { createModuleLoader, type OfficialToolContext } from './loader'
 import { clearLoadedModules, getLoadedModule } from './mount-table'
@@ -37,6 +38,19 @@ import { HOST_SURFACE_SHA256 } from './surface.generated'
  */
 
 const url = process.env.DATABASE_URL?.trim()
+/** Each module's own schema + role on the test DB (one fixed test password). */
+const dbPools: ModuleDatabases[] = []
+let ownerPool: postgres.Sql | null = null
+function dbs(): ModuleDatabases {
+  ownerPool ??= postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
+  const d = new ModuleDatabases({ owner: ownerPool, ownerUrl: url!, password: () => 'ab'.repeat(16) })
+  dbPools.push(d)
+  return d
+}
+afterAll(async () => {
+  await Promise.all(dbPools.map((d) => d.close()))
+  await ownerPool?.end()
+})
 const FIXTURES = join(import.meta.dirname, 'fixtures')
 const CACHE = join(process.cwd(), 'node_modules', '.cache', 'module-host-fixtures')
 const ctx: ToolContext = {
@@ -95,7 +109,8 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
 
   const reset = async () => {
     await sql`DROP TABLE IF EXISTS relfix_items`
-    await sql`DELETE FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix'`
+    await dropModuleDb(sql, 'relfix')
+    await dropModuleDb(sql, 'tickfix')
     await sql`DELETE FROM kernel_official_modules WHERE id = 'relfix'`
   }
 
@@ -119,7 +134,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
 
     expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.1.0' })
@@ -143,14 +158,14 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
     await loader.loadVersion(join(root, 'relfix', '0.2.0'))
 
     expect(await k.registry.execute('relfix.hello', {}, ctx)).toEqual({ version: '0.2.0' })
     expect(await k.registry.execute('relfix.shout', { word: 'hi' }, ctx)).toEqual({ word: 'HI' })
     const cols =
-      await sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'relfix_items' ORDER BY column_name`
+      await sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'mod_relfix' AND table_name = 'relfix_items' ORDER BY column_name`
     expect(cols.map((c) => c.column_name)).toEqual(['id', 'note'])
 
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
@@ -169,7 +184,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     type V = { version: () => string }
     const now = async () => (await getPort<V>('relfix.version', k.activations)).version()
 
@@ -193,7 +208,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     })
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
     await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(
       /ports\(ctx\) provides \[relfix\.version\], module\.json lists \[\]/,
@@ -205,7 +220,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
     probe().failStart = '0.2.0'
 
@@ -229,7 +244,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     type V = { version: () => string }
     // A consumer re-acquiring the port on every change: the last one it saw is what it holds.
     let held: Promise<string | null> = Promise.resolve(null)
@@ -261,7 +276,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     slowStart('0.1.0', 150)
     probe().failStart = '0.1.0'
 
@@ -283,7 +298,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     })
     const k = kernel()
     await k.activations.set('relfix', true)
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
     await expect(loader.loadVersion(join(root, 'relfix', '0.2.0'))).rejects.toThrow(
       /built against host surface ffffffffffff….*not loaded/,
@@ -308,7 +323,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
   it('refuses a recorded migration whose file changed', async () => {
     const root = distRoot()
     const k = kernel()
-    const loader = createModuleLoader({ kernel: k, sql, log: () => {} })
+    const loader = createModuleLoader({ kernel: k, databases: dbs(), log: () => {} })
     await loader.loadVersion(join(root, 'relfix', '0.1.0'))
     writeFileSync(
       join(root, 'relfix', '0.2.0', 'migrations', '0001_relfix_init.sql'),
@@ -323,7 +338,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    const host = createOfficialModuleHost({ kernel: k, sql, databases: dbs(), root, ...quiet })
     expect(await host.loadAll()).toEqual({ loaded: ['relfix'], failed: [] })
     expect(getLoadedModule('relfix')?.version).toBe('0.1.0')
 
@@ -359,7 +374,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     await host.install('relfix', '0.2.0', null)
     clearLoadedModules()
     const k2 = kernel()
-    await createOfficialModuleHost({ kernel: k2, sql, root, ...quiet }).loadAll()
+    await createOfficialModuleHost({ kernel: k2, sql, databases: dbs(), root, ...quiet }).loadAll()
     expect(getLoadedModule('relfix')?.version).toBe('0.2.0')
   })
 
@@ -367,7 +382,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const root = distRoot()
     const k = kernel()
     await k.activations.set('relfix', true)
-    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    const host = createOfficialModuleHost({ kernel: k, sql, databases: dbs(), root, ...quiet })
     await host.loadAll()
     slowStart('0.2.0', 150)
 
@@ -398,7 +413,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
       '-- ee:contract\nALTER TABLE "relfix_items" ADD COLUMN IF NOT EXISTS "note" text;\n',
     )
     const k = kernel()
-    const host = createOfficialModuleHost({ kernel: k, sql, root, ...quiet })
+    const host = createOfficialModuleHost({ kernel: k, sql, databases: dbs(), root, ...quiet })
     await host.loadAll()
     await host.install('relfix', '0.2.0', null)
     await expect(host.rollback('relfix', null)).rejects.toThrow(
@@ -413,7 +428,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const errors: string[] = []
     const host = createOfficialModuleHost({
       kernel: kernel(),
-      sql,
+      sql, databases: dbs(),
       root,
       log: () => {},
       logError: (l) => errors.push(l),
@@ -427,7 +442,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const lines: string[] = []
     const none = createOfficialModuleHost({
       kernel: kernel(),
-      sql,
+      sql, databases: dbs(),
       root: join(root, 'nope'),
       log: (l) => lines.push(l),
       logError: () => {},
@@ -450,6 +465,7 @@ describe.skipIf(!url)('official-module loader (Postgres)', () => {
     const deps = (k: OfficialToolContext) => ({
       kernel: k,
       sql,
+      databases: dbs(),
       root,
       installedRoot: null,
       log: () => {},
@@ -537,7 +553,8 @@ describe.skipIf(!url)('kernel.module_release_install from a release source (Post
 
   const reset = async () => {
     await sql`DROP TABLE IF EXISTS relfix_items`
-    await sql`DELETE FROM drizzle.__ee_module_migrations WHERE module_id = 'relfix'`
+    await dropModuleDb(sql, 'relfix')
+    await dropModuleDb(sql, 'tickfix')
     await sql`DELETE FROM kernel_official_modules WHERE id = 'relfix'`
   }
   const host = (
@@ -548,7 +565,7 @@ describe.skipIf(!url)('kernel.module_release_install from a release source (Post
   ) =>
     createOfficialModuleHost({
       kernel: kernel(),
-      sql,
+      sql, databases: dbs(),
       root,
       installedRoot,
       releaseSource: async () => source,
@@ -634,7 +651,7 @@ describe.skipIf(!url)('kernel.module_release_install from a release source (Post
     )
     const none = createOfficialModuleHost({
       kernel: kernel(),
-      sql,
+      sql, databases: dbs(),
       root,
       installedRoot: null,
       releaseKeys: keys,

@@ -36,7 +36,7 @@ describe('module SDK', () => {
   })
 
   it('imports only node:* and its own vendored files', () => {
-    for (const file of ['module-runtime.ts', 'module-transport.ts', 'test-kernel.ts']) {
+    for (const file of ['module-runtime.ts', 'module-transport.ts', 'test-kernel.ts', 'module-db.ts']) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
       const specs = [...source.matchAll(/from '([^']+)'/g)].map((m) => m[1]!)
       for (const spec of specs) expect(spec.startsWith('node:') || /^\.\/module-[a-z]+\.ts$/.test(spec), `${file}: ${spec}`).toBe(true)

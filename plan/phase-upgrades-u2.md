@@ -403,7 +403,7 @@ type ModuleReceiptV1 = {
 - **D4** **A deviation from the U2 row, which says "an owner in module.yaml":** the owner is a box-side record. Code is published, and a person is data.
 - **D5** A module always acts as a person: the caller, or its owner in the background. It never holds rights of its own (the brain's rule).
 - **D6** No network egress in U2. Outbound goes through core tools. A host allowlist would come later, as `permissions.network`.
-- **D7** A module persists only through `data.*` in `extensions/<id>/`, so its data is automatically in backups, the export and git history.
+- **D7** ~~A module persists only through `data.*` in `extensions/<id>/`, so its data is automatically in backups, the export and git history.~~ **Replaced 2026-12-09 by `plan/phase-module-tables.md`:** a module also has its own Postgres schema `mod_x_<id>` and login role (migrations run by the kernel, add-only); `data.*` stays for small settings and documents. Both are in backups and the export.
 - **D8** ee runs only receipted bytes, for build, test and run. Work-in-progress commits get published too, which is the cost of R6.
 - **D9** The SDK is vendored per module at scaffold time, so a bundle is self-contained.
 - **D10** Modules deploy stop-then-start in a single slot, with one session per module.

@@ -575,6 +575,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/modules/company ?/remove': tool('modules.remove'),
   '/(nucleus)/settings/modules ?/activate': tool('kernel.module_activate'),
   '/(nucleus)/settings/modules ?/deactivate': tool('kernel.module_deactivate'),
+  '/(nucleus)/settings/modules ?/deleteData': tool('kernel.module_data_delete'),
   '/(nucleus)/settings/security ?/accept': tool('security.accept'),
   '/(nucleus)/settings/security ?/check': tool('security.check_now'),
   '/(nucleus)/settings/security ?/undoAccept': tool('security.undo_accept'),

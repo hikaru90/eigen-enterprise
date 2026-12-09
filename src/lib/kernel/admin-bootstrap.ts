@@ -20,6 +20,7 @@ import { createAiUsageTools, KERNEL_AI_USAGE_TOOL_NAMES, type AiUsagePort } from
 import { createDecisionTools, KERNEL_DECISION_TOOL_NAMES, type DecisionsPort } from './decision-tools'
 import { KernelError } from './errors'
 import { createExportTools, KERNEL_EXPORT_TOOL_NAMES, type ExportPort } from './export-tools'
+import { createModuleDataTools, KERNEL_MODULE_DATA_TOOL_NAMES, type ModuleDataPort } from './module-data-tools'
 import { createAiMonthlyLimitTools, KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES, type AiMonthlyLimitPort } from './ai-monthly-limit-tools'
 import {
   createMemberAiCapTools,
@@ -70,6 +71,8 @@ export type RegisterAdminToolsOptions = {
   plan?: PlanPort
   /** Overrides the live company-export port (tests inject fakes). */
   exports?: ExportPort
+  /** Overrides the live module-tables port (kernel.module_data_*; tests inject fakes). */
+  moduleData?: ModuleDataPort
   /** Overrides the live decision-log port (tests inject fakes). */
   decisions?: DecisionsPort
   /** Overrides the live What's happening port (tests inject fakes). */
@@ -111,6 +114,7 @@ export async function registerAdminTools(
       ...KERNEL_AI_USAGE_TOOL_NAMES,
       ...KERNEL_PLAN_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
+      ...KERNEL_MODULE_DATA_TOOL_NAMES,
       ...KERNEL_DECISION_TOOL_NAMES,
       ...KERNEL_PATTERN_TOOL_NAMES,
       ...KERNEL_SEARCH_TOOL_NAMES,
@@ -144,6 +148,7 @@ export async function registerAdminTools(
     ...createAiUsageTools({ port: aiUsagePort }),
     ...createPlanTools({ port: options.plan ?? livePlanPort() }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
+    ...createModuleDataTools({ port: options.moduleData ?? liveModuleDataPort(kernel) }),
     ...createDecisionTools({ port: options.decisions ?? liveDecisionsPort() }),
     ...createPatternTools({ port: options.patterns ?? livePatternsPort() }),
     ...createSearchTools({ port: options.search ?? liveSearchPort() }),
@@ -151,6 +156,16 @@ export async function registerAdminTools(
     ...createSecurityTools({ port: options.security ?? liveSecurityPort() }),
   )
   registerModuleTools(kernel.registry, kernel.modules, tools)
+}
+
+/** The live module-tables port (kernel.module_data_*), loaded on first use. */
+function liveModuleDataPort(kernel: WiredKernel): ModuleDataPort {
+  const live = async () =>
+    (await import('$lib/server/module-db-live')).liveModuleDataPort((id) => kernel.modules.get(id) !== undefined)
+  return {
+    list: async () => (await live()).list(),
+    remove: async (id) => (await live()).remove(id),
+  }
 }
 
 /** The live settings port, loaded on first use so registering the tools touches no server module. */

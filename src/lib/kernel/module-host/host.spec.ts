@@ -84,6 +84,65 @@ describe('the module host with the hello fixture', () => {
     }
   })
 
+  it('a deploy prepares its own schema with the bundle’s migrations and hands ee the connection (plan/phase-module-tables.md)', async () => {
+    const recording = recordingWorkload()
+    const t = await testHostKernel({ workload: () => recording })
+    try {
+      await t.scaffold('hello')
+      const sql = 'CREATE TABLE "entries" ("id" text PRIMARY KEY);\n'
+      await t.deploy(
+        await helloVersion(C1, {
+          extra: [
+            { path: 'migrations/0002_more.sql', content: new TextEncoder().encode('ALTER TABLE "entries" ADD COLUMN "n" int;\n') },
+            { path: 'migrations/0001_entries.sql', content: new TextEncoder().encode(sql) },
+          ],
+        }),
+      )
+      expect(t.prepared).toEqual([
+        {
+          kernelId: 'x-hello',
+          migrations: [
+            { tag: '0001_entries', sql, hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+            expect.objectContaining({ tag: '0002_more' }),
+          ],
+        },
+      ])
+      const deploy = recording.calls.find((c) => c.verb === 'deploy')!
+      expect((deploy.body as { database: unknown }).database).toEqual({
+        url: 'postgres://mod_x_hello:test@localhost/test?host=%2Frun%2Fpostgresql',
+      })
+    } finally {
+      await t.cleanup()
+    }
+  })
+
+  it('a migration that fails (or a misnamed one) deploys nothing: the record goes back, ee is never asked', async () => {
+    const recording = recordingWorkload()
+    const t = await testHostKernel({
+      workload: () => recording,
+      databases: {
+        prepare: async () => {
+          throw new Error('module x-hello: its migrations break the add-only rule, so none was run')
+        },
+      },
+    })
+    try {
+      await t.scaffold('hello')
+      await expect(t.deploy(await helloVersion(C1))).rejects.toThrow(/add-only/)
+      expect((await t.store.get('hello'))?.state).toBe('unpublished')
+      await expect(
+        t.deploy(
+          await helloVersion(C2, {
+            extra: [{ path: 'migrations/first.sql', content: new TextEncoder().encode('SELECT 1;') }],
+          }),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/migrations\/first\.sql is not a migration name/) })
+      expect(recording.calls.filter((c) => c.verb === 'deploy')).toEqual([])
+    } finally {
+      await t.cleanup()
+    }
+  })
+
   it('a core manifest can never own x-/x_ names', () => {
     const modules = new ModuleRegistry(new InMemoryActivationStore())
     expect(() =>

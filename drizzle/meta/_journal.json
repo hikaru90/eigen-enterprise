@@ -1737,6 +1737,13 @@
       "when": 1795200000255,
       "tag": "0255_host_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1795200000256,
+      "tag": "0256_module_schemas",
+      "breakpoints": true
     }
   ]
 }

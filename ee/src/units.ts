@@ -1,4 +1,5 @@
 import { capabilityEnv, capabilitySyscalls } from './capabilities.ts'
+import { MODULE_DATABASE_SOCKET_DIR } from '../../contracts/module-workload.ts'
 import { PATHS } from './paths.ts'
 import { EE_API_URL, type AppContract, type Workload } from './spec.ts'
 
@@ -203,7 +204,8 @@ export function renderUnit(input: UnitInput): string {
 // ─── Module units (plan/phase-upgrades-u2.md §5; modules.ts) ─────────────────
 // A vibe-coded module: one slot (stop-then-start, D10), no network at all, no
 // state directory, its release read-only and the kernel's socket directory as
-// the only thing of the box's state it sees. Kept apart from renderUnit on purpose.
+// the only thing of the box's state it sees (plus Postgres's socket directory:
+// it logs in with its own role on its own schema, plan/phase-module-tables.md). Kept apart from renderUnit on purpose.
 
 /** What a module unit needs: everything else is fixed here. */
 export type ModuleUnitInput = {
@@ -269,9 +271,11 @@ export function renderModuleUnit(input: ModuleUnitInput): string {
     'Restart=on-failure',
     'RestartSec=2',
     'TimeoutStopSec=15',
-    // Nothing of /var/lib or /run but its release and the kernel's socket directory.
+    // Nothing of /var/lib or /run but its release, the kernel's socket directory and Postgres's
+    // socket directory (its own login on its own schema, plan/phase-module-tables.md).
     'TemporaryFileSystem=/var/lib:ro /run:ro',
     `BindReadOnlyPaths=${releaseDir}`,
+    `BindReadOnlyPaths=-${MODULE_DATABASE_SOCKET_DIR}`,
     `BindPaths=${socketDir}:${MODULE_UNIT_SOCKET_DIR}`,
     `InaccessiblePaths=${MODULE_INACCESSIBLE.map((p) => `-${p}`).join(' ')}`,
     'PrivateNetwork=yes',

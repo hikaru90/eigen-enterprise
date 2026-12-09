@@ -115,9 +115,10 @@ export function liveCompanyModules(kernel: CompanyModulesKernel): LiveCompanyMod
     const stateDir = moduleStateDir()
     const repo = new ModuleRepo(join(stateDir, MODULE_REPO_DIR))
     const { data, system } = await liveData()
-    const [{ liveAuthor }, { personFor, getUserRole }] = await Promise.all([
+    const [{ liveAuthor }, { personFor, getUserRole }, { liveCompanyModuleDatabases }] = await Promise.all([
       import('$lib/server/gitstore/live'),
       import('$lib/server/auth/user-role'),
+      import('$lib/server/module-db-live'),
     ])
     const store = new DbModuleStore(kernel.db)
     const workload = eeModuleWorkload()
@@ -138,6 +139,7 @@ export function liveCompanyModules(kernel: CompanyModulesKernel): LiveCompanyMod
       data,
       workload,
       bundles: moduleBundles(repo, store, hub),
+      databases: liveCompanyModuleDatabases(),
       people: { personById: personFor },
       stateDir: () => stateDir,
       system,

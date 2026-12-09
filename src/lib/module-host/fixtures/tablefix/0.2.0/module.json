@@ -1,0 +1,11 @@
+{
+  "format": "eigen.official-module/1",
+  "id": "tablefix",
+  "version": "0.2.0",
+  "coreApi": "^1.0.0",
+  "hostSurface": "0000000000000000000000000000000000000000000000000000000000000000",
+  "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "mounts": [],
+  "css": [],
+  "migrations": ["0001_tablefix_items", "0002_tablefix_notes"]
+}

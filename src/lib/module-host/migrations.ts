@@ -3,14 +3,21 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { OFFICIAL_MODULE_MIGRATIONS_DIR } from '../../../contracts/official-module'
-import { migrationMarker, planMigration } from '../../../scripts/check-migrations.mjs'
+import { lintMigrations, migrationMarker, planMigration } from '../../../scripts/check-migrations.mjs'
 
 /**
- * An official module's own migrations (plan/phase-module-releases.md §9), run with the app's
- * owner connection on the one database, the way scripts/migrate.mjs runs drizzle/: each file in
- * its own transaction together with its bookkeeping row in drizzle.__ee_module_migrations
- * (module_id, tag, hash); a `-- ee:no-transaction` file statement by statement, then its row.
- * A recorded tag whose file changed is refused: a released migration is never edited.
+ * A module's own migrations (plan/phase-module-releases.md §9, plan/phase-module-tables.md), the
+ * way scripts/migrate.mjs runs drizzle/, but over the MODULE ROLE's connection into its own schema
+ * mod_<id> (src/lib/server/module-db.ts): a migration can create, change and drop only what is in
+ * that schema, never a core table or another module's. Each file runs in its own transaction
+ * (search_path = the schema) together with its bookkeeping row in drizzle.__ee_module_migrations
+ * (module_id, tag, hash; the role sees and writes only its own rows); a `-- ee:no-transaction` file
+ * statement by statement, then its row. Official and company modules alike.
+ *
+ * Before anything runs, every file passes the expand/contract lint of drizzle/ (add-only; a
+ * contract change only in a `-- ee:contract` file), so the previous version of the module always
+ * runs on the newer tables. A recorded tag whose file changed is refused: a released migration is
+ * never edited.
  */
 
 export type ModuleMigration = { tag: string; sql: string; hash: string }
@@ -43,13 +50,29 @@ export function isContractMigration(sql: string): boolean {
  * planned before the first one runs, so a malformed file is refused before the database changes.
  */
 export async function applyModuleMigrations(input: {
+  /** The module role's connection (never the owner's). */
   sql: postgres.Sql
+  /** The kernel module id (the bookkeeping's module_id). */
   moduleId: string
+  /** The module's schema, mod_<id>. */
+  schema: string
   migrations: ModuleMigration[]
+  /** Where the files live, for the lint's messages (`modules/<id>/migrations`). */
+  dir?: string
   log?: (line: string) => void
 }): Promise<string[]> {
-  const { sql, moduleId, migrations } = input
+  const { sql, moduleId, migrations, schema } = input
   const log = input.log ?? console.info
+  if (!/^mod_[a-z0-9_]+$/.test(schema)) throw new Error(`module ${moduleId}: "${schema}" is not a module schema`)
+  const findings = lintMigrations({
+    entries: migrations.map((m) => ({ tag: m.tag, sql: m.sql })),
+    baselined: new Set(),
+    dir: input.dir ?? `${moduleId}/migrations`,
+  })
+  if (findings.length > 0)
+    throw new Error(
+      `module ${moduleId}: its migrations break the add-only rule, so none was run:\n${findings.map((f) => f.message).join('\n')}`,
+    )
   const recorded = new Map(
     (await sql<{ tag: string; hash: string }[]>`
       SELECT tag, hash FROM drizzle.__ee_module_migrations WHERE module_id = ${moduleId}
@@ -78,6 +101,7 @@ export async function applyModuleMigrations(input: {
     if (plan.mode === 'transaction') {
       try {
         await sql.begin(async (tx) => {
+          await tx.unsafe(`SET LOCAL search_path TO "${schema}"`)
           for (const stmt of plan.statements) await tx.unsafe(stmt)
           await record(tx)
         })

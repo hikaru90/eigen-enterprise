@@ -1,4 +1,3 @@
-import type postgres from 'postgres'
 import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,7 +16,12 @@ import {
   type OfficialModuleDefinition,
   type OfficialModuleJson,
 } from '../../../contracts/official-module'
-import { officialModuleContext, type OfficialToolContext } from './context'
+import type { ModuleDatabases } from '$lib/server/module-db'
+import {
+  officialModuleContext,
+  type OfficialModuleContext,
+  type OfficialToolContext,
+} from './context'
 import { seedSystemModule } from './kernel-glue'
 import { inModuleLifecycle } from './lifecycle-queue'
 import { applyModuleMigrations, readModuleMigrations } from './migrations'
@@ -31,7 +35,8 @@ import { HOST_SURFACE, HOST_SURFACE_SHA256 } from './surface.generated'
  *
  * loadVersion(dir):
  *   1. read + check module.json (format, coreApi against this core, the host surface hash);
- *   2. run its pending migrations with the app's owner connection;
+ *   2. provision its own schema + login role (mod_<id>, src/lib/server/module-db.ts) with the
+ *      app's owner connection and run its pending migrations AS that role, into that schema;
  *   3. import server.mjs natively, check its manifest and build its tools;
  *   4. SWAP: stop() the old version → unregister its tools and manifest → register the new
  *      manifest and tools → put it in the mount table → start() it.
@@ -63,6 +68,8 @@ type Live = {
   tools: ToolDescriptor[]
   /** The ports it provides (§11), `{ '<id>.<name>': impl }`. */
   ports: Record<string, unknown>
+  /** The context its tools, ports and start got (its own `db`). */
+  ctx: OfficialModuleContext
 }
 
 /**
@@ -102,17 +109,20 @@ function bundleUrlForThisSurface(serverUrl: string): string {
   return `${serverUrl}?surface=${token}`
 }
 
+/** What the loader needs of the modules' databases (src/lib/server/module-db.ts). */
+export type ModuleDatabaseAccess = Pick<ModuleDatabases, 'provision' | 'sql' | 'closePool'>
+
 export function createModuleLoader(deps: {
   kernel: OfficialToolContext
-  /** The app's owner connection (migrations run DDL). */
-  sql: postgres.Sql
+  /** The modules' schemas and roles (provisioned with the app's owner connection). */
+  databases: ModuleDatabaseAccess
   log?: (line: string) => void
 }): ModuleLoader {
-  const { kernel, sql } = deps
+  const { kernel, databases } = deps
   const log = deps.log ?? console.info
   const live = new Map<string, Live>()
-  // One context for every module of this kernel: tools(ctx), ports(ctx) and start(ctx) (§11).
-  const ctx = officialModuleContext(kernel)
+  // The kernel part of every module's context (§11); each module adds its own `db`.
+  const base = officialModuleContext(kernel)
 
   return {
     loadedTools: (id) => [...(live.get(id)?.tools ?? [])],
@@ -135,6 +145,7 @@ export function createModuleLoader(deps: {
       live.delete(v.module.id)
       unmount(v)
       removeLoadedModule(v.module.id)
+      await databases.closePool(v.module.id)
       log(`[modules] ${v.module.id} ${v.module.version} stopped`)
     }
     if (failed.length > 0)
@@ -153,9 +164,18 @@ export function createModuleLoader(deps: {
       throw new Error(
         `module ${json.id} ${json.version} was built against host surface ${json.hostSurface.slice(0, 12)}…, but this core offers ${HOST_SURFACE_SHA256.slice(0, 12)}…; rebuild the module against this core. It was not loaded`,
       )
-    // ── 2. migrations ────────────────────────────────────────────────────────────────
+    // ── 2. its schema, its role, its migrations ──────────────────────────────────────
+    const db = await databases.provision(json.id)
     const migrations = await readModuleMigrations(dir, json.migrations)
-    await applyModuleMigrations({ sql, moduleId: json.id, migrations, log })
+    await applyModuleMigrations({
+      sql: databases.sql(db),
+      moduleId: json.id,
+      schema: db.name,
+      migrations,
+      dir: `modules/${json.id}/migrations`,
+      log,
+    })
+    const ctx: OfficialModuleContext = { ...base, db: () => databases.sql(db) }
 
     // ── 3. server.mjs, manifest, tools ───────────────────────────────────────────────
     const serverUrl = pathToFileURL(join(dir, OFFICIAL_MODULE_SERVER)).href
@@ -204,6 +224,7 @@ export function createModuleLoader(deps: {
       manifest,
       tools,
       ports,
+      ctx,
     }
     const old = live.get(json.id) ?? null
     if (!old && kernel.modules.get(json.id))
@@ -249,7 +270,7 @@ export function createModuleLoader(deps: {
           mount(old)
           setLoadedModule(old.module)
           live.set(json.id, old)
-          await old.module.definition.start?.(ctx)
+          await old.module.definition.start?.(old.ctx)
         }
       } catch (restoreErr) {
         throw new Error(

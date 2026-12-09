@@ -5,6 +5,7 @@
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
   import { Switch } from '$lib/components/ui/switch'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -50,7 +51,22 @@
   const names = (refs: PluginRef[]) => refs.map((r) => r.name).join(', ')
   const activeNames = (refs: PluginRef[]) => names(refs.filter((r) => r.active))
   const resultFor = (id: string) =>
-    form && 'moduleId' in form && form.moduleId === id ? form : null
+    form && 'moduleId' in form && form.moduleId === id && form.action !== 'deleteData' ? form : null
+
+  /** A removed plugin's stored tables (plan/phase-module-tables.md T3): deleted only when its id is typed. */
+  let deletingData = $state<string | null>(null)
+  let typedId = $state('')
+  const dataResult = $derived(form && 'action' in form && form.action === 'deleteData' ? form : null)
+  function size(bytes: number): string {
+    const units = ['B', 'KB', 'MB', 'GB', 'TB']
+    let n = bytes
+    let i = 0
+    while (n >= 1024 && i < units.length - 1) {
+      n /= 1024
+      i++
+    }
+    return `${i === 0 || n >= 10 ? Math.round(n) : n.toFixed(1)} ${units[i]}`
+  }
 </script>
 
 <svelte:head>
@@ -188,6 +204,81 @@
           {@render pluginItem(plugin)}
         {/each}
       </ul>
+    </section>
+  {/if}
+
+  {#if data.removedData.length > 0 || dataResult}
+    <section class="space-y-3" data-testid="plugins-removed-data">
+      <h3 class="text-sm font-medium">{m.settings_modules_removed_data_title()}</h3>
+      <p class="text-xs text-foreground/60">{m.settings_modules_removed_data_help()}</p>
+      <ul class="space-y-3">
+        {#each data.removedData as stored (stored.moduleId)}
+          <li class="rounded-lg border border-border p-4" data-testid={`removed-data-${stored.moduleId}`}>
+            <div class="flex items-start gap-3">
+              <div class="min-w-0 flex-1 space-y-1">
+                <h4 class="text-sm font-medium">{stored.moduleId}</h4>
+                <p class="text-xs text-foreground/60">
+                  {m.settings_modules_removed_data_size({ tables: stored.tables, size: size(stored.bytes) })}
+                </p>
+              </div>
+              {#if deletingData !== stored.moduleId}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onclick={() => {
+                    deletingData = stored.moduleId
+                    typedId = ''
+                  }}
+                  data-testid={`removed-data-delete-${stored.moduleId}`}>{m.settings_modules_removed_data_delete()}</Button
+                >
+              {/if}
+            </div>
+            {#if deletingData === stored.moduleId}
+              <form
+                method="post"
+                action="?/deleteData"
+                use:enhance={sending(stored.moduleId)}
+                class="mt-4 space-y-2 rounded-md bg-muted/50 p-3 text-xs"
+                data-testid={`removed-data-confirm-${stored.moduleId}`}
+              >
+                <p class="text-sm font-medium">{m.settings_modules_removed_data_confirm_title({ id: stored.moduleId })}</p>
+                <p class="text-foreground/70">{m.settings_modules_removed_data_confirm({ id: stored.moduleId })}</p>
+                <input type="hidden" name="module_id" value={stored.moduleId} />
+                <Input
+                  name="confirm"
+                  bind:value={typedId}
+                  autocomplete="off"
+                  aria-label={m.settings_modules_removed_data_confirm_label()}
+                  class="h-8 max-w-xs text-xs"
+                />
+                <div class="flex gap-2 pt-1">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="destructive"
+                    disabled={pending !== null || typedId !== stored.moduleId}
+                    >{m.settings_modules_removed_data_delete()}</Button
+                  >
+                  <Button type="button" size="sm" variant="ghost" onclick={() => (deletingData = null)}
+                    >{m.settings_modules_cancel()}</Button
+                  >
+                </div>
+              </form>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if dataResult?.error}
+        <ErrorNotice
+          class="text-xs"
+          error={dataResult.error}
+          agent={'agent' in dataResult ? dataResult.agent : null}
+          attempted={m.settings_modules_removed_data_attempted({ id: dataResult.moduleId })}
+        />
+      {:else if dataResult && 'ok' in dataResult && dataResult.ok}
+        <p class="text-xs text-foreground/60" role="status">{m.settings_modules_removed_data_deleted()}</p>
+      {/if}
     </section>
   {/if}
 

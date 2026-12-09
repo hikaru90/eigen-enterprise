@@ -18,6 +18,8 @@ import {
   ModuleService,
   isModuleWorkload,
   moduleEnvFile,
+  MODULE_DATABASE_SCOPE,
+  MODULE_RESERVED_ENV,
   moduleSecretRefusal,
   moduleWorkload,
   reconcileModules,
@@ -315,6 +317,18 @@ describe('POST /v1/modules: deploy hello', () => {
     expect(t.secrets.data[MODULE_TOKEN_SCOPE]).toEqual({ hello: TOKEN_1 })
     // The module only traverses the kernel's socket dir.
     expect(t.box.ran('chmod')).toContainEqual(['chmod', '711', socketDirOf('hello')])
+  })
+
+  it('hands the module its own database connection when the kernel sends one, sealed like the token (plan/phase-module-tables.md)', async () => {
+    const url = 'postgres://mod_x_hello:pw@localhost/os?host=%2Frun%2Fpostgresql'
+    const r = release()
+    await t.deploy({ ...r, body: Object.assign({}, r.body, { database: { url } }) })
+    expect(t.secrets.data[MODULE_DATABASE_SCOPE]).toEqual({ hello: url })
+    expect(t.box.files.get(moduleEnvFile('hello'))).toBe(`EE_MODULE_DATABASE_URL="${url}"\nEE_MODULE_TOKEN="${TOKEN_1}"\n`)
+    const unit = t.box.files.get(`/etc/systemd/system/${UNIT}`)!
+    expect(unit).toContain('BindReadOnlyPaths=-/run/postgresql')
+    // The name is ee's: no module secret can take it.
+    expect(MODULE_RESERVED_ENV).toContain('EE_MODULE_DATABASE_URL')
   })
 
   it.each([

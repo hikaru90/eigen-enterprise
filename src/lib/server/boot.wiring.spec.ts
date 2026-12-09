@@ -911,6 +911,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'kernel.export_list',
   'kernel.export_status',
   'kernel.module_activate',
+  'kernel.module_data_delete',
+  'kernel.module_data_list',
   'kernel.module_deactivate',
   'kernel.module_list',
   'kernel.module_release_available',
