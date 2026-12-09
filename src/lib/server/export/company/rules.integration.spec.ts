@@ -3,6 +3,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { readCatalog, readVectorColumns } from './catalog'
 import { planCompanyExport, type TablePlan } from './plan'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
+import { emptyStandardReport, standardExportFiles } from './standard'
+import { liveStandardSource } from './standard-live'
 
 /**
  * The "everything" guard (plan/phase-export.md §2) against the migrated test
@@ -89,6 +91,47 @@ describe.skipIf(!sql)('company export rules against the database', () => {
     }
   })
 
+  it('open formats: shared mail as .eml, personal mailboxes left out, private events as times only, contacts as vCard', async () => {
+    const uid = `export_std_${Date.now().toString(36)}${Math.random().toString(16).slice(2, 6)}`
+    const files = new Map<string, string>()
+    const report = emptyStandardReport()
+    await sql!
+      .begin(async (tx) => {
+        await tx`INSERT INTO "user" (id, name, email) VALUES (${uid}, 'Spec', ${`${uid}@test.local`})`
+        const [shared] = await tx`INSERT INTO mailboxes (kind, display_name, created_by) VALUES ('shared', ${`sales-${uid}`}, ${uid}) RETURNING id`
+        const [personal] = await tx`INSERT INTO mailboxes (kind, owner_user_id, display_name, created_by) VALUES ('personal', ${uid}, ${`me-${uid}`}, ${uid}) RETURNING id`
+        for (const [mb, subject] of [[shared.id, 'Shared offer'], [personal.id, 'Personal secret']]) {
+          await tx`INSERT INTO inbox_messages (mailbox_id, folder, thread_id, "from", subject, snippet, text_body, received_at, size_bytes)
+            VALUES (${mb}, 'sent', gen_random_uuid(), ${tx.json({ name: 'Spec', address: `${uid}@test.local` })}, ${subject}, '', ${`${subject} body`}, now(), 10)`
+        }
+        for (const visibility of ['company', 'private']) {
+          await tx`INSERT INTO calendar_events (owner_id, title, notes, starts_at, ends_at, time_zone, visibility, created_by)
+            VALUES (${uid}, ${`${visibility} meeting`}, 'the notes', now(), now() + interval '1 hour', 'UTC', ${visibility}, ${uid})`
+        }
+        await tx`INSERT INTO contacts (name, created_by, created_by_kind, channels) VALUES (${`Contact ${uid}`}, ${uid}, 'user', ${tx.json([{ type: 'email', value: 'c@x.test' }])})`
+        for await (const e of standardExportFiles(liveStandardSource(tx as unknown as postgres.Sql), report)) {
+          const parts: Uint8Array[] = []
+          for await (const c of e.open()) parts.push(c)
+          files.set(e.path, Buffer.concat(parts).toString('utf8'))
+        }
+        throw new Rollback()
+      })
+      .catch((e) => {
+        if (!(e instanceof Rollback)) throw e
+      })
+    const paths = [...files.keys()]
+    const eml = paths.filter((p) => p.startsWith(`mail/sales-${uid}/sent/`))
+    expect(eml).toHaveLength(1)
+    expect(files.get(eml[0])).toContain('Subject: Shared offer')
+    expect(paths.some((p) => p.includes(`me-${uid}`))).toBe(false)
+    expect([...files.values()].some((v) => v.includes('Personal secret'))).toBe(false)
+    const ics = files.get(`calendar/${uid}@test.local.ics`)!
+    expect(ics).toContain('SUMMARY:company meeting')
+    expect(ics).not.toContain('private meeting')
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2)
+    expect(files.get('contacts/contacts.vcf')).toContain(`FN:Contact ${uid}`)
+  })
+
   it('a secret column never appears in the exported row', async () => {
     const plan = planCompanyExport(await readCatalog(sql!), COMPANY_EXPORT_RULES, COMPANY_EXPORT_EXCLUDED_SCHEMAS)
     const account = rowsPlan(plan, 'account')
@@ -119,7 +162,16 @@ describe.skipIf(!sql)('a full company export of the test database', () => {
           now: () => new Date(),
           embedding: { model: 'spec/embedding-model', dimensions: 1536 },
         },
-        { catalog: () => readCatalog(sql!), vectorColumns: () => readVectorColumns(sql!), rows: (q) => cursorRows(sql!, q, 200), files: async function* () {} },
+        {
+          catalog: () => readCatalog(sql!),
+          vectorColumns: () => readVectorColumns(sql!),
+          rows: (q) => cursorRows(sql!, q, 200),
+          files: async function* () {},
+          openEnvelope: async () => null,
+          standard: (report) => standardExportFiles(liveStandardSource(sql!), report),
+          apps: async () => [],
+          appDatabase: async () => null,
+        },
       )
       const zip = unzipSync(readFileSync(file))
       for (const t of manifest.tables) {

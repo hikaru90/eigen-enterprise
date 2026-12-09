@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { env } from '$lib/server/env/private-env'
+import { safeSegment } from './paths'
 import { DM_FILE } from './rules'
+
+export { safeSegment }
 
 /**
  * The company's files in the export (plan/phase-export.md §3):
@@ -23,14 +26,6 @@ import { DM_FILE } from './rules'
 
 export type DriveFolderRow = { id: string; parent_id: string | null; name: string }
 export type DriveFileRow = { id: string; folder_id: string | null; name: string }
-
-/** One path segment a file system and a zip accept (a name is kept, only unsafe characters change). */
-export function safeSegment(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  const s = name.replace(/[/\\\u0000-\u001f]/g, '_').trim()
-  if (s === '' || s === '.' || s === '..') return '_'
-  return s
-}
 
 /** Each live file's path in the tree; two files with one name in a folder get " (2)", " (3)". */
 export function drivePaths(folders: DriveFolderRow[], files: DriveFileRow[]): Map<string, string> {

@@ -1,8 +1,10 @@
+import type { RunResult, System } from './system.ts'
 import { createHash, randomBytes } from 'node:crypto'
-import { createServer, request, type Server } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { controlHandler, Ee } from './daemon.ts'
 import { DeployRun, forgetDeploys } from './deploys.ts'
@@ -11,7 +13,6 @@ import { emptyJournal } from './journal.ts'
 import { PATHS } from './paths.ts'
 import { PreviewBox } from './preview-test-box.ts'
 import { SecretStore } from './secret-store.ts'
-import type { RunResult, System } from './system.ts'
 
 /** Minimal box for the control verbs: files in memory, ssh-keygen writes a pair. */
 class FakeSystem implements System {
@@ -845,5 +846,61 @@ describe('the watchdog in the daemon (watchdog.ts)', () => {
     sys.files.set('/proc/123', '')
     hold(123)
     await expect(ee.reconcile()).rejects.toThrow(/held off.*upgrade is running \(pid 123/)
+  })
+})
+
+describe('control API: a website app’s database for the company export (GET /v1/apps/database)', () => {
+  const raw = (socketPath: string, path: string) =>
+    new Promise<{ status: number; body: string; complete: boolean }>((resolve, reject) => {
+      const req = request({ socketPath, path, method: 'GET' }, (res) => {
+        let body = ''
+        res.on('data', (d) => (body += String(d)))
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body, complete: res.complete }))
+        res.on('aborted', () => resolve({ status: res.statusCode ?? 0, body, complete: false }))
+        res.on('error', () => resolve({ status: res.statusCode ?? 0, body, complete: false }))
+      })
+      req.on('error', reject)
+      req.end()
+    })
+  async function box(dbExists: boolean) {
+    const s = await start()
+    vi.spyOn(s.ee.repo, 'read').mockResolvedValue({
+      settings: { consoleHost: 'os.kindred.test' },
+      workloads: [{ name: 'my-shop', tier: 'app' }, { name: 'os', tier: 'system' }],
+    } as never)
+    const run = s.sys.run.bind(s.sys)
+    s.sys.run = async (cmd: string, args: string[]) =>
+      cmd === 'runuser' && args.includes('psql') ? { code: 0, stdout: dbExists ? '1\n' : '', stderr: '' } : run(cmd, args)
+    const socketPath = join(dir!, 'ee.sock')
+    return { ...s, socketPath }
+  }
+
+  it('streams the app’s own database (named like its login) as plain SQL', async () => {
+    const { ee, socketPath } = await box(true)
+    const asked: string[] = []
+    ee.dumpDatabase = (db) => {
+      asked.push(db)
+      return { stdout: Readable.from([Buffer.from('CREATE TABLE orders ();\n'), Buffer.from('COPY orders FROM stdin;\n')]), done: Promise.resolve() }
+    }
+    const r = await raw(socketPath, '/v1/apps/database?workload=my-shop')
+    expect(r).toEqual({ status: 200, body: 'CREATE TABLE orders ();\nCOPY orders FROM stdin;\n', complete: true })
+    expect(asked).toEqual(['my_shop'])
+  })
+
+  it('answers no_database for an app without one, and refuses non-app workloads', async () => {
+    const { socketPath } = await box(false)
+    const none = await raw(socketPath, '/v1/apps/database?workload=my-shop')
+    expect(none.status).toBe(404)
+    expect(JSON.parse(none.body).type).toBe('urn:ee:no_database')
+    expect((await raw(socketPath, '/v1/apps/database?workload=os')).status).toBe(403)
+    expect((await raw(socketPath, '/v1/apps/database?workload=gone')).status).toBe(404)
+  })
+
+  it('cuts the response when pg_dump fails half-way (never a short file that looks whole)', async () => {
+    const { ee, socketPath } = await box(true)
+    ee.dumpDatabase = () => ({ stdout: Readable.from([Buffer.from('CREATE TABLE')]), done: Promise.reject(new Error('pg_dump failed (exit 1)')) })
+    const r = await raw(socketPath, '/v1/apps/database?workload=my-shop')
+    expect(r.status).toBe(200)
+    expect(r.complete).toBe(false)
   })
 })

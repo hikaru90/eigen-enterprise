@@ -1,3 +1,4 @@
+import type { OpenEnvelope } from './unseal'
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { and, desc, eq, inArray, lt } from 'drizzle-orm'
@@ -5,6 +6,7 @@ import { KernelError } from '$lib/kernel/errors'
 import type { CompanyExportView, ExportPort } from '$lib/kernel/export-tools'
 import { getUserRole } from '$lib/server/auth/user-role'
 import { companyDb } from '$lib/server/db'
+import type { AppDatabase } from '$lib/server/db/context'
 import { companyExport, type CompanyExportSummary } from '$lib/server/db/kernel.schema'
 import type { UserJobQueue } from '$lib/server/db/schema'
 import { env } from '$lib/server/env/private-env'
@@ -19,6 +21,8 @@ import { concatFiles, extensionExportFiles } from './extensions'
 import { companyExportFiles } from './files'
 import { COMPANY_EXPORT_EXCLUDED_SCHEMAS, COMPANY_EXPORT_RULES } from './rules'
 import { buildCompanyExport } from './run'
+import { standardExportFiles } from './standard'
+import { liveStandardSource } from './standard-live'
 
 /**
  * Live wiring of the company export (plan/phase-export.md X1). The job queue
@@ -46,6 +50,15 @@ export function exportFile(id: string): string {
 }
 
 type Row = typeof companyExport.$inferSelect
+
+/** Opens company-sealed Memory texts with the company key through the export's own connection (unseal.ts). */
+async function liveEnvelopeOpener(sql: ReturnType<typeof createAdminSql>): Promise<OpenEnvelope> {
+  const { drizzle } = await import('drizzle-orm/postgres-js')
+  const schema = await import('$lib/server/db/schema')
+  const { ciphertextScope, decryptCompanyValueVia } = await import('$lib/server/crypto/tenant-encryption')
+  const db = drizzle(sql, { schema }) as unknown as AppDatabase
+  return async (at) => (ciphertextScope(at.ciphertext) === 'company' ? decryptCompanyValueVia(db, at) : null)
+}
 
 /** The company data repo's extensions/ (the modules' data), read from the live working tree. */
 async function* liveExtensionFiles() {
@@ -175,6 +188,13 @@ export async function runCompanyExport(id: string, requestedBy: string): Promise
         rows: (query) => cursorRows(sql, query),
         // The company's files, then the company modules' data (extensions/<id>/, U2 D7).
         files: () => concatFiles(companyExportFiles(sql), liveExtensionFiles()),
+        openEnvelope: await liveEnvelopeOpener(sql),
+        standard: (report) => standardExportFiles(liveStandardSource(sql), report),
+        apps: async () => {
+          const { EeClient } = await import('$lib/server/ee/client')
+          return (await new EeClient().status()).workloads.filter((w) => w.tier === 'app').map((w) => w.name).sort()
+        },
+        appDatabase: async (app) => (await import('$lib/server/ee/app-database')).openAppDatabaseDump(app),
       },
     )
     const summary: CompanyExportSummary = {
@@ -185,6 +205,11 @@ export async function runCompanyExport(id: string, requestedBy: string): Promise
       excluded: manifest.excluded.length,
       embeddingModel: manifest.vectors.model,
       vectorTables: manifest.vectors.tables.length,
+      mailMessages: manifest.formats.mailboxes.reduce((n, b) => n + b.messages, 0),
+      mailAttachments: manifest.formats.mailboxes.reduce((n, b) => n + b.attachments, 0),
+      calendars: manifest.formats.calendars,
+      contacts: manifest.formats.contacts,
+      appDatabases: manifest.apps.filter((a) => a.database).length,
     }
     const finishedAt = new Date()
     await companyDb()

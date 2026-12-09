@@ -42,6 +42,8 @@ calls/  recap/  contribute/  reminders/  repos/  domains/  agents/              
 data/                every exported table again, raw, as JSONL + schema.sql                JSONL
 ```
 
+**As built (export format 2, 2026-12-09):** `data/` (JSONL per table, company-sealed Memory texts opened), `files/` (Drive tree, blobs, `extensions/`), `mail/<mailbox>/<folder>/*.eml` (shared mailboxes only; received mail = its original raw MIME from the inbound bucket, sent mail rebuilt without attachments), `mail/<mailbox>/attachments/<attachment id>/<name>` + `mail/index.jsonl` (row ids → paths), `calendar/<member>.ics` (busy/private events: times only), `contacts/contacts.vcf` (vCard 4.0), `apps/<app>/database.sql` (each website app's own database, plain `pg_dump` streamed by ee `GET /v1/apps/database`). Personal mailboxes, DMs and private notes stay rows-only metadata in every format. Code: `src/lib/server/export/company/{standard,formats,unseal}.ts`, `ee/src/app-database.ts`.
+
 The readable folders are for people and other tools. `data/` is the safety net, so nothing is lost even where a module's readable form leaves a column out. Each module ships its exporter next to its code (`modules/<id>/export.ts`, an `ExportSection` with `tables` it claims + `write(zip, ctx)`). The kernel puts the archive together. No module reaches into another one.
 
 ## 4. Surfaces (CLI and agent first)

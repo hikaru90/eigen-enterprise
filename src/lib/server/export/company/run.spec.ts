@@ -38,9 +38,18 @@ function ports(over: Partial<CompanyExportPorts> = {}): CompanyExportPorts {
     files: async function* () {
       yield { path: 'drive/Team/plan.txt', open: async function* () { yield new TextEncoder().encode('the plan') } }
     },
+    openEnvelope: async () => null,
+    standard: async function* () {},
+    apps: async () => [],
+    appDatabase: async () => null,
     ...over,
   }
 }
+
+const bytesOf = (s: string) =>
+  async function* () {
+    yield new TextEncoder().encode(s)
+  }
 
 const input = (file: string) => ({
   file,
@@ -95,6 +104,86 @@ describe('buildCompanyExport', () => {
     })
     expect(JSON.parse(strFromU8(zip['manifest.json'])).vectors).toEqual(manifest.vectors)
     expect(strFromU8(zip['README.md'])).toContain('openai/text-embedding-3-small, 1536 dimensions')
+  })
+
+  it('adds the open formats and each website app’s database dump, and lists them in the manifest', async () => {
+    const file = tmpFile()
+    const { manifest } = await buildCompanyExport(
+      input(file),
+      ports({
+        standard: async function* (report) {
+          report.mailboxes.push({ id: 'mb', path: 'mail/sales@acme.test', messages: 1, attachments: 1 })
+          report.contacts = 1
+          yield { path: 'mail/sales@acme.test/inbox/1.eml', open: bytesOf('Subject: hi\r\n\r\nhi') }
+          yield { path: 'mail/sales@acme.test/attachments/a1/x.pdf', open: bytesOf('%PDF'), store: true }
+          yield { path: 'contacts/contacts.vcf', open: bytesOf('BEGIN:VCARD') }
+        },
+        apps: async () => ['shop', 'landing'],
+        appDatabase: async (app) => (app === 'shop' ? bytesOf('CREATE TABLE orders ();\n')() : null),
+      }),
+    )
+    const zip = unzipSync(readFileSync(file))
+    expect(strFromU8(zip['mail/sales@acme.test/attachments/a1/x.pdf'])).toBe('%PDF')
+    expect(strFromU8(zip['apps/shop/database.sql'])).toBe('CREATE TABLE orders ();\n')
+    expect(manifest.apps).toEqual([
+      { app: 'shop', database: 'apps/shop/database.sql' },
+      { app: 'landing', database: null, reason: 'the app declares no database' },
+    ])
+    expect(manifest.format).toBe(2)
+    expect(manifest.formats.contacts).toBe(1)
+    const written = JSON.parse(strFromU8(zip['manifest.json']))
+    for (const p of ['mail/sales@acme.test/inbox/1.eml', 'contacts/contacts.vcf', 'apps/shop/database.sql']) {
+      expect(written.entries.find((e: { path: string }) => e.path === p)?.sha256).toMatch(/^[0-9a-f]{64}$/)
+    }
+    const readme = strFromU8(zip['README.md'])
+    expect(readme).toContain('1 messages in 1 mailboxes')
+    expect(readme).toContain('- app `landing`: the app declares no database')
+  })
+
+  it('writes company-sealed texts as plaintext and leaves private rows unopened', async () => {
+    const file = tmpFile()
+    const r: Record<string, TableRule> = {
+      thought: { export: 'private-as-meta', privateWhen: 'x', meta: ['id', 'user_id'], content: ['raw_text', 'raw_text_encrypted'], secret: [] },
+    }
+    const opened: string[] = []
+    const { manifest } = await buildCompanyExport(
+      { ...input(file), rules: r, excludedSchemas: {} },
+      ports({
+        catalog: async () => ({ thought: ['id', 'user_id', 'raw_text', 'raw_text_encrypted'] }),
+        vectorColumns: async () => ({}),
+        rows: async function* () {
+          yield [
+            { row: { id: 't1', user_id: 'u1', raw_text: '', raw_text_encrypted: 'company:the task' } },
+            { row: { id: 't2', user_id: 'u2', _private: true } },
+          ]
+        },
+        openEnvelope: async ({ ciphertext }) => {
+          opened.push(ciphertext)
+          return ciphertext.slice(8)
+        },
+      }),
+    )
+    const zip = unzipSync(readFileSync(file))
+    expect(strFromU8(zip['data/thought.jsonl']).trim().split('\n').map((l) => JSON.parse(l))).toEqual([
+      { id: 't1', user_id: 'u1', raw_text: 'the task' },
+      { id: 't2', user_id: 'u2', _private: true },
+    ])
+    expect(opened).toEqual(['company:the task'])
+    expect(manifest.tables[0]).toMatchObject({ unsealed: 1, stillSealed: 0 })
+  })
+
+  it('fails loud (no archive) when an app database dump is cut off', async () => {
+    const file = tmpFile()
+    const p = ports({
+      apps: async () => ['shop'],
+      appDatabase: async () =>
+        (async function* () {
+          yield new TextEncoder().encode('CREATE')
+          throw new Error('the database dump of shop was cut off')
+        })(),
+    })
+    await expect(buildCompanyExport(input(file), p)).rejects.toThrow('cut off')
+    expect(existsSync(file)).toBe(false)
   })
 
   it('refuses before writing anything when a table has no rule', async () => {
