@@ -2,7 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-09 — Projects GTD S1-B: assigned tasks belong to a project (branch t3/assigned-task-project, not merged)
+## 2026-12-09 — Projects GTD S1 merged (plan `plan/phase-projects-gtd.md`)
+
+- S1-A `f50dbf79` task_closure + task_applause (0257, backfilled; backfilled shared rows carry no title — SQL can't encrypt), `recordClosure`/`removeClosure` from every completion path (thought lifecycle, roadmap shipped, assigned, connected agent) with a drift spec; tools `tasks.closures`, `tasks.applaud`, `tasks.unapplaud`; `closureCounts`. Applause notifies by web push; it is not in the bell inbox yet.
+- S1-B `3e6af131` assigned tasks belong to a project (0258), S1-C `19aa6bec` project focus rank (0259, cleared by a DB trigger when a project leaves active). Integration `be0e8dc5`.
+- Next: S1-D read tools `memory.team_overview` / `memory.company_projects` (must count a member's private rows outside the viewer's RLS — numbers only), S3 toasts + applause in parallel, then S2 page.
+
+## 2026-12-09 — Projects GTD S1-B: assigned tasks belong to a project (merged on main)
 
 - Migration 0258 `assigned_tasks.project_entity_id` (nullable, FK canonical_entity, on delete set null, partial index).
 - `tasks.assign` takes optional `project`; new `tasks.set_project` (assigner only; null clears). Both refuse a project the assigner cannot see (not owner and not company-visible) or one that is not active/someday. `tasks.list` rows carry `project {id,label}` (null when the viewer cannot see that project).
@@ -10,7 +16,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - Project page and `memory.get_project_timeline` show the project's assigned tasks read-only with the responsible person; Memory › Tasks cards link to the project.
 - No assign dialog exists in the UI (assignment is chat / CLI / calls recap), so no project picker was added. Decision: assigned-task context and comments stay between the two people; project readers see title, due day, status and assignee only.
 
-## 2026-12-09 — Projects GTD S1-C: project focus + a member's next actions (branch t3/project-focus-ranking, not merged)
+## 2026-12-09 — Projects GTD S1-C: project focus + a member's next actions (merged on main)
 
 - **Shipped (branch):** `drizzle/0259_project_focus.sql` — nullable `canonical_entity.project_focus_rank` (lower = higher priority) plus a BEFORE trigger that clears it whenever a project leaves `active` (completed, someday, dismissed), whatever path moves it. `memory.set_project_focus` (same move-after style as `memory.order_project_task`: `after_project_entity_id`, null/omitted = first; owner-only, fails loud on a colleague's project or a non-active one; ranks all of the owner's active projects 1..n). `memory.list_projects` returns `focusRank`; ranked active projects sort first, colleagues' shared projects sort by owner, then their focus. `memberNextActions(viewer, member, limit=3)` in `src/lib/server/memory/project-focus.ts` (for memory.team_overview, S-later): own open tasks by task focus rank / quadrant / project next action / due, then open assigned tasks; another viewer reads titles only of tasks in the member's company-visible projects, the rest (private tasks, assigned tasks) is counted in `privateCount` and never decrypted. Projects page: up/down buttons on own active project cards (`/api/timeline/projects/[id]/focus`, parity-mapped to the tool).
 - **Decision:** clearing the rank is a DB trigger, not code in every status writer — there are several (dismiss, updateProjectStatus, ensureProject, judge demotion), and a missed one would leave stale ranks.
