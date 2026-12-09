@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { ShownError } from '$lib/errors/agent-report'
   import { metaLine, updateLine } from '$lib/memory/assigned-task-format'
@@ -65,6 +66,13 @@
         <p class="text-sm text-muted-foreground" data-testid="assigned-task-meta">
           {metaLine(task)}
         </p>
+        {#if task.project}
+          <a
+            href={resolve(`/m/memory/projects/${task.project.id}`)}
+            class="text-sm text-muted-foreground underline-offset-2 hover:underline"
+            data-testid="assigned-task-project">{m.memory_assigned_project({ label: task.project.label })}</a
+          >
+        {/if}
       </div>
       <div class="flex shrink-0 items-center gap-1.5">
         {#if task.update}

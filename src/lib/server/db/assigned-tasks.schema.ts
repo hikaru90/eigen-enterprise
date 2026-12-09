@@ -1,4 +1,6 @@
-import { date, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { canonicalEntity } from './brain.schema'
 
 /**
  * Assigned tasks (migration 0158): one member assigns a task to another
@@ -30,7 +32,9 @@ export const assignedTasks = pgTable('assigned_tasks', {
   assignerUpdate: text('assigner_update', { enum: ['completed', 'commented'] }),
   assignerUpdateAt: timestamp('assigner_update_at', { withTimezone: true }),
   assignerSeenAt: timestamp('assigner_seen_at', { withTimezone: true }),
-})
+  /** The project the task belongs to (migration 0258): a canonical_entity with a project_status; null = none. */
+  projectEntityId: uuid('project_entity_id').references(() => canonicalEntity.id, { onDelete: 'set null' }),
+}, (t) => [index('assigned_tasks_project_idx').on(t.projectEntityId).where(sql`${t.projectEntityId} IS NOT NULL`)])
 
 export const assignedTaskComments = pgTable('assigned_task_comments', {
   id: uuid('id').primaryKey(),

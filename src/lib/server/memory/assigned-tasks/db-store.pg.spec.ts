@@ -50,6 +50,7 @@ describe.skipIf(!url)('assigned_tasks store (Postgres)', () => {
       assignerUpdate: null,
       assignerUpdateAt: null,
       assignerSeenAt: at,
+      projectEntityId: null,
       ...over,
     }
   }
@@ -88,5 +89,21 @@ describe.skipIf(!url)('assigned_tasks store (Postgres)', () => {
     await expect(store.insert(task({ assigneeId: assigner }))).rejects.toThrow()
     await expect(store.insert(task({ title: '  ' }))).rejects.toThrow()
     await expect(store.insert(task({ assigneeUpdateAt: null }))).rejects.toThrow()
+  })
+
+  it('keeps a task\'s project (migration 0258): only a real project id, cleared with null, listed by project', async () => {
+    const store = dbAssignedTaskStore(() => db)
+    const t = task()
+    await store.insert(t)
+    await expect(store.setProject(t.id, randomUUID(), new Date())).rejects.toThrow()
+    const [entity] = await sql`select id from canonical_entity where project_status is not null limit 1`
+    if (entity) {
+      const moved = await store.setProject(t.id, entity.id as string, new Date('2026-11-20T09:00:00Z'))
+      expect(moved).toMatchObject({ projectEntityId: entity.id })
+      expect((await store.listByProjects([entity.id as string])).map((x) => x.id)).toContain(t.id)
+    }
+    expect(await store.setProject(t.id, null, new Date())).toMatchObject({ projectEntityId: null })
+    expect(await store.setProject(randomUUID(), null, new Date())).toBeNull()
+    expect(await store.listByProjects([])).toEqual([])
   })
 })

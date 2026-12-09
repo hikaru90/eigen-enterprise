@@ -30,6 +30,8 @@ export type AssignedTask = {
   assignerUpdate: AssignerUpdate | null
   assignerUpdateAt: Date | null
   assignerSeenAt: Date | null
+  /** The project the task belongs to (a project canonical_entity id, migration 0258); null = none. */
+  projectEntityId: string | null
 }
 
 export type AssignedTaskComment = {
@@ -54,6 +56,10 @@ export type AssignedTaskStore = {
   addComment(comment: AssignedTaskComment, authorSide: TaskSide): Promise<AssignedTask>
   /** The person on `side` acknowledged everything up to `at`. */
   markSeen(id: string, side: TaskSide, at: Date): Promise<void>
+  /** Sets (or clears, null) the task's project. Null when the task does not exist. */
+  setProject(id: string, projectEntityId: string | null, at: Date): Promise<AssignedTask | null>
+  /** Every task in these projects, newest first. */
+  listByProjects(projectEntityIds: readonly string[]): Promise<AssignedTask[]>
   /** The comments on these tasks, oldest first. */
   comments(taskIds: readonly string[]): Promise<AssignedTaskComment[]>
 }

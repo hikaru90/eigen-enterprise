@@ -6461,5 +6461,8 @@
   "search_console_attempted_disconnect": "Search Console trennen",
   "search_console_attempted_sites": "Die Search-Console-Properties deines Google-Kontos auflisten",
   "task_applause_notice": "{name} applaudiert für „{title}“",
-  "task_applause_notice_private": "{name} applaudiert für eine private Aufgabe"
+  "task_applause_notice_private": "{name} applaudiert für eine private Aufgabe",
+  "memory_project_assigned_tasks": "Zugewiesen",
+  "memory_project_assigned_task_to": "{name} ist verantwortlich",
+  "memory_assigned_project": "Projekt: {label}"
 }

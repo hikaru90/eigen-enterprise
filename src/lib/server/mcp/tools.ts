@@ -829,6 +829,10 @@ export async function runGetProjectTimelineTool(context: McpToolContext, args: u
   const milestones = await listMilestonesForProject(access.ownerId, projectEntityId)
   const { listProjectDocuments } = await import('$lib/server/text-files/service')
   const documents = await listProjectDocuments(context.userId, projectEntityId)
+  // Tasks assigned between members in this project (drizzle/0258): read-only here, with who is responsible.
+  const { assignedTaskDeps } = await import('$lib/server/memory/assigned-tasks/live')
+  const { projectAssignedTasks } = await import('$lib/server/memory/assigned-tasks/service')
+  const assignedTasks = await projectAssignedTasks(await assignedTaskDeps(), context.userId, projectEntityId)
   return sanitizeMcpToolResult({
     project: {
       entityId: project.entityId,
@@ -845,6 +849,7 @@ export async function runGetProjectTimelineTool(context: McpToolContext, args: u
       milestones,
       // Drive files linked to the project's thoughts (Memory documents, drizzle/0191).
       documents: documents.map((d) => ({ driveFileId: d.id, title: d.title, preview: d.preview, updatedAt: d.updatedAt, href: `/drive/file/${d.id}` })),
+      assignedTasks,
     },
   })
 }

@@ -1751,6 +1751,13 @@
       "when": 1795200000257,
       "tag": "0257_task_closure",
       "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1795200000258,
+      "tag": "0258_assigned_task_project",
+      "breakpoints": true
     }
   ]
 }

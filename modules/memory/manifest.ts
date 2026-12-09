@@ -75,6 +75,7 @@ export const TASK_TOOL_NAMES = [
   'tasks.closures',
   'tasks.applaud',
   'tasks.unapplaud',
+  'tasks.set_project',
 ] as const
 
 /** A person's own recurring reminders (reminder-tools.ts): the `reminders` namespace belongs to Memory. */
