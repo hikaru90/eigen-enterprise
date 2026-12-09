@@ -10,12 +10,16 @@
 // changes run the specs standing on that commit; a spec never recorded runs; EE_GATE_FULL=1 runs
 // all. After a run (green or red) on a clean tree, every spec file that passed, and every spec no
 // change reached, stands on HEAD.
+// Second proof (content manifests, manifest.mjs): a selected spec file whose recorded passing
+// manifest matches the content now is skipped too; every spec file that passed with a complete
+// closure records one (dirty trees included: manifests are content, not commits).
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { globalTrigger, mergeVitestRun, passedVitestFiles, selectUnitExtras, selectVitest, toVitestState, vitestBases } from './core.mjs'
 import { changedSince, resolveSince, forcedFull, head, isCommit, noteSelection, readJsonl, readState, root, treeClean, writeState } from './lib.mjs'
+import { componentClosure, matchManifests, recordManifests, startContext, unitClosure } from './manifest.mjs'
 
 const suite = process.argv[2]
 const configs = { unit: 'vitest.config.ts', components: 'vitest.browser.config.ts' }
@@ -32,13 +36,36 @@ const log = (m) => console.log(`test-cache › ${suite}: ${m}`)
 if (suite === 'components') execFileSync('node', ['scripts/patch-vitest-browser-iframeid.mjs'], { cwd: root, stdio: 'inherit' })
 
 const startHead = head()
+// The content at run start: manifests are matched against it now and recorded from it after the run.
+const content = startContext(suite)
 const allSpecs = listSpecs([])
 const state = toVitestState(readState(suite), allSpecs)
 const { byBase: specsByBase } = vitestBases(state, allSpecs)
 const bases = Object.keys(specsByBase)
 const baseList = bases.map((b) => b.slice(0, 12)).join(', ') || 'none'
 /** @type {{ files: string[] | null, reason: string, unreached?: string[] }} */
-const plan = choose()
+const plan = byContent(choose())
+
+/**
+ * Drops the selected spec files whose passing manifest matches the content now. Applies after a
+ * global trigger too (it selected everything; unchanged content still proves those files green).
+ * Matched files stand on HEAD in the commit record like unreached ones.
+ * @param {{ files: string[] | null, reason: string, unreached?: string[] }} p
+ */
+function byContent(p) {
+  if (forcedFull()) return p
+  const candidates = p.files ?? allSpecs
+  if (candidates.length === 0) return p
+  const { matched, misses } = matchManifests(content, candidates)
+  const still = Object.entries(misses).filter(([, n]) => n > 0).map(([w, n]) => `${n}× ${w}`).join('; ')
+  log(`manifest match: ${matched.size} of ${candidates.length} selected spec file(s) skipped${still ? ` (still run: ${still})` : ''}`)
+  if (matched.size === 0) return p
+  return {
+    files: candidates.filter((f) => !matched.has(f)),
+    unreached: [...(p.unreached ?? []), ...matched.keys()],
+    reason: `${p.reason}; ${matched.size} skipped by manifest match`,
+  }
+}
 
 function choose() {
   if (forcedFull()) return { files: null, reason: 'full run asked for (EE_GATE_FULL=1)' }
@@ -103,7 +130,7 @@ function listSpecs(args, changedFiles = []) {
 }
 
 if (plan.files && plan.files.length === 0) {
-  log(`nothing to run: no spec file can see a change since it last passed (on ${baseList})`)
+  log(`nothing to run: ${plan.reason} (last green on ${baseList})`)
   noteSelection({ suite, base: null, selected: 0, total: allSpecs.length, reason: `bases ${baseList}` })
   if (head() === startHead && treeClean()) writeState(suite, { ...mergeVitestRun(state, { at: startHead, passed: plan.unreached ?? [], deps: {}, allSpecs }), at: new Date().toISOString() })
   process.exit(0)
@@ -126,18 +153,42 @@ record()
 fs.rmSync(tmp, { recursive: true, force: true })
 process.exit(run.status ?? 1)
 
-/** Spec files that passed vouch for HEAD only when HEAD did not move and nothing was uncommitted. */
+/**
+ * Content manifests for every passing spec file (any tree), then the commit record: spec files that
+ * passed vouch for HEAD only when HEAD did not move and nothing was uncommitted.
+ */
 function record() {
+  if (!fs.existsSync(results)) return log('the run left no per-file results; not recording it')
+  const out = JSON.parse(fs.readFileSync(results, 'utf8'))
+  const ran = new Set(plan.files ?? allSpecs)
+  const passed = passedVitestFiles(out).filter((f) => ran.has(f))
+  /** @type {Record<string, any>} */
+  const unitDeps = {}
+  if (depsDir) for (const { spec, ...d } of readJsonl(depsDir, 'unit-')) unitDeps[spec] = d
+  recordContent(passed, unitDeps, out.closures ?? {})
   if (head() !== startHead) return log('HEAD moved during the run; not recording it')
   if (!treeClean()) return log('uncommitted changes; this run is not recorded (each spec file keeps its last clean green commit)')
-  if (!fs.existsSync(results)) return log('the run left no per-file results; not recording it')
-  const ran = new Set(plan.files ?? allSpecs)
-  const passed = passedVitestFiles(JSON.parse(fs.readFileSync(results, 'utf8'))).filter((f) => ran.has(f))
   /** @type {Record<string, unknown>} */
   const deps = {}
-  // The closure goes into the manifests (recordContent), not the commit record.
-  if (depsDir) for (const { spec, modules: _m, packages: _p, ...d } of readJsonl(depsDir, 'unit-')) deps[spec] = d
+  // The closure went into the manifests (recordContent), not the commit record.
+  for (const [spec, { modules: _m, packages: _p, ...d }] of Object.entries(unitDeps)) deps[spec] = d
   writeState(suite, { ...mergeVitestRun(state, { at: startHead, passed: [...passed, ...(plan.unreached ?? [])], deps, allSpecs }), at: new Date().toISOString() })
   const failed = ran.size - passed.length
   log(`recorded ${passed.length} spec file(s) as green on ${startHead.slice(0, 12)}${failed ? `; ${failed} did not pass and keep their last green commit` : ''}`)
+}
+
+/**
+ * Records a manifest for each passing spec file whose closure is complete: unit from the worker
+ * (vitest-record.ts → deps jsonl), components from the browser module graph (vitest-results.mjs).
+ * @param {string[]} passed
+ * @param {Record<string, any>} unitDeps
+ * @param {Record<string, string[] | null>} browserClosures
+ */
+function recordContent(passed, unitDeps, browserClosures) {
+  const closures = passed
+    .map((spec) => (suite === 'unit' ? (unitDeps[spec] ? unitClosure(spec, unitDeps[spec]) : null) : componentClosure(spec, browserClosures[spec])))
+    .filter((c) => c !== null)
+  const { recorded, changed } = recordManifests(content, closures)
+  const without = passed.length - closures.length
+  log(`content manifests: ${recorded} recorded${without ? `; ${without} passing spec file(s) without a complete closure` : ''}${changed.length ? `; ${changed.length} whose inputs changed during the run` : ''}`)
 }
