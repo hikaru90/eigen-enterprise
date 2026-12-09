@@ -495,7 +495,8 @@
             </div>
           {:else if data.kind === 'video'}
             <div class="flex flex-1 items-center justify-center bg-black p-4">
-              <!-- svelte-ignore a11y_media_has_caption -- company files carry no caption track -->
+              <!-- Company files carry no caption track. -->
+              <!-- svelte-ignore a11y_media_has_caption -->
               <video
                 src={contentUrl}
                 controls

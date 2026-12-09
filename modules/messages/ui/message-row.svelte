@@ -359,7 +359,7 @@
         </div>
         {#if m.attachments.length >= 2}
           <!-- One zip of every file the reader may open (wish 6d0f6655; registry: messages.download_all). -->
-          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an API download, not a page -->
+          <!-- eslint-disable svelte/no-navigation-without-resolve -- an API download, not a page -->
           <a
             href={`/api/messages/conversations/${encodeURIComponent(m.conversationId)}/attachments/zip?message=${encodeURIComponent(m.id)}`}
             download
@@ -367,6 +367,7 @@
             data-testid="messages-download-all"
             ><Download class="size-3.5" aria-hidden="true" />{msg.messages_row_download_all({ count: m.attachments.length })}</a
           >
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
         {/if}
       {/if}
     {/if}
