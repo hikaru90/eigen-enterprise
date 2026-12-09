@@ -44,6 +44,22 @@ class ListableApprovals extends InMemoryApprovalStore {
   }
 }
 
+/** kernel.module_data_* over a fake: one removed company module with tables, one installed module. */
+const stored = {
+  removed: [] as string[],
+  views: [
+    { moduleId: 'x-tracker', schema: 'mod_x_tracker', tables: 2, bytes: 16384, installed: false },
+    { moduleId: 'contacts', schema: 'mod_contacts', tables: 1, bytes: 8192, installed: true },
+  ],
+}
+const moduleData = {
+  list: async () => stored.views.filter((v) => !stored.removed.includes(v.moduleId)),
+  remove: async (id: string) => {
+    stored.removed.push(id)
+    return { schemaDropped: true, roleDropped: true, migrations: 1 }
+  },
+}
+
 let eventSink: InMemoryEventSink
 let activations: InMemoryActivationStore
 let approvals: ListableApprovals
@@ -60,7 +76,8 @@ async function freshKernel(): Promise<WiredKernel> {
     approvalMode: new InMemoryApprovalModeStore('ask'),
     vcsCommitter: null,
   })
-  await registerAdminTools(kernel, { approvals })
+  stored.removed = []
+  await registerAdminTools(kernel, { approvals, moduleData })
   await ensureSystemModulesActive(kernel)
   // The official modules (Contacts …), as the loader loads their bundles at boot.
   await registerOfficialModulesFromSource(kernel)
@@ -324,5 +341,38 @@ describe('Settings → Plugins (owner and admins)', () => {
       status: 400,
       data: { action: 'activate', moduleId: null, error: 'Choose a plugin.' },
     })
+  })
+})
+
+describe('Settings → Plugins: data of removed plugins (plan/phase-module-tables.md T3)', () => {
+  beforeEach(async () => {
+    holder.kernel = await freshKernel()
+    roleMock.mockResolvedValue('owner')
+  })
+
+  it('lists only removed plugins that still have stored tables', async () => {
+    const data = (await load(ev() as never)) as unknown as { removedData: unknown[] }
+    expect(data.removedData).toEqual([{ moduleId: 'x-tracker', tables: 2, bytes: 16384 }])
+  })
+
+  it('deletes them through kernel.module_data_delete when confirmed with the id, and says why when not', async () => {
+    const refused = (await actions.deleteData(ev({ module_id: 'x-tracker', confirm: 'nope' }))) as {
+      status: number
+      data: { error: { message: string } }
+    }
+    expect(refused.status).toBe(400)
+    expect(JSON.stringify(refused.data)).toMatch(/confirm with its id/)
+    expect(stored.removed).toEqual([])
+
+    const done = await actions.deleteData(ev({ module_id: 'x-tracker', confirm: 'x-tracker' }))
+    expect(done).toEqual({ action: 'deleteData', moduleId: 'x-tracker', ok: true })
+    expect(stored.removed).toEqual(['x-tracker'])
+    expect(((await load(ev() as never)) as unknown as { removedData: unknown[] }).removedData).toEqual([])
+  })
+
+  it('a member cannot delete stored data', async () => {
+    roleMock.mockResolvedValue('member')
+    await expect(actions.deleteData(ev({ module_id: 'x-tracker', confirm: 'x-tracker' }))).rejects.toMatchObject({ status: 403 })
+    expect(stored.removed).toEqual([])
   })
 })

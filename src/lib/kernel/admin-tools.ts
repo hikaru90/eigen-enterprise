@@ -8,6 +8,7 @@ import { KERNEL_PLAN_TOOL_NAMES } from './plan-tools'
 import { KERNEL_DECISION_TOOL_NAMES } from './decision-tools'
 import { KernelError } from './errors'
 import { KERNEL_EXPORT_TOOL_NAMES } from './export-tools'
+import { KERNEL_MODULE_DATA_TOOL_NAMES } from './module-data-tools'
 import { KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES } from './ai-monthly-limit-tools'
 import { KERNEL_MEMBER_AI_CAP_TOOL_NAMES } from './member-ai-cap-tools'
 import { moduleSwitchedOff, type ActivationStore, type ModuleManifest, type ModuleRegistry } from './modules'
@@ -54,7 +55,7 @@ export const kernelManifest: ModuleManifest = {
   internal: true,
   version: '0.2.0',
   description:
-    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
+    'Module activation, approval decisions, who the agent runs as (whoami), the company settings (read; changes always wait for a person), the daily AI cap per member and a person’s own AI usage today, a person’s own notification devices and settings, the company logo, a backup now and installing a release (each waits for the owner), the company export (owner only), the stored tables of removed modules (list, delete; admins), and the decision plane: decision kinds with their agreement, the decision log, and a person’s open decision questions and answers.',
   // `settings`: the company settings tools (settings-tools.ts) belong to the kernel core;
   // `notifications`: a person's own notification devices (notification-tools.ts).
   // `decisions`: the decision plane's kinds, log and Needs you questions (decision-tools.ts, CB2).
@@ -73,6 +74,7 @@ export const kernelManifest: ModuleManifest = {
     ...KERNEL_AI_USAGE_TOOL_NAMES,
     ...KERNEL_PLAN_TOOL_NAMES,
     ...KERNEL_EXPORT_TOOL_NAMES,
+    ...KERNEL_MODULE_DATA_TOOL_NAMES,
     ...KERNEL_DECISION_TOOL_NAMES,
     ...KERNEL_PATTERN_TOOL_NAMES,
     ...KERNEL_SEARCH_TOOL_NAMES,

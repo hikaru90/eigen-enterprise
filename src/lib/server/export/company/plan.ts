@@ -51,8 +51,22 @@ function ident(name: string): string {
   return `"${name}"`
 }
 
-/** `contact` (public schema) or `eigen_graph.node` → a quoted table reference. */
+/**
+ * A module's own schema (plan/phase-module-tables.md): `mod_<id>`. Its tables are the module's,
+ * named by whoever wrote the module, so the core has no rule per table: every one is exported in
+ * full (MODULE_TABLE_RULE), and its name is quoted as it is.
+ */
+export const MODULE_SCHEMA = /^mod_[a-z][a-z0-9]*(_[a-z0-9]+)*$/
+export const MODULE_TABLE_RULE: TableRule = { export: 'full' }
+const schemaOf = (t: string) => (t.includes('.') ? t.slice(0, t.indexOf('.')) : 'public')
+const isModuleTable = (t: string) => MODULE_SCHEMA.test(schemaOf(t))
+
+/** `contact` (public schema), `eigen_graph.node` or a module's `mod_x_tracker.Entries` → a quoted table reference. */
 function tableRef(name: string): string {
+  if (isModuleTable(name)) {
+    const dot = name.indexOf('.')
+    return `"${name.slice(0, dot)}"."${name.slice(dot + 1).replace(/"/g, '""')}"`
+  }
   return name.split('.').map(ident).join('.')
 }
 
@@ -66,17 +80,22 @@ export function planCompanyExport(
   excludedSchemas: Record<string, string> = {},
 ): TablePlan[] {
   const problems: string[] = []
-  const schemaOf = (t: string) => (t.includes('.') ? t.slice(0, t.indexOf('.')) : 'public')
+  // Every table of a module's own schema is exported in full (its module named it, not the core).
+  for (const t of Object.keys(catalog)) {
+    if (!isModuleTable(t)) continue
+    if (rules[t]) problems.push(`${t}: a module's own table needs no rule (every one is exported in full)`)
+  }
+  const all: Record<string, TableRule> = { ...rules, ...Object.fromEntries(Object.keys(catalog).filter(isModuleTable).map((t) => [t, MODULE_TABLE_RULE])) }
   const schemaExcluded = Object.keys(catalog).filter((t) => excludedSchemas[schemaOf(t)] !== undefined).sort()
   const tables = Object.keys(catalog).filter((t) => excludedSchemas[schemaOf(t)] === undefined).sort()
-  for (const t of schemaExcluded) if (rules[t]) problems.push(`${t}: has a rule but its whole schema is excluded`)
+  for (const t of schemaExcluded) if (all[t]) problems.push(`${t}: has a rule but its whole schema is excluded`)
 
-  for (const t of tables) if (!rules[t]) problems.push(`${t}: no export rule (classify it in src/lib/server/export/company/rules.ts)`)
-  for (const [t, rule] of Object.entries(rules))
+  for (const t of tables) if (!all[t]) problems.push(`${t}: no export rule (classify it in src/lib/server/export/company/rules.ts)`)
+  for (const [t, rule] of Object.entries(all))
     if (!catalog[t] && !(rule.export === 'full' && rule.mayBeAbsent)) problems.push(`${t}: has a rule but is not in the database`)
 
   for (const t of tables) {
-    const rule = rules[t]
+    const rule = all[t]
     if (!rule || rule.export === 'excluded') continue
     const cols = new Set(catalog[t])
     for (const c of rule.secret ?? []) if (!cols.has(c)) problems.push(`${t}.${c}: marked secret but no such column`)
@@ -95,7 +114,7 @@ export function planCompanyExport(
   if (problems.length) throw new ExportPlanError(problems)
 
   const planned = tables.map((t): TablePlan => {
-    const rule = rules[t]
+    const rule = all[t]
     if (rule.export === 'excluded') return { table: t, export: 'excluded', reason: rule.reason }
     const secret = [...(rule.secret ?? [])]
     const full = secret.reduce((expr, c) => `${expr} - '${c}'`, 'to_jsonb(t)')

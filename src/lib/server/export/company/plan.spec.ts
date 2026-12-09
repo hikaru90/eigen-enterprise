@@ -80,3 +80,31 @@ describe('planCompanyExport', () => {
     )
   })
 })
+
+describe('planCompanyExport: modules’ own tables (plan/phase-module-tables.md)', () => {
+  it('exports every table of every mod_* schema in full, whatever its module named it, with no rule', () => {
+    const plan = planCompanyExport(
+      { ...catalog, 'mod_contacts.items': ['id'], 'mod_x_tracker.Time "Entries"': ['id', 'minutes'] },
+      rules,
+    )
+    expect(plan.find((p) => p.table === 'mod_contacts.items')).toEqual({
+      table: 'mod_contacts.items',
+      export: 'rows',
+      secret: [],
+      hasPrivate: false,
+      sql: 'SELECT to_jsonb(t) AS row FROM "mod_contacts"."items" t',
+    })
+    expect(plan.find((p) => p.table === 'mod_x_tracker.Time "Entries"')).toMatchObject({
+      sql: 'SELECT to_jsonb(t) AS row FROM "mod_x_tracker"."Time ""Entries""" t',
+    })
+  })
+
+  it('refuses a core rule for a module table (the module owns it), and a schema that only looks like one', () => {
+    expect(problems(() => planCompanyExport({ ...catalog, 'mod_a.t': ['id'] }, { ...rules, 'mod_a.t': { export: 'excluded', reason: 'x' } }))).toEqual([
+      "mod_a.t: a module's own table needs no rule (every one is exported in full)",
+    ])
+    expect(problems(() => planCompanyExport({ ...catalog, 'mod_.t': ['id'] }, rules))).toContain(
+      'mod_.t: no export rule (classify it in src/lib/server/export/company/rules.ts)',
+    )
+  })
+})
