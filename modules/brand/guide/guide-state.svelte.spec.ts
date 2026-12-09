@@ -74,7 +74,7 @@ describe('GuideState', () => {
     expect(api.decide).not.toHaveBeenCalled()
     expect(state.warned).toBe('purpose')
     expect(await state.decide(purpose)).toBe(true)
-    expect(state.stepId).toBe('vision')
+    expect(state.stepId).toBe('horizon') // the timeline (2.1) comes before the vision statement
   })
 
   it('can be decided without any AI, after saying so once', async () => {
