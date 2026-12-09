@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — DataForSEO as a company module (branch `t3/dataforseo-company-module-1`, not merged or released)
+
+- **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1.
+- **Checks:** module tests, repo spec `company-modules/dataforseo.spec.ts` (widening, the hub's six checks, migration lint, the Postgres store on the test DB), `npm run lint` (0 errors). **Waits on the network work:** module.yaml declares `permissions.network: ['api.dataforseo.com:443']`, which today's parser refuses; that one spec test fails until it lands.
+- **Decisions (owner may veto):** new top-level folder `company-modules/` (no convention existed); free collection calls (`tasks_ready`, `task_get`) are not refused at the limit so paid tasks are still collected; GEO `mentioned` is null where DataForSEO lists no brand URL (no text matching); two extra read tools (`keywords`, `geo_questions`).
+- **Next:** after the network work lands, deploy via `modules.deploy` from the company's module repo, set the secrets, a limit and the domain; then publish to the Module hub.
+
 ## 2026-12-09 — Host OAuth service: Google / Microsoft sign-in for every module (S5; branch `t3/host-oauth-service`, not released)
 
 - **Built:** `src/lib/server/oauth` — a module declares providers + scopes (`ctx.oauth.client(moduleId, { providers: { google: { scopes } }, onConnected })`); the host runs authorization code + PKCE, takes the answer on one generic callback `/api/oauth/<provider>/callback`, stores the tokens sealed per grant (AES-GCM, key derived from `TENANT_MASTER_KEY`, AAD = grant id + column), refreshes them and hands the module an access token (`client.accessToken(ownerId, provider)`). A grant = one module × one owner × one provider; a module never reaches another module's grants. Migration 0255 (`oauth_grants`, `oauth_states`; `calendar_connections.refresh_token_sealed` DROP NOT NULL). Official modules get it on the module context (`ctx.oauth`).

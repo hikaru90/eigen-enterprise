@@ -18,6 +18,8 @@ export default mergeConfig(
         'evals/brain/**/*.{test,spec}.{js,ts}',
         'scripts/**/*.{test,spec}.{js,ts}',
         'contracts/**/*.{test,spec}.{js,ts}',
+        // The checks of the company modules kept in this repo (their own tests run via module.yaml `test`).
+        'company-modules/*.spec.ts',
       ],
       exclude: [
         'src/routes/demo/playwright/**/*.ts',
