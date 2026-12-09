@@ -8,6 +8,8 @@
 export type QuestionStatus = 'open' | 'closed'
 /** 'system' = the company brain asked it (the nightly wiki lint, migration 0263); questions only, never answers. */
 export type QuestionVia = 'person' | 'assistant' | 'system'
+/** Answers are always written by a person or their assistant. */
+export type AnswerVia = Exclude<QuestionVia, 'system'>
 
 export type TeamQuestion = {
   id: string
@@ -29,7 +31,7 @@ export type TeamQuestionAnswer = {
   questionId: string
   authorId: string
   body: string
-  createdVia: QuestionVia
+  createdVia: AnswerVia
   createdAt: Date
   /** When its author last changed the text; null = never edited. */
   editedAt: Date | null

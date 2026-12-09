@@ -26,7 +26,7 @@
   const view = $derived(boardViewOf(page.url.searchParams.get('view')))
   const formError = $derived.by(() => {
     const shown = shownErrorOf(form)
-    return shown && form && 'taskId' in form ? { taskId: form.taskId, ...shown } : null
+    return shown && form && 'taskId' in form && typeof form.taskId === 'string' ? { taskId: form.taskId, ...shown } : null
   })
   // Done tasks already acknowledged are closed (AssignedTasks hides them): no empty band for them.
   const hasAssigned = $derived(

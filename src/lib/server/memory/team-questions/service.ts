@@ -319,6 +319,7 @@ export async function answerQuestion(d: TeamQuestionDeps, actor: QuestionActor, 
   if (body.length > ANSWER_MAX) throw new TeamQuestionError('invalid', `Keep the answer under ${ANSWER_MAX} characters.`)
   const { q, viewer, groups } = await visible(d, actor.userId, id)
   if (q.status !== 'open') throw new TeamQuestionError('conflict', 'This question is closed: it takes no new answers.')
+  if (actor.via === 'system') throw new TeamQuestionError('invalid', 'The company brain asks questions; it does not answer them.')
   const answerId = newIdOf(d)
   const updated = await d.store.addAnswer({ id: answerId, questionId: q.id, authorId: actor.userId, body, createdVia: actor.via, createdAt: nowOf(d), editedAt: null })
   if (!updated) throw new TeamQuestionError('conflict', 'This question was closed meanwhile: it takes no new answers.')
