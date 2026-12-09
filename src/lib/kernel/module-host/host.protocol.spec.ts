@@ -131,6 +131,16 @@ describe('eem/1 authentication', () => {
 })
 
 describe('after a restore', () => {
+  it('a running module ee still has is not redeployed, but its database role is brought back to shape', async () => {
+    await deployRaw()
+    await connected(workload.calls.find((c) => c.verb === 'deploy')!.body.token as string)
+    await k.host.stop()
+    k.ensured.length = 0
+    await k.host.start()
+    expect(workload.calls.filter((c) => c.verb === 'deploy')).toHaveLength(1)
+    expect(k.ensured).toEqual(['x-hello'])
+  })
+
   it('a running module ee no longer has is re-POSTed at the os start; one that cannot be is switched off loudly', async () => {
     await deployRaw()
     await connected(workload.calls.find((c) => c.verb === 'deploy')!.body.token as string)

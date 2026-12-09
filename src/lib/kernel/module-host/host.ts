@@ -245,7 +245,12 @@ export class ModuleHost implements CompanyModuleSwitch {
   private async redeployIfLost(record: ModuleRecord): Promise<void> {
     try {
       const view = await this.deps.workload.get(record.id)
-      if (view && view.commit === record.commit) return
+      if (view && view.commit === record.commit) {
+        // ee still runs it, so no prepare comes; its role may be a bare NOLOGIN owner a restore
+        // onto a fresh server left (ee backup/module-roles.ts): bring login and password back.
+        await this.deps.databases.ensure(kernelModuleId(record.id))
+        return
+      }
       const version = record.commit ? await this.deps.store.version(record.id, record.commit) : null
       if (!version) throw new Error(`${record.id}@${record.commit ?? 'none'} has no receipt`)
       await this.deps.store.put({ ...record, deployedFrom: record.deployedFrom ?? record.state })

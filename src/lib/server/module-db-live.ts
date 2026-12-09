@@ -52,6 +52,9 @@ export function liveCompanyModuleDatabases(): ModuleDatabasePort {
       }
       return { url: dbs.url(info, MODULE_DATABASE_SOCKET_DIR) }
     },
+    async ensure(kernelId) {
+      await (await liveModuleDatabases()).provision(kernelId)
+    },
   }
 }
 

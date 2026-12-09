@@ -108,11 +108,14 @@ ee restore --verify [--snapshot <id>]   # download + decrypt + check hashes; wri
 
 Restore downloads and verifies everything before it touches the box, then:
 stops ee, the backup timer and every workload unit; replaces the company repo,
-the sealed secret store and the host key; drops and `pg_restore --create`s the
-`os` database; copies Drive blobs and `agent.sqlite` into the os state dir
+the sealed secret store and the host key; creates the module roles (`mod_*`)
+the dump names but the cluster lacks, bare (NOLOGIN; `module-roles.ts`: roles
+are not in a `pg_dump`, and the restore would stop at their `OWNER TO`); drops
+and `pg_restore --create`s the `os` database; copies Drive blobs and `agent.sqlite` into the os state dir
 (owned by the workload's user); starts ee, whose reconcile re-renders env
-files, re-keys the database role with the restored password and redeploys.
-The drill is `ee/e2e/restore-drill.sh`.
+files, re-keys the database role with the restored password and redeploys;
+the os start gives each module role its login and password back (the kernel's
+provision). The drill is `ee/e2e/restore-drill.sh`.
 
 ## Check and restore from Settings → Backups (`restore.ts`)
 
