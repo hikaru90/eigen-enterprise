@@ -15,7 +15,7 @@
   import { docTitle } from '$lib/shell/title'
   import { emailCodeRequestSchema } from '$lib/validation/auth'
 
-  /** Passwordless sign-in: email → 6-digit code (Better Auth emailOTP). */
+  /** Passwordless sign-in: passkey first; email → 6-digit code (Better Auth emailOTP) as the backup. */
 
   let { data, form }: { data: PageData; form: ActionData } = $props()
 
@@ -36,6 +36,14 @@
   /** Passkey: the machine's credential, registered from Settings → Passkeys. */
   let passkeyBusy = $state(false)
   let passkeyError = $state<string | null>(null)
+
+  /**
+   * Passkey first, the emailed code as the backup way in (a new machine, a first sign-in, a lost
+   * passkey). The code form opens on request, when the passkey fails, or when a code attempt
+   * came back with an error.
+   */
+  let emailChosen = $state(false)
+  const showEmailCode = $derived(emailChosen || teamFormHasError || Boolean(passkeyError))
 
   async function signInWithPasskey() {
     passkeyBusy = true
@@ -130,11 +138,37 @@
               </p>
             </div>
           {/if}
+          <Button
+            type="button"
+            class="w-full rounded-[4px]"
+            onclick={signInWithPasskey}
+            disabled={passkeyBusy}
+            data-testid="passkey-sign-in"
+          >
+            {passkeyBusy ? m.auth_passkey_waiting() : m.auth_passkey_sign_in()}
+          </Button>
+          {#if passkeyError}
+            <ErrorNotice
+              class="text-xs"
+              error={passkeyError}
+              attempted="Signing in with a passkey (browser WebAuthn prompt)"
+            />
+          {/if}
+
+          {#if !showEmailCode}
+            <button
+              type="button"
+              class="text-muted-foreground block w-full text-center text-xs underline-offset-2 hover:underline"
+              data-testid="email-code-fallback"
+              onclick={() => (emailChosen = true)}>{m.login_email_code_fallback()}</button
+            >
+          {:else}
           <form
             method="post"
             action="?/sendCode"
             use:enhance
-            class="space-y-4"
+            class="space-y-4 border-t border-border pt-4"
+            data-testid="email-code-form"
             onsubmit={(e) => {
               if (!validate()) e.preventDefault()
             }}
@@ -154,7 +188,7 @@
                 <p id="email-error" class="text-destructive text-xs">{emailError}</p>
               {/if}
             </div>
-            <Button type="submit" class="w-full rounded-[4px]">{m.auth_send_code()}</Button>
+            <Button type="submit" variant="outline" class="w-full rounded-[4px]">{m.auth_send_code()}</Button>
             <!-- Contribute 979cad5c: the main mailbox is out of reach — the same code, to the confirmed backup address. -->
             <button
               type="submit"
@@ -172,22 +206,6 @@
               />
             {/if}
           </form>
-
-          <Button
-            type="button"
-            variant="outline"
-            class="w-full rounded-[4px]"
-            onclick={signInWithPasskey}
-            disabled={passkeyBusy}
-          >
-            {passkeyBusy ? m.auth_passkey_waiting() : m.auth_passkey_sign_in()}
-          </Button>
-          {#if passkeyError}
-            <ErrorNotice
-              class="text-xs"
-              error={passkeyError}
-              attempted="Signing in with a passkey (browser WebAuthn prompt)"
-            />
           {/if}
 
           {#if data.openJoin}

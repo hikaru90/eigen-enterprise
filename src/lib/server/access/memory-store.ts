@@ -7,11 +7,14 @@ export function memoryAccessStore(init: {
   users?: Record<string, MemberRole>
   groups?: Record<string, string[]>
   grants?: Grant[]
-} = {}): AccessStore & { users: Record<string, MemberRole>; groups: Record<string, string[]>; grants: Grant[] } {
+  /** Participant-only folder ids (a DM's attachment folder). */
+  participantOnly?: string[]
+} = {}): AccessStore & { users: Record<string, MemberRole>; groups: Record<string, string[]>; grants: Grant[]; participantOnly: Set<string> } {
   const s = {
     users: { ...init.users },
     groups: { ...init.groups },
     grants: [...(init.grants ?? [])],
+    participantOnly: new Set(init.participantOnly ?? []),
     async userRole(id: string) {
       return s.users[id] ?? null
     },
@@ -38,6 +41,9 @@ export function memoryAccessStore(init: {
     },
     async existingGroupIds(ids: string[]) {
       return new Set(ids.filter((id) => id in s.groups))
+    },
+    async participantOnlyFolders(ids: readonly string[]) {
+      return new Set(ids.filter((id) => s.participantOnly.has(id)))
     },
   }
   return s

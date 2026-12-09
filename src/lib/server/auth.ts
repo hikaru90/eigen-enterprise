@@ -85,11 +85,13 @@ export const auth = betterAuth({
   baseURL: dev ? undefined : normalizeAuthOrigin(env.ORIGIN),
   secret: env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(authDb, { provider: 'pg' }),
-  // Sign-in is passwordless (emailOTP below): the code proves the address, so
-  // there is no separate verification-by-link. Password endpoints stay enabled
-  // only so pre-passwordless accounts aren't stranded; no UI offers them.
+  // Sign-in is passwordless (emailOTP below, plus passkeys): the code proves the
+  // address, so there is no separate verification-by-link. Password sign-in and
+  // sign-up are off (owner, 2026-12-09): /sign-in/email and /sign-up/email refuse.
+  // Accounts created with a password still sign in by email code — the code
+  // signs in whoever owns the address, whatever credential rows they carry.
   emailAndPassword: {
-    enabled: true,
+    enabled: false,
     requireEmailVerification: false,
   },
   session: {

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { authDb } from '$lib/server/db/auth-db'
 import { user } from '$lib/server/db/auth.schema'
+import { messageConversations, messageDriveFolders } from '$lib/server/db/messages.schema'
 import { accessGrant, memberGroup, memberGroupMember } from '$lib/server/db/team.schema'
 import type { MemberRole } from '$lib/server/auth/user-role'
 import type { AccessStore } from './service'
@@ -94,5 +95,18 @@ export const dbAccessStore: AccessStore = {
     if (ids.length === 0) return new Set()
     const rows = await authDb.select({ id: memberGroup.id }).from(memberGroup).where(inArray(memberGroup.id, ids))
     return new Set(rows.map((r) => r.id))
+  },
+  /** A DM's attachment folder: Messages' folder row for a conversation of kind `dm` (the marker; never the folder name). */
+  async participantOnlyFolders(folderIds) {
+    const out = new Set<string>()
+    for (let i = 0; i < folderIds.length; i += GRANT_IN_CHUNK) {
+      const rows = await authDb
+        .select({ folderId: messageDriveFolders.folderId })
+        .from(messageDriveFolders)
+        .innerJoin(messageConversations, sql`${messageConversations.id}::text = ${messageDriveFolders.scope}`)
+        .where(and(eq(messageConversations.kind, 'dm'), inArray(messageDriveFolders.folderId, [...folderIds.slice(i, i + GRANT_IN_CHUNK)])))
+      for (const r of rows) out.add(r.folderId)
+    }
+    return out
   },
 }

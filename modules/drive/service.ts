@@ -232,6 +232,8 @@ const subjectKey = (s: GrantSubject) =>
 
 /** The owner id of the folders Messages keeps attachments in (its system actor). */
 export const MESSAGES_SYSTEM_OWNER = 'messages'
+/** The brain's Drive reader (brain-report.ts): reads file text for the intake, audience from the grants. */
+export const BRAIN_SYSTEM_READER = 'brain'
 
 /** A revision as listed: `restoredFrom` names the earlier revision a restore brought back. */
 export type ListedRevision = DriveRevision & {
@@ -505,7 +507,8 @@ export function createDriveService(deps: DriveDeps) {
   ): Promise<boolean> {
     const chain = await chainFrom(parentOf(item))
     if (level === 'edit' && sourceRootOf(item, chain)) return false
-    if (actor.kind === 'agent') return true
+    if (actor.kind === 'agent') return agentReaches(actor, [chainIds(type, item, chain)])
+      .then((open) => open[0]!)
     return access.canAccess(
       actor.userId,
       { resourceType: type, resourceId: item.id, folderChain: chain.map((f) => f.id) },
@@ -579,13 +582,34 @@ export function createDriveService(deps: DriveDeps) {
     return out
   }
 
+  /** The participant-only folders a check looks at: the item itself when it is a folder, then its chain. */
+  function chainIds(type: ItemType, item: DriveFolder | DriveFile, chain: readonly DriveFolder[]): string[] {
+    return [...(type === 'folder' ? [item.id] : []), ...chain.map((f) => f.id)]
+  }
+
+  /**
+   * Whether an agent reaches each item (given as chainIds). Agents manage all of Drive, except
+   * a participant-only folder (a DM's attachments, owner 2026-12-09): no agent opens those, save
+   * the two system writers that keep them, Messages (creates the folder) and the brain (reads
+   * the text into the intake with the participants as the audience, brain-report.ts).
+   */
+  async function agentReaches(actor: Extract<Actor, { kind: 'agent' }>, idsEach: readonly string[][]): Promise<boolean[]> {
+    if (actor.id === MESSAGES_SYSTEM_OWNER || actor.id === BRAIN_SYSTEM_READER) return idsEach.map(() => true)
+    const all = [...new Set(idsEach.flat())]
+    const closed = all.length === 0 ? new Set<string>() : await access.participantOnlyFolders(all)
+    return idsEach.map((ids) => !ids.some((id) => closed.has(id)))
+  }
+
   /** What `allows` answers for each entry (and its chain), with the chains and levels read once for all. */
   async function rightsEach(actor: Actor, entries: readonly Entry[], known?: ReadonlyMap<string, DriveFolder>): Promise<Rights[]> {
     if (entries.length === 0) return []
     const map = known ?? (await folderMapFor(entries.map((e) => parentOf(e.item))))
     const chains = entries.map((e) => chainIn(map, parentOf(e.item)))
     let levels: Array<AccessLevel | null>
-    if (actor.kind === 'agent') levels = entries.map(() => 'manage')
+    if (actor.kind === 'agent') {
+      const open = await agentReaches(actor, entries.map((e, i) => chainIds(e.type, e.item, chains[i]!)))
+      levels = open.map((o) => (o ? 'manage' : null))
+    }
     else {
       const got = await access.levels(
         actor.userId,

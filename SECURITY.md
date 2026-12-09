@@ -4,7 +4,8 @@
 
 Report it privately through GitHub: **Security → Report a vulnerability** on
 [hikaru90/eigen-enterprise](https://github.com/hikaru90/eigen-enterprise/security/advisories/new).
-Please don't open a public issue or pull request for it.
+If you can't use GitHub, email [security@eigenenterprise.app](mailto:security@eigenenterprise.app)
+instead. Please don't open a public issue or pull request for it.
 
 Include:
 - what is affected (the core, `ee`, a module, the hub);

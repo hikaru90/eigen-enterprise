@@ -227,6 +227,7 @@ export async function enterEmailedCode(page: Page, email: string): Promise<void>
 export async function loginUser(page: Page, email: string): Promise<void> {
   await page.goto('/login')
   await page.waitForURL(/\/login/, { timeout: 15_000 })
+  await page.getByTestId('email-code-fallback').click()
   await page.locator('#email').fill(email)
   await page.getByRole('button', { name: 'Send code' }).click()
   await enterEmailedCode(page, email)

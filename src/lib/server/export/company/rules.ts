@@ -51,10 +51,16 @@ const inDm = (conversationIdExpr: string) =>
   `EXISTS (SELECT 1 FROM message_conversations c WHERE c.id = ${conversationIdExpr} AND c.kind = 'dm')`
 const dmMessage = (messageIdExpr: string) =>
   `EXISTS (SELECT 1 FROM messages m JOIN message_conversations c ON c.id = m.conversation_id WHERE m.id = ${messageIdExpr} AND c.kind = 'dm')`
-/** A private Drive file: attached to a DM (Messages hides DMs from the owner; its attachments follow) or a private Memory document. */
+/**
+ * A private Drive file: attached to a DM or sitting in a DM's attachment folder (uploaded, not yet
+ * sent) — Messages hides DMs from the owner and Drive hides their folder from admins; its
+ * attachments follow — or a private Memory document.
+ */
 export const DM_FILE = (fileIdExpr: string) =>
   `(EXISTS (SELECT 1 FROM message_attachments ma JOIN messages m ON m.id = ma.message_id ` +
   `JOIN message_conversations c ON c.id = m.conversation_id WHERE ma.file_id = ${fileIdExpr} AND c.kind = 'dm')` +
+  ` OR EXISTS (SELECT 1 FROM drive_file df JOIN message_drive_folders mdf ON mdf.folder_id = df.folder_id ` +
+  `JOIN message_conversations c ON c.id::text = mdf.scope WHERE df.id = ${fileIdExpr} AND c.kind = 'dm')` +
   // A private Memory document (drizzle/0191) is its owner's alone, as its text_file was.
   ` OR EXISTS (SELECT 1 FROM memory_document md WHERE md.drive_file_id = ${fileIdExpr} AND md.visibility = 'private'))`
 const personalMailbox = (mailboxIdExpr: string) =>
@@ -354,7 +360,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   contact_preferences: full,
   contact_company_settings: full,
 
-  // --- Drive (the owner and admins manage everything; DM attachments are a DM's) -
+  // --- Drive (the owner and admins manage everything but DM attachments, a DM's) -
   drive_folder: full,
   drive_file: meta(
     DM_FILE('t.id'),

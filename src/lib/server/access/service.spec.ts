@@ -305,3 +305,36 @@ describe('initializeGrants (a creator sets the first grants of a new resource)',
     expect(audit).not.toHaveBeenCalled()
   })
 })
+
+describe('participant-only folders (a DM’s attachments)', () => {
+  function closed() {
+    const s = setup([g('folder', 'f-sub', { kind: 'user', userId: 'm' }, 'edit')])
+    s.store.participantOnly.add('f-sub')
+    return s
+  }
+
+  it('the owner/admin override stops at the folder and everything in it; its grants still apply', async () => {
+    const { access } = closed()
+    for (const who of ['o', 'a']) {
+      expect(await access.canAccess(who, 'folder', 'f-sub', 'view')).toBe(false)
+      expect(await access.canAccess(who, 'file', 'doc', 'view', { ancestors: ['f-leaf', 'f-sub', 'f-root'] })).toBe(false)
+      expect(await access.canAccess(who, 'folder', 'f-root', 'manage')).toBe(true)
+      expect(await access.canAccess(who, 'file', 'doc', 'manage', { ancestors: ['f-root'] })).toBe(true)
+    }
+    expect(await access.canAccess('m', 'file', 'doc', 'edit', { ancestors: ['f-sub', 'f-root'] })).toBe(true)
+    await expect(access.listGrants('a', 'folder', 'f-sub')).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(access.setGrants('o', 'folder', 'f-sub', [])).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
+  it('the batch reads answer the same', async () => {
+    const { access } = closed()
+    const levels = await access.effectiveLevels('a', [
+      { resourceType: 'file', resourceId: 'doc', ancestors: ['f-sub', 'f-root'] },
+      { resourceType: 'folder', resourceId: 'f-root' },
+    ])
+    expect([...levels]).toEqual([['folder:f-root', 'manage']])
+    expect([...(await access.effectiveLevels('m', [{ resourceType: 'file', resourceId: 'doc', ancestors: ['f-sub'] }]))]).toEqual([['file:doc', 'edit']])
+    expect(await access.canAccessMany('o', 'folder', ['f-sub', 'f-root'], 'view')).toEqual(new Set(['f-root']))
+    expect(await access.canAccessMany('m', 'folder', ['f-sub', 'f-root'], 'view')).toEqual(new Set(['f-sub']))
+  })
+})
