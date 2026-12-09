@@ -1785,13 +1785,20 @@
       "version": "7",
       "when": 1795200000262,
       "tag": "0262_calendar_show_colleagues",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
       "idx": 263,
       "version": "7",
       "when": 1795200000263,
       "tag": "0263_team_question_system_asker",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1795200000264,
+      "tag": "0264_ai_credit",
       "breakpoints": true
     }
   ]

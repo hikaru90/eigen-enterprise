@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
+import type { AiCreditView } from '$lib/ai-usage/credit'
 import type { AiMonthlyLimitView } from '$lib/kernel/ai-monthly-limit-tools'
 import { KernelError } from '$lib/kernel/errors'
 import { m } from '$lib/paraglide/messages.js'
@@ -18,6 +19,15 @@ export async function loadAiMonthlyLimit(userId: string): Promise<AiMonthlyLimit
     {},
     { principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) }, requestId: randomUUID() },
   )) as AiMonthlyLimitView
+}
+
+/** Settings › AI, "AI credit": what settings.ai_credit_get says, for owner and admins (others: null). */
+export async function loadAiCredit(userId: string): Promise<AiCreditView | null> {
+  const role = await getUserRole(userId)
+  if (!role || !isAdminRole(role)) return null
+  const kernel = await appKernel()
+  const r = (await kernel.registry.execute('settings.ai_credit_get', {}, { principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) }, requestId: randomUUID() })) as { credit: AiCreditView | null }
+  return r.credit
 }
 
 export async function setAiMonthlyLimitAction(event: RequestEvent) {

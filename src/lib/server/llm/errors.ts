@@ -110,13 +110,32 @@ export class LlmDailyCapError extends Error {
   }
 }
 
-/** What everyone reads on a hosted company whose owner has not set an AI budget yet. */
+/** What everyone reads on a company without AI credit. */
+export const AI_CREDIT_EMPTY_MESSAGE =
+  'AI is off for this company: it has no AI credit, so nothing can be spent. The owner can buy credit in Settings → AI.'
+
+/**
+ * A hosted company pays for eigenInference before it uses it (owner, 2026-12-08). No credit bought yet, or
+ * all of it used. A LlmDailyCapError, so every surface that understands a reached limit stops the same way.
+ */
+export class AiCreditEmptyError extends LlmDailyCapError {
+  constructor() {
+    super({ capUsd: 0, spentUsd: 0, message: AI_CREDIT_EMPTY_MESSAGE })
+    this.name = 'AiCreditEmptyError'
+  }
+}
+
+export function isAiCreditEmptyError(e: unknown): boolean {
+  return inCauseChain(e, AiCreditEmptyError)
+}
+
+/** What everyone reads on a hosted company billed by contract whose AI budget nobody has set yet. */
 export const AI_BUDGET_NOT_SET_MESSAGE =
   'AI is off for this company: nobody has set a monthly AI budget yet, so it cannot cost anything. An owner or admin can set one in Settings → AI.'
 
 /**
- * A hosted company pays for eigenInference by use, so nothing may be spent before an owner or admin
- * said how much (owner, 2026-12-08: "a user has to explicitly state they want to spend money").
+ * A hosted company billed by contract pays for eigenInference by use, so nothing may be spent before an
+ * owner or admin said how much (owner, 2026-12-08: "a user has to explicitly state they want to spend money").
  * A LlmDailyCapError, so every surface that understands a reached limit stops the same way.
  */
 export class AiBudgetNotSetError extends LlmDailyCapError {

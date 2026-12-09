@@ -1,4 +1,5 @@
-import { boolean, doublePrecision, numeric, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, jsonb, numeric, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import type { CreditStatement } from '$lib/ai-usage/credit'
 import { CROPPABLE_LOGO_TYPES, LOGO_TYPES } from '$lib/company/identity'
 
 /**
@@ -44,6 +45,8 @@ export const companyAi = pgTable('company_ai', {
   memberDailyCapUsd: numeric('member_daily_cap_usd', { precision: 12, scale: 4 }),
   /** The company's eigenInference limit in EUR per UTC month, as invoiced (migration 0245); null = no limit. */
   monthlyLimitEur: numeric('monthly_limit_eur', { precision: 12, scale: 2 }),
+  /** The hosting's last AI credit statement (migration 0255, $lib/server/ai-credit); null = none yet. */
+  creditStatement: jsonb('credit_statement').$type<{ statement: CreditStatement; fetchedAt: string }>(),
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AiBudgetNotSetError, LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { AiBudgetNotSetError, AiCreditEmptyError, LLM_CUT_SHORT_MESSAGE, LlmCutShortError, LlmDailyCapError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {
   BRIEFING_BOOTSTRAP_MESSAGES,
   CHAT_LLM_NOT_CONFIGURED_MESSAGE,
@@ -43,6 +43,10 @@ describe('chatErrorTerminalPayload', () => {
     })
     const payload = chatErrorTerminalPayload(wrapped)
     expect(payload.code).toBe('llm_not_configured')
+  })
+
+  it('a company without AI credit is its own kind too', () => {
+    expect(chatErrorTerminalPayload(new Error('x', { cause: new AiCreditEmptyError() }))).toMatchObject({ code: 'ai_credit_empty' })
   })
 
   it('a hosted company without an AI budget is its own kind (the chat links to the setting), never a plain cap', () => {

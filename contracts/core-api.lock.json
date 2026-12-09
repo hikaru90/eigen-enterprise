@@ -25594,10 +25594,25 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "appDatabases": {
+                    "type": "number"
+                  },
+                  "calendars": {
+                    "type": "number"
+                  },
+                  "contacts": {
+                    "type": "number"
+                  },
                   "excluded": {
                     "type": "number"
                   },
                   "files": {
+                    "type": "number"
+                  },
+                  "mailAttachments": {
+                    "type": "number"
+                  },
+                  "mailMessages": {
                     "type": "number"
                   },
                   "privateRows": {
@@ -25726,10 +25741,25 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "appDatabases": {
+                    "type": "number"
+                  },
+                  "calendars": {
+                    "type": "number"
+                  },
+                  "contacts": {
+                    "type": "number"
+                  },
                   "excluded": {
                     "type": "number"
                   },
                   "files": {
+                    "type": "number"
+                  },
+                  "mailAttachments": {
+                    "type": "number"
+                  },
+                  "mailMessages": {
                     "type": "number"
                   },
                   "privateRows": {
@@ -25853,10 +25883,25 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "appDatabases": {
+                          "type": "number"
+                        },
+                        "calendars": {
+                          "type": "number"
+                        },
+                        "contacts": {
+                          "type": "number"
+                        },
                         "excluded": {
                           "type": "number"
                         },
                         "files": {
+                          "type": "number"
+                        },
+                        "mailAttachments": {
+                          "type": "number"
+                        },
+                        "mailMessages": {
                           "type": "number"
                         },
                         "privateRows": {
@@ -25993,10 +26038,25 @@
               {
                 "additionalProperties": false,
                 "properties": {
+                  "appDatabases": {
+                    "type": "number"
+                  },
+                  "calendars": {
+                    "type": "number"
+                  },
+                  "contacts": {
+                    "type": "number"
+                  },
                   "excluded": {
                     "type": "number"
                   },
                   "files": {
+                    "type": "number"
+                  },
+                  "mailAttachments": {
+                    "type": "number"
+                  },
+                  "mailMessages": {
                     "type": "number"
                   },
                   "privateRows": {
@@ -37641,6 +37701,78 @@
           "history",
           "lastCheckedAt",
           "running"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.ai_credit_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "credit": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "leftEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "maxEuros": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "minEuros": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "paidEur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "stepEuros": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "leftEur",
+                  "maxEuros",
+                  "minEuros",
+                  "paidEur",
+                  "stepEuros"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "credit"
         ],
         "type": "object"
       },

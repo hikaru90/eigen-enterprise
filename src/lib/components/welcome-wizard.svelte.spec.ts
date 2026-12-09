@@ -332,7 +332,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
 
     await page.getByTestId('skip-onboarding').click()
     await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada' })
+      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true })
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/onboarding/welcome',
         expect.objectContaining({ method: 'POST' }),
@@ -354,7 +354,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await page.getByTestId('simulate-connected').click()
 
     await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada' })
+      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true })
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/onboarding/welcome',
         expect.objectContaining({ method: 'POST' }),
@@ -374,7 +374,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
       returnedFromProvider: true,
       oncomplete,
     })
-    await vi.waitFor(() => expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada' }))
+    await vi.waitFor(() => expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
     await expect.element(page.getByText('Hello, Ada.')).not.toBeInTheDocument()
   })
 
@@ -392,11 +392,52 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await page.getByTestId('onboarding-continue').click()
 
     await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada' })
+      expect(oncomplete).toHaveBeenCalledWith({ name: 'Ada', ai: true })
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/onboarding/welcome',
         expect.objectContaining({ method: 'POST' }),
       )
+    })
+  })
+
+  describe('AI credit (a hosted plan)', () => {
+    const credit = { leftEur: 0, paidEur: 0, stepEuros: 5, minEuros: 5, maxEuros: 500 }
+    const open = async (oncomplete = vi.fn()) => {
+      render(WelcomeWizard, { providerReady: true, displayName: 'Ada', bootMs: 1, aiCredit: credit, oncomplete })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await expect.element(page.getByTestId('onboarding-credit')).toBeInTheDocument()
+      return oncomplete
+    }
+    const bought = () => fetchMock.mock.calls.filter(([url]) => url === '/api/ai-credit')
+
+    it('asks whether to switch AI on; starting without it is one click and buys nothing', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      const done = await open()
+      await expect.element(page.getByText('Would you like to switch on AI?')).toBeInTheDocument()
+      await page.getByTestId('onboarding-credit-later').click()
+      await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: false }))
+      expect(bought()).toEqual([])
+    })
+
+    it('buying says AI is ready, then Continue hands off to it', async () => {
+      fetchMock.mockImplementation(async (url: string) => (url === '/api/ai-credit' ? json(200, { state: 'paid', credit: { ...credit, leftEur: 10, paidEur: 10 } }) : json(200, { ok: true })))
+      const done = await open()
+      expect(bought()).toEqual([])
+      await page.getByTestId('ai-credit-pay').click()
+      await expect.element(page.getByText('AI is ready.')).toBeInTheDocument()
+      expect(bought()).toHaveLength(1)
+      await page.getByTestId('onboarding-continue').click()
+      await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
+    })
+
+    it('a company that has credit, or none to buy, is not asked', async () => {
+      fetchMock.mockResolvedValue(json(200, { ok: true }))
+      const done = vi.fn()
+      render(WelcomeWizard, { providerReady: true, displayName: 'Ada', bootMs: 1, aiCredit: { ...credit, leftEur: 3, paidEur: 5 }, oncomplete: done })
+      await walkLines(LINES_WITHOUT_MAIL)
+      await page.getByTestId('onboarding-continue').click()
+      await vi.waitFor(() => expect(done).toHaveBeenCalledWith({ name: 'Ada', ai: true }))
     })
   })
 
@@ -413,7 +454,7 @@ describe('welcome-wizard.svelte — the boot sequence', () => {
     await page.getByTestId('skip-onboarding').click()
 
     await vi.waitFor(() => {
-      expect(oncomplete).toHaveBeenCalledWith({ name: null })
+      expect(oncomplete).toHaveBeenCalledWith({ name: null, ai: true })
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/onboarding/welcome',
         expect.objectContaining({ method: 'POST' }),

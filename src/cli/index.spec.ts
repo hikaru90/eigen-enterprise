@@ -301,6 +301,7 @@ describe('runCli: happy paths through the full registry pipeline', () => {
           'settings.my_ai_usage',
           'settings.ai_monthly_limit_get',
           'settings.ai_monthly_limit_set',
+          'settings.ai_credit_get',
           'settings.ai_usage_overview',
           'settings.plan_get',
           'settings.plan_upgrade',

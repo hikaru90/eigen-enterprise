@@ -4264,8 +4264,13 @@ export type CoreApiTools = {
       "requestedBy": string
       "status": "pending" | "running" | "done" | "failed" | "deleted"
       "summary": ({
+        "appDatabases"?: number
+        "calendars"?: number
+        "contacts"?: number
         "excluded": number
         "files": number
+        "mailAttachments"?: number
+        "mailMessages"?: number
         "privateRows": number
         "rows": number
         "tables": number
@@ -4287,8 +4292,13 @@ export type CoreApiTools = {
       "requestedBy": string
       "status": "pending" | "running" | "done" | "failed" | "deleted"
       "summary": ({
+        "appDatabases"?: number
+        "calendars"?: number
+        "contacts"?: number
         "excluded": number
         "files": number
+        "mailAttachments"?: number
+        "mailMessages"?: number
         "privateRows": number
         "rows": number
         "tables": number
@@ -4309,8 +4319,13 @@ export type CoreApiTools = {
         "requestedBy": string
         "status": "pending" | "running" | "done" | "failed" | "deleted"
         "summary": ({
+          "appDatabases"?: number
+          "calendars"?: number
+          "contacts"?: number
           "excluded": number
           "files": number
+          "mailAttachments"?: number
+          "mailMessages"?: number
           "privateRows": number
           "rows": number
           "tables": number
@@ -4333,8 +4348,13 @@ export type CoreApiTools = {
       "requestedBy": string
       "status": "pending" | "running" | "done" | "failed" | "deleted"
       "summary": ({
+        "appDatabases"?: number
+        "calendars"?: number
+        "contacts"?: number
         "excluded": number
         "files": number
+        "mailAttachments"?: number
+        "mailMessages"?: number
         "privateRows": number
         "rows": number
         "tables": number
@@ -6442,6 +6462,18 @@ export type CoreApiTools = {
       "running": boolean
     }
   }
+  "settings.ai_credit_get": {
+    input: Record<string, never>
+    output: {
+      "credit": ({
+        "leftEur": number
+        "maxEuros": number
+        "minEuros": number
+        "paidEur": number
+        "stepEuros": number
+      }) | null
+    }
+  }
   "settings.ai_monthly_limit_get": {
     input: Record<string, never>
     output: {
@@ -7946,6 +7978,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "security.check_now",
   "security.status",
   "security.undo_accept",
+  "settings.ai_credit_get",
   "settings.ai_monthly_limit_get",
   "settings.ai_monthly_limit_set",
   "settings.ai_usage_overview",

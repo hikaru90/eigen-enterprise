@@ -3,6 +3,8 @@
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { invalidateAll } from '$app/navigation'
+  import type { AiCreditView } from '$lib/ai-usage/credit'
+  import AiCreditBuy from '$lib/components/ai-credit/ai-credit-buy.svelte'
   import BootOpening from '$lib/components/boot-opening.svelte'
   import BootOrb from '$lib/components/boot-orb.svelte'
   import DomainBuy from '$lib/components/domains/domain-buy.svelte'
@@ -31,6 +33,7 @@
     providerReady = false,
     needsMail = false,
     domainSetup = null,
+    aiCredit = null,
     domainPollMs = 5000,
     bootMs = BOOT_MS,
     helloMs = HELLO_MS,
@@ -56,6 +59,8 @@
       registrant: RegistrantDefaults | null
       hostedAddress: { mailDomain: string; siteHost: string } | null
     } | null
+    /** Prepaid AI (a hosted plan): its credit. With none left the tour offers to buy some; AI stays off until then. */
+    aiCredit?: AiCreditView | null
     /** How often the bought domain's progress is read (tests shorten it). */
     domainPollMs?: number
     /** How long the boot light holds before the greeting (tests shorten it). */
@@ -66,7 +71,8 @@
     displayName?: string | null
     /** Back from the provider's sign-in redirect: the tour already ran up to the mind. */
     returnedFromProvider?: boolean
-    oncomplete?: (detail: { name: string | null }) => void
+    /** ai: the assistant can answer (a prepaid company has credit). */
+    oncomplete?: (detail: { name: string | null; ai: boolean }) => void
     /** The setup stamp is saved and page data reloaded: the chat is up. */
     onentered?: () => void
   } = $props()
@@ -78,12 +84,13 @@
    *   boot → hello → name (only if unknown) → lines (one per step) →
    *   domain → mail (owner only, until login-code email works: the company's
    *   domain first — bought here, one it already has, or skipped — then the
-   *   sender address on it) → mind (only if no provider) → handoff into the
+   *   sender address on it) → credit (a hosted plan without AI credit: buy some, or
+   *   start without AI) → mind (only if no provider) → handoff into the
    *   chat, where the AI takes over.
    * Every step has a visible Continue and Back; "Skip for now" stays a muted
    * corner link — completing and skipping mean the same thing.
    */
-  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'mind'
+  type Act = 'boot' | 'hello' | 'name' | 'lines' | 'domain' | 'mail' | 'credit' | 'mind'
 
   type Line = { text: string; quiet?: boolean }
   // Functions, not constants: every read follows the current locale.
@@ -123,6 +130,10 @@
   // email is saved) must not reshuffle the steps under the user.
   // svelte-ignore state_referenced_locally
   const askMail = needsMail
+  // svelte-ignore state_referenced_locally
+  const askCredit = aiCredit !== null && aiCredit.leftEur <= 0
+  /** The credit just bought here. */
+  let boughtCredit = $state<AiCreditView | null>(null)
   // svelte-ignore state_referenced_locally
   const setup = domainSetup
   const managedMail = setup?.managedMail ?? false
@@ -174,7 +185,7 @@
   const motion = $derived(reducedMotion ? 0 : 1)
   const isLastLine = $derived(lineIndex === lines.length - 1)
   /** The last line ends the tour itself when nothing is left to set up. */
-  const lastLineBegins = $derived(!askMail && providerReady)
+  const lastLineBegins = $derived(!askMail && !askCredit && providerReady)
 
   const timers = bootTimers()
   const later = timers.later
@@ -200,11 +211,13 @@
     else if (next === 'domain')
       speak(managedMail || canBuy ? domainHeading() : m.welcome_domain_own_heading())
     else if (next === 'mail') speak(managedMail ? senderHeading() : mailHeading())
+    else if (next === 'credit') speak(m.welcome_credit_heading())
     else if (next === 'mind') speak(mindHeading())
   }
 
-  /** After the lines (and after email): the mind if missing, else the handoff. */
+  /** After the lines (and after email): AI credit where it is prepaid, then the mind if missing, else the handoff. */
   function afterMail(): void {
+    if (askCredit && act !== 'credit') return advanceTo('credit')
     if (providerReady) void complete()
     else advanceTo('mind')
   }
@@ -292,7 +305,7 @@
     if (completing || completed) return
     completing = true
     error = null
-    oncomplete?.({ name: savedName })
+    oncomplete?.({ name: savedName, ai: !askCredit || boughtCredit !== null })
     try {
       const res = await fetch('/api/onboarding/welcome', { method: 'POST' })
       if (!res.ok) {
@@ -947,6 +960,28 @@
               attempted="Setting up company email with Amazon SES in the welcome tour (POST /api/onboarding/mail)"
             />
           {/if}
+        {/if}
+      </div>
+    {:else if act === 'credit'}
+      <div class="mx-auto w-full max-w-md text-center" in:fly={{ y: 10 * motion, duration: 700 * motion }} data-testid="onboarding-credit">
+        <h1 class="text-2xl font-light tracking-tight text-balance sm:text-3xl">{boughtCredit ? m.welcome_credit_ready() : m.welcome_credit_heading()}</h1>
+        {#if boughtCredit}
+          <p class="mt-4 text-sm text-balance text-muted-foreground" role="status">{m.ai_credit_thanks()}</p>
+          <FirstRunContinue type="button" onclick={afterMail} data-testid="onboarding-continue" class="mt-8" busy={completing}>{m.member_welcome_continue()}</FirstRunContinue>
+        {:else if aiCredit}
+          <p class="mt-4 text-sm text-balance text-muted-foreground">{m.welcome_credit_what()}</p>
+          <p class="mt-3 text-sm text-balance text-muted-foreground">{m.welcome_credit_cost()}</p>
+          <div class="mt-8">
+            <AiCreditBuy
+              credit={aiCredit}
+              onbought={(c) => {
+                boughtCredit = c
+                if (isSoundEnabled()) playConnectChime()
+              }}
+            />
+          </div>
+          <Button variant="outline" size="lg" class="mt-4 min-w-64" onclick={afterMail} disabled={completing} data-testid="onboarding-credit-later">{m.welcome_credit_later()}</Button>
+          <p class="mt-3 text-xs text-balance text-muted-foreground">{m.welcome_credit_later_note()}</p>
         {/if}
       </div>
     {:else if act === 'mind'}

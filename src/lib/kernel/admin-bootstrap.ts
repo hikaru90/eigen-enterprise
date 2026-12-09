@@ -21,6 +21,7 @@ import { createDecisionTools, KERNEL_DECISION_TOOL_NAMES, type DecisionsPort } f
 import { KernelError } from './errors'
 import { createExportTools, KERNEL_EXPORT_TOOL_NAMES, type ExportPort } from './export-tools'
 import { createModuleDataTools, KERNEL_MODULE_DATA_TOOL_NAMES, type ModuleDataPort } from './module-data-tools'
+import { createAiCreditTools, KERNEL_AI_CREDIT_TOOL_NAMES, type AiCreditPort } from './ai-credit-tools'
 import { createAiMonthlyLimitTools, KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES, type AiMonthlyLimitPort } from './ai-monthly-limit-tools'
 import {
   createMemberAiCapTools,
@@ -65,6 +66,7 @@ export type RegisterAdminToolsOptions = {
   /** Overrides the live daily-AI-cap-per-member port (tests inject fakes). */
   memberAiCap?: MemberAiCapPort
   aiMonthlyLimit?: AiMonthlyLimitPort
+  aiCredit?: AiCreditPort
   /** Overrides the live AI-usage read behind the company overview (tests inject fakes). */
   aiUsage?: AiUsagePort
   /** Overrides the live hosting-plan port (tests inject fakes). */
@@ -111,6 +113,7 @@ export async function registerAdminTools(
       ...KERNEL_MODULE_RELEASE_TOOL_NAMES,
       ...KERNEL_MEMBER_AI_CAP_TOOL_NAMES,
       ...KERNEL_AI_MONTHLY_LIMIT_TOOL_NAMES,
+      ...KERNEL_AI_CREDIT_TOOL_NAMES,
       ...KERNEL_AI_USAGE_TOOL_NAMES,
       ...KERNEL_PLAN_TOOL_NAMES,
       ...KERNEL_EXPORT_TOOL_NAMES,
@@ -145,6 +148,7 @@ export async function registerAdminTools(
     ...createModuleReleaseTools({ port: options.moduleReleases ?? liveModuleReleasePort() }),
     ...createMemberAiCapTools({ port: options.memberAiCap ?? liveMemberAiCapPort(), usage: aiUsagePort }),
     ...createAiMonthlyLimitTools({ port: options.aiMonthlyLimit ?? liveAiMonthlyLimitPort() }),
+    ...createAiCreditTools({ port: options.aiCredit ?? liveAiCreditPort() }),
     ...createAiUsageTools({ port: aiUsagePort }),
     ...createPlanTools({ port: options.plan ?? livePlanPort() }),
     ...createExportTools({ port: options.exports ?? liveExportPort() }),
@@ -226,6 +230,13 @@ function liveAiMonthlyLimitPort(): AiMonthlyLimitPort {
     read: async () => (await import('$lib/server/llm/company-monthly-limit')).companyMonthlyAi(),
     setLimitEur: async (value, actor) =>
       (await import('$lib/server/llm/company-monthly-limit-store')).companyMonthlyLimitStore.setLimitEur(value, actor),
+  }
+}
+
+/** The live AI credit port, loaded on first use; a company without a hosted plan has none. */
+function liveAiCreditPort(): AiCreditPort {
+  return {
+    current: async () => ((await import('$lib/server/plan')).currentPlan() ? (await import('$lib/server/ai-credit')).aiCredit.current() : null),
   }
 }
 

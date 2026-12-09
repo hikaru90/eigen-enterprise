@@ -222,10 +222,10 @@
             {/if}
           </div>
         {:else if entry.role === 'assistant'}
-          {#if entry.aiBudget}
-            <div class="space-y-2 rounded-lg border border-border px-4 py-3 text-sm" data-testid="ai-budget-not-set" role="status">
+          {#if entry.aiOff}
+            <div class="space-y-2 rounded-lg border border-border px-4 py-3 text-sm" data-testid="ai-off" role="status">
               <p>{entry.content}</p>
-              <a href={resolve('/settings/llm')} class="inline-block font-medium underline underline-offset-2">{m.chat_ai_budget_link()}</a>
+              <a href={resolve('/settings/llm')} class="inline-block font-medium underline underline-offset-2">{entry.aiOff === 'credit' ? m.chat_ai_credit_link() : m.chat_ai_budget_link()}</a>
             </div>
           {:else if entry.failed}
             <ErrorNotice

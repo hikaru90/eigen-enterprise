@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { assertWithinCompanyMonthlyLimit, companyMonthlyAi, parseStoredLimitEur, type CompanyMonthlyLimitDeps } from './company-monthly-limit'
-import { isAiBudgetNotSetError, isLlmDailyCapError, LlmDailyCapError } from './errors'
+import { isAiBudgetNotSetError, isAiCreditEmptyError, isLlmDailyCapError, LlmDailyCapError } from './errors'
 
 const BILLING = { currency: 'EUR', markup: 1.2, usdToEur: 0.9, rateDay: '2026-12-07' } as const
 
-function deps(input: { limit: number | null; usd?: number; on?: boolean; billing?: typeof BILLING | null; now?: string; plan?: boolean }) {
+function deps(input: { limit: number | null; usd?: number; on?: boolean; billing?: typeof BILLING | null; now?: string; plan?: boolean; left?: number }) {
   const asked: string[] = []
   const d: CompanyMonthlyLimitDeps = {
     read: async () => ({ limitEur: input.limit, useEigenInference: input.on ?? true }),
-    budgetRequired: async () => input.plan ?? false,
+    onPlan: async () => input.plan ?? input.left !== undefined,
+    credit: async () => (input.left === undefined ? null : { leftEur: input.left, paidEur: 10, stepEuros: 5, minEuros: 5, maxEuros: 500 }),
     billing: async () => (input.billing === undefined ? BILLING : input.billing),
     providerUsdSince: async (since) => {
       asked.push(since.toISOString())
@@ -37,7 +38,19 @@ describe('the company’s monthly eigenInference limit', () => {
     }
   })
 
-  it('on a hosted plan nothing is spent before somebody set a budget; on its own key or with a budget it runs', async () => {
+  it('prepaid: no credit, no AI (and a limit does not change that); with credit it runs, and a limit still brakes', async () => {
+    for (const input of [{ limit: null, left: 0 }, { limit: 50, left: 0 }]) {
+      const err = await assertWithinCompanyMonthlyLimit(deps(input).d).catch((e) => e)
+      expect(isAiCreditEmptyError(err)).toBe(true)
+      expect(isLlmDailyCapError(new Error('turn failed', { cause: err }))).toBe(true)
+    }
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: null, left: 0.01 }).d)).resolves.toBeUndefined()
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: null, left: 0, on: false }).d)).resolves.toBeUndefined()
+    await expect(assertWithinCompanyMonthlyLimit(deps({ limit: 1, left: 9, usd: 5 }).d)).rejects.toThrow(/AI limit of €1\.00/)
+    expect(await companyMonthlyAi(deps({ limit: null, left: 5 }).d)).toMatchObject({ limitEur: null, budgetRequired: false })
+  })
+
+  it('billed by contract: nothing is spent before somebody set a budget; on its own key or with a budget it runs', async () => {
     const unset = deps({ limit: null, plan: true })
     const err = await assertWithinCompanyMonthlyLimit(unset.d).catch((e) => e)
     expect(isAiBudgetNotSetError(err)).toBe(true)

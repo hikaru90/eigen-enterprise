@@ -19,7 +19,8 @@ const MISSING_ROW = 'The company AI settings row is missing (migration 0160_comp
 export const SUM_TTL_MS = 10_000
 
 let admin: postgres.Sql | undefined
-let cached: { since: number; at: number; usd: Promise<number> } | undefined
+/** By moment: the month (the limit) and the first day not settled yet (the credit). */
+const cached = new Map<number, { at: number; usd: Promise<number> }>()
 
 export const companyMonthlyLimitStore = {
   async read(): Promise<{ limitEur: number | null; useEigenInference: boolean }> {
@@ -43,13 +44,16 @@ export const companyMonthlyLimitStore = {
 
   providerUsdSince(since: Date): Promise<number> {
     const now = Date.now()
-    if (cached && cached.since === since.getTime() && now - cached.at < SUM_TTL_MS) return cached.usd
+    const key = since.getTime()
+    for (const [k, e] of cached) if (now - e.at >= SUM_TTL_MS) cached.delete(k)
+    const hit = cached.get(key)
+    if (hit) return hit.usd
     admin ??= createAdminSql(1)
-    const entry = { since: since.getTime(), at: now, usd: readEigenInferenceUsdSince(admin, since) }
-    cached = entry
+    const entry = { at: now, usd: readEigenInferenceUsdSince(admin, since) }
+    cached.set(key, entry)
     // A failed read is not kept: the next call asks again.
     entry.usd.catch(() => {
-      if (cached === entry) cached = undefined
+      if (cached.get(key) === entry) cached.delete(key)
     })
     return entry.usd
   },

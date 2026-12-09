@@ -27,6 +27,7 @@ import {
 } from '$lib/server/onboarding/member-first-run'
 import { personRun, type PersonRunner } from '$lib/server/org/person-run'
 import { setAccountName } from '$lib/server/onboarding/welcome'
+import { loadAiCredit } from '$lib/server/settings/ai-monthly-limit-page'
 import { dashboardFor } from '$lib/server/overview/dashboard-for'
 import { foundingCompanyName } from '$lib/server/overview/sources'
 import { isByokUiEnabled } from '$lib/server/settings/byok-ui'
@@ -120,6 +121,8 @@ export const load: PageServerLoad = async (event) => {
     memberFirstRun: memberWelcome
       ? await memberFirstRunData(event.locals.user, greetingName(event.locals.user, displayName))
       : null,
+    // Prepaid AI on a hosted plan: the owner's tour offers credit (asked from the hosting only then).
+    aiCredit: ownerWelcome && role === 'owner' ? await loadAiCredit(userId) : null,
     byokUiEnabled: isByokUiEnabled(),
     displayName,
     needsMail,

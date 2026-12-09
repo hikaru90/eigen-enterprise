@@ -709,12 +709,22 @@ describe('assistant panel', () => {
     expect(document.querySelector('[data-testid="assistant-usage"]')).toBeNull()
   })
 
+  it('without AI credit the chat says so calmly and links to the purchase, no error', async () => {
+    chatReplies = [() => ndjson([{ type: 'error', error: 'AI is off for this company', code: 'ai_credit_empty' }])]
+    await openPanel()
+    await page.getByTestId('assistant-composer-input').fill('hello')
+    await page.getByTestId('assistant-send').click()
+    const notice = page.getByTestId('ai-off')
+    await expect.element(notice).toHaveTextContent('AI is off because there is no AI credit.')
+    await expect.element(notice.getByRole('link')).toHaveAttribute('href', '/settings/llm')
+  })
+
   it('a hosted company without an AI budget reads a calm notice with the way to set one, no error', async () => {
     chatReplies = [() => ndjson([{ type: 'error', error: 'AI is off for this company', code: 'ai_budget_not_set' }])]
     await openPanel()
     await page.getByTestId('assistant-composer-input').fill('hello')
     await page.getByTestId('assistant-send').click()
-    const notice = page.getByTestId('ai-budget-not-set')
+    const notice = page.getByTestId('ai-off')
     await expect.element(notice).toHaveTextContent('AI is still off, so it costs nothing.')
     await expect.element(notice.getByRole('link')).toHaveAttribute('href', '/settings/llm')
     await expect.element(page.getByText('AI is off for this company')).not.toBeInTheDocument()

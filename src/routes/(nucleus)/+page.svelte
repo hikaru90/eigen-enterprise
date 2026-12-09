@@ -46,7 +46,9 @@
    * assistant panel) mounts, takes the mark and streams the greeting into the
    * opened panel. Explicit event from the wizard; no prop-watching.
    */
-  function handleOnboardingComplete(): void {
+  function handleOnboardingComplete({ ai }: { ai: boolean }): void {
+    // Without AI credit there is nobody to greet; the dashboard and the chat say how to switch AI on.
+    if (!ai) return
     // Website already under way (e.g. opened earlier): the assistant simply continues it.
     if (!data.handoffAvailable) return
     // Assistant switched off (round 5): no panel takes the greeting, so none is marked.
@@ -91,6 +93,7 @@
       providerReady={!data.needsOnboarding}
       needsMail={data.needsMail}
       domainSetup={data.domainSetup}
+      aiCredit={data.aiCredit}
       byokUiEnabled={data.byokUiEnabled}
       displayName={data.displayName}
       returnedFromProvider={data.returnedFromProvider}

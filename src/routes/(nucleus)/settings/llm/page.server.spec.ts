@@ -32,7 +32,7 @@ vi.mock('$lib/server/llm/company-ai-settings', async (actual) => ({
 }))
 
 vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
-vi.mock('$lib/server/settings/ai-monthly-limit-page', () => ({ loadAiMonthlyLimit: async () => null, setAiMonthlyLimitAction: vi.fn() }))
+vi.mock('$lib/server/settings/ai-monthly-limit-page', () => ({ loadAiCredit: async () => null, loadAiMonthlyLimit: async () => null, setAiMonthlyLimitAction: vi.fn() }))
 vi.mock('$lib/server/settings/member-ai-cap-page', () => ({
   loadMemberAiCap: async () => ({
     usage: { role: 'member', capUsd: null, capApplies: false, spentUsd: 0, remainingUsd: null, resetsAt: '2026-11-24T00:00:00.000Z' },
