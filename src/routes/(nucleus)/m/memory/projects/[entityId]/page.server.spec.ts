@@ -11,6 +11,11 @@ const { listProjectDocuments } = vi.hoisted(() => ({
   listProjectDocuments: vi.fn(async (): Promise<unknown[]> => []),
 }))
 vi.mock('$lib/server/text-files/service', () => ({ listProjectDocuments }))
+const { projectAssignedTasks } = vi.hoisted(() => ({
+  projectAssignedTasks: vi.fn(async (): Promise<unknown[]> => []),
+}))
+vi.mock('$lib/server/memory/assigned-tasks/live', () => ({ assignedTaskDeps: async () => ({}) }))
+vi.mock('$lib/server/memory/assigned-tasks/service', () => ({ projectAssignedTasks }))
 vi.mock('$lib/server/memory/user-timezone', () => ({
   getUserPreferredTimezone: vi.fn(async () => 'UTC'),
 }))
@@ -84,5 +89,16 @@ describe('/m/memory/projects/[entityId]', () => {
     >
     expect(listProjectDocuments).toHaveBeenCalledWith('u1', '7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f63')
     expect(data.documents).toEqual([doc])
+  })
+
+  it('shows the tasks assigned in the project, with the assignee (read-only)', async () => {
+    resolveProjectAccess.mockResolvedValueOnce({ systemKey: null })
+    loadProjectDetail.mockResolvedValueOnce({ project: { entityId: 'p1', label: 'Launch' }, items: [], owner: { id: 'u1', name: 'Me' }, editable: true })
+    const row = { id: 't1', title: 'Draft the post', dueOn: null, status: 'open', completedAt: null, assignee: { id: 'u2', name: 'Ana' }, assigner: { id: 'u1', name: 'Me' } }
+    projectAssignedTasks.mockResolvedValueOnce([row])
+    const id = '7f1c2a9e-3b4d-4c5e-8f6a-1b2c3d4e5f63'
+    const data = (await load(event(id))) as Record<string, unknown>
+    expect(projectAssignedTasks).toHaveBeenCalledWith({}, 'u1', id)
+    expect(data.assignedTasks).toEqual([row])
   })
 })

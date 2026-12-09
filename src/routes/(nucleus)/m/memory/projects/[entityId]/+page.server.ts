@@ -2,6 +2,8 @@ import type { PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { parseProjectTaskStatusFilter } from '$lib/memory/project-task-status-filter'
 import { parseProjectViewMode } from '$lib/memory/project-view-mode'
+import { assignedTaskDeps } from '$lib/server/memory/assigned-tasks/live'
+import { projectAssignedTasks } from '$lib/server/memory/assigned-tasks/service'
 import { resolveProjectAccess } from '$lib/server/memory/memory-visibility'
 import { loadProjectDetail } from '$lib/server/memory/project-detail'
 import { getUserPreferredTimezone } from '$lib/server/memory/user-timezone'
@@ -37,10 +39,12 @@ export const load: PageServerLoad = async (event) => {
 
   const view = parseProjectViewMode(event.url.searchParams.get('view'))
   const statusFilter = parseProjectTaskStatusFilter(event.url.searchParams.get('status'))
-  const [preferredTimezone, documents] = await Promise.all([
+  const [preferredTimezone, documents, assignedTasks] = await Promise.all([
     getUserPreferredTimezone(event.locals.user.id),
     // The project's documents are Drive files (wish f3fc516e): the ones linked to its thoughts.
     listProjectDocuments(event.locals.user.id, entityId),
+    // Tasks assigned between members in this project (drizzle/0258), read-only with the assignee.
+    projectAssignedTasks(await assignedTaskDeps(), event.locals.user.id, entityId),
   ])
 
   return {
@@ -53,5 +57,6 @@ export const load: PageServerLoad = async (event) => {
     owner: detail.owner,
     editable: detail.editable,
     documents,
+    assignedTasks,
   }
 }

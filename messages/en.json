@@ -6459,5 +6459,8 @@
   "search_console_attempted_add": "Adding a Search Console property",
   "search_console_attempted_sync": "Asking for a Search Console sync",
   "search_console_attempted_disconnect": "Disconnecting Search Console",
-  "search_console_attempted_sites": "Listing the Search Console properties of your Google account"
+  "search_console_attempted_sites": "Listing the Search Console properties of your Google account",
+  "memory_project_assigned_tasks": "Assigned",
+  "memory_project_assigned_task_to": "{name} is responsible",
+  "memory_assigned_project": "Project: {label}"
 }

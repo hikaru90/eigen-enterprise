@@ -19,6 +19,7 @@ function setup(writer: { kind: 'self' | 'assistant'; userId: string } | null = {
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')
     },
+    projects: { get: async () => null, visible: async () => [] },
     coworkerDelegation: async () => {
       throw new Error('no AI co-workers in this spec')
     },
@@ -85,5 +86,18 @@ describe('tasks.* tools', () => {
     const { tool } = setup()
     expect(tool('tasks.assign').inputSchema.safeParse({ assignee_id: 'ony', title: 'X', due_on: 'Friday' }).success).toBe(false)
     expect(tool('tasks.assign').inputSchema.safeParse({ assignee_id: 'ony', title: 'X', due_on: '2026-11-21' }).success).toBe(true)
+  })
+})
+
+describe('tasks.set_project / tasks.assign project', () => {
+  it('passes project through assign and set_project, assigner only', async () => {
+    const { tool, agent } = setup()
+    const task = (await tool('tasks.assign').handler(agent, { assignee_id: 'ony', title: 'Book the venue' })) as { id: string; project: unknown }
+    expect(task.project).toBeNull()
+    await expect(tool('tasks.assign').handler(agent, { assignee_id: 'ony', title: 'X', project: 'p-none' })).rejects.toThrow(/not found/)
+    await expect(tool('tasks.set_project').handler(agent, { task_id: task.id, project: 'p-none' })).rejects.toThrow(/not found/)
+    const cleared = await tool('tasks.set_project').handler(agent, { task_id: task.id, project: null })
+    expect(tool('tasks.set_project').auditClass).toBe('mutate')
+    expect(tool('tasks.set_project').activity!({ task_id: task.id, project: null }, cleared)).toBe("Alex took 'Book the venue' out of its project")
   })
 })

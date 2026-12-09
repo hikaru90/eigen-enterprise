@@ -58,6 +58,20 @@ export function memoryAssignedTaskStore(): AssignedTaskStore & { tasks: Map<stri
       if (side === 'assigner') task.assignerSeenAt = at
       else task.assigneeSeenAt = at
     },
+    async setProject(id, projectEntityId, at) {
+      const task = tasks.get(id)
+      if (!task) return null
+      task.projectEntityId = projectEntityId
+      task.updatedAt = at
+      return { ...task }
+    },
+    async listByProjects(projectEntityIds) {
+      const ids = new Set(projectEntityIds)
+      return [...tasks.values()]
+        .filter((t) => t.projectEntityId !== null && ids.has(t.projectEntityId))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .map((t) => ({ ...t }))
+    },
     async comments(taskIds) {
       const ids = new Set(taskIds)
       return comments

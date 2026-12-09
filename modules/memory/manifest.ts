@@ -66,7 +66,7 @@ export const OWN_TASK_TOOL_NAMES = [
 ] as const
 
 /** Tasks assigned between members (task-tools.ts): the `tasks` namespace belongs to Memory. */
-export const TASK_TOOL_NAMES = ['tasks.assignees', 'tasks.assign', 'tasks.list', 'tasks.complete', 'tasks.comment'] as const
+export const TASK_TOOL_NAMES = ['tasks.assignees', 'tasks.assign', 'tasks.list', 'tasks.complete', 'tasks.comment', 'tasks.set_project'] as const
 
 /** A person's own recurring reminders (reminder-tools.ts): the `reminders` namespace belongs to Memory. */
 export const REMINDER_TOOL_NAMES = [

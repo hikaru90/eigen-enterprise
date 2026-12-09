@@ -10,6 +10,11 @@ import {
   listTasks,
   markTaskSeen,
   needsYouTasks,
+  projectAssignedTasks,
+  projectPeople,
+  setTaskProject,
+  type TaskProject,
+  type ProjectOwnTask,
   type AssignedTaskDeps,
   type CoworkerTaskEvent,
 } from './service'
@@ -20,7 +25,15 @@ const people = [
   { id: 'sam', name: 'Sam', email: 'sam@k.co' },
 ]
 
-function setup() {
+const projectRows: Array<TaskProject & { ownTasks: ProjectOwnTask[] }> = [
+  { id: 'p-launch', label: 'Launch', ownerId: 'alex', visibility: 'company', status: 'active', ownTasks: [] },
+  { id: 'p-secret', label: 'Secret', ownerId: 'sam', visibility: 'private', status: 'active', ownTasks: [] },
+  { id: 'p-old', label: 'Old', ownerId: 'alex', visibility: 'company', status: 'completed', ownTasks: [] },
+]
+/** RLS in the viewer's scope: a private project exists for its owner only. */
+const seeProject = (viewerId: string, p: TaskProject) => p.ownerId === viewerId || p.visibility === 'company'
+
+function setup(rows = projectRows) {
   const store = memoryAssignedTaskStore()
   let clock = new Date('2026-11-19T09:00:00Z').getTime()
   let n = 0
@@ -33,6 +46,13 @@ function setup() {
       get: async (id) => people.find((p) => p.id === id) ?? null,
       list: async () => people,
       formerName: async () => null,
+    },
+    projects: {
+      get: async (viewerId, id) => {
+        const p = rows.find((r) => r.id === id && seeProject(viewerId, r))
+        return p ? { id: p.id, label: p.label, ownerId: p.ownerId, visibility: p.visibility, status: p.status } : null
+      },
+      visible: async (viewerId) => rows.filter((r) => seeProject(viewerId, r) && (r.status === 'active' || r.status === 'someday')),
     },
     notify,
     coworkerWork,
@@ -266,5 +286,72 @@ describe('a task given to an AI co-worker (plan/phase-ai-coworkers.md C6)', () =
     const task = await assignTask(deps, me, { assigneeId: 'cw-mkt', title: 'Draft the launch email' })
     expect((await getTask(deps, 'cw-mkt', task.id)).role).toBe('assignee')
     await expect(getTask(deps, 'sam', task.id)).rejects.toMatchObject({ code: 'not_found' })
+  })
+})
+
+describe('assigned tasks in a project (plan/phase-projects-gtd.md, decision 4)', () => {
+  it('assigns into a visible live project and lists it with its label; the assignee sees it too', async () => {
+    const { deps } = setup()
+    const task = await assignTask(deps, alex, { assigneeId: 'ony', title: 'Draft the launch post', projectId: 'p-launch' })
+    expect(task.project).toEqual({ id: 'p-launch', label: 'Launch' })
+    expect((await listTasks(deps, 'ony')).assignedToMe[0].project).toEqual({ id: 'p-launch', label: 'Launch' })
+    expect((await assignTask(deps, alex, { assigneeId: 'ony', title: 'No project' })).project).toBeNull()
+  })
+
+  it('fails loud on a project the assigner cannot see, or one that is not active or someday', async () => {
+    const { deps, store } = setup()
+    await expect(assignTask(deps, alex, { assigneeId: 'ony', title: 'X', projectId: 'p-secret' })).rejects.toThrow(/not found/)
+    await expect(assignTask(deps, alex, { assigneeId: 'ony', title: 'X', projectId: 'p-nope' })).rejects.toThrow(/not found/)
+    await expect(assignTask(deps, alex, { assigneeId: 'ony', title: 'X', projectId: 'p-old' })).rejects.toThrow(/completed/)
+    expect(store.tasks.size).toBe(0)
+  })
+
+  it('only the assigner moves or clears the project', async () => {
+    const { deps } = setup()
+    const task = await assignTask(deps, alex, { assigneeId: 'ony', title: 'X' })
+    expect((await setTaskProject(deps, alex, task.id, 'p-launch')).project).toEqual({ id: 'p-launch', label: 'Launch' })
+    await expect(setTaskProject(deps, ony, task.id, null)).rejects.toThrow(/Only the person who assigned/)
+    await expect(setTaskProject(deps, alex, task.id, 'p-old')).rejects.toThrow(/completed/)
+    expect((await setTaskProject(deps, alex, task.id, null)).project).toBeNull()
+    await expect(setTaskProject(deps, { userId: 'sam', via: 'person' }, task.id, null)).rejects.toThrow(/not found/)
+  })
+
+  it('lists a project’s assigned tasks for anyone who may see it, never a private one of someone else', async () => {
+    const { deps } = setup()
+    await assignTask(deps, alex, { assigneeId: 'ony', title: 'Draft the launch post', projectId: 'p-launch' })
+    const rows = await projectAssignedTasks(deps, 'sam', 'p-launch')
+    expect(rows.map((r) => [r.title, r.assignee.name, r.status])).toEqual([['Draft the launch post', 'Ony', 'open']])
+    await expect(projectAssignedTasks(deps, 'alex', 'p-secret')).rejects.toThrow(/not found/)
+  })
+
+  it('projectPeople: owner + own-task authors + assignees with open and done-last-7-days counts, visible projects only', async () => {
+    const rows = projectRows.map((r) =>
+      r.id === 'p-launch'
+        ? {
+            ...r,
+            ownTasks: [
+              { authorId: 'alex', status: 'open' as const, completedAt: null },
+              { authorId: 'alex', status: 'done' as const, completedAt: new Date('2026-11-18T09:00:00Z') },
+              { authorId: 'alex', status: 'done' as const, completedAt: new Date('2026-10-01T09:00:00Z') },
+            ],
+          }
+        : r,
+    )
+    const { deps } = setup(rows)
+    const a = await assignTask(deps, alex, { assigneeId: 'ony', title: 'One', projectId: 'p-launch' })
+    await assignTask(deps, alex, { assigneeId: 'ony', title: 'Two', projectId: 'p-launch' })
+    await completeTask(deps, ony, a.id)
+    const forOny = await projectPeople(deps, 'ony')
+    expect(forOny).toEqual([
+      {
+        projectId: 'p-launch',
+        label: 'Launch',
+        people: [
+          { id: 'alex', name: 'Alex', owner: true, open: 1, doneLast7Days: 1 },
+          { id: 'ony', name: 'Ony', owner: false, open: 1, doneLast7Days: 1 },
+        ],
+      },
+    ])
+    expect((await projectPeople(deps, 'sam')).map((p) => p.projectId).sort()).toEqual(['p-launch', 'p-secret'])
   })
 })

@@ -123,6 +123,7 @@ export function turnsFixture(opts: { script: Script; budget?: number; staleAfter
     coworkerWork: async (e) => {
       await queueTaskWork({ runs, start: (id) => startWork(id) }, e)
     },
+    projects: { get: async () => null, visible: async () => [] },
     coworkerDelegation: (assigner, assigneeId) => checkCoworkerDelegation(runs, assigner, assigneeId),
     now: f.deps.now,
   }

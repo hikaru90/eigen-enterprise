@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Projects GTD S1-B: assigned tasks belong to a project (branch t3/assigned-task-project, not merged)
+
+- Migration 0258 `assigned_tasks.project_entity_id` (nullable, FK canonical_entity, on delete set null, partial index).
+- `tasks.assign` takes optional `project`; new `tasks.set_project` (assigner only; null clears). Both refuse a project the assigner cannot see (not owner and not company-visible) or one that is not active/someday. `tasks.list` rows carry `project {id,label}` (null when the viewer cannot see that project).
+- Service `projectPeople(viewerId)` (owner + own-task authors + assignees, open / done-last-7-days) — for memory.company_projects (S1-C). Connected-agent assignments are not counted: they link to a thought, whose task already counts for the project owner.
+- Project page and `memory.get_project_timeline` show the project's assigned tasks read-only with the responsible person; Memory › Tasks cards link to the project.
+- No assign dialog exists in the UI (assignment is chat / CLI / calls recap), so no project picker was added. Decision: assigned-task context and comments stay between the two people; project readers see title, due day, status and assignee only.
+
 ## 2026-12-09 — DataForSEO as a company module (merged into main, not released)
 
 - **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1. Commit `01c6923b`.

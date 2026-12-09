@@ -734,6 +734,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'tasks.complete',
   'tasks.list',
   'tasks.mark_seen',
+  'tasks.set_project',
   'web.fetch',
   'web.search',
 ] as const

@@ -45,9 +45,30 @@ export type CoworkerTaskEvent =
   | { kind: 'assigned'; taskId: string; coworkerId: string; byUserId: string; at: Date; delegationChain: string[] }
   | { kind: 'commented'; taskId: string; coworkerId: string; byUserId: string; commentId: string; at: Date }
 
+/** A project as one viewer may see it (plan/phase-projects-gtd.md): theirs, or a colleague's company-visible one. */
+export type TaskProject = {
+  id: string
+  label: string
+  ownerId: string
+  visibility: 'company' | 'private'
+  status: 'active' | 'someday' | 'completed' | 'dismissed'
+}
+
+/** One of the project owner's own tasks in a project (a task thought): its responsible person is its author. */
+export type ProjectOwnTask = { authorId: string; status: 'open' | 'done'; completedAt: Date | null }
+
+export type TaskProjects = {
+  /** The project if the viewer may see it (row-level security in the viewer's scope), or null. */
+  get(viewerId: string, entityId: string): Promise<TaskProject | null>
+  /** Every live (active or someday) project the viewer may see, with its owner's own tasks in it. */
+  visible(viewerId: string): Promise<Array<TaskProject & { ownTasks: ProjectOwnTask[] }>>
+}
+
 export type AssignedTaskDeps = {
   store: AssignedTaskStore
   directory: TaskDirectory
+  /** Projects an assigned task can belong to (live: canonical_entity in the viewer's RLS scope). */
+  projects: TaskProjects
   notify: (userId: string, n: TaskNotification) => Promise<void>
   /** Queues the co-worker's turn on a task given to it (live: the co-workers' port coworkers.tasks). */
   coworkerWork: (e: CoworkerTaskEvent) => Promise<void>
@@ -76,6 +97,8 @@ export type AssignedTaskView = {
   completedAt: string | null
   assigner: { id: string; name: string }
   assignee: { id: string; name: string }
+  /** The project it belongs to, when the viewer may see that project; null = none (or not visible to them). */
+  project: { id: string; label: string } | null
   /** The viewer's side of the task. */
   role: TaskSide
   /** What happened for the viewer that they have not acknowledged yet; null = nothing new. */
@@ -153,6 +176,13 @@ async function views(d: AssignedTaskDeps, viewerId: string, tasks: AssignedTask[
   const names = new Map<string, string>()
   for (const id of ids) names.set(id, (await d.directory.get(id))?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER)
   const person = (id: string) => ({ id, name: names.get(id) ?? FORMER_MEMBER })
+  const projects = new Map<string, { id: string; label: string } | null>()
+  for (const t of tasks) {
+    if (t.projectEntityId && !projects.has(t.projectEntityId)) {
+      const p = await d.projects.get(viewerId, t.projectEntityId)
+      projects.set(t.projectEntityId, p ? { id: p.id, label: p.label } : null)
+    }
+  }
   const byTask = new Map<string, AssignedTaskComment[]>()
   for (const c of comments) byTask.set(c.taskId, [...(byTask.get(c.taskId) ?? []), c])
   return tasks.map((t) => {
@@ -176,6 +206,7 @@ async function views(d: AssignedTaskDeps, viewerId: string, tasks: AssignedTask[
       completedAt: t.completedAt?.toISOString() ?? null,
       assigner: person(t.assignerId),
       assignee: person(t.assigneeId),
+      project: t.projectEntityId ? (projects.get(t.projectEntityId) ?? null) : null,
       role,
       update,
       comments: (byTask.get(t.id) ?? []).map((c) => ({ id: c.id, author: person(c.authorId), body: c.body, at: c.createdAt.toISOString() })),
@@ -194,10 +225,25 @@ export async function listAssignees(d: AssignedTaskDeps, userId: string): Promis
     .map((p) => ({ id: p.id, name: p.name, email: p.email, ...(p.kind ? { kind: p.kind } : {}) }))
 }
 
+/**
+ * The project a task may be put in by this person: one they may see (theirs, or
+ * company-visible) and still live (active or someday). Anything else fails loud.
+ */
+async function requireLiveProject(d: AssignedTaskDeps, viewerId: string, entityId: string): Promise<TaskProject> {
+  const project = await d.projects.get(viewerId, entityId)
+  if (!project || (project.ownerId !== viewerId && project.visibility !== 'company')) {
+    throw new AssignedTaskError('not_found', `Project "${entityId}" not found (memory.list_projects lists the projects you can see).`)
+  }
+  if (project.status !== 'active' && project.status !== 'someday') {
+    throw new AssignedTaskError('invalid', `'${project.label}' is ${project.status}: a task can only go into an active or someday project.`)
+  }
+  return project
+}
+
 export async function assignTask(
   d: AssignedTaskDeps,
   actor: TaskActor,
-  input: { assigneeId: string; title: string; context?: string; dueOn?: string | null },
+  input: { assigneeId: string; title: string; context?: string; dueOn?: string | null; projectId?: string | null },
 ): Promise<AssignedTaskView> {
   const title = input.title.trim()
   if (!title || title.length > TITLE_MAX) throw new AssignedTaskError('invalid', `A task needs a title of 1 to ${TITLE_MAX} characters.`)
@@ -210,6 +256,8 @@ export async function assignTask(
     throw new AssignedTaskError('invalid', 'That is your own task: capture it in your Memory instead (memory.capture_thought). Assigning is for another member.')
   }
   const assignee = await requireMember(d, input.assigneeId, `"${input.assigneeId}"`)
+  const projectId = input.projectId?.trim() || null
+  if (projectId !== null) await requireLiveProject(d, assigner.id, projectId)
   // A co-worker → co-worker hand-off is checked before anything is written (no task when refused).
   const delegationChain = assignee.kind === 'coworker' ? await d.coworkerDelegation({ id: assigner.id, kind: assigner.kind === 'coworker' ? 'coworker' : 'human' }, assignee.id) : []
   const at = nowOf(d)
@@ -231,6 +279,7 @@ export async function assignTask(
     assignerUpdate: null,
     assignerUpdateAt: null,
     assignerSeenAt: at,
+    projectEntityId: projectId,
   }
   await d.store.insert(task)
   if (assignee.kind === 'coworker') {
@@ -319,4 +368,90 @@ export async function getTask(d: AssignedTaskDeps, userId: string, taskId: strin
 export async function markTaskSeen(d: AssignedTaskDeps, userId: string, taskId: string): Promise<void> {
   const { task, side } = await visibleTask(d, userId, taskId)
   await d.store.markSeen(task.id, side, nowOf(d))
+}
+
+/** The assigner puts their task into a project, moves it, or takes it out (null). */
+export async function setTaskProject(d: AssignedTaskDeps, actor: TaskActor, taskId: string, projectId: string | null): Promise<AssignedTaskView> {
+  const { task, side } = await visibleTask(d, actor.userId, taskId)
+  if (side !== 'assigner') throw new AssignedTaskError('forbidden', 'Only the person who assigned this task can change its project.')
+  const id = projectId?.trim() || null
+  if (id !== null) await requireLiveProject(d, actor.userId, id)
+  const updated = await d.store.setProject(task.id, id, nowOf(d))
+  if (!updated) throw new AssignedTaskError('not_found', 'Assigned task not found.')
+  return viewOne(d, actor.userId, updated)
+}
+
+/** A task of a project as anyone who may see the project reads it: no comments, no context (those stay between the two people). */
+export type ProjectAssignedTask = {
+  id: string
+  title: string
+  dueOn: string | null
+  status: 'open' | 'done'
+  completedAt: string | null
+  assignee: { id: string; name: string }
+  assigner: { id: string; name: string }
+}
+
+async function nameOf(d: AssignedTaskDeps, id: string): Promise<string> {
+  return (await d.directory.get(id))?.name ?? (await d.directory.formerName(id)) ?? FORMER_MEMBER
+}
+
+/** The tasks assigned in one project, for a viewer who may see it (else not found). */
+export async function projectAssignedTasks(d: AssignedTaskDeps, viewerId: string, projectId: string): Promise<ProjectAssignedTask[]> {
+  const project = await d.projects.get(viewerId, projectId)
+  if (!project || (project.ownerId !== viewerId && project.visibility !== 'company')) {
+    throw new AssignedTaskError('not_found', `Project "${projectId}" not found.`)
+  }
+  const tasks = await d.store.listByProjects([project.id])
+  const names = new Map<string, string>()
+  for (const t of tasks) for (const id of [t.assigneeId, t.assignerId]) if (!names.has(id)) names.set(id, await nameOf(d, id))
+  return tasks.map((t) => ({
+    id: t.id,
+    title: t.title,
+    dueOn: t.dueOn,
+    status: t.status,
+    completedAt: t.completedAt?.toISOString() ?? null,
+    assignee: { id: t.assigneeId, name: names.get(t.assigneeId)! },
+    assigner: { id: t.assignerId, name: names.get(t.assignerId)! },
+  }))
+}
+
+export type ProjectPerson = { id: string; name: string; owner: boolean; open: number; doneLast7Days: number }
+export type ProjectPeople = { projectId: string; label: string; people: ProjectPerson[] }
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Who is on each project the viewer may see (owner decision 4: one responsible
+ * person per task; who is on a project = who is responsible for its tasks): the
+ * owner, every author of the owner's own tasks in it, and every assignee of a
+ * task assigned in it — each with their open tasks and the ones done in the last
+ * 7 days. Only projects the viewer may see; observation only (counts, no judgment).
+ */
+export async function projectPeople(d: AssignedTaskDeps, viewerId: string): Promise<ProjectPeople[]> {
+  const projects = (await d.projects.visible(viewerId)).filter((p) => p.ownerId === viewerId || p.visibility === 'company')
+  if (projects.length === 0) return []
+  const assigned = await d.store.listByProjects(projects.map((p) => p.id))
+  const since = nowOf(d).getTime() - WEEK_MS
+  const names = new Map<string, string>()
+  const out: ProjectPeople[] = []
+  for (const p of projects) {
+    const people = new Map<string, { open: number; done: number }>([[p.ownerId, { open: 0, done: 0 }]])
+    const count = (id: string, status: 'open' | 'done', completedAt: Date | null) => {
+      const c = people.get(id) ?? { open: 0, done: 0 }
+      if (status === 'open') c.open++
+      else if (completedAt && completedAt.getTime() >= since) c.done++
+      people.set(id, c)
+    }
+    for (const t of p.ownTasks) count(t.authorId, t.status, t.completedAt)
+    for (const t of assigned) if (t.projectEntityId === p.id) count(t.assigneeId, t.status, t.completedAt)
+    const list: ProjectPerson[] = []
+    for (const [id, c] of people) {
+      if (!names.has(id)) names.set(id, await nameOf(d, id))
+      list.push({ id, name: names.get(id)!, owner: id === p.ownerId, open: c.open, doneLast7Days: c.done })
+    }
+    list.sort((a, b) => Number(b.owner) - Number(a.owner) || a.name.localeCompare(b.name))
+    out.push({ projectId: p.id, label: p.label, people: list })
+  }
+  return out
 }

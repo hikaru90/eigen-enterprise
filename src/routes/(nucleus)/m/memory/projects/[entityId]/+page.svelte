@@ -308,6 +308,21 @@
             {/each}
           </nav>
         {/if}
+        {#if data.assignedTasks.length > 0}
+          <!-- Tasks assigned between members in this project (drizzle/0258): read-only, with who is responsible. -->
+          <section class="mt-2 text-xs" data-testid="project-assigned-tasks" aria-label={m.memory_project_assigned_tasks()}>
+            <span class="text-muted-foreground">{m.memory_project_assigned_tasks()}:</span>
+            <ul class="mt-1 flex flex-col gap-0.5">
+              {#each data.assignedTasks as task (task.id)}
+                <li data-testid="project-assigned-task" class:text-muted-foreground={task.status === 'done'}>
+                  <span class:line-through={task.status === 'done'}>{task.title}</span>
+                  · {m.memory_project_assigned_task_to({ name: task.assignee.name })}
+                  {#if task.dueOn}· {task.dueOn}{/if}
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
       </div>
       <div class="flex shrink-0 items-center gap-1" class:hidden={readOnly}>
         {#if project.status === 'active'}

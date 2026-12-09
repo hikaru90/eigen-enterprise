@@ -30,6 +30,13 @@ const assignInput = z
     title: z.string().min(1).max(200),
     context: z.string().max(4000).optional().describe('What the assignee needs to know to do it.'),
     due_on: z.string().regex(dayPattern, 'YYYY-MM-DD').optional().describe('Due day as YYYY-MM-DD.'),
+    project: z.string().min(1).optional().describe('The project it belongs to (entity id from memory.list_projects): one you can see, active or someday.'),
+  })
+  .strict()
+const setProjectInput = z
+  .object({
+    task_id: z.string().min(1),
+    project: z.string().min(1).nullable().describe('The project entity id (from memory.list_projects), or null to take the task out of its project.'),
   })
   .strict()
 const taskInput = z.object({ task_id: z.string().min(1) }).strict()
@@ -80,7 +87,24 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
           title: i.title,
           context: i.context,
           dueOn: i.due_on,
+          projectId: i.project,
         })
+      },
+    },
+    {
+      ...base,
+      name: 'tasks.set_project',
+      summary: 'Put a task the person you work for assigned into a project, move it, or take it out (project: null). Assigner only; the project must be one they can see, active or someday.',
+      auditClass: 'mutate',
+      activity: (_input: z.infer<typeof setProjectInput>, output: unknown) => {
+        const t = view(output)
+        if (!t) return 'Changed the project of an assigned task'
+        return t.project ? `${t.assigner.name} put '${t.title}' into ${t.project.label}` : `${t.assigner.name} took '${t.title}' out of its project`
+      },
+      inputSchema: setProjectInput,
+      handler: async (ctx, input) => {
+        const i = setProjectInput.parse(input)
+        return (await service()).setTaskProject(await deps(), await actor(ctx), i.task_id, i.project)
       },
     },
     {

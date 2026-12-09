@@ -128,6 +128,7 @@ function taskDeps(): AssignedTaskDeps {
     coworkerWork: async () => {
       throw new Error('no AI co-workers in this spec')
     },
+    projects: { get: async () => null, visible: async () => [] },
     coworkerDelegation: async () => {
       throw new Error('no AI co-workers in this spec')
     },

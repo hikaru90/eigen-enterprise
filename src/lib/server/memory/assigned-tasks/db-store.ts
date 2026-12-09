@@ -54,6 +54,18 @@ export function dbAssignedTaskStore(db: () => AppDatabase): AssignedTaskStore {
         .returning({ id: assignedTasks.id })
       if (rows.length !== 1) throw new Error(`assigned task ${id} not found`)
     },
+    async setProject(id, projectEntityId, at) {
+      const [row] = await db().update(assignedTasks).set({ projectEntityId, updatedAt: at }).where(eq(assignedTasks.id, id)).returning()
+      return (row as AssignedTask | undefined) ?? null
+    },
+    async listByProjects(projectEntityIds) {
+      if (projectEntityIds.length === 0) return []
+      return (await db()
+        .select()
+        .from(assignedTasks)
+        .where(inArray(assignedTasks.projectEntityId, [...projectEntityIds]))
+        .orderBy(desc(assignedTasks.createdAt), desc(assignedTasks.id))) as AssignedTask[]
+    },
     async comments(taskIds) {
       if (taskIds.length === 0) return []
       return db()
