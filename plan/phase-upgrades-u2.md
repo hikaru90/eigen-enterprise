@@ -69,7 +69,7 @@ provides:
 permissions:
   background: false                 # may act without a caller, as its owner (§4.3)
   secrets: [STRIPE_API_KEY]         # ≤10 env names; values set by an admin
-  network: []                       # must be [] in v1
+  network: []                       # approved hosts, exactly host:port (D6 as built, 2026-12-09)
   capabilities: []                  # catalog capability names
 ```
 
@@ -206,7 +206,7 @@ type ModuleView = {
 - **Test:** a second transient unit as `ee-build`, with `PrivateNetwork=yes`, no env file, the module's memory and 10 minutes at most. A failure leaves the previous release running.
 - **The run unit:**
   - `User=ee-mod-<id>` with the full HARDENING block;
-  - no network (`PrivateNetwork=yes`, `RestrictAddressFamilies=AF_UNIX`, `IPAddressDeny=any`);
+  - no network (`PrivateNetwork=yes`, `RestrictAddressFamilies=AF_UNIX`, `IPAddressDeny=any`); a module with approved hosts additionally gets ee's egress socket bind-mounted (D6 as built), still AF_UNIX only;
   - no StateDirectory, `HOME=/tmp`, the release read-only, and the socket directory bind-mounted;
   - memory and CPU from the manifest, capped at 1024M and 100 %.
 - **Env, exactly this:** `EE_MODULE_ID`, `EE_MODULE_COMMIT`, `EE_MODULE_SOCKET=/run/ee-module/kernel.sock`, `NODE_ENV=production` and `PATH`, plus an EnvironmentFile with `EE_MODULE_TOKEN` and the declared secrets that have a value. `EE_API_URL`, `DATABASE_URL` and company env join `RESERVED_ENV`.
@@ -402,7 +402,7 @@ type ModuleReceiptV1 = {
 - **D3** The `x-`/`x_` prefix makes shadowing core tools impossible by construction.
 - **D4** **A deviation from the U2 row, which says "an owner in module.yaml":** the owner is a box-side record. Code is published, and a person is data.
 - **D5** A module always acts as a person: the caller, or its owner in the background. It never holds rights of its own (the brain's rule).
-- **D6** No network egress in U2. Outbound goes through core tools. A host allowlist would come later, as `permissions.network`.
+- **D6** ~~No network egress in U2. Outbound goes through core tools. A host allowlist would come later, as `permissions.network`.~~ **Superseded 2026-12-09 (owner: approved hosts), as built below (§10a).** A module reaches exactly the hosts its manifest lists in `permissions.network`, each approved by an admin as a widening, through ee's egress proxy.
 - **D7** ~~A module persists only through `data.*` in `extensions/<id>/`, so its data is automatically in backups, the export and git history.~~ **Replaced 2026-12-09 by `plan/phase-module-tables.md`:** a module also has its own Postgres schema `mod_x_<id>` and login role (migrations run by the kernel, add-only); `data.*` stays for small settings and documents. Both are in backups and the export.
 - **D8** ee runs only receipted bytes, for build, test and run. Work-in-progress commits get published too, which is the cost of R6.
 - **D9** The SDK is vendored per module at scaffold time, so a bundle is self-contained.
@@ -412,3 +412,17 @@ type ModuleReceiptV1 = {
 - **D13** A first deploy, or one that widens reach, needs an admin's own click. Other redeploys follow the approval mode.
 - **D14** Only caret ranges for `requires.core-api`.
 - **D15** The hub's module code can be read by the hub box's admins (the owner and maintainers) in U2. Public browsing for anyone comes with U7. The code is Apache-2.0 either way, so this only decides how soon it can be browsed.
+
+## 10a. Approved hosts (D6 as built, 2026-12-09)
+
+**Owner decision (plan/progress.md 2026-12-09):** company modules may reach outside services, only the hosts they list, each approved by an admin. First user: the DataForSEO hub module.
+
+- **Manifest** (`contracts/module-manifest.ts`, `parseNetworkTarget`): `permissions.network: ['api.dataforseo.com:443', …]`, at most 16, unique. Each entry is exactly `host:port`: a lowercase DNS name of at least two labels, port 1–65535 without leading zeros. Refused: wildcards, IP addresses (v4 and v6), URLs, local names (`localhost`, `.local`, `.internal`, `.home.arpa`, `.arpa`, `.lan`, `.test`, `.invalid`, `.example`, `.onion`), trailing dots, uppercase.
+- **Approval:** a new `host:port` is a widening (`permissions.network: <host:port>`, `modules/company-modules/widening.ts`, already there since D13): a deploy by anyone but an admin at their keyboard waits in Needs you. The pending deploy now stores what it widens (`pendingDeploy.widens`, jsonb, no migration), and Settings → Company modules lists it ("reach api.dataforseo.com:443 on the internet") next to the Deploy button. Removing a host needs no approval. Another port on the same host is another approval.
+- **ee's egress proxy** (`ee/src/egress.ts`, run by the ee daemon only): one unix socket per module at `/run/ee/egress/<id>/egress.sock`, bind-mounted into the unit at `/run/ee-egress` with `EE_MODULE_EGRESS_SOCKET`. The unit keeps `PrivateNetwork=yes`, `IPAddressDeny=any`, `SocketBindDeny=any`, `RestrictAddressFamilies=AF_UNIX`. The proxy speaks only `CONNECT host:port` (405 for anything else; no plain-HTTP forwarding), lets through exactly the module's approved entries (the list from the receipted manifest, set on every reconcile), resolves the name itself and refuses when **any** address is loopback, private, carrier NAT, link-local (169.254.169.254 metadata), unique-local (fd00:ec2::254), multicast, documentation or reserved, IPv4-mapped/NAT64 forms included; then it connects to the address it checked (no DNS rebinding between check and connect). At most 32 open tunnels per module; 10 s to send the CONNECT and to reach the host; 5 min idle. TLS stays end to end between module and host.
+- **Logging:** every connection (module, host, port, address, bytes each way, duration) and every refused or failed attempt (with its reason) is a line `ee egress {json}` in ee's journal (journald), never contents. The last 100 of each per module are kept in the daemon's memory (since it started) for the read tool.
+- **Read tool:** `modules.network {id}` (admin, agent): the hosts the deployed manifest lists, what the proxy lets through now, the last connections and the last refused attempts; ee's verb `GET /v1/modules/:id/egress`. Settings → Company modules shows a module's hosts and its last five refusals.
+- **SDK** (`contracts/sdk/module-egress.ts`, vendored as `vendor/eigen-sdk/module-egress.ts`, imported first by `module-runtime.ts`): a plain `fetch('https://api.dataforseo.com/…')` works with no code of the module author's. Node's fetch is undici; undici reads its dispatcher from the global `Symbol.for('undici.globalDispatcher.1')` (its own interop hook). The SDK creates Node's default dispatcher once (`fetch('data:,')`, no network), takes its Agent class, and installs an Agent whose connector opens the CONNECT tunnel over the unix socket and runs TLS inside it. So no TCP socket in the unit, no in-unit TCP shim, no `AF_INET` and no dependency. `http://` is refused in the module with a sentence; a refusal by ee comes back as the fetch's `cause` with ee's reason. Inside a unit without approved hosts, fetch fails saying which `host:port` to list. Outside a unit (tests) nothing is changed.
+- **Not covered:** the test unit has no network (unchanged): module tests stub fetch. `node:http`/`node:https` requests and other clients that do not use fetch do not go through the dispatcher (they fail: no IP sockets). Modules scaffolded before this change vendor an SDK without `module-egress.ts`: they copy the new `module-egress.ts` and `module-runtime.ts` (or are scaffolded again) to use hosts.
+- **Decisions (log; owner may veto):** (1) the socket is 0666 in a 0711 directory like the kernel's socket, because the unit's user is dynamic (`DynamicUser=yes`); only that unit has the directory mounted, and another local process gets nothing an app does not already have; (2) a name with any non-public address is refused whole (not filtered to its public ones); (3) the history is kept in memory (journald keeps every line durably); (4) only the ee daemon serves egress sockets; `ee install`'s reconcile beside it only checks that the daemon serves the module's socket.
+
