@@ -20,7 +20,13 @@ import {
   InMemoryModuleStore,
   inMemoryEventFeed,
 } from '../memory'
-import type { ModuleBundles, ModuleRecord, ModuleWorkloadPort, PublishedVersion } from '../types'
+import type {
+  ModuleBundles,
+  ModuleDatabasePort,
+  ModuleRecord,
+  ModuleWorkloadPort,
+  PublishedVersion,
+} from '../types'
 import { FakeModuleWorkload } from './fake-workload'
 
 /**
@@ -42,6 +48,8 @@ export async function testHostKernel(
     mode?: ApprovalMode
     /** Where deploy bytes come from (default: the bundles `deploy` was given). */
     bundles?: ModuleBundles
+    /** The modules' databases (default: records each prepare and answers with a test URL). */
+    databases?: ModuleDatabasePort
   } = {},
 ) {
   // Short: a Unix socket path is at most ~104 bytes on macOS.
@@ -79,6 +87,14 @@ export async function testHostKernel(
   ])
   const pins: { id: string; entry: unknown; by: string }[] = []
   const runReports: { moduleId: string; bundleSha256: string; state: string }[] = []
+  const prepared: Parameters<ModuleDatabasePort['prepare']>[0][] = []
+  const databases: ModuleDatabasePort = options.databases ?? {
+    prepare: async (input) => {
+      prepared.push(input)
+      const name = `mod_${input.kernelId.replaceAll('-', '_')}`
+      return { url: `postgres://${name}:test@localhost/test?host=%2Frun%2Fpostgresql` }
+    },
+  }
   const host = new ModuleHost({
     registry,
     modules,
@@ -97,6 +113,7 @@ export async function testHostKernel(
         return b
       },
     },
+    databases,
     people: { personById: async (id) => people.get(id) ?? null },
     stateDir: () => stateDir,
     system: { pin: async (id, entry, by) => void pins.push({ id, entry, by }) },
@@ -143,6 +160,7 @@ export async function testHostKernel(
 
   return {
     runReports,
+    prepared,
     stateDir,
     registry,
     modules,

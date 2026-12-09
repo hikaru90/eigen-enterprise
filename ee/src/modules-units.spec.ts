@@ -44,6 +44,8 @@ describe('renderModuleUnit: the hardened, network-less module unit (plan/phase-u
     expect(lines(unit)).toContain('TemporaryFileSystem=/var/lib:ro /run:ro')
     expect(lines(unit)).toContain(`BindReadOnlyPaths=${input.releaseDir}`)
     expect(lines(unit)).toContain(`BindPaths=${input.socketDir}:/run/ee-module`)
+    // Postgres's socket directory, read-only: its own login on its own schema (plan/phase-module-tables.md).
+    expect(lines(unit)).toContain('BindReadOnlyPaths=-/run/postgresql')
     expect(MODULE_UNIT_SOCKET_DIR).toBe(MODULE_SOCKET_DIR)
     expect(lines(unit)).toContain('InaccessiblePaths=-/etc/ee -/etc/caddy -/var/lib/postgresql -/var/log')
     expect(unit).not.toMatch(/ReadWritePaths/)

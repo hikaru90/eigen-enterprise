@@ -47,6 +47,17 @@ export const MODULE_UNIT_ENV = [
   'PATH',
 ] as const
 export const MODULE_TOKEN_ENV = 'EE_MODULE_TOKEN'
+/**
+ * The module's own Postgres connection (plan/phase-module-tables.md): its login role on its own
+ * schema mod_<id> in the company database, in its EnvironmentFile like EE_MODULE_TOKEN. The kernel
+ * makes the role and hands the URL over in the deploy request; ee keeps it sealed.
+ */
+export const MODULE_DATABASE_ENV = 'EE_MODULE_DATABASE_URL'
+/**
+ * Postgres's socket directory, bind-mounted read-only into every module unit: a module has no
+ * network, so its connection URL names this as host (`?host=/run/postgresql`).
+ */
+export const MODULE_DATABASE_SOCKET_DIR = '/run/postgresql'
 /** The test unit's time limit. */
 export const MODULE_TEST_TIMEOUT_MS = 10 * 60_000
 
@@ -102,6 +113,8 @@ export const deployModuleRequestSchema = z
     tarball: z.string().regex(/^[a-z][a-z0-9-]*-[0-9a-f]{12}\.tar\.gz$/),
     sha256: z.string().regex(HEX64),
     token: z.string().regex(HEX64),
+    /** The module's own database connection (MODULE_DATABASE_ENV); absent in a dry run. */
+    database: z.strictObject({ url: z.string().regex(/^postgres(ql)?:\/\//).max(1000) }).optional(),
     author,
     dryRun: z.boolean().optional(),
   })

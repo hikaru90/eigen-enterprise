@@ -35,6 +35,7 @@ import type { KernelRegistry } from '../registry'
 import type { ToolContext, ToolPrincipal } from '../types'
 import { CallTimeoutError, EemCallError, EemConnection, type IncomingRequest } from './connection'
 import { ModuleData } from './data'
+import { bundleMigrations } from './migrations'
 import { kernelManifestOf, proxyTools, schemaOf } from './proxy'
 import type {
   CompanyModuleState,
@@ -42,6 +43,7 @@ import type {
   EventCursorStore,
   EventFeed,
   ModuleBundles,
+  ModuleDatabasePort,
   ModuleDataRepo,
   ModulePeople,
   ModulePrincipalStore,
@@ -116,6 +118,8 @@ export type ModuleHostDeps = {
   data: ModuleDataRepo
   workload: ModuleWorkloadPort
   bundles: ModuleBundles
+  /** Each module's own schema + role, migrated on every deploy (plan/phase-module-tables.md). */
+  databases: ModuleDatabasePort
   people: ModulePeople
   /** `$EE_STATE_DIR` (throws when the box has none: modules need the ee server). */
   stateDir: () => string
@@ -295,7 +299,7 @@ export class ModuleHost implements CompanyModuleSwitch {
       this.registerTools(version.manifest)
       return pinned
     }
-    const token = await this.handOff(version)
+    const { token, migrations } = await this.handOff(version)
     const firstDeployedAt = before.firstDeployedAt ?? at
     await this.deps.store.put({
       ...pinned,
@@ -312,6 +316,9 @@ export class ModuleHost implements CompanyModuleSwitch {
     this.registerTools(version.manifest)
     await this.listen(id)
     try {
+      // Its own schema and role, its migrations (add-only, so the running version keeps working
+      // on them even if ee refuses below), and the connection ee hands it.
+      const database = await this.deps.databases.prepare({ kernelId, migrations })
       await this.deps.workload.deploy({
         id,
         version: version.version,
@@ -321,10 +328,11 @@ export class ModuleHost implements CompanyModuleSwitch {
         tarball: moduleBundleHandoffName(id, version.bundleSha256),
         sha256: version.bundleSha256,
         token,
+        database,
         author: by,
       })
     } catch (err) {
-      // ee refused (or is not there): nothing changed on the box; the record goes back as it was.
+      // A migration failed, or ee refused (or is not there): nothing changed on the box; the record goes back as it was.
       await this.deps.store.put(before)
       if (before.manifest) this.registerTools(before.manifest)
       else this.unregisterTools(id)
@@ -912,11 +920,16 @@ export class ModuleHost implements CompanyModuleSwitch {
     })
   }
 
-  private async handOff(version: PublishedVersion): Promise<string> {
-    await this.writeHandOff(version, await this.deps.bundles.bytes(version.moduleId, version.commit))
+  private async handOff(
+    version: PublishedVersion,
+  ): Promise<{ token: string; migrations: ReturnType<typeof bundleMigrations> }> {
+    const bytes = await this.deps.bundles.bytes(version.moduleId, version.commit)
+    // Its migrations are read (and their names checked) before anything changes.
+    const migrations = bundleMigrations(version.moduleId, bytes)
+    await this.writeHandOff(version, bytes)
     const token = newModuleToken()
     await this.deps.principals.setTokenHash(version.moduleId, moduleTokenHash(token))
-    return token
+    return { token, migrations }
   }
 
   private dropSession(id: string): void {
