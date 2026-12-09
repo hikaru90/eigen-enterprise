@@ -70,6 +70,18 @@ Not in wave 2: per-table schema attribution (needs a statement-level record of w
 test touched; every e2e file touches the database, so the schema key alone does not narrow e2e on a
 non-additive migration). e2e recording cost: measured at the next release gate.
 
+## Wave 3: make e2e manifests and e2e runs pay off (2026-12-09)
+
+Found after wave 2: every e2e manifest lists `src/routes` and `modules` recursively, so adding or
+removing any file there (most releases) invalidates all e2e manifests; and a full e2e run is
+~46 min of test time over 2 workers, most of it Vite dev mode compiling each page on first visit,
+once per worker.
+
+| Stream | Branch | Owns | Done when |
+|---|---|---|---|
+| H discovery listings | `gate/e2e-listings` | `scripts/test-cache/manifest.mjs` (e2e listings), its spec, README | e2e manifests list only what the app discovers by listing: SvelteKit route files (`+*` under `src/routes`, with their directory path), the matches of runtime `import.meta.glob` patterns, and directories runtime code reads with `readdir`; a new component or helper file no longer invalidates them |
+| I built-server harness (design first) | `gate/e2e-built-server` | design doc `plan/gate-e2e-built-server.md`; implementation in a later step | the doc answers: harness routes in a build, one build shared by the workers, build cost vs dev compile cost, and how the e2e record (server V8 coverage, browser coverage, requested modules, line maps) keeps working through source maps; the orchestrator approves before implementation |
+
 ## Targets
 
 | Case | Before | After wave 1 | After wave 2 |
