@@ -161,6 +161,35 @@ export function expandChanged(changed, importers, inner) {
 }
 
 /**
+ * The import side of an e2e manifest's closure, the mirror of expandChanged: every file a closure
+ * file imports, and onward only through files whose own code never ran (barrels, constants). The
+ * e2e server is shared by every test, so a module body runs once, during whichever test loads it
+ * first; a later test that only reads its module-level values (a constant, a schema, a registry)
+ * never shows it in its coverage. Any change expandChanged carries into a closure file is then in
+ * the closure too.
+ * @param {Iterable<string>} files
+ * @param {Record<string, string[]>} importers file → files that import it
+ * @param {Iterable<string>} inner files whose own code ran
+ */
+export function importClosure(files, importers, inner) {
+  const ran = new Set(inner)
+  /** @type {Record<string, string[]>} */
+  const imports = {}
+  for (const [file, by] of Object.entries(importers)) for (const b of by) (imports[b] ??= []).push(file)
+  const out = new Set(files)
+  const queue = [...out]
+  while (queue.length > 0) {
+    const file = /** @type {string} */ (queue.shift())
+    for (const dep of imports[file] ?? []) {
+      if (out.has(dep)) continue
+      out.add(dep)
+      if (!ran.has(dep)) queue.push(dep)
+    }
+  }
+  return out
+}
+
+/**
  * The e2e record: every e2e file with the commit it last passed on (`at`) and the repo files
  * its run there touched (`deps`); plus, for the whole suite, the code that ran while the dev
  * server started, the dev server's import graph and the files whose own code ran.

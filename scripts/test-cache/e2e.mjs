@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { mergeE2eRun, passedE2eFiles, selectE2e, toE2eState } from './core.mjs'
+import { importClosure, mergeE2eRun, passedE2eFiles, selectE2e, toE2eState } from './core.mjs'
 import { diskReadRuntime, e2eClosure, matchManifests, recordManifests, startContext } from './manifest.mjs'
 import { mergeRanges } from './lines.mjs'
 import { changedSince, e2eTestDeps, forcedFull, linesSince, head, isCommit, noteSelection, playwrightReport, readJsonl, readState, resolveSince, root, treeClean, writeState } from './lib.mjs'
@@ -125,7 +125,7 @@ function record() {
   const startup = read('startup.json')
   const graph = read('graph.json')
   const raw = readJsonl(out, 'raw')
-  recordContent(passed, raw, startup)
+  recordContent(passed, raw, startup, graph)
   if (head() !== startHead) return log('HEAD moved during the run; not recording it')
   if (!treeClean()) return log('uncommitted changes; this run is not recorded')
   if (!startup || !graph) return log('the run left no startup/graph record; not recording it')
@@ -160,12 +160,18 @@ function record() {
  * ran (server V8 coverage + browser requests + browser line coverage), its test process imports,
  * the startup set, the runtime files coverage cannot see. A module that ran without a source map
  * stays in the closure by its own content (it is what ran); a missing startup record or a file
- * with no coverage take leaves the file without one.
+ * with no coverage take leaves the file without one. The run's import graph adds what the closure
+ * imports through code that never ran in it (importClosure: module-level values read by a later
+ * test); without the graph no file gets a manifest.
  * @param {string[]} passed
  * @param {{ file: string, files: string[], lines?: Record<string, unknown> }[]} raw
- * @param {{ files: string[] } | null} startup
+ * @param {{ files: string[], inner?: string[] } | null} startup
+ * @param {{ importers?: Record<string, string[]>, inner?: string[] } | null} graph
  */
-function recordContent(passed, raw, startup) {
+function recordContent(passed, raw, startup, graph) {
+  if (!graph?.importers || !Array.isArray(graph.inner)) return log('content manifests: none (the run left no import graph to close them over)')
+  const importers = graph.importers
+  const inner = [...graph.inner, ...(startup?.inner ?? [])]
   /** @type {Record<string, { takes: number, files: Set<string> }>} */
   const ran = Object.fromEntries(passed.map((f) => [f, { takes: 0, files: new Set() }]))
   for (const { file, files, lines } of raw) {
@@ -175,13 +181,14 @@ function recordContent(passed, raw, startup) {
     for (const f of [...files, ...Object.keys(lines ?? {})]) r.files.add(f)
   }
   const diskRead = [...content.snap.hashes.keys()].filter(diskReadRuntime)
+  const startupFiles = startup ? [...importClosure(startup.files, importers, inner)] : null
   const closures = passed
     .map((spec) =>
       e2eClosure(spec, {
         takes: ran[spec].takes,
-        files: [...ran[spec].files],
+        files: [...importClosure(ran[spec].files, importers, inner)],
         testDeps: testDeps[spec] ?? [],
-        startup: startup ? startup.files : null,
+        startup: startupFiles,
         diskRead,
       }),
     )

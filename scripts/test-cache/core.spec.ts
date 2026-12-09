@@ -3,6 +3,7 @@ import {
   emptyE2eState,
   expandChanged,
   globalTrigger,
+  importClosure,
   isVersionBump,
   mergeE2eRun,
   mergeUnitDeps,
@@ -100,6 +101,33 @@ describe('expandChanged', () => {
       'modules/email/service.ts',
       'src/routes/x/+page.server.ts',
     ])
+  })
+})
+
+describe('importClosure (the manifest side of expandChanged)', () => {
+  const importers = {
+    'modules/email/messages.ts': ['modules/email/index.ts'],
+    'modules/email/index.ts': ['modules/email/service.ts', 'src/routes/x/+page.server.ts'],
+    'modules/email/service.ts': ['modules/email/tools.ts'],
+    'modules/email/tools.ts': ['src/lib/kernel/boot.ts'],
+  }
+  const inner = ['modules/email/service.ts', 'src/routes/x/+page.server.ts', 'modules/email/tools.ts']
+  it('adds what a closure file imports, and walks on only through files whose code never ran', () => {
+    // service.ts ran; it imports the barrel index.ts (never ran), which imports messages.ts.
+    expect([...importClosure(['modules/email/service.ts'], importers, inner)].sort()).toEqual([
+      'modules/email/index.ts',
+      'modules/email/messages.ts',
+      'modules/email/service.ts',
+    ])
+    // tools.ts imports service.ts, which ran its own code: its imports are its own closure's business.
+    expect([...importClosure(['modules/email/tools.ts'], importers, inner)].sort()).toEqual(['modules/email/service.ts', 'modules/email/tools.ts'])
+  })
+  it('every change expandChanged carries into a closure file is in the closure', () => {
+    const closure = importClosure(['src/routes/x/+page.server.ts'], importers, inner)
+    for (const changed of Object.keys(importers)) {
+      const reaches = [...expandChanged([changed], importers, inner)].some((f) => f === 'src/routes/x/+page.server.ts')
+      if (reaches) expect(closure.has(changed), changed).toBe(true)
+    }
   })
 })
 

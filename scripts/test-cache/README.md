@@ -114,7 +114,13 @@ An e2e file's manifest (suite `e2e`, same record format and storage):
 No manifest: a file that did not pass, a file with no coverage take, a run without
 `startup.json` or `graph.json`, and a file whose inputs changed during the run. A module that ran
 without a source map (`noMap`) stays in the closure by its own content: the file is what ran, so
-its hash covers it (`noMap` only blinds the line-level selection). Recorded from the content at run start, dirty trees too.
+its hash covers it (`noMap` only blinds the line-level selection).
+
+The closure also holds what its files import, onward through files whose own code never ran
+(barrels, constants: `importClosure` in core.mjs, the mirror of `expandChanged`). The e2e server is
+shared by every test, so a module body runs once, during whichever test loads it first; a later
+test that only reads its module-level values (a constant, a schema, a registry) never shows it in
+its coverage. Without the run's import graph (`graph.json`) no file gets a manifest. Recorded from the content at run start, dirty trees too.
 
 ## e2e: every file against the commit it last passed on
 
