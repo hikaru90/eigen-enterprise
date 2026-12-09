@@ -70,8 +70,8 @@ type FollowUp = { id: string; name: string; nextStep: string | null; nextFollowU
 type Reminder = { id: string; title: string; due: { oldestAt: string } | null }
 
 export const MY_WORK_HREF = {
-  own: '/m/memory/tasks#own',
-  assigned: '/m/memory/tasks#assigned',
+  own: '/m/memory/projects#own',
+  assigned: '/m/memory/projects#assigned',
   reminders: '/m/memory/reminders',
   contact: (id: string) => `/m/email/people/${id}`,
 } as const

@@ -28,8 +28,8 @@ describe('inbox sources', () => {
     })
     expect(items).toEqual([
       { key: 'question:q1', kind: 'question', title: 'Ony asks', detail: 'Van key?', href: '/m/memory/questions', at: '2026-11-27T10:00:00.000Z' },
-      { key: 'task:t1:2026-11-26T10:00:00.000Z', kind: 'task', title: 'Kim gave you a task', detail: 'Ship it', href: '/m/memory/tasks#assigned', at: '2026-11-26T10:00:00.000Z' },
-      { key: 'task:t2:2026-11-27T11:00:00.000Z', kind: 'task_update', title: 'Sam completed your task', detail: 'Invoice', href: '/m/memory/tasks#assigned', at: '2026-11-27T11:00:00.000Z' },
+      { key: 'task:t1:2026-11-26T10:00:00.000Z', kind: 'task', title: 'Kim gave you a task', detail: 'Ship it', href: '/m/memory/projects#assigned', at: '2026-11-26T10:00:00.000Z' },
+      { key: 'task:t2:2026-11-27T11:00:00.000Z', kind: 'task_update', title: 'Sam completed your task', detail: 'Invoice', href: '/m/memory/projects#assigned', at: '2026-11-27T11:00:00.000Z' },
       { key: 'coworker:r1', kind: 'coworker', title: 'Scout finished', detail: 'A result is waiting on you', href: '/messages?c=1', at: '2026-11-27T12:00:00.000Z' },
     ])
   })

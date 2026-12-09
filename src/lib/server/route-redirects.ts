@@ -25,8 +25,11 @@ const moved = (path: string, base: string): RouteRedirect => ({
 })
 
 export const ROUTE_REDIRECTS: readonly RouteRedirect[] = [
-  // Projects entry lands on Tasks (wish b3333130 + 1010d6d6); temporary, the URL may become a page.
-  { kind: 'exact', path: '/m/memory', status: 307, to: () => '/m/memory/tasks' },
+  // Projects entry lands on Projects (plan/phase-projects-gtd.md); temporary, the URL may become a page.
+  { kind: 'exact', path: '/m/memory', status: 307, to: () => '/m/memory/projects' },
+  // The Tasks tab moved into Projects › Todos (plan/phase-projects-gtd.md, "Removals"): old links keep
+  // their query (?event=, ?segment=) and land on the todos.
+  { kind: 'exact', path: '/m/memory/tasks', status: 308, to: (url) => `/m/memory/projects${url.search}#todos` },
   // Settings → Co-workers left the Company menu (32b03bf4).
   moved('/settings/coworkers', '/coworkers'),
   moved('/m/repos', '/drive/github'),

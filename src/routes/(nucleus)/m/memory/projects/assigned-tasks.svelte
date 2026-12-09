@@ -155,7 +155,7 @@
       <ErrorNotice
         error={formError.error}
         agent={formError.agent}
-        attempted="Updating an assigned task on /m/memory/tasks"
+        attempted="Updating an assigned task on /m/memory/projects#todos"
       />
     {/if}
   </li>

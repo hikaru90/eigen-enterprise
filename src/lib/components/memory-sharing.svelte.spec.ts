@@ -3,7 +3,6 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import MemoryOwnerLabel from './memory-owner-label.svelte'
 import MemoryPrivateSwitch from './memory-private-switch.svelte'
-import MemoryScopeTabs from './memory-scope-tabs.svelte'
 
 /** Shared Memory in the UI (plan/shared-memory-voice-agent-tools.md §1). */
 describe('the Private switch', () => {
@@ -44,14 +43,3 @@ describe('a colleague’s item', () => {
   })
 })
 
-describe('Mine / Team', () => {
-  it('marks the current scope and asks for the other one', async () => {
-    const onselect = vi.fn()
-    render(MemoryScopeTabs, { scope: 'mine', onselect })
-    await expect.element(page.getByRole('tab', { name: 'Mine' })).toHaveAttribute('aria-selected', 'true')
-    await page.getByRole('tab', { name: 'Team' }).click()
-    expect(onselect).toHaveBeenCalledWith('team')
-    await page.getByRole('tab', { name: 'Mine' }).click()
-    expect(onselect).toHaveBeenCalledTimes(1)
-  })
-})

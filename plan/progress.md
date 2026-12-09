@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Projects GTD S2: the new Memory › Projects page (branch `t3/memory-projects-page`, not merged)
+
+- **Shipped (code):** `/m/memory/projects` top to bottom — Lightning (as is: the card takes no order param), Team (memory.team_overview rows: avatar + online dot, AI badge, "closed N · 👏 N", 7-day sparkline, top projects, next actions + "N private"; a row sets `?who=`), Company projects (memory.company_projects; `?view=list|kanban|timeline`, filter Everyone / Me / person), Todos (`#todos`: MyWorkList, AssignedTasks, TimelineShell tasks). Pure view logic in `src/lib/memory/projects-board.ts` (+ spec).
+- **New registry tool:** `memory.set_project_status` (active / someday / completed, own projects only; same `updateProjectStatus` service Lightning uses). The kanban's drop and its per-card select post `?/status`, which runs the tool as the person (ui-parity entry added).
+- **Announced removals (owner-approved):** the Tasks tab (MEMORY_TABS has only Projects; `/m/memory/tasks` → 308 `/m/memory/projects?<query>#todos`; `/m/memory` → Projects), the Mine/Team tabs (`memory-scope-tabs.svelte` deleted), the pinned Roadmap card (`roadmap-pinned-card.svelte` deleted; the Roadmap is the flagged first project), `team-projects-list.svelte` (deleted; the team read moved to memory.team_overview). In-app links that pointed at `/m/memory/tasks` (notifications, daily summary, reminders, my-work hrefs, co-worker run log, dashboard forms) now point at `/m/memory/projects` with their anchors (`#assigned`, `#own`, `#todos`); the dashboard's complete/seen forms post to the projects page (POST is not redirected).
+- **Skipped:** gates stopped by the owner mid-stream — only the two unit specs touched (projects-board, project-schedule-tools) and the moved todos server spec were run; component/e2e specs that reference the old URL (`src/routes/e2e/*`, memory-surface-nav.spec activeBrainLink row) not re-run. Screenshots taken on the test DB (unnamed e2e accounts render blank team names).
+
 ## 2026-12-09 — Gate 100×: plan approved, wave 1 started (`plan/phase-gate-100x.md`)
 
 - Measured from `ee-gate/timings.tsv`: component specs ~70 % of the push gate (they run one file at a time, `fileParallelism: false` from the seed); e2e 96 % of the release gate (`calls.e2e.ts` 8½ min); the slow runs selected every test because a renumbered migration counted as edited and the suite's single base only moves on a fully green clean run.

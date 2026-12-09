@@ -95,7 +95,7 @@ describe('buildDailySummaryPush', () => {
     expect(push.body).toContain('1 overdue task.')
     expect(push.body).toContain('2 due today.')
     expect(push.body).toContain('Tap to open your timeline.')
-    expect(push.url).toBe('/m/memory/tasks?segment=overdue')
+    expect(push.url).toBe('/m/memory/projects?segment=overdue#todos')
   })
 
   it('links to timeline when nothing is overdue', () => {
@@ -120,7 +120,7 @@ describe('buildDailySummaryPush', () => {
     const push = buildDailySummaryPush(openItems, allItems, 'UTC', now)
 
     expect(push.body).toContain('Nothing overdue.')
-    expect(push.url).toBe('/m/memory/tasks')
+    expect(push.url).toBe('/m/memory/projects#todos')
   })
 
   it('handles zero completions and zero due today', () => {

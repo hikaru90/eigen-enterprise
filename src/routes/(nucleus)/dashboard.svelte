@@ -176,8 +176,8 @@
   const warnings = $derived((dashboard.backup ? 1 : 0) + (dashboard.update ? 1 : 0))
   // Open questions colleagues asked me count as waiting on me (wish f3fc516e).
   const needsYou = $derived(overview.approvals.length + taskCount + warnings + dashboard.questionsForMe.length)
-  // Assigned tasks live in Memory › Tasks, reminders in Memory › Reminders; the dashboard's buttons post to those pages' actions.
-  const tasksPage = resolve('/m/memory/tasks')
+  // Assigned tasks live in Projects › Todos, reminders in Memory › Reminders; the dashboard's buttons post to those pages' actions.
+  const tasksPage = resolve('/m/memory/projects')
   const remindersPage = resolve('/m/memory/reminders')
   /** The dashboard's snooze: later today (Memory › Reminders offers other lengths). */
   const DASHBOARD_SNOOZE_MINUTES = 180

@@ -15,7 +15,13 @@ vi.mock('../../../../timeline/timeline-page-load', () => ({
 }))
 
 const { execute } = vi.hoisted(() => ({
-  execute: vi.fn(async (_name: string, _input: unknown, _ctx: unknown) => ({ items: [], unavailable: [] }) as unknown),
+  execute: vi.fn(async (name: string, _input: unknown, _ctx: unknown) =>
+    (name === 'memory.team_overview'
+      ? { days: 7, timeZone: 'UTC', rows: [], unavailable: [] }
+      : name === 'memory.company_projects'
+        ? { projects: [] }
+        : { items: [], unavailable: [] }) as unknown,
+  ),
 }))
 vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: { execute } }) }))
 vi.mock('$lib/server/auth/user-role', () => ({
@@ -53,25 +59,25 @@ function setup() {
   return deps
 }
 
-const as = (id: string) => ({ parent: async () => ({}), locals: { user: { id, name: id } } as unknown as App.Locals })
+const as = (id: string) => ({ parent: async () => ({}), url: new URL('http://x/m/memory/projects'), locals: { user: { id, name: id } } as unknown as App.Locals })
 const post = (id: string, fields: Record<string, string>) => {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.set(k, v)
   return {
     ...as(id),
-    request: new Request('http://x/m/memory/tasks', { method: 'POST', body: form }),
+    request: new Request('http://x/m/memory/projects', { method: 'POST', body: form }),
   }
 }
 type Ev = Parameters<typeof load>[0]
 type ActEv = Parameters<(typeof actions)['complete']>[0]
 
-describe('Projects › Tasks page: everything assigned to me (wish b3333130)', () => {
+describe('Projects page todos: everything assigned to me (wish b3333130)', () => {
   it('reads memory.my_work through the registry as the signed-in member', async () => {
     setup()
     const items = [{ source: 'reminder', id: 'r1', title: 'Timesheet', from: null, when: '2026-12-02', href: '/m/memory/reminders' }]
-    execute.mockResolvedValueOnce({ items, unavailable: [] })
+    execute.mockImplementationOnce(async () => ({ items, unavailable: [] }))
     const data = (await load(as('ony') as unknown as Ev)) as { myWork: { items: unknown[] } }
-    expect(execute).toHaveBeenLastCalledWith(
+    expect(execute).toHaveBeenCalledWith(
       'memory.my_work',
       {},
       expect.objectContaining({ principal: { id: 'ony', kind: 'human', roles: ['member'] } }),
@@ -130,7 +136,7 @@ describe('Memory › Tasks page: assigned tasks', () => {
     expect(refused.status).toBe(404)
     expect(refused.data.error).toMatch(/not found/)
     expect(refused.data.agent).toMatchObject({
-      attempted: 'Completing an assigned task on /m/memory/tasks',
+      attempted: 'Completing an assigned task on /m/memory/projects',
       input: { task_id: t.id },
       code: 'AssignedTaskError',
     })

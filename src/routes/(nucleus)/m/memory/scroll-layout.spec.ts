@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
  */
 const files = [
   'src/routes/(nucleus)/m/memory/capture/+page.svelte',
-  'src/routes/(nucleus)/m/memory/tasks/+page.svelte',
   'src/routes/(nucleus)/m/memory/projects/+page.svelte',
   'src/routes/(nucleus)/m/memory/projects/[entityId]/+page.svelte',
   'src/routes/timeline/timeline-shell.svelte',

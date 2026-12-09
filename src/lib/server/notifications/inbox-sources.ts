@@ -29,7 +29,7 @@ export type InboxSourceData = {
 
 const REMINDERS_HREF = '/m/memory/reminders'
 const QUESTIONS_HREF = '/m/memory/questions'
-const TASKS_HREF = '/m/memory/tasks#assigned'
+const TASKS_HREF = '/m/memory/projects#assigned'
 const ASSIGNER_NEWS: Record<string, string> = { completed: 'completed your task', commented: 'commented on your task' }
 
 export function inboxItemsFrom(data: InboxSourceData): InboxSourceItem[] {

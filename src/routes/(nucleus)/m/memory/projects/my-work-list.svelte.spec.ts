@@ -7,8 +7,8 @@ import MyWorkList from './my-work-list.svelte'
 const items: MyWorkItem[] = [
   { source: 'reminder', id: 'r1', title: 'Timesheet', from: null, when: '2026-12-02T08:00:00.000Z', href: '/m/memory/reminders' },
   { source: 'follow_up', id: 'c1', title: 'Carla Weiss: Send the deck', from: null, when: '2026-12-03', href: '/m/email/people/c1' },
-  { source: 'assigned', id: 'a1', title: 'Check the invoice', from: 'Ana', when: '2026-12-04', href: '/m/memory/tasks#assigned' },
-  { source: 'handover', id: 'e1', title: 'billing: Run billing monthly.', from: 'Ben leaves', when: null, href: '/m/memory/tasks#assigned' },
+  { source: 'assigned', id: 'a1', title: 'Check the invoice', from: 'Ana', when: '2026-12-04', href: '/m/memory/projects#assigned' },
+  { source: 'handover', id: 'e1', title: 'billing: Run billing monthly.', from: 'Ben leaves', when: null, href: '/m/memory/projects#assigned' },
 ]
 
 describe('Projects › Tasks: everything assigned to me (wish b3333130)', () => {
