@@ -370,7 +370,7 @@ describe('dashboard.svelte', () => {
     await expect.element(page.getByTestId('dashboard-task-update')).toHaveTextContent(/Sam completed 'Book the venue'.*To Sam/)
     await expect.element(page.getByTestId('dashboard-task-seen')).toBeInTheDocument()
     const links = page.getByRole('link', { name: 'Open' })
-    await expect.element(links.first()).toHaveAttribute('href', '/m/memory/tasks#assigned-t1')
+    await expect.element(links.first()).toHaveAttribute('href', '/m/memory/projects#assigned-t1')
     // 1 approval + 2 tasks waiting.
     await expect.element(page.getByText('3 waiting on you')).toBeInTheDocument()
   })
