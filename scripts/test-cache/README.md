@@ -14,6 +14,23 @@ shared by every worktree.
 | components (`ci › test:components`) | `vitest.mjs components` | Vitest's import graph |
 | browser e2e (release gate) | `e2e.mjs` | Recorded per e2e file on every gate run: the server code that **executed** (V8 coverage of the dev server, `vite-e2e-deps.mjs`) and the modules the browser **requested**, plus the dev server's import graph, plus what the test process itself imports (helpers, `$lib` fixtures) |
 
+## unit and components: every spec file against the commit it last passed on
+
+Each spec file keeps its own last green commit (`<suite>.json`:
+`{ version: 2, files: { "<spec>": "<commit>" }, deps }`, `deps` = what each unit spec reads,
+lists or runs). `vitest.mjs` lists the suite's spec files (`vitest list --filesOnly`), groups
+them by their commit and, per distinct commit, resolves the changes since it: a global trigger
+runs the specs standing on that commit (not the suite); otherwise `vitest list --changed
+<commit>` (one call per distinct commit, a few seconds each) and the unit extras select, and
+only the specs standing on that commit count. A spec never recorded, or standing on a commit
+that is gone, runs. `EE_GATE_FULL=1` runs all.
+
+After a run, green **or red**, on a clean tree with HEAD unmoved: every spec file that passed
+(the reporter `vitest-results.mjs`, added next to the reporters the gate asks for, writes each
+file's outcome) and every spec no change reached stand on HEAD; failed ones keep their commit.
+So a global trigger costs one full run, and a red run re-runs only what failed plus what the fix
+touches. The old single-base record (`{ base, deps }`) is read as every spec file on that base.
+
 ## e2e: every file against the commit it last passed on
 
 Each e2e file keeps its own last green commit. A run records every file that passed, even
@@ -66,8 +83,9 @@ matched against the raw change list and still run.
 
 ## When everything runs anyway
 
-- `EE_GATE_FULL=1 npm run push -- …`, no record yet, or a recorded commit that is gone.
-- All suites: `package.json` / the lockfile (beyond a release bump), `vite.config`,
+- `EE_GATE_FULL=1 npm run push -- …`, no record yet, or a recorded commit that is gone (for
+  unit, components and e2e: only the files that stand on that commit).
+- All suites (unit and components: the spec files standing on a commit before the change): `package.json` / the lockfile (beyond a release bump), `vite.config`,
   `svelte.config`, `tsconfig`, `.npmrc`, `vendor/`, `project.inlang/settings.json`, non-additive
   `drizzle/` changes, unreadable messages, `scripts/check-migrations.mjs` (its tokenizer decides
   what is additive) and this folder.
