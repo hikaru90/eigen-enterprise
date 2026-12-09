@@ -7,7 +7,10 @@ const EVENT_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 const mocks = vi.hoisted(() => ({
   updateCalls: [] as unknown[],
   getDb: vi.fn(),
+  syncThoughtClosure: vi.fn(async () => {}),
 }))
+
+vi.mock('$lib/server/tasks/closures', () => ({ syncThoughtClosure: mocks.syncThoughtClosure }))
 
 vi.mock('$lib/server/db', () => ({
   getDb: mocks.getDb,
@@ -125,5 +128,13 @@ describe('lifecycle service', () => {
     expect(mocks.updateCalls[0]).toMatchObject({
       lifecycleStatus: 'completed',
     })
+    // The task-closure record (plan/phase-projects-gtd.md): completing records it, reopening removes it.
+    expect(mocks.syncThoughtClosure).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ userId: 'u1', thoughtId: THOUGHT_ID, completed: true, title: 'Buy milk' }))
+  })
+
+  it('reopening a thought removes its closure', async () => {
+    chainSelect([[{ id: THOUGHT_ID, userId: 'u1', normalizedText: 'Buy milk', metadata: {}, category: 'task' }], []])
+    await setThoughtLifecycleStatus('u1', THOUGHT_ID, 'open')
+    expect(mocks.syncThoughtClosure).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ thoughtId: THOUGHT_ID, completed: false }))
   })
 })

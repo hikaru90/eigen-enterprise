@@ -1,7 +1,9 @@
 import { and, eq } from 'drizzle-orm'
 import { queueCapture } from '$lib/server/capture/queue-capture'
+import { decryptTenantValue } from '$lib/server/crypto/tenant-encryption'
 import { getDb } from '$lib/server/db'
-import { agentTaskAssignment, connectedAgent } from '$lib/server/db/schema'
+import { agentTaskAssignment, connectedAgent, thought } from '$lib/server/db/schema'
+import { recordClosure, thoughtClosureFacts } from '$lib/server/tasks/closures'
 
 export type CompleteAgentAssignmentInput = {
   userId: string
@@ -92,9 +94,39 @@ export async function completeAgentAssignment(
     .set(assignmentPatch)
     .where(eq(agentTaskAssignment.id, assignment.id))
 
+  if (input.status === 'completed') await recordAgentClosure(input.userId, assignment.id, assignment.thoughtId, now)
+
   return {
     assignmentId: assignment.id,
     status: input.status,
     resultThoughtId,
   }
+}
+
+/** The task-closure record (plan/phase-projects-gtd.md): the person the agent works for closed it. */
+async function recordAgentClosure(userId: string, assignmentId: string, thoughtId: string, closedAt: Date): Promise<void> {
+  const db = getDb()
+  const facts = await thoughtClosureFacts(db, userId, thoughtId)
+  const shared = facts?.shared === true
+  let title: string | null = null
+  if (shared) {
+    const [row] = await db
+      .select({ text: thought.normalizedText, enc: thought.normalizedTextEncrypted })
+      .from(thought)
+      .where(and(eq(thought.id, thoughtId), eq(thought.userId, userId)))
+      .limit(1)
+    const plain = row?.enc
+      ? await decryptTenantValue({ userId, table: 'thought', column: 'normalized_text', ciphertext: row.enc })
+      : (row?.text ?? '')
+    title = plain.split('\n')[0]!.slice(0, 200)
+  }
+  await recordClosure(db, {
+    principalId: userId,
+    taskStore: 'agent',
+    taskRef: assignmentId,
+    closedAt,
+    projectEntityId: facts?.projectEntityId ?? null,
+    shared: shared && !!title?.trim(),
+    title,
+  })
 }

@@ -27,7 +27,11 @@ export function dbAssignedTaskStore(db: () => AppDatabase): AssignedTaskStore {
         .set({ status: 'done', completedAt: at, updatedAt: at, assignerUpdate: 'completed', assignerUpdateAt: at, assigneeSeenAt: at })
         .where(and(eq(assignedTasks.id, id), eq(assignedTasks.status, 'open')))
         .returning()
-      return (row as AssignedTask | undefined) ?? null
+      if (!row) return null
+      // The task-closure record (plan/phase-projects-gtd.md): an assigned task is shared with its title.
+      const { recordClosure } = await import('$lib/server/tasks/closures')
+      await recordClosure(db(), { principalId: row.assigneeId, taskStore: 'assigned', taskRef: row.id, closedAt: at, projectEntityId: null, shared: true, title: row.title })
+      return row as AssignedTask
     },
     async addComment(comment, authorSide) {
       return db().transaction(async (tx) => {

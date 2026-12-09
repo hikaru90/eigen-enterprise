@@ -6459,5 +6459,7 @@
   "search_console_attempted_add": "Eine Search-Console-Property hinzufügen",
   "search_console_attempted_sync": "Eine Search-Console-Synchronisierung anfragen",
   "search_console_attempted_disconnect": "Search Console trennen",
-  "search_console_attempted_sites": "Die Search-Console-Properties deines Google-Kontos auflisten"
+  "search_console_attempted_sites": "Die Search-Console-Properties deines Google-Kontos auflisten",
+  "task_applause_notice": "{name} applaudiert für „{title}“",
+  "task_applause_notice_private": "{name} applaudiert für eine private Aufgabe"
 }

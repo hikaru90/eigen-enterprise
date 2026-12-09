@@ -7,6 +7,8 @@ import { roadmapItemFromTask, taskStateForStatus, type RoadmapTaskRow } from './
 
 /** Tenant encryption opens the DB pool on import: load it on first use (wiring stays connection-free). */
 const tenantCrypto = () => import('$lib/server/crypto/tenant-encryption')
+/** The task-closure record (plan/phase-projects-gtd.md): shipped records it, any other status removes it. */
+const closures = () => import('$lib/server/tasks/closures')
 
 export type RoadmapStatus = 'shipped' | 'in_progress' | 'planned'
 export type RoadmapKind = 'feature' | 'fix' | 'chore'
@@ -248,6 +250,9 @@ export class MemoryRoadmapStore implements RoadmapStore {
           .values({ thoughtId: row.id, entityId: projectId, userId, salience: 1, source: 'manual' })
         return row.id
       })
+      if (state.lifecycleStatus === 'completed') {
+        await (await closures()).syncThoughtClosure(db, { userId, thoughtId: id, completed: true, closedAt: state.lifecycleCompletedAt ?? new Date(), title: input.title })
+      }
       return getItem(db, userId, projectId, id)
     })
   }
@@ -282,6 +287,9 @@ export class MemoryRoadmapStore implements RoadmapStore {
           updatedAt: now,
         })
         .where(and(eq(thought.userId, userId), eq(thought.id, id)))
+      if (patch.status !== undefined) {
+        await (await closures()).syncThoughtClosure(db, { userId, thoughtId: id, completed: patch.status === 'shipped', closedAt: now, title })
+      }
       return getItem(db, userId, projectId, id)
     })
   }

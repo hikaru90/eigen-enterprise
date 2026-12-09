@@ -12,7 +12,7 @@ import { dbAssignedTaskStore } from './db-store'
  * a no-op until company mail is set up, or when they turned task mails off).
  */
 
-async function liveNotify(userId: string, n: TaskNotification): Promise<void> {
+export async function liveTaskNotify(userId: string, n: TaskNotification): Promise<void> {
   const payload = { title: n.title, body: n.body, url: n.url, tag: n.tag }
   const { withDbUser } = await import('$lib/server/db')
   const { listPushSubscriptionsForUser } = await import('$lib/server/push/subscription')
@@ -54,7 +54,7 @@ export async function assignedTaskDeps(): Promise<AssignedTaskDeps> {
         return formerMemberName(id)
       },
     },
-    notify: liveNotify,
+    notify: liveTaskNotify,
     // A task given to an AI co-worker queues its turn (plan/phase-ai-coworkers.md C6), through the co-workers'
     // port `coworkers.tasks` (an official module), looked up at call time. Co-workers not loaded: giving a
     // co-worker a task is refused before the task exists (port_unavailable), as when its turn cannot be queued.

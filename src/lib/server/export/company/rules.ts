@@ -536,6 +536,13 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   // --- Tasks between two people (work, not marked private: full) ------------
   assigned_tasks: full,
   assigned_task_comments: full,
+  // Task closures (0257): counts are company-wide; the title is content only where the closure is shared.
+  task_closure: meta(
+    'NOT t.shared',
+    ['id', 'principal_id', 'closed_at', 'task_store', 'task_ref', 'project_entity_id', 'shared'],
+    ['title_encrypted'],
+  ),
+  task_applause: full,
   // Handover pages every member reads (0184): company records, full.
   handovers: full,
   handover_entries: full,

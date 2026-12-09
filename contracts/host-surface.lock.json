@@ -6669,6 +6669,8 @@
       "spotlight_results_label",
       "spotlight_search_failed",
       "table_sort_by",
+      "task_applause_notice",
+      "task_applause_notice_private",
       "theme_save_failed",
       "theme_system",
       "traces_attempted_notice_seen",
@@ -8432,7 +8434,7 @@
     "$lib/server/members/former": ["formerMemberName", "formerMemberNames"],
     "$lib/server/members/groups-db-store": ["dbGroupStore"],
     "$lib/server/members/language-db": ["dbLanguageStore", "memberUiLocale"],
-    "$lib/server/memory/assigned-tasks/live": ["assignedTaskDeps"],
+    "$lib/server/memory/assigned-tasks/live": ["assignedTaskDeps", "liveTaskNotify"],
     "$lib/server/memory/assigned-tasks/service": [
       "AssignedTaskError",
       "FORMER_MEMBER",
