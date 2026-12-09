@@ -5,8 +5,13 @@ import { sveltekit } from '@sveltejs/kit/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { E2E_HARNESS_SENTINEL, e2eBuildMode } from './scripts/build-mode.mjs'
 import { officePrebundle } from './scripts/office-prebundle.mjs'
+import buildGraph from './scripts/test-cache/build-graph.mjs'
 import { e2eDeps } from './scripts/test-cache/vite-e2e-deps.mjs'
+
+/** The e2e harness build (EE_BUILD_MODE=e2e, plan/gate-e2e-built-server.md §1); throws on any other value. */
+const e2eBuild = e2eBuildMode()
 
 /** Watch / file-scoped re-runs only instrument a subset; thresholds would false-fail. */
 const enforceCoverageThresholds = process.env.CI === 'true' || process.argv.includes('run')
@@ -24,6 +29,11 @@ function devFsAllow(): string[] {
 }
 
 export default defineConfig({
+  define: {
+    __EE_E2E_HARNESS__: JSON.stringify(e2eBuild),
+    // Only in the e2e build: release.sh refuses any build/ that contains it.
+    __EE_E2E_HARNESS_SENTINEL__: JSON.stringify(e2eBuild ? E2E_HARNESS_SENTINEL : ''),
+  },
   // Each Vite process (build, vitest browser) owns its optimizer files: two
   // processes rewriting them can mix two Svelte runtimes and crash hydration.
   // Checkout-local too: worktrees may share a node_modules symlink.
@@ -43,7 +53,9 @@ export default defineConfig({
   },
   build: {
     // Hidden maps: uploaded to PostHog for error tracking, not served to browsers.
-    sourcemap: 'hidden',
+    // The e2e build: full maps and unminified client so coverage records map back to source.
+    sourcemap: e2eBuild ? true : 'hidden',
+    ...(e2eBuild ? { minify: false } : {}),
     rollupOptions: {
       onwarn(warning, warn) {
         if (
@@ -62,6 +74,8 @@ export default defineConfig({
     paraglideVitePlugin({ project: './project.inlang', outdir: './src/lib/paraglide' }),
     // Test cache: on only in a recording e2e harness (EE_E2E_DEPS=1).
     e2eDeps(),
+    // The e2e build records its import graph (stream I2).
+    ...(e2eBuild ? [buildGraph()] : []),
   ],
   test: {
     expect: { requireAssertions: true },

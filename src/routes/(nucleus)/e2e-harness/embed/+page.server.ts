@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types'
 import { error } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { loadEmbed } from '$lib/module-host/embed'
 
 /**
@@ -12,7 +12,7 @@ import { loadEmbed } from '$lib/module-host/embed'
 let hostLoads = 0
 
 export const load: PageServerLoad = async (event) => {
-  if (!dev) error(404, 'Not Found')
+  if (!e2eHarness) error(404, 'Not Found')
   hostLoads += 1
   return { hostLoads, card: await loadEmbed(event, 'hello.card') }
 }

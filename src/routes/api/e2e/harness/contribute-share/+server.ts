@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { moduleTick } from '$lib/server/job-queue/module-ticks'
 
 /**
@@ -14,7 +14,7 @@ import { moduleTick } from '$lib/server/job-queue/module-ticks'
  *   POST → { result } the pass's ShareTickResult (null on a hub install)
  */
 export const POST: RequestHandler = async () => {
-  if (!dev) return json({ error: 'Contribute sharing harness API only available in dev mode' }, { status: 403 })
+  if (!e2eHarness) return json({ error: 'Contribute sharing harness API only available in dev mode' }, { status: 403 })
   const tick = moduleTick('contribute')
   if (!tick) return json({ error: 'The contribute module is not loaded, so there is no sharing pass to run.' }, { status: 503 })
   return json({ result: await tick() })

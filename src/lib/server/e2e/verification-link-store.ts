@@ -1,4 +1,4 @@
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 
 /**
  * Dev/e2e only: remembers the most recent Better Auth verification link per email so the
@@ -12,12 +12,12 @@ function normalizeEmail(email: string): string {
 }
 
 export function recordVerificationLink(email: string, url: string): void {
-  if (!dev) return
+  if (!e2eHarness) return
   linksByEmail.set(normalizeEmail(email), url)
 }
 
 export function consumeVerificationLink(email: string): string | undefined {
-  if (!dev) return undefined
+  if (!e2eHarness) return undefined
   const key = normalizeEmail(email)
   const url = linksByEmail.get(key)
   if (url) linksByEmail.delete(key)
@@ -28,12 +28,12 @@ const codesByEmail = new Map<string, string>()
 
 /** Dev/e2e only: the most recent email sign-in code per address (passwordless login). */
 export function recordSignInCode(email: string, otp: string): void {
-  if (!dev) return
+  if (!e2eHarness) return
   codesByEmail.set(normalizeEmail(email), otp)
 }
 
 export function consumeSignInCode(email: string): string | undefined {
-  if (!dev) return undefined
+  if (!e2eHarness) return undefined
   const key = normalizeEmail(email)
   const otp = codesByEmail.get(key)
   if (otp) codesByEmail.delete(key)

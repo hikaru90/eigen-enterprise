@@ -4,8 +4,8 @@ import { InMemoryFakeMailStore } from '../../../../../../modules/email/owlery/fa
 const state = { dev: true, transport: 'fake' as 'fake' | 'ses', settingsForgotten: 0 }
 const fake = new InMemoryFakeMailStore()
 
-vi.mock('$app/environment', () => ({
-  get dev() {
+vi.mock('$lib/server/e2e/harness-mode', () => ({
+  get e2eHarness() {
     return state.dev
   },
 }))
