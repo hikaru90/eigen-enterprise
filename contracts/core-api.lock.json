@@ -28025,6 +28025,39 @@
         "gated": false,
         "risk": null
       },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "description": "Reserved; unused.",
+            "type": "string"
+          },
+          "who": {
+            "description": "Only projects this member (id from tasks.assignees / members.list) owns or works on.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.company_projects",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
       "auditClass": "mutate",
       "input": {
         "additionalProperties": false,
@@ -30098,6 +30131,50 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "after_project_entity_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Place it after this active project of yours; null or left out = first."
+          },
+          "project_entity_id": {
+            "description": "The project entity id (from memory.list_projects).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_entity_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.set_project_focus",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "completed": {
             "type": "boolean"
           },
@@ -30434,6 +30511,36 @@
       },
       "module": "memory",
       "name": "memory.sync_entity",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Window in days (default 7, max 31).",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.team_overview",
       "output": null,
       "permission": {
         "roles": [
@@ -39949,6 +40056,39 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "closure_id": {
+            "description": "A closure id from tasks.closures.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closure_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "tasks.applaud",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
           "assignee_id": {
             "description": "The member id (from tasks.assignees), never a contact.",
             "minLength": 1,
@@ -39962,6 +40102,11 @@
           "due_on": {
             "description": "Due day as YYYY-MM-DD.",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "project": {
+            "description": "The project it belongs to (entity id from memory.list_projects): one you can see, active or someday.",
+            "minLength": 1,
             "type": "string"
           },
           "title": {
@@ -40001,6 +40146,48 @@
       },
       "module": "memory",
       "name": "tasks.assignees",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "description": "Cursor: only closures before this ISO time (closedAt of the last row seen).",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "limit": {
+            "description": "At most this many (default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "since": {
+            "description": "Only closures at or after this ISO time.",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "tasks.closures",
       "output": null,
       "permission": {
         "roles": [
@@ -40124,6 +40311,83 @@
       },
       "module": "memory",
       "name": "tasks.mark_seen",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project entity id (from memory.list_projects), or null to take the task out of its project."
+          },
+          "task_id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "tasks.set_project",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "closure_id": {
+            "description": "A closure id from tasks.closures.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closure_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "tasks.unapplaud",
       "output": null,
       "permission": {
         "roles": [

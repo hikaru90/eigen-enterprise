@@ -13,9 +13,9 @@ import {
 } from './assistant-writes'
 import { createBrainGraphTools, type BrainGraphToolDeps } from './brain-graph-tools'
 import { createBrainIntakeTools, type BrainIntakeToolDeps } from './brain-intake-tools'
+import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createBrainOverviewTools } from './brain-overview-tools'
 import { createBrainWikiTools, type BrainWikiToolDeps } from './brain-wiki-tools'
-import { createBrainMomentTools, type BrainMomentToolDeps } from './brain-moment-tools'
 import { createHandoverTools, type HandoverToolDeps } from './handover-tools'
 import { createIntakeTools, type IntakeToolDeps } from './intake-tools'
 import { MEMORY_TOOL_NAMES } from './manifest'
@@ -26,6 +26,7 @@ import { createQuestionTools, type QuestionToolDeps } from './question-tools'
 import { createReminderTools, type ReminderToolDeps } from './reminder-tools'
 import { createRouteTools, type RouteToolDeps } from './route-tools'
 import { createTaskTools, type TaskToolDeps } from './task-tools'
+import { createTeamTools, type TeamToolDeps } from './team-tools'
 import { createThoughtTools, type ThoughtToolDeps } from './thought-tools'
 
 /**
@@ -70,6 +71,8 @@ export type MemoryToolDeps = {
   handover?: HandoverToolDeps
   /** memory.my_work — everything assigned to me (my-work-tools.ts). */
   myWork?: MyWorkToolDeps
+  /** memory.team_overview + memory.company_projects (team-tools.ts). */
+  team?: TeamToolDeps
   brainIntake?: BrainIntakeToolDeps
   brainGraph?: BrainGraphToolDeps
   brainWiki?: BrainWikiToolDeps
@@ -336,6 +339,7 @@ export function createMemoryTools(opts: MemoryToolDeps = {}): ToolDescriptor[] {
     ...createProjectScheduleTools({ writerOf: opts.writerOf, ...opts.projectSchedule }),
     ...createHandoverTools({ writerOf: opts.writerOf, ...opts.handover }),
     ...createMyWorkTools(opts.myWork),
+    ...createTeamTools(opts.team),
     ...createBrainIntakeTools(opts.brainIntake),
     ...createBrainGraphTools(opts.brainGraph),
     ...createBrainWikiTools(opts.brainWiki),

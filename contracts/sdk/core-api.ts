@@ -4707,6 +4707,13 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "memory.company_projects": {
+    input: {
+      "group"?: string
+      "who"?: string
+    }
+    output: unknown
+  }
   "memory.complete_task": {
     input: {
       "task_id": string
@@ -5082,6 +5089,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "memory.set_project_focus": {
+    input: {
+      "after_project_entity_id"?: string | null
+      "project_entity_id": string
+    }
+    output: unknown
+  }
   "memory.set_project_milestone": {
     input: {
       "completed"?: boolean
@@ -5145,6 +5159,12 @@ export type CoreApiTools = {
   "memory.sync_entity": {
     input: {
       "entity_id": string
+    }
+    output: unknown
+  }
+  "memory.team_overview": {
+    input: {
+      "days"?: number
     }
     output: unknown
   }
@@ -6840,17 +6860,32 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "tasks.applaud": {
+    input: {
+      "closure_id": string
+    }
+    output: unknown
+  }
   "tasks.assign": {
     input: {
       "assignee_id": string
       "context"?: string
       "due_on"?: string
+      "project"?: string
       "title": string
     }
     output: unknown
   }
   "tasks.assignees": {
     input: Record<string, never>
+    output: unknown
+  }
+  "tasks.closures": {
+    input: {
+      "before"?: string
+      "limit"?: number
+      "since"?: string
+    }
     output: unknown
   }
   "tasks.comment": {
@@ -6873,6 +6908,19 @@ export type CoreApiTools = {
   "tasks.mark_seen": {
     input: {
       "task_id": string
+    }
+    output: unknown
+  }
+  "tasks.set_project": {
+    input: {
+      "project": string | null
+      "task_id": string
+    }
+    output: unknown
+  }
+  "tasks.unapplaud": {
+    input: {
+      "closure_id": string
     }
     output: unknown
   }
@@ -7705,6 +7753,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.bind_agent_project",
   "memory.capture_thought",
   "memory.clean_up_graph",
+  "memory.company_projects",
   "memory.complete_task",
   "memory.create_project",
   "memory.create_task",
@@ -7749,6 +7798,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.run_scheduled_task",
   "memory.search_text_files",
   "memory.set_project_deadline",
+  "memory.set_project_focus",
   "memory.set_project_milestone",
   "memory.set_project_visibility",
   "memory.set_text_file_visibility",
@@ -7758,6 +7808,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.snooze_timeline_item",
   "memory.stop_scheduled_task",
   "memory.sync_entity",
+  "memory.team_overview",
   "memory.unbind_agent_project",
   "memory.unlink_text_file",
   "memory.update_entity",
@@ -7878,12 +7929,16 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "substrate.health",
   "substrate.secret_set",
   "substrate.status",
+  "tasks.applaud",
   "tasks.assign",
   "tasks.assignees",
+  "tasks.closures",
   "tasks.comment",
   "tasks.complete",
   "tasks.list",
   "tasks.mark_seen",
+  "tasks.set_project",
+  "tasks.unapplaud",
   "trace_hub.get",
   "trace_hub.list",
   "trace_hub.release_health",
