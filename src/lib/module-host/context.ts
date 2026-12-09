@@ -1,3 +1,4 @@
+import type postgres from 'postgres'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 
@@ -13,12 +14,19 @@ export type OfficialToolContext = Pick<
 /**
  * What `tools(ctx)`, `ports(ctx)` and `start(ctx)` of an official module receive
  * (plan/phase-module-releases.md §11; contract `OfficialModuleContext`): the kernel plus `ports`,
- * whose `get` resolves at call time.
+ * whose `get` resolves at call time, plus `db()`: the module's own connection, its login role on
+ * its own schema mod_<id> (plan/phase-module-tables.md). Call it where the query runs; it throws
+ * in a process that runs modules from source without a database (the CLI, specs).
  */
-export type OfficialModuleContext = OfficialToolContext & { ports: PortAccess }
+export type OfficialModuleContext = OfficialToolContext & {
+  ports: PortAccess
+  db: () => postgres.Sql
+}
 
-/** The one context for a kernel; binds its activation store for ports and embeds. */
-export function officialModuleContext(kernel: OfficialToolContext): OfficialModuleContext {
+/** The kernel part of a module's context; binds its activation store for ports and embeds. */
+export function officialModuleContext(
+  kernel: OfficialToolContext,
+): Omit<OfficialModuleContext, 'db'> {
   bindPortActivations(kernel.activations)
   return {
     registry: kernel.registry,

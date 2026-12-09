@@ -24,7 +24,7 @@
  * Migrations up to and including BASELINED_MIGRATIONS' last tag predate the lint and are listed
  * by name; the destructive-statement rule applies from the next migration on.
  */
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -767,13 +767,16 @@ function finding(file, line, statement, why, fix) {
 }
 
 /**
- * @param {{ entries: { tag: string, sql: string }[], baselined: Set<string> }} input
+ * `dir` names the folder in findings: `drizzle` for the core, `modules/<id>/migrations` for an
+ * official module's own migrations, `<module>/migrations` for a company module's (the same rules:
+ * plan/phase-module-tables.md).
+ * @param {{ entries: { tag: string, sql: string }[], baselined: Set<string>, dir?: string }} input
  * @returns {{ file: string, line: number, statement: string, why: string, message: string }[]}
  */
-export function lintMigrations({ entries, baselined }) {
+export function lintMigrations({ entries, baselined, dir = 'drizzle' }) {
   const findings = []
   for (const { tag, sql } of entries) {
-    const file = `drizzle/${tag}.sql`
+    const file = `${dir}/${tag}.sql`
     const firstLine = sql.split(/\r?\n/, 1)[0]
     let marker = null
     try {
@@ -891,13 +894,27 @@ function runLint() {
     sql: readFileSync(path.join(migrationsFolder, `${e.tag}.sql`), 'utf-8'),
   }))
   const findings = lintMigrations({ entries, baselined: new Set(BASELINED_MIGRATIONS) })
+  // Official modules' own migrations (modules/<id>/migrations, the drizzle/ format): same rules, nothing baselined.
+  const modulesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../modules')
+  let moduleCount = 0
+  for (const id of readdirSync(modulesDir).sort()) {
+    const dir = path.join(modulesDir, id, 'migrations')
+    if (!existsSync(path.join(dir, 'meta/_journal.json'))) continue
+    const moduleJournal = JSON.parse(readFileSync(path.join(dir, 'meta/_journal.json'), 'utf-8'))
+    const moduleEntries = moduleJournal.entries.map((e) => ({
+      tag: e.tag,
+      sql: readFileSync(path.join(dir, `${e.tag}.sql`), 'utf-8'),
+    }))
+    moduleCount += moduleEntries.length
+    findings.push(...lintMigrations({ entries: moduleEntries, baselined: new Set(), dir: `modules/${id}/migrations` }))
+  }
   if (findings.length > 0) {
     console.error(`migration lint: ${findings.length} finding(s)\n`)
     for (const f of findings) console.error(`${f.message}\n`)
     process.exit(1)
   }
   console.log(
-    `migration lint: ${entries.length} migrations clean (${BASELINED_MIGRATIONS.length} baselined through ${BASELINED_MIGRATIONS.at(-1)})`,
+    `migration lint: ${entries.length} migrations clean (${BASELINED_MIGRATIONS.length} baselined through ${BASELINED_MIGRATIONS.at(-1)}), ${moduleCount} module migrations clean`,
   )
 }
 

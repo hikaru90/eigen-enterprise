@@ -81,10 +81,19 @@ export async function registerOfficialModulesFromSource(
   kernel: OfficialToolContext,
 ): Promise<string[]> {
   const ids: string[] = []
-  // The same context the loader gives a bundle (§11): tools(ctx) and ports(ctx) see one ctx.
-  const ctx = officialModuleContext(kernel)
+  // The context the loader gives a bundle (§11), but no module database: from source there is
+  // none (plan/phase-module-tables.md), and a tool that needs its tables says so when called.
+  const base = officialModuleContext(kernel)
   for (const id of officialSourceIds()) {
     if (kernel.modules.get(id)) continue
+    const ctx = {
+      ...base,
+      db: () => {
+        throw new Error(
+          `module ${id} is registered from source here, which has no module database; its tables are reachable in the running app`,
+        )
+      },
+    }
     const definition = await loadSource(id)
     const manifest = definition.manifest as ModuleManifest
     if (manifest.id !== id)

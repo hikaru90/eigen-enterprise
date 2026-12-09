@@ -10,3 +10,10 @@ export function planMigration(
   sql: string,
   tag: string,
 ): { mode: 'transaction' | 'no-transaction'; statements: string[] }
+
+/** The expand/contract lint; `dir` names the folder in findings (default `drizzle`). */
+export function lintMigrations(input: {
+  entries: { tag: string; sql: string }[]
+  baselined: Set<string>
+  dir?: string
+}): { file: string; line: number; statement: string; why: string; message: string }[]

@@ -24,6 +24,7 @@ import { inModuleLifecycle } from './lifecycle-queue'
 import {
   createModuleLoader,
   readModuleJson,
+  type ModuleDatabaseAccess,
   type ModuleLoader,
   type OfficialToolContext,
 } from './loader'
@@ -92,7 +93,10 @@ export type OfficialModuleHost = {
 
 export function createOfficialModuleHost(deps: {
   kernel: OfficialToolContext
+  /** The app's owner connection (the version records). */
   sql: postgres.Sql
+  /** Each module's own schema and role (src/lib/server/module-db.ts). */
+  databases: ModuleDatabaseAccess
   root?: string
   /** Where downloaded releases are unpacked; default $EE_STATE_DIR/official-modules, null = none (install of a missing version refuses). */
   installedRoot?: string | null
@@ -110,7 +114,7 @@ export function createOfficialModuleHost(deps: {
   const log = deps.log ?? console.info
   const logError = deps.logError ?? ((line, err) => console.error(line, err))
   const store: OfficialModuleStore = officialModuleStore(deps.sql)
-  const loader = createModuleLoader({ kernel: deps.kernel, sql: deps.sql, log })
+  const loader = createModuleLoader({ kernel: deps.kernel, databases: deps.databases, log })
 
   const installedRoot =
     deps.installedRoot === undefined ? defaultInstalledRoot() : deps.installedRoot

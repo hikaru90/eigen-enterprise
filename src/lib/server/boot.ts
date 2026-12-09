@@ -173,11 +173,12 @@ async function composeApp(options: AppBootOptions): Promise<AppBoot> {
   if (!building && (options.officialModules?.start ?? true)) {
     officialModulesLoading()
     void (async () => {
-      const [{ startOfficialModules }, { appSql }] = await Promise.all([
+      const [{ startOfficialModules }, { appSql }, { liveModuleDatabases }] = await Promise.all([
         import('$lib/module-host/boot'),
         import('$lib/server/db'),
+        import('$lib/server/module-db-live'),
       ])
-      await startOfficialModules({ kernel, sql: appSql })
+      await startOfficialModules({ kernel, sql: appSql, databases: await liveModuleDatabases() })
     })()
       .catch((err: unknown) => {
         console.error('[modules] could not load the official modules at boot:', err)

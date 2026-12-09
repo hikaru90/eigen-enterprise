@@ -164,9 +164,13 @@ export const embedActionPath = (id: string, name: string): string =>
  *    `src/lib/ports/<provider-id>.ts`), resolved AT CALL TIME (never cache it across calls), so a
  *    provider's version swap is picked up; rejects with `port_unavailable` when no loaded module
  *    provides it or its provider is switched off.
+ *  - `db()`: the module's own Postgres connection (a postgres.js `Sql`), its login role on its own
+ *    schema `mod_<id>` (plan/phase-module-tables.md): its migrations' tables, nothing else. Call it
+ *    where the query runs; it throws where the module runs from source without a database.
  */
 export type OfficialModuleContext = Record<string, unknown> & {
   ports: { get: <T = unknown>(name: string) => Promise<T> }
+  db: () => unknown
 }
 
 export type OfficialModuleDefinition = {

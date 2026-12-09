@@ -294,3 +294,21 @@ describe('the repository migrations', () => {
     ])
   })
 })
+
+describe('module migrations (plan/phase-module-tables.md)', () => {
+  it('get the same add-only rules, named by their own folder', () => {
+    const findings = lintMigrations({
+      entries: [{ tag: '0002_drop', sql: 'DROP TABLE "items";' }],
+      baselined: new Set<string>(),
+      dir: 'modules/contacts/migrations',
+    })
+    expect(findings.map((f) => f.file)).toEqual(['modules/contacts/migrations/0002_drop.sql'])
+    expect(
+      lintMigrations({
+        entries: [{ tag: '0002_drop', sql: '-- ee:contract\nDROP TABLE "items";' }],
+        baselined: new Set<string>(),
+        dir: 'modules/contacts/migrations',
+      }),
+    ).toEqual([])
+  })
+})
