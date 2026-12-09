@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { TemporalEventListItem } from '../api/temporal-events/+server'
   import type { CreateProjectResponse } from '../api/timeline/projects/+server'
+  import type { SetProjectFocusRequest } from '../api/timeline/projects/[entityId]/focus/+server'
   import type { AssignProjectResponse } from '../api/timeline/projects/assign/+server'
   import type { TimelineProjectCard } from './timeline-data-derive'
+  import ArrowDown from '@lucide/svelte/icons/arrow-down'
+  import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import PlusIcon from '@lucide/svelte/icons/plus'
   import { resolve } from '$app/paths'
   import { Button } from '$lib/components/ui/button'
@@ -47,6 +50,34 @@
       (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     ),
   )
+
+  // My focus order (memory.set_project_focus): only my own active projects move.
+  const focusIds = $derived(projectCards.filter((c) => c.status === 'active' && c.catalog).map((c) => c.entityId))
+  let focusBusy = $state(false)
+  let focusError = $state<string | null>(null)
+
+  async function moveFocus(entityId: string, step: -1 | 1) {
+    const at = focusIds.indexOf(entityId)
+    const target = at + step
+    if (at < 0 || target < 0 || target >= focusIds.length) return
+    const ordered = focusIds.filter((id) => id !== entityId)
+    const body: SetProjectFocusRequest = { afterProjectEntityId: target === 0 ? null : ordered[target - 1] }
+    focusBusy = true
+    focusError = null
+    try {
+      const res = await fetch(`/api/timeline/projects/${encodeURIComponent(entityId)}/focus`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) throw new Error(await res.text())
+      onRefresh?.()
+    } catch {
+      focusError = m.graph_timeline_project_focus_error()
+    } finally {
+      focusBusy = false
+    }
+  }
 
   function formatShortDate(iso: string): string {
     return new Date(iso).toLocaleDateString()
@@ -124,14 +155,19 @@
           {m.graph_timeline_projects_empty()}
         </p>
       {:else}
+        {#if focusError}
+          <p class="px-1 pb-2 text-xs text-destructive" role="alert">{focusError}</p>
+        {/if}
         <div class="flex flex-col gap-2">
           {#each projectCards as project (project.entityId)}
             {@const catalogProject = project.catalog}
             {@const projectNextAction = getNextAction(catalogProject)}
             {@const openLoopCount = project.group.items.length}
+            {@const focusAt = focusIds.indexOf(project.entityId)}
+            <div class="flex min-w-0 items-start gap-1">
             <a
               href={resolve(`/m/memory/projects/${project.entityId}`)}
-              class="{projectCardClass} min-w-0 {project.status === 'someday' ? 'opacity-50' : ''}"
+              class="{projectCardClass} min-w-0 flex-1 {project.status === 'someday' ? 'opacity-50' : ''}"
               data-testid="project-card"
             >
               <div class="flex w-full min-w-0 items-start justify-between gap-2">
@@ -201,6 +237,31 @@
                 </div>
               {/if}
             </a>
+            {#if focusAt >= 0 && focusIds.length > 1}
+              <div class="flex shrink-0 flex-col gap-0.5 pt-2" data-testid="project-focus">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  class="size-7"
+                  disabled={focusBusy || focusAt === 0}
+                  onclick={() => moveFocus(project.entityId, -1)}
+                  aria-label={m.graph_timeline_project_focus_up({ label: project.label })}
+                  ><ArrowUp class="size-3.5" aria-hidden="true" /></Button
+                >
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  class="size-7"
+                  disabled={focusBusy || focusAt === focusIds.length - 1}
+                  onclick={() => moveFocus(project.entityId, 1)}
+                  aria-label={m.graph_timeline_project_focus_down({ label: project.label })}
+                  ><ArrowDown class="size-3.5" aria-hidden="true" /></Button
+                >
+              </div>
+            {/if}
+            </div>
           {/each}
 
           {#if unassignedTasks.length > 0}

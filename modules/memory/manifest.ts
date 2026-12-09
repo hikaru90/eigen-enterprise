@@ -138,6 +138,7 @@ export const PROJECT_SCHEDULE_TOOL_NAMES = [
   'memory.set_project_milestone',
   'memory.dismiss_project',
   'memory.order_project_task',
+  'memory.set_project_focus',
   'memory.apply_project_review',
   'memory.list_scheduled_tasks',
   'memory.pause_scheduled_task',

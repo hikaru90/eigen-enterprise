@@ -30,6 +30,7 @@ export type ProjectScheduleServices = {
     (i: { userId: string; projectEntityId: string; label: string; milestoneId?: string; targetDate?: string | null; linkedThoughtId?: string | null; rank?: number; completed?: boolean }) => Promise<unknown>
   >
   dismissProject: Fn<(userId: string, entityId: string) => Promise<void>>
+  setProjectFocus: Fn<(i: { userId: string; projectEntityId: string; afterProjectEntityId?: string | null }) => Promise<unknown>>
   orderTaskInProject: Fn<(i: { userId: string; projectEntityId: string; thoughtId: string; afterThoughtId?: string | null; rank?: number }) => Promise<unknown>>
   designateNextAction: Fn<(userId: string, entityId: string, thoughtId: string) => Promise<unknown>>
   projectTaskIds: Fn<(userId: string, entityId: string) => Promise<string[]>>
@@ -64,12 +65,14 @@ async function liveServices(): Promise<ProjectScheduleServices> {
     import('$lib/server/memory/assigned-tasks/service'),
     import('$lib/server/memory/assigned-tasks/live'),
   ])
+  const focus = await import('$lib/server/memory/project-focus')
   return {
     createProject: (i) => created.createUserDeclaredProject(i),
     renameProject: (u, id, label) => list.updateProjectLabel(u, id, label),
     setProjectDeadline: (i) => timeline.setProjectDeadline(i),
     setProjectMilestone: (i) => timeline.setProjectMilestone(i),
     dismissProject: (u, id) => list.dismissProject(u, id),
+    setProjectFocus: (i) => focus.setProjectFocus(i),
     orderTaskInProject: (i) => sequence.orderTaskInProject(i),
     designateNextAction: (u, id, t) => nextAction.designateNextAction(u, id, t),
     projectTaskIds: async (u, id) => (await review.loadProjectTaskReviewInput(u, id)).allowedThoughtIds,
@@ -125,6 +128,12 @@ const orderInput = z
     after_thought_id: z.string().min(1).nullable().optional().describe('Place it after this task; null = first.'),
     rank: z.number().int().optional(),
     as_next_action: z.boolean().optional().describe('Also make it the project’s next action.'),
+  })
+  .strict()
+const focusInput = z
+  .object({
+    project_entity_id: projectId,
+    after_project_entity_id: z.string().min(1).nullable().optional().describe('Place it after this active project of yours; null or left out = first.'),
   })
   .strict()
 const reviewInput = z
@@ -253,6 +262,18 @@ export function createProjectScheduleTools(opts: ProjectScheduleToolDeps = {}): 
         return result
       },
       'Reordered a project’s tasks',
+    ),
+    tool(
+      'memory.set_project_focus',
+      'Rank one of the person’s own active projects in their focus order (after another of their active projects, or first). Colleagues see the order of shared projects.',
+      focusInput,
+      (s, userId, i) =>
+        s.setProjectFocus({
+          userId,
+          projectEntityId: i.project_entity_id,
+          ...(i.after_project_entity_id !== undefined ? { afterProjectEntityId: i.after_project_entity_id } : {}),
+        }),
+      'Reordered project focus',
     ),
     tool(
       'memory.apply_project_review',

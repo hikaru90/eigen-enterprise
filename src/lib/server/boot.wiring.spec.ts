@@ -662,6 +662,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'memory.run_scheduled_task',
   'memory.search_text_files',
   'memory.set_project_deadline',
+  'memory.set_project_focus',
   'memory.set_project_milestone',
   'memory.set_project_visibility',
   'memory.set_text_file_visibility',

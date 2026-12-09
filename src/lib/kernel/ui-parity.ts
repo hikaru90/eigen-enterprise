@@ -303,6 +303,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/timeline/projects POST': tool('memory.create_project'),
   '/api/timeline/projects/[entityId]/deadline POST': tool('memory.set_project_deadline'),
   '/api/timeline/projects/[entityId]/dismiss POST': tool('memory.dismiss_project'),
+  '/api/timeline/projects/[entityId]/focus POST': tool('memory.set_project_focus'),
   '/api/timeline/projects/[entityId]/milestones POST': tool('memory.set_project_milestone'),
   '/api/timeline/projects/[entityId]/order POST': tool('memory.order_project_task'),
   '/api/timeline/projects/[entityId]/review POST': noEffect(AI_DRAFT),
