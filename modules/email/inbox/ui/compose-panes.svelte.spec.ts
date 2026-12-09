@@ -81,42 +81,26 @@ describe('compose-form.svelte address autocomplete', () => {
   })
 })
 
-describe('inbox-panes.svelte (fold the folders and the list away)', () => {
+describe('inbox-panes.svelte (folder rail + list or mail at full width)', () => {
   const text = (t: string) => createRawSnippet(() => ({ render: () => `<p>${t}</p>` }))
   const snippets = { nav: text('Folders here'), header: text('Header'), list: text('Mail list here'), mail: text('Open mail here') }
-  const key = 'test.inbox.panes'
 
   beforeEach(async () => {
-    localStorage.removeItem(key)
     await page.viewport(1400, 900)
   })
 
-  it('hides and shows the folder nav and, beside an open mail, the mail list; remembers the choice', async () => {
-    const first = render(InboxPanes, { readerOpen: true, storageKey: key, ...snippets })
+  it('shows the folder rail and the list; no fold toggles', async () => {
+    render(InboxPanes, { readerOpen: false, ...snippets })
     await expect.element(page.getByText('Folders here')).toBeVisible()
     await expect.element(page.getByText('Mail list here')).toBeVisible()
-
-    await page.getByRole('button', { name: 'Hide folders' }).click()
-    await expect.element(page.getByText('Folders here')).not.toBeInTheDocument()
-    await page.getByRole('button', { name: 'Hide mail list' }).click()
-    await expect.element(page.getByText('Mail list here')).not.toBeInTheDocument()
-    await expect.element(page.getByText('Open mail here')).toBeVisible()
-    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ nav: true, list: true })
-
-    first.unmount()
-    render(InboxPanes, { readerOpen: true, storageKey: key, ...snippets })
-    await expect.element(page.getByRole('button', { name: 'Show folders' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('Mail list here')).not.toBeInTheDocument()
-    await page.getByRole('button', { name: 'Show mail list' }).click()
-    await page.getByRole('button', { name: 'Show folders' }).click()
-    await expect.element(page.getByText('Folders here')).toBeVisible()
-    await expect.element(page.getByText('Mail list here')).toBeVisible()
+    await expect.element(page.getByText('Open mail here')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /folders|mail list/i })).not.toBeInTheDocument()
   })
 
-  it('without an open mail the list stays and offers no toggle', async () => {
-    localStorage.setItem(key, JSON.stringify({ nav: false, list: true }))
-    render(InboxPanes, { readerOpen: false, storageKey: key, ...snippets })
-    await expect.element(page.getByText('Mail list here')).toBeVisible()
-    await expect.element(page.getByRole('button', { name: /mail list/ })).not.toBeInTheDocument()
+  it('an open mail takes the list\'s place; the folder rail stays', async () => {
+    render(InboxPanes, { readerOpen: true, ...snippets })
+    await expect.element(page.getByText('Open mail here')).toBeVisible()
+    await expect.element(page.getByText('Mail list here')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Folders here')).toBeVisible()
   })
 })
