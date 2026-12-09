@@ -99,6 +99,7 @@ export const QUESTION_TOOL_NAMES = [
   'questions.edit_answer',
   'questions.close',
   'questions.tags',
+  'questions.delete',
 ] as const
 
 /** Handover pages (handover-tools.ts, plan/handover.md): the `handover` namespace belongs to Memory. */

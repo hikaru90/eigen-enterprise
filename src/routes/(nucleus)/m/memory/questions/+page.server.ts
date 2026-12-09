@@ -149,4 +149,8 @@ export const actions: Actions = {
     const id = idOf(await request.formData())
     return run(signedIn(locals), id, 'questions.close', { question_id: id })
   },
+  delete: async ({ locals, request }) => {
+    const id = idOf(await request.formData())
+    return run(signedIn(locals), id, 'questions.delete', { question_id: id })
+  },
 }

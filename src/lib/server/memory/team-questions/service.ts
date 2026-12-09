@@ -60,6 +60,8 @@ export type TeamQuestionDeps = {
    * it on (like assigned tasks). A failed push is logged and never fails the ask.
    */
   notify: (userId: string, n: QuestionNotification) => Promise<void>
+  /** The person is an owner or admin (they may delete any question, wish 58fe92b1). */
+  isAdmin: (userId: string) => Promise<boolean>
   now?: () => Date
   newId?: () => string
 }
@@ -83,8 +85,12 @@ export type TeamQuestionView = {
   author: QuestionPerson
   /** mine = the viewer wrote it (they may edit it while the question is open); editedAt = last changed by its author, null = never. */
   answers: Array<{ id: string; author: QuestionPerson; text: string; createdVia: QuestionVia; at: string; editedAt: string | null; mine: boolean }>
-  /** The viewer asked it. */
+  /** The viewer asked it (never true for a question the company brain asked). */
   mine: boolean
+  /** The company brain asked it (createdVia 'system'): shown as such, never as the owner it runs as. */
+  askedByBrain: boolean
+  /** The viewer may delete it (deleteQuestion's rule). */
+  canDelete: boolean
   /** The viewer answered it at least once. */
   answeredByMe: boolean
   /** Open, asked of the viewer by someone else, not answered by them yet. */
@@ -106,6 +112,9 @@ export class TeamQuestionError extends Error {
 
 export const QUESTIONS_URL = '/m/memory/questions'
 export const FORMER_MEMBER = 'A former member'
+/** The asker shown for a question the company brain asked (the UI translates it via askedByBrain). */
+export const COMPANY_BRAIN = 'The company brain'
+export const COMPANY_BRAIN_ID = 'company-brain'
 export const QUESTION_MAX = 500
 export const ANSWER_MAX = 4000
 export const TAG_MAX = 40
@@ -157,11 +166,13 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
     return p
   }
   const groupName = new Map(groups.map((g) => [g.id, g.name]))
+  const admin = await d.isAdmin(viewer.userId)
   return Promise.all(
     questions.map(async (q) => {
       const own = answers.filter((a) => a.questionId === q.id)
       const answeredByMe = own.some((a) => a.authorId === viewer.userId)
-      const mine = q.authorId === viewer.userId
+      const askedByBrain = q.createdVia === 'system'
+      const mine = q.authorId === viewer.userId && !askedByBrain
       return {
         id: q.id,
         text: q.text,
@@ -176,7 +187,7 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
         createdVia: q.createdVia,
         createdAt: q.createdAt.toISOString(),
         closedAt: q.closedAt ? q.closedAt.toISOString() : null,
-        author: await personOf(q.authorId),
+        author: askedByBrain ? { id: COMPANY_BRAIN_ID, name: COMPANY_BRAIN } : await personOf(q.authorId),
         answers: await Promise.all(
           own.map(async (a) => ({ id: a.id, author: await personOf(a.authorId), text: a.body, createdVia: a.createdVia,
             at: a.createdAt.toISOString(),
@@ -185,6 +196,8 @@ async function views(d: TeamQuestionDeps, viewer: QuestionViewer, questions: Tea
           })),
         ),
         mine,
+        askedByBrain,
+        canDelete: mayDelete(q, viewer.userId, admin, groups),
         answeredByMe,
         forMe: q.status === 'open' && !mine && !answeredByMe,
       }
@@ -262,7 +275,7 @@ async function audienceIds(d: TeamQuestionDeps, q: TeamQuestion, groups: Questio
 }
 
 async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: QuestionGroup[], authorName: string): Promise<void> {
-  const n: QuestionNotification = { title: `${authorName} asks`, body: q.text, url: QUESTIONS_URL, tag: `question-${q.id}` }
+  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: QUESTIONS_URL, tag: `question-${q.id}` }
   for (const userId of await audienceIds(d, q, groups)) {
     try {
       await d.notify(userId, n)
@@ -272,8 +285,10 @@ async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: Ques
   }
 }
 
+// A question the company brain asked is no one's DM question (it only runs under the owner's id).
 const between = (q: TeamQuestion, a: string, b: string) =>
-  (q.authorId === a && q.audienceUserIds.includes(b)) || (q.authorId === b && q.audienceUserIds.includes(a))
+  q.createdVia !== 'system' &&
+  ((q.authorId === a && q.audienceUserIds.includes(b)) || (q.authorId === b && q.audienceUserIds.includes(a)))
 
 export async function listQuestions(d: TeamQuestionDeps, userId: string, filter: QuestionFilter): Promise<{ questions: TeamQuestionView[] }> {
   await requireMember(d, userId)
@@ -354,6 +369,34 @@ export async function closeQuestion(d: TeamQuestionDeps, actor: QuestionActor, i
   const closed = await d.store.close(q.id, nowOf(d))
   if (!closed) throw new TeamQuestionError('conflict', 'This question is already closed.')
   return one(d, viewer, closed, groups)
+}
+
+/**
+ * Wish 58fe92b1 (Ony): "some questions are really unnecessary". Who may delete a question:
+ * the person who asked it, an owner or admin, and — for one the company brain asked — anyone it
+ * is addressed to (by name or through a group; a question to the whole company: every member).
+ * Structural only: the audience is the question's own lists, read now like everywhere else.
+ */
+export function mayDelete(q: TeamQuestion, userId: string, admin: boolean, groups: QuestionGroup[]): boolean {
+  if (admin) return true
+  if (q.createdVia !== 'system') return q.authorId === userId
+  if (q.audienceKind === 'company') return true
+  if (q.audienceUserIds.includes(userId)) return true
+  return groups.some((g) => q.audienceGroupIds.includes(g.id) && g.memberIds.includes(userId))
+}
+
+/**
+ * Deletes a question for good: its answers and the answer thoughts in the answerers' brains go
+ * with it (ON DELETE CASCADE, drizzle/0183 + 0203). Nothing else points at it: pushes are not
+ * stored, the inbox and Needs you read open questions live, a stale done mark matches nothing.
+ */
+export async function deleteQuestion(d: TeamQuestionDeps, actor: QuestionActor, id: string): Promise<{ deleted: true; id: string; text: string }> {
+  await requireMember(d, actor.userId)
+  const { q, groups } = await visible(d, actor.userId, id)
+  if (!mayDelete(q, actor.userId, await d.isAdmin(actor.userId), groups))
+    throw new TeamQuestionError('forbidden', 'Only the person who asked, an owner or an admin deletes this question.')
+  if (!(await d.store.delete(q.id))) throw new TeamQuestionError('not_found', 'Question not found.')
+  return { deleted: true, id: q.id, text: q.text }
 }
 
 /** The tags in use on the questions the person can read, most used first (the page's autocomplete). */

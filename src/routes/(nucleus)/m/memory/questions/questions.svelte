@@ -118,7 +118,7 @@
   /** "From Ony to Sales, Sam · 2 answers · You answered · Closed" */
   const metaLine = (q: TeamQuestionView) =>
     [
-      `${q.mine ? m.questions_from_you() : m.questions_from({ author: q.author.name })} ${audienceLine(q)}`,
+      `${q.mine ? m.questions_from_you() : q.askedByBrain ? m.questions_from_brain() : m.questions_from({ author: q.author.name })} ${audienceLine(q)}`,
       answerCount(q.answers.length),
       ...(q.answeredByMe ? [m.questions_answered_by_you()] : []),
       ...(q.status === 'closed' ? [m.questions_closed()] : []),
@@ -321,6 +321,23 @@
                   type="submit"
                   class="{pill} text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                   data-testid="question-close">{m.questions_close()}</button
+                >
+              </form>
+            {/if}
+            {#if q.canDelete}
+              <!-- Wish 58fe92b1: delete for good, after a confirm (questions.delete). -->
+              <form
+                method="POST"
+                action="?/delete"
+                use:enhance={({ cancel }) => {
+                  if (!confirm(m.questions_delete_confirm())) cancel()
+                }}
+              >
+                <input type="hidden" name="question_id" value={q.id} />
+                <button
+                  type="submit"
+                  class="{pill} text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  data-testid="question-delete">{m.questions_delete()}</button
                 >
               </form>
             {/if}

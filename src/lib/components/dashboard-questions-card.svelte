@@ -43,7 +43,7 @@
         <li class="flex flex-col gap-2" data-testid="dashboard-question">
           <div class="min-w-0">
             <p class="text-sm font-medium">{q.text}</p>
-            <p class="on-soft text-xs">{m.dashboard_questions_from({ name: q.author.name })}</p>
+            <p class="on-soft text-xs">{q.askedByBrain ? m.questions_from_brain() : m.dashboard_questions_from({ name: q.author.name })}</p>
           </div>
           <form
             method="POST"

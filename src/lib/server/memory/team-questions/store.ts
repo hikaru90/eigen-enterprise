@@ -6,7 +6,8 @@
  */
 
 export type QuestionStatus = 'open' | 'closed'
-export type QuestionVia = 'person' | 'assistant'
+/** 'system' = the company brain asked it (the nightly wiki lint, migration 0263); questions only, never answers. */
+export type QuestionVia = 'person' | 'assistant' | 'system'
 
 export type TeamQuestion = {
   id: string
@@ -50,6 +51,8 @@ export type TeamQuestionStore = {
   editAnswer(id: string, body: string, at: Date): Promise<TeamQuestionAnswer | null>
   /** Closes an open question; null when it is gone or already closed. */
   close(id: string, at: Date): Promise<TeamQuestion | null>
+  /** Deletes the question; its answers and answer thoughts go with it (ON DELETE CASCADE). False when it was gone. */
+  delete(id: string): Promise<boolean>
   /** The answers of these questions, oldest first. */
   answers(questionIds: string[]): Promise<TeamQuestionAnswer[]>
 }

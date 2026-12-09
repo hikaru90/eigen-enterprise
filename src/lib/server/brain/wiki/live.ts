@@ -172,13 +172,18 @@ export const liveLintJev: WikiLintJev = {
 }
 
 /**
- * A gap's question goes through the questions module's registry tool (`questions.ask`) as the
- * company owner — a normal question to one person; the wiki is never shown. The module inactive:
- * the tool is refused and the lint fails loud (logged by the tick).
+ * A gap's question is a team question to one person, stored under the company owner (the lint's
+ * askerId, so gap-questions.ts finds what was asked) but marked createdVia 'system' (wish 58fe92b1,
+ * migration 0263): it shows as asked by the company brain, never as the owner, and the person asked
+ * may delete it. The wiki is never shown. It runs the questions service directly — no person asked
+ * it, so no person's registry call carries it; a failure fails the lint loud (logged by the tick).
  */
 async function askAsOwner(owner: string, q: { toUserId: string; text: string; tags: string[] }): Promise<void> {
-  const { personRun } = await import('$lib/server/org/person-run')
-  await personRun({ id: owner }, 'questions.ask', { text: q.text, tags: q.tags, person_ids: [q.toUserId] })
+  const [{ askQuestion }, { teamQuestionDeps }] = await Promise.all([
+    import('$lib/server/memory/team-questions/service'),
+    import('$lib/server/memory/team-questions/live'),
+  ])
+  await askQuestion(await teamQuestionDeps(), { userId: owner, via: 'system' }, { text: q.text, tags: q.tags, audience: { kind: 'chosen', groupIds: [], userIds: [q.toUserId] } })
 }
 
 /** The owner's overnight schedule (the row overnight consolidation uses; its defaults otherwise). */
