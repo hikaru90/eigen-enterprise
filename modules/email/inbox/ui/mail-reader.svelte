@@ -88,7 +88,7 @@
   <div class="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
     <a
       href={backHref}
-      class="mr-1 inline-flex items-center gap-1 rounded-md text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 md:hidden"
+      class="mr-1 inline-flex items-center gap-1 rounded-md text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
       data-testid="inbox-back"><ArrowLeft class="size-4" aria-hidden="true" />{m.email_inbox_back_to_list()}</a
     >
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label={m.email_inbox_reader_actions()}>

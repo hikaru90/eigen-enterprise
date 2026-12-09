@@ -52,12 +52,12 @@
           aria-current={selectedId === msg.id ? 'true' : undefined}
           data-testid={`inbox-item-${msg.id}`}
           data-unread={msg.unread}
-          class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-4 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
+          class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-4 py-2.5 md:grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)_auto] md:items-center outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset {selectedId ===
           msg.id
             ? 'bg-muted'
             : ''}"
         >
-          <span class="flex min-w-0 items-center gap-1.5 text-sm {msg.unread ? 'font-semibold' : ''}">
+          <span class="order-1 flex min-w-0 items-center gap-1.5 text-sm {msg.unread ? 'font-semibold' : ''}">
             {#if msg.unread}<span class="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span><span class="sr-only">{m.email_inbox_item_unread()}&nbsp;</span>{/if}
             <span class="truncate">{personLabel(msg.from)}</span>
             {#if msg.needsAction}<span
@@ -65,15 +65,18 @@
                 data-testid="inbox-item-action">{m.email_inbox_item_action()}</span
               >{/if}
           </span>
-          <span class="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+          <span class="order-2 flex items-center justify-end gap-1 text-xs text-muted-foreground tabular-nums md:order-3">
             {#if msg.hasAttachments}<Paperclip class="size-3.5" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_has_attachments()}&nbsp;</span>{/if}
             {#if msg.starred}<Star class="size-3.5 fill-current text-amber-500 dark:text-(--tone-yellow)" aria-hidden="true" /><span class="sr-only">{m.email_inbox_item_starred()}&nbsp;</span>{/if}
             <time datetime={msg.receivedAt}>{shortWhen(msg.receivedAt, now)}</time>
           </span>
-          <span class="col-span-2 truncate text-sm {msg.unread ? 'font-medium text-foreground' : 'text-foreground/90'}">{msg.subject || m.email_inbox_no_subject()}</span>
-          <span class="col-span-2 truncate text-xs text-muted-foreground">{msg.snippet}</span>
+          <!-- Subject and snippet: two lines on phones, one line beside the sender on wider screens (wish 1af6fc32). -->
+          <span class="order-3 col-span-2 flex min-w-0 flex-col gap-y-0.5 md:order-2 md:col-span-1 md:flex-row md:items-baseline md:gap-x-2">
+            <span class="truncate text-sm md:max-w-[60%] md:shrink-0 {msg.unread ? 'font-medium text-foreground' : 'text-foreground/90'}">{msg.subject || m.email_inbox_no_subject()}</span>
+            <span class="min-w-0 truncate text-xs text-muted-foreground md:text-sm">{msg.snippet}</span>
+          </span>
           {#if msg.labelIds.some((id) => labelById.has(id))}
-            <span class="col-span-2 mt-1 flex flex-wrap gap-1">
+            <span class="order-4 col-span-2 mt-1 flex flex-wrap gap-1 md:col-span-3 md:mt-0">
               {#each msg.labelIds as id (id)}
                 {@const l = labelById.get(id)}
                 {#if l}

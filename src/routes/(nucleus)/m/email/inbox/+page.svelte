@@ -250,6 +250,15 @@
     reader?.focusHeading()
   }
 
+  /** Esc on an open mail goes back to the list (like the Back link), unless typing or composing. */
+  function backOnEscape(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.defaultPrevented || !inbox?.reader || inbox.compose) return
+    const t = event.target as HTMLElement | null
+    if (t?.closest('input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="menu"], [role="listbox"]')) return
+    event.preventDefault()
+    void goto(listHref)
+  }
+
   const submit: SubmitFunction = ({ action }) => {
     busy = true
     actionError = null
@@ -411,6 +420,8 @@
 
   const selectClass = 'h-8 rounded-md border border-input bg-background px-2.5 text-sm'
 </script>
+
+<svelte:window onkeydown={backOnEscape} />
 
 <svelte:head
   ><title>{docTitle(inbox ? `${folderLabel} · ${inbox.box.address}` : FOLDER_NAMES.inbox(), m.wish_area_email())}</title
@@ -774,8 +785,6 @@
                   extra={labelPicker}
                 />
               {/key}
-            {:else}
-              <p class="px-4 py-6 text-sm text-muted-foreground">{m.email_inbox_pick_mail()}</p>
             {/if}
           </section>
       {/snippet}
