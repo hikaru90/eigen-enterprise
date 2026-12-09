@@ -3198,6 +3198,7 @@
   "messages_row_edited": "(bearbeitet)",
   "messages_row_deleted": "Nachricht gelöscht",
   "messages_row_open_in_drive": "In der Ablage öffnen",
+  "messages_row_download_all": "Alle herunterladen ({count})",
   "messages_row_add_reaction": "Reaktion hinzufügen",
   "messages_row_actions": "Nachrichtenaktionen",
   "messages_row_reply": "Antworten",

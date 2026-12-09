@@ -592,6 +592,37 @@ export async function fileLinkAccess(d: MessagesDeps, actorId: string, messageId
   return out
 }
 
+export type MessageFile = { fileId: string; name: string; size: number; canOpen: boolean }
+
+/**
+ * A message's files (uploaded and linked; not its voice recording) as the reader sees
+ * them, for "Download all" (wish 6d0f6655): only to people who may see the conversation;
+ * `canOpen` is the Drive's own view check for each file, as the reader.
+ */
+export async function messageFiles(
+  d: MessagesDeps,
+  actorId: string,
+  messageId: string,
+): Promise<{ conversationId: string; files: MessageFile[] }> {
+  const m = isId(messageId) ? await d.store.getMessage(messageId) : null
+  if (!m) throw new MessagesError('not_found', 'message not found')
+  await visible(d, actorId, m.conversationId)
+  if (m.deletedAt) return { conversationId: m.conversationId, files: [] }
+  const drive = requireDrive(d)
+  const files: MessageFile[] = []
+  for (const a of (await d.store.attachmentsFor([m.id])).filter((x) => x.voiceDurationMs === null)) {
+    files.push({ fileId: a.fileId, name: a.name, size: a.size, canOpen: (await drive.fileInfo(actorId, a.fileId)) !== null })
+  }
+  return { conversationId: m.conversationId, files }
+}
+
+/** A message file's bytes, read AS the person (the Drive's view check applies). */
+export async function readMessageFile(d: MessagesDeps, actorId: string, fileId: string): Promise<Uint8Array> {
+  const file = await requireDrive(d).read(actorId, fileId)
+  if (!file) throw new MessagesError('not_found', 'file not found')
+  return file.bytes
+}
+
 function requireDrive(d: MessagesDeps): AttachmentPort {
   if (!d.drive) throw new Error('messages: attachments need the Drive port (deps.drive), none is wired')
   return d.drive

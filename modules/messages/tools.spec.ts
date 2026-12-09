@@ -187,6 +187,24 @@ describe('messages.* write tools (the person acts with their own access)', () =>
     expect(await run('messages.file_access', 'carl', { message_id: posted.message.id })).toMatchObject({ files: [{ canOpen: true }] })
   })
 
+  it('download_all (6d0f6655): every file of a message, which ones you may open, and the zip link', async () => {
+    const { run, drive } = await writeSetup()
+    const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
+    drive.folders.push({ id: 'bea-private', parentId: null, name: 'Bea', grants: [{ subject: { kind: 'user', userId: 'bea' }, level: 'manage' }] })
+    drive.files.push({ id: 'f-plan', name: 'Plan.pdf', mime: 'application/pdf', size: 42, folderId: 'bea-private', ownerId: 'bea' })
+    const posted = (await run('messages.post', 'bea', { conversation_id: conversation.id, body: '', file_link_id: 'f-plan' })) as { message: Msg }
+
+    expect(await run('messages.download_all', 'bea', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', name: 'Plan.pdf', size: 42, canOpen: true }],
+      downloadPath: `/api/messages/conversations/${conversation.id}/attachments/zip?message=${posted.message.id}`,
+    })
+    // Carl may not open it: listed, but no zip to download.
+    expect(await run('messages.download_all', 'carl', { message_id: posted.message.id })).toEqual({
+      files: [{ fileId: 'f-plan', name: 'Plan.pdf', size: 42, canOpen: false }],
+      downloadPath: null,
+    })
+  })
+
   it('links only a file the sharer may open, once per message, never also attached', async () => {
     const { run, drive } = await writeSetup()
     const { conversation } = (await run('messages.create_channel', 'bea', { name: 'plans', private: true, user_ids: ['carl'] })) as { conversation: { id: string } }
@@ -254,6 +272,7 @@ describe('messages.* for an AI co-worker (plan/phase-ai-coworkers.md C3: a membe
         'messages.search',
         'messages.members',
         'messages.file_access',
+        'messages.download_all',
         'messages.open_dm',
         'messages.post',
         'messages.react',

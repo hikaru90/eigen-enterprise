@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import Download from '@lucide/svelte/icons/download'
   import FileText from '@lucide/svelte/icons/file-text'
   import MessageSquare from '@lucide/svelte/icons/message-square-text'
   import Pencil from '@lucide/svelte/icons/pencil'
@@ -356,6 +357,17 @@
             {/if}
           {/each}
         </div>
+        {#if m.attachments.length >= 2}
+          <!-- One zip of every file the reader may open (wish 6d0f6655; registry: messages.download_all). -->
+          <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an API download, not a page -->
+          <a
+            href={`/api/messages/conversations/${encodeURIComponent(m.conversationId)}/attachments/zip?message=${encodeURIComponent(m.id)}`}
+            download
+            class="mt-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"
+            data-testid="messages-download-all"
+            ><Download class="size-3.5" aria-hidden="true" />{msg.messages_row_download_all({ count: m.attachments.length })}</a
+          >
+        {/if}
       {/if}
     {/if}
 
