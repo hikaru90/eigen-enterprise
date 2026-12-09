@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Restore onto a fresh box keeps module tables (branch `t3/restore-module-roles`, not merged)
+
+- **Fixed** the open item of `plan/phase-module-tables.md` §5: roles are not in a `pg_dump`, so restoring onto a box without the `mod_*` roles stopped at `ALTER … OWNER TO mod_*`. ee now reads the roles from the dump's table of contents (`pg_restore --list`) and creates the missing ones bare (NOLOGIN, no rights) before `pg_restore` (`ee/src/backup/module-roles.ts`, called in `applyRestore`).
+- **Kernel:** official modules already re-provision their role at every load. A company module ee still runs after the restore (same commit) got no redeploy and so no `prepare`; its role would have stayed NOLOGIN. `ModuleDatabasePort.ensure` now runs at the os start for those (`host.ts` `redeployIfLost`).
+- **Decision (log; owner may veto):** ee creates only bare roles and never derives the module password; login, password, limit and search_path stay the kernel's provision, so the HMAC lives in one place.
+- **Commits:** `068dda1a`.
+- **Tested:** `ee/src/backup/module-roles.pg.spec.ts` (test DB: dump, drop DB and role, `pg_restore --create --exit-on-error` fails without the step and passes with it, the module role reads/writes its table and its bookkeeping row), `module-roles.spec.ts`, `host.protocol.spec.ts` (ensure at start, no redeploy); ee unit tests, module-host pg specs, `npm run check`, `npm run lint`. Not run: e2e, component tests, the restore drill on a box.
+- **Next:** orchestrator review and merge.
+
 ## 2026-12-09 — Host OAuth service: Google / Microsoft sign-in for every module (S5; branch `t3/host-oauth-service`, not released)
 
 - **Built:** `src/lib/server/oauth` — a module declares providers + scopes (`ctx.oauth.client(moduleId, { providers: { google: { scopes } }, onConnected })`); the host runs authorization code + PKCE, takes the answer on one generic callback `/api/oauth/<provider>/callback`, stores the tokens sealed per grant (AES-GCM, key derived from `TENANT_MASTER_KEY`, AAD = grant id + column), refreshes them and hands the module an access token (`client.accessToken(ownerId, provider)`). A grant = one module × one owner × one provider; a module never reaches another module's grants. Migration 0255 (`oauth_grants`, `oauth_states`; `calendar_connections.refresh_token_sealed` DROP NOT NULL). Official modules get it on the module context (`ctx.oauth`).
