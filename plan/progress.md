@@ -2,7 +2,7 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-09 — Company modules reach approved hosts: built (branch `t3/company-module-egress-allowlist`, not merged, not released)
+## 2026-12-09 — Company modules reach approved hosts: built (merged into main, not released)
 
 - **Built** (owner decision below; as-built in `plan/phase-upgrades-u2.md` §10a, D6 struck through): `permissions.network: ['api.dataforseo.com:443']` (exact `host:port`, no wildcards, IPs or local names, max 16); a new host is a widening an admin approves, and Settings → Company modules now shows what a waiting deploy grants ("reach api.dataforseo.com:443 on the internet"); ee's daemon runs an egress proxy (`ee/src/egress.ts`): one unix socket per module bind-mounted into its unit, which stays `PrivateNetwork=yes`, `IPAddressDeny=any`, AF_UNIX only; CONNECT only, exactly the approved `host:port`, DNS resolved by ee and refused when any address is private/loopback/link-local/metadata (connects to the checked address: no rebinding); every connection and refusal logged as `ee egress {json}` without contents.
 - **Commits:** `7b5886de` (manifest, ee proxy, unit, SDK), `9c320d62` (read tool, widening shown, Settings, scaffold, locks), `d7d8d2e4` (plan).
@@ -14,7 +14,6 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Needs the owner / others:** modules scaffolded before this (the DataForSEO module if it already vendored the SDK) need the new `vendor/eigen-sdk/module-egress.ts` and `module-runtime.ts`. The Settings additions (widening list, hosts, refusals) are unreviewed visually. Not on any box.
 - **Next:** orchestrator review and merge; DataForSEO module declares `api.dataforseo.com:443`.
 
-## 2026-12-09 — Host OAuth service: Google / Microsoft sign-in for every module (S5; branch `t3/host-oauth-service`, not released)
 ## 2026-12-09 — Search Console module works end to end (merged into main, not released)
 
 - **Built** (`plan/phase-seo-modules.md` §2.1): `modules/search-console` is an official module (release.json 0.1.0, page `/m/search-console`). Its own tables via a module migration + journal (`mod_search_console`: property, page, daily_page, daily_query); a Postgres store on `ctx.db()` that passes the same spec as the in-memory one, run as the module role on the test DB. Google sign-in through the host OAuth service; new tools `search_console.connect`, `.sites`, `.add_property`, `.disconnect`, `.top_pages` next to status / sync_now / top_queries / page_report / changes. Page: connect, add a property, last sync + status, last 28 days' top queries and pages. Registered: pinned official list, ui-parity map (+ plan/parity-debt.md), host-surface lock, core-api lock + SDK, brain member/admin tool lists.
