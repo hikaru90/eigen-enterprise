@@ -28,7 +28,7 @@ const CORE = [
   { id: 'members', name: 'Members' },
 ]
 
-const props = (form: unknown = null, plugins = PLUGINS) => ({ data: { plugins, core: CORE }, form, params: {} }) as never
+const props = (form: unknown = null, plugins = PLUGINS) => ({ data: { plugins, core: CORE, removedData: [] }, form, params: {} }) as never
 
 describe('Settings → Plugins page', () => {
   it('lists every plugin as official, on or off, with what it needs and what needs it', async () => {

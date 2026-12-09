@@ -20,7 +20,15 @@ const root = path.dirname(fileURLToPath(import.meta.url))
  * `scripts/patch-vitest-browser-iframeid.mjs` so paths containing `+` work.
  */
 export default defineConfig({
-  cacheDir: path.join(root, '.svelte-kit', 'cache', 'vitest-browser', String(process.pid)),
+  // One stable dep cache per worktree (root is per worktree), so Vite reuses its
+  // optimised deps across runs. It used to end in `process.pid` (added without a
+  // stated reason in 62c41a52), which re-optimised on every run. Concurrent runs in
+  // one checkout stay safe: Vite optimises into a temp dir and renames it atomically.
+  cacheDir: path.join(root, '.svelte-kit', 'cache', 'vitest-browser'),
+  // SvelteKit serves `static/` at `/`; without this the test server 404s assets
+  // such as the co-worker preset avatars (`/avatars/coworkers/*.svg`), and the
+  // `<img>` error then races assertions that the image is shown.
+  publicDir: path.join(root, 'static'),
   // Git worktrees symlink node_modules to the main checkout; the browser-mode
   // dev server must be allowed to serve those real paths or every module fetch
   // from the tester iframe fails outside the main checkout.
@@ -247,7 +255,13 @@ export default defineConfig({
       'src/lib/module-kit/shims/island-services.svelte.spec.ts',
     ],
     exclude: ['src/routes/demo/playwright/**/*.ts', '**/*.e2e.ts'],
-    fileParallelism: false,
+    // Spec files run in parallel (gate stream A, plan/phase-gate-100x.md). Measured on
+    // the 10-core Mac, 2026-12-09, with other sessions' test runs sharing the box:
+    // serial 794 s; 3 workers 302 s; 5 workers 263 / 212 / 208 / 243 s;
+    // 9 workers 383 s with 16 CPU-starvation timeouts. 5 is the fastest count that
+    // stays green: more starves the shared Chromium + Vite server and specs time out.
+    fileParallelism: true,
+    maxWorkers: 5,
     browser: {
       enabled: true,
       headless: true,
