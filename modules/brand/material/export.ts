@@ -1,5 +1,5 @@
 import type { BrandStore } from '../store'
-import { materialDocument, materialFontLinks, type MaterialLogo } from './document'
+import { materialDocument, materialFontFamilies, type MaterialLogo } from './document'
 import { exportOf, formatById, type MaterialFormat } from './formats'
 import { renderMaterial, type RenderDeps, type RenderedMaterial } from './render'
 import { checkCopyFor, materialExportInputSchema, MaterialError, type MaterialExportInput } from './types'
@@ -19,6 +19,13 @@ export type MaterialExportDeps = {
   /** The company logo's bytes, null when none is set. */
   logo: () => Promise<MaterialLogo | null>
   render?: MaterialRenderer
+  /** The style's @font-face rules with the files inlined (live: the box's own font copies, never Google). */
+  fontCss?: (families: string[]) => Promise<string>
+}
+
+async function liveFontCss(families: string[]): Promise<string> {
+  const { brandFontCache, inlineBrandFontFaceCss } = await import('$lib/server/brand-theme/font-cache')
+  return inlineBrandFontFaceCss(brandFontCache(), families)
 }
 
 export type MaterialExport = {
@@ -61,14 +68,16 @@ export async function exportMaterial(deps: MaterialExportDeps, raw: MaterialExpo
   const style = await deps.visualSets.findActiveVisualSet()
   if (!style) throw new MaterialError('not_found', NO_ACTIVE_STYLE_MESSAGE)
   const logo = input.logo ? await deps.logo() : null
+  const fonts = materialFontFamilies(style.cssVars)
+  const fontCss = await (deps.fontCss ?? liveFontCss)(fonts)
   const html = materialDocument({
     format,
     mode: input.mode,
     copy,
     style: { name: style.name, cssVars: style.cssVars, darkCssVars: style.darkCssVars },
     logo,
+    fontCss,
   })
-  const fonts = materialFontLinks(style.cssVars).map((f) => f.family)
   const rendered = await (deps.render ?? liveRenderer())(html, format, fonts)
   return {
     formatId: format.id,

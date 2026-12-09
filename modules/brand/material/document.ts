@@ -1,5 +1,5 @@
 import type { MaterialFormat } from './formats'
-import { googleFontLinks } from '$lib/brand-theme/font-stack'
+import { brandFontFamilies } from '$lib/brand-theme/font-stack'
 import { SYSTEM_SCOPE_ATTR, systemScopeCss } from '../system/component-set'
 import { MaterialError, type MaterialCopy } from './types'
 
@@ -13,8 +13,8 @@ import { MaterialError, type MaterialCopy } from './types'
  * side, so an A5 flyer and an A1 poster keep their proportions.
  *
  * The copy is the person's (or the AI's) text and is always escaped; the
- * company logo is embedded as a data URL, so the page loads nothing but the
- * style's web fonts.
+ * company logo and the style's fonts (fontCss: @font-face rules over data
+ * URLs from the box's own font copies) are embedded, so the page loads nothing.
  */
 
 /** The colour tokens every piece is drawn with: a style without one fails loud (no silent stand-in colour). */
@@ -41,6 +41,8 @@ export type MaterialDocumentInput = {
   copy: MaterialCopy
   style: MaterialStyle
   logo: MaterialLogo | null
+  /** @font-face rules for the style's fonts (data URLs, inlineBrandFontFaceCss); empty = none. */
+  fontCss?: string
 }
 
 type Layout = 'flyer' | 'landscape' | 'rollup' | 'poster' | 'merch'
@@ -162,20 +164,18 @@ footer { display: flex; flex-direction: column; gap: calc(var(--u) * 3); }
 .logo { height: calc(var(--u) * 22); max-width: calc(var(--u) * 70); }`,
 }
 
-/** The style's web fonts a piece is set in: display (headlines) and sans (everything else); mono is never used. */
-export function materialFontLinks(cssVars: Record<string, string>): { family: string; href: string }[] {
+/** The style's font families a piece is set in: display (headlines) and sans (everything else); mono is never used. */
+export function materialFontFamilies(cssVars: Record<string, string>): string[] {
   const roles: Record<string, string> = {}
   for (const role of ['--font-display', '--font-sans'] as const) if (cssVars[role]) roles[role] = cssVars[role]
-  return googleFontLinks(roles)
+  return brandFontFamilies(roles)
 }
 
 export function materialDocument(input: MaterialDocumentInput): string {
   const { format, mode, copy, style, logo } = input
   checkTokens(style, mode)
   const layout = layoutOf(format)
-  const fonts = materialFontLinks(style.cssVars)
-    .map((f) => `<link rel="stylesheet" href="${f.href}">`)
-    .join('\n')
+  const fonts = input.fontCss ? `<style>${input.fontCss.replace(/<\//g, '<\\/')}</style>` : ''
   const orientation = format.width > format.height ? 'landscape' : 'portrait'
   return `<!doctype html>
 <html lang="en" ${SYSTEM_SCOPE_ATTR}="${mode}"${mode === 'dark' ? ' class="dark"' : ''}>

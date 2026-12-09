@@ -7,6 +7,8 @@ import { cookieMaxAge, cookieName } from '$lib/paraglide/runtime'
 import { hasCompanyIcons, identityTokens } from '$lib/pwa/identity'
 import { getUserRole, isAdminRole } from '$lib/server/auth/user-role'
 import { findActiveVisualTokens } from '$lib/server/brand-theme/active-visual-set'
+import { brandFontCache, brandFontFaceCss } from '$lib/server/brand-theme/font-cache'
+import { brandFontFamilies } from '$lib/brand-theme/font-stack'
 import { getDb } from '$lib/server/db'
 import { userPreference } from '$lib/server/db/schema'
 import { listAuthorLayersForUser } from '$lib/server/memory/authorship'
@@ -103,6 +105,13 @@ export const load: LayoutServerLoad = async ({ locals, cookies, route, url }) =>
     activeVisualSet: activeVisualSet
       ? { cssVars: activeVisualSet.cssVars, darkCssVars: activeVisualSet.darkCssVars }
       : null,
+    // The set's fonts as @font-face rules over the box's own copies (never Google).
+    brandFontCss: activeVisualSet
+      ? await brandFontFaceCss(
+          brandFontCache(),
+          brandFontFamilies(activeVisualSet.cssVars, activeVisualSet.darkCssVars),
+        )
+      : '',
     appearance,
     app: { name: identity.name, iconVersion: hasCompanyIcons(identity) ? identity.version : null },
   }

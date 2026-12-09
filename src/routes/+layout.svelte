@@ -15,7 +15,7 @@
   import { appUpdate, checkUpdated } from '$lib/app-update/state.svelte'
   import favicon from '$lib/assets/favicon.png'
   import { activeVisualSetStyleTag, brandShellVars } from '$lib/brand-theme/emitter'
-  import { googleFontLinks, withFontFallbacks } from '$lib/brand-theme/font-stack'
+  import { withFontFallbacks } from '$lib/brand-theme/font-stack'
   import { startCaptureQueueRunner } from '$lib/capture/queue'
   import AppUpdatedBanner from '$lib/components/app-updated-banner.svelte'
 
@@ -160,11 +160,13 @@
   {/if}
   {#if app}<meta name="apple-mobile-web-app-title" content={app.name} />{/if}
   {#if page.data.activeVisualSet}
-    <!-- C3: the set's fonts (display / sans / mono) load from Google Fonts,
-         one stylesheet per family; the emitted stacks carry generic fallbacks. -->
-    {#each googleFontLinks(page.data.activeVisualSet.cssVars) as link (link.family)}
-      <link rel="stylesheet" href={link.href} data-brand-font={link.family} />
-    {/each}
+    <!-- C3: the set's fonts (display / sans / mono) are self-hosted by the box
+         (/fonts/brand/…, never Google Fonts); a family not downloaded yet has no
+         rule and the emitted stacks' generic fallbacks carry the page. -->
+    {#if page.data.brandFontCss}
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- emitter output (font-face.ts) over validated face manifests -->
+      {@html `<style data-brand-fonts>${page.data.brandFontCss}</style>`}
+    {/if}
     <!-- Phase-2d M5 (V9): the active visual set's tokens apply globally to
          every surface (app shell + public). Cascade guarantee: this <style>
          is UNLAYERED, so it beats the app's @layer base :root declarations at

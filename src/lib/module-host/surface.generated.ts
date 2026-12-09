@@ -143,146 +143,147 @@ import * as s138 from '$lib/server/brain/intake/port'
 import * as s139 from '$lib/server/brain/intake/reconcile'
 import * as s140 from '$lib/server/brain/intake/store'
 import * as s141 from '$lib/server/brand-theme/active-visual-set'
-import * as s142 from '$lib/server/browser/errors'
-import * as s143 from '$lib/server/browser/executable'
-import * as s144 from '$lib/server/company/live'
-import * as s145 from '$lib/server/company/service'
-import * as s146 from '$lib/server/crypto/envelope'
-import * as s147 from '$lib/server/csrf'
-import * as s148 from '$lib/server/db'
-import * as s149 from '$lib/server/db/auth-db'
-import * as s150 from '$lib/server/db/auth.schema'
-import * as s151 from '$lib/server/db/brain.schema'
-import * as s152 from '$lib/server/db/brand.schema'
-import * as s153 from '$lib/server/db/calendar.schema'
-import * as s154 from '$lib/server/db/calls.schema'
-import * as s155 from '$lib/server/db/contacts.schema'
-import * as s156 from '$lib/server/db/context'
-import * as s157 from '$lib/server/db/contribute.schema'
-import * as s158 from '$lib/server/db/coworker-events.schema'
-import * as s159 from '$lib/server/db/coworkers.schema'
-import * as s160 from '$lib/server/db/drive.schema'
-import * as s161 from '$lib/server/db/email.schema'
-import * as s162 from '$lib/server/db/execute-rows'
-import * as s163 from '$lib/server/db/github.schema'
-import * as s164 from '$lib/server/db/inbox.schema'
-import * as s165 from '$lib/server/db/messages.schema'
-import * as s166 from '$lib/server/db/module-hub.schema'
-import * as s167 from '$lib/server/db/recap.schema'
-import * as s168 from '$lib/server/db/repos.schema'
-import * as s169 from '$lib/server/db/schema'
-import * as s170 from '$lib/server/db/sheet-live.schema'
-import * as s171 from '$lib/server/db/team.schema'
-import * as s172 from '$lib/server/db/tenant-context'
-import * as s173 from '$lib/server/db/traces.schema'
-import * as s174 from '$lib/server/db/website-services.schema'
-import * as s175 from '$lib/server/db/website.schema'
-import * as s176 from '$lib/server/decisions/decide'
-import * as s177 from '$lib/server/decisions/kind'
-import * as s178 from '$lib/server/decisions/live'
-import * as s179 from '$lib/server/demo/guest-access'
-import * as s180 from '$lib/server/demo/guest-access-db'
-import * as s181 from '$lib/server/domains/addresses'
-import * as s182 from '$lib/server/domains/client'
-import * as s183 from '$lib/server/domains/env'
-import * as s184 from '$lib/server/domains/registrant-defaults'
-import * as s185 from '$lib/server/domains/targets'
-import * as s186 from '$lib/server/drive-files/limits'
-import * as s187 from '$lib/server/drive-files/live-storage'
-import * as s188 from '$lib/server/drive-files/port'
-import * as s189 from '$lib/server/drive-files/storage'
-import * as s190 from '$lib/server/drive-files/storage-config'
-import * as s191 from '$lib/server/drive-files/view-token'
-import * as s192 from '$lib/server/drive-view'
-import * as s193 from '$lib/server/ee/client'
-import * as s194 from '$lib/server/ee/human'
-import * as s195 from '$lib/server/ee/usage'
-import * as s196 from '$lib/server/env/private-env'
-import * as s197 from '$lib/server/errors/report'
-import * as s198 from '$lib/server/github/api'
-import * as s199 from '$lib/server/github/git'
-import * as s200 from '$lib/server/github/plain-errors'
-import * as s201 from '$lib/server/github/tar'
-import * as s202 from '$lib/server/github/token'
-import * as s203 from '$lib/server/gitstore/keys'
-import * as s204 from '$lib/server/http/api-error'
-import * as s205 from '$lib/server/http/body-deadline'
-import * as s206 from '$lib/server/job-queue/constants'
-import * as s207 from '$lib/server/job-queue/enqueue'
-import * as s208 from '$lib/server/job-queue/module-jobs'
-import * as s209 from '$lib/server/job-queue/module-ticks'
-import * as s210 from '$lib/server/llm/audio-upload'
-import * as s211 from '$lib/server/llm/batch-json'
-import * as s212 from '$lib/server/llm/company-provider'
-import * as s213 from '$lib/server/llm/eigen-inference-facing'
-import * as s214 from '$lib/server/llm/embedding'
-import * as s215 from '$lib/server/llm/empty-reply'
-import * as s216 from '$lib/server/llm/errors'
-import * as s217 from '$lib/server/llm/llm-client'
-import * as s218 from '$lib/server/llm/member-daily-cap'
-import * as s219 from '$lib/server/llm/model-pool'
-import * as s220 from '$lib/server/llm/output-language'
-import * as s221 from '$lib/server/llm/provider-ready'
-import * as s222 from '$lib/server/llm/slots'
-import * as s223 from '$lib/server/llm/stt-audio'
-import * as s224 from '$lib/server/llm/stt-client'
-import * as s225 from '$lib/server/llm/user-language'
-import * as s226 from '$lib/server/llm/vision'
-import * as s227 from '$lib/server/mail'
-import * as s228 from '$lib/server/mail/api-send'
-import * as s229 from '$lib/server/mail/mailbox-access'
-import * as s230 from '$lib/server/members'
-import * as s231 from '$lib/server/members/accept'
-import * as s232 from '$lib/server/members/account-of'
-import * as s233 from '$lib/server/members/db-store'
-import * as s234 from '$lib/server/members/former'
-import * as s235 from '$lib/server/members/groups-db-store'
-import * as s236 from '$lib/server/members/language-db'
-import * as s237 from '$lib/server/memory/assigned-tasks/live'
-import * as s238 from '$lib/server/memory/assigned-tasks/service'
-import * as s239 from '$lib/server/memory/llm-json-content'
-import * as s240 from '$lib/server/memory/reminders/schedule'
-import * as s241 from '$lib/server/memory/team-questions/service'
-import * as s242 from '$lib/server/memory/user-timezone'
-import * as s243 from '$lib/server/module-hub/http'
-import * as s244 from '$lib/server/oauth'
-import * as s245 from '$lib/server/oauth/callback'
-import * as s246 from '$lib/server/observability/redact-for-log'
-import * as s247 from '$lib/server/onboarding/assisted'
-import * as s248 from '$lib/server/onboarding/founding'
-import * as s249 from '$lib/server/ontology/llm-json'
-import * as s250 from '$lib/server/org/form-input'
-import * as s251 from '$lib/server/org/org-people'
-import * as s252 from '$lib/server/org/page-actions'
-import * as s253 from '$lib/server/org/person-run'
-import * as s254 from '$lib/server/overview/sources'
-import * as s255 from '$lib/server/plugins/background'
-import * as s256 from '$lib/server/presence'
-import * as s257 from '$lib/server/presence/tracker'
-import * as s258 from '$lib/server/profile/avatar'
-import * as s259 from '$lib/server/push/person'
-import * as s260 from '$lib/server/qa/compose-answer'
-import * as s261 from '$lib/server/shutdown'
-import * as s262 from '$lib/server/text-files/service'
-import * as s263 from '$lib/server/traces/contribute-hub'
-import * as s264 from '$lib/server/traces/upgrades'
-import * as s265 from '$lib/server/website/owner-run'
-import * as s266 from '$lib/shell/area-nav'
-import * as s267 from '$lib/shell/company-nav'
-import * as s268 from '$lib/shell/href'
-import * as s269 from '$lib/shell/module-copy'
-import * as s270 from '$lib/shell/module-tone'
-import * as s271 from '$lib/shell/title'
-import * as s272 from '$lib/svelte/change-feed'
-import * as s273 from '$lib/table/sort'
-import * as s274 from '$lib/traces/enums'
-import * as s275 from '$lib/traces/payload'
-import * as s276 from '$lib/utils'
-import * as s277 from '$lib/utils.js'
-import * as s278 from '$lib/voice/clip-speech'
-import * as s279 from '$lib/voice/dictation-insert'
-import * as s280 from '$lib/voice/transcribe-voice-clip'
-import * as s281 from '$lib/voice/voice-message'
+import * as s142 from '$lib/server/brand-theme/font-cache'
+import * as s143 from '$lib/server/browser/errors'
+import * as s144 from '$lib/server/browser/executable'
+import * as s145 from '$lib/server/company/live'
+import * as s146 from '$lib/server/company/service'
+import * as s147 from '$lib/server/crypto/envelope'
+import * as s148 from '$lib/server/csrf'
+import * as s149 from '$lib/server/db'
+import * as s150 from '$lib/server/db/auth-db'
+import * as s151 from '$lib/server/db/auth.schema'
+import * as s152 from '$lib/server/db/brain.schema'
+import * as s153 from '$lib/server/db/brand.schema'
+import * as s154 from '$lib/server/db/calendar.schema'
+import * as s155 from '$lib/server/db/calls.schema'
+import * as s156 from '$lib/server/db/contacts.schema'
+import * as s157 from '$lib/server/db/context'
+import * as s158 from '$lib/server/db/contribute.schema'
+import * as s159 from '$lib/server/db/coworker-events.schema'
+import * as s160 from '$lib/server/db/coworkers.schema'
+import * as s161 from '$lib/server/db/drive.schema'
+import * as s162 from '$lib/server/db/email.schema'
+import * as s163 from '$lib/server/db/execute-rows'
+import * as s164 from '$lib/server/db/github.schema'
+import * as s165 from '$lib/server/db/inbox.schema'
+import * as s166 from '$lib/server/db/messages.schema'
+import * as s167 from '$lib/server/db/module-hub.schema'
+import * as s168 from '$lib/server/db/recap.schema'
+import * as s169 from '$lib/server/db/repos.schema'
+import * as s170 from '$lib/server/db/schema'
+import * as s171 from '$lib/server/db/sheet-live.schema'
+import * as s172 from '$lib/server/db/team.schema'
+import * as s173 from '$lib/server/db/tenant-context'
+import * as s174 from '$lib/server/db/traces.schema'
+import * as s175 from '$lib/server/db/website-services.schema'
+import * as s176 from '$lib/server/db/website.schema'
+import * as s177 from '$lib/server/decisions/decide'
+import * as s178 from '$lib/server/decisions/kind'
+import * as s179 from '$lib/server/decisions/live'
+import * as s180 from '$lib/server/demo/guest-access'
+import * as s181 from '$lib/server/demo/guest-access-db'
+import * as s182 from '$lib/server/domains/addresses'
+import * as s183 from '$lib/server/domains/client'
+import * as s184 from '$lib/server/domains/env'
+import * as s185 from '$lib/server/domains/registrant-defaults'
+import * as s186 from '$lib/server/domains/targets'
+import * as s187 from '$lib/server/drive-files/limits'
+import * as s188 from '$lib/server/drive-files/live-storage'
+import * as s189 from '$lib/server/drive-files/port'
+import * as s190 from '$lib/server/drive-files/storage'
+import * as s191 from '$lib/server/drive-files/storage-config'
+import * as s192 from '$lib/server/drive-files/view-token'
+import * as s193 from '$lib/server/drive-view'
+import * as s194 from '$lib/server/ee/client'
+import * as s195 from '$lib/server/ee/human'
+import * as s196 from '$lib/server/ee/usage'
+import * as s197 from '$lib/server/env/private-env'
+import * as s198 from '$lib/server/errors/report'
+import * as s199 from '$lib/server/github/api'
+import * as s200 from '$lib/server/github/git'
+import * as s201 from '$lib/server/github/plain-errors'
+import * as s202 from '$lib/server/github/tar'
+import * as s203 from '$lib/server/github/token'
+import * as s204 from '$lib/server/gitstore/keys'
+import * as s205 from '$lib/server/http/api-error'
+import * as s206 from '$lib/server/http/body-deadline'
+import * as s207 from '$lib/server/job-queue/constants'
+import * as s208 from '$lib/server/job-queue/enqueue'
+import * as s209 from '$lib/server/job-queue/module-jobs'
+import * as s210 from '$lib/server/job-queue/module-ticks'
+import * as s211 from '$lib/server/llm/audio-upload'
+import * as s212 from '$lib/server/llm/batch-json'
+import * as s213 from '$lib/server/llm/company-provider'
+import * as s214 from '$lib/server/llm/eigen-inference-facing'
+import * as s215 from '$lib/server/llm/embedding'
+import * as s216 from '$lib/server/llm/empty-reply'
+import * as s217 from '$lib/server/llm/errors'
+import * as s218 from '$lib/server/llm/llm-client'
+import * as s219 from '$lib/server/llm/member-daily-cap'
+import * as s220 from '$lib/server/llm/model-pool'
+import * as s221 from '$lib/server/llm/output-language'
+import * as s222 from '$lib/server/llm/provider-ready'
+import * as s223 from '$lib/server/llm/slots'
+import * as s224 from '$lib/server/llm/stt-audio'
+import * as s225 from '$lib/server/llm/stt-client'
+import * as s226 from '$lib/server/llm/user-language'
+import * as s227 from '$lib/server/llm/vision'
+import * as s228 from '$lib/server/mail'
+import * as s229 from '$lib/server/mail/api-send'
+import * as s230 from '$lib/server/mail/mailbox-access'
+import * as s231 from '$lib/server/members'
+import * as s232 from '$lib/server/members/accept'
+import * as s233 from '$lib/server/members/account-of'
+import * as s234 from '$lib/server/members/db-store'
+import * as s235 from '$lib/server/members/former'
+import * as s236 from '$lib/server/members/groups-db-store'
+import * as s237 from '$lib/server/members/language-db'
+import * as s238 from '$lib/server/memory/assigned-tasks/live'
+import * as s239 from '$lib/server/memory/assigned-tasks/service'
+import * as s240 from '$lib/server/memory/llm-json-content'
+import * as s241 from '$lib/server/memory/reminders/schedule'
+import * as s242 from '$lib/server/memory/team-questions/service'
+import * as s243 from '$lib/server/memory/user-timezone'
+import * as s244 from '$lib/server/module-hub/http'
+import * as s245 from '$lib/server/oauth'
+import * as s246 from '$lib/server/oauth/callback'
+import * as s247 from '$lib/server/observability/redact-for-log'
+import * as s248 from '$lib/server/onboarding/assisted'
+import * as s249 from '$lib/server/onboarding/founding'
+import * as s250 from '$lib/server/ontology/llm-json'
+import * as s251 from '$lib/server/org/form-input'
+import * as s252 from '$lib/server/org/org-people'
+import * as s253 from '$lib/server/org/page-actions'
+import * as s254 from '$lib/server/org/person-run'
+import * as s255 from '$lib/server/overview/sources'
+import * as s256 from '$lib/server/plugins/background'
+import * as s257 from '$lib/server/presence'
+import * as s258 from '$lib/server/presence/tracker'
+import * as s259 from '$lib/server/profile/avatar'
+import * as s260 from '$lib/server/push/person'
+import * as s261 from '$lib/server/qa/compose-answer'
+import * as s262 from '$lib/server/shutdown'
+import * as s263 from '$lib/server/text-files/service'
+import * as s264 from '$lib/server/traces/contribute-hub'
+import * as s265 from '$lib/server/traces/upgrades'
+import * as s266 from '$lib/server/website/owner-run'
+import * as s267 from '$lib/shell/area-nav'
+import * as s268 from '$lib/shell/company-nav'
+import * as s269 from '$lib/shell/href'
+import * as s270 from '$lib/shell/module-copy'
+import * as s271 from '$lib/shell/module-tone'
+import * as s272 from '$lib/shell/title'
+import * as s273 from '$lib/svelte/change-feed'
+import * as s274 from '$lib/table/sort'
+import * as s275 from '$lib/traces/enums'
+import * as s276 from '$lib/traces/payload'
+import * as s277 from '$lib/utils'
+import * as s278 from '$lib/utils.js'
+import * as s279 from '$lib/voice/clip-speech'
+import * as s280 from '$lib/voice/dictation-insert'
+import * as s281 from '$lib/voice/transcribe-voice-clip'
+import * as s282 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -427,147 +428,148 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/brain/intake/reconcile': s139,
   '$lib/server/brain/intake/store': s140,
   '$lib/server/brand-theme/active-visual-set': s141,
-  '$lib/server/browser/errors': s142,
-  '$lib/server/browser/executable': s143,
-  '$lib/server/company/live': s144,
-  '$lib/server/company/service': s145,
-  '$lib/server/crypto/envelope': s146,
-  '$lib/server/csrf': s147,
-  '$lib/server/db': s148,
-  '$lib/server/db/auth-db': s149,
-  '$lib/server/db/auth.schema': s150,
-  '$lib/server/db/brain.schema': s151,
-  '$lib/server/db/brand.schema': s152,
-  '$lib/server/db/calendar.schema': s153,
-  '$lib/server/db/calls.schema': s154,
-  '$lib/server/db/contacts.schema': s155,
-  '$lib/server/db/context': s156,
-  '$lib/server/db/contribute.schema': s157,
-  '$lib/server/db/coworker-events.schema': s158,
-  '$lib/server/db/coworkers.schema': s159,
-  '$lib/server/db/drive.schema': s160,
-  '$lib/server/db/email.schema': s161,
-  '$lib/server/db/execute-rows': s162,
-  '$lib/server/db/github.schema': s163,
-  '$lib/server/db/inbox.schema': s164,
-  '$lib/server/db/messages.schema': s165,
-  '$lib/server/db/module-hub.schema': s166,
-  '$lib/server/db/recap.schema': s167,
-  '$lib/server/db/repos.schema': s168,
-  '$lib/server/db/schema': s169,
-  '$lib/server/db/sheet-live.schema': s170,
-  '$lib/server/db/team.schema': s171,
-  '$lib/server/db/tenant-context': s172,
-  '$lib/server/db/traces.schema': s173,
-  '$lib/server/db/website-services.schema': s174,
-  '$lib/server/db/website.schema': s175,
-  '$lib/server/decisions/decide': s176,
-  '$lib/server/decisions/kind': s177,
-  '$lib/server/decisions/live': s178,
-  '$lib/server/demo/guest-access': s179,
-  '$lib/server/demo/guest-access-db': s180,
-  '$lib/server/domains/addresses': s181,
-  '$lib/server/domains/client': s182,
-  '$lib/server/domains/env': s183,
-  '$lib/server/domains/registrant-defaults': s184,
-  '$lib/server/domains/targets': s185,
-  '$lib/server/drive-files/limits': s186,
-  '$lib/server/drive-files/live-storage': s187,
-  '$lib/server/drive-files/port': s188,
-  '$lib/server/drive-files/storage': s189,
-  '$lib/server/drive-files/storage-config': s190,
-  '$lib/server/drive-files/view-token': s191,
-  '$lib/server/drive-view': s192,
-  '$lib/server/ee/client': s193,
-  '$lib/server/ee/human': s194,
-  '$lib/server/ee/usage': s195,
-  '$lib/server/env/private-env': s196,
-  '$lib/server/errors/report': s197,
-  '$lib/server/github/api': s198,
-  '$lib/server/github/git': s199,
-  '$lib/server/github/plain-errors': s200,
-  '$lib/server/github/tar': s201,
-  '$lib/server/github/token': s202,
-  '$lib/server/gitstore/keys': s203,
-  '$lib/server/http/api-error': s204,
-  '$lib/server/http/body-deadline': s205,
-  '$lib/server/job-queue/constants': s206,
-  '$lib/server/job-queue/enqueue': s207,
-  '$lib/server/job-queue/module-jobs': s208,
-  '$lib/server/job-queue/module-ticks': s209,
-  '$lib/server/llm/audio-upload': s210,
-  '$lib/server/llm/batch-json': s211,
-  '$lib/server/llm/company-provider': s212,
-  '$lib/server/llm/eigen-inference-facing': s213,
-  '$lib/server/llm/embedding': s214,
-  '$lib/server/llm/empty-reply': s215,
-  '$lib/server/llm/errors': s216,
-  '$lib/server/llm/llm-client': s217,
-  '$lib/server/llm/member-daily-cap': s218,
-  '$lib/server/llm/model-pool': s219,
-  '$lib/server/llm/output-language': s220,
-  '$lib/server/llm/provider-ready': s221,
-  '$lib/server/llm/slots': s222,
-  '$lib/server/llm/stt-audio': s223,
-  '$lib/server/llm/stt-client': s224,
-  '$lib/server/llm/user-language': s225,
-  '$lib/server/llm/vision': s226,
-  '$lib/server/mail': s227,
-  '$lib/server/mail/api-send': s228,
-  '$lib/server/mail/mailbox-access': s229,
-  '$lib/server/members': s230,
-  '$lib/server/members/accept': s231,
-  '$lib/server/members/account-of': s232,
-  '$lib/server/members/db-store': s233,
-  '$lib/server/members/former': s234,
-  '$lib/server/members/groups-db-store': s235,
-  '$lib/server/members/language-db': s236,
-  '$lib/server/memory/assigned-tasks/live': s237,
-  '$lib/server/memory/assigned-tasks/service': s238,
-  '$lib/server/memory/llm-json-content': s239,
-  '$lib/server/memory/reminders/schedule': s240,
-  '$lib/server/memory/team-questions/service': s241,
-  '$lib/server/memory/user-timezone': s242,
-  '$lib/server/module-hub/http': s243,
-  '$lib/server/oauth': s244,
-  '$lib/server/oauth/callback': s245,
-  '$lib/server/observability/redact-for-log': s246,
-  '$lib/server/onboarding/assisted': s247,
-  '$lib/server/onboarding/founding': s248,
-  '$lib/server/ontology/llm-json': s249,
-  '$lib/server/org/form-input': s250,
-  '$lib/server/org/org-people': s251,
-  '$lib/server/org/page-actions': s252,
-  '$lib/server/org/person-run': s253,
-  '$lib/server/overview/sources': s254,
-  '$lib/server/plugins/background': s255,
-  '$lib/server/presence': s256,
-  '$lib/server/presence/tracker': s257,
-  '$lib/server/profile/avatar': s258,
-  '$lib/server/push/person': s259,
-  '$lib/server/qa/compose-answer': s260,
-  '$lib/server/shutdown': s261,
-  '$lib/server/text-files/service': s262,
-  '$lib/server/traces/contribute-hub': s263,
-  '$lib/server/traces/upgrades': s264,
-  '$lib/server/website/owner-run': s265,
-  '$lib/shell/area-nav': s266,
-  '$lib/shell/company-nav': s267,
-  '$lib/shell/href': s268,
-  '$lib/shell/module-copy': s269,
-  '$lib/shell/module-tone': s270,
-  '$lib/shell/title': s271,
-  '$lib/svelte/change-feed': s272,
-  '$lib/table/sort': s273,
-  '$lib/traces/enums': s274,
-  '$lib/traces/payload': s275,
-  '$lib/utils': s276,
-  '$lib/utils.js': s277,
-  '$lib/voice/clip-speech': s278,
-  '$lib/voice/dictation-insert': s279,
-  '$lib/voice/transcribe-voice-clip': s280,
-  '$lib/voice/voice-message': s281,
+  '$lib/server/brand-theme/font-cache': s142,
+  '$lib/server/browser/errors': s143,
+  '$lib/server/browser/executable': s144,
+  '$lib/server/company/live': s145,
+  '$lib/server/company/service': s146,
+  '$lib/server/crypto/envelope': s147,
+  '$lib/server/csrf': s148,
+  '$lib/server/db': s149,
+  '$lib/server/db/auth-db': s150,
+  '$lib/server/db/auth.schema': s151,
+  '$lib/server/db/brain.schema': s152,
+  '$lib/server/db/brand.schema': s153,
+  '$lib/server/db/calendar.schema': s154,
+  '$lib/server/db/calls.schema': s155,
+  '$lib/server/db/contacts.schema': s156,
+  '$lib/server/db/context': s157,
+  '$lib/server/db/contribute.schema': s158,
+  '$lib/server/db/coworker-events.schema': s159,
+  '$lib/server/db/coworkers.schema': s160,
+  '$lib/server/db/drive.schema': s161,
+  '$lib/server/db/email.schema': s162,
+  '$lib/server/db/execute-rows': s163,
+  '$lib/server/db/github.schema': s164,
+  '$lib/server/db/inbox.schema': s165,
+  '$lib/server/db/messages.schema': s166,
+  '$lib/server/db/module-hub.schema': s167,
+  '$lib/server/db/recap.schema': s168,
+  '$lib/server/db/repos.schema': s169,
+  '$lib/server/db/schema': s170,
+  '$lib/server/db/sheet-live.schema': s171,
+  '$lib/server/db/team.schema': s172,
+  '$lib/server/db/tenant-context': s173,
+  '$lib/server/db/traces.schema': s174,
+  '$lib/server/db/website-services.schema': s175,
+  '$lib/server/db/website.schema': s176,
+  '$lib/server/decisions/decide': s177,
+  '$lib/server/decisions/kind': s178,
+  '$lib/server/decisions/live': s179,
+  '$lib/server/demo/guest-access': s180,
+  '$lib/server/demo/guest-access-db': s181,
+  '$lib/server/domains/addresses': s182,
+  '$lib/server/domains/client': s183,
+  '$lib/server/domains/env': s184,
+  '$lib/server/domains/registrant-defaults': s185,
+  '$lib/server/domains/targets': s186,
+  '$lib/server/drive-files/limits': s187,
+  '$lib/server/drive-files/live-storage': s188,
+  '$lib/server/drive-files/port': s189,
+  '$lib/server/drive-files/storage': s190,
+  '$lib/server/drive-files/storage-config': s191,
+  '$lib/server/drive-files/view-token': s192,
+  '$lib/server/drive-view': s193,
+  '$lib/server/ee/client': s194,
+  '$lib/server/ee/human': s195,
+  '$lib/server/ee/usage': s196,
+  '$lib/server/env/private-env': s197,
+  '$lib/server/errors/report': s198,
+  '$lib/server/github/api': s199,
+  '$lib/server/github/git': s200,
+  '$lib/server/github/plain-errors': s201,
+  '$lib/server/github/tar': s202,
+  '$lib/server/github/token': s203,
+  '$lib/server/gitstore/keys': s204,
+  '$lib/server/http/api-error': s205,
+  '$lib/server/http/body-deadline': s206,
+  '$lib/server/job-queue/constants': s207,
+  '$lib/server/job-queue/enqueue': s208,
+  '$lib/server/job-queue/module-jobs': s209,
+  '$lib/server/job-queue/module-ticks': s210,
+  '$lib/server/llm/audio-upload': s211,
+  '$lib/server/llm/batch-json': s212,
+  '$lib/server/llm/company-provider': s213,
+  '$lib/server/llm/eigen-inference-facing': s214,
+  '$lib/server/llm/embedding': s215,
+  '$lib/server/llm/empty-reply': s216,
+  '$lib/server/llm/errors': s217,
+  '$lib/server/llm/llm-client': s218,
+  '$lib/server/llm/member-daily-cap': s219,
+  '$lib/server/llm/model-pool': s220,
+  '$lib/server/llm/output-language': s221,
+  '$lib/server/llm/provider-ready': s222,
+  '$lib/server/llm/slots': s223,
+  '$lib/server/llm/stt-audio': s224,
+  '$lib/server/llm/stt-client': s225,
+  '$lib/server/llm/user-language': s226,
+  '$lib/server/llm/vision': s227,
+  '$lib/server/mail': s228,
+  '$lib/server/mail/api-send': s229,
+  '$lib/server/mail/mailbox-access': s230,
+  '$lib/server/members': s231,
+  '$lib/server/members/accept': s232,
+  '$lib/server/members/account-of': s233,
+  '$lib/server/members/db-store': s234,
+  '$lib/server/members/former': s235,
+  '$lib/server/members/groups-db-store': s236,
+  '$lib/server/members/language-db': s237,
+  '$lib/server/memory/assigned-tasks/live': s238,
+  '$lib/server/memory/assigned-tasks/service': s239,
+  '$lib/server/memory/llm-json-content': s240,
+  '$lib/server/memory/reminders/schedule': s241,
+  '$lib/server/memory/team-questions/service': s242,
+  '$lib/server/memory/user-timezone': s243,
+  '$lib/server/module-hub/http': s244,
+  '$lib/server/oauth': s245,
+  '$lib/server/oauth/callback': s246,
+  '$lib/server/observability/redact-for-log': s247,
+  '$lib/server/onboarding/assisted': s248,
+  '$lib/server/onboarding/founding': s249,
+  '$lib/server/ontology/llm-json': s250,
+  '$lib/server/org/form-input': s251,
+  '$lib/server/org/org-people': s252,
+  '$lib/server/org/page-actions': s253,
+  '$lib/server/org/person-run': s254,
+  '$lib/server/overview/sources': s255,
+  '$lib/server/plugins/background': s256,
+  '$lib/server/presence': s257,
+  '$lib/server/presence/tracker': s258,
+  '$lib/server/profile/avatar': s259,
+  '$lib/server/push/person': s260,
+  '$lib/server/qa/compose-answer': s261,
+  '$lib/server/shutdown': s262,
+  '$lib/server/text-files/service': s263,
+  '$lib/server/traces/contribute-hub': s264,
+  '$lib/server/traces/upgrades': s265,
+  '$lib/server/website/owner-run': s266,
+  '$lib/shell/area-nav': s267,
+  '$lib/shell/company-nav': s268,
+  '$lib/shell/href': s269,
+  '$lib/shell/module-copy': s270,
+  '$lib/shell/module-tone': s271,
+  '$lib/shell/title': s272,
+  '$lib/svelte/change-feed': s273,
+  '$lib/table/sort': s274,
+  '$lib/traces/enums': s275,
+  '$lib/traces/payload': s276,
+  '$lib/utils': s277,
+  '$lib/utils.js': s278,
+  '$lib/voice/clip-speech': s279,
+  '$lib/voice/dictation-insert': s280,
+  '$lib/voice/transcribe-voice-clip': s281,
+  '$lib/voice/voice-message': s282,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'bda729b307265c449dbfa5f6c05004e6988cc0099d35ad44e7d987cfe4116dd5'
+  '40f3c95df6d33ab4f9f77d2bd0ca0f173936a13906e7f5e30f60defab51386c8'

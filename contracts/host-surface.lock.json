@@ -49,8 +49,8 @@
     ],
     "$lib/brand-theme/font-stack": [
       "FONT_ROLES",
+      "brandFontFamilies",
       "fontFamilies",
-      "googleFontLinks",
       "primaryFamily",
       "withFontFallback",
       "withFontFallbacks"
@@ -7549,6 +7549,13 @@
       "sourceStates"
     ],
     "$lib/server/brand-theme/active-visual-set": ["findActiveVisualTokens"],
+    "$lib/server/brand-theme/font-cache": [
+      "brandFontCache",
+      "brandFontFaceCss",
+      "createBrandFontCache",
+      "inlineBrandFontFaceCss",
+      "resolveBrandFontDir"
+    ],
     "$lib/server/browser/errors": ["BROWSER_UNAVAILABLE_MESSAGE", "BrowserUnavailableError"],
     "$lib/server/browser/executable": [
       "BROWSER_UNAVAILABLE_MESSAGE",

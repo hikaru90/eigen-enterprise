@@ -24,6 +24,7 @@ function setup(opts: { style?: typeof active | null; logo?: boolean } = {}) {
     visualSets: { findActiveVisualSet: async () => (opts.style === undefined ? active : opts.style) },
     logo: async () => (opts.logo === false ? null : { mime: 'image/png', bytes: logoBytes }),
     render,
+    fontCss: async (families: string[]) => families.map((f) => `@font-face{font-family:"${f}";src:url("data:font/woff2;base64,AA==")}`).join('\n'),
   }
   return { deps, rendered }
 }
@@ -43,6 +44,9 @@ describe('exportMaterial', () => {
     expect(rendered).toHaveLength(1)
     expect(rendered[0].format).toEqual(formatById('poster-a1'))
     expect(rendered[0].fonts).toEqual(['Fraunces'])
+    // The style's font is inlined from the box's own copy: no Google request.
+    expect(rendered[0].html).toContain('@font-face{font-family:"Fraunces";src:url("data:font/woff2')
+    expect(rendered[0].html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/)
     expect(rendered[0].html).toContain('data:image/png;base64,')
     expect(rendered[0].html).toContain('Hall 3, booth 12')
     expect(rendered[0].html).toContain('data-system-theme="light"')

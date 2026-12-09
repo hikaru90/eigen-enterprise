@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { googleFontLinks, primaryFamily, withFontFallback } from '$lib/brand-theme/font-stack'
+import { brandFontFamilies, primaryFamily, withFontFallback } from '$lib/brand-theme/font-stack'
 import { REQUIRED_VISUAL_ROLES } from '../store'
 import {
   BUTTON_VARIANTS,
@@ -108,25 +108,20 @@ describe('fonts', () => {
     expect(withFontFallback('--font-sans', 'Inter, sans-serif')).toBe('Inter, sans-serif')
   })
 
-  it('builds one Google Fonts link per distinct family (display, sans, mono)', () => {
+  it('lists each distinct brand family once (display, sans, mono; light and dark)', () => {
     expect(
-      googleFontLinks({
-        '--font-display': '"Playfair Display"',
-        '--font-sans': '"Playfair Display"',
-        '--font-mono': '"IBM Plex Mono", monospace',
-        '--primary': 'red',
-      }),
-    ).toEqual([
-      {
-        family: 'Playfair Display',
-        href: 'https://fonts.googleapis.com/css2?family=Playfair+Display&display=swap',
-      },
-      {
-        family: 'IBM Plex Mono',
-        href: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&display=swap',
-      },
-    ])
-    expect(googleFontLinks({ '--font-sans': 'system-ui, sans-serif' })).toEqual([])
+      brandFontFamilies(
+        {
+          '--font-display': '"Playfair Display"',
+          '--font-sans': '"Playfair Display"',
+          '--font-mono': '"IBM Plex Mono", monospace',
+          '--primary': 'red',
+        },
+        { '--font-sans': 'Inter' },
+        null,
+      ),
+    ).toEqual(['Playfair Display', 'IBM Plex Mono', 'Inter'])
+    expect(brandFontFamilies({ '--font-sans': 'system-ui, sans-serif' })).toEqual([])
   })
 })
 
