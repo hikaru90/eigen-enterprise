@@ -25,6 +25,7 @@ describe.skipIf(!url)('assigned_tasks store (Postgres)', () => {
   })
 
   afterAll(async () => {
+    await sql`delete from task_closure where principal_id = ${assignee}`
     await sql`delete from assigned_tasks where assigner_id = ${assigner}`
     await sql.end()
   })
@@ -73,6 +74,10 @@ describe.skipIf(!url)('assigned_tasks store (Postgres)', () => {
     const [a, b] = await Promise.all([store.complete(t.id, doneAt), store.complete(t.id, doneAt)])
     expect([a, b].filter(Boolean)).toHaveLength(1)
     expect(await store.get(t.id)).toMatchObject({ status: 'done', completedAt: doneAt, assignerUpdate: 'completed' })
+    // The task-closure record: exactly one, the assignee's, shared with its title.
+    expect(await sql`select principal_id, shared, closed_at = ${doneAt.toISOString()}::timestamptz as at_done from task_closure where task_store = 'assigned' and task_ref = ${t.id}`).toEqual([
+      { principal_id: assignee, shared: true, at_done: true },
+    ])
 
     await store.markSeen(t.id, 'assigner', new Date('2026-11-19T12:00:00Z'))
     expect((await store.get(t.id))!.assignerSeenAt).toEqual(new Date('2026-11-19T12:00:00Z'))

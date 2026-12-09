@@ -16,6 +16,7 @@ import {
   thoughtIdFromTaskItemId,
 } from '$lib/server/memory/temporal-event-list'
 import { ensureUserOntologySeeded } from '$lib/server/ontology-db'
+import { syncThoughtClosure } from '$lib/server/tasks/closures'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -251,6 +252,14 @@ async function setThoughtLifecycleStatusUnsealed(
   }
 
   await cascadeLifecycleToChildEvents(userId, thoughtId, status)
+  // The task-closure record: every completion path of a thought ends here (closures.spec.ts).
+  await syncThoughtClosure(getDb(), {
+    userId,
+    thoughtId,
+    completed: status === 'completed',
+    closedAt: now,
+    title: normalizedPreview.split('\n')[0]!.slice(0, 200),
+  })
 
   console.info('[lifecycle.thought] graph sync', { userId, thoughtId, status })
   await applyThoughtGraphForLifecycleStatus({

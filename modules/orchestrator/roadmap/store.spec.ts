@@ -169,6 +169,18 @@ describe.skipIf(!DATABASE_URL)('MemoryRoadmapStore (test database)', () => {
 
   storeBehavior('behaviour', makeStore)
 
+  it('shipping records the task closure and moving away removes it', async () => {
+    const store = makeStore()
+    const item = await store.create({ title: 'Closure ship', status: 'shipped' })
+    const closures = () => operator()`select task_store, principal_id from task_closure where task_ref = ${item.id}`
+    expect(await closures()).toHaveLength(1)
+    await store.update(item.id, { status: 'planned' })
+    expect(await closures()).toHaveLength(0)
+    await store.update(item.id, { status: 'shipped' })
+    expect((await closures()).map((r) => r.task_store)).toEqual(['thought'])
+    await operator()`delete from task_closure where task_ref = ${item.id}`
+  })
+
   it('items are tasks of the Roadmap system project in that Memory', async () => {
     const store = makeStore()
     const item = await store.create({

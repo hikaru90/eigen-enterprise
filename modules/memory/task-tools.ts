@@ -1,6 +1,8 @@
 import { z } from 'zod'
+import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import type { AssignedTaskDeps, AssignedTaskView, TaskActor } from '$lib/server/memory/assigned-tasks/service'
+import type { ApplauseDeps } from '$lib/server/tasks/closures'
 import { liveMemoryWriterOf, requireWriter, type MemoryWriter } from './assistant-writes'
 import { TASK_TOOL_NAMES } from './manifest'
 
@@ -19,6 +21,7 @@ export { TASK_TOOL_NAMES }
 
 export type TaskToolDeps = {
   deps?: () => Promise<AssignedTaskDeps>
+  closureDeps?: () => Promise<ApplauseDeps>
   writerOf?: (ctx: ToolContext) => Promise<MemoryWriter | null>
 }
 
@@ -40,11 +43,49 @@ async function liveDeps(): Promise<AssignedTaskDeps> {
   return assignedTaskDeps()
 }
 
+const closuresInput = z
+  .object({
+    since: z.string().datetime({ offset: true }).optional().describe('Only closures at or after this ISO time.'),
+    before: z.string().datetime({ offset: true }).optional().describe('Cursor: only closures before this ISO time (closedAt of the last row seen).'),
+    limit: z.number().int().min(1).max(200).optional().describe('At most this many (default 50).'),
+  })
+  .strict()
+const closureInput = z.object({ closure_id: z.string().uuid().describe('A closure id from tasks.closures.') }).strict()
+
+async function liveClosureDeps(): Promise<ApplauseDeps> {
+  const { appSql, createScopedDrizzle } = await import('$lib/server/db')
+  const { liveTaskNotify } = await import('$lib/server/memory/assigned-tasks/live')
+  const { memberUiLocale } = await import('$lib/server/members/language-db')
+  const { dbMemberStore } = await import('$lib/server/members/db-store')
+  return {
+    db: createScopedDrizzle(appSql),
+    notify: (userId, n) => liveTaskNotify(userId, { ...n, email: false }),
+    localeOf: memberUiLocale,
+    nameOf: async (id) => {
+      const m = await dbMemberStore.getMember(id)
+      if (!m) throw new KernelError('data_not_found', `No member ${id}.`)
+      return m.name
+    },
+  }
+}
+
+const closures = () => import('$lib/server/tasks/closures')
+async function closureCall<T>(run: () => Promise<T>): Promise<T> {
+  const { ClosureError } = await closures()
+  try {
+    return await run()
+  } catch (e) {
+    if (e instanceof ClosureError) throw new KernelError(e.code === 'not_found' ? 'data_not_found' : 'permission_denied', e.message)
+    throw e
+  }
+}
+
 const service = () => import('$lib/server/memory/assigned-tasks/service')
 const view = (out: unknown) => out as AssignedTaskView | undefined
 
 export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
   const deps = opts.deps ?? liveDeps
+  const closureDeps = opts.closureDeps ?? liveClosureDeps
   const writerOf = opts.writerOf ?? liveMemoryWriterOf
   const actor = async (ctx: ToolContext): Promise<TaskActor> => {
     const w = requireWriter(await writerOf(ctx))
@@ -118,6 +159,54 @@ export function createTaskTools(opts: TaskToolDeps = {}): ToolDescriptor[] {
       handler: async (ctx, input) => {
         const i = commentInput.parse(input)
         return (await service()).commentOnTask(await deps(), await actor(ctx), i.task_id, i.body)
+      },
+    },
+    {
+      ...base,
+      name: 'tasks.closures',
+      summary:
+        "Recently closed tasks across the company, newest first: who closed it (person or AI co-worker), when, its project, the title only when the task is shared (else title null, shared false), the applause count and whether the person you work for applauded. Page with before = the last closedAt.",
+      auditClass: 'read',
+      inputSchema: closuresInput,
+      handler: async (ctx, input) => {
+        const i = closuresInput.parse(input)
+        const { userId } = await actor(ctx)
+        const { listClosures } = await closures()
+        return {
+          closures: await listClosures((await closureDeps()).db, userId, {
+            since: i.since ? new Date(i.since) : undefined,
+            before: i.before ? new Date(i.before) : undefined,
+            limit: i.limit ?? 50,
+          }),
+        }
+      },
+    },
+    {
+      ...base,
+      name: 'tasks.applaud',
+      summary: "Applaud a colleague's closed task (closure_id from tasks.closures); they are notified. Not your own.",
+      auditClass: 'mutate',
+      activity: () => 'Applauded a closed task',
+      inputSchema: closureInput,
+      handler: async (ctx, input) => {
+        const { closure_id } = closureInput.parse(input)
+        const { userId } = await actor(ctx)
+        const d = await closureDeps()
+        return closureCall(async () => (await closures()).applaud(d, userId, closure_id))
+      },
+    },
+    {
+      ...base,
+      name: 'tasks.unapplaud',
+      summary: 'Take back your applause on a closed task (closure_id from tasks.closures).',
+      auditClass: 'mutate',
+      activity: () => 'Took back applause on a closed task',
+      inputSchema: closureInput,
+      handler: async (ctx, input) => {
+        const { closure_id } = closureInput.parse(input)
+        const { userId } = await actor(ctx)
+        const d = await closureDeps()
+        return closureCall(async () => (await closures()).unapplaud(d.db, userId, closure_id))
       },
     },
   ]
