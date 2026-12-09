@@ -8426,6 +8426,14 @@
       "getUserPreferredTimezone"
     ],
     "$lib/server/module-hub/http": ["authenticateHubInstall", "hubErrorResponse"],
+    "$lib/server/oauth": [
+      "OAUTH_ERROR_STATUS",
+      "OAUTH_PROVIDERS",
+      "OAuthError",
+      "PROVIDER_LABEL",
+      "hostOAuth"
+    ],
+    "$lib/server/oauth/callback": ["oauthCallbackLocation"],
     "$lib/server/observability/redact-for-log": ["redactForLog"],
     "$lib/server/onboarding/assisted": [
       "onboardingFactsFor",

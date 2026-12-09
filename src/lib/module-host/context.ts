@@ -1,4 +1,6 @@
 import type { WiredKernel } from '$lib/kernel/wiring'
+import type { HostOAuth } from '$lib/server/oauth'
+import { hostOAuth } from '$lib/server/oauth/live'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 
 /**
@@ -13,9 +15,11 @@ export type OfficialToolContext = Pick<
 /**
  * What `tools(ctx)`, `ports(ctx)` and `start(ctx)` of an official module receive
  * (plan/phase-module-releases.md §11; contract `OfficialModuleContext`): the kernel plus `ports`,
- * whose `get` resolves at call time.
+ * whose `get` resolves at call time, and `oauth`, the host OAuth service
+ * (plan/phase-seo-modules.md S5): `ctx.oauth.client(moduleId, { providers: { google: { scopes } } })`
+ * declares what the module needs and returns its client (sign-in, access tokens, disconnect).
  */
-export type OfficialModuleContext = OfficialToolContext & { ports: PortAccess }
+export type OfficialModuleContext = OfficialToolContext & { ports: PortAccess; oauth: Pick<HostOAuth, 'client'> }
 
 /** The one context for a kernel; binds its activation store for ports and embeds. */
 export function officialModuleContext(kernel: OfficialToolContext): OfficialModuleContext {
@@ -27,5 +31,6 @@ export function officialModuleContext(kernel: OfficialToolContext): OfficialModu
     eventSink: kernel.eventSink,
     approvals: kernel.approvals,
     ports: portAccess(kernel.activations),
+    oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
   }
 }

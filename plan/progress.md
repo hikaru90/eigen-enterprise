@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Host OAuth service: Google / Microsoft sign-in for every module (S5; branch `t3/host-oauth-service`, not released)
+
+- **Built:** `src/lib/server/oauth` — a module declares providers + scopes (`ctx.oauth.client(moduleId, { providers: { google: { scopes } }, onConnected })`); the host runs authorization code + PKCE, takes the answer on one generic callback `/api/oauth/<provider>/callback`, stores the tokens sealed per grant (AES-GCM, key derived from `TENANT_MASTER_KEY`, AAD = grant id + column), refreshes them and hands the module an access token (`client.accessToken(ownerId, provider)`). A grant = one module × one owner × one provider; a module never reaches another module's grants. Migration 0255 (`oauth_grants`, `oauth_states`; `calendar_connections.refresh_token_sealed` DROP NOT NULL). Official modules get it on the module context (`ctx.oauth`).
+- **Calendar moved onto it, same behaviour:** same scopes, same callback URLs (`/api/calendar/oauth/<provider>/callback` stays and hands the answer to the generic flow, so the redirect URIs registered at Google / Microsoft still match), same `calendar.*` tools and `/m/calendar?connected=` return. Calendar's own `oauth.ts` protocol code moved to the host. Existing connections need no reconnect: on first use the server moves each connection's tokens (sealed with Calendar's key) into a host grant with the same id and scopes (`importLegacyTokens`). The calendar token columns are left as they were so a rollback to v0.5.72 still syncs; clearing them is a later `-- ee:contract` migration.
+- **Decision (env names; owner may veto):** one OAuth client per provider, shared by modules: `GOOGLE_OAUTH_CLIENT_ID/SECRET`, `MICROSOFT_OAUTH_CLIENT_ID/SECRET/TENANT`. The former `GOOGLE_CALENDAR_*` / `MICROSOFT_CALENDAR_*` names keep working only while no generic name of that provider is set; the server warns once and the provider status says `usesFormerNames`; a generic name set next to a former one with a different value is refused. No silent fallback: which names are read is a fixed rule, visible in the status. Owner step to finish the rename and add the generic redirect URIs: `plan/calendar-oauth-setup.md`.
+- **Decision:** the generic callback is a core route (not module-gated); it refuses a sign-in whose module is switched off (`unavailable`, 503).
+- **Not built:** company (out-of-process) modules' access to it (needs the module protocol: a host-side declaration per module from its manifest, and an access-token call over the module's channel, never the refresh token); a read tool for the provider status outside Calendar; a Settings view of the client settings.
+- **Next:** Search Console module declares `google` with `https://www.googleapis.com/auth/webmasters.readonly`.
+
 ## 2026-12-09 — Module tables and search data (planned, nothing built)
 
 - **Owner asked for:** a small database for SEO and GEO: our pages, the Google queries, rank, CTR, impressions, average position, from Google Search Console.
