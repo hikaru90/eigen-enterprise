@@ -35,17 +35,40 @@ only when nothing it can reach changed.
 Each stream adds its own section to `scripts/test-cache/README.md` where it changes behaviour; the
 orchestrator merges the README.
 
-## Wave 2: content keys (after wave 1 is merged)
+## Wave 2: content manifests (wave 1 merged 2026-12-09, `5034bfec`)
 
-1. **Content-addressed results.** Key each spec file's last green result by a hash of its recorded
-   dependency closure (imports from Vitest's module graph, files read/listed/run from
-   `vitest-record.ts`, the toolchain lockfile) instead of a commit. Identical content then costs a hash
-   lookup across branches and worktrees.
-2. **Schema by structure.** Replace the remaining "non-additive migration → everything" rule with the
-   migrated schema (`pg_dump --schema-only`, normalised) and the tables each test touched. The rule
-   that decides what counts as additive stays until the per-table record exists.
-3. **e2e recording cost.** Measure, at the next release gate, what V8 detailed coverage (`EE_E2E_DEPS`)
-   adds to the e2e wall time, and record only where the record is stale if the cost is large.
+A passing test file leaves a **manifest**: every input it depended on with its content hash. A file
+is skipped when the commit-based selection (wave 1) says no change reaches it **or** one of its
+passing manifests matches the current content exactly. Two independent proofs of "nothing it
+depends on changed"; either suffices. The manifest proof works across branches, worktrees, merges,
+renumbers and dirty trees, because it never looks at commits.
+
+Manifest of a spec file:
+- its import closure (the repo modules its run evaluated) and the files it read, listed or ran
+  (`vitest-record.ts`), each with its git blob hash (content hash for untracked/generated files);
+- **messages**: Paraglide compiles every message of a locale into one module
+  (`src/lib/paraglide/messages/<locale>.js`), so that module is not hashed; instead the text of the
+  message keys the closure's files name (as `derive.mjs` finds them), per locale;
+- **schema**: one key for the migrations, the sorted blob hashes of every `drizzle/*.sql` that is
+  not additive (`additiveMigration`), names and numbers ignored — renumbering changes nothing,
+  additive migrations change nothing (the established rule), anything else changes the key; only
+  for spec files whose closure reaches the database layer;
+- **toolchain**: lockfile and `package.json` without the root `version` (a release bump changes
+  nothing), the Vite/Svelte/TS/Vitest configs, setup files, `.npmrc`, inlang settings, `vendor/`.
+A spec file whose closure could not be recorded has no manifest and is selected as before.
+
+| Stream | Branch | Owns | Done when |
+|---|---|---|---|
+| E manifests for Vitest | `gate/manifest-vitest` | `scripts/test-cache/manifest.mjs` (new), `vitest.mjs`, `vitest-results.mjs`, `vitest-record.ts`, core.mjs/core.spec.ts (vitest parts) | unit + components keep up to N passing manifests per spec file in the shared record and skip on a match |
+| F the two 4-minute tests | `gate/e2e-slow-tests` | `calls-guest.e2e.ts`, `calls-helpers.ts`, `shell-walk.e2e.ts` | the waiting in them is found and cut without changing what they assert; app-side delays reported, not changed |
+| G manifests for e2e (after E) | `gate/manifest-e2e` | `e2e.mjs`, e2e parts of core.mjs | e2e files skip on a matching manifest built from their coverage record + harness + schema key |
+
+Owner rule since 2026-12-09: no tests, typecheck or lint while building; the release gate is the
+first run of all wave 2 code.
+
+Not in wave 2: per-table schema attribution (needs a statement-level record of which tables each
+test touched; every e2e file touches the database, so the schema key alone does not narrow e2e on a
+non-additive migration). e2e recording cost: measured at the next release gate.
 
 ## Targets
 
