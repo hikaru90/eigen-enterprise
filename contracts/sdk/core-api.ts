@@ -4336,6 +4336,30 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "kernel.module_data_delete": {
+    input: {
+      "confirm": string
+      "module_id": string
+    }
+    output: {
+      "migrations": number
+      "moduleId": string
+      "roleDropped": boolean
+      "schemaDropped": boolean
+    }
+  }
+  "kernel.module_data_list": {
+    input: Record<string, never>
+    output: {
+      "modules": Array<{
+        "bytes": number
+        "installed": boolean
+        "moduleId": string
+        "schema": string
+        "tables": number
+      }>
+    }
+  }
   "kernel.module_deactivate": {
     input: {
       "module_id": string
@@ -5944,6 +5968,240 @@ export type CoreApiTools = {
       }>
     }
   }
+  "search_console.add_property": {
+    input: {
+      "country"?: boolean
+      "device"?: boolean
+      "siteUrl": string
+    }
+    output: {
+      "queryDimensions": {
+        "country": boolean
+        "device": boolean
+      }
+      "siteUrl": string
+      "sync": "queued"
+    }
+  }
+  "search_console.changes": {
+    input: {
+      "after"?: {
+        "from": string
+        "to": string
+      }
+      "before"?: {
+        "from": string
+        "to": string
+      }
+      "by"?: "query" | "page"
+      "days"?: number
+      "limit"?: number
+      "siteUrl"?: string
+    }
+    output: {
+      "after": {
+        "from": string
+        "to": string
+      }
+      "before": {
+        "from": string
+        "to": string
+      }
+      "by": "query" | "page"
+      "fell": Array<{
+        "after": {
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }
+        "before": {
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }
+        "clicksChange": number
+        "impressionsChange": number
+        "key": string
+        "positionChange": number | null
+      }>
+      "rose": Array<{
+        "after": {
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }
+        "before": {
+          "clicks": number
+          "ctr": number | null
+          "impressions": number
+          "position": number | null
+        }
+        "clicksChange": number
+        "impressionsChange": number
+        "key": string
+        "positionChange": number | null
+      }>
+      "siteUrl": string
+    }
+  }
+  "search_console.connect": {
+    input: Record<string, never>
+    output: {
+      "authorizationUrl": string
+      "expiresAt": string
+    }
+  }
+  "search_console.disconnect": {
+    input: Record<string, never>
+    output: {
+      "disconnected": boolean
+      "properties": Array<string>
+    }
+  }
+  "search_console.page_report": {
+    input: {
+      "days"?: number
+      "from"?: string
+      "page": string
+      "queryLimit"?: number
+      "siteUrl"?: string
+      "to"?: string
+    }
+    output: {
+      "clicksNotInQueries": number
+      "days": Array<{
+        "clicks": number
+        "ctr": number | null
+        "day": string
+        "impressions": number
+        "position": number | null
+      }>
+      "page": string
+      "queries": Array<{
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "position": number | null
+        "query": string
+      }>
+      "range": {
+        "from": string
+        "to": string
+      }
+      "siteUrl": string
+      "totals": {
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "position": number | null
+      }
+    }
+  }
+  "search_console.sites": {
+    input: Record<string, never>
+    output: {
+      "account": string | null
+      "sites": Array<{
+        "added": boolean
+        "permissionLevel": string
+        "siteUrl": string
+      }>
+    }
+  }
+  "search_console.status": {
+    input: Record<string, never>
+    output: {
+      "google": {
+        "configured": boolean
+        "missing": Array<string>
+      }
+      "properties": Array<{
+        "account": string | null
+        "connected": boolean
+        "lastSync": ({
+          "error": string | null
+          "finishedAt": string | null
+          "startedAt": string
+          "status": "running" | "ok" | "failed"
+        }) | null
+        "pages": number
+        "queryDimensions": {
+          "country": boolean
+          "device": boolean
+        }
+        "siteUrl": string
+        "syncRequested": boolean
+        "syncedFrom": string | null
+        "syncedThrough": string | null
+      }>
+      "you": ({
+        "account": string | null
+        "connected": boolean
+      }) | null
+    }
+  }
+  "search_console.sync_now": {
+    input: {
+      "siteUrl"?: string
+    }
+    output: {
+      "results": Array<{
+        "siteUrl": string
+        "status": "queued" | "running"
+      }>
+    }
+  }
+  "search_console.top_pages": {
+    input: {
+      "days"?: number
+      "from"?: string
+      "limit"?: number
+      "siteUrl"?: string
+      "to"?: string
+    }
+    output: {
+      "pages": Array<{
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "page": string
+        "position": number | null
+      }>
+      "range": {
+        "from": string
+        "to": string
+      }
+      "siteUrl": string
+    }
+  }
+  "search_console.top_queries": {
+    input: {
+      "days"?: number
+      "from"?: string
+      "limit"?: number
+      "page"?: string
+      "siteUrl"?: string
+      "to"?: string
+    }
+    output: {
+      "page": string | null
+      "queries": Array<{
+        "clicks": number
+        "ctr": number | null
+        "impressions": number
+        "position": number | null
+        "query": string
+      }>
+      "range": {
+        "from": string
+        "to": string
+      }
+      "siteUrl": string
+    }
+  }
   "security.accept": {
     input: {
       "check_id": "updates_available" | "updates_failed" | "backups_recent" | "backups_offsite" | "recovery_code" | "members_sign_in" | "members_admins" | "members_open_join" | "members_inactive_admins" | "keys_unused" | "keys_admin" | "console_https" | "certificates" | "domains_dns" | "mail_spf" | "mail_dkim" | "mail_dmarc" | "public_sites" | "public_booking"
@@ -7399,6 +7657,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.export_list",
   "kernel.export_status",
   "kernel.module_activate",
+  "kernel.module_data_delete",
+  "kernel.module_data_list",
   "kernel.module_deactivate",
   "kernel.module_list",
   "kernel.module_release_available",
@@ -7577,6 +7837,16 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "roadmap.list_items",
   "roadmap.update_item",
   "search.quick",
+  "search_console.add_property",
+  "search_console.changes",
+  "search_console.connect",
+  "search_console.disconnect",
+  "search_console.page_report",
+  "search_console.sites",
+  "search_console.status",
+  "search_console.sync_now",
+  "search_console.top_pages",
+  "search_console.top_queries",
   "security.accept",
   "security.check_now",
   "security.status",

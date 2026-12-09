@@ -22,6 +22,7 @@ describe('official modules', () => {
       'module-hub',
       'recap',
       'repos',
+      'search-console',
       'traces',
       'website',
     ])

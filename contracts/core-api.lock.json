@@ -25981,6 +25981,124 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "string"
+          },
+          "module_id": {
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm",
+          "module_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.module_data_delete",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "migrations": {
+            "type": "number"
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "roleDropped": {
+            "type": "boolean"
+          },
+          "schemaDropped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "migrations",
+          "moduleId",
+          "roleDropped",
+          "schemaDropped"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.module_data_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "modules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bytes": {
+                  "type": "number"
+                },
+                "installed": {
+                  "type": "boolean"
+                },
+                "moduleId": {
+                  "type": "string"
+                },
+                "schema": {
+                  "type": "string"
+                },
+                "tables": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "bytes",
+                "installed",
+                "moduleId",
+                "schema",
+                "tables"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "destructive"
       },
@@ -34718,6 +34836,1229 @@
         "roles": [
           "admin",
           "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "default": false,
+            "description": "Also store the query rows per country (more rows).",
+            "type": "boolean"
+          },
+          "device": {
+            "default": false,
+            "description": "Also store the query rows per device (more rows).",
+            "type": "boolean"
+          },
+          "siteUrl": {
+            "description": "The property exactly as search_console.sites lists it (sc-domain:example.com or https://example.com/).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.add_property",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "queryDimensions": {
+            "additionalProperties": false,
+            "properties": {
+              "country": {
+                "type": "boolean"
+              },
+              "device": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "country",
+              "device"
+            ],
+            "type": "object"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "sync": {
+            "const": "queued",
+            "type": "string"
+          }
+        },
+        "required": [
+          "queryDimensions",
+          "siteUrl",
+          "sync"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "to": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "before": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              "to": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "by": {
+            "default": "query",
+            "enum": [
+              "query",
+              "page"
+            ],
+            "type": "string"
+          },
+          "days": {
+            "default": 28,
+            "description": "Compare the last N days with the N days before (when before/after are not given).",
+            "maximum": 250,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.changes",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "before": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "by": {
+            "enum": [
+              "query",
+              "page"
+            ],
+            "type": "string"
+          },
+          "fell": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "after": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clicks": {
+                      "type": "number"
+                    },
+                    "ctr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "impressions": {
+                      "type": "number"
+                    },
+                    "position": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "clicks",
+                    "ctr",
+                    "impressions",
+                    "position"
+                  ],
+                  "type": "object"
+                },
+                "before": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clicks": {
+                      "type": "number"
+                    },
+                    "ctr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "impressions": {
+                      "type": "number"
+                    },
+                    "position": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "clicks",
+                    "ctr",
+                    "impressions",
+                    "position"
+                  ],
+                  "type": "object"
+                },
+                "clicksChange": {
+                  "type": "number"
+                },
+                "impressionsChange": {
+                  "type": "number"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "positionChange": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "after",
+                "before",
+                "clicksChange",
+                "impressionsChange",
+                "key",
+                "positionChange"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rose": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "after": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clicks": {
+                      "type": "number"
+                    },
+                    "ctr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "impressions": {
+                      "type": "number"
+                    },
+                    "position": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "clicks",
+                    "ctr",
+                    "impressions",
+                    "position"
+                  ],
+                  "type": "object"
+                },
+                "before": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clicks": {
+                      "type": "number"
+                    },
+                    "ctr": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "impressions": {
+                      "type": "number"
+                    },
+                    "position": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "clicks",
+                    "ctr",
+                    "impressions",
+                    "position"
+                  ],
+                  "type": "object"
+                },
+                "clicksChange": {
+                  "type": "number"
+                },
+                "impressionsChange": {
+                  "type": "number"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "positionChange": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "after",
+                "before",
+                "clicksChange",
+                "impressionsChange",
+                "key",
+                "positionChange"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "after",
+          "before",
+          "by",
+          "fell",
+          "rose",
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.connect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizationUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.disconnect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "disconnected": {
+            "type": "boolean"
+          },
+          "properties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "disconnected",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "default": 28,
+            "description": "The last N days ending on Google’s yesterday (when from/to are not given).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "page": {
+            "description": "The page URL as Google reports it (https://example.com/path).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "queryLimit": {
+            "default": 25,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD). With `from`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.page_report",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "clicksNotInQueries": {
+            "type": "number"
+          },
+          "days": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clicks": {
+                  "type": "number"
+                },
+                "ctr": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "day": {
+                  "type": "string"
+                },
+                "impressions": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "clicks",
+                "ctr",
+                "day",
+                "impressions",
+                "position"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "string"
+          },
+          "queries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clicks": {
+                  "type": "number"
+                },
+                "ctr": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "impressions": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "clicks",
+                "ctr",
+                "impressions",
+                "position",
+                "query"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "range": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "totals": {
+            "additionalProperties": false,
+            "properties": {
+              "clicks": {
+                "type": "number"
+              },
+              "ctr": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "impressions": {
+                "type": "number"
+              },
+              "position": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "clicks",
+              "ctr",
+              "impressions",
+              "position"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "clicksNotInQueries",
+          "days",
+          "page",
+          "queries",
+          "range",
+          "siteUrl",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.sites",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "added": {
+                  "type": "boolean"
+                },
+                "permissionLevel": {
+                  "type": "string"
+                },
+                "siteUrl": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "added",
+                "permissionLevel",
+                "siteUrl"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "account",
+          "sites"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.status",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "google": {
+            "additionalProperties": false,
+            "properties": {
+              "configured": {
+                "type": "boolean"
+              },
+              "missing": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "configured",
+              "missing"
+            ],
+            "type": "object"
+          },
+          "properties": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "account": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connected": {
+                  "type": "boolean"
+                },
+                "lastSync": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "finishedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "startedAt": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "running",
+                            "ok",
+                            "failed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "finishedAt",
+                        "startedAt",
+                        "status"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pages": {
+                  "type": "number"
+                },
+                "queryDimensions": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "country": {
+                      "type": "boolean"
+                    },
+                    "device": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "country",
+                    "device"
+                  ],
+                  "type": "object"
+                },
+                "siteUrl": {
+                  "type": "string"
+                },
+                "syncRequested": {
+                  "type": "boolean"
+                },
+                "syncedFrom": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "syncedThrough": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "account",
+                "connected",
+                "lastSync",
+                "pages",
+                "queryDimensions",
+                "siteUrl",
+                "syncRequested",
+                "syncedFrom",
+                "syncedThrough"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "you": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "account": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "connected": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "account",
+                  "connected"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "google",
+          "properties",
+          "you"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "siteUrl": {
+            "description": "Sync only this property (default: every connected one).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.sync_now",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "siteUrl": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "queued",
+                    "running"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "siteUrl",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "default": 28,
+            "description": "The last N days ending on Google’s yesterday (when from/to are not given).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD). With `from`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.top_pages",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "pages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clicks": {
+                  "type": "number"
+                },
+                "ctr": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "impressions": {
+                  "type": "number"
+                },
+                "page": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "clicks",
+                "ctr",
+                "impressions",
+                "page",
+                "position"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "range": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pages",
+          "range",
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "default": 28,
+            "description": "The last N days ending on Google’s yesterday (when from/to are not given).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "description": "Only queries that led to this page URL.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "siteUrl": {
+            "description": "The Search Console property (e.g. sc-domain:example.com). Needed only when more than one is connected.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day (YYYY-MM-DD). With `from`.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.top_queries",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clicks": {
+                  "type": "number"
+                },
+                "ctr": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "impressions": {
+                  "type": "number"
+                },
+                "position": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "query": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "clicks",
+                "ctr",
+                "impressions",
+                "position",
+                "query"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "range": {
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": "object"
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "queries",
+          "range",
+          "siteUrl"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin",
           "member"
         ]
       }

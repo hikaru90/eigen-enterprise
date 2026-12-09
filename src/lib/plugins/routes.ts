@@ -133,6 +133,8 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
   'chat-gateway': { page: moduleHref('chat-gateway'), api: [] },
   // The daily recap's settings card (Settings → Account) reads and writes through /api/recap.
   recap: { page: moduleHref('recap'), api: ['/api/recap'] },
+  // Its page's load and actions only; Google's sign-in comes back on the core's generic /api/oauth callback.
+  'search-console': { page: '/m/search-console', api: [] },
 }
 
 /**

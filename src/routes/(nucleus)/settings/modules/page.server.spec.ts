@@ -159,6 +159,8 @@ describe('Settings → Plugins (owner and admins)', () => {
           // Recap: an official module since 2026-11-30, registered (off) so the owner can switch it on here.
           'recap',
           'repos',
+          // Search Console: an official module since 2026-12-09, registered (off).
+          'search-console',
           'website',
         ].sort(),
       )
