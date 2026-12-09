@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Release v0.5.76: everything unreleased since v0.5.72
+
+- **Why this number:** v0.5.73 (ai-credit worktree), v0.5.74 (main) and v0.5.75 (round-1209) were tagged locally but their release gates never finished, so none reached origin (last pushed tag v0.5.72). This release takes all of it on main as v0.5.76; the stale local tags stay unpushed.
+- **Merged into main:** `round-1209` (wish round 12-09: calendar colleagues' busy blocks + phone week view, calls keep running on app switch + "You're muted", Messages download all, Drive video preview, Gmail-style mail flow, questions.delete, thought category via Jev, brand review timeouts; gate fixes; plus its last commit `845113ae` "WIP e2e fixes, stopped, unverified"), `export-complete` (export format 2), `no-passwords-dm-files` (passkey first, email code as backup; no password sign-in; DM attachments closed to the admin override), `selfhost-fonts` (brand fonts served by the box, no Google Fonts request), `server-encryption` (encryption page says what is in the way and until when), `ai-credit` (prepaid AI credit).
+- **Integration:** ai-credit's migration renumbered `0255_ai_credit` → `0264_ai_credit` (journal idx 264). Regenerated host surface, core-api lock/SDK and `plan/parity-debt.md` after the merges.
+- **Announced removal (from no-passwords-dm-files):** password sign-in is gone; sign-in is passkey first with an email code as the backup.
+- **Gate:** the release gate is the first run of the gate-100× waves 2–3 and of the round's unverified e2e fixes.
+
 ## 2026-12-09 — Wish round 12-09 (both boards) → v0.5.75
 
 Owner: "integrate the next round of contributions for both ee machines over the mcp". Plan, owner answers, low-effort subagents, one worktree each, merged on `round-1209`. Migrations 0262, 0263.
