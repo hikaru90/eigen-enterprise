@@ -102,7 +102,8 @@ async function coworkers(d: FactsDeps, member: RecapMember, w: FactsWindow): Pro
   return { work: work.filter((x) => x.runs > 0) }
 }
 
-type Occurrence = { title: string; start: string; allDay: boolean }
+/** calendar.list's entry; a colleague's event (read-only in the calendar) has `event: null` and is not the person's day. */
+type Occurrence = { title: string; start: string; allDay: boolean; event?: unknown }
 
 async function today(d: FactsDeps, member: RecapMember, w: FactsWindow): Promise<RecapFacts['today']> {
   const range = dayRange(w.day, w.timeZone)
@@ -112,6 +113,7 @@ async function today(d: FactsDeps, member: RecapMember, w: FactsWindow): Promise
   })
   return {
     events: occurrences
+      .filter((o) => o.event !== null)
       .map((o) => ({ title: o.title, start: o.allDay ? '' : localTime(new Date(o.start), w.timeZone), allDay: o.allDay }))
       .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start))
       .slice(0, MAX_ITEMS),
