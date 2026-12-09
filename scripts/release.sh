@@ -61,6 +61,8 @@ docker run --rm --platform "linux/$ARCH" -e EE_BUILD_COMMIT="$(git -C "$ROOT" re
   npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
   node scripts/npm-prepare.mjs
   PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com PUBLIC_POSTHOG_KEY= BETTER_AUTH_SECRET=build-only AGE_GRAPH_NAME=eigen_graph LLM_API_KEY=build-only DATABASE_URL=postgres://build@localhost/build ORIGIN=http://localhost npm run build
+  # Never package an e2e harness build (plan/gate-e2e-built-server.md §1).
+  bash scripts/check-e2e-sentinel.sh build
   # The official modules' default versions (plan/phase-module-releases.md §9): every modules/*/release.json
   # (never the contract fixtures), built against this core's host surface into <app>/modules-dist/<id>/<version>/
   # with DISTRIBUTION.json naming them, which the loader reads at boot. No official module yet: {\"modules\":{}}.

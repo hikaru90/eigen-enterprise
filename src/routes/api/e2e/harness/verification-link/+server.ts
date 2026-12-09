@@ -1,10 +1,10 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { consumeVerificationLink } from '$lib/server/e2e/verification-link-store'
 
 export const GET: RequestHandler = ({ url }) => {
-  if (!dev) {
+  if (!e2eHarness) {
     return json({ error: 'Verification link API only available in dev mode' }, { status: 403 })
   }
 

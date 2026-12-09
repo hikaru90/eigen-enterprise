@@ -1,10 +1,10 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { loadSpendProbeSnapshot } from '$lib/server/e2e/graph-scale-spend'
 
 export const GET: RequestHandler = async ({ url }) => {
-  if (!dev) {
+  if (!e2eHarness) {
     return json({ error: 'Graph-scale spend API only available in dev mode' }, { status: 403 })
   }
 

@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { defaultFakeMailStore } from '../../../../../../modules/email/owlery/fake-store'
 import { configuredMailTransport, owleryService } from '../../../../../../modules/email/owlery/service'
 import { emailPlatform } from '../../../../../../modules/email/platform/service'
@@ -22,7 +22,7 @@ import { emailPlatform } from '../../../../../../modules/email/platform/service'
  * app runs the fake transport — it never touches a real SES setup's state.
  */
 function guard(): Response | null {
-  if (!dev) return json({ error: 'Mail harness API only available in dev mode' }, { status: 403 })
+  if (!e2eHarness) return json({ error: 'Mail harness API only available in dev mode' }, { status: 403 })
   if (configuredMailTransport() !== 'fake') {
     return json({ error: 'The mail harness needs the app to run with MAIL_TRANSPORT=fake' }, { status: 409 })
   }

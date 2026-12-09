@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-node'
 import { mdsvex } from 'mdsvex'
+import { e2eBuildMode } from './scripts/build-mode.mjs'
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -11,7 +12,8 @@ const config = {
     serviceWorker: {
       register: false,
     },
-    adapter: adapter(),
+    // The e2e harness build (EE_BUILD_MODE=e2e) never writes build/, so release.sh cannot package it.
+    adapter: adapter({ out: e2eBuildMode() ? '.e2e-build' : 'build' }),
     // Each release is its own build (name: build time). Tabs poll
     // /_app/version.json so `updated.current` flips after an install and the
     // root layout turns the next navigation into a full page load (bug 593f7e08).

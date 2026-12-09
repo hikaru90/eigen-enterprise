@@ -19,6 +19,8 @@ import { PoolExhaustedError, withRequestDb } from '$lib/server/db'
 import { authSql } from '$lib/server/db/auth-db'
 import { HEALTHZ_PATH, healthzResponse, poolExhaustedResponse } from '$lib/server/db/http'
 import { tenantUserAsyncLocal } from '$lib/server/db/tenant-context'
+import { E2E_HARNESS_SENTINEL, e2eHarness } from '$lib/server/e2e/harness-mode'
+import { assertHarnessRunAllowed } from '$lib/server/e2e/harness-run-key'
 import { domainsFromEnv } from '$lib/server/domains/env'
 import { DRIVE_VIEW_PREFIX, driveViewUser } from '$lib/server/drive-view'
 import { errorReport, GENERIC_SENTENCE } from '$lib/server/errors/report'
@@ -277,6 +279,7 @@ const handlePostHogProxy: Handle = async ({ event, resolve }) => {
 
 /** Server start: check the speech models still have OpenRouter endpoints (logs, never blocks boot). */
 export const init: ServerInit = () => {
+  assertHarnessRunAllowed(e2eHarness && !dev, process.env, E2E_HARNESS_SENTINEL)
   void reportSpeechModelsAtStartup()
   // Shared Memory (drizzle/0164): re-seal rows whose key does not match their visibility
   // (the migration's backfill; a safety net after). Logs per person, loud on failure.

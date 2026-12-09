@@ -4,14 +4,14 @@ import { deliverSignInCode, EmailDeliveryNotConfiguredError, signInCodeEmail } f
 describe('deliverSignInCode', () => {
   it('sends the code by email when mail is configured', async () => {
     const send = vi.fn(async () => undefined)
-    await deliverSignInCode({ email: 'a@b.co', otp: '123456' }, { mailConfigured: true, dev: false, send, log: vi.fn(), record: vi.fn() })
+    await deliverSignInCode({ email: 'a@b.co', otp: '123456' }, { mailConfigured: true, e2eHarness: false, send, log: vi.fn(), record: vi.fn() })
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@b.co', subject: 'Your Eigen Enterprise code: 123456' }))
   })
 
   it('sends the code to the backup address when asked to (Contribute 979cad5c); the harness still finds it by the account', async () => {
     const send = vi.fn(async () => undefined)
     const record = vi.fn()
-    await deliverSignInCode({ email: 'a@b.co', otp: '123456', to: 'a@private.test' }, { mailConfigured: true, dev: true, send, log: vi.fn(), record })
+    await deliverSignInCode({ email: 'a@b.co', otp: '123456', to: 'a@private.test' }, { mailConfigured: true, e2eHarness: true, send, log: vi.fn(), record })
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'a@private.test' }))
     expect(record).toHaveBeenCalledWith('a@b.co', '123456')
   })
@@ -19,7 +19,7 @@ describe('deliverSignInCode', () => {
   it('fails loudly in production when no mail delivery is configured (never logs the code)', async () => {
     const log = vi.fn()
     await expect(
-      deliverSignInCode({ email: 'a@b.co', otp: '123456' }, { mailConfigured: false, dev: false, send: vi.fn(), log, record: vi.fn() }),
+      deliverSignInCode({ email: 'a@b.co', otp: '123456' }, { mailConfigured: false, e2eHarness: false, send: vi.fn(), log, record: vi.fn() }),
     ).rejects.toBeInstanceOf(EmailDeliveryNotConfiguredError)
     expect(log).not.toHaveBeenCalled()
   })
@@ -27,7 +27,7 @@ describe('deliverSignInCode', () => {
   it('in dev without mail, prints the code to the terminal and records it for the e2e harness', async () => {
     const log = vi.fn()
     const record = vi.fn()
-    await deliverSignInCode({ email: 'a@b.co', otp: '654321' }, { mailConfigured: false, dev: true, send: vi.fn(), log, record })
+    await deliverSignInCode({ email: 'a@b.co', otp: '654321' }, { mailConfigured: false, e2eHarness: true, send: vi.fn(), log, record })
     expect(log).toHaveBeenCalledWith(expect.stringContaining('654321'))
     expect(record).toHaveBeenCalledWith('a@b.co', '654321')
   })
@@ -37,7 +37,7 @@ describe('deliverSignInCode', () => {
       throw new Error('Owlery 502')
     })
     await expect(
-      deliverSignInCode({ email: 'a@b.co', otp: '1' }, { mailConfigured: true, dev: false, send, log: vi.fn(), record: vi.fn() }),
+      deliverSignInCode({ email: 'a@b.co', otp: '1' }, { mailConfigured: true, e2eHarness: false, send, log: vi.fn(), record: vi.fn() }),
     ).rejects.toThrow('Owlery 502')
   })
 })

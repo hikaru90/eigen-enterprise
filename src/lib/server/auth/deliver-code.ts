@@ -19,7 +19,7 @@ export type OutgoingEmail = { to: string; subject: string; text: string; html: s
 
 export type DeliverDeps = {
   mailConfigured: boolean
-  dev: boolean
+  e2eHarness: boolean
   send: (mail: OutgoingEmail) => Promise<unknown>
   log: (line: string) => void
   record: (email: string, otp: string) => void
@@ -36,12 +36,12 @@ export function signInCodeEmail(to: string, otp: string): OutgoingEmail {
 
 /** `to`: where the mail goes when not the account's own address (its verified backup address, Contribute 979cad5c). */
 export async function deliverSignInCode(input: { email: string; otp: string; to?: string }, deps: DeliverDeps): Promise<void> {
-  if (deps.dev) deps.record(input.email, input.otp)
+  if (deps.e2eHarness) deps.record(input.email, input.otp)
   if (deps.mailConfigured) {
     await deps.send(signInCodeEmail(input.to ?? input.email, input.otp))
     return
   }
-  if (!deps.dev) throw new EmailDeliveryNotConfiguredError()
+  if (!deps.e2eHarness) throw new EmailDeliveryNotConfiguredError()
   deps.log(`[auth] DEV sign-in code for ${input.email}: ${input.otp}`)
 }
 

@@ -1,6 +1,6 @@
 import type { RequestHandler } from './$types'
 import { json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { moduleTick } from '$lib/server/job-queue/module-ticks'
 
 /**
@@ -12,7 +12,7 @@ import { moduleTick } from '$lib/server/job-queue/module-ticks'
  *   POST { ahead_ms } → { result } the pass's TraceTickResult (null on a hub install)
  */
 export const POST: RequestHandler = async ({ request }) => {
-  if (!dev) return json({ error: 'Traces harness API only available in dev mode' }, { status: 403 })
+  if (!e2eHarness) return json({ error: 'Traces harness API only available in dev mode' }, { status: 403 })
   const body = (await request.json().catch(() => null)) as { ahead_ms?: unknown } | null
   const ahead = body?.ahead_ms
   if (typeof ahead !== 'number' || !Number.isInteger(ahead) || ahead < 0 || ahead > 24 * 60 * 60_000) {

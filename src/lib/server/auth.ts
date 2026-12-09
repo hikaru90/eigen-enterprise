@@ -5,6 +5,7 @@ import { emailOTP } from 'better-auth/plugins/email-otp'
 import { sveltekitCookies } from 'better-auth/svelte-kit'
 import { count } from 'drizzle-orm'
 import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { getRequestEvent } from '$app/server'
 import { resolveAccountKindForNewUser } from '$lib/auth/account-kind'
 import { syncOwleryContactForVerifiedUser } from '$lib/server/auth-owlery-sync'
@@ -267,7 +268,7 @@ export const auth = betterAuth({
             { email, otp, ...destination },
             {
               mailConfigured: await companyMail().isConfigured(),
-              dev,
+              e2eHarness,
               send: (mail) => companyMail().send(mail),
               log: (line) => console.log(line),
               record: recordSignInCode,

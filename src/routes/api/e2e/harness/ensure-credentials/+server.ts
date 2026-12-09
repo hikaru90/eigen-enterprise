@@ -1,10 +1,10 @@
 import type { RequestHandler } from './$types'
 import { error, json } from '@sveltejs/kit'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { ensureHarnessCredentialAccount } from '$lib/server/e2e/harness-auth'
 
 export const POST: RequestHandler = async ({ request }) => {
-  if (!dev) {
+  if (!e2eHarness) {
     return json({ error: 'Harness credential API only available in dev mode' }, { status: 403 })
   }
 

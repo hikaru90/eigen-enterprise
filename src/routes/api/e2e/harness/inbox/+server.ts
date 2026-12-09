@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
-import { dev } from '$app/environment'
+import { e2eHarness } from '$lib/server/e2e/harness-mode'
 import { buildMime } from '../../../../../../modules/email/inbox/compose'
 import { parseMime, snippetOf } from '../../../../../../modules/email/inbox/mime'
 import { processFakeRawMailSource } from '../../../../../../modules/email/inbox/raw-source'
@@ -88,7 +88,7 @@ async function connectFakeMail(): Promise<string> {
 }
 
 export const POST: RequestHandler = async ({ request }) => {
-  if (!dev) return json({ error: 'Inbox harness API only available in dev mode' }, { status: 403 })
+  if (!e2eHarness) return json({ error: 'Inbox harness API only available in dev mode' }, { status: 403 })
   let input: z.infer<typeof body>
   try {
     input = body.parse(await request.json())

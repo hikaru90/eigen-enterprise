@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = { dev: true, passes: 0, loaded: true }
 
-vi.mock('$app/environment', () => ({
-  get dev() {
+vi.mock('$lib/server/e2e/harness-mode', () => ({
+  get e2eHarness() {
     return state.dev
   },
 }))
