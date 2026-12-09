@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Gate 100×: plan approved, wave 1 started (`plan/phase-gate-100x.md`)
+
+- Measured from `ee-gate/timings.tsv`: component specs ~70 % of the push gate (they run one file at a time, `fileParallelism: false` from the seed); e2e 96 % of the release gate (`calls.e2e.ts` 8½ min); the slow runs selected every test because a renumbered migration counted as edited and the suite's single base only moves on a fully green clean run.
+- **Decisions:** test results are remembered per test file (wave 1: last green commit per spec file; wave 2: keyed by a hash of the file's dependencies). Playwright stays at 2 workers (4 measured slower, `scripts/e2e.sh`). The e2e split is verified at the next release gate, not by local e2e runs.
+- Wave 1 streams: A components in parallel, B renumbered migrations count as no change, C per-file last green for Vitest, D split `calls.e2e.ts` / `shell-walk.e2e.ts`.
+
 ## 2026-12-09 — Projects GTD S3: task-closure toasts (branch `t3/task-closure-toasts`, not merged)
 
 - Server: the presence heartbeat (`POST /api/messages/presence`) takes an optional `closureCursor` and answers `{ closures, closureCursor }` (`closureToastsSince` in `src/lib/server/tasks/closures.ts`: one query on `task_closure_closed_at_idx`; first beat (cursor null) starts at now, no backlog). Toasted: closes by people (`user.kind = 'human'`), never the viewer's own, only while the viewer's switch is on; a private close comes without its title. The cursor walks every row it saw, so switching toasts back on brings no backlog.
