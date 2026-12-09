@@ -177,7 +177,8 @@ export function listingHash(names) {
 /**
  * @typedef {{ at: string, idx: number[], files: string, keys: string[], messages: string, db: boolean, schema: string | null, toolchain: string }} Manifest
  * @typedef {{ version: 1, suite: string, spec: string, paths: string[], manifests: Manifest[] }} SpecRecord
- * Paths are repo files, or `ls:<dir>` / `ls-r:<dir>` for a listing the spec read.
+ * Paths are repo files, or `ls:<dir>` / `ls-r:<dir>` for a listing the spec read, or `find:<key>`
+ * for an e2e discovery listing (E2E_DISCOVERY).
  */
 
 /**
@@ -302,7 +303,8 @@ function walk(dir, rel, out) {
 
 /**
  * Current hashes of manifest entries: snapshot first, `git hash-object` for ignored files,
- * listings hashed from the file system. With `sinceMs`, an entry the snapshot cannot vouch for
+ * `ls:`/`ls-r:` listings hashed from the file system, `find:` listings from the snapshot's file
+ * list (E2E_DISCOVERY). With `sinceMs`, an entry the snapshot cannot vouch for
  * (ignored file, listing) that changed after it (mtime) comes back null: it may have changed
  * during the run.
  * @param {string[]} entries
@@ -317,6 +319,7 @@ export function hashEntries(entries, hashes, sinceMs) {
   for (const e of new Set(entries)) {
     const h = hashes.get(e)
     if (h) out.set(e, h)
+    else if (e.startsWith('find:')) out.set(e, listingHash(discovered(e.slice(5), hashes.keys())))
     else if (e.startsWith('ls:') || e.startsWith('ls-r:')) {
       const recursive = e.startsWith('ls-r:')
       const dir = e.slice(recursive ? 5 : 3)
@@ -528,13 +531,19 @@ export function recordManifests(ctx, closures) {
   const outside = new Set()
   for (const c of closures) for (const e of [...c.files, ...c.listings]) if (!start.hashes.has(e)) outside.add(e)
   const outsideHashes = hashEntries([...outside], end.hashes, start.startedMs)
+  // A discovery listing must be the same at start and end: a file added during the run was not seen by it.
+  /** @type {(e: string) => string | null} */
+  const findHash = (e) => {
+    const [a, b] = [hashEntries([e], start.hashes).get(e), hashEntries([e], end.hashes).get(e)]
+    return a === b ? (a ?? null) : null
+  }
   const at = new Date().toISOString()
   let recorded = 0
   const changed = []
   for (const c of closures) {
     const entries = [...new Set([...c.files.filter((f) => !coveredElsewhere(f)), ...c.listings])]
     /** @type {(e: string) => string | null} */
-    const startHash = (e) => (start.hashes.has(e) ? (end.hashes.get(e) === start.hashes.get(e) ? /** @type {string} */ (start.hashes.get(e)) : null) : (outsideHashes.get(e) ?? null))
+    const startHash = (e) => (e.startsWith('find:') ? findHash(e) : start.hashes.has(e) ? (end.hashes.get(e) === start.hashes.get(e) ? /** @type {string} */ (start.hashes.get(e)) : null) : (outsideHashes.get(e) ?? null))
     if (entries.some((e) => startHash(e) === null)) {
       changed.push(c.spec)
       continue
@@ -595,8 +604,64 @@ export function componentClosure(spec, files) {
   return { spec, files: [...new Set([spec, ...files])], packages: [], listings: [] }
 }
 
-/** Directory listings every e2e closure holds: a new route or module file can change what the app serves. */
-export const E2E_LISTINGS = ['ls-r:src/routes', 'ls-r:modules']
+/**
+ * What the app finds by listing rather than importing, as `find:<key>` listing entries: the
+ * sorted repo paths (snapshot: tracked + untracked, not ignored) a discovery would see. A new
+ * file there can change what the app serves without being in any recorded closure; a new file
+ * anywhere else cannot. Each entry mirrors the code that does the discovery (file:line), so a
+ * reader can check the table is complete. Searched 2026-12-09: svelte.config.js, vite.config.ts,
+ * every `import.meta.glob` and every `readdir`/`readdirSync`/glob call in src/, modules/
+ * (specs and e2e files excluded).
+ *
+ * Not here, on purpose:
+ * - src/lib/office/pdf/pdfjs.ts:18 globs `/node_modules/pdfjs-dist/…`: node_modules is not in the
+ *   snapshot; the lockfile (toolchain) pins it.
+ * - src/lib/kernel/route-scan.ts:262/285/298, src/lib/i18n/translated-scope.ts:58,
+ *   src/lib/kernel/module-host/testing/hello.ts:29, modules/module-hub/test-fixtures.ts:26,
+ *   modules/brand/corpus/build.ts:63/103, modules/brand/corpus/ingest-tier1.mjs:85/106: only specs
+ *   and build scripts call them, never the server.
+ * - src/lib/module-host/store.ts:76, download.ts:126, src/lib/server/drive-files/storage.ts:203,
+ *   src/lib/server/github/token.ts:950, modules/drive/upload-sessions.ts:277: runtime state
+ *   directories ($EE_STATE_DIR, uploads, release source), not repo folders.
+ * @type {Record<string, { why: string, test: (file: string) => boolean }>}
+ */
+export const E2E_DISCOVERY = {
+  // SvelteKit's router (@sveltejs/kit, svelte.config.js has no kit.files override): every `+*`
+  // file under src/routes with its directory path (groups, params, rest segments).
+  routes: { why: 'SvelteKit route files', test: (f) => f.startsWith('src/routes/') && f.slice(f.lastIndexOf('/') + 1).startsWith('+') },
+  // SvelteKit param matchers (default kit.files.params = src/params); the whole folder.
+  params: { why: 'SvelteKit param matchers', test: (f) => f.startsWith('src/params/') },
+  // modules/brand/corpus/runtime.ts:18 './index.json', :20 './items/*.json'.
+  brandCorpus: { why: 'import.meta.glob in modules/brand/corpus/runtime.ts', test: (f) => f === 'modules/brand/corpus/index.json' || /^modules\/brand\/corpus\/items\/[^/]+\.json$/.test(f) },
+  // modules/brand/taxonomy/load-index.ts:16 './picker-index.json', :17 './test-fixtures/picker-fixture.json'.
+  brandTaxonomy: { why: 'import.meta.glob in modules/brand/taxonomy/load-index.ts', test: (f) => f === 'modules/brand/taxonomy/picker-index.json' || f === 'modules/brand/taxonomy/test-fixtures/picker-fixture.json' },
+  // src/lib/module-host/source.ts:31 lists modules/ and keeps ids with a release.json (then needs
+  // official.ts). Over-approximated: both files of every module folder.
+  officialSources: { why: 'readdirSync(modules) in src/lib/module-host/source.ts', test: (f) => /^modules\/[^/]+\/(release\.json|official\.ts)$/.test(f) },
+  // vite.config.ts:42 optimizeDeps.include = officePrebundle(src/lib/office): scripts/office-prebundle.mjs:47
+  // walks it (skips test-utils/), keeps .ts/.svelte that are not .spec/.test.ts or .d.ts.
+  officePrebundle: {
+    why: 'vite.config.ts officePrebundle walk of src/lib/office',
+    test: (f) => f.startsWith('src/lib/office/') && !f.includes('/test-utils/') && /\.(ts|svelte)$/.test(f) && !/\.(spec|test)\.ts$/.test(f) && !f.endsWith('.d.ts'),
+  },
+  // src/lib/module-host/boot.ts:223 lists modules-dist/ (ignored, built for e2e by
+  // scripts/e2e-hello-module.sh from this fixture): the whole fixture folder.
+  helloFixture: { why: 'modules-dist built from the hello fixture, listed by src/lib/module-host/boot.ts', test: (f) => f.startsWith('contracts/fixtures/official-modules/hello/') },
+}
+
+/**
+ * The paths of `files` a discovery sees, sorted.
+ * @param {string} key E2E_DISCOVERY key
+ * @param {Iterable<string>} files repo paths
+ */
+export function discovered(key, files) {
+  const d = E2E_DISCOVERY[key]
+  if (!d) throw new Error(`no e2e discovery "${key}" (known: ${Object.keys(E2E_DISCOVERY).join(', ')})`)
+  return [...files].filter((f) => d.test(f)).sort()
+}
+
+/** Listings every e2e closure holds: what the app discovers by listing (E2E_DISCOVERY). */
+export const E2E_LISTINGS = Object.keys(E2E_DISCOVERY).map((k) => `find:${k}`)
 
 /**
  * Why an e2e file's recorded run cannot be a manifest, or null.
@@ -611,7 +676,7 @@ export function e2eGap({ takes, startup }) {
 /**
  * An e2e file's closure: itself, what its tests ran (server coverage + browser requests, every
  * take of the file), what its test process imports (e2eTestDeps), the startup set, every
- * runtime file coverage cannot see (diskReadRuntime) and the route/module listings. Always
+ * runtime file coverage cannot see (diskReadRuntime) and the discovery listings (E2E_LISTINGS). Always
  * stands on the schema. Null when the record is incomplete (e2eGap).
  * @param {string} spec
  * @param {{ takes: number, files: string[], testDeps: string[], startup: string[] | null, diskRead: string[] }} rec
