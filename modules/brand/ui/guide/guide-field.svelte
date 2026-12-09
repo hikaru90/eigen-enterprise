@@ -8,6 +8,7 @@
   import { m } from '$lib/paraglide/messages.js'
   import { currentReview, filledRows, joined, listOf, readersOf, reviewAbout, reviewKey, rowsOf, textOf, type GuidePerson } from '../../guide/progress'
   import { stepById, type Column, type Field, type Row } from '../../guide/steps'
+  import { shownPlaceholder } from '../../guide/placeholder'
   import PictureInput from './picture-input.svelte'
   import PositionMap from './position-map.svelte'
   import Verdict from './verdict.svelte'
@@ -60,12 +61,12 @@
   </div>
 
   {#if field.type === 'line'}
-    <Input {id} class="h-10 bg-card" placeholder={field.ex?.[guide.kind][loc] ?? ''} value={textOf(g, field.id)} oninput={(e) => guide.set(field.id, e.currentTarget.value)} />
+    <Input {id} class="h-10 bg-card" placeholder={shownPlaceholder(g, field, guide.shownKind, loc, guide.example)} value={textOf(g, field.id)} oninput={(e) => guide.set(field.id, e.currentTarget.value)} />
   {:else if field.type === 'text'}
     <Textarea
       {id}
       class={field.result ? 'min-h-20 bg-card md:text-base' : 'min-h-16 bg-card'}
-      placeholder={field.ex?.[guide.kind][loc] ?? ''}
+      placeholder={shownPlaceholder(g, field, guide.shownKind, loc, guide.example)}
       value={textOf(g, field.id)}
       oninput={(e) => guide.set(field.id, e.currentTarget.value)}
     />
@@ -102,7 +103,7 @@
           aria-checked={on}
           class="flex flex-col gap-1 rounded-lg px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden {on
             ? 'bg-primary text-primary-foreground'
-            : 'bg-card hover:bg-secondary'}"
+            : 'bg-muted hover:bg-secondary'}"
           onclick={() => guide.set(field.id, o.id)}
         >
           <span class="text-sm font-medium">{o.label[loc]}</span>
@@ -121,7 +122,7 @@
           disabled={!picked && on.length >= (field.max ?? Infinity)}
           class="rounded-full px-3 py-1.5 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden disabled:opacity-40 {picked
             ? 'bg-primary text-primary-foreground'
-            : 'bg-card hover:bg-secondary'} {marked.includes(o.id) ? 'ring-2 ring-[var(--tone-yellow)]' : ''}"
+            : 'bg-muted hover:bg-secondary'} {marked.includes(o.id) ? 'ring-2 ring-[var(--tone-yellow)]' : ''}"
           onclick={() => guide.toggle(field.id, o.id, on, field.max)}>{o.label[loc]}</button
         >
       {/each}
@@ -165,7 +166,7 @@
             aria-pressed={textOf(g, field.id) === o}
             class="max-w-full rounded-2xl px-3.5 py-1.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden {textOf(g, field.id) === o
               ? 'bg-primary text-primary-foreground'
-              : 'bg-card hover:bg-secondary'}"
+              : 'bg-muted hover:bg-secondary'}"
             onclick={() => {
               guide.set(field.id, o)
               void guide.check(guide.step)

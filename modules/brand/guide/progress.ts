@@ -1,4 +1,4 @@
-import { FIT_PAIRS, STEPS, stepById, type Answer, type Field, type L, type Locale, type PhaseId, type Row, type Step } from './steps'
+import { FIT_PAIRS, STEPS, stepById, type Answer, type Field, type L, type Locale, type PartId, type PillarId, type Row, type Step } from './steps'
 
 /**
  * What the guideline's state means, worked out the same way on the page and in the tools: what is
@@ -33,7 +33,8 @@ export type Guide = {
 /** Someone who can decide on the brand (the owner, an admin). */
 export type GuidePerson = { id: string; name: string }
 
-export type StepStatus = 'open' | 'draft' | 'decided' | 'again' | 'locked'
+/** noted: a thinking page (○) with its answers written; it is not decided on its own. */
+export type StepStatus = 'open' | 'draft' | 'noted' | 'decided' | 'again' | 'locked'
 
 /** What the decision model can say is wrong with an answer; the page has a sentence for each. */
 export const FLAWS = ['generic', 'vague', 'several', 'inward', 'off_question'] as const
@@ -51,7 +52,10 @@ export const textOf = (g: Guide, id: string): string => {
   const v = g.answers[id]
   return typeof v === 'string' ? v : ''
 }
-export const listOf = (g: Guide, id: string): string[] => {
+/** Chosen option ids or written lines, empty lines left out. */
+export const listOf = (g: Guide, id: string): string[] => rawListOf(g, id).filter((v) => v.trim() !== '')
+/** Every line, empty ones included (the form). */
+export const rawListOf = (g: Guide, id: string): string[] => {
   const v = g.answers[id]
   return Array.isArray(v) && typeof v[0] === 'string' ? (v as string[]) : []
 }
@@ -87,12 +91,12 @@ function plain(g: Guide, id: string): unknown {
   return textOf(g, id).trim()
 }
 
-const counts = (f: Field) => !(f.type === 'chips' && f.aid)
+const counts = (f: Field) => !((f.type === 'chips' || f.type === 'circle') && f.aid)
 export const ownMark = (g: Guide, step: Step): string => mark(step.fields.filter(counts).map((f) => plain(g, f.id)))
 export const beforeMark = (g: Guide, step: Step): string => mark((step.after ?? []).map((id) => stepById(id).needs.map((n) => plain(g, n))))
 
 /** The look and its use open once the decider approved the canvas (owner: "branding is not looks"). */
-export const isLocked = (g: Guide, step: Step): boolean => (step.phase === 'show' || step.phase === 'use') && !g.decisions.canvas
+export const isLocked = (g: Guide, step: Step): boolean => (step.pillar === 'show' || step.pillar === 'use') && !g.decisions.canvas
 
 export const missingForCanvas = (g: Guide): Step[] => (stepById('canvas').after ?? []).map(stepById).filter((s) => !g.decisions[s.id])
 
@@ -100,11 +104,19 @@ export function isReady(g: Guide, step: Step): boolean {
   if (isLocked(g, step)) return false
   if (step.check === 'canvas') return missingForCanvas(g).length === 0
   if (step.check === 'look') return g.decisions.rules !== undefined
-  return step.needs.every((id) => has(g, id))
+  if (step.thinking) return false
+  return step.needs.every((id) => has(g, id) && filledRows(g, id).length >= minToDecide(step, id))
+}
+
+/** Filled rows a field needs before its step can be decided (top values: three). */
+export function minToDecide(step: Step, fieldId: string): number {
+  const f = step.fields.find((x) => x.id === fieldId)
+  return f?.type === 'rows' ? (f.minToDecide ?? 0) : 0
 }
 
 export function statusOf(g: Guide, step: Step): StepStatus {
   if (isLocked(g, step)) return 'locked'
+  if (step.thinking) return step.needs.every((id) => has(g, id)) ? 'noted' : step.fields.some((f) => has(g, f.id)) ? 'draft' : 'open'
   const d = g.decisions[step.id]
   if (d) return d.own === ownMark(g, step) && d.before === beforeMark(g, step) ? 'decided' : 'again'
   return step.fields.some((f) => has(g, f.id)) ? 'draft' : 'open'
@@ -116,9 +128,15 @@ export const restsOnChange = (g: Guide, step: Step): boolean => {
   return d !== undefined && d.own === ownMark(g, step) && d.before !== beforeMark(g, step)
 }
 
-export const nextOpen = (g: Guide): string | null => STEPS.find((s) => !['decided', 'locked'].includes(statusOf(g, s)))?.id ?? null
-export const isFinished = (g: Guide): boolean => STEPS.every((s) => statusOf(g, s) === 'decided')
-export const stepsOf = (phase: PhaseId): Step[] => STEPS.filter((s) => s.phase === phase)
+export const nextOpen = (g: Guide): string | null => STEPS.find((s) => !['decided', 'locked', 'noted'].includes(statusOf(g, s)))?.id ?? null
+export const isFinished = (g: Guide): boolean => STEPS.every((s) => s.thinking || statusOf(g, s) === 'decided')
+export const stepsOf = (pillar: PillarId): Step[] => STEPS.filter((s) => s.pillar === pillar)
+export const stepsOfPart = (part: PartId): Step[] => STEPS.filter((s) => s.part === part)
+/** Where a part of the framework continues: its first step that is not done yet, else its statement. */
+export function partEntry(g: Guide, part: PartId): Step | null {
+  const steps = stepsOfPart(part)
+  return steps.find((s) => !['decided', 'noted', 'locked'].includes(statusOf(g, s))) ?? steps.at(-1) ?? null
+}
 
 // ─── What the decision model is asked about, and whether its answer still holds ───
 
@@ -190,7 +208,12 @@ export function writtenSoFar(g: Guide, upTo?: string): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const step of STEPS.slice(0, end + 1)) {
     for (const f of step.fields) {
-      if (f.type === 'image' || f.type === 'map' || f.type === 'cards' || f.type === 'member' || !counts(f) || !has(g, f.id)) continue
+      if (f.type === 'image' || f.type === 'map' || f.type === 'cards' || f.type === 'member' || !has(g, f.id)) continue
+      if (f.type === 'circle' || f.type === 'chips') {
+        // What was circled, by its English name: the models read words, not ids.
+        out[f.id] = labelsOf(g, f, 'en')
+        continue
+      }
       const rows = filledRows(g, f.id)
       if (rows.length > 0) {
         const pictures = f.type === 'rows' ? f.columns.filter((c) => c.type === 'image').map((c) => c.id) : []
@@ -220,3 +243,19 @@ export const needsReview = (g: Guide, step: Step): boolean => reviewsWanted(g, s
 
 /** Readers of the canvas who said something. */
 export const readersOf = (g: Guide): Row[] => filledRows(g, 'readers').filter((r) => (r.for ?? '').trim() !== '' || (r.different ?? '').trim() !== '')
+
+/** The circled or chosen options of a field, by name (an option no longer listed keeps its id). */
+export function labelsOf(g: Guide, f: Field, locale: Locale): string[] {
+  if (f.type !== 'circle' && f.type !== 'chips') return []
+  return listOf(g, f.id).map((id) => f.options.find((o) => o.id === id)?.label[locale] ?? id)
+}
+
+/** The frame a statement field uses now: the chosen one, else the first. */
+export function frameOf(g: Guide, f: Field): { id: string; text: L } | null {
+  if ((f.type !== 'text' && f.type !== 'line') || !f.frames?.length) return null
+  const chosen = f.frameField ? textOf(g, f.frameField) : ''
+  return f.frames.find((fr) => fr.id === chosen) ?? f.frames[0]!
+}
+
+/** The blanks of a frame, in the order they appear: {fieldId} tokens. */
+export const blanksOf = (template: string): string[] => [...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)

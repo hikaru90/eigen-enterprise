@@ -4,12 +4,12 @@ import { KernelError } from '$lib/kernel/errors'
 import { isDirectHuman } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
 import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import { beforeMark, emptyGuide, has, isLocked, isReady, ownMark, statusOf, testHolds, textOf, type Guide, type GuidePerson } from './progress'
+import { answerReview, answerText, beforeMark, emptyGuide, has, isLocked, isReady, ownMark, statusOf, testHolds, textOf, type Guide, type GuidePerson } from './progress'
 import { liveGuideDecide, reviewStep, suggestScales, suggestValues, type GuideDecide } from './review'
-import { STEPS, stepById, type Answer } from './steps'
+import { PARTS, STEPS, stepById, type Answer, type Flaw } from './steps'
 import { liveGuideChat, suggestTexts, type GuideChat } from './suggest'
 import { guidelineMarkdown } from './text'
-import { GUIDE_FIELD_IDS, GUIDE_PICTURE_MAX_BYTES, GUIDE_PICTURE_TYPES, GuideError, guideSaveSchema, stepIdSchema } from './types'
+import { GUIDE_FIELD_IDS, GUIDE_PICTURE_MAX_BYTES, GUIDE_PICTURE_TYPES, GuideError, guideSaveSchema, stepIdSchema, stepOfField } from './types'
 
 /**
  * Kernel tools for Brand › Guideline (plan/phase-brand-process.md). Everyone in the company reads
@@ -53,7 +53,7 @@ function aiFailure(err: unknown): unknown {
 const localeSchema = z.enum(['en', 'de']).default('en')
 const getInput = z.object({ locale: localeSchema }).strict()
 const stepInput = z.object({ step: stepIdSchema }).strict()
-const suggestInput = z.object({ step: stepIdSchema, locale: localeSchema }).strict()
+const suggestInput = z.object({ step: stepIdSchema, locale: localeSchema, sharpen: z.boolean().optional() }).strict()
 const pictureInput = z.object({ mime: z.enum(GUIDE_PICTURE_TYPES), dataB64: z.string().min(1).max(Math.ceil((GUIDE_PICTURE_MAX_BYTES * 4) / 3) + 4) }).strict()
 const pictureGetInput = z.object({ pictureId: z.string().uuid() }).strict()
 const resetInput = z.object({}).strict()
@@ -96,7 +96,7 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
       name: 'brand.guide_get',
       module: 'brand',
       summary:
-        'Read the company’s brand guideline (Company → Brand): `guideline` is the whole text as Markdown, `steps` the process with each step’s question, status (open, draft, decided, again = something it rests on changed, locked until the canvas is approved) and fields, `answers` what is written by field id, `decider` who decides. locale en|de for the questions and headings. Use it whenever you write for the company.',
+        'Read the company’s brand guideline (Company → Brand): `guideline` is the whole text as Markdown (each statement with the thinking pages behind it, circled items included), `framework` the nine parts (purpose, vision, values, audience, market, goals, personality, voice, tagline) with their statement step, `steps` the process in order with pillar (start, core, positioning, persona, show, use), part, number (1.1 …), whether it is a thinking page (its answers feed a statement and are not decided), the question, status (open, draft, noted = thinking page written, decided, again = something it rests on changed, locked until the canvas is approved) and fields (with the option ids of lists that can be circled), `answers` what is written by field id, `decider` who decides. locale en|de for the questions and headings. Use it whenever you write for the company.',
       auditClass: 'read',
       inputSchema: getInput,
       permission: read,
@@ -108,14 +108,25 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
           guideline: guidelineMarkdown(guide, locale),
           decider: people.find((p) => p.id === textOf(guide, 'decider')) ?? null,
           answers: guide.answers,
+          framework: PARTS.map((p) => ({ part: p.id, pillar: p.pillar, title: p.title[locale], statement: p.statement, status: p.statement ? statusOf(guide, stepById(p.statement)) : null })),
           steps: STEPS.map((s) => ({
             id: s.id,
-            phase: s.phase,
+            pillar: s.pillar,
+            ...(s.part ? { part: s.part } : {}),
+            ...(s.number ? { number: s.number } : {}),
+            thinking: s.thinking === true,
+            ...(s.feeds ? { feeds: s.feeds } : {}),
             title: s.title[locale],
             question: s.question[locale],
             status: statusOf(guide, s),
             assumption: guide.decisions[s.id]?.tested === false,
-            fields: s.fields.map((f) => ({ id: f.id, label: f.label[locale], type: f.type })),
+            fields: s.fields.map((f) => ({
+              id: f.id,
+              label: f.label[locale],
+              type: f.type,
+              ...(f.type === 'circle' ? { options: f.options.filter((o) => !o.legacy || (Array.isArray(guide.answers[f.id]) && (guide.answers[f.id] as string[]).includes(o.id))).map((o) => ({ id: o.id, label: o.label[locale] })), ...(f.max ? { max: f.max } : {}) } : {}),
+              ...(f.type === 'lines' ? { max: f.max } : {}),
+            })),
           })),
         }
       },
@@ -158,19 +169,28 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
       name: 'brand.guide_suggest',
       module: 'brand',
       summary:
-        'Suggestions for one step of the brand guideline, only from what the company wrote itself. `texts`: three written by the language model, each with the decision model’s verdict, good ones first (purpose, vision, audience, difference, personality, voice, messages, idea). `values`: ids of the values that show in what the company wrote (values step). `scales`: where the voice should sit, 1 to 6 (voice step). locale en|de. Saves nothing: take one with brand.guide_save.',
+        'Suggestions for one step of the brand guideline, only from what the company wrote itself. `texts`: three written by the language model, each with the decision model’s verdict, good ones first (purpose, vision, audience, difference, personality, voice, messages, idea). With sharpen: true, one text instead: the step’s saved answer rewritten sharper, taking into account the tip for what the decision model found (“show me how”). `values`: ids of the values that show in what the company wrote (valueList step, to circle). `scales`: where the voice should sit, 1 to 6 (voice step). locale en|de. Saves nothing: take one with brand.guide_save.',
       auditClass: 'read',
       inputSchema: suggestInput,
       permission: write,
       handler: async (ctx, input) => {
-        const { step: stepId, locale } = suggestInput.parse(input)
+        const { step: stepId, locale, sharpen } = suggestInput.parse(input)
         const step = stepById(stepId)
         const guide = await opened()
-        if (!has(guide, 'what') || !has(guide, 'customer') || !has(guide, 'problem')) throw new GuideError('invalid', 'First say what you do and who your customer is (the steps Us and Customers). Suggestions are only made from what you wrote.')
+        const needs = step.suggest?.needs ?? (step.id === 'valueList' ? ['what'] : ['what', 'customer', 'problem'])
+        const missing = [...new Set(needs.filter((id) => !has(guide, id)).map((id) => stepById(stepOfField(id)).title[locale]))]
+        if (missing.length > 0) throw new GuideError('invalid', `First write ${missing.join(', ')}. Suggestions are only made from what you wrote.`)
         const userId = ctx.principal.id
         try {
-          if (step.id === 'values') return { values: await suggestValues(decide, guide, userId) }
+          if (step.id === 'valueList') return { values: await suggestValues(decide, guide, userId) }
           if (!step.suggest) throw new GuideError('invalid', `There are no suggestions for "${step.title[locale]}": only you can know this.`)
+          if (sharpen) {
+            const answer = answerText(guide, step)
+            if (!answer) throw new GuideError('invalid', `Write your own answer for "${step.title[locale]}" first; “show me how” sharpens what you wrote.`)
+            const verdict = answerReview(guide, step)?.verdict
+            const tip = verdict && verdict !== 'good' ? (step.verdicts?.[verdict as Flaw]?.en ?? null) : null
+            return { texts: await suggestTexts({ chat, decide }, { guide, step, locale, userId, sharpen: { answer, tip } }) }
+          }
           const [texts, scales] = await Promise.all([suggestTexts({ chat, decide }, { guide, step, locale, userId }), step.id === 'voice' ? suggestScales(decide, guide, userId) : null])
           return { texts, ...(scales ? { scales } : {}) }
         } catch (err) {

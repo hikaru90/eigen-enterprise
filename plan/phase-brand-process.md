@@ -1,145 +1,138 @@
 # Phase: Brand process — how any company on eigenEnterprise builds its brand guideline
 
-**Status:** PROPOSED (2026-12-08), third version. Built but not released: the form with saving, the decision model's checks, suggestions, English and German (`plan/progress.md`, 2026-12-08).
-**Owner direction (2026-12-08):** design a branding process for every company that is onboarded, universally applicable, from research and the two HTML files (Brand Workbook, Brand Canvas). It must not be based on eigenEnterprise's own brand. One person decides. "Branding is not looks."
-**Builds on:** `docs/brand-strategy.md` (the method behind the workbook and the canvas), `plan/branding-module-rules.md`, `plan/phase-2d-visual-branding.md`, `plan/phase-brand-picker.md`.
+**Status:** PROPOSED (2026-12-09), fourth version. Replaces the third version, which shipped in v0.5.72 as a 21-step form.
+**Owner direction (2026-12-09):** the shipped form "is a joke. Nothing is explained, nothing entices the user to really think deeply about what they want to do, who they want to be, what their voice should be." The brand-strategy workbook (a private copy is in `docs/secret/branding/`, transcribed to `brand-strategy.md`) "is a well-defined process and also structured in that way on purpose". ALL of it goes into the module, and its pages go in visually, not as text fields alone. The parts the third version cut (archetypes, category, the long vision, …) "are the most important thing of it all".
+**Owner direction (2026-12-08, still binding):** one process for every company that is onboarded, not based on eigenEnterprise's own brand. One person decides. "Branding is not looks."
+**Out of scope for this version (owner, 2026-12-09):** making the guideline the one source that social, material, email, co-workers and the assistant read. That comes later.
 
 ## 1. The idea
 
-Every company goes through the same five phases. Each phase writes one chapter of its brand guideline, so the guideline is finished when the process is. What differs between companies is the starting point, the examples and how much already exists, never the order.
+The workbook is the spine. Its three pillars and nine parts are fixed, in its order:
 
-| Phase | Question | Result |
+| Brand Core | Brand Positioning | Brand Persona |
 | --- | --- | --- |
-| 1 Understand | Where do we stand? | Starting picture, one page |
-| 2 Define | Who are we, who is it for, and why us? | Guideline chapters "Who we are" and "Why us" |
-| 3 Speak | How do we sound? | Guideline chapter "How we speak" |
-| **Check A** | Does it fit together, and do customers understand it? | The decider approves the Brand Canvas |
-| 4 Show | How do we look? | Guideline chapter "How we look" |
-| **Check B** | Does it work on real things? | The decider approves the look |
-| 5 Use | How does everyone apply it? | Guideline chapter "How to use it"; the brand is live |
+| 1 Purpose | 4 Audience | 7 Personality |
+| 2 Vision | 5 Market | 8 Voice |
+| 3 Values | 6 Goals | 9 Tagline |
 
-## 2. What the research says
+Every workbook page becomes one screen, and the screen looks like the page: the golden circle is a golden circle you write into, the archetype wheel is a wheel you circle on, the market is a map you place competitors on. The 3×3 framework is the home of Company → Brand and fills up as the company works through it.
 
-| Finding | Source | Used for |
-| --- | --- | --- |
-| Five phases: research, strategy, identity design, touchpoints, managing. "Achieve agreement" closes strategy and design. | Wheeler, [one-page process](https://www.logodesignlove.com/brand-identity-process) | The five phases and the two checks |
-| Identity starts with the content of the brand, then how customers and employees see it, then competitors, then the target identity. The parts are competence, benefit, attributes, tonality and image. | Esch, [brand identity process](https://www.markenlexikon.com/d_texte/verfahren_esch_markentools.pdf) | Phase 1 looks at self, customers and competitors; phase 2 starts with the company itself |
-| Some traits every provider in a market needs; only a few set one apart. | Esch, positioning pyramid (same file) | "Expected" and "different" are separate lists |
-| Align on the brand core first: "Do not start with the logo." Then audit, rules, examples, launch. Name who owns the guideline. | [Frontify](https://www.frontify.com/en/new-dimension-of-brand-guidelines) (vendor) | Guideline chapters, owner |
-| The visual identity "sollte zuletzt erfolgen" (should come last). | [Shopify](https://www.shopify.com/de/blog/markenidentitaet) (vendor) | Phase 4 after phase 3 |
-| Test with people from the audience; treat the process as a loop. | Neumeier, [reader's notes](https://www.willpatrick.co.uk/notes/the-brand-gap-marty-neumeier/) | The checks |
-| Change depends on "how much equity you have in your existing brand elements". Being bored with a brand is no reason to change it. | [Design102, UK government](https://design102.blog.gov.uk/2021/12/17/rebrand-vs-refresh-whats-right-for-your-project/) | Keep, sharpen or replace |
-| Choose few recognisable elements (3–5) and use them consistently. | Distinctive assets, [summary](https://umbrex.com/resources/frameworks/marketing-frameworks/distinctive-brand-assets-framework-ehrenberg-bass/) | Phase 4 |
-| Services are harder to show than products, so reputation, people and experience carry more of the brand. | [Shopify](https://www.shopify.com/blog/service-branding) (vendor) | Proof differs by type of company |
+Our own additions stay around the spine, never instead of a workbook part: Start before it; Proof inside Positioning; the canvas check after it; then the look (Show) and the use (Use).
 
-The sources agree on the rough order. They differ on where naming, testing and the written guideline belong. None covers both a new company and one with an existing brand, and only Frontify names an owner. Those parts are our own design.
+## 2. How every screen works
 
-## 3. Starting point
+Each screen has the same five layers, top to bottom:
 
-One question opens the process: **"What do you already have?"** It sets the route. The phases stay the same.
+1. **Where you are:** pillar, step number, title and a time hint ("≈ 5 min"), with the 3×3 framework as a small map. Done parts are filled.
+2. **Why this matters:** two or three sentences on what this part does for the brand and what goes wrong without it.
+3. **How to think about it:** three to five questions that make people think before they write, e.g. for Contribution: "What do you do for people that they could not easily do alone? Which verb would a customer use for it?"
+4. **The page:** the workbook's diagram is the input. What a person writes or circles lands where it would on paper. "Show an example" fills the diagram with a worked example from one of three companies (§5), greyed, which disappears as soon as you type.
+5. **The result:** for statement pages, the sentence frame with its blanks filled from the earlier pages; draft suggestions; the check; Decide.
 
-| Route | Phase 1 | Phases 2–4 | Phase 5 |
-| --- | --- | --- | --- |
-| **New:** no brand yet | Short: what the founders know and have heard | Every step from scratch; open points are marked as assumptions | Same |
-| **Grown:** name, logo and texts exist, no guideline | Collect what exists and what customers recognise | For each element: keep, sharpen or replace. Keep is the default when customers recognise it. | Same |
-| **Documented:** a guideline exists | Read the guideline into the five chapters | Only the gaps and what no longer holds | Same; this is often the main work |
+### Placeholders, guidance and feedback (owner, 2026-12-09)
 
-## 4. The steps
+"Think of what somebody could input there in the fields and find sensible placeholders that explain what the intended purpose of the slide is and of the question, and really provide the user with really helpful feedback and guidance."
 
-The example is the workbook's: booking software for small physio practices.
+- **Every field has a placeholder that does a job.** It says what belongs there and in which shape, as a half-started answer, never "Enter text". Contribution: "a verb for what you do for people, e.g. take the phone off their desk". 5 years: "what a visitor would see in five years: how many customers, where, known for what". A field whose answer depends on an earlier one names it: "You circled Curiosity. What does curiosity look like at your company on a normal Tuesday?"
+- **For each field we wrote down what people typically type there, and where that goes wrong.** For example: a contribution that is a product ("an app"), a vision that is a feeling ("a better world"), values everybody has ("quality"), an audience that is a market ("SMEs"), a tagline that is a description. Each typical mistake gets a short, concrete tip written by us. When the decision model says an answer is `generic`, `vague`, `several`, `inward` or `off_question`, the tip for that step and that verdict is shown. There is no generic "could be better".
+- **Live guidance without a model:** counts and limits ("2 of 3–5 values", "circle up to 3"), what is still missing for the statement ("the so that is still empty"), and the earlier answers that feed this screen, shown where they are used.
+- **On request, "show me how":** the language model writes a sharpened version of the person's own answer, taking the tip into account. The person keeps it or not.
+- Placeholders, tips and examples are written for all three example companies and in English and German, like the rest of the content.
 
-### Phase 1: Understand
+## 2a. The Touchpoints tab (owner, 2026-12-09)
 
-| Step | Question | Result | Example |
-| --- | --- | --- | --- |
-| 1.1 Us | What do we do, and what are we known for today? | A few facts, plus the existing brand elements | 12 practices in one city, set up by the founder |
-| 1.2 Customers | Who buys from us, what problem do they have, and how do they say it? | 1 main customer and 1 problem, in their words | Owners of practices without a front desk, who lose their evenings to phone tag |
-| 1.3 Market | What else could they choose, and how do those look and sound? | 3–5 alternatives, including doing nothing | Paper calendar, clinic software, calendar apps |
+"Extract meaningful information from what they fill out … make a new tab that is named touch points … really see what all the touch points are for the company with the customer, and really make it a map: connected dots or a point cloud."
 
-### Phase 2: Define
+**What it is.** A new tab in Company → Brand, beside Guideline, Style, Material, Social and Extract. It shows every place where a customer meets the company, as a map, built from what the company wrote in the guideline. It needs no extra typing. Without any guideline answers it shows how the map will fill and links to the first step.
 
-| Step | Question | Result | Good when | Example |
-| --- | --- | --- | --- | --- |
-| 2.1 Purpose | Why do we exist? | 1 sentence | A competitor could not sign it unchanged | To simplify the running of a small practice, so that therapists spend their time on patients. |
-| 2.2 Vision | Where are we going? | 1 sentence | Someone could check whether it came true | To be the quiet front desk of every independent practice. |
-| 2.3 Values | How do we behave? | 3 values with what each means | Each has cost something, or would | Honesty: the full price is on the first page. |
-| 2.4 Audience | Who is this for? | 1 sentence: customer, problem, benefit | A customer says "that's me" | Owners of small practices who want evenings without admin |
-| 2.5 Difference | What do all providers offer, and what only we? | What is expected, and 1 difference | The closest alternative could not say it truthfully | Runs the calendar without anyone at the desk |
-| 2.6 Proof | Why should anyone believe it? | Up to 3 proofs | Each can be shown to a stranger | A practice that has worked without a front desk for a year |
+**Where the dots come from**, each with the place it came from:
 
-### Phase 3: Speak
-
-| Step | Question | Result | Good when | Example |
-| --- | --- | --- | --- | --- |
-| 3.1 Personality | If we were a person, who would we be? | 1 sentence and up to 3 "we are X, but not Y" | It describes a person, not a company | The calm colleague who has already taken care of it |
-| 3.2 Voice | How does this person talk? | 1 sentence, words we use and avoid, 3 real texts before and after | Two people would write the same mail | Short, calm sentences, like a good colleague at shift change |
-| 3.3 Messages | What do we always say? | 1 tagline, 1 short description, 3 main messages with proof | They still work without the logo | Go home on time. |
-
-Naming is an optional step before 3.3, only for a company without a name.
-
-### Check A: the Brand Canvas
-
-The results of phases 2 and 3 on one page, one sentence per box. This is the canvas file with one change (§5).
-
-1. **Does it fit together?** Values and personality, personality and voice, difference and tagline, proof and difference.
-2. **Do others understand it?** A few people from the audience read it as plain text and say who it is for and what is different. A company without access to customers can go on; the canvas then says "not tested yet".
-3. **The decider approves it,** or reopens the box that does not work.
-
-### Phase 4: Show
-
-| Step | Question | Result | Good when |
-| --- | --- | --- | --- |
-| 4.1 Idea | What one visual idea expresses our personality and difference? | Up to 3 directions, 1 chosen | It can be explained with the canvas, not with taste |
-| 4.2 Elements | Which elements carry it? | Logo, colours, type, images or illustration, layout | 3–5 of them are ours and recognisable, the rest stays quiet |
-| 4.3 Rules | What always applies, and what never? | Short rules with a right and a wrong example | A new colleague gets it right without asking |
-
-**Check B:** the look is shown on things this company really uses: a website and an offer, or a van, a shop sign and an invoice. The test is whether it fits the canvas and stands apart from the alternatives in 1.3 when the logo is covered.
-
-### Phase 5: Use
-
-| Step | Question | Result |
-| --- | --- | --- |
-| 5.1 Guideline | Can everyone find and follow it? | The five chapters in one place, with examples |
-| 5.2 Apply | Where do people meet us? | A list of touchpoints in order of importance, and templates for the first ones |
-| 5.3 Introduce | Does the team know it? | The team first, then the public |
-| 5.4 Care | Who owns it, and when do we look at it again? | 1 owner; a review when the offer, the audience or the market changes |
-
-## 5. What comes from the workbook and the canvas
-
-**Kept:** the order Core → Positioning → Persona with the customer and the problem sketched first, one sentence per box, the hard limits, weak/better pairs, the worked example, the value that must cost something, "but not", the consistency check.
-
-| Change | Why |
+| Source in the guideline | Becomes |
 | --- | --- |
-| Phase 1 comes before the nine steps | The workbook starts with an empty page. A company with a history needs to see first what it has. |
-| **Goals** leaves the canvas, **Proof** takes its place | "How people find you" is a marketing plan and changes often. A guideline needs the reason to believe. |
-| **Market** becomes **Difference**, with "what everyone offers" beside it | The 2×2 map stays as a tool to find it. It is not the result. |
-| Archetypes and tone scales are optional aids | They help to start a conversation. The result is the sentence. |
-| Vision needs now and one later point | 10 and 15 years do not help every company. |
-| Phases 4 and 5 are new | Both files stop at the tagline. A guideline also covers the look and the use. |
+| 6.2 circled channels | One dot per channel |
+| 6.1 awareness goals on the impact × effort chart | Dot size and how important it is |
+| Use → Touchpoints rows (where, today: fits / needs work / missing, who changes it) | One dot per row, with its state and owner |
+| Show → real-world check (what the look was tried on) | Marks those dots as tested with the look |
+| Mentions in any answer, e.g. "Messe" in the vision or "Lerninhalte & Übungen" under WHAT | Found dots, shown dashed until the person adds them or marks them "not ours" |
 
-## 6. Why it works for every company
+**How it looks.** The company sits in the middle. Around it are five stages of the customer's way: discover, consider, buy, use, stay and recommend. Each touchpoint is a dot in its stage, and dots in the customer's order are connected, so one customer's path reads as a line through the cloud. The colour of a dot says its state (fits, needs work, missing, not checked yet); coral is kept for "needs work". Selecting a dot shows where it came from, which parts of the guideline rule it (voice and tagline for anything written, the look for anything seen), its state and who looks after it. The look follows the app's neutral stages with small marks, no colour tiles.
 
-| | New software startup | Joinery with an old logo | Consultancy with a guideline PDF |
+**Models.** All of it is closed questions, so the decision model answers them and no language model is used:
+- which touchpoint kinds an answer mentions, from a fixed list of kinds (the same pattern as `guide_value`);
+- which stage a touchpoint the company typed belongs to (one of five).
+
+**Tools.** `brand.touchpoints_get` returns the map: dots, stages, links and sources. `brand.touchpoint_add`, `brand.touchpoint_update` and `brand.touchpoint_dismiss` add a found dot, change one and mark one "not ours". They write the same Use → Touchpoints rows, so the guideline step and the map are one list.
+
+## 3. The screens
+
+Pages in brackets are the workbook pages. ★ = a statement that goes into the framework and is decided. ○ = a thinking page whose answers feed the statement and are kept, but are not decided on their own.
+
+**Start** (ours, kept): company name, what you already have (new / grown / documented), which example company to show, who decides. Then the **framework overview** [1].
+
+**Brand Core**
+
+| # | Screen | Page shown as | Input |
 | --- | --- | --- | --- |
-| Route | New | Grown | Documented |
-| Phase 1 | Founder's knowledge, first conversations | Regulars, reviews, the van, the sign | The PDF, the website, client feedback |
-| Proof (2.6) | A demo, a first user | Finished work, years in the trade, the master's name | Cases, people, references |
-| Phase 4 | From scratch | Keep the sign people know, sort out the rest | Usually only rules and examples |
-| First touchpoints | Website, product, pitch | Van, sign, offer, invoice | Offer, slides, profiles |
+| 1.1 ○ | Find the purpose behind what you do [2] | Golden circle WHAT / HOW / WHY, with Contribution and Impact beside it | Text in each ring; contributions as lines; impact as text. What people say about you today (ours, from "Us") sits under WHAT. |
+| 1.2 ○ | Causes to support [3] | Grid of the 17 UN Sustainable Development Goals | Circle up to 3 |
+| 1.3 ○ | Action verbs [4] | Six columns from Knowledge to Create | Circle verbs; circled verbs are offered for the contribution blank |
+| 1.4 ★ | Purpose statement [5] | "To ___, so that ___." | Blanks filled from 1.1 and 1.3 |
+| 2.1 ○ | Brand vision [6] | Timeline Now → 5 → 10 → 15 years, Aspiration and Ideal below | Text per point in time |
+| 2.2 ★ | Vision statement [7] | "A ___." (ideal) or "To be ___ of ___." (aspiration, **category**) | Pick a frame; blanks prefilled from 2.1 |
+| 3.1 ○ | Experiences and feelings [8] | 2×2: negative / positive × experiences / feelings | Lists in each cell |
+| 3.2 ○ | Core values [10] | The full value list | Circle; add your own |
+| 3.3 ★ | Top brand values [9] | 3–5 rows: value, what it stands for, what it costs us (ours, optional) | Circled values offered first |
 
-Size changes who is asked. In a company of one, the decider answers alone. In a larger one, colleagues give input on a step. There is always one decider.
+**Brand Positioning**
 
-## 7. How a step works in the app
+| # | Screen | Page shown as | Input |
+| --- | --- | --- | --- |
+| 4.1 ★ | Target audience [11] | Cross around the main customer: Goals, Problems, Impact, Desires | Main customer in the centre (ours: "We could name 20 people like this"); a list in each arm |
+| 5.1 ○ | Sample extremes [14] | The list of extremes | Circle the two that matter most to your customer; they become the map's axes |
+| 5.2 ○ | Market analysis [12] | Two-axis map, Extremes, Difference, Benefit | Name both axes; place up to 12 competitors and alternatives, including "doing nothing"; difference and benefit as text. What everyone has to offer (ours) beside it. |
+| 5.3 ★ | Positioning statement [13] | "We help ___ who ___ to achieve ___, unlike ___ our solution ___." | Prefilled from 4.1 and 5.2 |
+| 5.4 ★ | Proof (ours, kept) | Up to 3 proofs | Why anyone should believe 5.3 |
+| 6.1 ★ | Awareness goals [15] | Goal list and an impact × effort chart | Write goals, drag each onto the chart |
+| 6.2 ○ | Channels [16] | The channel list | Circle; circled channels can be placed on the 6.1 chart |
 
-1. **See** what the company already has on this step: from its website, its files and what it entered before. A new company sees examples instead.
-2. **Answer** one concrete question in your own words, typed or spoken.
-3. **Choose** from up to three drafts made from that answer, with a weak and a better example beside them.
-4. **Check:** the "good when" test, and whether it fits the steps before.
-5. **Decide.** The sentence goes into the guideline.
+**Brand Persona**
 
-A step is open, draft, decided or "check again" (an earlier step it depends on changed). Company → Brand shows the guideline itself: five chapters that fill up, and one button for the next step. The first three chapters can be finished and used without the look.
+| # | Screen | Page shown as | Input |
+| --- | --- | --- | --- |
+| 7.1 ○ | Brand personality [17] | Archetype wheel: 12 archetypes in 4 desires, with core desire | Circle one main archetype and up to two more |
+| 7.2 ○ | Drive and fear [18] | Drive and fear of all 12 | The circled ones are marked; nothing to type |
+| 7.3 ★ | Attitudes [19] | "We love ___ because ___." / "We hate ___ because ___." | Archetypal mix sentence ("We are mostly …, with …") plus at least one love and one hate |
+| 8.1 ○ | Brand voice [20] | Four scales, 11 positions each, one example company at each end | Drag a dot per scale |
+| 8.2 ○ | Tone of voice words [22] | The descriptor list | Circle |
+| 8.3 ★ | Project your tone of voice [21] | "We are ___, but we're not ___." | At least two rows; circled words offered. Words we use and avoid and one real text before and after (ours) below it. |
+| 9.1 ○ | Mind map [23] | Mind map with the company name in the middle | Add words and branches; words from purpose, values, archetypes and voice are offered as starting branches |
+| 9.2 ★ | Tagline [24] | Five columns: Imperative, Descriptive, Superlative, Provocative, Specific | Write candidates per type; pick one; "us in two sentences" (ours) below |
 
-When the brand is live, the assistant, co-workers, email, documents, website and social read it. Today only social captions and material texts read the voice, co-workers read the founding interview's tone, and the strategy has no place at all.
+**Check: the framework** [1] (ours, the canvas check). The 3×3 framework filled with the nine decided statements. The fit questions between parts, readers from the audience, and the decider approves it. Then **Show** (idea, elements, rules, real-world check) and **Use** (touchpoints, introduce, care), unchanged from the third version.
+
+**Order.** Workbook order, with one change: a reference list comes before the page it feeds (core values 10 before top values 9; extremes 14 before the market map 12; tone words 22 before 21). On paper you flip back; on a screen the choice has to be there first.
+
+## 4. Models and tools
+
+- **Language model:** writes drafts of the ★ statements from what the company wrote on the ○ pages. It never decides.
+- **Decision model (Jev):** checks each ★ statement against its "good when" test, as today. New closed-set suggestions in the existing `guide_value` pattern: which archetypes, which causes and which tone words fit what the company wrote. These are suggestions to circle, never circled for the person.
+- **Tools:** every screen writes through `brand.guide_save` and reads through `brand.guide_get`, so the CLI and the agent can do everything the page does. `brand.guide_get` also returns the circled items, the map placements and the mind map, which the third version left out.
+
+## 5. Content
+
+- **Our own words.** Every question, explanation and frame is written by us, in English and German. The workbook's printed text and its examples are not copied in.
+- **General lists stay as they are:** the 17 UN goals, the action verbs (Bloom's levels), the value list, the extremes, the channels, the twelve archetypes with drive and fear (credited to Margaret Mark and Carol S. Pearson), the voice scales and the tone words.
+- **No third-party brand marks or slogans.** Wherever the workbook shows a famous logo or tagline, the screen shows our three example companies: booking software for physio practices, a joinery that builds kitchens, and advisers for handing over family firms. Each screen has a worked example for each of them.
+
+## 6. What happens to the shipped version
+
+- **Stays, moved into the spine:** Start, Us (now under WHAT in 1.1), Customers (now the centre of 4.1), Market alternatives (now the map in 5.2, no longer capped at 5), Difference and Expected (5.2), Proof (5.4), Personality's "but not" (now 8.3), Voice scales (8.1, 6 → 11 positions), words we use and avoid and the rewrites (8.3), taglines and "us in two sentences" (9.2), the canvas check, Show and Use.
+- **Changes meaning:** the canvas boxes become the workbook's nine parts. Difference and Proof show inside the Market box.
+- **Saved answers:** existing answers keep their field ids where the meaning stays. Where a field moves, it is mapped once when the guideline is read. Nothing is dropped.
+
+## 7. Research and routes (from the third version, still valid)
+
+The order Core → Positioning → Persona and "words before look" match Wheeler, Esch, Neumeier and the sources in the third version. The three routes stay: **new** (every screen from scratch), **grown** (a "what we have today" box with keep / sharpen / replace on each ★ statement) and **documented** (the same box, and the gaps are shown first).
 
 ## 8. Decisions
 
@@ -148,20 +141,26 @@ When the brand is live, the assistant, co-workers, email, documents, website and
 | BP1 | One person decides; others give input. | Owner, 2026-12-08 |
 | BP2 | The look cannot come first. | Owner, 2026-12-08 |
 | BP3 | The process is general. No step, example or rule comes from eigenEnterprise's own brand. | Owner, 2026-12-08 |
-| BP4 | Five phases, two checks, three routes; the guideline is the output. | Proposed |
-| BP5 | Company itself before positioning, as in the workbook. The second version had it the other way round; with customers and market in phase 1 that is no longer needed. | Proposed |
-| BP6 | The assistant writes drafts; only the decider decides. | Proposed |
-| BP7 | What the app finds comes only from sources everyone with access to the brand may read. | Proposed |
-| BP8 | Embedding model finds, Jev answers the yes/no checks, LLM writes drafts, no model for limits and order. Every action is a `brand.*` tool first. | Proposed (`AGENTS.md`) |
-| BP9 | Retire the style catalogue and its picker; a look is made from the canvas. | Proposed, needs the owner's yes |
+| BP10 | The workbook is the spine: all nine parts and all their pages, in its order, shown as the pages. Additions sit around it. Replaces BP4 and BP5. | Owner, 2026-12-09 |
+| BP11 | Every screen explains why the part matters and asks questions that make people think before they write. | Owner, 2026-12-09 |
+| BP12 | Goals is back as part 6. The third version's "Goals leaves, Proof takes its place" is reversed; Proof stays, inside Positioning. | Owner, 2026-12-09 |
+| BP15 | Every field has a placeholder that explains what belongs there, and every step has a tip for each typical mistake and each verdict (§2). | Owner, 2026-12-09 |
+| BP16 | A Touchpoints tab shows every touchpoint as a map built from the guideline, through the decision model, with its own tools (§2a). | Owner, 2026-12-09 |
+| BP13 | Reference lists come before the page they feed (§3, Order). | Proposed |
+| BP14 | Our own wording and examples; general lists as they are; no third-party brand marks or slogans (§5). | Proposed |
+| BP6 | The language model writes drafts; only the decider decides. | Proposed |
+| BP8 | Embedding model finds, Jev answers the closed questions, the language model writes drafts, no model for limits and order. Every action is a `brand.*` tool first. | Proposed (`AGENTS.md`) |
+| BP9 | Retire the style catalogue and its picker. | Proposed, needs the owner's yes; not part of this version |
 
-**On BP9.** The owner called today's looks "crap, everything looked the same". Checked: a style is only colours, fonts and shape values on one fixed page (`taxonomy/preview/render.ts`), and the distinctness check passes on a palette change alone (`taxonomy/distinct.ts`). Phase 4 therefore compares ideas and layouts, not palettes. Whether a model can design good directions is not proven; if not, phase 4 takes in a look made by a designer. An active look on an install keeps working.
+## 9. Build
 
-## 9. Next
+1. **Brand Core** (1.1–3.3, the framework home and Start) end to end, with explanations, examples and the new diagram inputs. The owner looks at it running before anything else is built or tested.
+2. **Brand Positioning** (4.1–6.2) in the same pattern.
+3. **Brand Persona** (7.1–9.2).
+4. The framework check, `brand.guide_get` with everything, the closed-set suggestions.
+5. The Touchpoints tab (§2a).
+6. Tests and release.
 
-1. The owner approves or changes the structure in §1 and §4.
-2. Write each step out in full: question, help text, weak/better pair, examples for several kinds of company.
-3. Walk through it with three different companies, one per route, before any code.
-4. Then build: guideline and phases 1–3 first, use in the app second, phase 4 last.
+Each part comes with its placeholders, tips and examples (§2), not after.
 
-**Out of scope:** trademark checks, several brands per company, campaign planning.
+**Out of scope:** the guideline as the source for social, material, email, co-workers and the assistant (later, owner); trademark checks; several brands per company; campaign planning.

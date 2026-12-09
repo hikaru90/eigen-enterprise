@@ -125,11 +125,13 @@ const SUGGESTED_VALUES = 6
 
 /** The values of the list that show most clearly in what the company wrote; Jev is asked about each one. */
 export async function suggestValues(decide: GuideDecide, guide: Guide, requestedBy: string): Promise<string[]> {
-  const pool = stepById('values').fields.find((f) => f.id === 'valuePool')
-  if (pool?.type !== 'chips') throw new Error('The values step has no list of values.')
-  const state = JSON.stringify({ the_company_wrote: writtenSoFar(guide, 'vision') }, null, 1)
-  const picks = await decide(brandGuideValue, pool.options.map((o) => ({ state, question: `# The value\n${o.label.en}`, log: { value: o.id } })), requestedBy)
-  return pool.options
+  const pool = stepById('valueList').fields.find((f) => f.id === 'valuePool')
+  if (pool?.type !== 'circle') throw new Error('The core values page has no list of values.')
+  // What was written up to the experiences and feelings (3.1): the values list itself is not read.
+  const options = pool.options.filter((o) => !o.legacy)
+  const state = JSON.stringify({ the_company_wrote: writtenSoFar(guide, 'feelings') }, null, 1)
+  const picks = await decide(brandGuideValue, options.map((o) => ({ state, question: `# The value\n${o.label.en}`, log: { value: o.id } })), requestedBy)
+  return options
     .map((o, i) => ({ id: o.id, shown: picks[i]!.choice === 'shown', p: picks[i]!.distribution.shown ?? 0 }))
     .filter((v) => v.shown)
     .sort((a, b) => b.p - a.p)

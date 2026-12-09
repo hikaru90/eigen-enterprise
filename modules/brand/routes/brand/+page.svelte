@@ -13,4 +13,4 @@
   <title>{docTitle(m.brand_tab_guideline(), m.nav_company_brand())}</title>
 </svelte:head>
 
-<BrandGuide initial={data.guide} people={data.people} me={data.me} canEdit={data.canEdit} locale={getLocale()} />
+<BrandGuide initial={data.guide} initialStep={data.step} people={data.people} me={data.me} canEdit={data.canEdit} locale={getLocale()} />

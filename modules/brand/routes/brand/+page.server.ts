@@ -13,5 +13,6 @@ export const load = (async ({ locals, parent, url }) => {
   // The style picker lived here until the guideline took its place: its old links still lead to it.
   if (url.searchParams.has('style')) redirect(302, `/brand/style${url.search}`)
   const [guide, people, canEdit] = await Promise.all([(await liveGuideStore()).open(), liveDeciders(), isUserAdmin(user.id)])
-  return { guide: guide ?? emptyGuide(), people, canEdit, me: user.id }
+  // ?step= opens one screen of the guideline; without it, the framework (its home).
+  return { guide: guide ?? emptyGuide(), people, canEdit, me: user.id, step: url.searchParams.get('step') }
 }) satisfies PageServerLoad

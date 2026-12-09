@@ -1,88 +1,22 @@
+import { CORE_STEPS } from './content/core'
+import { ex, l, type Step } from './model'
+
+export * from './model'
+
 /**
- * The brand process as data (plan/phase-brand-process.md §4): five phases, two checks, one
- * process for every company. Everything a person reads is here in English and German; the
- * questions, limits and order are read by the page, the brand.guide_* tools and the two models.
- * What a person writes is stored under the ids, never under a translated label.
+ * The brand process as data (plan/phase-brand-process.md §1–§3): Start, the framework's three
+ * pillars (Brand Core, Brand Positioning, Brand Persona) with their nine parts, then Show and Use.
+ * Brand Core follows the workbook page by page (content/core.ts). Positioning and Persona keep the
+ * steps of the first version under their new pillars until they are rebuilt the same way.
+ * Everything a person reads is here in English and German; what a person writes is stored under
+ * the field ids, never under a translated label.
  */
-
-export type Locale = 'en' | 'de'
-export type L = Readonly<Record<Locale, string>>
-export type Kind = 'software' | 'trade' | 'service'
-export type Row = Record<string, string>
-export type Answer = string | string[] | Row[]
-/** One example per kind of company. */
-export type Examples = Readonly<Record<Kind, L>>
-
-const l = (en: string, de: string): L => ({ en, de })
-const ex = (software: L, trade: L, service: L): Examples => ({ software, trade, service })
-
-export type Option = { id: string; label: L }
-export type Column = {
-  id: string
-  label: L
-  ex?: Examples[]
-  type?: 'text' | 'select' | 'image' | 'color'
-  options?: Option[]
-}
-
-export type Field = { id: string; label: L; hint?: L } & (
-  | { type: 'line' | 'text'; ex?: Examples; /** A sentence joined from other answers: {field id}. */ join?: L; result?: boolean }
-  | { type: 'cards'; options: (Option & { text: L })[] }
-  | { type: 'chips'; options: Option[]; max?: number; /** Thinking aid: not part of the decision. */ aid?: boolean }
-  | { type: 'scales'; options: { id: string; a: L; b: L }[] }
-  | { type: 'rows'; columns: Column[]; min: number; max: number; add?: L; result?: boolean }
-  | { type: 'pick'; from: string; column: string }
-  | { type: 'image' }
-  | { type: 'map' }
-  | { type: 'member' }
-)
-
-export type PhaseId = 'understand' | 'define' | 'speak' | 'show' | 'use'
-
-export type Step = {
-  id: string
-  phase: PhaseId
-  title: L
-  question: L
-  help: L
-  fields: Field[]
-  /** The step can be decided once these are filled. */
-  needs: string[]
-  /** The test of a good answer. */
-  good?: L
-  /** Only the person can know whether the test holds; they tick it. Otherwise the decision model judges the text. */
-  fact?: boolean
-  /** What the decision model reads: the fields that are the answer, and what a good one does. */
-  judge?: { fields: string[]; criterion: string }
-  /** The language model may suggest this field (a text, or rows of one column). */
-  suggest?: { field: string; column?: string; task: string }
-  weak?: L
-  better?: Examples
-  /** A change in these steps asks for another look at this one. */
-  after?: string[]
-  /** Companies with a history say first what they have: the field it can become. */
-  today?: string
-  check?: 'canvas' | 'look'
-}
-
-export const PHASES: { id: PhaseId; title: L; question: L }[] = [
-  { id: 'understand', title: l('Understand', 'Verstehen'), question: l('Where do we stand?', 'Wo stehen wir?') },
-  { id: 'define', title: l('Define', 'Festlegen'), question: l('Who are we, and why us?', 'Wer sind wir, und warum wir?') },
-  { id: 'speak', title: l('Speak', 'Sprechen'), question: l('How do we sound?', 'Wie klingen wir?') },
-  { id: 'show', title: l('Show', 'Zeigen'), question: l('How do we look?', 'Wie sehen wir aus?') },
-  { id: 'use', title: l('Use', 'Anwenden'), question: l('How does everyone apply it?', 'Wie wenden es alle an?') },
-]
 
 const BETTER = {
   customer: ex(
     l('Owners of physio practices with 2–6 therapists and no front desk', 'Inhaber:innen von Physiopraxen mit 2–6 Therapeut:innen und ohne Empfang'),
     l('Couples who renovate an old house and want to stay in it', 'Paare, die ein altes Haus renovieren und darin bleiben wollen'),
     l('Owners over 60 whose children work in the firm', 'Inhaber:innen über 60, deren Kinder im Betrieb arbeiten'),
-  ),
-  vision: ex(
-    l('To be the quiet front desk of every independent practice.', 'Der stille Empfang jeder unabhängigen Praxis sein.'),
-    l('To be the first name people here think of when they renovate.', 'Der erste Name sein, der den Leuten hier beim Renovieren einfällt.'),
-    l('To make the planned handover normal in family firms.', 'Die geplante Übergabe in Familienbetrieben normal machen.'),
   ),
   difference: ex(
     l('It runs the calendar without anyone at the desk.', 'Der Kalender läuft, ohne dass jemand am Empfang sitzt.'),
@@ -101,82 +35,63 @@ const BETTER = {
   ),
 }
 
-export const STEPS: Step[] = [
-  {
-    id: 'start',
-    phase: 'understand',
-    title: l('Start', 'Start'),
-    question: l('What do you already have?', 'Was habt ihr schon?'),
-    help: l(
-      'The steps are the same for every company. Your answer only changes how much of the work is already done.',
-      'Die Schritte sind für jede Firma gleich. Eure Antwort ändert nur, wie viel davon schon getan ist.',
-    ),
-    needs: ['name', 'route', 'decider'],
-    fields: [
-      { id: 'name', label: l('Company name', 'Name der Firma'), hint: l('No name yet? Write a working title.', 'Noch kein Name? Schreibt einen Arbeitstitel.'), type: 'line' },
-      {
-        id: 'route',
-        label: l('Your brand today', 'Eure Marke heute'),
-        type: 'cards',
-        options: [
-          { id: 'new', label: l('Nothing yet', 'Noch nichts'), text: l('You start from scratch.', 'Ihr fangt bei null an.') },
-          { id: 'grown', label: l('It grew over time', 'Über die Jahre gewachsen'), text: l('There is a name, a logo, some texts. No rules.', 'Name, Logo und ein paar Texte gibt es. Regeln nicht.') },
-          { id: 'documented', label: l('We have a guideline', 'Es gibt einen Leitfaden'), text: l('You check it, fill the gaps and put it to use.', 'Ihr prüft ihn, schließt Lücken und wendet ihn an.') },
-        ],
-      },
-      {
-        id: 'kind',
-        label: l('Show me examples from', 'Beispiele zeigen aus'),
-        type: 'cards',
-        options: [
-          { id: 'software', label: l('Software', 'Software'), text: l('Booking software for physio practices', 'Terminsoftware für Physiopraxen') },
-          { id: 'trade', label: l('A trade or shop', 'Handwerk oder Laden'), text: l('A joinery that builds kitchens', 'Eine Schreinerei, die Küchen baut') },
-          { id: 'service', label: l('Services', 'Dienstleistung'), text: l('Advisers for handing over family firms', 'Beratung für die Übergabe von Familienbetrieben') },
-        ],
-      },
-      {
-        id: 'decider',
-        label: l('Who decides?', 'Wer entscheidet?'),
-        hint: l('One person. Others can help to write, but there is no vote.', 'Eine Person. Andere können mitschreiben, abgestimmt wird nicht.'),
-        type: 'member',
-      },
-    ],
-  },
-  {
-    id: 'us',
-    phase: 'understand',
-    title: l('Us', 'Wir'),
-    question: l('What do we do, and what are we known for today?', 'Was machen wir, und wofür kennt man uns heute?'),
-    help: l('Facts only. What would a regular customer tell a friend about you?', 'Nur Tatsachen. Was würde eine Stammkundin einer Freundin über euch erzählen?'),
-    needs: ['what'],
-    judge: { fields: ['what'], criterion: 'It says in plain facts what the company makes or does, so that a stranger could picture it.' },
-    fields: [
-      {
-        id: 'what',
-        label: l('What we do', 'Was wir machen'),
-        type: 'text',
-        ex: ex(
-          l('Booking software that fills and confirms appointments by itself. 12 practices in one city use it.', 'Terminsoftware, die Termine selbst vergibt und bestätigt. 12 Praxen in einer Stadt nutzen sie.'),
-          l('We design and build kitchens from solid wood. Five people, one workshop, since 1987.', 'Wir planen und bauen Küchen aus Massivholz. Fünf Leute, eine Werkstatt, seit 1987.'),
-          l('We guide family firms through the handover to the next generation. Three partners, about ten handovers a year.', 'Wir begleiten Familienbetriebe bei der Übergabe an die nächste Generation. Drei Partner:innen, etwa zehn Übergaben im Jahr.'),
-        ),
-      },
-      {
-        id: 'known',
-        label: l('What people say about us', 'Was andere über uns sagen'),
-        hint: l('From reviews, mails, conversations. Nothing yet? Leave it empty.', 'Aus Bewertungen, Mails, Gesprächen. Noch nichts? Lasst es leer.'),
-        type: 'text',
-        ex: ex(
-          l('"I forgot it was there. That is the best part."', '„Ich habe vergessen, dass es da ist. Das ist das Beste daran.“'),
-          l('"They came back after two years to adjust one door, without a bill."', '„Nach zwei Jahren kamen sie noch mal und haben eine Tür nachgestellt, ohne Rechnung.“'),
-          l('"They got my father and me to talk again."', '„Durch sie reden mein Vater und ich wieder miteinander.“'),
-        ),
-      },
-    ],
-  },
+const START: Step = {
+  id: 'start',
+  pillar: 'start',
+  minutes: 3,
+  title: l('Start', 'Start'),
+  question: l('What do you already have?', 'Was habt ihr schon?'),
+  help: l(
+    'The steps are the same for every company. Your answer only changes how much of the work is already done.',
+    'Die Schritte sind für jede Firma gleich. Eure Antwort ändert nur, wie viel davon schon getan ist.',
+  ),
+  why: l(
+    'A brand is not a logo. It is what people expect of you before they meet you, and it is built from a few decisions: why you exist, who you are for, how you sound. This guideline walks you through those decisions in a fixed order, the same for every company. The look comes last, because it can only be judged against what the brand stands for.',
+    'Eine Marke ist kein Logo. Sie ist das, was Leute von euch erwarten, bevor sie euch begegnen, und sie entsteht aus wenigen Entscheidungen: warum es euch gibt, für wen ihr da seid, wie ihr klingt. Dieser Leitfaden führt euch in fester Reihenfolge durch diese Entscheidungen, für jede Firma gleich. Das Aussehen kommt zuletzt, denn es lässt sich nur an dem messen, wofür die Marke steht.',
+  ),
+  think: [
+    l('Who in the company should decide on the brand, and who should only help to write?', 'Wer in der Firma soll über die Marke entscheiden, und wer nur mitschreiben?'),
+    l('What do you already have that people recognise: a name, a sign, a way of answering the phone?', 'Was habt ihr schon, das man wiedererkennt: einen Namen, ein Schild, eine Art, ans Telefon zu gehen?'),
+    l('Which of the three example companies is closest to yours? Its examples will guide you on every page.', 'Welche der drei Beispielfirmen ist eurer am nächsten? Ihre Beispiele begleiten euch auf jeder Seite.'),
+  ],
+  needs: ['name', 'route', 'decider'],
+  fields: [
+    { id: 'name', label: l('Company name', 'Name der Firma'), hint: l('No name yet? Write a working title.', 'Noch kein Name? Schreibt einen Arbeitstitel.'), placeholder: l('the name customers know you by, or a working title', 'der Name, unter dem euch Kundschaft kennt, oder ein Arbeitstitel'), type: 'line' },
+    {
+      id: 'route',
+      label: l('Your brand today', 'Eure Marke heute'),
+      type: 'cards',
+      options: [
+        { id: 'new', label: l('Nothing yet', 'Noch nichts'), text: l('You start from scratch.', 'Ihr fangt bei null an.') },
+        { id: 'grown', label: l('It grew over time', 'Über die Jahre gewachsen'), text: l('There is a name, a logo, some texts. No rules.', 'Name, Logo und ein paar Texte gibt es. Regeln nicht.') },
+        { id: 'documented', label: l('We have a guideline', 'Es gibt einen Leitfaden'), text: l('You check it, fill the gaps and put it to use.', 'Ihr prüft ihn, schließt Lücken und wendet ihn an.') },
+      ],
+    },
+    {
+      id: 'kind',
+      label: l('Show me examples from', 'Beispiele zeigen aus'),
+      type: 'cards',
+      options: [
+        { id: 'software', label: l('Software', 'Software'), text: l('Booking software for physio practices', 'Terminsoftware für Physiopraxen') },
+        { id: 'trade', label: l('A trade or shop', 'Handwerk oder Laden'), text: l('A joinery that builds kitchens', 'Eine Schreinerei, die Küchen baut') },
+        { id: 'service', label: l('Services', 'Dienstleistung'), text: l('Advisers for handing over family firms', 'Beratung für die Übergabe von Familienbetrieben') },
+      ],
+    },
+    {
+      id: 'decider',
+      label: l('Who decides?', 'Wer entscheidet?'),
+      hint: l('One person. Others can help to write, but there is no vote.', 'Eine Person. Andere können mitschreiben, abgestimmt wird nicht.'),
+      type: 'member',
+    },
+  ],
+}
+
+/** Brand Positioning, Brand Persona, Show and Use: the first version's steps until they are rebuilt (plan §9). */
+const LATER_STEPS: Step[] = [
   {
     id: 'customers',
-    phase: 'understand',
+    pillar: 'positioning',
+    part: 'audience',
     title: l('Customers', 'Kundschaft'),
     question: l('Who buys from us, and what is their problem?', 'Wer kauft bei uns, und was ist ihr Problem?'),
     help: l(
@@ -209,7 +124,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'market',
-    phase: 'understand',
+    pillar: 'positioning',
+    part: 'market',
     title: l('Market', 'Markt'),
     question: l('What else could they choose?', 'Was könnten sie stattdessen wählen?'),
     help: l(
@@ -249,178 +165,9 @@ export const STEPS: Step[] = [
     ],
   },
   {
-    id: 'purpose',
-    phase: 'define',
-    title: l('Purpose', 'Zweck'),
-    question: l('Why do we exist?', 'Warum gibt es uns?'),
-    help: l('Start with what you contribute, then say what changes for people because of it.', 'Sagt zuerst, was ihr beitragt, und dann, was sich dadurch für andere ändert.'),
-    needs: ['purpose'],
-    after: ['customers'],
-    today: 'purpose',
-    good: l('A competitor could not sign this sentence unchanged.', 'Die Konkurrenz könnte diesen Satz nicht unverändert unterschreiben.'),
-    judge: {
-      fields: ['purpose'],
-      criterion: 'One sentence that names one contribution of this company and what changes for particular people because of it. A competitor in another niche could not sign it unchanged.',
-    },
-    suggest: { field: 'purpose', task: 'the purpose: one sentence saying what the company contributes and what changes for its customers because of it' },
-    weak: l('To deliver innovative solutions that empower businesses', 'Innovative Lösungen liefern, die Unternehmen voranbringen'),
-    better: ex(
-      l('To simplify the running of a small practice, so that therapists spend their time on patients.', 'Wir machen den Alltag kleiner Praxen einfacher, damit Therapeut:innen Zeit für ihre Patient:innen haben.'),
-      l('To build kitchens that fit the house, so that old houses stay lived in.', 'Wir bauen Küchen, die zum Haus passen, damit alte Häuser bewohnt bleiben.'),
-      l('To get families talking before they sign, so that the firm and the family both survive.', 'Wir bringen Familien ins Gespräch, bevor sie unterschreiben, damit Betrieb und Familie überleben.'),
-    ),
-    fields: [
-      {
-        id: 'contribution',
-        label: l('We…', 'Wir …'),
-        hint: l('One verb. Two verbs mean two companies.', 'Ein Verb. Zwei Verben sind zwei Firmen.'),
-        type: 'line',
-        ex: ex(
-          l('simplify the running of a small practice', 'machen den Alltag kleiner Praxen einfacher'),
-          l('build kitchens that fit the house', 'bauen Küchen, die zum Haus passen'),
-          l('get families talking before they sign', 'bringen Familien ins Gespräch, bevor sie unterschreiben'),
-        ),
-      },
-      {
-        id: 'impact',
-        label: l('so that…', 'damit …'),
-        type: 'line',
-        ex: ex(
-          l('therapists spend their time on patients', 'Therapeut:innen Zeit für ihre Patient:innen haben'),
-          l('old houses stay lived in', 'alte Häuser bewohnt bleiben'),
-          l('the firm and the family both survive', 'Betrieb und Familie überleben'),
-        ),
-      },
-      { id: 'purpose', label: l('Our purpose', 'Unser Zweck'), type: 'text', result: true, join: l('To {contribution}, so that {impact}.', 'Wir {contribution}, damit {impact}.') },
-    ],
-  },
-  {
-    id: 'vision',
-    phase: 'define',
-    title: l('Vision', 'Vision'),
-    question: l('Where are we going?', 'Wohin wollen wir?'),
-    help: l('Describe what a visitor would see, not how it feels.', 'Beschreibt, was jemand sehen würde, nicht wie es sich anfühlt.'),
-    needs: ['vision'],
-    after: ['purpose'],
-    today: 'vision',
-    good: l('Someone could check later whether it came true.', 'Man könnte später nachsehen, ob es eingetreten ist.'),
-    judge: {
-      fields: ['vision'],
-      criterion: 'One sentence describing a future state of the world or of the company’s place with its customers that someone could later check. Being "leading", "the best" or "successful" is not a state anyone can check.',
-    },
-    suggest: { field: 'vision', task: 'the vision: one sentence describing the state the company wants to reach, concrete enough to check later' },
-    weak: l('To be a leading global provider', 'Ein weltweit führender Anbieter sein'),
-    better: BETTER.vision,
-    fields: [
-      {
-        id: 'now',
-        label: l('Today', 'Heute'),
-        type: 'line',
-        ex: ex(l('12 practices in one city', '12 Praxen in einer Stadt'), l('20 kitchens a year, all by word of mouth', '20 Küchen im Jahr, alle durch Empfehlung'), l('Ten handovers a year, most of them late', 'Zehn Übergaben im Jahr, die meisten zu spät')),
-      },
-      {
-        id: 'later',
-        label: l('In five years', 'In fünf Jahren'),
-        type: 'line',
-        ex: ex(
-          l('2,000 practices, half of them by referral', '2.000 Praxen, die Hälfte durch Empfehlung'),
-          l('Booked a year ahead, two apprentices every year', 'Ein Jahr im Voraus ausgebucht, jedes Jahr zwei Lehrlinge'),
-          l('Families call five years before the handover', 'Familien melden sich fünf Jahre vor der Übergabe'),
-        ),
-      },
-      { id: 'vision', label: l('Our vision', 'Unsere Vision'), type: 'text', result: true, ex: BETTER.vision },
-    ],
-  },
-  {
-    id: 'values',
-    phase: 'define',
-    title: l('Values', 'Werte'),
-    question: l('How do we behave, even when it costs us?', 'Wie verhalten wir uns, auch wenn es uns etwas kostet?'),
-    help: l('Pick freely, then keep three. A value that never costs anything is only a nice word.', 'Wählt frei aus und behaltet dann drei. Ein Wert, der nie etwas kostet, ist nur ein schönes Wort.'),
-    needs: ['values'],
-    today: 'values',
-    good: l('Each value has cost us something, or would.', 'Jeder Wert hat uns schon etwas gekostet oder würde es.'),
-    judge: {
-      fields: ['values'],
-      criterion: 'Each value is explained by behaviour someone could watch the company do, and what it costs is a real loss (money, time, customers). A value explained by itself or by praise is not good.',
-    },
-    weak: l('Integrity: we act with integrity in everything we do', 'Integrität: Wir handeln in allem integer'),
-    better: ex(
-      l('Honesty: the full price is on the first page. We lose deals to hidden fees.', 'Ehrlichkeit: Der volle Preis steht auf der ersten Seite. Wir verlieren Aufträge an versteckte Gebühren.'),
-      l('Craft: we repair what we built, for as long as we exist. Nobody pays for those hours.', 'Handwerk: Wir reparieren, was wir gebaut haben, solange es uns gibt. Diese Stunden zahlt niemand.'),
-      l('Independence: we take no commission from anyone. We earn less per client.', 'Unabhängigkeit: Wir nehmen von niemandem Provision. Wir verdienen weniger pro Mandat.'),
-    ),
-    fields: [
-      {
-        id: 'valuePool',
-        label: l('What feels right?', 'Was fühlt sich richtig an?'),
-        type: 'chips',
-        aid: true,
-        options: [
-          { id: 'honesty', label: l('Honesty', 'Ehrlichkeit') },
-          { id: 'courage', label: l('Courage', 'Mut') },
-          { id: 'simplicity', label: l('Simplicity', 'Einfachheit') },
-          { id: 'craft', label: l('Craft', 'Handwerk') },
-          { id: 'speed', label: l('Speed', 'Tempo') },
-          { id: 'curiosity', label: l('Curiosity', 'Neugier') },
-          { id: 'independence', label: l('Independence', 'Unabhängigkeit') },
-          { id: 'openness', label: l('Openness', 'Offenheit') },
-          { id: 'privacy', label: l('Privacy', 'Privatsphäre') },
-          { id: 'responsibility', label: l('Responsibility', 'Verantwortung') },
-          { id: 'fairness', label: l('Fairness', 'Fairness') },
-          { id: 'care', label: l('Care', 'Fürsorge') },
-          { id: 'reliability', label: l('Reliability', 'Verlässlichkeit') },
-          { id: 'playfulness', label: l('Playfulness', 'Verspieltheit') },
-          { id: 'focus', label: l('Focus', 'Fokus') },
-          { id: 'generosity', label: l('Generosity', 'Großzügigkeit') },
-          { id: 'respect', label: l('Respect', 'Respekt') },
-          { id: 'sustainability', label: l('Sustainability', 'Nachhaltigkeit') },
-          { id: 'community', label: l('Community', 'Gemeinschaft') },
-          { id: 'precision', label: l('Precision', 'Genauigkeit') },
-        ],
-      },
-      {
-        id: 'values',
-        label: l('Our three values', 'Unsere drei Werte'),
-        type: 'rows',
-        min: 3,
-        max: 3,
-        result: true,
-        columns: [
-          {
-            id: 'name',
-            label: l('Value', 'Wert'),
-            ex: [
-              ex(l('Simplicity', 'Einfachheit'), l('Craft', 'Handwerk'), l('Independence', 'Unabhängigkeit')),
-              ex(l('Honesty', 'Ehrlichkeit'), l('Honesty', 'Ehrlichkeit'), l('Patience', 'Geduld')),
-              ex(l('Care', 'Fürsorge'), l('Reliability', 'Verlässlichkeit'), l('Discretion', 'Diskretion')),
-            ],
-          },
-          {
-            id: 'means',
-            label: l('What you can watch us do', 'Woran man es sieht'),
-            ex: [
-              ex(l('There is one way to do each thing.', 'Für jede Sache gibt es genau einen Weg.'), l('We repair what we built.', 'Wir reparieren, was wir gebaut haben.'), l('We take no commission.', 'Wir nehmen keine Provision.')),
-              ex(l('The full price is on the first page.', 'Der volle Preis steht auf der ersten Seite.'), l('We say when a cheaper way is enough.', 'Wir sagen, wenn es auch billiger geht.'), l('We wait until everyone has spoken.', 'Wir warten, bis alle geredet haben.')),
-              ex(l('A person answers within the hour.', 'Binnen einer Stunde antwortet ein Mensch.'), l('We come on the day we said.', 'Wir kommen an dem Tag, den wir genannt haben.'), l('We name no client without asking.', 'Wir nennen keine Mandantschaft ohne zu fragen.')),
-            ],
-          },
-          {
-            id: 'costs',
-            label: l('What it costs us', 'Was es uns kostet'),
-            ex: [
-              ex(l('We turn down custom features.', 'Wir lehnen Sonderwünsche ab.'), l('Hours nobody pays for.', 'Stunden, die niemand zahlt.'), l('We earn less per client.', 'Wir verdienen weniger pro Mandat.')),
-              ex(l('We lose deals to hidden fees.', 'Wir verlieren Aufträge an versteckte Gebühren.'), l('Smaller orders.', 'Kleinere Aufträge.'), l('Projects take longer.', 'Projekte dauern länger.')),
-              ex(l('We stop selling when support is full.', 'Wir verkaufen nichts, wenn der Support voll ist.'), l('We take on fewer jobs.', 'Wir nehmen weniger Aufträge an.'), l('Less to show to new clients.', 'Weniger zum Vorzeigen.')),
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
     id: 'audience',
-    phase: 'define',
+    pillar: 'positioning',
+    part: 'audience',
     title: l('Audience', 'Zielgruppe'),
     question: l('Who is this for, and what do they get?', 'Für wen ist das, und was haben sie davon?'),
     help: l('You already described your customer and their problem. Add what is better for them afterwards.', 'Eure Kundschaft und ihr Problem habt ihr schon beschrieben. Ergänzt, was danach für sie besser ist.'),
@@ -461,7 +208,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'difference',
-    phase: 'define',
+    pillar: 'positioning',
+    part: 'market',
     title: l('Difference', 'Unterschied'),
     question: l('What do they get only from us?', 'Was bekommen sie nur bei uns?'),
     help: l('First what every provider has to offer, then the one thing that sets you apart.', 'Erst, was alle anbieten müssen. Dann das eine, das euch unterscheidet.'),
@@ -499,7 +247,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'proof',
-    phase: 'define',
+    pillar: 'positioning',
+    part: 'market',
     title: l('Proof', 'Beweis'),
     question: l('Why should anyone believe it?', 'Warum sollte man uns das glauben?'),
     help: l('Things that exist: numbers, work, people, guarantees. One is enough to start.', 'Dinge, die es gibt: Zahlen, Arbeiten, Menschen, Garantien. Einer reicht für den Anfang.'),
@@ -542,7 +291,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'personality',
-    phase: 'speak',
+    pillar: 'persona',
+    part: 'personality',
     title: l('Personality', 'Charakter'),
     question: l('If we were a person, who would we be?', 'Wären wir ein Mensch, wer wären wir?'),
     help: l('Describe someone your customer would like to have around. The "but not" is the real rule.', 'Beschreibt jemanden, den eure Kundschaft gern um sich hätte. Das „aber nicht“ ist die eigentliche Regel.'),
@@ -584,7 +334,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'voice',
-    phase: 'speak',
+    pillar: 'persona',
+    part: 'voice',
     title: l('Voice', 'Sprache'),
     question: l('How does this person talk?', 'Wie spricht dieser Mensch?'),
     help: l('Rewrite at least one real text. It shows more than any description.', 'Schreibt mindestens einen echten Text um. Das zeigt mehr als jede Beschreibung.'),
@@ -651,7 +402,8 @@ export const STEPS: Step[] = [
   },
   {
     id: 'messages',
-    phase: 'speak',
+    pillar: 'persona',
+    part: 'tagline',
     title: l('Messages', 'Botschaften'),
     question: l('What do we always say?', 'Was sagen wir immer?'),
     help: l('Write a few taglines, even ones you dislike. Cross out any a competitor could use.', 'Schreibt ein paar Slogans, auch solche, die euch nicht gefallen. Streicht alle, die auch die Konkurrenz nutzen könnte.'),
@@ -703,7 +455,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'canvas',
-    phase: 'speak',
+    pillar: 'persona',
     title: l('Check', 'Prüfung'),
     question: l('Does it fit together, and do others get it?', 'Passt es zusammen, und verstehen es andere?'),
     help: l('Read the canvas aloud, as if to a new colleague. Click a box to change it.', 'Lest die Übersicht laut vor, wie für eine neue Kollegin. Klickt auf ein Feld, um es zu ändern.'),
@@ -732,7 +484,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'idea',
-    phase: 'show',
+    pillar: 'show',
     title: l('Idea', 'Idee'),
     question: l('What one visual idea says who we are?', 'Welche eine Bildidee zeigt, wer wir sind?'),
     help: l(
@@ -791,7 +543,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'elements',
-    phase: 'show',
+    pillar: 'show',
     title: l('Elements', 'Elemente'),
     question: l('Which elements carry the idea?', 'Welche Elemente tragen die Idee?'),
     help: l('Keep what customers already recognise. A few elements should be unmistakably yours; the rest stays quiet.', 'Behaltet, was man schon wiedererkennt. Ein paar Elemente sollen unverwechselbar sein, der Rest bleibt ruhig.'),
@@ -853,7 +605,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'rules',
-    phase: 'show',
+    pillar: 'show',
     title: l('Rules', 'Regeln'),
     question: l('What always applies, and what never?', 'Was gilt immer, und was nie?'),
     help: l('Short rules that a new colleague can follow without asking.', 'Kurze Regeln, die eine neue Kollegin ohne Nachfragen befolgen kann.'),
@@ -899,7 +651,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'real',
-    phase: 'show',
+    pillar: 'show',
     title: l('Check', 'Prüfung'),
     question: l('Does it work on real things?', 'Funktioniert es an echten Dingen?'),
     help: l('Try the look on things you really use: your website and an offer, or a van, a sign and an invoice.', 'Probiert das Aussehen an Dingen aus, die ihr wirklich nutzt: Website und Angebot oder Transporter, Schild und Rechnung.'),
@@ -934,7 +686,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'touchpoints',
-    phase: 'use',
+    pillar: 'use',
     title: l('Touchpoints', 'Berührungspunkte'),
     question: l('Where do people meet us?', 'Wo begegnet man uns?'),
     help: l('Start with what customers see most often. Change those first.', 'Fangt mit dem an, was man am häufigsten sieht. Ändert das zuerst.'),
@@ -968,7 +720,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'introduce',
-    phase: 'use',
+    pillar: 'use',
     title: l('Introduce', 'Einführen'),
     question: l('How does the team learn it?', 'Wie lernt das Team es kennen?'),
     help: l('The team first, then the public. Nobody can live a brand they read about on the website.', 'Erst das Team, dann alle anderen. Niemand kann eine Marke leben, von der man auf der Website erfährt.'),
@@ -1007,7 +759,7 @@ export const STEPS: Step[] = [
   },
   {
     id: 'care',
-    phase: 'use',
+    pillar: 'use',
     title: l('Care', 'Pflege'),
     question: l('Who looks after it?', 'Wer kümmert sich darum?'),
     help: l('A guideline without an owner is soon out of date.', 'Ein Leitfaden, um den sich niemand kümmert, ist bald veraltet.'),
@@ -1029,6 +781,8 @@ export const STEPS: Step[] = [
     ],
   },
 ]
+
+export const STEPS: Step[] = [START, ...CORE_STEPS, ...LATER_STEPS]
 
 /** The canvas: one line per box, and which boxes have to fit each other. */
 export const CANVAS_BOXES = ['purpose', 'audience', 'personality', 'vision', 'difference', 'voice', 'values', 'proof', 'messages'] as const

@@ -15,6 +15,7 @@ export class GuideError extends Error {
 }
 
 export const GUIDE_TEXT_MAX = 2_000
+export const GUIDE_LINE_MAX = 300
 export const GUIDE_PICTURE_MAX_BYTES = 1_500_000
 export const GUIDE_PICTURE_TYPES = ['image/webp', 'image/png', 'image/jpeg'] as const
 
@@ -33,7 +34,11 @@ function schemaOf(f: Field): z.ZodType<Answer> {
     case 'cards':
       return oneOf(f.options.map((o) => o.id))
     case 'chips':
+    case 'circle':
       return z.array(z.enum(f.options.map((o) => o.id) as [string, ...string[]])).max(f.max ?? f.options.length)
+    case 'lines':
+      // The form keeps an empty line while one is being written; only the filled ones count.
+      return z.array(z.string().max(GUIDE_LINE_MAX)).max(f.max + 1)
     case 'scales':
       return z.array(z.partialRecord(z.enum(f.options.map((o) => o.id) as [string, ...string[]]), z.enum(['1', '2', '3', '4', '5', '6']))).max(1) as unknown as z.ZodType<Answer>
     case 'image':
