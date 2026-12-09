@@ -61,8 +61,17 @@ test.describe('email inbox', () => {
     const heading = page.getByRole('heading', { name: plainSubject })
     await expect(heading).toBeFocused()
     await expect(page.getByTestId('inbox-text-body')).toContainText('here are the numbers for Q3.')
-    await expect(plainItem).toHaveAttribute('data-unread', 'false')
+    // The open mail takes the list's place (wish 1af6fc32): no list beside it.
+    await expect(page.getByTestId('inbox-panes')).toHaveAttribute('data-view', 'mail')
+    await expect(plainItem).toHaveCount(0)
     await expect(page.getByTestId('inbox-folder-inbox-unread')).toHaveText('1 unread')
+    // Back returns to the full-width list; the mail is read there.
+    await page.getByTestId('inbox-back').click()
+    await expect(page).not.toHaveURL(/[?&]m=/)
+    await expect(page.getByTestId('inbox-panes')).toHaveAttribute('data-view', 'list')
+    await expect(plainItem).toHaveAttribute('data-unread', 'false')
+    await plainItem.click()
+    await expect(heading).toBeFocused()
 
     // ── Spam: gone from the Inbox, found under Spam.
     await page.getByTestId('inbox-move-spam').click()
@@ -97,6 +106,8 @@ test.describe('email inbox', () => {
     await expect(page.getByTestId('inbox-html-body')).toHaveAttribute('srcdoc', /img-src data: \S+ https:"/)
 
     // ── New mail arrives while the page is open (live stream → reload of the list).
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('inbox-panes')).toHaveAttribute('data-view', 'list')
     const late = await seed(page, email, [{ subject: `Late news ${stamp}`, from: { name: null, address: 'late@sender.example' }, text: 'Just now.' }])
     await expect(page.getByTestId(`inbox-item-${late.messages[0]!.id}`)).toContainText(`Late news ${stamp}`)
 

@@ -55,7 +55,7 @@ async function expectMemoryTab(page: Page, tab: string, title: RegExp): Promise<
   await expect(page).toHaveTitle(title)
 }
 
-test('Memory is one module page: nav → Tasks → sub-pages → what the brain knows → task → complete it', async ({
+test('Memory is one module page: nav → Projects → sub-pages → what the brain knows → task → complete it', async ({
   page,
   context,
 }) => {
@@ -63,21 +63,25 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
   await page.setViewportSize({ width: 1280, height: 860 })
   const ownerId = await newOwner(context, page)
 
-  await test.step('open Projects from the navigation: Active, it lands on Tasks (wish b3333130)', async () => {
+  await test.step('open Projects from the navigation: Active, it lands on Projects with my todos (Projects GTD S2)', async () => {
     await page.goto('/')
     const navEntry = page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory')
     await expect(navEntry).toHaveAttribute('href', '/m/memory')
     await expect(navEntry).toHaveText(/Projects/)
     await navEntry.click()
-    await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
-    await expectMemoryTab(page, 'tasks', /^Tasks · Projects · eigenEnterprise$/)
+    await expect(page).toHaveURL(/\/m\/memory\/projects$/)
+    await expectMemoryTab(page, 'projects', /^Projects · Projects · eigenEnterprise$/)
+    // S2 merged the Tasks tab into Projects: no Tasks tab, the todos are a section of the page.
+    await expect(page.getByTestId('memory-tab-tasks')).toHaveCount(0)
+    await expect(page.getByTestId('company-projects')).toBeVisible()
+    await expect(page.getByTestId('projects-todos')).toBeVisible()
     await expect(page.getByTestId('module-status')).toHaveText('Active')
     await expect(page.getByText('Not active')).toHaveCount(0)
     await expect(page.getByTestId('my-work')).toBeVisible()
     await expect(page.getByTestId('memory-tab-description')).toHaveText(
-      'Everything assigned to you, and where it comes from.',
+      'An outcome with several steps.',
     )
-    await page.screenshot({ path: `${SHOTS}/tasks-landing.png`, fullPage: true })
+    await page.screenshot({ path: `${SHOTS}/projects-landing.png`, fullPage: true })
   })
 
   await test.step('the Ask bar brain opens the Company brain; its Settings saves one', async () => {
@@ -105,21 +109,16 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
 
   // The Company brain's pages carry their own tabs: back to Projects through the sidebar.
   await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
-  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
-  for (const [tab, path, title] of [
-    ['tasks', '/m/memory/tasks', /^Tasks · Projects · eigenEnterprise$/],
-    ['projects', '/m/memory/projects', /^Projects · Projects · eigenEnterprise$/],
-  ] as const) {
-    await test.step(`sub-page ${tab}`, async () => {
-      await page.getByTestId(`memory-tab-${tab}`).click()
-      await expect(page).toHaveURL(new RegExp(`${path}$`))
-      await expectMemoryTab(page, tab, title)
-      // Settled means hydrated; 'networkidle' never comes while the shell's
-      // call feed (SSE, /api/calls/stream) is open.
-      await waitForHydration(page)
-      await page.screenshot({ path: `${SHOTS}/${tab}.png`, fullPage: true })
-    })
-  }
+  await expect(page).toHaveURL(/\/m\/memory\/projects$/)
+  await test.step('the old Tasks URL redirects to the todos on Projects', async () => {
+    await page.goto('/m/memory/tasks')
+    await expect(page).toHaveURL(/\/m\/memory\/projects#todos$/)
+    await expectMemoryTab(page, 'projects', /^Projects · Projects · eigenEnterprise$/)
+    // Settled means hydrated; 'networkidle' never comes while the shell's
+    // call feed (SSE, /api/calls/stream) is open.
+    await waitForHydration(page)
+    await page.screenshot({ path: `${SHOTS}/projects.png`, fullPage: true })
+  })
 
   await page.goto('/m/memory/capture')
   // A tap before hydration does nothing (the Ask bar is focused by a handler).
@@ -140,7 +139,7 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
   // What the brain stores for "TODO: call the printer …" with a real model: a
   // task thought plus its due date. Seeded here because the mock cannot.
   const summary = `Call the printer about the flyer order ${stamp}`
-  await test.step('the thought shows under What the brain knows, its task under Tasks', async () => {
+  await test.step('the thought shows under What the brain knows, its task under My todos', async () => {
     const [row] = await sql()`
       insert into thought (user_id, raw_text, normalized_text, lexical_text, category,
         capture_source, enrich_queue_status, enriched_at)
@@ -165,14 +164,14 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
     await page.screenshot({ path: `${SHOTS}/brain-knows.png`, fullPage: true })
 
     await page.getByTestId('shell-sidebar').getByTestId('shell-nav-memory').click()
-    await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
-    await page.getByRole('tab', { name: /to\s*do/i }).click()
+    await expect(page).toHaveURL(/\/m\/memory\/projects$/)
+    await page.getByTestId('projects-todos').getByRole('tab', { name: /to\s*do/i }).click()
     const row2 = page.getByRole('button', { name: new RegExp(`flyer order ${stamp}`) }).first()
     await expect(row2).toBeVisible({ timeout: 30_000 })
     await page.screenshot({ path: `${SHOTS}/tasks-with-task.png`, fullPage: true })
   })
 
-  await test.step('complete the task from the Tasks page', async () => {
+  await test.step('complete the task from My todos', async () => {
     const row2 = page.getByRole('button', { name: new RegExp(`flyer order ${stamp}`) }).first()
     const markDone = row2.locator('xpath=..').getByRole('button', { name: /Mark done/i })
     const action = page.waitForResponse(
@@ -201,8 +200,8 @@ test('Memory is one module page: nav → Tasks → sub-pages → what the brain 
 
   await test.step('phone width: header and sub-navigation fit', async () => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/m/memory/tasks')
+    await page.goto('/m/memory/projects')
     await expect(page.getByTestId('memory-nav')).toBeVisible()
-    await page.screenshot({ path: `${SHOTS}/phone-tasks.png` })
+    await page.screenshot({ path: `${SHOTS}/phone-projects.png` })
   })
 })

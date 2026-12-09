@@ -81,6 +81,9 @@ test('reply threads and stays out of the company log; new mail to two; forward w
   const sentId = new URL(page.url()).searchParams.get('m')!
   await expect(page.getByTestId(`inbox-thread-${numbers.id}`)).toBeVisible()
   await expect(page.getByTestId(`inbox-thread-${sentId}`)).toContainText('Thanks, Mara!')
+  // The open mail replaces the list (wish 1af6fc32); Back shows Sent with the copy.
+  await page.getByTestId('inbox-back').click()
+  await expect(page).toHaveURL(/[?&]folder=sent/)
   await expect(page.getByTestId(`inbox-item-${sentId}`)).toContainText(`Re: Numbers ${stamp}`)
 
   // ── The fake transport got exactly one raw mail, From the mailbox, threaded.

@@ -46,6 +46,7 @@
   import TimelineProjectAssignDialog from './timeline-project-assign-dialog.svelte'
   import TimelineProjectsView from './timeline-projects-view.svelte'
   import TimelineTasksView from './timeline-tasks-view.svelte'
+  import TimelineUnassignedTasks from './timeline-unassigned-tasks.svelte'
 
   type Props = {
     mode: 'tasks' | 'projects'
@@ -572,6 +573,19 @@
           onLongPress={openProjectAssign}
           onGoToOverdue={goToOverdue}
         />
+        {#if nowSegment === 'todo' && data.unassignedItems.length > 0}
+          <!-- The Inbox of the todos (plan/phase-projects-gtd.md): tasks in no project, each with Assign.
+               It lived on the old Projects tab (timeline-projects-view); S2 moved the todos here. -->
+          <div class="shrink-0 px-3">
+            <TimelineUnassignedTasks
+              tasks={data.unassignedItems}
+              {updatingEventId}
+              {onQuickAction}
+              onGoToTask={goToTaskFromProjects}
+              onAssign={openProjectAssign}
+            />
+          </div>
+        {/if}
         {#if nowSegment === 'todo'}
           <div class="shrink-0 pb-28">
             <TemporalTimelineNudge onAccept={onReschedule} />
