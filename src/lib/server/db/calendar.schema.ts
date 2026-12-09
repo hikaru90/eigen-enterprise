@@ -258,7 +258,8 @@ export const calendarConnections = pgTable(
     memberId: text('member_id').notNull(),
     provider: text('provider', { enum: ['google', 'microsoft'] }).notNull(),
     accountEmail: text('account_email'),
-    refreshTokenSealed: text('refresh_token_sealed').notNull(),
+    /** Pre-host tokens only (migration 0255): connections made since keep theirs in oauth_grants. */
+    refreshTokenSealed: text('refresh_token_sealed'),
     accessTokenSealed: text('access_token_sealed'),
     accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
     syncCursor: text('sync_cursor'),

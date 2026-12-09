@@ -189,6 +189,9 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/mcp',
   // The top bar's bell: notifications.inbox / mark_read, part of the shell, not a plugin.
   '/api/notifications',
+  // The host OAuth service's generic callback (plan/phase-seo-modules.md S5): it refuses a sign-in
+  // whose module is switched off itself.
+  '/api/oauth',
   '/api/onboarding',
   '/api/people',
   '/api/profile',

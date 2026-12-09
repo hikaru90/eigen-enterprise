@@ -504,6 +504,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   calendar_company_settings: full,
   calendar_connections: fullWith('refresh_token_sealed', 'access_token_sealed'),
   calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
+  oauth_grants: fullWith('refresh_token_sealed', 'access_token_sealed'),
+  oauth_states: excluded('OAuth sign-ins in flight (ten minutes)'),
   calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),
 
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -
