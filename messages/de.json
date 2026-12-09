@@ -3611,6 +3611,7 @@
   "calls_view_invite": "Leute von außen einladen",
   "calls_view_close_invite": "Einladungen schließen",
   "calls_view_mute": "Stummschalten",
+  "calls_view_muted_hint": "Du bist stummgeschaltet. Klick, um die Stummschaltung aufzuheben.",
   "calls_view_unmute": "Stummschaltung aufheben",
   "calls_view_camera_off": "Kamera ausschalten",
   "calls_view_camera_on": "Kamera einschalten",

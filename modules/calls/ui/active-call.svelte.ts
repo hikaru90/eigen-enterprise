@@ -32,7 +32,7 @@ import { MediaError, type CallRoom, type RoomSignal } from './room'
  * mini call followed the person around the app — Contribute round 4.)
  *
  * The call ends only by: the hang-up button (hangUp), the tab closing or
- * being left (pagehide → keepalive hang-up), the call page going away
+ * being left (a pagehide that is not persisted → keepalive hang-up; a phone switching apps keeps the call), the call page going away
  * (close), or the call ending on the server. One call at a time in a tab:
  * opening another while in one is refused ('busy'); across tabs, the call
  * tab tells the others (call-presence.svelte.ts, fed by subscribe).
@@ -48,11 +48,24 @@ export type MediaDevicesLike = {
   removeEventListener(type: 'devicechange', fn: () => void): void
 }
 
+/** What the call needs of a PageTransitionEvent: persisted = kept in the back/forward cache, not left. */
+export type PageHide = { persisted: boolean }
+
 export type CallEnv = {
   win: {
-    addEventListener(type: 'pagehide', fn: () => void): void
-    removeEventListener(type: 'pagehide', fn: () => void): void
+    addEventListener(type: 'pagehide', fn: (e: PageHide) => void): void
+    removeEventListener(type: 'pagehide', fn: (e: PageHide) => void): void
   }
+  /** The page's visibility (a phone switching apps hides it, coming back shows it). */
+  doc: {
+    readonly visibilityState: 'visible' | 'hidden'
+    addEventListener(type: 'visibilitychange', fn: () => void): void
+    removeEventListener(type: 'visibilitychange', fn: () => void): void
+  }
+  /** The system's media controls (navigator.mediaSession); null where the browser has none. */
+  mediaSession: { show(title: string): void; clear(): void } | null
+  /** A screen wake lock; request resolves its release. null where the browser has none. */
+  wakeLock: { request(): Promise<() => Promise<void>> } | null
   /** null: this browser offers no media devices API (e.g. not a secure context). */
   media: MediaDevicesLike | null
   storage: DeviceStorage
@@ -71,6 +84,13 @@ export type OpenResult = 'joining' | 'here' | 'busy'
 
 export type StartWith = { microphone: boolean; camera: boolean }
 
+/** Loudness (0–1, micLevelFromSamples) that counts as speaking into a muted microphone. */
+export const MUTED_SPEECH_LEVEL = 0.12
+/** Speaking this long while muted shows "You're muted". */
+export const MUTED_SPEECH_MS = 500
+/** Silence this long hides it again. */
+export const MUTED_SILENCE_MS = 2500
+
 type Selected = Record<DeviceKind, string | null>
 const noneSelected = (): Selected => ({ audioinput: null, audiooutput: null, videoinput: null })
 
@@ -88,6 +108,7 @@ export class ActiveCall {
   #media = $state<MediaSettings>({ ...DEFAULT_MEDIA })
   #canChooseSpeaker = $state(false)
   #canShareScreen = $state(false)
+  #mutedButSpeaking = $state(false)
 
   readonly #deps: ActiveCallDeps
   #env: CallEnv | null = null
@@ -101,6 +122,14 @@ export class ActiveCall {
   /** /hangup was sent for the current call: never twice. */
   #hungUp = false
   #listening = false
+  /** Releases the screen wake lock (null: none held). */
+  #releaseWakeLock: (() => Promise<void>) | null = null
+  /** Stops listening to my muted microphone (null: not listening). */
+  #stopMutedListen: (() => void) | null = null
+  /** Bumped on every start/stop, so a listen that resolves late is stopped at once. */
+  #mutedListenTurn = 0
+  #loudSince: number | null = null
+  #quietSince: number | null = null
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- subscriber callbacks are never rendered
   #listeners = new Set<() => void>()
 
@@ -146,6 +175,10 @@ export class ActiveCall {
   }
   get canShareScreen() {
     return this.#canShareScreen
+  }
+  /** My microphone is muted and I have been speaking into it: show "You're muted". */
+  get mutedButSpeaking() {
+    return this.#mutedButSpeaking
   }
   /** Joining or in the call (not ended, not failed). */
   get inCall() {
@@ -244,7 +277,14 @@ export class ActiveCall {
           detail: err instanceof Error ? err.message : String(err),
         })
     }
+    if (device === 'microphone') this.#syncMutedListen()
     if (on && device !== 'screen') await this.refreshDevices()
+  }
+
+  /** The "You're muted" hint was clicked: unmute. */
+  unmuteFromHint(): Promise<void> {
+    this.#mutedButSpeaking = false
+    return this.turn('microphone', true)
   }
 
   /** Use this microphone / speaker / camera from now on, and remember it for this browser. */
@@ -335,7 +375,26 @@ export class ActiveCall {
 
   // ── internals ────────────────────────────────────────────────────────────
 
-  readonly #onPageHide = () => void this.#leave(true)
+  /** Leaving the page ends the call; a page kept in the back/forward cache (persisted) is not left. */
+  readonly #onPageHide = (e: PageHide) => {
+    if (!e.persisted) void this.#leave(true)
+  }
+  /** Back from another app: sound, microphone and wake lock again. */
+  readonly #onVisibility = () => {
+    if (this.#env?.doc.visibilityState !== 'visible') return
+    const room = this.#room
+    if (!room || this.#s.phase !== 'connected') return
+    room
+      .resume()
+      .then((plays) => {
+        if (this.#room === room) this.#audioBlocked = !plays
+      })
+      .catch((err: unknown) => {
+        console.error('[calls] resuming the call after the page came back failed', err)
+        if (this.#room === room) this.#audioBlocked = true
+      })
+    this.#holdWakeLock()
+  }
   readonly #onDeviceChange = () => void this.refreshDevices()
 
   #dispatch(e: CallEvent) {
@@ -360,7 +419,9 @@ export class ActiveCall {
       case 'reconnected':
         return this.#dispatch({ type: sig.type })
       case 'media':
-        return this.#dispatch({ type: 'media', device: sig.device, on: sig.on })
+        this.#dispatch({ type: 'media', device: sig.device, on: sig.on })
+        if (sig.device === 'microphone') this.#syncMutedListen()
+        return
       case 'audio':
         this.#audioBlocked = sig.blocked
         return
@@ -370,6 +431,7 @@ export class ActiveCall {
         this.#speaker = null
         this.#audioBlocked = false
         this.#stopListening()
+        this.#stopMutedListening()
         const call = this.#call
         if (sig.reason === 'call_over' && call) {
           this.#deps.client
@@ -383,10 +445,53 @@ export class ActiveCall {
     }
   }
 
+  /** Listen to my microphone while it is muted in a connected call; stop otherwise. */
+  #syncMutedListen() {
+    const room = this.#room
+    const want = !!room && this.#s.phase === 'connected' && !this.#s.mic
+    if (!want) return this.#stopMutedListening()
+    if (this.#stopMutedListen || !room) return
+    const turn = ++this.#mutedListenTurn
+    this.#stopMutedListen = () => {} // starting: never twice
+    room
+      .listenWhileMuted((level) => this.#onMutedLevel(level))
+      .then((stop) => {
+        if (turn === this.#mutedListenTurn) this.#stopMutedListen = stop
+        else stop()
+      })
+      .catch((err: unknown) => {
+        if (turn === this.#mutedListenTurn) this.#stopMutedListen = null
+        console.error('[calls] listening to the muted microphone failed', err)
+      })
+  }
+
+  #stopMutedListening() {
+    this.#mutedListenTurn++
+    this.#stopMutedListen?.()
+    this.#stopMutedListen = null
+    this.#loudSince = null
+    this.#quietSince = null
+    this.#mutedButSpeaking = false
+  }
+
+  #onMutedLevel(level: number) {
+    const now = Date.now()
+    if (level >= MUTED_SPEECH_LEVEL) {
+      this.#quietSince = null
+      this.#loudSince ??= now
+      if (now - this.#loudSince >= MUTED_SPEECH_MS) this.#mutedButSpeaking = true
+    } else {
+      this.#loudSince = null
+      this.#quietSince ??= now
+      if (now - this.#quietSince >= MUTED_SILENCE_MS) this.#mutedButSpeaking = false
+    }
+  }
+
   #listen(env: CallEnv) {
     if (this.#listening) return
     this.#listening = true
     env.win.addEventListener('pagehide', this.#onPageHide)
+    env.doc.addEventListener('visibilitychange', this.#onVisibility)
     env.media?.addEventListener('devicechange', this.#onDeviceChange)
   }
 
@@ -394,7 +499,39 @@ export class ActiveCall {
     if (!this.#listening || !this.#env) return
     this.#listening = false
     this.#env.win.removeEventListener('pagehide', this.#onPageHide)
+    this.#env.doc.removeEventListener('visibilitychange', this.#onVisibility)
     this.#env.media?.removeEventListener('devicechange', this.#onDeviceChange)
+    this.#env.mediaSession?.clear()
+    this.#dropWakeLock()
+  }
+
+  /** In a call the system shows it as playing media (keeps the sound going in the background). */
+  #showInSystem(env: CallEnv) {
+    const call = this.#call
+    if (call) env.mediaSession?.show(call.title)
+    this.#holdWakeLock()
+  }
+
+  /** The screen stays on during the call; the browser drops the lock when hidden, so this runs again on visible. */
+  #holdWakeLock() {
+    const wakeLock = this.#env?.wakeLock
+    if (!wakeLock || !this.#listening) return
+    const previous = this.#releaseWakeLock
+    this.#releaseWakeLock = null
+    previous?.().catch((err: unknown) => console.error('[calls] releasing the wake lock failed', err))
+    wakeLock
+      .request()
+      .then((release) => {
+        if (this.#listening && !this.#releaseWakeLock) this.#releaseWakeLock = release
+        else void release()
+      })
+      .catch((err: unknown) => console.error('[calls] the screen wake lock was refused', err))
+  }
+
+  #dropWakeLock() {
+    const release = this.#releaseWakeLock
+    this.#releaseWakeLock = null
+    release?.().catch((err: unknown) => console.error('[calls] releasing the wake lock failed', err))
   }
 
   #detachRoom() {
@@ -404,6 +541,7 @@ export class ActiveCall {
   }
 
   #forget() {
+    this.#stopMutedListening()
     this.#detachRoom()
     this.#attempt++
     this.#call = null
@@ -475,6 +613,7 @@ export class ActiveCall {
         return
       }
       this.#dispatch({ type: 'connected' })
+      this.#showInSystem(env)
       this.#refresh()
       await this.#applyRemembered(room, env)
       if (stale()) return
@@ -484,8 +623,11 @@ export class ActiveCall {
       if (this.#startWith.microphone) await this.turn('microphone', true)
       if (stale()) return
       if (this.#startWith.camera) await this.turn('camera', true)
+      if (stale()) return
+      this.#syncMutedListen()
     } catch (err) {
       if (stale()) return
+      this.#stopMutedListening()
       this.#detachRoom()
       this.#stopListening()
       this.#dispatch({ type: 'failed', problem: problemOf(err) })
@@ -499,6 +641,7 @@ export class ActiveCall {
     const wasIn = this.inCall
     this.#attempt++
     this.#stopListening()
+    this.#stopMutedListening()
     if (wasIn) this.#dispatch({ type: 'disconnected', reason: 'hung_up' })
     this.#detachRoom()
     this.#participants = []
@@ -523,8 +666,27 @@ export class ActiveCall {
 /** The browser's side of the env (read when the first call starts). */
 export function browserCallEnv(): CallEnv {
   const media = navigator.mediaDevices ?? null
+  const session = 'mediaSession' in navigator ? navigator.mediaSession : null
+  const wakeLock = 'wakeLock' in navigator ? navigator.wakeLock : null
   return {
     win: window,
+    doc: document,
+    mediaSession: session && {
+      show(title) {
+        session.metadata = new MediaMetadata({ title })
+        session.playbackState = 'playing'
+      },
+      clear() {
+        session.metadata = null
+        session.playbackState = 'none'
+      },
+    },
+    wakeLock: wakeLock && {
+      async request() {
+        const sentinel = await wakeLock.request('screen')
+        return () => sentinel.release()
+      },
+    },
     media: media as MediaDevicesLike | null,
     storage: window.localStorage,
     canChooseSpeaker:
