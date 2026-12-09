@@ -230,3 +230,79 @@ export async function closureCounts(db: AppDatabase, opts: { since: Date }): Pro
     .groupBy(taskClosure.principalId)
   return rows.map((r) => ({ principalId: r.principalId, closed: Number(r.closed), applauseReceived: Number(r.applauseReceived) }))
 }
+
+/**
+ * The closure toasts (plan/phase-projects-gtd.md "Delivery of toasts"): each presence heartbeat
+ * carries the tab's cursor and gets the closures since it. The first beat (cursor null) starts at
+ * now and returns nothing, so a page load floods no backlog. Toasted: closes by people (never AI
+ * co-workers), never the viewer's own, and only while the viewer's switch is on
+ * (user_preference.task_closure_toasts_enabled). The cursor walks every row past it, toasted or
+ * not, so a viewer who switches toasts back on gets no backlog either. One query on
+ * task_closure_closed_at_idx.
+ */
+export type ClosureCursor = { at: string; id: string }
+
+export type ClosureToast = {
+  id: string
+  who: { id: string; name: string; picture: string | null }
+  /** Only for a shared closure; a private close toasts without its title. */
+  title: string | null
+  shared: boolean
+}
+
+const FEED_LIMIT = 50
+const NIL_UUID = '00000000-0000-0000-0000-000000000000'
+
+export function parseClosureCursor(raw: unknown): ClosureCursor | null {
+  if (raw === null) return null
+  const o = raw as Record<string, unknown> | undefined
+  if (!o || typeof o !== 'object' || typeof o.at !== 'string' || typeof o.id !== 'string' || Number.isNaN(Date.parse(o.at)))
+    throw new Error('closureCursor must be null or { at: ISO time, id: closure id }')
+  if (!/^[0-9a-f-]{36}$/i.test(o.id)) throw new Error('closureCursor.id must be a closure id')
+  return { at: o.at, id: o.id }
+}
+
+export async function closureToastsSince(
+  db: AppDatabase,
+  viewerId: string,
+  cursor: ClosureCursor | null,
+  now: Date = new Date(),
+): Promise<{ closures: ClosureToast[]; cursor: ClosureCursor }> {
+  if (!cursor) return { closures: [], cursor: { at: now.toISOString(), id: NIL_UUID } }
+  const rows = (await db.execute(sql`
+    SELECT c.id, c.principal_id, to_char(c.closed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at, c.shared, c.title_encrypted, u.name, u.image,
+      (u.kind = 'human' AND c.principal_id <> ${viewerId}
+        AND COALESCE((SELECT p.task_closure_toasts_enabled FROM user_preference p WHERE p.user_id = ${viewerId}), true)
+      ) AS toast
+    FROM task_closure c LEFT JOIN "user" u ON u.id = c.principal_id
+    WHERE (c.closed_at, c.id) > (${cursor.at}::timestamptz, ${cursor.id}::uuid)
+    ORDER BY c.closed_at, c.id
+    LIMIT ${FEED_LIMIT}
+  `)) as unknown as Array<{
+    id: string
+    principal_id: string
+    /** Microseconds kept, so the cursor never re-delivers a row. */
+    at: string
+    shared: boolean
+    title_encrypted: string | null
+    name: string | null
+    image: string | null
+    toast: boolean | null
+  }>
+  const last = rows.at(-1)
+  const next = last ? { at: last.at, id: last.id } : cursor
+  const closures = await Promise.all(
+    rows
+      .filter((r) => r.toast === true && r.name !== null)
+      .map(async (r) => ({
+        id: r.id,
+        who: { id: r.principal_id, name: r.name as string, picture: r.image },
+        shared: r.shared,
+        title:
+          r.shared && r.title_encrypted
+            ? await decryptCompanyValueVia(db, { userId: r.principal_id, ...SEAL, ciphertext: r.title_encrypted })
+            : null,
+      })),
+  )
+  return { closures, cursor: next }
+}

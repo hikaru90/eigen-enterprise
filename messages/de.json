@@ -6467,5 +6467,15 @@
   "task_applause_notice_private": "{name} applaudiert für eine private Aufgabe",
   "memory_project_assigned_tasks": "Zugewiesen",
   "memory_project_assigned_task_to": "{name} ist verantwortlich",
-  "memory_assigned_project": "Projekt: {label}"
+  "memory_assigned_project": "Projekt: {label}",
+  "task_closure_toast_shared": "{name} hat „{title}“ erledigt 👏",
+  "task_closure_toast_private": "{name} hat eine private Aufgabe erledigt 👏",
+  "task_closure_toast_many_one": "{name} hat {count} Aufgaben erledigt 👏",
+  "task_closure_toast_many_other": "{name} und 1 weitere Person haben {count} Aufgaben erledigt 👏",
+  "task_closure_toast_many_others": "{name} und {others} weitere haben {count} Aufgaben erledigt 👏",
+  "task_closure_toast_applaud": "Applaudieren",
+  "task_closure_toast_applauded": "Applaudiert",
+  "task_closure_toast_see": "Ansehen",
+  "task_closure_toast_dismiss": "Schließen",
+  "memory_settings_task_closure_toasts": "Zeig mir eine Meldung, wenn jemand aus dem Team eine Aufgabe erledigt"
 }

@@ -266,6 +266,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/memory/tasks ?/complete': tool('tasks.complete'),
   '/(nucleus)/m/memory/tasks ?/seen': tool('tasks.mark_seen'),
   '/api/capture/category POST': tool('memory.set_thought_category'),
+  '/api/tasks/closures/[closureId]/applause POST': tool('tasks.applaud'),
+  '/api/tasks/closures/[closureId]/applause DELETE': tool('tasks.unapplaud'),
   '/api/capture/confirm POST': tool('memory.capture_thought'),
   '/api/capture/edit POST': tool('memory.edit_thought'),
   '/api/capture/enrich-retry POST': tool('memory.retry_enrichment'),

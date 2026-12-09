@@ -6467,5 +6467,15 @@
   "task_applause_notice_private": "{name} applauded a private task",
   "memory_project_assigned_tasks": "Assigned",
   "memory_project_assigned_task_to": "{name} is responsible",
-  "memory_assigned_project": "Project: {label}"
+  "memory_assigned_project": "Project: {label}",
+  "task_closure_toast_shared": "{name} closed “{title}” 👏",
+  "task_closure_toast_private": "{name} closed a private task 👏",
+  "task_closure_toast_many_one": "{name} closed {count} tasks 👏",
+  "task_closure_toast_many_other": "{name} and 1 other closed {count} tasks 👏",
+  "task_closure_toast_many_others": "{name} and {others} others closed {count} tasks 👏",
+  "task_closure_toast_applaud": "Applaud",
+  "task_closure_toast_applauded": "Applauded",
+  "task_closure_toast_see": "See",
+  "task_closure_toast_dismiss": "Dismiss",
+  "memory_settings_task_closure_toasts": "Show a toast when a colleague closes a task"
 }
