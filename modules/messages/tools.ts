@@ -20,6 +20,7 @@ import {
   deleteMessage,
   editMessage,
   fileLinkAccess,
+  messageFiles,
   listConversations,
   listMessages,
   listThread,
@@ -178,6 +179,7 @@ export const MEMBER_TOOLS = [
   'messages.search',
   'messages.members',
   'messages.file_access',
+  'messages.download_all',
   'messages.open_dm',
   'messages.post',
   'messages.react',
@@ -340,6 +342,25 @@ export function createMessagesTools(
       handler: async (ctx, input) => ({
         files: await fileLinkAccess(await deps(), memberId(ctx), fileAccessInput.parse(input).message_id),
       }),
+    },
+    {
+      name: 'messages.download_all',
+      module: MESSAGES_MODULE_ID,
+      summary:
+        "All of a message's files at once (message_id): each file (fileId, name, size, canOpen — read one with drive.read) and downloadPath, the zip of every file you may open (signed in), or null when there is none.",
+      auditClass: 'read',
+      inputSchema: fileAccessInput,
+      permission: PERSON,
+      handler: async (ctx, input) => {
+        const messageId = fileAccessInput.parse(input).message_id
+        const { conversationId, files } = await messageFiles(await deps(), memberId(ctx), messageId)
+        return {
+          files,
+          downloadPath: files.some((f) => f.canOpen)
+            ? `/api/messages/conversations/${conversationId}/attachments/zip?message=${messageId}`
+            : null,
+        }
+      },
     },
     {
       name: 'messages.presence',

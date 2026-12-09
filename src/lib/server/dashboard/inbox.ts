@@ -91,7 +91,8 @@ async function calls(d: InboxDeps): Promise<Inbox['calls']> {
   return { upcoming: upcoming.slice(0, NEWEST), recaps: recaps.sort(byNewest).slice(0, NEWEST) }
 }
 
-type Occurrence = { key: string; title: string; start: string; end: string; allDay: boolean; ownerName: string }
+/** calendar.list's entry; a colleague's event (shown read-only in the calendar) has `event: null` and is not the person's day. */
+type Occurrence = { key: string; title: string; start: string; end: string; allDay: boolean; ownerName: string; event?: unknown }
 
 async function today(d: InboxDeps): Promise<Inbox['today']> {
   // The day in UTC, like calendar.list's own default range.
@@ -102,7 +103,7 @@ async function today(d: InboxDeps): Promise<Inbox['today']> {
   const { occurrences } = await d.run<{ occurrences: Occurrence[] }>('calendar.list', { from: from.toISOString(), to: to.toISOString() })
   return {
     date,
-    events: occurrences.map((o) => ({ key: o.key, title: o.title, at: o.start, end: o.end, allDay: o.allDay, ownerName: o.ownerName, href: `/m/calendar?date=${date}` })),
+    events: occurrences.filter((o) => o.event !== null).map((o) => ({ key: o.key, title: o.title, at: o.start, end: o.end, allDay: o.allDay, ownerName: o.ownerName, href: `/m/calendar?date=${date}` })),
   }
 }
 

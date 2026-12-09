@@ -4,6 +4,7 @@ import { editAnswer,
   answerQuestion,
   askQuestion,
   closeQuestion,
+  deleteQuestion,
   getQuestion,
   listAudience,
   listQuestions,
@@ -21,6 +22,8 @@ const MEMBERS = [
   { id: 'sam', name: 'Sam' },
 ]
 
+const ADMINS = new Set(['sam'])
+
 function setup() {
   let t = Date.parse('2026-11-25T09:00:00Z')
   let n = 0
@@ -32,6 +35,7 @@ function setup() {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
+    isAdmin: async (id) => ADMINS.has(id),
     brain: {
       async rememberAnswer(a) {
         remembered.push(a)
@@ -269,5 +273,58 @@ describe('team questions', () => {
     const q = await askQuestion(deps, person('ony'), { text: 'Q?', tags: [], audience: { kind: 'company' } })
     deps.directory.get = async (id) => MEMBERS.find((m) => m.id === id && id !== 'ony') ?? null
     expect((await getQuestion(deps, 'alex', q.id)).author).toEqual({ id: 'ony', name: 'A former member' })
+  })
+})
+
+describe('deleteQuestion (wish 58fe92b1)', () => {
+  const system = (userId: string) => ({ userId, via: 'system' as const })
+
+  it('the asker deletes their question; answers go with it', async () => {
+    const { deps } = setup()
+    const q = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'company' } })
+    await answerQuestion(deps, person('alex'), q.id, 'Desk drawer')
+    expect(await deleteQuestion(deps, person('ony'), q.id)).toEqual({ deleted: true, id: q.id, text: 'Van key?' })
+    await expect(getQuestion(deps, 'ony', q.id)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await deps.store.answers([q.id])).toEqual([])
+  })
+
+  it('a person asked by a colleague may not delete it', async () => {
+    const { deps } = setup()
+    const q = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
+    await expect(deleteQuestion(deps, person('alex'), q.id)).rejects.toMatchObject({ code: 'forbidden' })
+    expect((await getQuestion(deps, 'alex', q.id)).canDelete).toBe(false)
+  })
+
+  it('an owner or admin deletes any question they can read', async () => {
+    const { deps } = setup()
+    const q = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'company' } })
+    expect((await getQuestion(deps, 'sam', q.id)).canDelete).toBe(true)
+    await expect(deleteQuestion(deps, person('sam'), q.id)).resolves.toMatchObject({ deleted: true })
+  })
+
+  it('a question the company brain asked: shown as the brain, deletable by the person addressed (by name or group), not by others', async () => {
+    const { deps } = setup()
+    const named = await askQuestion(deps, system('ony'), { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
+    expect(named.author).toEqual({ id: 'company-brain', name: 'The company brain' })
+    expect(named.askedByBrain).toBe(true)
+    expect(named.mine).toBe(false)
+    expect((await getQuestion(deps, 'alex', named.id)).canDelete).toBe(true)
+    const viaGroup = await askQuestion(deps, system('ony'), { text: 'Who owns Y?', tags: [], audience: { kind: 'chosen', groupIds: ['g-dev'], userIds: [] } })
+    await expect(deleteQuestion(deps, person('alex'), viaGroup.id)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(deleteQuestion(deps, person('kim'), viaGroup.id)).resolves.toMatchObject({ deleted: true })
+    await expect(deleteQuestion(deps, person('alex'), named.id)).resolves.toMatchObject({ deleted: true })
+  })
+
+  it('the brain-asked question notifies as the company brain', async () => {
+    const { deps } = setup()
+    const titles: string[] = []
+    deps.notify = async (_u, n) => void titles.push(n.title)
+    await askQuestion(deps, system('ony'), { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
+    expect(titles).toEqual(['The company brain asks'])
+  })
+
+  it('deleting a question already gone is not found', async () => {
+    const { deps } = setup()
+    await expect(deleteQuestion(deps, person('ony'), '00000000-0000-4000-8000-999999999999')).rejects.toMatchObject({ code: 'not_found' })
   })
 })

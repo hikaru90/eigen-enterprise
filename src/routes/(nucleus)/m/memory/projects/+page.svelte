@@ -3,6 +3,7 @@
   import { goto, invalidateAll } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
+  import { SvelteURLSearchParams } from 'svelte/reactivity'
   import LightningCard from '$lib/components/memory/lightning-card.svelte'
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { boardViewOf, type BoardView } from '$lib/memory/projects-board'
@@ -25,7 +26,7 @@
   const view = $derived(boardViewOf(page.url.searchParams.get('view')))
   const formError = $derived.by(() => {
     const shown = shownErrorOf(form)
-    return shown && form && 'taskId' in form ? { taskId: form.taskId, ...shown } : null
+    return shown && form && 'taskId' in form && typeof form.taskId === 'string' ? { taskId: form.taskId, ...shown } : null
   })
   // Done tasks already acknowledged are closed (AssignedTasks hides them): no empty band for them.
   const hasAssigned = $derived(
@@ -36,10 +37,11 @@
 
   /** View and filter are URL state; the server reloads the projects for ?who=. */
   async function setParam(key: 'view' | 'who', value: string | null) {
-    const query = new URLSearchParams(page.url.search)
+    const query = new SvelteURLSearchParams(page.url.search)
     if (value === null) query.delete(key)
     else query.set(key, value)
     const search = query.toString()
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve()d; only the query is appended
     await goto(`${resolve('/m/memory/projects')}${search ? `?${search}` : ''}`, {
       noScroll: true,
       keepFocus: true,

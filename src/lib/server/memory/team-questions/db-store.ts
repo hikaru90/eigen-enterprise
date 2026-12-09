@@ -67,6 +67,10 @@ export function dbTeamQuestionStore(db: () => AppDatabase): TeamQuestionStore {
         .returning()
       return row(r)
     },
+    async delete(id) {
+      const gone = await db().delete(teamQuestions).where(eq(teamQuestions.id, id)).returning({ id: teamQuestions.id })
+      return gone.length > 0
+    },
     async answers(questionIds) {
       if (questionIds.length === 0) return []
       return (await db()

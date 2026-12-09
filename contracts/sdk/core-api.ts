@@ -816,6 +816,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calendar.set_show_colleagues": {
+    input: {
+      "on": boolean
+    }
+    output: unknown
+  }
   "calendar.set_week_view": {
     input: {
       "week": "work" | "full"
@@ -5109,6 +5115,13 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "memory.set_project_status": {
+    input: {
+      "project_entity_id": string
+      "status": "active" | "someday" | "completed"
+    }
+    output: unknown
+  }
   "memory.set_project_visibility": {
     input: {
       "private": boolean
@@ -5220,6 +5233,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "messages.delete": {
+    input: {
+      "message_id": string
+    }
+    output: unknown
+  }
+  "messages.download_all": {
     input: {
       "message_id": string
     }
@@ -5621,6 +5640,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "taskClosureToastsEnabled": boolean
       "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number
     }
@@ -5631,6 +5651,7 @@ export type CoreApiTools = {
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
+      "taskClosureToastsEnabled"?: boolean
       "taskEmailsEnabled"?: boolean
       "timezoneOffsetMinutes": number
     }
@@ -5640,6 +5661,7 @@ export type CoreApiTools = {
       "eventNotificationsEnabled": boolean
       "eventReminderLeadMinutes": number
       "message": string
+      "taskClosureToastsEnabled": boolean
       "taskEmailsEnabled": boolean
       "timezoneOffsetMinutes": number
     }
@@ -5734,6 +5756,12 @@ export type CoreApiTools = {
     output: unknown
   }
   "questions.close": {
+    input: {
+      "question_id": string
+    }
+    output: unknown
+  }
+  "questions.delete": {
     input: {
       "question_id": string
     }
@@ -7416,6 +7444,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.remove_call",
   "calendar.set_default_visibility",
   "calendar.set_reminder",
+  "calendar.set_show_colleagues",
   "calendar.set_week_view",
   "calendar.set_work_days",
   "calendar.settings_get",
@@ -7801,6 +7830,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.set_project_deadline",
   "memory.set_project_focus",
   "memory.set_project_milestone",
+  "memory.set_project_status",
   "memory.set_project_visibility",
   "memory.set_text_file_visibility",
   "memory.set_thought_category",
@@ -7817,6 +7847,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "memory.update_text_file",
   "messages.create_channel",
   "messages.delete",
+  "messages.download_all",
   "messages.edit",
   "messages.file_access",
   "messages.list_channels",
@@ -7866,6 +7897,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "questions.answer",
   "questions.ask",
   "questions.close",
+  "questions.delete",
   "questions.edit_answer",
   "questions.get",
   "questions.list",

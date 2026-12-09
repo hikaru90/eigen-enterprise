@@ -129,6 +129,11 @@
     {
       "module": "calendar",
       "payload": null,
+      "type": "calendar.show_colleagues_set"
+    },
+    {
+      "module": "calendar",
+      "payload": null,
       "type": "calendar.sync_conflict"
     },
     {
@@ -4972,6 +4977,37 @@
       },
       "module": "calendar",
       "name": "calendar.set_reminder",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": true,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "true = colleagues’ company and busy events show read-only in the person’s calendar",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
+      "module": "calendar",
+      "name": "calendar.set_show_colleagues",
       "output": null,
       "permission": {
         "roles": [
@@ -30263,6 +30299,48 @@
       },
       "auditClass": "mutate",
       "input": {
+        "additionalProperties": false,
+        "properties": {
+          "project_entity_id": {
+            "description": "The project entity id (from memory.list_projects).",
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "description": "active = working on it, someday = parked, completed = done.",
+            "enum": [
+              "active",
+              "someday",
+              "completed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_entity_id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "memory.set_project_status",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
         "properties": {
           "private": {
             "type": "boolean"
@@ -30856,6 +30934,37 @@
       },
       "module": "messages",
       "name": "messages.delete",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id"
+        ],
+        "type": "object"
+      },
+      "module": "messages",
+      "name": "messages.download_all",
       "output": null,
       "permission": {
         "roles": [
@@ -32858,6 +32967,9 @@
           "eventReminderLeadMinutes": {
             "type": "number"
           },
+          "taskClosureToastsEnabled": {
+            "type": "boolean"
+          },
           "taskEmailsEnabled": {
             "type": "boolean"
           },
@@ -32870,6 +32982,7 @@
           "dailySummaryTimeLocal",
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
+          "taskClosureToastsEnabled",
           "taskEmailsEnabled",
           "timezoneOffsetMinutes"
         ],
@@ -32906,6 +33019,10 @@
             "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
+          },
+          "taskClosureToastsEnabled": {
+            "description": "A toast in the app when a colleague closes a task (with an Applaud button). Left out: unchanged.",
+            "type": "boolean"
           },
           "taskEmailsEnabled": {
             "description": "Mails about tasks given to you and tasks you gave out that were completed. Left out: unchanged.",
@@ -32946,6 +33063,9 @@
           "message": {
             "type": "string"
           },
+          "taskClosureToastsEnabled": {
+            "type": "boolean"
+          },
           "taskEmailsEnabled": {
             "type": "boolean"
           },
@@ -32959,6 +33079,7 @@
           "eventNotificationsEnabled",
           "eventReminderLeadMinutes",
           "message",
+          "taskClosureToastsEnabled",
           "taskEmailsEnabled",
           "timezoneOffsetMinutes"
         ],
@@ -33545,6 +33666,38 @@
       },
       "module": "memory",
       "name": "questions.close",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent",
+          "member"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "question_id": {
+            "description": "The question id (from questions.list).",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "type": "object"
+      },
+      "module": "memory",
+      "name": "questions.delete",
       "output": null,
       "permission": {
         "roles": [

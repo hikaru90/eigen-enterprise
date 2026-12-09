@@ -6,10 +6,11 @@ const TEST_PROJECT = 'QA Test Project'
 const UNASSIGNED_TASK = 'Remember to buy milk and eggs from the grocery store'
 
 /**
- * Memory › Projects: a task in no project is listed under "No project" with
- * Assign; choosing a project in the dialog files it there at once.
+ * Memory › Projects › My todos: a task in no project is listed under "No project"
+ * (the todos' Inbox, plan/phase-projects-gtd.md) with Assign; choosing a project
+ * in the dialog files it there at once.
  *
- * The task comes in through Memory › Tasks' own "Add a task" field (the person
+ * The task comes in through My todos' own "Add a task" field (the person
  * says it is a task, so no model has to classify it — the mock gateway cannot),
  * Platform
  * credits and the PayPal top-up are gone from the product (no /api/billing),
@@ -36,21 +37,22 @@ test.describe('Projects: unassigned task assignment @qa', () => {
       expect(res.ok(), await res.text()).toBeTruthy()
     })
 
-    await test.step('add a task in no project from Memory › Tasks', async () => {
-      await gotoHydrated(page, '/m/memory/tasks')
-      const field = page.getByTestId('timeline-add-task').getByRole('textbox')
+    await test.step('add a task in no project from My todos', async () => {
+      await gotoHydrated(page, '/m/memory/projects')
+      const todos = page.getByTestId('projects-todos')
+      const field = todos.getByTestId('timeline-add-task').getByRole('textbox')
       await field.fill(UNASSIGNED_TASK)
       await field.press('Enter')
-      await expect(page.getByRole('button', { name: `Mark done: ${UNASSIGNED_TASK}` })).toBeVisible(
-        { timeout: 30_000 },
-      )
+      // Listed in the todo list and again under No project.
+      await expect(todos.getByRole('button', { name: `Mark done: ${UNASSIGNED_TASK}` })).toHaveCount(2, {
+        timeout: 30_000,
+      })
     })
 
     const unassigned = page.getByTestId('unassigned-tasks')
     const row = unassigned.getByRole('listitem').filter({ hasText: UNASSIGNED_TASK })
 
     await test.step('the No project section lists it with Assign', async () => {
-      await gotoHydrated(page, '/m/memory/projects')
       await expect(unassigned.getByRole('heading', { name: /No project \(\d+\)/ })).toBeVisible({
         timeout: 30_000,
       })

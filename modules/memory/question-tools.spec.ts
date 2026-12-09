@@ -16,6 +16,7 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
+    isAdmin: async () => false,
     directory: { get: async (id) => members.find((m) => m.id === id) ?? null, list: async () => members, formerName: async () => null },
     groups: { list: async () => [{ id: 'g-sales', name: 'Sales', memberIds: ['alex'] }] },
     brain: { rememberAnswer: async () => ({ thoughtId: 't-1' }) },
@@ -31,7 +32,7 @@ function setup(writer: Writer = { kind: 'assistant', userId: 'ony' }) {
 describe('questions.* tools', () => {
   it('the memory module owns the questions namespace and lists every question tool', () => {
     expect(memoryManifest.toolNamespaces).toContain('questions')
-    expect(QUESTION_TOOL_NAMES).toEqual(['questions.ask', 'questions.list', 'questions.get', 'questions.answer', 'questions.edit_answer', 'questions.close', 'questions.tags'])
+    expect(QUESTION_TOOL_NAMES).toEqual(['questions.ask', 'questions.list', 'questions.get', 'questions.answer', 'questions.edit_answer', 'questions.close', 'questions.tags', 'questions.delete'])
     for (const name of QUESTION_TOOL_NAMES) expect(memoryManifest.tools).toContain(name)
   })
 

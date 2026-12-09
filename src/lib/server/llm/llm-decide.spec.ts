@@ -2,8 +2,8 @@ import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace
 import type { SlotTarget } from './slots'
 import { describe, expect, it, vi } from 'vitest'
 import { mockDecision } from '../../../../scripts/mock-gateway-decisions.mjs'
-import { LlmHttpError, LlmNotConfiguredError } from './errors'
-import { DecisionOutOfSetError, decisionsUrl, llmDecide, type LlmDecideDeps } from './llm-decide'
+import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
+import { DECISION_TIMEOUT_BASE_MS, DECISION_TIMEOUT_MAX_MS, DecisionOutOfSetError, decisionTimeoutMs, decisionsUrl, llmDecide, type LlmDecideDeps } from './llm-decide'
 import { ModelNotInPoolError } from './model-pool'
 
 const target = (over: Partial<SlotTarget> = {}): SlotTarget => ({
@@ -172,6 +172,59 @@ describe('llmDecide', () => {
     await expect(llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, down)).rejects.toBeInstanceOf(LlmHttpError)
     expect(down.fetch).toHaveBeenCalledTimes(3)
     expect(down.logged).toHaveLength(3)
+  })
+})
+
+describe('llmDecide timeouts (wish 9c014cdd)', () => {
+  /** A fetch that never answers until its signal aborts, then rejects with the signal's reason. */
+  const hangingFetch = () =>
+    vi.fn(
+      (_url: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+        }),
+    ) as unknown as typeof fetch
+
+  it('the time scales with the number of questions, from the base up to a cap', () => {
+    expect(decisionTimeoutMs(1)).toBe(DECISION_TIMEOUT_BASE_MS)
+    expect(decisionTimeoutMs(5)).toBeGreaterThan(decisionTimeoutMs(1))
+    expect(decisionTimeoutMs(1000)).toBe(DECISION_TIMEOUT_MAX_MS)
+  })
+
+  it('a timeout rejects with a typed LlmTimeoutError, is logged once and is not retried', async () => {
+    vi.useFakeTimers()
+    try {
+      const d = deps({ fetch: hangingFetch() })
+      const pending = llmDecide({ userId: 'u', state: 's', questions, task: 'decisions.judge', kindId: 'k' }, d).catch((e) => e)
+      await vi.advanceTimersByTimeAsync(DECISION_TIMEOUT_BASE_MS + 1)
+      const err = await pending
+      expect(err).toBeInstanceOf(LlmTimeoutError)
+      expect(err.timeoutMs).toBe(DECISION_TIMEOUT_BASE_MS)
+      expect(d.fetch).toHaveBeenCalledTimes(1)
+      expect(d.logged).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a request with many questions gets more time before it times out', async () => {
+    vi.useFakeTimers()
+    try {
+      const many = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [`q${n}`, questions.mine]))
+      const d = deps({ fetch: hangingFetch() })
+      let settled = false
+      const pending = llmDecide({ userId: 'u', state: 's', questions: many, task: 'decisions.judge', kindId: 'k' }, d)
+        .catch((e) => e)
+        .finally(() => {
+          settled = true
+        })
+      await vi.advanceTimersByTimeAsync(DECISION_TIMEOUT_BASE_MS + 1)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(decisionTimeoutMs(6))
+      expect(await pending).toBeInstanceOf(LlmTimeoutError)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

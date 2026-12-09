@@ -47,7 +47,7 @@
           <span class="flex min-w-0 items-center gap-1.5">
             <span class="truncate text-sm text-foreground">{row.name}</span>
             {#if row.kind === 'coworker'}
-              <span class="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+              <span class="shrink-0 rounded-full bg-muted px-1.5 py-px text-xs font-medium text-muted-foreground"
                 >{m.projects_team_ai()}</span
               >
             {/if}

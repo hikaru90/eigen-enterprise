@@ -180,7 +180,7 @@
         >
       {/each}
       <select
-        class="max-w-[9rem] rounded-full bg-transparent px-2 py-1 text-xs outline-none {personValue
+        class="max-w-[9rem] rounded-full bg-transparent px-2 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring {personValue
           ? 'bg-card font-medium text-foreground'
           : 'text-muted-foreground'}"
         aria-label={m.projects_filter_person()}
@@ -240,7 +240,7 @@
                   <span class="flex min-w-0 items-center gap-1.5">
                     <span class="truncate text-sm text-foreground">{p.label}</span>
                     {#if p.roadmap}
-                      <span class="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] text-muted-foreground"
+                      <span class="shrink-0 rounded-full bg-muted px-1.5 py-px text-xs text-muted-foreground"
                         >{m.projects_roadmap_badge()}</span
                       >
                     {/if}
@@ -335,7 +335,7 @@
                   {@render avatars(p)}
                   {#if movable}
                     <select
-                      class="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[11px]"
+                      class="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-xs"
                       aria-label={m.projects_move_to({ label: p.label })}
                       value={p.status}
                       disabled={busy}
@@ -356,7 +356,7 @@
       {#if timeline.rows.length > 0}
         <div class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div class="relative min-w-[36rem] rounded-xl border border-border bg-card p-3">
-            <div class="mb-2 flex justify-between text-[11px] text-muted-foreground">
+            <div class="mb-2 flex justify-between text-xs text-muted-foreground">
               <span>{day(new Date(timeline.startMs).toISOString())}</span>
               <span>{day(new Date(timeline.endMs).toISOString())}</span>
             </div>

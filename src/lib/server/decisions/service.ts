@@ -71,6 +71,12 @@ export function logEntry(r: DecisionRecord): DecisionLogEntry {
   }
 }
 
+/** The choices a per-call kind offered for this decision (decide() logs them as `offered`). */
+function offeredChoices(input: unknown): readonly string[] {
+  const offered = (input as { offered?: unknown } | null)?.offered
+  return Array.isArray(offered) ? offered.filter((c): c is string => typeof c === 'string') : []
+}
+
 /** A person's open questions whose kind is still declared with someone to ask (the buttons come from the kind). */
 export async function openQuestions(store: DecisionStore, catalog: DecisionKindCatalog, userId: string): Promise<DecisionQuestionView[]> {
   const rows = await store.openQuestions(userId)
@@ -132,8 +138,9 @@ export async function labelDecision(
   }
   const kind = catalog.get(row.kind)
   if (!kind) throw new KernelError('invalid_input', `This decision’s kind (${row.kind}) is no longer declared, so it can’t be labelled.`)
-  if (!(kind.choices as readonly string[]).includes(input.choice)) {
-    throw new KernelError('invalid_input', `“${input.choice}” is not an answer for ${row.kind}; it is one of ${kind.choices.join(', ')}.`)
+  const allowed = kind.offer ? offeredChoices(row.input) : (kind.choices as readonly string[])
+  if (!allowed.includes(input.choice)) {
+    throw new KernelError('invalid_input', `“${input.choice}” is not an answer for ${row.kind}; it is one of ${allowed.join(', ')}.`)
   }
   if (!(await store.labelDecision(row.id, input.choice, input.userId, input.now))) {
     throw new KernelError('invalid_input', `There is no decision ${input.decisionId} to label.`)

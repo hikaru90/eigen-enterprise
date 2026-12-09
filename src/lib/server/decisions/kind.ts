@@ -24,10 +24,18 @@ export type DecisionKindDef<I, C extends string> = {
   title: string
   /** The question Jev is asked about the state. */
   instructions: string
-  /** The closed set. At least two. */
+  /** The closed set. At least two. Empty for a kind whose set is offered per call (`offer`). */
   choices: readonly C[]
-  /** The criterion for each choice: exactly the choices, none empty. */
+  /** The criterion for each choice: exactly the choices, none empty. Empty with `offer`. */
   criteria: Record<C, string>
+  /**
+   * A closed set that differs per call (e.g. the person's own ontology categories): the choices
+   * offered for this input, each with its criterion — at least two, none empty, validated on
+   * every call. Jev answers from exactly these; the decision log keeps the offered keys, and a
+   * label must be one of them. A kind with `offer` declares `choices: []` and `criteria: {}`,
+   * and cannot ask a person (lowConfidence 0): it is corrected by a label.
+   */
+  offer?: (input: I) => Record<C, string>
   status: DecisionStatus
   /**
    * The AI-usage task its Jev calls are counted under (src/lib/ai-usage/tasks.ts). Absent: the
@@ -91,9 +99,16 @@ export function defineDecisionKind<I, C extends string>(def: DecisionKindDef<I, 
     throw new Error(`${where}: status must be shadow or enforced (got "${String(def.status)}").`)
   }
   if (!def.title.trim() || !def.instructions.trim()) throw new Error(`${where}: title and instructions are required.`)
-  if (def.choices.length < 2) throw new Error(`${where}: a closed set has at least two choices.`)
+  if (def.offer) {
+    if (def.choices.length !== 0 || Object.keys(def.criteria).length !== 0) {
+      throw new Error(`${where}: a kind that offers its choices per call declares choices: [] and criteria: {}.`)
+    }
+    if (def.lowConfidence !== 0 || def.ask || def.batch) {
+      throw new Error(`${where}: a kind that offers its choices per call is corrected by a label (lowConfidence 0, no ask, no batch).`)
+    }
+  } else if (def.choices.length < 2) throw new Error(`${where}: a closed set has at least two choices.`)
   if (new Set(def.choices).size !== def.choices.length) throw new Error(`${where}: a choice is listed twice.`)
-  if (!sameKeys(def.criteria, def.choices)) {
+  if (!def.offer && !sameKeys(def.criteria, def.choices)) {
     throw new Error(`${where}: criteria must name exactly the choices (${def.choices.join(', ')}), each with a criterion.`)
   }
   if (!Number.isFinite(def.lowConfidence) || def.lowConfidence < 0 || def.lowConfidence > 1) {
@@ -113,6 +128,23 @@ export function defineDecisionKind<I, C extends string>(def: DecisionKindDef<I, 
     ...(def.batch ? { batch: Object.freeze({ ...def.batch }) } : {}),
     [KIND]: true as const,
   })
+}
+
+/**
+ * The choices and criteria of one call: the kind's closed set, or what its `offer` gives for
+ * this input — validated (at least two, none empty), never silently trimmed.
+ */
+export function criteriaFor<I, C extends string>(kind: DecisionKind<I, C>, input: I): Record<C, string> {
+  if (!kind.offer) return kind.criteria
+  const offered = kind.offer(input)
+  const keys = Object.keys(offered)
+  if (keys.length < 2) throw new Error(`Decision kind "${kind.id}": a call offers at least two choices (got ${keys.join(', ') || 'none'}).`)
+  for (const k of keys) {
+    if (typeof offered[k as C] !== 'string' || !offered[k as C].trim()) {
+      throw new Error(`Decision kind "${kind.id}": the offered choice "${k}" has no criterion.`)
+    }
+  }
+  return offered
 }
 
 export function isDecisionKind(value: unknown): value is AnyDecisionKind {

@@ -86,7 +86,7 @@ describe('a redirecting server load and the request DB', () => {
       return null
     })
     expect(isRedirect(thrown)).toBe(true)
-    expect(thrown).toMatchObject({ status: 307, location: '/m/memory/tasks' })
+    expect(thrown).toMatchObject({ status: 307, location: '/m/memory/projects' })
     expect(resolve).not.toHaveBeenCalled()
   })
 })

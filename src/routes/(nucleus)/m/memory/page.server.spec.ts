@@ -47,7 +47,7 @@ describe('/m/memory layout', () => {
 describe('/m/memory (the Projects area lands on Tasks, wish b3333130)', () => {
   it('is a pure redirect answered in handle, so the URL has no page load of its own (round 6 X3b)', async () => {
     const { routeRedirectFor } = await import('$lib/server/route-redirects')
-    expect(routeRedirectFor(new URL('https://os.test/m/memory'))).toEqual({ status: 307, location: '/m/memory/tasks' })
+    expect(routeRedirectFor(new URL('https://os.test/m/memory'))).toEqual({ status: 307, location: '/m/memory/projects' })
     const files = import.meta.glob('./+page.server.ts')
     expect(Object.keys(files)).toEqual([])
   })

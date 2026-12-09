@@ -1,5 +1,6 @@
 export {
   resolveThoughtCategory,
+  decidedCategoryMetadata,
   type ResolvedThoughtOntologyKind,
 } from './classify-thought-category'
 export { maybeRefreshUserOntology, recomputeUserOntologyProfileForUser } from './evaluate-ontology'

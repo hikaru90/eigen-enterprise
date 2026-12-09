@@ -1,18 +1,14 @@
 import { desc, eq } from 'drizzle-orm'
-import {
-  capturePrimaryPromptBlock,
-  groundingSupplementaryPromptBlock,
-} from '$lib/server/capture/enrichment-prompt-sections'
 import { getDb } from '$lib/server/db'
 import { thought, userOntology } from '$lib/server/db/schema'
-import type { GroundingProfileForEnrichment } from '$lib/server/grounding/types'
-import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
-import { loadOntologyForUser, validateEntityKindKeyForNewIngest } from '$lib/server/ontology-db'
-import { ONTOLOGY_RECENT_THOUGHT_WINDOW } from './constants'
-import { extractChatContent, userMessage } from './llm-json'
-import { ontologyKindsPromptBlock, parseOntologyProfileJson } from './types'
+import { activeThoughtCategoryKinds, loadOntologyForUser } from '$lib/server/ontology-db'
+import { parseOntologyProfileJson } from './types'
+import {
+  categoryOffer,
+  memoryThoughtCategory,
+  type ThoughtCategoryInput,
+} from './thought-category-kind'
 
 function logOntology(...args: Parameters<typeof console.info>): void {
   if (!isGraphScaleQuiet()) console.info(...args)
@@ -22,10 +18,14 @@ export type ResolvedThoughtOntologyKind = {
   /** Same as `thought.category` and `ontology_entity_kind.key`. */
   key: string
   ontologyEntityKindId: string
-  /** LLM-assigned confidence 0–1. Stored in thought.metadata.categoryConfidence. */
+  /** Jev's confidence 0–1. Stored in thought.metadata.categoryConfidence. */
   confidence: number
-  /** Runner-up candidates, if any. */
+  /** Runner-up candidates (Jev's distribution), if any. */
   alternatives: Array<{ key: string; confidence: number }>
+  /** The memory.thought_category decision (its log row): a person's re-filing labels it. */
+  decisionId?: string
+  /** The keys Jev was offered (a label must be one of them). */
+  offered?: string[]
 }
 
 export async function loadUserOntologyProfileRow(userId: string) {
@@ -69,178 +69,72 @@ export async function loadCategoryDistribution(
   return dist
 }
 
-export async function resolveThoughtCategory(input: {
-  userId: string
-  normalized: string
-  rawText: string
-  /** Canonical entities referenced in this capture (pre-ingest lexical hints). */
-  knownEntities?: Array<{ label: string; entityType: string }>
-  groundingProfile?: GroundingProfileForEnrichment
-}): Promise<ResolvedThoughtOntologyKind> {
-  const runStart = Date.now()
-  const userShort = input.userId.length > 8 ? `${input.userId.slice(0, 8)}…` : input.userId
-  logOntology('[capture.ontology] classify start', {
-    userId: userShort,
-    normalizedChars: input.normalized.length,
-    rawChars: input.rawText.length,
-  })
+export type ThoughtCategoryJev = {
+  decisionId: string
+  choice: string
+  confidence: number
+  distribution: Record<string, number>
+}
 
-  const tLoad = Date.now()
-  const loaded = await loadOntologyForUser(getDb(), input.userId)
-  // Only thought_category kinds are used for classifying thoughts
-  const activeKinds = loaded.entityKinds.filter(
-    (k) => k.active && k.kindType === 'thought_category',
-  )
-  if (activeKinds.length === 0) {
-    throw new Error('No active thought category kinds for user; cannot classify capture.')
-  }
-  const kindKeys = [...new Set(activeKinds.map((k) => k.key))].sort()
-  logOntology('[capture.ontology] catalog loaded', {
-    ms: Date.now() - tLoad,
-    activeKindCount: activeKinds.length,
-    kindKeys,
-  })
+export type ResolveThoughtCategoryDeps = {
+  /** Jev through decide() (enforced): its answer, or a throw. */
+  decide(input: ThoughtCategoryInput): Promise<ThoughtCategoryJev>
+}
 
-  const tProfile = Date.now()
-  const profile = await loadUserOntologyProfileRow(input.userId)
-  logOntology('[capture.ontology] user ontology profile row loaded', { ms: Date.now() - tProfile })
-
-  // Load recent session context and category distribution in parallel
-  const tContext = Date.now()
-  const [recentThoughts, categoryDist] = await Promise.all([
-    loadRecentThoughtsContext(input.userId, 5),
-    loadCategoryDistribution(input.userId, ONTOLOGY_RECENT_THOUGHT_WINDOW),
-  ])
-  logOntology('[capture.ontology] context loaded', { ms: Date.now() - tContext })
-
-  const ontologyBlock = ontologyKindsPromptBlock(activeKinds, profile)
-  const allowedList = kindKeys.join(', ')
-
-  // Build recent session context block
-  let sessionContextBlock = ''
-  if (recentThoughts.length > 0) {
-    const lines = recentThoughts.map((t, i) => `${i + 1}. [${t.category}] ${t.normalizedText}`)
-    sessionContextBlock = `\nRecent captures (session context, most recent first):\n${lines.join('\n')}`
-  }
-
-  // Build category distribution block
-  let distributionBlock = ''
-  if (categoryDist.size > 0) {
-    const sorted = [...categoryDist.entries()].sort((a, b) => b[1] - a[1])
-    const distLine = sorted.map(([k, n]) => `${k} x${n}`).join(', ')
-    distributionBlock = `\nRecent category distribution (last ${ONTOLOGY_RECENT_THOUGHT_WINDOW}): ${distLine}`
-  }
-
-  let knownEntitiesBlock = ''
-  if (input.knownEntities && input.knownEntities.length > 0) {
-    const lines = input.knownEntities.map((e) => `- ${e.label} (${e.entityType})`)
-    knownEntitiesBlock = `\nKnown entities referenced in this capture:\n${lines.join('\n')}`
-  }
-
-  const captureBlock = capturePrimaryPromptBlock({
-    normalizedText: input.normalized,
-    rawText: input.rawText,
-  })
-  const groundingBlock = groundingSupplementaryPromptBlock(input.groundingProfile ?? null)
-
-  const prompt = [
-    captureBlock,
-    '',
-    'Return ONLY JSON with keys: "category" (string), "confidence" (number 0.0–1.0), "alternatives" (array of {key, confidence}).',
-    `"category" must be exactly one of these ontology entity kind keys: ${allowedList}.`,
-    '"confidence" is how certain you are about the primary category (1.0 = definitive, 0.0 = pure guess).',
-    '"alternatives" lists other plausible category keys with their confidence scores (omit if none). Max 3.',
-    'Pick the single best-matching kind for the capture text using the definitions below.',
-    groundingBlock,
-    `Kinds:\n${ontologyBlock}`,
-    sessionContextBlock,
-    distributionBlock,
-    knownEntitiesBlock,
-  ]
-    .filter(Boolean)
-    .join('\n')
-
-  const messages: ChatMessage[] = [
-    {
-      role: 'system',
-      content:
-        'You assign exactly one ontology thought category key per capture for a personal memory system. Output JSON only.',
-    },
-    userMessage(prompt),
-  ]
-
-  const tLlm = Date.now()
-  logOntology('[capture.ontology] calling LLM for category (chat completion)', {
-    promptChars: prompt.length,
-    systemChars: messages[0]?.content.length ?? 0,
-  })
-  const response = await llmChatCompletion({
-    contentOrigin: 'memory',
-    userId: input.userId,
-    messages,
-    temperature: 0,
-    task: 'memory.thought_category',
-  })
-  logOntology('[capture.ontology] LLM returned for category', { llmMs: Date.now() - tLlm })
-
-  const parsed = parseLlmJsonPayload(extractChatContent(response))
-  if (!parsed || typeof parsed !== 'object') {
-    throw new Error('Category classification output must be a JSON object')
-  }
-  const obj = parsed as { category?: unknown; confidence?: unknown; alternatives?: unknown }
-  const cat = obj.category
-  if (typeof cat !== 'string') {
-    throw new Error('Category classification output has invalid category')
-  }
-  const trimmed = cat.trim()
-  if (!validateEntityKindKeyForNewIngest(loaded, trimmed)) {
-    throw new Error(`Category classification returned invalid ontology key: ${trimmed}`)
-  }
-  const row = loaded.entityKindsByKey.get(trimmed)
-  if (!row) {
-    throw new Error(`Missing ontology row for validated key: ${trimmed}`)
-  }
-
-  // Parse confidence (clamp to [0,1])
-  const rawConf = obj.confidence
-  const confidence =
-    typeof rawConf === 'number' && Number.isFinite(rawConf)
-      ? Math.min(1, Math.max(0, rawConf))
-      : 0.5
-
-  // Parse alternatives
-  const rawAlts = obj.alternatives
-  const alternatives: Array<{ key: string; confidence: number }> = []
-  if (Array.isArray(rawAlts)) {
-    for (const alt of rawAlts) {
-      if (!alt || typeof alt !== 'object') continue
-      const altKey = (alt as { key?: unknown }).key
-      const altConf = (alt as { confidence?: unknown }).confidence
-      if (typeof altKey !== 'string' || !validateEntityKindKeyForNewIngest(loaded, altKey.trim()))
-        continue
-      alternatives.push({
-        key: altKey.trim(),
-        confidence:
-          typeof altConf === 'number' && Number.isFinite(altConf)
-            ? Math.min(1, Math.max(0, altConf))
-            : 0,
-      })
-    }
-  }
-
-  if (confidence < 0.65) {
-    logOntology('[capture.ontology] low-confidence classification', {
-      key: row.key,
-      confidence,
-      alternatives,
+export const liveThoughtCategoryDeps: ResolveThoughtCategoryDeps = {
+  async decide(input) {
+    const { decide } = await import('$lib/server/decisions/decide')
+    const r = await decide(memoryThoughtCategory, input, {
+      requestedBy: input.userId,
+      subjectUserId: input.userId,
+      judge: { none: true },
     })
-  }
+    if (r.outcome !== 'decided' || !r.jev) throw new Error(`memory.thought_category: Jev gave no answer (${r.outcome}).`)
+    return { decisionId: r.decisionId, choice: r.choice, confidence: r.jev.confidence, distribution: r.jev.distribution }
+  },
+}
 
-  logOntology('[capture.ontology] classify done', {
+/**
+ * The thought's category, decided by Jev (decision kind memory.thought_category): a closed set —
+ * the person's active thought categories — so never the LLM's job (AGENTS.md, decision shape).
+ * `task` is never offered: only an explicit task (memory.route_input → task, memory.create_task,
+ * a category the person chose) becomes a to-do (wish bb238b3f).
+ */
+export async function resolveThoughtCategory(
+  input: { userId: string; normalized: string },
+  deps: ResolveThoughtCategoryDeps = liveThoughtCategoryDeps,
+): Promise<ResolvedThoughtOntologyKind> {
+  const loaded = await loadOntologyForUser(getDb(), input.userId)
+  const kinds = activeThoughtCategoryKinds(loaded)
+  const offered = categoryOffer(kinds)
+  const jev = await deps.decide({ userId: input.userId, text: input.normalized, offered })
+  const row = loaded.entityKindsByKey.get(jev.choice)
+  if (!row || !Object.hasOwn(offered, jev.choice)) {
+    throw new Error(`memory.thought_category: "${jev.choice}" is not one of the offered categories.`)
+  }
+  const alternatives = Object.entries(jev.distribution)
+    .filter(([key, p]) => key !== jev.choice && p > 0 && Object.hasOwn(offered, key))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([key, confidence]) => ({ key, confidence }))
+  logOntology('[capture.ontology] category decided (Jev)', { key: row.key, confidence: jev.confidence })
+  return {
     key: row.key,
-    confidence,
-    alternativeCount: alternatives.length,
-    totalMs: Date.now() - runStart,
-  })
-  return { key: row.key, ontologyEntityKindId: row.id, confidence, alternatives }
+    ontologyEntityKindId: row.id,
+    confidence: jev.confidence,
+    alternatives,
+    decisionId: jev.decisionId,
+    offered: Object.keys(offered),
+  }
+}
+
+/** The metadata a decided category leaves on the thought (categorySource 'jev'). */
+export function decidedCategoryMetadata(c: ResolvedThoughtOntologyKind): Record<string, unknown> {
+  return {
+    categorySource: 'jev',
+    categoryConfidence: c.confidence,
+    categoryAlternatives: c.alternatives,
+    ...(c.decisionId ? { categoryDecisionId: c.decisionId } : {}),
+    ...(c.offered ? { categoryOffered: c.offered } : {}),
+  }
 }

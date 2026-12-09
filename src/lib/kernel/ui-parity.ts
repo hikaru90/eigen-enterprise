@@ -144,6 +144,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/calendar ?/removeCall': tool('calendar.remove_call'),
   '/(nucleus)/m/calendar ?/save': tool('calendar.update_event'),
   '/(nucleus)/m/calendar ?/weekNumbers': noEffect(VIEW_STATE),
+  '/(nucleus)/m/calendar ?/showColleagues': tool('calendar.set_show_colleagues'),
   '/(nucleus)/m/calendar ?/weekView': tool('calendar.set_week_view'),
   '/(nucleus)/m/calendar ?/workDays': tool('calendar.set_work_days'),
 
@@ -247,6 +248,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/memory/questions ?/answer': tool('questions.answer'),
   '/(nucleus)/m/memory/questions ?/ask': tool('questions.ask'),
   '/(nucleus)/m/memory/questions ?/close': tool('questions.close'),
+  '/(nucleus)/m/memory/questions ?/delete': tool('questions.delete'),
   '/(nucleus)/m/memory/questions ?/edit_answer': tool('questions.edit_answer'),
   '/(nucleus)/m/memory/reminders ?/complete': tool('reminders.complete'),
   '/(nucleus)/m/memory/reminders ?/create': tool('reminders.create'),

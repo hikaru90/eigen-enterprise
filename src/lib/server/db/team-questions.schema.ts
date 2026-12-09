@@ -6,7 +6,7 @@ import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
  * tags; they answer it in Memory › Questions. Company-level tables (no RLS),
  * like assigned tasks: access is decided in the service
  * (src/lib/server/memory/team-questions/service.ts) — the asker and the
- * audience read it, only the asker closes it.
+ * audience read it, only the asker closes it. Deleting (wish 58fe92b1): see deleteQuestion.
  */
 
 export const teamQuestions = pgTable(
@@ -22,8 +22,8 @@ export const teamQuestions = pgTable(
     audienceGroupIds: text('audience_group_ids').array().notNull(),
     audienceUserIds: text('audience_user_ids').array().notNull(),
     status: text('status', { enum: ['open', 'closed'] }).default('open').notNull(),
-    /** 'assistant' = the asker's assistant posted it on their word in chat. */
-    createdVia: text('created_via', { enum: ['person', 'assistant'] }).notNull(),
+    /** 'assistant' = the asker's assistant posted it on their word in chat; 'system' = the company brain asked it (migration 0263). */
+    createdVia: text('created_via', { enum: ['person', 'assistant', 'system'] }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
     closedAt: timestamp('closed_at', { withTimezone: true }),

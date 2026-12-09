@@ -337,6 +337,9 @@ const NO_BRAIN_REACH = [
 
 /** What a member (no admin role) reaches through the brain — as themselves, under their own access checks. */
 const MEMBER_KEEPS_VIA_BRAIN = [
+  // Projects page status (projects S2) and deleting a question (wish 58fe92b1): a member's own word.
+  'memory.set_project_status',
+  'questions.delete',
   // The company wiki's reads (plan/phase-brain-wiki.md W3): every member's brain reads the one company wiki,
   // corrects it on the member's word (W5), searches it and files durable answers back (W4, company-shared citations only).
   'brain.wiki_correct',
@@ -435,6 +438,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'calendar.remove_call',
   'calendar.set_default_visibility',
   'calendar.set_reminder',
+  'calendar.set_show_colleagues',
   'calendar.set_week_view',
   'calendar.settings_get',
   'calendar.sync_now',
@@ -680,6 +684,7 @@ const MEMBER_KEEPS_VIA_BRAIN = [
   'memory.update_text_file',
   'messages.create_channel',
   'messages.delete',
+  'messages.download_all',
   'messages.edit',
   'messages.file_access',
   'messages.list_channels',

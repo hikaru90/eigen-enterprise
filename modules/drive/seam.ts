@@ -50,6 +50,7 @@ export {
   liveFolderSuggestDeps,
   refreshFolderSuggestions,
 } from './folder-suggest'
+export { parseRange, sliceStream, toReadable } from './range'
 export { renderDriveMarkdown } from './markdown'
 export { diffAsText } from './revision-diff'
 export { summarizeRevisionDiff } from './revision-tools'

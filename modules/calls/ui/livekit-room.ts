@@ -9,6 +9,7 @@ import {
 } from 'livekit-client'
 import type { CallParticipant, Device, EndReason, MediaFailure } from '$lib/calls/call-state'
 import { audioCaptureOf, videoCaptureOf, type MediaSettings } from '$lib/calls/media-settings'
+import { micLevelFromSamples } from '$lib/voice/voice-message'
 import { GUEST_ATTRIBUTE, GUEST_ROLE } from '../../../modules/calls/guest-attribute'
 import { MediaError, type CallRoom, type RoomSignal } from './room'
 
@@ -159,16 +160,18 @@ export function createLiveKitRoom(): CallRoom {
       const video = videoCaptureOf(settings.videoQuality)
       const audioOpts = audioCaptureOf(settings.noiseCancellation)
       // What the next camera / microphone starts with (the room reads these when a track is created) ...
-      room.options.videoCaptureDefaults = {
-        ...room.options.videoCaptureDefaults,
-        resolution: video.resolution,
-      }
+      // Auto has no resolution: the key is left out, never set to undefined (livekit-client
+      // reads Object.keys of whatever resolution it finds and throws on undefined).
+      const videoDefaults = { ...room.options.videoCaptureDefaults }
+      if (video.resolution) videoDefaults.resolution = video.resolution
+      else delete videoDefaults.resolution
+      room.options.videoCaptureDefaults = videoDefaults
       room.options.audioCaptureDefaults = { ...room.options.audioCaptureDefaults, ...audioOpts }
       // ... and the ones already on restart with them.
       const lp = room.localParticipant
       const cam = lp.getTrackPublication(Track.Source.Camera)?.videoTrack
       const mic = lp.getTrackPublication(Track.Source.Microphone)?.audioTrack
-      if (cam) await cam.restartTrack({ resolution: video.resolution })
+      if (cam) await cam.restartTrack(video.resolution ? { resolution: video.resolution } : {})
       if (mic) await mic.restartTrack(audioOpts)
     },
     async switchDevice(kind, deviceId) {
@@ -181,6 +184,42 @@ export function createLiveKitRoom(): CallRoom {
     microphoneTrack() {
       const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone)
       return pub?.track && !pub.isMuted ? pub.track.mediaStreamTrack : null
+    },
+    async listenWhileMuted(onLevel) {
+      const deviceId = room.getActiveDevice('audioinput')
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: deviceId ? { deviceId: { exact: deviceId } } : true,
+      })
+      const context = new AudioContext()
+      try {
+        const analyser = context.createAnalyser()
+        analyser.fftSize = 1024
+        analyser.smoothingTimeConstant = 0.8
+        context.createMediaStreamSource(stream).connect(analyser)
+        const samples = new Uint8Array(analyser.fftSize)
+        const timer = setInterval(() => {
+          analyser.getByteTimeDomainData(samples)
+          onLevel(micLevelFromSamples(samples))
+        }, 100)
+        return () => {
+          clearInterval(timer)
+          for (const t of stream.getTracks()) t.stop()
+          void context.close().catch((err: unknown) => console.error('[calls] closing the level meter failed', err))
+        }
+      } catch (err) {
+        for (const t of stream.getTracks()) t.stop()
+        await context.close()
+        throw err
+      }
+    },
+    async resume() {
+      const mic = room.localParticipant.getTrackPublication(Track.Source.Microphone)
+      if (mic?.audioTrack && !mic.isMuted && mic.audioTrack.mediaStreamTrack.readyState === 'ended')
+        await mic.audioTrack.restartTrack()
+      await room.startAudio()
+      // A phone may pause the <audio> elements while another app is in front: play them again.
+      for (const el of audio.querySelectorAll('audio')) if (el.paused) await el.play()
+      return room.canPlaybackAudio
     },
     async startAudio() {
       await room.startAudio()

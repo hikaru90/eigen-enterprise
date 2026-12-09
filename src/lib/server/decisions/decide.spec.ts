@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DecisionOutOfSetError, type LlmDecideResult } from '$lib/server/llm/llm-decide'
-import { decide, decideMany, inputDigest, type DecideDeps } from './decide'
+import { MAX_QUESTIONS_PER_REQUEST, decide, decideMany, inputDigest, type DecideDeps } from './decide'
 import { defineDecisionKind, type DecisionKindDef } from './kind'
 import { inMemoryDecisionStore } from './store'
 
@@ -325,6 +325,30 @@ describe('decideMany — one Jev call, many questions about one state', () => {
     expect(store.rows().map((r) => r.outcome)).toEqual(['failed', 'failed'])
   })
 
+  it('splits a batch larger than MAX_QUESTIONS_PER_REQUEST into parallel requests; results stay in order', async () => {
+    const kind = defineDecisionKind(routedDef())
+    const count = MAX_QUESTIONS_PER_REQUEST * 2 + 1
+    const many = Array.from({ length: count }, (_, n) => ({ input: { mail, coworker: { id: `cw-${n}`, role: `Role ${n}` } }, subjectUserId: `cw-${n}` }))
+    // Each request answers its own questions: "yes" for even roles, "no" for odd, read from the question text.
+    const ask = vi.fn(async (req: Parameters<DecideDeps['ask']>[0]): Promise<LlmDecideResult> => ({
+      model: 'typesafe/jev-1.13-20260917',
+      answers: Object.fromEntries(
+        Object.entries(req.questions).map(([id, q]) => {
+          const n = Number(q.instructions.split('Role ').pop())
+          const choice = n % 2 === 0 ? 'yes' : 'no'
+          return [id, { choice, confidence: 1, distribution: { yes: choice === 'yes' ? 1 : 0, no: choice === 'no' ? 1 : 0 } }]
+        }),
+      ),
+      costUsd: 0.00003,
+      durationMs: 200,
+    }))
+    const { store, deps } = setup(ask)
+    await decideMany(kind, many, { requestedBy: 'author-1', judge: { none: true } }, deps)
+    expect(ask).toHaveBeenCalledTimes(3)
+    for (const call of ask.mock.calls) expect(Object.keys(call[0].questions).length).toBeLessThanOrEqual(MAX_QUESTIONS_PER_REQUEST)
+    expect(store.rows().map((r) => r.jevChoice)).toEqual(many.map((_m, n) => (n % 2 === 0 ? 'yes' : 'no')))
+  })
+
   it('fails loud: no items, a kind without a batch shape, items that do not share one state', async () => {
     const { deps } = setup(jevAnswers(['yes', 1]))
     const kind = defineDecisionKind(routedDef())
@@ -341,5 +365,49 @@ describe('inputDigest', () => {
   it('is the same for the same input whatever the key order', () => {
     expect(inputDigest({ a: 1, b: { c: 2, d: 3 } })).toBe(inputDigest({ b: { d: 3, c: 2 }, a: 1 }))
     expect(inputDigest({ a: 1 })).not.toBe(inputDigest({ a: 2 }))
+  })
+})
+
+describe('decide — a kind that offers its choices per call', () => {
+  type Pick = { text: string; offered: Record<string, string> }
+  const kind = defineDecisionKind<Pick, string>({
+    id: 'demo.category',
+    module: 'demo',
+    title: 'Which category?',
+    instructions: 'Which of the offered categories fits?',
+    choices: [],
+    criteria: {},
+    offer: (i) => i.offered,
+    status: 'enforced',
+    lowConfidence: 0,
+    state: (i) => i.text,
+    logInput: (i) => ({ length: i.text.length }),
+  })
+  const input: Pick = { text: 'New pricing idea for the sales deck', offered: { idea: 'An idea', fact: 'A fact' } }
+
+  it('asks Jev with the offered criteria and logs the offered keys', async () => {
+    const ask = vi.fn(async (): Promise<LlmDecideResult> => ({
+      model: 'jev',
+      answers: { decision: { choice: 'idea', confidence: 0.8, distribution: { idea: 0.8, fact: 0.2 } } },
+      costUsd: 0,
+      durationMs: 1,
+    }))
+    const { store, deps } = setup(ask)
+    const out = await decide(kind, input, { requestedBy: 'u1', judge: { none: true } }, deps)
+    expect(out).toMatchObject({ outcome: 'decided', choice: 'idea', source: 'jev' })
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ questions: { decision: { instructions: kind.instructions, criteria: input.offered } } }))
+    expect(store.rows()[0]!.input).toEqual({ length: input.text.length, offered: ['idea', 'fact'] })
+  })
+
+  it('refuses an answer outside the offered set (logged as failed)', async () => {
+    const ask = vi.fn(async (): Promise<LlmDecideResult> => ({
+      model: 'jev',
+      answers: { decision: { choice: 'task', confidence: 0.9, distribution: { task: 0.9 } } },
+      costUsd: 0,
+      durationMs: 1,
+    }))
+    const { store, deps } = setup(ask)
+    await expect(decide(kind, input, { requestedBy: 'u1', judge: { none: true } }, deps)).rejects.toThrow(/not one of idea, fact/)
+    expect(store.rows()[0]!.outcome).toBe('failed')
   })
 })

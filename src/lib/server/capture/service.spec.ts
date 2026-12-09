@@ -103,7 +103,8 @@ vi.mock('$lib/server/memory/canonical-entity-admin', () => ({
   pruneCanonicalEntitiesWithNoThoughtLinks: pruneCanonicalEntitiesWithNoThoughtLinksMock,
 }))
 
-vi.mock('$lib/server/ontology', () => ({
+vi.mock('$lib/server/ontology', async (importOriginal) => ({
+  decidedCategoryMetadata: (await importOriginal<typeof import('$lib/server/ontology')>()).decidedCategoryMetadata,
   resolveThoughtCategory: resolveThoughtCategoryMock,
   maybeRefreshUserOntology: vi.fn(),
 }))
@@ -270,10 +271,12 @@ describe('editStoredThought', () => {
     vi.clearAllMocks()
     createThoughtEmbeddingMock.mockResolvedValue([0.5, 0.5])
     resolveThoughtCategoryMock.mockResolvedValue({
-      key: 'task',
-      ontologyEntityKindId: 'ek-1',
+      key: 'idea',
+      ontologyEntityKindId: 'ek-idea',
       confidence: 0.9,
       alternatives: [],
+      decisionId: 'dec-1',
+      offered: ['idea', 'observation'],
     })
     reenrichThoughtMock.mockResolvedValue(undefined)
     loadThoughtCaptureResultMock.mockImplementation(async (_userId: string, thoughtId: string) => ({
@@ -345,11 +348,7 @@ describe('editStoredThought', () => {
     if (result.ok) {
       expect(result.thought.id).toBe('t1')
     }
-    expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({
-      userId: 'u1',
-      normalized: 'make shorter',
-      rawText: 'make shorter',
-    })
+    expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'make shorter' })
     expect(createThoughtEmbeddingMock).toHaveBeenCalledTimes(1)
     expect(upsertThoughtNodeMock).toHaveBeenCalledTimes(1)
     expect(reenrichThoughtMock).toHaveBeenCalledWith(
@@ -373,8 +372,39 @@ describe('editStoredThought', () => {
     const result = await editStoredThought('u1', 't1', 'Call Acme on Friday', { verbatim: true })
     expect(result.ok).toBe(true)
     expect(applyThoughtEditRequestMock).not.toHaveBeenCalled()
-    expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'Call Acme on Friday', rawText: 'Call Acme on Friday' })
+    expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'Call Acme on Friday' })
     expect(reenrichThoughtMock).toHaveBeenCalledWith('u1', 't1', 'Call Acme on Friday', expect.anything())
+  })
+
+  it('keeps a category the person chose on a text edit: Jev is not asked (wish bb238b3f)', async () => {
+    const existing = { id: 't1', userId: 'u1', rawText: 'hello', metadata: { categorySource: 'person' }, category: 'task', ontologyEntityKindId: 'ek-task', normalizedText: 'hello', lexicalText: 'hello' }
+    const set = vi.fn((_values: Record<string, unknown>) => ({ where: vi.fn(() => ({ returning: vi.fn(async () => [{ ...existing, rawText: 'Call Acme', normalizedText: 'Call Acme' }]) })) }))
+    const db = {
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(async () => [existing]) })) })) })),
+      update: vi.fn(() => ({ set })),
+    }
+    getDbMock.mockReturnValue(db)
+
+    const result = await editStoredThought('u1', 't1', 'Call Acme', { verbatim: true })
+    expect(result.ok).toBe(true)
+    expect(resolveThoughtCategoryMock).not.toHaveBeenCalled()
+    expect(set.mock.calls[0]![0]).toMatchObject({ category: 'task', ontologyEntityKindId: 'ek-task' })
+  })
+
+  it('a text edit re-decides the category with Jev and records the decision (categorySource jev)', async () => {
+    const existing = { id: 't1', userId: 'u1', rawText: 'hello', metadata: {}, category: 'observation', normalizedText: 'hello', lexicalText: 'hello' }
+    const set = vi.fn((_values: Record<string, unknown>) => ({ where: vi.fn(() => ({ returning: vi.fn(async () => [existing]) })) }))
+    const db = {
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(async () => [existing]) })) })) })),
+      update: vi.fn(() => ({ set })),
+    }
+    getDbMock.mockReturnValue(db)
+
+    await editStoredThought('u1', 't1', 'A new idea for the sales pitch', { verbatim: true })
+    expect(set.mock.calls[0]![0]).toMatchObject({
+      category: 'idea',
+      metadata: expect.objectContaining({ categorySource: 'jev', categoryDecisionId: 'dec-1', categoryOffered: ['idea', 'observation'] }),
+    })
   })
 
   it('a verbatim text that reads like "done" is still text, not a status change', async () => {

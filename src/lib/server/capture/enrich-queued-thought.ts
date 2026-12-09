@@ -35,7 +35,11 @@ import { reconcileThoughtKeys } from '$lib/server/memory/shared-memory-keys'
 import type { ExtractedTemporalMention } from '$lib/server/memory/temporal-normalize'
 import { getUserPreferredTimezone } from '$lib/server/memory/user-timezone'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
-import type { ResolvedThoughtOntologyKind } from '$lib/server/ontology/classify-thought-category'
+import {
+  decidedCategoryMetadata,
+  resolveThoughtCategory,
+  type ResolvedThoughtOntologyKind,
+} from '$lib/server/ontology/classify-thought-category'
 
 export type EnrichQueuedThoughtOptions = {
   onProgress?: (event: CaptureProgressEvent) => Promise<void>
@@ -77,8 +81,11 @@ async function decryptQueuedRow(
 async function prefetchEnrichExtractions(input: {
   context: EnrichmentContext
   capturedAt: Date
+  /** False when the person chose the category: Jev is not asked. */
+  decideCategory: boolean
 }): Promise<{
-  category: ResolvedThoughtOntologyKind
+  /** Jev's category (memory.thought_category), or null when the person chose it. */
+  category: ResolvedThoughtOntologyKind | null
   embedding: number[]
   entityGraph: { mentions: ExtractedEntityMention[]; triples: ExtractedEntityTriple[] }
   entityEnrichmentContext?: EntityGraphEnrichmentContext
@@ -117,13 +124,16 @@ async function prefetchEnrichExtractions(input: {
   if (isGraphScaleQuiet()) {
     console.info('[graph-scale] enrich prefetch: enrich_thought_bundle')
   }
-  const bundle = await extractEnrichThoughtBundle({
-    context,
-    capturedAt,
-    timezone: anchorTimezone,
-    entityEnrichmentContext,
-    ontologyEntityKinds,
-  })
+  const [bundle, category] = await Promise.all([
+    extractEnrichThoughtBundle({
+      context,
+      capturedAt,
+      timezone: anchorTimezone,
+      entityEnrichmentContext,
+      ontologyEntityKinds,
+    }),
+    input.decideCategory ? resolveThoughtCategory({ userId, normalized: normalizedText }) : Promise.resolve(null),
+  ])
 
   let entityGraph = bundle.entityGraph
   if (
@@ -145,7 +155,7 @@ async function prefetchEnrichExtractions(input: {
   }
 
   return {
-    category: bundle.category,
+    category,
     embedding,
     entityGraph,
     entityEnrichmentContext,
@@ -225,32 +235,24 @@ async function enrichQueuedThoughtUnsealed(
       await onProgress?.({ parallel: false, phase: 'ontology' })
       await onProgress?.({ parallel: false, phase: 'embedding' })
 
+      // The person picked the category when they captured it (e.g. Tasks › Add a
+      // task): it stays, and Jev is not asked.
+      const metadata = await loadThoughtMetadata(userId, thoughtId)
+      const personChoseCategory = metadata.categorySource === 'person'
       const prefetched = await time('prefetch_enrich_llm', () =>
-        prefetchEnrichExtractions({ context, capturedAt: row.createdAt }),
+        prefetchEnrichExtractions({ context, capturedAt: row.createdAt, decideCategory: !personChoseCategory }),
       )
-
-      const {
-        key: category,
-        ontologyEntityKindId,
-        confidence: categoryConfidence,
-        alternatives: categoryAlternatives,
-      } = prefetched.category
+      const decided = prefetched.category
 
       await time('persist_classify_embed', async () => {
-        const metadata = await loadThoughtMetadata(userId, thoughtId)
-        // The person picked the category when they captured it (e.g. Tasks › Add a
-        // task): it stays; the model's guess never overrides a person's choice.
-        const personChoseCategory = metadata.categorySource === 'person'
         await db
           .update(thought)
           .set({
-            ...(personChoseCategory ? {} : { category, ontologyEntityKindId }),
+            ...(decided ? { category: decided.key, ontologyEntityKindId: decided.ontologyEntityKindId } : {}),
             embedding: sql`${toPgVectorLiteral(prefetched.embedding)}::vector`,
             metadataEncrypted: await encryptMetadata(userId, {
               ...metadata,
-              ...(personChoseCategory
-                ? {}
-                : { categorySource: 'llm', categoryConfidence, categoryAlternatives }),
+              ...(decided ? decidedCategoryMetadata(decided) : {}),
               enrichmentContext: context.completeness,
             }),
           })
