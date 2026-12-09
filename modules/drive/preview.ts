@@ -7,9 +7,11 @@
 
 import { OFFICE_MIME, XLSM_MIME, type OfficeKind } from '$lib/office/kinds'
 
-export type PreviewKind = 'markdown' | 'csv' | 'html' | 'image' | 'text' | 'other' | OfficeKind
+export type PreviewKind = 'markdown' | 'csv' | 'html' | 'image' | 'video' | 'text' | 'other' | OfficeKind
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp'])
+/** Video formats a browser plays in <video> (MP4/H.264, WebM, Ogg; QuickTime .mov is MP4-family and plays where the codec allows). */
+const VIDEO_EXT = new Set(['mp4', 'm4v', 'webm', 'mov', 'ogv'])
 const TEXT_EXT = new Set(['txt', 'log', 'json', 'yaml', 'yml', 'xml', 'tsv', 'ini', 'toml'])
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -34,6 +36,11 @@ const MIME_BY_EXT: Record<string, string> = {
   svg: 'image/svg+xml',
   avif: 'image/avif',
   bmp: 'image/bmp',
+  mp4: 'video/mp4',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  ogv: 'video/ogg',
 }
 
 export function extensionOf(name: string): string {
@@ -49,6 +56,7 @@ export function previewKind(name: string, mime: string): PreviewKind {
   const office = officeKind(name, mime)
   if (office) return office
   if (IMAGE_EXT.has(ext) || mime.startsWith('image/')) return 'image'
+  if (VIDEO_EXT.has(ext) || mime.startsWith('video/')) return 'video'
   if (TEXT_EXT.has(ext) || mime.startsWith('text/')) return 'text'
   return 'other'
 }
@@ -121,6 +129,9 @@ const VIEW_MIME_BY_EXT: Record<string, string> = {
   otf: 'font/otf',
   mp4: 'video/mp4',
   webm: 'video/webm',
+  m4v: 'video/mp4',
+  mov: 'video/quicktime',
+  ogv: 'video/ogg',
   mp3: 'audio/mpeg',
   wasm: 'application/wasm',
 }
