@@ -95,7 +95,7 @@ describe('modules.* — scaffold to running', () => {
       files: string[]
     }
     expect(scaffolded.files).toEqual(
-      expect.arrayContaining(['module.yaml', 'LICENSE', 'test.ts', 'vendor/eigen-sdk/module-runtime.ts', 'vendor/eigen-sdk/test-kernel.ts', 'vendor/eigen-sdk/core-tools.json']),
+      expect.arrayContaining(['module.yaml', 'LICENSE', 'test.ts', 'vendor/eigen-sdk/module-runtime.ts', 'vendor/eigen-sdk/test-kernel.ts', 'vendor/eigen-sdk/module-db.ts', 'vendor/eigen-sdk/core-tools.json']),
     )
     expect(await k.store.get('greeter')).toMatchObject({ state: 'unpublished', ownerUserId: AGENT.id })
     // The owner's one-time OK is a Needs you entry once a module exists.
@@ -216,5 +216,17 @@ describe('x_hello.greet through the registry, MCP and the CLI', () => {
 
     // modules.remove: a person's own click, always asks.
     await expect(run('modules.remove', { id: 'hello' }, AGENT)).rejects.toMatchObject({ code: 'approval_required' })
+  })
+})
+
+describe('modules.scaffold — where data goes (plan/phase-module-tables.md)', () => {
+  it('says real data goes in the module’s own tables (migrations + the db helper), small settings in data.*', async () => {
+    const { scaffoldFiles, PUBLIC_CODE_NOTE } = await import('./scaffold')
+    const readme = scaffoldFiles({ id: 'tracker', name: 'Tracker', description: 'Tracks time.' }).find((f) => f.path === 'README.md')!.content
+    expect(PUBLIC_CODE_NOTE).toContain("real data goes in the module's own tables, small settings in data.*")
+    expect(readme).toContain('migrations/NNNN_name.sql')
+    expect(readme).toContain('connectModuleDb()')
+    expect(readme).toContain('vendor/eigen-sdk/module-db.ts')
+    expect(readme).toContain('`data.*`')
   })
 })

@@ -8,7 +8,9 @@ import { KernelError } from '../errors'
 import type { ModuleDataRepo } from './types'
 
 /**
- * `data.*` (plan/phase-upgrades-u2.md §4.3, D7): a module's only persistence,
+ * `data.*` (plan/phase-upgrades-u2.md §4.3): small JSON a module keeps with git history
+ * (settings, documents); its real data goes in its own tables (plan/phase-module-tables.md, which
+ * replaced D7's "only persistence"),
  * files under `extensions/<id>/` in the company data repo. Each file holds
  * one JSON value (a string is a JSON string), stored as its JSON text plus a
  * newline, so a file reads back exactly as written and diffs line by line in

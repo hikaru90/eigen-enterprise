@@ -236,6 +236,67 @@ describe.skipIf(!url)('module tables (Postgres)', () => {
     expect((await owner`SELECT 1 FROM drizzle.__ee_module_migrations WHERE module_id = 'lintfix'`).length).toBe(0)
   })
 
+  it('a company module reaches its own tables with the SDK’s db helper (no dependencies), and nothing else', async () => {
+    const { connectModuleDb, moduleDatabaseUrl, ModuleDbError } = await import('../../../contracts/sdk/module-db.ts')
+    const info = await databases.provision('x-company-fix')
+    await applyModuleMigrations({
+      sql: databases.sql(info),
+      moduleId: 'x-company-fix',
+      schema: info.name,
+      migrations: [
+        {
+          tag: '0001_entries',
+          sql: 'CREATE TABLE "entries" ("id" text PRIMARY KEY, "minutes" int NOT NULL, "big" bigint, "ok" boolean, "meta" jsonb, "at" timestamptz, "raw" bytea);',
+          hash: 'h1',
+        },
+      ],
+      log: () => {},
+    })
+    await databases.closePool('x-company-fix')
+    expect(() => moduleDatabaseUrl({})).toThrow(/EE_MODULE_DATABASE_URL is not set/)
+    // Over TCP here; on a box the URL names the socket directory (?host=/run/postgresql).
+    const db = await connectModuleDb(databases.url(info))
+    try {
+      const at = new Date('2026-12-09T10:00:00.000Z')
+      const ins = await db.query('INSERT INTO entries VALUES ($1, $2, $3, $4, $5, $6, $7)', [
+        'e1',
+        30,
+        9007199254740993n,
+        true,
+        { tags: ['a'] },
+        at,
+        new Uint8Array([1, 2]),
+      ])
+      expect(ins).toMatchObject({ rowCount: 1, command: 'INSERT' })
+      await db.query('INSERT INTO entries (id, minutes) VALUES ($1, $2)', ['e2', 15])
+      const { rows } = await db.query('SELECT id, minutes, big, ok, meta, raw, count(*) OVER () AS n FROM entries ORDER BY id')
+      expect(rows).toEqual([
+        { id: 'e1', minutes: 30, big: '9007199254740993', ok: true, meta: { tags: ['a'] }, raw: Buffer.from([1, 2]), n: 2 },
+        { id: 'e2', minutes: 15, big: null, ok: null, meta: null, raw: null, n: 2 },
+      ])
+      // A transaction rolls back as a whole.
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.query('INSERT INTO entries (id, minutes) VALUES ($1, $2)', ['e3', 1])
+          await tx.query('INSERT INTO entries (id, minutes) VALUES ($1, $2)', ['e1', 1])
+        }),
+      ).rejects.toMatchObject({ code: '23505' })
+      expect((await db.query<{ n: number }>('SELECT count(*) AS n FROM entries')).rows[0]!.n).toBe(2)
+      // Nothing outside its schema.
+      const denied = db.query('SELECT * FROM public.users')
+      await expect(denied).rejects.toBeInstanceOf(ModuleDbError)
+      await expect(denied).rejects.toMatchObject({ code: '42501' })
+      // The connection stays usable after an error.
+      expect((await db.query('SELECT 1 AS one')).rows).toEqual([{ one: 1 }])
+    } finally {
+      await db.close()
+    }
+    // A wrong password is refused.
+    const wrong = await connectModuleDb(databases.url(info).replace(PASSWORD, 'ef'.repeat(16)))
+    await expect(wrong.query('SELECT 1')).rejects.toMatchObject({ code: '28P01' })
+    await wrong.close()
+  })
+
   it('provisioning is idempotent; listing and dropping a module’s data', async () => {
     const a = await provisionModuleDb(owner, 'x-company-fix', PASSWORD)
     await provisionModuleDb(owner, 'x-company-fix', PASSWORD)
