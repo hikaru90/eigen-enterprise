@@ -35,6 +35,10 @@ export const E2E_EVERYWHERE = [
   /^src\/routes\/e2e\/(?!.*\.([cm]?[jt]s)$)/,
   /^scripts\/mock-/,
   /^scripts\/(e2e|tag-gate|release)\.sh$/,
+  // The hello module the e2e harness builds into modules-dist (boot.ts lists it at start): its
+  // build script and fixture are not code any recorded run executes from the repo.
+  /^scripts\/e2e-hello-module\.sh$/,
+  /^contracts\/fixtures\/official-modules\//,
   /^scripts\/(migrate|ensure-[^/]+|apply-rls|db-urls|load-env|env-file|e2e-databases)\.mjs$/,
   /^static\//,
   /^src\/app\.(html|d\.ts)$/,
