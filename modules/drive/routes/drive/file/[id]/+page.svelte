@@ -493,6 +493,21 @@
                 data-testid="drive-image"
               />
             </div>
+          {:else if data.kind === 'video'}
+            <div class="flex flex-1 items-center justify-center bg-black p-4">
+              <!-- svelte-ignore a11y_media_has_caption -- company files carry no caption track -->
+              <video
+                src={contentUrl}
+                controls
+                playsinline
+                preload="metadata"
+                title={data.file.name}
+                class="max-h-[75vh] max-w-full"
+                data-testid="drive-video"
+              >
+                <a href={`${contentUrl}?download=1`} download>{m.drive_file_download()}</a>
+              </video>
+            </div>
           {:else if officeViewer}
             <!-- Keyed on the content too: a restored version reopens in the viewer. -->
             {#key `${data.file.id}:${data.file.updatedAt}`}

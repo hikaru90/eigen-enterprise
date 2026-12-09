@@ -5,7 +5,10 @@ import {
   DriveError,
   driveJson,
   driveService,
+  parseRange,
   previewKind,
+  sliceStream,
+  toReadable,
   readBodyWithIdleDeadline,
   refuseOversizeBody,
   resolveMaxUploadBytes,
@@ -29,12 +32,20 @@ import {
  * viewer), as an attachment with ?download=1. Markdown/HTML/SVG are never
  * served inline as active content: nosniff + a sandboxing CSP (except
  * the inline PDF, which the browser's own viewer renders).
+ *
+ * Videos (mp4, webm, mov, ogv) stream inline with their own type and answer
+ * a single byte range (206 / 416, Accept-Ranges: bytes) so the player can
+ * seek; bytes are streamed from storage, never buffered whole.
  */
 export const GET: RequestHandler = async (event) => {
   const actor = requestActor(event)
   try {
     const revisionId = event.url.searchParams.get('revision')
     const drive = await driveService()
+    if (!revisionId && event.url.searchParams.get('download') !== '1') {
+      const video = await videoResponse(event, drive)
+      if (video) return video
+    }
     // ?revision=<id>: an earlier version, always as a download named after its time.
     const { file, bytes, versionName } = revisionId
       ? await drive
@@ -68,6 +79,50 @@ export const GET: RequestHandler = async (event) => {
       error(err.code === 'forbidden' ? 403 : err.code === 'not_found' ? 404 : 400, err.message)
     throw err
   }
+}
+
+/**
+ * A video's bytes, inline with its real type, whole or one byte range;
+ * null when the file is not a video (the caller serves it as before).
+ */
+async function videoResponse(
+  event: Parameters<RequestHandler>[0],
+  drive: Awaited<ReturnType<typeof driveService>>,
+): Promise<Response | null> {
+  const { file, stream } = await drive.streamFile(requestActor(event), event.params.id)
+  if (previewKind(file.name, file.mime) !== 'video') {
+    await stream[Symbol.asyncIterator]().return?.()
+    return null
+  }
+  const common = {
+    'accept-ranges': 'bytes',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "sandbox; default-src 'none'",
+    'cache-control': 'private, no-store',
+  }
+  const range = parseRange(event.request.headers.get('range'), file.size)
+  if (range.kind === 'unsatisfiable') {
+    await stream[Symbol.asyncIterator]().return?.()
+    return new Response(null, { status: 416, headers: { ...common, 'content-range': `bytes */${file.size}` } })
+  }
+  const name = encodeURIComponent(file.name)
+  const headers = {
+    ...common,
+    'content-type': file.mime,
+    'content-disposition': `inline; filename*=UTF-8''${name}`,
+  }
+  if (range.kind === 'none')
+    return new Response(toReadable(stream), {
+      headers: { ...headers, 'content-length': String(file.size) },
+    })
+  return new Response(toReadable(sliceStream(stream, range.start, range.end)), {
+    status: 206,
+    headers: {
+      ...headers,
+      'content-length': String(range.end - range.start + 1),
+      'content-range': `bytes ${range.start}-${range.end}/${file.size}`,
+    },
+  })
 }
 
 /** "plan.pdf" + its time → "plan (version 2026-11-20 14-05).pdf" (UTC). */

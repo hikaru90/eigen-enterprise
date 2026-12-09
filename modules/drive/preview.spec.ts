@@ -24,6 +24,13 @@ describe('previewKind', () => {
     ['macros.xlsm', '', 'xlsx'],
     ['macros', 'application/vnd.ms-excel.sheet.macroEnabled.12', 'xlsx'],
     ['archive.zip', 'application/zip', 'other'],
+    ['clip.mp4', 'video/mp4', 'video'],
+    ['Clip.MP4', '', 'video'],
+    ['clip.m4v', '', 'video'],
+    ['clip.webm', '', 'video'],
+    ['clip.mov', 'video/quicktime', 'video'],
+    ['clip.ogv', '', 'video'],
+    ['recording', 'video/x-matroska', 'video'],
   ])('%s → %s', (name, mime, kind) => {
     expect(previewKind(name, mime)).toBe(kind)
   })
@@ -75,5 +82,17 @@ describe('parseCsv', () => {
   it('handles a last row without newline and empty input', () => {
     expect(parseCsv('a,b')).toEqual([['a', 'b']])
     expect(parseCsv('')).toEqual([])
+  })
+})
+
+describe('mimeFor (video)', () => {
+  it.each([
+    ['a.mp4', 'video/mp4'],
+    ['a.m4v', 'video/mp4'],
+    ['a.webm', 'video/webm'],
+    ['a.mov', 'video/quicktime'],
+    ['a.ogv', 'video/ogg'],
+  ])('%s → %s', (name, mime) => {
+    expect(mimeFor(name, 'application/octet-stream')).toBe(mime)
   })
 })

@@ -1415,6 +1415,16 @@ export function createDriveService(deps: DriveDeps) {
     },
 
     /**
+     * A file's bytes as a stream (unsealed chunk by chunk) for large reads
+     * such as video ranges: memory stays flat whatever the file's size.
+     * Same access as readFile (view).
+     */
+    async streamFile(actor: Actor, id: string): Promise<{ file: DriveFile; stream: AsyncIterable<Uint8Array> }> {
+      const file = await requireFile(actor, id, 'view')
+      return { file, stream: blobs.stream(file.sha256) }
+    },
+
+    /**
      * A file by its path below a folder (names, one per level), for a
      * rendered HTML page's own styles, scripts and images. No `.`/`..`, so a
      * path never leaves the folder; two items with the asked-for name fail

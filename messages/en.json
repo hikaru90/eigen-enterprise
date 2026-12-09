@@ -3203,6 +3203,7 @@
   "messages_row_edited": "(edited)",
   "messages_row_deleted": "Message deleted",
   "messages_row_open_in_drive": "Open in Drive",
+  "messages_row_download_all": "Download all ({count})",
   "messages_row_add_reaction": "Add reaction",
   "messages_row_actions": "Message actions",
   "messages_row_reply": "Reply",
