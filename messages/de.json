@@ -4211,6 +4211,7 @@
   "auth_passkey_cancelled": "Die Passkey-Abfrage wurde abgebrochen.",
   "auth_passkey_waiting": "Warte auf deinen Passkey…",
   "auth_passkey_sign_in": "Mit Passkey anmelden",
+  "login_email_code_fallback": "Stattdessen mit Code per E-Mail anmelden",
   "auth_not_member_yet": "Noch kein Mitglied?",
   "auth_no_account": "Noch kein Konto?",
   "auth_team_sign_in": "Team-Anmeldung",

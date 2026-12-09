@@ -56,6 +56,30 @@ describe('login page — one-click demo welcome card', () => {
     })
 
     await expect.element(page.getByTestId('demo-welcome-card')).not.toBeInTheDocument()
+    await expect.element(page.getByTestId('passkey-sign-in')).toBeInTheDocument()
+  })
+})
+
+describe('login page — passkey first, email code as the backup', () => {
+  it('leads with the passkey and keeps the email code behind a fallback link', async () => {
+    render(LoginPage, { data: baseData() as never, form: null as never })
+
+    await expect.element(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeInTheDocument()
+    await expect.element(page.getByTestId('email-code-form')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: 'Send code' })).not.toBeInTheDocument()
+
+    await page.getByTestId('email-code-fallback').click()
+    await expect.element(page.getByTestId('email-code-form')).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: 'Send code' })).toBeInTheDocument()
+  })
+
+  it('opens the email code form when a code attempt came back with an error', async () => {
+    render(LoginPage, {
+      data: baseData() as never,
+      form: { message: 'That did not work' } as never,
+    })
+
+    await expect.element(page.getByTestId('email-code-form')).toBeInTheDocument()
+    await expect.element(page.getByTestId('email-code-fallback')).not.toBeInTheDocument()
   })
 })

@@ -4213,6 +4213,7 @@
   "auth_passkey_cancelled": "The passkey prompt was cancelled.",
   "auth_passkey_waiting": "Waiting for your passkey…",
   "auth_passkey_sign_in": "Sign in with a passkey",
+  "login_email_code_fallback": "Sign in with an email code instead",
   "auth_not_member_yet": "Not a member yet?",
   "auth_no_account": "Don't have an account?",
   "auth_team_sign_in": "Team sign in",

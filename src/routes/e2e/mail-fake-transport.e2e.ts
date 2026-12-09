@@ -74,6 +74,7 @@ test.describe('mail on the fake transport', () => {
 
     // Sign-in code through the same transport: sign in with the code from the captured mail.
     await signOut(page)
+    await page.getByTestId('email-code-fallback').click()
     await page.locator('#email').fill(email)
     await page.getByRole('button', { name: 'Send code' }).click()
     await page.getByTestId('auth-code-step').waitFor({ state: 'visible', timeout: 15_000 })
