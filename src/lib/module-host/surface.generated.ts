@@ -263,26 +263,27 @@ import * as s258 from '$lib/server/profile/avatar'
 import * as s259 from '$lib/server/push/person'
 import * as s260 from '$lib/server/qa/compose-answer'
 import * as s261 from '$lib/server/shutdown'
-import * as s262 from '$lib/server/text-files/service'
-import * as s263 from '$lib/server/traces/contribute-hub'
-import * as s264 from '$lib/server/traces/upgrades'
-import * as s265 from '$lib/server/website/owner-run'
-import * as s266 from '$lib/shell/area-nav'
-import * as s267 from '$lib/shell/company-nav'
-import * as s268 from '$lib/shell/href'
-import * as s269 from '$lib/shell/module-copy'
-import * as s270 from '$lib/shell/module-tone'
-import * as s271 from '$lib/shell/title'
-import * as s272 from '$lib/svelte/change-feed'
-import * as s273 from '$lib/table/sort'
-import * as s274 from '$lib/traces/enums'
-import * as s275 from '$lib/traces/payload'
-import * as s276 from '$lib/utils'
-import * as s277 from '$lib/utils.js'
-import * as s278 from '$lib/voice/clip-speech'
-import * as s279 from '$lib/voice/dictation-insert'
-import * as s280 from '$lib/voice/transcribe-voice-clip'
-import * as s281 from '$lib/voice/voice-message'
+import * as s262 from '$lib/server/tasks/closures'
+import * as s263 from '$lib/server/text-files/service'
+import * as s264 from '$lib/server/traces/contribute-hub'
+import * as s265 from '$lib/server/traces/upgrades'
+import * as s266 from '$lib/server/website/owner-run'
+import * as s267 from '$lib/shell/area-nav'
+import * as s268 from '$lib/shell/company-nav'
+import * as s269 from '$lib/shell/href'
+import * as s270 from '$lib/shell/module-copy'
+import * as s271 from '$lib/shell/module-tone'
+import * as s272 from '$lib/shell/title'
+import * as s273 from '$lib/svelte/change-feed'
+import * as s274 from '$lib/table/sort'
+import * as s275 from '$lib/traces/enums'
+import * as s276 from '$lib/traces/payload'
+import * as s277 from '$lib/utils'
+import * as s278 from '$lib/utils.js'
+import * as s279 from '$lib/voice/clip-speech'
+import * as s280 from '$lib/voice/dictation-insert'
+import * as s281 from '$lib/voice/transcribe-voice-clip'
+import * as s282 from '$lib/voice/voice-message'
 
 export const HOST_SURFACE: HostSurface = {
   '@sveltejs/kit': s0,
@@ -547,27 +548,28 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/push/person': s259,
   '$lib/server/qa/compose-answer': s260,
   '$lib/server/shutdown': s261,
-  '$lib/server/text-files/service': s262,
-  '$lib/server/traces/contribute-hub': s263,
-  '$lib/server/traces/upgrades': s264,
-  '$lib/server/website/owner-run': s265,
-  '$lib/shell/area-nav': s266,
-  '$lib/shell/company-nav': s267,
-  '$lib/shell/href': s268,
-  '$lib/shell/module-copy': s269,
-  '$lib/shell/module-tone': s270,
-  '$lib/shell/title': s271,
-  '$lib/svelte/change-feed': s272,
-  '$lib/table/sort': s273,
-  '$lib/traces/enums': s274,
-  '$lib/traces/payload': s275,
-  '$lib/utils': s276,
-  '$lib/utils.js': s277,
-  '$lib/voice/clip-speech': s278,
-  '$lib/voice/dictation-insert': s279,
-  '$lib/voice/transcribe-voice-clip': s280,
-  '$lib/voice/voice-message': s281,
+  '$lib/server/tasks/closures': s262,
+  '$lib/server/text-files/service': s263,
+  '$lib/server/traces/contribute-hub': s264,
+  '$lib/server/traces/upgrades': s265,
+  '$lib/server/website/owner-run': s266,
+  '$lib/shell/area-nav': s267,
+  '$lib/shell/company-nav': s268,
+  '$lib/shell/href': s269,
+  '$lib/shell/module-copy': s270,
+  '$lib/shell/module-tone': s271,
+  '$lib/shell/title': s272,
+  '$lib/svelte/change-feed': s273,
+  '$lib/table/sort': s274,
+  '$lib/traces/enums': s275,
+  '$lib/traces/payload': s276,
+  '$lib/utils': s277,
+  '$lib/utils.js': s278,
+  '$lib/voice/clip-speech': s279,
+  '$lib/voice/dictation-insert': s280,
+  '$lib/voice/transcribe-voice-clip': s281,
+  '$lib/voice/voice-message': s282,
 }
 /** sha256 of contracts/host-surface.lock.json; every bundle carries the one it was built against. */
 export const HOST_SURFACE_SHA256 =
-  'b56f0c6b48cf9bfcff185b8f5897cd423353024c61eef38c66ba5721fa5a2d67'
+  '8af08b93f802cc4837072681a2ef71a6e805c4927d05914e602bc60de18d87ce'

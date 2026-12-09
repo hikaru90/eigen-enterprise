@@ -305,6 +305,7 @@ export async function closureToastsSince(
       })),
   )
   return { closures, cursor: next }
+}
 
 export type ClosureDay = { principalId: string; projectEntityId: string | null; day: string; closed: number; lastClosedAt: Date }
 

@@ -18,6 +18,8 @@ vi.mock('$lib/server/memory/shared-memory-keys', () => ({
   reconcileThoughtKeys: reconcileThoughtKeysMock,
   reconcileProjectKeys: reconcileProjectKeysMock,
 }))
+// Recording a closure on completion is covered by closures.pg.spec.ts and lifecycle.spec.ts.
+vi.mock('$lib/server/tasks/closures', () => ({ syncThoughtClosure: vi.fn(async () => undefined) }))
 
 const {
   queueCaptureMock,
