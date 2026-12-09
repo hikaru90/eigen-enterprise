@@ -41,7 +41,8 @@
 
 | Task | Command |
 |---|---|
-| Push (runs the local CI gate first — the only test gate; GitHub Actions runs no tests) | `npm run push -- origin main` |
+| Push (no gate; GitHub Actions runs no tests) | `npm run push -- origin main` |
+| Release (the only test gate: local CI gate + upgrade rehearsal + e2e, owner 2026-12-09) | `npm run push -- origin main vX.Y.Z` |
 | Unit tests | `npm test` |
 | Coverage | `npm run test:coverage` |
 | Typecheck | `npm run check` |

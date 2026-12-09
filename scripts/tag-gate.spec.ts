@@ -84,12 +84,20 @@ beforeEach(() => {
 afterEach(() => rmSync(repo, { recursive: true, force: true }))
 
 describe('pre-push: release tags need the release gate', () => {
-  it('a branch push never runs the release gate', () => {
+  it('a branch push runs no gate at all (gates run on release only)', () => {
     const head = git('rev-parse', 'HEAD')
     const r = prePush([`refs/heads/main ${head} refs/heads/main ${zero}`])
     expect(r.status, r.stderr).toBe(0)
-    expect(calls('ci-gate.sh')).toBe(1)
+    expect(calls('ci-gate.sh')).toBe(0)
     expect(calls('tag-gate.sh')).toBe(0)
+  })
+
+  it('a release tag runs the CI gate and the release gate', () => {
+    git('tag', 'v1.0.0')
+    const r = prePush([`refs/tags/v1.0.0 ${git('rev-parse', 'HEAD')} refs/tags/v1.0.0 ${zero}`])
+    expect(r.status, r.stderr).toBe(0)
+    expect(calls('ci-gate.sh')).toBe(1)
+    expect(calls('tag-gate.sh')).toBe(1)
   })
 
   it('a v* tag on HEAD runs the release gate once, then is let through on its stamp', () => {

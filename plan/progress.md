@@ -2,6 +2,10 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Gates on release only (owner: "only test fully on release, not on building")
+
+- **Decision / removal (announced):** a push without a `v*` tag runs no gate any more. The local CI gate (unit, check, lint) now runs only together with the release gate when a `v*` tag is pushed (`.githooks/pre-push`, `scripts/push.sh`, spec `scripts/tag-gate.spec.ts`). Agents run no test suites while building; testing happens at release.
+
 ## 2026-12-09 — Gate 100×: plan approved, wave 1 started (`plan/phase-gate-100x.md`)
 
 - Measured from `ee-gate/timings.tsv`: component specs ~70 % of the push gate (they run one file at a time, `fileParallelism: false` from the seed); e2e 96 % of the release gate (`calls.e2e.ts` 8½ min); the slow runs selected every test because a renumbered migration counted as edited and the suite's single base only moves on a fully green clean run.

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Pre-push: every pushed commit must be covered by a green local CI gate, and
-# every pushed v* tag by a green release gate.
+# Pre-push: gates run only for releases (owner, 2026-12-09: "only test fully on
+# release, not on building"). A push without a v* tag goes through at once; a
+# pushed v* tag needs the local CI gate AND the release gate green on its commit.
 #
 # CI gate: covered = the commit the gate last passed on (stamped by
 # scripts/ci-gate.sh in <git common dir>/ee-gate/passed) or one of its
@@ -46,6 +47,12 @@ ungated_tags() {
     [ "${entry#* }" = "$gated" ] || echo "$entry"
   done
 }
+
+# Building: no release tag in this push → no gate.
+if [ "${#release_tags[@]}" -eq 0 ]; then
+  echo "pre-push: no release tag → no gate (gates run on release only)"
+  exit 0
+fi
 
 if [ -z "$(uncovered)" ]; then
   echo "pre-push: local CI gate already green for $(cut -c1-12 "$stamp_file" 2>/dev/null || echo 'nothing to push')"
