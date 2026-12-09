@@ -10,6 +10,15 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - Applaud: `POST/DELETE /api/tasks/closures/[closureId]/applause` → `tasks.applaud` / `tasks.unapplaud` via the registry (parity-mapped).
 - Not done (owner rule): no component/screenshot spec for the card until its look is approved. The company export integration spec fails on the shared test DB for `canonical_entity.project_completed_at` — the parallel S1-D stream's column, not this branch.
 
+## 2026-12-09 — Projects GTD S1-D: the Projects page's read tools (branch, not merged)
+
+- `memory.team_overview` (`days` 1–31, default 7): one row per person and AI co-worker (`kind`), ranked by closed in the window (ties: latest closure, then name); presence via `messages.presence` as the same principal (refused for an agent principal → `unavailable`, statuses null); `perDay` in **UTC** days (no viewer time zone server-side); top 3 own active projects by focus rank the viewer may see; top 3 next actions + `privateCount`.
+- `memory.company_projects` (`who`, `group` reserved): own + company-visible + Roadmap first; `gtdGroup` stalled/active/waiting/someday/done, structural only (`company-projects.ts`).
+- **Fixed the S1-C open item:** `memberNextActionsCounted` reads a colleague's next actions in the member's RLS session (`withDbUser`), titles still gated by the viewer — DB spec under the real `eigen_app` role shows the viewer's own session missed both private thoughts.
+- **Migration 0261** (renumbered from 0260 at merge) `canonical_entity.project_completed_at` (trigger-set on entering completed, cleared on leaving; backfilled from `updated_at`): "done in the last 14 days" had no completion time to read.
+- **Decisions:** a project's next action = the owner's designated next action (owner responsible), else the open task assigned in it due first (assignee responsible → waiting); owner tasks without a designated next action still count as stalled. Done projects carry `people: []` (projectPeople covers live projects only). `closureDays` added to closures.ts. Contract lock regenerated (also picked up S1's tasks.applaud/closures/set_project/unapplaud + memory.set_project_focus, missing on main).
+- **Seen, not mine:** `rules.integration.spec` fails on the shared test DB with `user_preference.task_closure_toasts_enabled` unclassified — the parallel toast stream's migration.
+
 ## 2026-12-09 — Projects GTD S1 merged (plan `plan/phase-projects-gtd.md`)
 
 - S1-A `f50dbf79` task_closure + task_applause (0257, backfilled; backfilled shared rows carry no title — SQL can't encrypt), `recordClosure`/`removeClosure` from every completion path (thought lifecycle, roadmap shipped, assigned, connected agent) with a drift spec; tools `tasks.closures`, `tasks.applaud`, `tasks.unapplaud`; `closureCounts`. Applause notifies by web push; it is not in the bell inbox yet.

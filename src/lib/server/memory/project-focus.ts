@@ -237,3 +237,27 @@ export async function memberNextActions(viewerId: string, memberId: string, limi
   }
   return { items, privateCount }
 }
+
+/** Runs `fn` with the database session of `memberId` (row-level security as that member). */
+export type AsMember = <T>(memberId: string, fn: () => Promise<T>) => Promise<T>
+
+const liveAsMember: AsMember = async (memberId, fn) => {
+  const { withDbUser } = await import('$lib/server/db')
+  return withDbUser(memberId, () => fn())
+}
+
+/**
+ * memberNextActions with a correct privateCount for a colleague: under the viewer's own session
+ * row-level security hides the member's private tasks and their assigned tasks, so they would
+ * not be counted at all. This reads as the member (counts only); titles stay gated by viewerId
+ * in memberNextActions, so nothing private is ever decrypted or returned.
+ */
+export async function memberNextActionsCounted(
+  viewerId: string,
+  memberId: string,
+  limit = 3,
+  asMember: AsMember = liveAsMember,
+): Promise<MemberNextActions> {
+  if (viewerId === memberId) return memberNextActions(viewerId, memberId, limit)
+  return asMember(memberId, () => memberNextActions(viewerId, memberId, limit))
+}

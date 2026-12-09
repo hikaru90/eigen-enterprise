@@ -799,6 +799,8 @@ export const canonicalEntity = pgTable(
      * trigger clears it whenever the project leaves 'active'.
      */
     projectFocusRank: integer('project_focus_rank'),
+    /** When the project entered 'completed' (drizzle/0260, set by a trigger); null otherwise. */
+    projectCompletedAt: timestamp('project_completed_at', { withTimezone: true }),
     /**
      * System project marker (P-4, drizzle/0120): 'roadmap' is the company
      * roadmap in the owner's Memory. System projects are created by

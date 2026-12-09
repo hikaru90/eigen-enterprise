@@ -305,4 +305,31 @@ export async function closureToastsSince(
       })),
   )
   return { closures, cursor: next }
+
+export type ClosureDay = { principalId: string; projectEntityId: string | null; day: string; closed: number; lastClosedAt: Date }
+
+/**
+ * Closures since `since` per principal, UTC day and project: every row, private ones included —
+ * numbers only, never titles (team sparklines, a project's closed-this-week).
+ */
+export async function closureDays(db: AppDatabase, opts: { since: Date }): Promise<ClosureDay[]> {
+  const day = sql<string>`to_char(${taskClosure.closedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`
+  const rows = await db
+    .select({
+      principalId: taskClosure.principalId,
+      projectEntityId: taskClosure.projectEntityId,
+      day,
+      closed: sql<number>`count(*)::int`,
+      lastClosedAt: sql<Date>`max(${taskClosure.closedAt})`,
+    })
+    .from(taskClosure)
+    .where(gte(taskClosure.closedAt, opts.since))
+    .groupBy(taskClosure.principalId, taskClosure.projectEntityId, day)
+  return rows.map((r) => ({
+    principalId: r.principalId,
+    projectEntityId: r.projectEntityId,
+    day: r.day,
+    closed: Number(r.closed),
+    lastClosedAt: r.lastClosedAt instanceof Date ? r.lastClosedAt : new Date(r.lastClosedAt),
+  }))
 }
