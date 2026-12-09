@@ -1,4 +1,4 @@
-import type { DecisionKind, DecisionStatus } from './kind'
+import { criteriaFor, type DecisionKind, type DecisionStatus } from './kind'
 import { createHash } from 'node:crypto'
 import { llmDecide } from '$lib/server/llm/llm-decide'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
@@ -78,9 +78,14 @@ export function inputDigest(input: unknown): string {
   return createHash('sha256').update(canonical ?? 'undefined').digest('hex')
 }
 
-function assertInSet<C extends string>(kind: { id: string; choices: readonly C[] }, choice: string, who: string): asserts choice is C {
-  if (!(kind.choices as readonly string[]).includes(choice)) {
-    throw new Error(`${who} answered "${choice}" for ${kind.id}, which is not one of ${kind.choices.join(', ')}.`)
+function assertInSet<C extends string>(
+  kind: { id: string; choices: readonly C[] },
+  choice: string,
+  who: string,
+  offered: readonly string[] = kind.choices,
+): asserts choice is C {
+  if (!offered.includes(choice)) {
+    throw new Error(`${who} answered "${choice}" for ${kind.id}, which is not one of ${offered.join(', ')}.`)
   }
 }
 
@@ -90,16 +95,17 @@ type JevOutcome<C extends string> =
 
 async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, requestedBy: string, deps: DecideDeps): Promise<JevOutcome<C>> {
   try {
+    const criteria = criteriaFor(kind, input)
     const result = await deps.ask({
       userId: requestedBy,
       state: kind.state(input),
-      questions: { [QUESTION_ID]: { instructions: kind.instructions, criteria: kind.criteria } },
+      questions: { [QUESTION_ID]: { instructions: kind.instructions, criteria } },
       task: kind.task ?? 'decisions.judge',
       kindId: kind.id,
     })
     const answer = result.answers[QUESTION_ID]!
     // llmDecide already refuses an out-of-set answer; this narrows the type.
-    assertInSet(kind, answer.choice, 'Jev')
+    assertInSet(kind, answer.choice, 'Jev', Object.keys(criteria))
     return { ok: true, jev: { choice: answer.choice, confidence: answer.confidence, distribution: answer.distribution }, model: result.model, costUsd: result.costUsd, durationMs: result.durationMs }
   } catch (error) {
     return { ok: false, error }
@@ -156,7 +162,11 @@ function newRow<I, C extends string>(kind: DecisionKind<I, C>, input: I, digest:
     status: kind.status,
     outcome: 'decided',
     inputDigest: digest,
-    input: redactForLog(kind.logInput(input)) as Record<string, unknown>,
+    // A kind that offers its choices per call keeps the offered keys: a label must be one of them.
+    input: {
+      ...(redactForLog(kind.logInput(input)) as Record<string, unknown>),
+      ...(kind.offer ? { offered: Object.keys(criteriaFor(kind, input)) } : {}),
+    },
     jevChoice: jev.ok ? jev.jev.choice : null,
     jevConfidence: jev.ok ? jev.jev.confidence : null,
     jevDistribution: jev.ok ? jev.jev.distribution : null,

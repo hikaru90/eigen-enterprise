@@ -43,6 +43,20 @@ describe('memory.input_route (the one door, M1)', () => {
     expect(memoryInputRoute.state({ userId: 'ony', text: 'Call Acme on Friday' })).toContain('Call Acme on Friday')
   })
 
+  it('only an explicit thing to do is a task; information, strategy and notes are remembered (wish bb238b3f)', () => {
+    expect(memoryInputRoute.criteria.task).toMatch(/explicitly/)
+    expect(memoryInputRoute.criteria.task).toMatch(/never a task unless the person says it is to be done/)
+    expect(memoryInputRoute.criteria.remember).toMatch(/strategy/)
+    expect(memoryInputRoute.criteria.remember).toMatch(/When in doubt between remember and task, it is remember/)
+  })
+
+  it('remember is captured without a category: the brain never files it as a task (wish bb238b3f)', async () => {
+    const { deps, filed } = setup(sure('remember'))
+    const out = await routeInput(deps, me, { text: 'New angle for sales: lead with the security story' })
+    expect(out).toMatchObject({ outcome: 'filed', route: 'remember' })
+    expect(filed).toEqual([{ route: 'remember', userId: 'ony', text: 'New angle for sales: lead with the security story', via: 'self' }])
+  })
+
   it('files a thing to remember, a task and a document with no chat turn', async () => {
     for (const route of ['remember', 'task', 'document'] as const) {
       const { deps, filed } = setup(sure(route))

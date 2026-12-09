@@ -41,7 +41,6 @@ function makeBundleResponse(overrides: Record<string, unknown> = {}) {
     choices: [{
       message: {
         content: JSON.stringify({
-          category: { key: 'observation', confidence: 0.95, alternatives: [] },
           cues: [], temporalMentions: [],
           mentions: [{ surface: 'MCP Bearer key', entityType: 'technology', confidence: 0.9 }],
           triples: [], ...overrides,
@@ -54,14 +53,14 @@ function makeBundleResponse(overrides: Record<string, unknown> = {}) {
 describe('extractEnrichThoughtBundle', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns parsed category, temporal, and entity graph from one LLM call', async () => {
+  it('returns temporal and entity graph from one LLM call — no category (Jev decides it)', async () => {
     llmChatCompletionMock.mockResolvedValue(makeBundleResponse())
     const result = await extractEnrichThoughtBundle({
       context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
       ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],
     })
     expect(llmChatCompletionMock).toHaveBeenCalledTimes(1)
-    expect(result.category.key).toBe('observation')
+    expect(result).not.toHaveProperty('category')
     expect(result.temporalMentions).toEqual([])
     expect(result.entityGraph.mentions).toHaveLength(1)
   })
@@ -78,16 +77,6 @@ describe('extractEnrichThoughtBundle', () => {
     expect(prompt).not.toContain('memoryType')
   })
 
-  it('accepts category task without requiring memoryType', async () => {
-    llmChatCompletionMock.mockResolvedValue(makeBundleResponse({ category: { key: 'task', confidence: 0.95, alternatives: [] }, mentions: [] }))
-    const result = await extractEnrichThoughtBundle({
-      context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
-      ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],
-    })
-    expect(result.category.key).toBe('task')
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(1)
-  })
-
   it('puts capture text before grounding profile in the prompt', async () => {
     llmChatCompletionMock.mockResolvedValue(makeBundleResponse())
     await extractEnrichThoughtBundle({
@@ -100,35 +89,6 @@ describe('extractEnrichThoughtBundle', () => {
     expect(prompt).toContain('every extracted field must be justified by this text')
   })
 
-  it('repairs an invalid primary category by promoting a valid alternative (AC-1)', async () => {
-    llmChatCompletionMock.mockResolvedValue(makeBundleResponse({
-      category: { key: 'perception', confidence: 0.9, alternatives: [{ key: 'observation', confidence: 0.85 }] },
-    }))
-    const result = await extractEnrichThoughtBundle({
-      context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
-      ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],
-    })
-    expect(result.category.key).toBe('observation')
-    expect(result.category.repairedFrom).toBe('perception')
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('runs a strict forced-choice retry when all candidates are invalid (AC-2)', async () => {
-    llmChatCompletionMock
-      .mockResolvedValueOnce(makeBundleResponse({
-        category: { key: 'episode', confidence: 0.9, alternatives: [{ key: 'fact', confidence: 0.8 }] },
-      }))
-      .mockResolvedValueOnce({
-        choices: [{ message: { content: JSON.stringify({ key: 'task', confidence: 0.99 }) } }],
-      })
-    const result = await extractEnrichThoughtBundle({
-      context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
-      ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],
-    })
-    expect(result.category.key).toBe('task')
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(2)
-    expect(llmChatCompletionMock.mock.calls[1]?.[0]?.task).toBe('memory.enrich_category_retry')
-  })
 })
 
 describe('enrichThoughtBundleInternals.buildEnrichThoughtBundlePrompt', () => {
@@ -141,13 +101,14 @@ describe('enrichThoughtBundleInternals.buildEnrichThoughtBundlePrompt', () => {
     expect(matches.length).toBe(1)
   })
 
-  it('includes category, cues, and temporal in the JSON contract (single type axis)', () => {
+  it('asks cues and temporal but never the category (a closed set is Jev\'s, wish bb238b3f)', () => {
     const prompt = enrichThoughtBundleInternals.buildEnrichThoughtBundlePrompt({
       context: makeContext(), capturedAt: new Date('2026-07-03T20:00:10.501Z'), timezone: 'Europe/Berlin',
       ontologyEntityKinds: [{ key: 'technology', name: 'Technology', definition: 'Software tool' }],
     })
     expect(prompt).not.toContain('memoryType')
-    expect(prompt).toContain('"category"')
+    expect(prompt).not.toContain('"category"')
+    expect(prompt).not.toContain('Thought category kinds')
     expect(prompt).toContain('"cues"')
     expect(prompt).toContain('"temporalMentions"')
     expect(prompt).toContain('"mentions"')

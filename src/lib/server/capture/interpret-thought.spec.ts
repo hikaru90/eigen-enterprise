@@ -33,7 +33,8 @@ vi.mock('$lib/server/ontology-db', async (importOriginal) => {
 })
 
 vi.mock('$lib/server/ontology/classify-thought-category', () => ({
-  loadUserOntologyProfileRow: loadProfileMock,
+  // Jev decides the category (memory.thought_category); the LLM only writes the interpreted text.
+  resolveThoughtCategory: loadProfileMock,
 }))
 
 function mockLlmContent(content: string) {
@@ -82,14 +83,13 @@ describe('interpretThoughtPreview', () => {
     getDbMock.mockReturnValue({})
     ensureOntologyMock.mockResolvedValue(undefined)
     loadOntologyMock.mockResolvedValue(makeOntology())
-    loadProfileMock.mockResolvedValue({ version: 2 })
+    loadProfileMock.mockResolvedValue({ key: 'observation', ontologyEntityKindId: 'ek-obs', confidence: 0.83, alternatives: [], decisionId: 'd1', offered: ['observation'] })
   })
 
   it('returns schema-conformant preview including LLM-judged deviatesFromVerbatim', async () => {
     mockLlmContent(
       JSON.stringify({
         interpretedText: 'Plan a team offsite in Lisbon next quarter.',
-        category: { key: 'task', confidence: 0.91, alternatives: [{ key: 'observation', confidence: 0.2 }] },
         entities: [{ surface: 'Lisbon', entityType: 'person', confidence: 0.4 }],
         deviatesFromVerbatim: true,
       }),
@@ -107,8 +107,11 @@ describe('interpretThoughtPreview', () => {
     ).find((m) => m.role === 'system')?.content
     expect(systemMsg).toContain('deviatesFromVerbatim')
     expect(out.interpretedText).toBe('Plan a team offsite in Lisbon next quarter.')
-    expect(out.category.key).toBe('task')
-    expect(out.category.confidence).toBeCloseTo(0.91)
+    // The category is Jev's answer for the interpreted text; the LLM is never asked for one.
+    expect(loadProfileMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'Plan a team offsite in Lisbon next quarter.' }, undefined)
+    expect(systemMsg).not.toContain('category')
+    expect(out.category.key).toBe('observation')
+    expect(out.category.confidence).toBeCloseTo(0.83)
     expect(out.deviatesFromVerbatim).toBe(true)
     expect(out.entities).toEqual([
       { surface: 'Lisbon', entityType: 'person', confidence: 0.4 },
@@ -119,7 +122,6 @@ describe('interpretThoughtPreview', () => {
     mockLlmContent(
       JSON.stringify({
         interpretedText: 'Buy oat milk',
-        category: { key: 'task', confidence: 0.88, alternatives: [] },
         entities: [],
         deviatesFromVerbatim: false,
       }),
@@ -136,7 +138,6 @@ describe('interpretThoughtPreview', () => {
     mockLlmContent(
       JSON.stringify({
         interpretedText: 'Hello',
-        category: { key: 'observation', confidence: 0.8, alternatives: [] },
         entities: [],
       }),
     )
@@ -150,7 +151,6 @@ describe('interpretThoughtPreview', () => {
     mockLlmContent(
       JSON.stringify({
         interpretedText: 'Plan a team offsite in Porto next quarter.',
-        category: { key: 'task', confidence: 0.9, alternatives: [] },
         entities: [{ surface: 'Porto', entityType: 'person', confidence: 0.5 }],
         deviatesFromVerbatim: true,
       }),
@@ -161,7 +161,6 @@ describe('interpretThoughtPreview', () => {
       rawText: 'planning a team offsite in Lisbon next quarter',
       priorPreview: {
         interpretedText: 'Plan a team offsite in Lisbon next quarter.',
-        category: { key: 'task', confidence: 0.91, alternatives: [] },
         entities: [{ surface: 'Lisbon', entityType: 'person', confidence: 0.4 }],
         deviatesFromVerbatim: true,
       },
@@ -184,130 +183,11 @@ describe('interpretThoughtPreview', () => {
     expect(llmChatCompletionMock).not.toHaveBeenCalled()
   })
 
-  it('repairs an invalid primary category by promoting a valid alternative (AC-1)', async () => {
-    mockLlmContent(
-      JSON.stringify({
-        interpretedText: 'Buy oat milk',
-        category: {
-          key: 'action',
-          confidence: 0.9,
-          alternatives: [{ key: 'task', confidence: 0.85 }],
-        },
-        entities: [],
-        deviatesFromVerbatim: false,
-      }),
-    )
-
-    const out = await interpretThoughtPreview({
-      userId: 'u1',
-      rawText: 'buy oat milk',
-    })
-    expect(out.category.key).toBe('task')
-    expect(out.category.repairedFrom).toBe('action')
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(1)
-  })
-
-  it('runs a strict forced-choice retry when all category candidates are invalid (AC-2)', async () => {
-    llmChatCompletionMock
-      .mockResolvedValueOnce({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                interpretedText: 'Buy oat milk',
-                category: { key: 'action', confidence: 0.9, alternatives: [] },
-                entities: [],
-                deviatesFromVerbatim: false,
-              }),
-            },
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        choices: [{ message: { content: JSON.stringify({ key: 'task', confidence: 0.99 }) } }],
-      })
-
-    const out = await interpretThoughtPreview({
-      userId: 'u1',
-      rawText: 'buy oat milk',
-    })
-    expect(out.interpretedText).toBe('Buy oat milk')
-    expect(out.category.key).toBe('task')
-    expect(out.deviatesFromVerbatim).toBe(false)
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(2)
-    expect(llmChatCompletionMock.mock.calls[1]?.[0]?.task).toBe(
-      'memory.interpret_preview_category_retry',
-    )
-    const retryUser = (
-      llmChatCompletionMock.mock.calls[1][0].messages as Array<{ role: string; content: string }>
-    ).find((m) => m.role === 'user')?.content
-    expect(retryUser).toContain('Buy oat milk')
-    expect(retryUser).toMatch(/observation.*task|task.*observation/)
-    expect(retryUser).not.toContain('"action"')
-  })
-
-  it('fails explicitly when the strict category retry also returns an invalid key', async () => {
-    llmChatCompletionMock
-      .mockResolvedValueOnce({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                interpretedText: 'Hello',
-                category: { key: 'action', confidence: 0.8, alternatives: [] },
-                entities: [],
-                deviatesFromVerbatim: false,
-              }),
-            },
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        choices: [
-          { message: { content: JSON.stringify({ key: 'idea_note', confidence: 0.5 }) } },
-        ],
-      })
-
-    await expect(interpretThoughtPreview({ userId: 'u1', rawText: 'hello' })).rejects.toThrow(
-      /category/i,
-    )
-    expect(llmChatCompletionMock).toHaveBeenCalledTimes(2)
-  })
-
-  it('does not synonym-remap invalid keys without a retry or valid alternative', async () => {
-    // Synonym maps (action→task) are forbidden; only repair via alternatives or strict LLM retry.
-    llmChatCompletionMock
-      .mockResolvedValueOnce({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                interpretedText: 'Hello',
-                category: { key: 'idea_note', confidence: 0.8, alternatives: [] },
-                entities: [],
-                deviatesFromVerbatim: false,
-              }),
-            },
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        choices: [
-          { message: { content: JSON.stringify({ key: 'still_invalid', confidence: 0.5 }) } },
-        ],
-      })
-
-    await expect(interpretThoughtPreview({ userId: 'u1', rawText: 'hello' })).rejects.toThrow(
-      /category/i,
-    )
-  })
-
   it('parses fenced JSON from the LLM response', async () => {
     mockLlmContent(
       '```json\n' +
         JSON.stringify({
           interpretedText: 'Buy oat milk',
-          category: { key: 'task', confidence: 0.88, alternatives: [] },
           entities: [],
           deviatesFromVerbatim: false,
         }) +
@@ -319,7 +199,7 @@ describe('interpretThoughtPreview', () => {
       rawText: 'buy oat milk',
     })
     expect(out.interpretedText).toBe('Buy oat milk')
-    expect(out.category.key).toBe('task')
+    expect(out.category.key).toBe('observation')
     expect(out.deviatesFromVerbatim).toBe(false)
   })
 })

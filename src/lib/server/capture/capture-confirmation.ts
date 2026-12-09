@@ -4,6 +4,7 @@
 import { and, eq, lt } from 'drizzle-orm'
 import { notifyThoughtCreated } from '$lib/server/agents/notify'
 import { scheduleCaptureEnrichWorker } from '$lib/server/capture/capture-enrich-worker'
+import { decidedCategoryMetadata } from '$lib/server/ontology/classify-thought-category'
 import {
   interpretThoughtPreview,
   type CapturePreviewBundle,
@@ -293,10 +294,7 @@ async function confirmCapturePreviewUnsealed(
     confirmedVerbatim: verbatim,
     ...(verbatim
       ? {}
-      : {
-          categoryConfidence: preview.category.confidence,
-          categoryAlternatives: preview.category.alternatives,
-        }),
+      : decidedCategoryMetadata(preview.category)),
   }
 
   const [normalizedTextEncrypted, metadataEncrypted] = await Promise.all([
