@@ -125,7 +125,7 @@ function record() {
   const startup = read('startup.json')
   const graph = read('graph.json')
   const raw = readJsonl(out, 'raw')
-  recordContent(passed, raw, startup, graph)
+  recordContent(passed, raw, startup)
   if (head() !== startHead) return log('HEAD moved during the run; not recording it')
   if (!treeClean()) return log('uncommitted changes; this run is not recorded')
   if (!startup || !graph) return log('the run left no startup/graph record; not recording it')
@@ -159,13 +159,13 @@ function record() {
  * Records a manifest for each passing file whose record is complete (e2eClosure): what its tests
  * ran (server V8 coverage + browser requests + browser line coverage), its test process imports,
  * the startup set, the runtime files coverage cannot see. A module that ran without a source map
- * in its closure, or a missing startup/graph record, leaves the file without one.
+ * stays in the closure by its own content (it is what ran); a missing startup record or a file
+ * with no coverage take leaves the file without one.
  * @param {string[]} passed
  * @param {{ file: string, files: string[], lines?: Record<string, unknown> }[]} raw
  * @param {{ files: string[] } | null} startup
- * @param {{ noMap?: string[] } | null} graph
  */
-function recordContent(passed, raw, startup, graph) {
+function recordContent(passed, raw, startup) {
   /** @type {Record<string, { takes: number, files: Set<string> }>} */
   const ran = Object.fromEntries(passed.map((f) => [f, { takes: 0, files: new Set() }]))
   for (const { file, files, lines } of raw) {
@@ -182,7 +182,6 @@ function recordContent(passed, raw, startup, graph) {
         files: [...ran[spec].files],
         testDeps: testDeps[spec] ?? [],
         startup: startup ? startup.files : null,
-        noMap: graph && Array.isArray(graph.noMap) ? graph.noMap : null,
         diskRead,
       }),
     )

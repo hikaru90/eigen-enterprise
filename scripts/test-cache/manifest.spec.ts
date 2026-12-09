@@ -158,7 +158,7 @@ describe('inputs', () => {
 })
 
 describe('e2e manifests', () => {
-  const rec = { takes: 2, files: ['src/lib/a.ts'], testDeps: ['src/routes/e2e/helpers.ts'], startup: ['src/hooks.server.ts'], noMap: [], diskRead: ['modules/x/q.sql'] }
+  const rec = { takes: 2, files: ['src/lib/a.ts'], testDeps: ['src/routes/e2e/helpers.ts'], startup: ['src/hooks.server.ts'], diskRead: ['modules/x/q.sql'] }
 
   it('toolchain: common entries and the e2e triggers, never the cache scripts or Vitest files', () => {
     expect(inToolchain('e2e', 'vite.config.ts')).toBe(true)
@@ -190,10 +190,12 @@ describe('e2e manifests', () => {
   it('no manifest when the record is incomplete', () => {
     expect(e2eGap(rec)).toBeNull()
     expect(e2eGap({ ...rec, startup: null })).toBe('no startup record')
-    expect(e2eGap({ ...rec, noMap: null })).toBe('no source-map record')
     expect(e2eGap({ ...rec, takes: 0 })).toBe('no coverage take recorded for it')
-    expect(e2eGap({ ...rec, noMap: ['src/lib/a.ts'] })).toBe('src/lib/a.ts ran without a source map')
-    expect(e2eGap({ ...rec, noMap: ['src/hooks.server.ts'] })).toMatch(/without a source map/)
-    expect(e2eClosure('x.e2e.ts', { ...rec, noMap: ['src/lib/a.ts'] })).toBeNull()
+    expect(e2eClosure('x.e2e.ts', { ...rec, takes: 0 })).toBeNull()
+  })
+
+  it('a module that ran without a source map stays in the closure by its own content', () => {
+    // noMap only blinds the line-level selection; the file itself is what ran, so its hash covers it.
+    expect(e2eClosure('x.e2e.ts', { ...rec, files: ['modules-dist/calls/1.0.0/server.mjs'] })?.files).toContain('modules-dist/calls/1.0.0/server.mjs')
   })
 })

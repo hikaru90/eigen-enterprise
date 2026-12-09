@@ -600,15 +600,11 @@ export const E2E_LISTINGS = ['ls-r:src/routes', 'ls-r:modules']
 
 /**
  * Why an e2e file's recorded run cannot be a manifest, or null.
- * @param {{ takes: number, files: string[], startup: string[] | null, noMap: string[] | null }} rec
+ * @param {{ takes: number, startup: string[] | null }} rec
  */
-export function e2eGap({ takes, files, startup, noMap }) {
+export function e2eGap({ takes, startup }) {
   if (!startup) return 'no startup record'
-  if (!noMap) return 'no source-map record'
   if (takes === 0) return 'no coverage take recorded for it'
-  const blind = new Set(noMap)
-  const hit = [...files, ...startup].find((f) => blind.has(f))
-  if (hit) return `${hit} ran without a source map`
   return null
 }
 
@@ -618,7 +614,7 @@ export function e2eGap({ takes, files, startup, noMap }) {
  * runtime file coverage cannot see (diskReadRuntime) and the route/module listings. Always
  * stands on the schema. Null when the record is incomplete (e2eGap).
  * @param {string} spec
- * @param {{ takes: number, files: string[], testDeps: string[], startup: string[] | null, noMap: string[] | null, diskRead: string[] }} rec
+ * @param {{ takes: number, files: string[], testDeps: string[], startup: string[] | null, diskRead: string[] }} rec
  */
 export function e2eClosure(spec, rec) {
   if (e2eGap(rec)) return null

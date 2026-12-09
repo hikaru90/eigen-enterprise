@@ -105,9 +105,9 @@ An e2e file's manifest (suite `e2e`, same record format and storage):
   `.env*`, the gate scripts). Not `scripts/test-cache/**`: it changes what runs, not results.
 
 No manifest: a file that did not pass, a file with no coverage take, a run without
-`startup.json` or `graph.json`, a file whose closure (or the startup set) holds a module that ran
-without a source map (`graph.json` `noMap`: its record is not trusted as complete), and a file
-whose inputs changed during the run. Recorded from the content at run start, dirty trees too.
+`startup.json` or `graph.json`, and a file whose inputs changed during the run. A module that ran
+without a source map (`noMap`) stays in the closure by its own content: the file is what ran, so
+its hash covers it (`noMap` only blinds the line-level selection). Recorded from the content at run start, dirty trees too.
 
 ## e2e: every file against the commit it last passed on
 
