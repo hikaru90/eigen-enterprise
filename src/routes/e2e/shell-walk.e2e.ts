@@ -74,8 +74,9 @@ test('every navigation entry and settings section renders inside the one shell',
   await newAdmin(context, page)
 
   // No Assistant, Overview or Agent entry any more (P-1, P-2).
+  // One page load proves all three (the loop reloaded the same page per entry).
+  await page.goto('/settings')
   for (const gone of ['chat', 'overview', 'agent']) {
-    await page.goto('/settings')
     await expect(sidebar(page).getByTestId(`shell-nav-${gone}`)).toHaveCount(0)
   }
 
@@ -188,8 +189,10 @@ test('every navigation entry and settings section renders inside the one shell',
     ['/assistant/activity', null],
     ['/m/website/settings', 'website'],
   ]
+  // waitUntil 'commit': the assertions wait for the rendered shell itself; the default 'load'
+  // also waited for every dev-mode module request of each page before the first check.
   for (const [path, current] of kept) {
-    await page.goto(path)
+    await page.goto(path, { waitUntil: 'commit' })
     await expectInShell(page, current, / · eigenEnterprise$/)
     await page.screenshot({ path: `${SHOTS}/kept${path.replaceAll('/', '-')}.png` })
   }
@@ -224,7 +227,7 @@ test('every navigation entry and settings section renders inside the one shell',
     '/m/website/hosting',
     '/m/memory/projects/not-a-project',
   ]) {
-    const res = await page.goto(path)
+    const res = await page.goto(path, { waitUntil: 'commit' })
     expect(res?.status(), path).toBe(404)
     await expect(page.getByTestId('app-shell')).toBeVisible()
     await expect(page.getByTestId('error-back')).toHaveText('Back to the dashboard')
