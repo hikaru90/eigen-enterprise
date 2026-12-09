@@ -6,6 +6,11 @@ import {
   isVersionBump,
   mergeE2eRun,
   mergeUnitDeps,
+  mergeVitestRun,
+  passedVitestFiles,
+  selectVitest,
+  toVitestState,
+  vitestBases,
   passedE2eFiles,
   selectE2e,
   selectUnitExtras,
@@ -315,5 +320,91 @@ describe('merging after a run', () => {
   })
   it('unit: specs that ran replace their deps', () => {
     expect(mergeUnitDeps({ a: { reads: ['1'] }, b: { reads: ['2'] } }, { a: { reads: ['3'] } })).toEqual({ a: { reads: ['3'] }, b: { reads: ['2'] } })
+  })
+})
+
+describe('toVitestState (per spec file last green commit)', () => {
+  it('migrates the single-base record: every spec file gets that base, deps kept', () => {
+    expect(toVitestState({ base: 'c1', deps: { a: { reads: ['x'] } } }, ['a', 'b'])).toEqual({
+      version: 2,
+      files: { a: 'c1', b: 'c1' },
+      deps: { a: { reads: ['x'] } },
+    })
+  })
+  it('no record: nothing recorded', () => {
+    expect(toVitestState(null, ['a'])).toEqual({ version: 2, files: {}, deps: {} })
+  })
+  it('a per-file record is read as it is', () => {
+    const s = { version: 2, files: { a: 'c1' }, deps: {} }
+    expect(toVitestState(s, ['a', 'b'])).toEqual(s)
+  })
+})
+
+describe('vitestBases', () => {
+  it('groups the spec files by their last green commit; unrecorded files apart', () => {
+    expect(vitestBases({ version: 2, files: { a: 'c1', b: 'c2', c: 'c1', gone: 'c3' }, deps: {} }, ['a', 'b', 'c', 'd'])).toEqual({
+      byBase: { c1: ['a', 'c'], c2: ['b'] },
+      unrecorded: ['d'],
+    })
+  })
+})
+
+describe('selectVitest (each spec file against the commit it last passed on)', () => {
+  const state = { version: 2 as const, files: { a: 'c1', b: 'c1', c: 'c2', d: 'c3' }, deps: {} }
+  const all = ['a', 'b', 'c', 'd', 'e']
+  it('a global trigger selects only the specs at that base; the graph and extras the others', () => {
+    const sel = selectVitest({
+      allSpecs: all,
+      state,
+      byBase: {
+        c1: { global: 'package.json can affect every test', affected: [] },
+        c2: { global: null, affected: ['a', 'c'] },
+        // c3 missing: the commit is gone
+      },
+    })
+    expect(sel.files).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(sel.why).toEqual({
+      a: 'package.json can affect every test',
+      b: 'package.json can affect every test',
+      c: 'it can see a change since c2',
+      d: 'its last green commit c3 is gone',
+      e: 'no green run recorded for this spec file',
+    })
+  })
+  it('the graph of one base never selects a spec standing on another', () => {
+    const sel = selectVitest({
+      allSpecs: ['a', 'b', 'c'],
+      state: { version: 2, files: { a: 'c1', b: 'c1', c: 'c2' }, deps: {} },
+      byBase: { c1: { global: null, affected: ['c'] }, c2: { global: null, affected: [] } },
+    })
+    expect(sel.files).toEqual([])
+  })
+})
+
+describe('passedVitestFiles (the per-file reporter)', () => {
+  it('passed or skipped modules vouch; failed, pending or a run-level error do not', () => {
+    const modules = [
+      { file: 'a', state: 'passed' },
+      { file: 'b', state: 'failed' },
+      { file: 'c', state: 'skipped' },
+      { file: 'd', state: 'pending' },
+    ]
+    expect(passedVitestFiles({ modules, errors: 0 })).toEqual(['a', 'c'])
+    expect(passedVitestFiles({ modules, errors: 1 })).toEqual([])
+  })
+})
+
+describe('mergeVitestRun', () => {
+  it('passed specs get this commit and their deps; the rest keep theirs', () => {
+    const old = { version: 2 as const, files: { a: 'c1', b: 'c1' }, deps: { a: { reads: ['1'] }, b: { reads: ['2'] } } }
+    expect(mergeVitestRun(old, { at: 'c2', passed: ['a', 'n'], deps: { a: { reads: ['3'] }, b: { reads: ['9'] } } })).toEqual({
+      version: 2,
+      files: { a: 'c2', b: 'c1', n: 'c2' },
+      deps: { a: { reads: ['3'] }, b: { reads: ['9'] } },
+    })
+  })
+  it('drops spec files that no longer exist', () => {
+    const old = { version: 2 as const, files: { a: 'c1', gone: 'c1' }, deps: { gone: {} } }
+    expect(mergeVitestRun(old, { at: 'c2', passed: [], deps: {}, allSpecs: ['a'] })).toEqual({ version: 2, files: { a: 'c1' }, deps: {} })
   })
 })

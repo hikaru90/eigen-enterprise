@@ -370,3 +370,89 @@ export function mergeE2eRun(old, run) {
 export function mergeUnitDeps(old, ran) {
   return { ...old, ...ran }
 }
+
+/**
+ * The Vitest record (unit, components): every spec file with the commit it last passed on, plus
+ * (unit) what each spec reads, lists or runs (selectUnitExtras).
+ * @typedef {{ version: 2, files: Record<string, string>, deps: Record<string, any> }} VitestState
+ */
+
+/**
+ * Reads a stored record; the single-base one (`{ base, deps }`) gives every spec file that base.
+ * @param {any} stored
+ * @param {string[]} allSpecs every spec file of the suite now
+ * @returns {VitestState}
+ */
+export function toVitestState(stored, allSpecs) {
+  if (!stored) return { version: 2, files: {}, deps: {} }
+  if (stored.version === 2) return { version: 2, files: stored.files ?? {}, deps: stored.deps ?? {} }
+  if (!stored.base) return { version: 2, files: {}, deps: stored.deps ?? {} }
+  return { version: 2, files: Object.fromEntries(allSpecs.map((f) => [f, stored.base])), deps: stored.deps ?? {} }
+}
+
+/**
+ * The spec files grouped by the commit they last passed on, and those with none.
+ * @param {VitestState} state
+ * @param {string[]} allSpecs
+ */
+export function vitestBases(state, allSpecs) {
+  /** @type {Record<string, string[]>} */
+  const byBase = {}
+  const unrecorded = []
+  for (const f of allSpecs) {
+    const at = state.files[f]
+    if (at) (byBase[at] ??= []).push(f)
+    else unrecorded.push(f)
+  }
+  return { byBase, unrecorded }
+}
+
+/**
+ * Which spec files to run. `byBase[at]`: why every spec at `at` runs (`global`), else the specs
+ * the changes since `at` reach (import graph + unit extras; only those standing on `at` count).
+ * A base missing there (the commit is gone) runs its specs; a spec never recorded runs.
+ * @param {{ allSpecs: string[], state: VitestState, byBase: Record<string, { global: string | null, affected: string[] }> }} input
+ * @returns {{ files: string[], why: Record<string, string> }}
+ */
+export function selectVitest({ allSpecs, state, byBase }) {
+  /** @type {Record<string, string>} */
+  const why = {}
+  const affected = new Map(Object.entries(byBase).map(([at, b]) => [at, new Set(b.affected)]))
+  for (const f of allSpecs) {
+    const at = state.files[f]
+    if (!at) why[f] = 'no green run recorded for this spec file'
+    else if (!byBase[at]) why[f] = `its last green commit ${at.slice(0, 12)} is gone`
+    else if (byBase[at].global) why[f] = /** @type {string} */ (byBase[at].global)
+    else if (affected.get(at)?.has(f)) why[f] = `it can see a change since ${at.slice(0, 12)}`
+  }
+  return { files: allSpecs.filter((f) => why[f]).sort(), why }
+}
+
+/**
+ * Spec files whose every test passed or was skipped, from the reporter's results
+ * (vitest-results.mjs). A run-level error (unhandled error, failed setup) vouches for none.
+ * @param {{ modules: { file: string, state: string }[], errors: number }} results
+ */
+export function passedVitestFiles({ modules, errors }) {
+  if (errors > 0) return []
+  return modules.filter((m) => m.state === 'passed' || m.state === 'skipped').map((m) => m.file).sort()
+}
+
+/**
+ * The record after a run: passed specs get `at`, the rest keep theirs; deps of the specs that
+ * ran replace their old ones. With `allSpecs`, spec files that no longer exist are dropped.
+ * @param {VitestState} old
+ * @param {{ at: string, passed: string[], deps: Record<string, any>, allSpecs?: string[] }} run
+ * @returns {VitestState}
+ */
+export function mergeVitestRun(old, { at, passed, deps, allSpecs }) {
+  const files = { ...old.files }
+  for (const f of passed) files[f] = at
+  let merged = mergeUnitDeps(old.deps, deps)
+  if (allSpecs) {
+    const keep = new Set(allSpecs)
+    for (const f of Object.keys(files)) if (!keep.has(f)) delete files[f]
+    merged = Object.fromEntries(Object.entries(merged).filter(([f]) => keep.has(f)))
+  }
+  return { version: 2, files, deps: merged }
+}
