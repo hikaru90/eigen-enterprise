@@ -11,7 +11,7 @@ import { createThoughtEmbedding } from '$lib/server/llm/embedding'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { setThoughtLifecycleStatus } from '$lib/server/memory/lifecycle'
 import { activeThoughtLifecycleCondition } from '$lib/server/memory/thought-lifecycle-filter'
-import { resolveThoughtCategory } from '$lib/server/ontology'
+import { decidedCategoryMetadata, resolveThoughtCategory } from '$lib/server/ontology'
 import { ensureUserOntologySeeded } from '$lib/server/ontology-db'
 export { setThoughtLifecycleStatus }
 import type { CaptureSubmitResult } from '$lib/capture/capture-result-types'
@@ -393,24 +393,18 @@ async function editStoredThoughtUnsealed(
       normalizeThoughtText(editedRaw),
     )
     await emitProgress(onProgress, 'ontology')
-    const {
-      key: category,
-      ontologyEntityKindId,
-      confidence: categoryConfidence,
-      alternatives: categoryAlternatives,
-    } = await timer.time('classify_category', async () =>
-      resolveThoughtCategory({
-        userId,
-        normalized,
-        rawText: editedRaw,
-      }),
-    )
+    // A category the person chose stays (Tasks › Add a task, set_thought_category); otherwise
+    // Jev decides it anew from the edited text — never `task` (wish bb238b3f).
+    const personChoseCategory = priorMeta.categorySource === 'person'
+    const decided = personChoseCategory
+      ? null
+      : await timer.time('classify_category', async () => resolveThoughtCategory({ userId, normalized }))
+    const category = decided ? decided.key : decryptedExisting.category
+    const ontologyEntityKindId = decided ? decided.ontologyEntityKindId : existing.ontologyEntityKindId
     const metadata = {
       ...metadataPatch,
       ...baseMeta,
-      categorySource: 'llm',
-      categoryConfidence,
-      categoryAlternatives,
+      ...(decided ? decidedCategoryMetadata(decided) : {}),
     }
     const lexicalText = computeLexicalText(normalized)
     await emitProgress(onProgress, 'embedding')

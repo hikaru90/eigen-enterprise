@@ -46,8 +46,9 @@ export const memoryInputRoute = defineDecisionKind<InputRouteInput, InputRoute>(
   choices: INPUT_ROUTES,
   criteria: {
     question: 'It asks something and expects an answer now — a question, or a request to look up, explain, summarise, draft or do something in the chat.',
-    remember: 'It states a fact, an observation, an idea or a note to keep in mind — information, not something to do — and it is short.',
-    task: 'It names one step someone is to do — an action to take, with or without a due day — and no exact time to be reminded at.',
+    remember:
+      'It states information to keep: a fact, an observation, an idea, a learning, a strategy or plan for sales or marketing, a note to keep in mind — even when it suggests what could be done. It is short. When in doubt between remember and task, it is remember.',
+    task: 'The person explicitly states one thing to do or assigns it ("I need to…", "todo:", "call X", "@Anna please…") — an action they or someone is to take, with or without a due day — and no exact time to be reminded at. Information, strategy or a note is never a task unless the person says it is to be done.',
     document: 'It is a longer text to keep as written — several paragraphs, a list, minutes, a draft, a template — not a single fact or step.',
     reminder: 'It asks to be reminded or notified at a time or date ("remind me", "at 3pm", "tomorrow morning ping me").',
   },

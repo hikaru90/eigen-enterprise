@@ -367,3 +367,47 @@ describe('inputDigest', () => {
     expect(inputDigest({ a: 1 })).not.toBe(inputDigest({ a: 2 }))
   })
 })
+
+describe('decide — a kind that offers its choices per call', () => {
+  type Pick = { text: string; offered: Record<string, string> }
+  const kind = defineDecisionKind<Pick, string>({
+    id: 'demo.category',
+    module: 'demo',
+    title: 'Which category?',
+    instructions: 'Which of the offered categories fits?',
+    choices: [],
+    criteria: {},
+    offer: (i) => i.offered,
+    status: 'enforced',
+    lowConfidence: 0,
+    state: (i) => i.text,
+    logInput: (i) => ({ length: i.text.length }),
+  })
+  const input: Pick = { text: 'New pricing idea for the sales deck', offered: { idea: 'An idea', fact: 'A fact' } }
+
+  it('asks Jev with the offered criteria and logs the offered keys', async () => {
+    const ask = vi.fn(async (): Promise<LlmDecideResult> => ({
+      model: 'jev',
+      answers: { decision: { choice: 'idea', confidence: 0.8, distribution: { idea: 0.8, fact: 0.2 } } },
+      costUsd: 0,
+      durationMs: 1,
+    }))
+    const { store, deps } = setup(ask)
+    const out = await decide(kind, input, { requestedBy: 'u1', judge: { none: true } }, deps)
+    expect(out).toMatchObject({ outcome: 'decided', choice: 'idea', source: 'jev' })
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ questions: { decision: { instructions: kind.instructions, criteria: input.offered } } }))
+    expect(store.rows()[0]!.input).toEqual({ length: input.text.length, offered: ['idea', 'fact'] })
+  })
+
+  it('refuses an answer outside the offered set (logged as failed)', async () => {
+    const ask = vi.fn(async (): Promise<LlmDecideResult> => ({
+      model: 'jev',
+      answers: { decision: { choice: 'task', confidence: 0.9, distribution: { task: 0.9 } } },
+      costUsd: 0,
+      durationMs: 1,
+    }))
+    const { store, deps } = setup(ask)
+    await expect(decide(kind, input, { requestedBy: 'u1', judge: { none: true } }, deps)).rejects.toThrow(/not one of idea, fact/)
+    expect(store.rows()[0]!.outcome).toBe('failed')
+  })
+})

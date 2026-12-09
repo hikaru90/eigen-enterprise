@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decisionKindCatalog, defineDecisionKind, type DecisionKindDef } from './kind'
+import { criteriaFor, decisionKindCatalog, defineDecisionKind, type DecisionKindDef } from './kind'
 
 type In = { text: string }
 
@@ -87,5 +87,40 @@ describe('decisionKindCatalog', () => {
 
   it('fails on something that was not made by defineDecisionKind', () => {
     expect(() => decisionKindCatalog([{ ...base() } as never])).toThrow(/defineDecisionKind/)
+  })
+})
+
+describe('a kind that offers its choices per call (offer)', () => {
+  type Pick = { text: string; offered: Record<string, string> }
+  const offering = (over: Partial<DecisionKindDef<Pick, string>> = {}): DecisionKindDef<Pick, string> => ({
+    id: 'demo.category',
+    module: 'demo',
+    title: 'Which category?',
+    instructions: 'Which of the offered categories fits?',
+    choices: [],
+    criteria: {},
+    offer: (i) => i.offered,
+    status: 'enforced',
+    lowConfidence: 0,
+    state: (i) => i.text,
+    logInput: (i) => ({ length: i.text.length }),
+    ...over,
+  })
+
+  it('takes the closed set of each call from offer, validated', () => {
+    const kind = defineDecisionKind(offering())
+    expect(criteriaFor(kind, { text: 'x', offered: { idea: 'An idea', fact: 'A fact' } })).toEqual({ idea: 'An idea', fact: 'A fact' })
+    expect(() => criteriaFor(kind, { text: 'x', offered: { idea: 'An idea' } })).toThrow(/at least two/)
+    expect(() => criteriaFor(kind, { text: 'x', offered: { idea: 'An idea', fact: ' ' } })).toThrow(/no criterion/)
+  })
+
+  it('declares no static set and cannot ask a person (it is corrected by a label)', () => {
+    expect(() => defineDecisionKind(offering({ choices: ['a', 'b'], criteria: { a: 'a', b: 'b' } }))).toThrow(/choices: \[\]/)
+    expect(() => defineDecisionKind(offering({ lowConfidence: 0.5 }))).toThrow(/label/)
+  })
+
+  it('a static kind keeps its own criteria', () => {
+    const kind = defineDecisionKind(base())
+    expect(criteriaFor(kind, { text: 'x' })).toEqual(kind.criteria)
   })
 })

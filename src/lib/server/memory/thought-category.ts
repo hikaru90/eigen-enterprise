@@ -12,7 +12,8 @@ import { reconcileThoughtKeys } from '$lib/server/memory/shared-memory-keys'
  * wrongly (Contribute 28d871f5). The person's choice is stored like a category chosen at
  * capture (queue-capture.ts): metadata.categorySource 'person', so a later enrichment keeps it.
  * The choice is one of the person's active thought categories (their ontology) — structure,
- * no model.
+ * no model. When Jev decided the category (memory.thought_category), the person's re-filing is
+ * the label of that decision (agreement in decisions.kinds) — if the choice was one it offered.
  */
 
 export type ThoughtCategoryOption = { key: string; name: string; definition: string | null }
@@ -45,9 +46,12 @@ export async function setThoughtCategory(userId: string, thoughtId: string, cate
   const metadataJson = existing.metadataEncrypted
     ? await decryptTenantValue({ userId, table: 'thought', column: 'metadata', ciphertext: existing.metadataEncrypted })
     : JSON.stringify(existing.metadata ?? {})
-  const metadata: Record<string, unknown> = { ...(JSON.parse(metadataJson) as Record<string, unknown>), categorySource: 'person' }
+  const prior = JSON.parse(metadataJson) as Record<string, unknown>
+  const metadata: Record<string, unknown> = { ...prior, categorySource: 'person' }
   delete metadata.categoryConfidence
   delete metadata.categoryAlternatives
+  delete metadata.categoryDecisionId
+  delete metadata.categoryOffered
 
   await getDb()
     .update(thought)
@@ -67,5 +71,11 @@ export async function setThoughtCategory(userId: string, thoughtId: string, cate
     category: kind.key,
     author: graphAuthorProperty({ author: existing.author, authorLabel: existing.authorLabel, authorKeyId: existing.authorKeyId }),
   })
+  const decisionId = typeof prior.categoryDecisionId === 'string' ? prior.categoryDecisionId : null
+  const offered = Array.isArray(prior.categoryOffered) ? (prior.categoryOffered as unknown[]) : []
+  if (decisionId && offered.includes(kind.key)) {
+    const { liveDecisionsPort } = await import('$lib/server/decisions/live')
+    await liveDecisionsPort.label(userId, decisionId, kind.key)
+  }
   return { ok: true, thoughtId, category: kind.key, previous: existing.category }
 }

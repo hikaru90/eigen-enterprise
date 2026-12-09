@@ -9,13 +9,10 @@ import {
   groundingSupplementaryPromptBlock,
 } from '$lib/server/capture/enrichment-prompt-sections'
 /**
- * Single LLM call for tier-2 enrich prefetch: category, search cues, temporal, and entity graph.
+ * Single LLM call for tier-2 enrich prefetch: search cues, temporal, and entity graph.
  *
- * Single type axis: `category` (an active thought_category ontology kind) is the only type label
- * a thought has — there is no memoryType classification anymore. The allowed category set is
- * loaded from the DB before this call (via the enrichment context) and validation is
- * repair-before-fail via resolveCategoryFromLlmOutput, with exactly one strict forced-choice
- * retry when neither the primary key nor any alternative is valid.
+ * The thought's category is NOT asked here: it is a closed-set answer, so Jev decides it
+ * (memory.thought_category, resolveThoughtCategory) — wish bb238b3f.
  */
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
 import {
@@ -46,35 +43,12 @@ import {
   type ExtractedTemporalMention,
 } from '$lib/server/memory/temporal-normalize'
 import { isGraphScaleQuiet } from '$lib/server/observability/graph-scale-quiet'
-import { activeThoughtCategoryKinds } from '$lib/server/ontology-db/load-ontology'
-import { ONTOLOGY_RECENT_THOUGHT_WINDOW } from '$lib/server/ontology/constants'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import { runStrictCategoryRetry } from '$lib/server/ontology/strict-category-retry'
-import { ontologyKindsPromptBlock } from '$lib/server/ontology/types'
-import {
-  isInvalidThoughtCategoryError,
-  resolveCategoryFromLlmOutput,
-  type ResolvedThoughtCategory,
-} from '$lib/server/ontology/validate-thought-category'
 
 export type EnrichThoughtBundleResult = {
-  category: ResolvedThoughtCategory
   cues: string[]
   temporalMentions: ExtractedTemporalMention[]
   entityGraph: { mentions: ExtractedEntityMention[]; triples: ExtractedEntityTriple[] }
-}
-
-function buildSessionContextBlock(recentThoughts: EnrichmentContext['recentThoughts']): string {
-  if (recentThoughts.length === 0) return ''
-  const lines = recentThoughts.map((t, i) => `${i + 1}. [${t.category}] ${t.normalizedText}`)
-  return `\nRecent captures (session context, most recent first):\n${lines.join('\n')}`
-}
-
-function buildCategoryDistributionBlock(categoryDistribution: Map<string, number>): string {
-  if (categoryDistribution.size === 0) return ''
-  const sorted = [...categoryDistribution.entries()].sort((a, b) => b[1] - a[1])
-  const distLine = sorted.map(([k, n]) => `${k} x${n}`).join(', ')
-  return `\nRecent category distribution (last ${ONTOLOGY_RECENT_THOUGHT_WINDOW}): ${distLine}`
 }
 
 function buildEnrichThoughtBundlePrompt(input: {
@@ -85,8 +59,6 @@ function buildEnrichThoughtBundlePrompt(input: {
   ontologyEntityKinds: OntologyEntityKindForExtraction[]
 }): string {
   const { context, capturedAt, timezone, entityEnrichmentContext, ontologyEntityKinds } = input
-  const activeCategoryKinds = activeThoughtCategoryKinds(context.ontology)
-  const categoryKeys = [...new Set(activeCategoryKinds.map((k) => k.key))].sort()
   const entityKindKeys = new Set(ontologyEntityKinds.map((k) => k.key))
   const entityKeyUnion = [...entityKindKeys].sort().join('|')
   const entityCatalog = ontologyEntityKinds
@@ -98,7 +70,6 @@ function buildEnrichThoughtBundlePrompt(input: {
     rawText: context.rawText,
   })
   const groundingBlock = groundingSupplementaryPromptBlock(context.groundingProfile)
-  const ontologyBlock = ontologyKindsPromptBlock(activeCategoryKinds, context.profile)
   const communityBlock =
     entityEnrichmentContext != null
       ? formatCommunityExcerptsForEntityPrompt(entityEnrichmentContext.communityExcerpts)
@@ -115,15 +86,11 @@ function buildEnrichThoughtBundlePrompt(input: {
     '',
     'Return ONLY JSON with this shape:',
     '{',
-    '  "category": { "key": "<thought_category_key>", "confidence": 0.0-1.0, "alternatives": [{"key":"...","confidence":0.0}] },',
     '  "cues": ["2-8 word search phrase", "..."],',
     '  "temporalMentions": [],',
     '  "mentions": [{"surface":"<text as written>","entityType":"<key>","confidence":0.0-1.0}],',
     '  "triples": [{"subject":"<surface>","object":"<surface>","predicate":"related_to","confidence":0.0-1.0}]',
     '}',
-    '',
-    `category.key must be exactly one of: ${categoryKeys.join(', ')}.`,
-    'alternatives: max 3 other plausible category keys with confidence.',
     '',
     CUES_FROM_CAPTURE_RULE,
     '',
@@ -144,9 +111,6 @@ function buildEnrichThoughtBundlePrompt(input: {
     communityBlock,
     graphEntitiesBlock,
     knownEntitiesBlock,
-    `Thought category kinds:\n${ontologyBlock}`,
-    buildSessionContextBlock(context.recentThoughts),
-    buildCategoryDistributionBlock(context.categoryDistribution),
     entityCatalog ? `\nEntity type catalog:\n${entityCatalog}` : '',
   ]
     .filter(Boolean)
@@ -182,8 +146,6 @@ function parseEnrichThoughtBundleContent(input: {
   capturedAt: Date
   ontologyEntityKinds: OntologyEntityKindForExtraction[]
   entityEnrichmentContext?: EntityGraphEnrichmentContext
-  /** Category already resolved by the strict forced-choice retry — skips re-validation. */
-  forcedCategory?: ResolvedThoughtCategory
 }): EnrichThoughtBundleResult {
   const parsed = JSON.parse(stripMarkdownJsonFences(input.content)) as unknown
   if (!parsed || typeof parsed !== 'object') {
@@ -193,8 +155,6 @@ function parseEnrichThoughtBundleContent(input: {
   const allowedEntityKeys = new Set(input.ontologyEntityKinds.map((k) => k.key))
 
   return {
-    category:
-      input.forcedCategory ?? resolveCategoryFromLlmOutput(input.context.ontology, obj.category),
     cues: parseSearchCues(obj.cues),
     temporalMentions: parseTemporalFromBundle(obj.temporalMentions, input.capturedAt),
     entityGraph: parseEntityGraphFromBundle(
@@ -217,7 +177,7 @@ export async function extractEnrichThoughtBundle(input: {
     {
       role: 'system',
       content:
-        'You enrich one personal memory capture: assign a thought category, search cues, temporal mentions, and entity graph structure. Use grounding and graph context only to disambiguate the capture — every field must be justified by the capture text. Output JSON only.',
+        'You enrich one personal memory capture: search cues, temporal mentions, and entity graph structure. Use grounding and graph context only to disambiguate the capture — every field must be justified by the capture text. Output JSON only.',
     },
     { role: 'user', content: userPrompt },
   ]
@@ -238,39 +198,13 @@ export async function extractEnrichThoughtBundle(input: {
     responseFormat: 'json_object',
   })
 
-  const content = extractChatContent(response)
-  try {
-    return parseEnrichThoughtBundleContent({
-      content,
-      context: input.context,
-      capturedAt: input.capturedAt,
-      ontologyEntityKinds: input.ontologyEntityKinds,
-      entityEnrichmentContext: input.entityEnrichmentContext,
-    })
-  } catch (err) {
-    if (!isInvalidThoughtCategoryError(err)) throw err
-    const rejected = err instanceof Error && 'raw' in err ? String(err.raw) : '(unknown)'
-    console.warn('[enrich-thought-bundle] invalid category; strict forced-choice retry', {
-      userId: input.context.userId.slice(0, 8),
-      rejected,
-    })
-    const allowedKeys = activeThoughtCategoryKinds(input.context.ontology).map((k) => k.key)
-    const forcedCategory = await runStrictCategoryRetry({
-      userId: input.context.userId,
-      normalizedText: input.context.normalizedText,
-      allowedKeys,
-      ontology: input.context.ontology,
-      task: 'memory.enrich_category_retry',
-    })
-    return parseEnrichThoughtBundleContent({
-      content,
-      context: input.context,
-      capturedAt: input.capturedAt,
-      ontologyEntityKinds: input.ontologyEntityKinds,
-      entityEnrichmentContext: input.entityEnrichmentContext,
-      forcedCategory,
-    })
-  }
+  return parseEnrichThoughtBundleContent({
+    content: extractChatContent(response),
+    context: input.context,
+    capturedAt: input.capturedAt,
+    ontologyEntityKinds: input.ontologyEntityKinds,
+    entityEnrichmentContext: input.entityEnrichmentContext,
+  })
 }
 
 /** @internal — tests */

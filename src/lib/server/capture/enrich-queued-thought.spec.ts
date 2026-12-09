@@ -19,6 +19,7 @@ const {
   drainCaptureEnrichQueueMock,
   notifyThoughtEnrichedMock,
   loadProjectContextForThoughtMock,
+  resolveThoughtCategoryMock,
 } = vi.hoisted(() => ({
   getDbMock: vi.fn(),
   createThoughtEmbeddingMock: vi.fn(),
@@ -38,9 +39,14 @@ const {
   drainCaptureEnrichQueueMock: vi.fn(),
   notifyThoughtEnrichedMock: vi.fn(),
   loadProjectContextForThoughtMock: vi.fn(),
+  resolveThoughtCategoryMock: vi.fn(),
 }))
 
 vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
+vi.mock('$lib/server/ontology/classify-thought-category', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('$lib/server/ontology/classify-thought-category')>()),
+  resolveThoughtCategory: resolveThoughtCategoryMock,
+}))
 vi.mock('$lib/server/llm/embedding', () => ({ createThoughtEmbedding: createThoughtEmbeddingMock }))
 vi.mock('$lib/server/capture/apply-capture-content-split', () => ({
   applyCaptureContentSplitIfNeeded: applyCaptureContentSplitIfNeededMock,
@@ -147,8 +153,16 @@ const baseContext = {
   },
 }
 
+const decidedCategory = {
+  key: 'idea',
+  ontologyEntityKindId: 'ek-idea',
+  confidence: 0.9,
+  alternatives: [{ key: 'observation', confidence: 0.1 }],
+  decisionId: 'dec-1',
+  offered: ['idea', 'observation'],
+}
+
 const baseBundle = {
-  category: { key: 'task', ontologyEntityKindId: 'ek-1', confidence: 0.9, alternatives: [] },
   cues: ['cue one', 'cue two'],
   temporalMentions: [],
   entityGraph: { mentions: [], triples: [] },
@@ -164,6 +178,7 @@ describe('enrichQueuedThought', () => {
     loadEnrichmentContextMock.mockResolvedValue(baseContext)
     createThoughtEmbeddingMock.mockResolvedValue([0.1, 0.2])
     extractEnrichThoughtBundleMock.mockResolvedValue(baseBundle)
+    resolveThoughtCategoryMock.mockResolvedValue(decidedCategory)
     shouldRetryEntityMentionExtractionMock.mockReturnValue(false)
     getUserPreferredTimezoneMock.mockResolvedValue('UTC')
     encryptTenantValueMock.mockImplementation(
@@ -196,9 +211,14 @@ describe('enrichQueuedThought', () => {
 
     await enrichQueuedThought('u1', 't1')
 
+    // Jev decides the category (memory.thought_category), never the bundle LLM (wish bb238b3f).
+    expect(resolveThoughtCategoryMock).toHaveBeenCalledWith({ userId: 'u1', normalized: 'raw input' })
     expect(db.updateSet).toHaveBeenCalledWith(
-      expect.objectContaining({ category: 'task', ontologyEntityKindId: 'ek-1' }),
+      expect.objectContaining({ category: 'idea', ontologyEntityKindId: 'ek-idea' }),
     )
+    const persisted = (db.updateSet.mock.calls as unknown as [Record<string, unknown>][])[0]![0]
+    const meta = JSON.parse(String(persisted.metadataEncrypted).slice(4)) as Record<string, unknown>
+    expect(meta).toMatchObject({ categorySource: 'jev', categoryConfidence: 0.9, categoryDecisionId: 'dec-1', categoryOffered: ['idea', 'observation'] })
     expect(enrichThoughtMock).toHaveBeenCalledWith(
       'u1',
       't1',
@@ -233,12 +253,9 @@ describe('enrichQueuedThought', () => {
       ],
     ])
     getDbMock.mockReturnValue(db)
-    extractEnrichThoughtBundleMock.mockResolvedValue({
-      ...baseBundle,
-      category: { key: 'idea', ontologyEntityKindId: 'ek-idea', confidence: 0.6, alternatives: [] },
-    })
-
     await enrichQueuedThought('u1', 't1')
+
+    expect(resolveThoughtCategoryMock).not.toHaveBeenCalled()
 
     const set = (db.updateSet.mock.calls as unknown as [Record<string, unknown>][])[0]![0]
     expect(set).not.toHaveProperty('category')

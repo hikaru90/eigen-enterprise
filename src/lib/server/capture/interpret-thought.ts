@@ -1,23 +1,15 @@
 /**
- * LLM interpret pass for the capture confirmation gate.
- * Produces interpreted text + category + entity preview before enrich.
- *
- * Category validation matches enrich: repair-before-fail via resolveCategoryFromLlmOutput,
- * then exactly one strict forced-choice retry when no candidate is valid.
+ * Interpret pass for the capture confirmation gate: the LLM writes the interpreted text and the
+ * entity preview; the category is a closed-set answer, so Jev decides it from the interpreted
+ * text (memory.thought_category, resolveThoughtCategory) — never `task` (wish bb238b3f).
  */
 import { getDb } from '$lib/server/db'
 import { llmChatCompletion, type ChatMessage } from '$lib/server/llm/llm-client'
 import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { ensureUserOntologySeeded, loadOntologyForUser, activeThoughtCategoryKinds, type LoadedUserOntology } from '$lib/server/ontology-db'
-import { loadUserOntologyProfileRow } from '$lib/server/ontology/classify-thought-category'
+import { ensureUserOntologySeeded, loadOntologyForUser } from '$lib/server/ontology-db'
+import { resolveThoughtCategory, type ResolveThoughtCategoryDeps } from '$lib/server/ontology/classify-thought-category'
 import { extractChatContent } from '$lib/server/ontology/llm-json'
-import { runStrictCategoryRetry } from '$lib/server/ontology/strict-category-retry'
-import { emptyOntologyProfile, ontologyKindsPromptBlock } from '$lib/server/ontology/types'
-import {
-  isInvalidThoughtCategoryError,
-  resolveCategoryFromLlmOutput,
-  type ResolvedThoughtCategory,
-} from '$lib/server/ontology/validate-thought-category'
+import type { ResolvedThoughtCategory } from '$lib/server/ontology/validate-thought-category'
 
 export type CapturePreviewEntity = {
   surface: string
@@ -47,10 +39,8 @@ function clampConfidence(value: unknown): number {
 
 function parsePreviewBundle(
   payload: unknown,
-  ontology: LoadedUserOntology,
   allowedEntityKeys: Set<string>,
-  forcedCategory?: ResolvedThoughtCategory,
-): CapturePreviewBundle {
+): Omit<CapturePreviewBundle, 'category'> {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Interpret LLM response must be a JSON object')
   }
@@ -60,9 +50,6 @@ function parsePreviewBundle(
   if (!interpretedText) {
     throw new Error('Interpret LLM response missing non-empty interpretedText')
   }
-
-  const category =
-    forcedCategory ?? resolveCategoryFromLlmOutput(ontology, obj.category)
 
   const entitiesRaw = Array.isArray(obj.entities) ? obj.entities : []
   const entities: CapturePreviewEntity[] = []
@@ -84,7 +71,7 @@ function parsePreviewBundle(
   }
   const deviatesFromVerbatim = obj.deviatesFromVerbatim
 
-  return { interpretedText, category, entities, deviatesFromVerbatim }
+  return { interpretedText, entities, deviatesFromVerbatim }
 }
 
 /**
@@ -95,7 +82,7 @@ export async function interpretThoughtPreview(input: {
   rawText: string
   priorPreview?: CapturePreviewBundle
   correction?: string
-}): Promise<CapturePreviewBundle> {
+}, categoryDeps?: ResolveThoughtCategoryDeps): Promise<CapturePreviewBundle> {
   const rawText = input.rawText.trim()
   if (!rawText) {
     throw new Error('raw text is required')
@@ -103,12 +90,8 @@ export async function interpretThoughtPreview(input: {
 
   await ensureUserOntologySeeded(getDb(), input.userId)
   const ontology = await loadOntologyForUser(getDb(), input.userId)
-  const profile = (await loadUserOntologyProfileRow(input.userId)) ?? emptyOntologyProfile()
-  const categoryKinds = activeThoughtCategoryKinds(ontology)
   const entityKinds = ontology.entityKinds.filter((k) => k.active && k.kindType === 'entity_type')
-  const allowedCategoryKeys = new Set(categoryKinds.map((k) => k.key))
   const allowedEntityKeys = new Set(entityKinds.map((k) => k.key))
-  const categoryKeyUnion = [...allowedCategoryKeys].sort().join('|')
   const entityKeyUnion = [...allowedEntityKeys].sort().join('|')
   const entityCatalog = entityKinds
     .map((k) => `- entityType must be exactly "${k.key}" (${k.name}): ${k.definition}`)
@@ -120,14 +103,12 @@ export async function interpretThoughtPreview(input: {
       content: [
         'You interpret a raw personal capture into a clear stored form for the user to confirm when needed.',
         'Return JSON only:',
-        `{ "interpretedText": "<clear full thought body>", "category": { "key": "${categoryKeyUnion}", "confidence": 0-1, "alternatives": [{ "key": "...", "confidence": 0-1 }] }, "entities": [{ "surface": "...", "entityType": "${entityKeyUnion}", "confidence": 0-1 }], "deviatesFromVerbatim": true|false }`,
+        `{ "interpretedText": "<clear full thought body>", "entities": [{ "surface": "...", "entityType": "${entityKeyUnion}", "confidence": 0-1 }], "deviatesFromVerbatim": true|false }`,
         'Rules:',
         '- interpretedText is the clarified/normalized form the user will store. Preserve meaning; fix obvious STT/typos; do not invent facts.',
-        '- category.key must be an exact ontology thought_category key from the catalog (no synonyms).',
         '- entities are provisional mentions for preview only; entityType must be an exact ontology entity_type key.',
         '- deviatesFromVerbatim must be a boolean. Set true when interpretedText changes meaning or reinterprets/links entities beyond what is literally in the raw capture (more than trivial whitespace/STT/typo cleanup). Set false when you only clarify formatting or fix obvious typos without altering meaning.',
         '- When a correction is provided, apply it to the priorPreview and return a full updated JSON object.',
-        ontologyKindsPromptBlock(categoryKinds, profile),
         entityCatalog ? `Entity types:\n${entityCatalog}` : '',
       ]
         .filter(Boolean)
@@ -163,33 +144,13 @@ export async function interpretThoughtPreview(input: {
     throw new Error(`Failed to parse interpret LLM response: ${message}`, { cause: err })
   }
 
+  let bundle: Omit<CapturePreviewBundle, 'category'>
   try {
-    return parsePreviewBundle(parsed, ontology, allowedEntityKeys)
+    bundle = parsePreviewBundle(parsed, allowedEntityKeys)
   } catch (err) {
-    if (!isInvalidThoughtCategoryError(err)) {
-      const message = err instanceof Error ? err.message : String(err)
-      throw new Error(`Failed to parse interpret LLM response: ${message}`, { cause: err })
-    }
-    const rejected = err.raw
-    console.warn('[interpret-thought] invalid category; strict forced-choice retry', {
-      userId: input.userId.slice(0, 8),
-      rejected,
-    })
-    const forcedCategory = await runStrictCategoryRetry({
-      userId: input.userId,
-      normalizedText:
-        typeof (parsed as { interpretedText?: unknown }).interpretedText === 'string'
-          ? String((parsed as { interpretedText: string }).interpretedText).trim() || rawText
-          : rawText,
-      allowedKeys: [...allowedCategoryKeys],
-      ontology,
-      task: 'memory.interpret_preview_category_retry',
-    })
-    try {
-      return parsePreviewBundle(parsed, ontology, allowedEntityKeys, forcedCategory)
-    } catch (retryErr) {
-      const message = retryErr instanceof Error ? retryErr.message : String(retryErr)
-      throw new Error(`Failed to parse interpret LLM response: ${message}`, { cause: retryErr })
-    }
+    const message = err instanceof Error ? err.message : String(err)
+    throw new Error(`Failed to parse interpret LLM response: ${message}`, { cause: err })
   }
+  const category = await resolveThoughtCategory({ userId: input.userId, normalized: bundle.interpretedText }, categoryDeps)
+  return { ...bundle, category }
 }
