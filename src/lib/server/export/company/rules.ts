@@ -196,7 +196,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
     `NOT ${companyProject('t')}`,
     [
       'id', 'user_id', 'entity_type', 'created_at', 'updated_at', ...AUTHOR, 'project_status', 'project_source',
-      'next_action_thought_id', 'project_designated_at', 'target_date', 'system_key', 'visibility',
+      'next_action_thought_id', 'project_designated_at', 'target_date', 'system_key', 'visibility', 'project_focus_rank',
     ],
     ['canonical_key', 'label', 'embedding'],
   ),
