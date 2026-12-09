@@ -152,7 +152,10 @@ export function deriveProjectCards(
     })
   }
 
-  return rows
+  // My focus order leads (memory.set_project_focus): ranked projects first, by
+  // rank; the rest keep the order above (Array.prototype.sort is stable).
+  const focus = (row: TimelineProjectCard) => row.catalog?.focusRank ?? Number.POSITIVE_INFINITY
+  return rows.sort((a, b) => (focus(a) === focus(b) ? 0 : focus(a) - focus(b)))
 }
 
 export function buildTimelineApiUrl(filters: TimelineFetchFilters): string {

@@ -38,7 +38,9 @@ export async function listTeamProjects(readerId: string): Promise<ProjectForRead
       out.push({ ...project, owner: { id: userId, name: names.get(userId)! }, editable: false })
     }
   }
-  return out.sort((a, b) => a.owner.name.localeCompare(b.owner.name) || a.label.localeCompare(b.label))
+  // Each colleague's projects in their focus order (ranked first), then by label.
+  const rank = (p: ProjectForReader) => p.focusRank ?? Number.POSITIVE_INFINITY
+  return out.sort((a, b) => a.owner.name.localeCompare(b.owner.name) || rank(a) - rank(b) || a.label.localeCompare(b.label))
 }
 
 /** One project as the reader sees it (theirs, or a colleague's shared one), or null. */

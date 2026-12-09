@@ -801,6 +801,7 @@ export async function runListProjectsTool(context: McpToolContext, args: unknown
       source: project.source,
       openTaskCount: project.openTaskCount,
       targetDate: project.targetDate,
+      focusRank: project.focusRank,
       nextAction: project.nextAction,
       tasks: project.tasks,
       milestones: project.milestones,

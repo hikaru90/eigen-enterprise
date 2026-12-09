@@ -54,6 +54,8 @@ export type ProjectListItem = {
   nextAction: ProjectNextAction | null
   openTaskCount: number
   targetDate: string | null
+  /** The owner's focus rank (memory.set_project_focus): lower = higher priority; null = unranked or not active. */
+  focusRank: number | null
   tasks: ProjectTaskSequenceItem[]
   milestones: ProjectMilestoneListItem[]
 }
@@ -209,6 +211,7 @@ const PROJECT_ROW_COLUMNS = {
   nextActionThoughtId: canonicalEntity.nextActionThoughtId,
   targetDate: canonicalEntity.targetDate,
   visibility: canonicalEntity.visibility,
+  focusRank: canonicalEntity.projectFocusRank,
 }
 
 function baseProjectConditions(userId: string) {
@@ -364,6 +367,7 @@ async function hydrateProjectListItems(
     nextActionThoughtId: string | null
     targetDate: Date | null
     visibility: MemoryVisibility
+    focusRank: number | null
   }[],
 ): Promise<ProjectListItem[]> {
   const items: ProjectListItem[] = []
@@ -393,12 +397,19 @@ async function hydrateProjectListItems(
       nextAction,
       openTaskCount,
       targetDate: row.targetDate ? row.targetDate.toISOString() : null,
+      focusRank: status === 'active' ? row.focusRank : null,
       tasks,
       milestones,
     })
   }
 
   return items.sort((a, b) => {
+    // The owner's focus order leads: ranked active projects first, by rank.
+    if (a.focusRank !== null || b.focusRank !== null) {
+      if (a.focusRank === null) return 1
+      if (b.focusRank === null) return -1
+      if (a.focusRank !== b.focusRank) return a.focusRank - b.focusRank
+    }
     const rankDiff = projectSortRank(a) - projectSortRank(b)
     if (rankDiff !== 0) return rankDiff
     return a.label.localeCompare(b.label)

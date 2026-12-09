@@ -61,6 +61,7 @@ describe('timeline-data-derive', () => {
   function projectCard(
     entityId: string,
     label: string,
+    focusRank: number | null = null,
   ): ProjectListItem {
     return {
       entityId,
@@ -70,6 +71,7 @@ describe('timeline-data-derive', () => {
       nextAction: null,
       openTaskCount: 0,
       targetDate: null,
+      focusRank,
       tasks: [],
       milestones: [],
     }
@@ -218,6 +220,22 @@ describe('timeline-data-derive', () => {
 
     expect(cards.map((c) => c.entityId)).toEqual(['item-backed', 'zeta-empty', 'alpha-empty'])
     expect(cards.every((c) => c.group.items.length >= 0)).toBe(true)
+  })
+
+  it('puts my ranked projects first, in focus order, ahead of item-backed ones', () => {
+    const catalog: ProjectListItem[] = [
+      projectCard('second', 'Second', 2),
+      projectCard('first', 'First', 1),
+      projectCard('unranked', 'Unranked'),
+    ]
+    const cards = deriveProjectCards([makeItem({
+      id: 't1',
+      projectEntityId: 'unranked',
+      projectLabel: 'Unranked',
+      lifecycleStatus: 'open',
+      thoughtStatus: 'open',
+    })], catalog)
+    expect(cards.map((c) => c.entityId)).toEqual(['first', 'second', 'unranked'])
   })
 
   it('deduplicates when a catalog project also has open items', () => {

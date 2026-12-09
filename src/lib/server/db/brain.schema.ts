@@ -792,6 +792,12 @@ export const canonicalEntity = pgTable(
     /** Overall project deadline (distinct from thought-scoped temporal_event deadlines). */
     targetDate: timestamp('target_date', { withTimezone: true }),
     /**
+     * The owner's focus ranking of their active projects (drizzle/0259,
+     * memory.set_project_focus): lower = higher priority, NULL = unranked. A
+     * trigger clears it whenever the project leaves 'active'.
+     */
+    projectFocusRank: integer('project_focus_rank'),
+    /**
      * System project marker (P-4, drizzle/0120): 'roadmap' is the company
      * roadmap in the owner's Memory. System projects are created by
      * roadmap_ensure_project() and can't be dismissed. NULL for everything else.
