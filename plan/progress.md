@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — DataForSEO as a company module (merged into main, not released)
+
+- **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1. Commit `01c6923b`.
+- **Checks:** module tests, repo spec `company-modules/dataforseo.spec.ts` (widening, the hub's six checks, migration lint, the Postgres store on the test DB), `npm run lint` (0 errors). **Waits on the network work:** module.yaml declares `permissions.network: ['api.dataforseo.com:443']`, which today's parser refuses; that one spec test fails until it lands.
+- **Decisions (owner may veto):** new top-level folder `company-modules/` (no convention existed); free collection calls (`tasks_ready`, `task_get`) are not refused at the limit so paid tasks are still collected; GEO `mentioned` is null where DataForSEO lists no brand URL (no text matching); two extra read tools (`keywords`, `geo_questions`).
+- **Next:** after the network work lands, deploy via `modules.deploy` from the company's module repo, set the secrets, a limit and the domain; then publish to the Module hub.
+
 ## 2026-12-09 — Company modules reach approved hosts: built (merged into main, not released)
 
 - **Built** (owner decision below; as-built in `plan/phase-upgrades-u2.md` §10a, D6 struck through): `permissions.network: ['api.dataforseo.com:443']` (exact `host:port`, no wildcards, IPs or local names, max 16); a new host is a widening an admin approves, and Settings → Company modules now shows what a waiting deploy grants ("reach api.dataforseo.com:443 on the internet"); ee's daemon runs an egress proxy (`ee/src/egress.ts`): one unix socket per module bind-mounted into its unit, which stays `PrivateNetwork=yes`, `IPAddressDeny=any`, AF_UNIX only; CONNECT only, exactly the approved `host:port`, DNS resolved by ee and refused when any address is private/loopback/link-local/metadata (connects to the checked address: no rebinding); every connection and refusal logged as `ee egress {json}` without contents.

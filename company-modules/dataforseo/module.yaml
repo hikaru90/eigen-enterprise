@@ -1,0 +1,244 @@
+manifest: eigen.module/1
+id: dataforseo
+name: "DataForSEO"
+version: 0.1.0
+description: "Search ranks, search volume and AI answers (GEO) for your domain, from DataForSEO on your own DataForSEO account. Nothing runs until a monthly spending limit is set."
+license: Apache-2.0
+requires: { core-api: '^1.0.0' }
+runtime: { node: '22' }
+build: []
+test: [['node', '--experimental-strip-types', 'test.ts']]
+start: ['node', '--experimental-strip-types', 'index.ts']
+resources: { memoryMb: 192, cpuPercent: 25 }
+uses:
+  tools: []
+  events: []
+  slots: []
+provides:
+  tools:
+    - name: settings_get
+      summary: The DataForSEO settings, this month's spend and the last runs
+      input: { type: object, properties: {}, additionalProperties: false }
+      output:
+        type: object
+        properties:
+          settings: { type: object }
+          monthToDateUsd: { type: number }
+          lastRuns: { type: object }
+        required: [settings, monthToDateUsd, lastRuns]
+      auditClass: read
+      approval: none
+    - name: settings_set
+      summary: Set the monthly spending limit, the tracked domain, SERP depth and the GEO engines
+      input:
+        type: object
+        properties:
+          monthlyLimitUsd: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 10000 }
+          targetDomain: { type: [string, 'null'], maxLength: 253 }
+          rankDepth: { type: integer, enum: [10, 20, 30, 50, 100] }
+          geoEngines:
+            type: array
+            items: { type: string, enum: [chat_gpt_scraper, google_ai_overview, chat_gpt_responses] }
+            maxItems: 3
+          llmResponsesModel: { type: [string, 'null'], maxLength: 80 }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          settings: { type: object }
+        required: [settings]
+      auditClass: mutate
+      approvalRisk: internal
+      approval: mode
+      roles: [admin]
+      activity: "Changed the DataForSEO settings"
+    - name: keywords
+      summary: The keywords being tracked
+      input:
+        type: object
+        properties:
+          includeUntracked: { type: boolean }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          keywords: { type: array, items: { type: object } }
+        required: [keywords]
+      auditClass: read
+      approval: none
+    - name: track_keywords
+      summary: Track keywords (daily rank, monthly search volume) for a location and language
+      input:
+        type: object
+        properties:
+          keywords:
+            type: array
+            minItems: 1
+            maxItems: 1000
+            items:
+              type: object
+              properties:
+                keyword: { type: string, minLength: 1, maxLength: 80 }
+                locationCode: { type: integer, minimum: 1 }
+                languageCode: { type: string, minLength: 2, maxLength: 8 }
+              required: [keyword, locationCode, languageCode]
+              additionalProperties: false
+        required: [keywords]
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          keywords: { type: array, items: { type: object } }
+        required: [keywords]
+      auditClass: mutate
+      approvalRisk: internal
+      approval: mode
+      activity: "Started tracking keywords in DataForSEO"
+    - name: untrack_keyword
+      summary: Stop tracking a keyword (its history stays)
+      input:
+        type: object
+        properties:
+          id: { type: integer, minimum: 1 }
+        required: [id]
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          untracked: { type: integer }
+        required: [untracked]
+      auditClass: mutate
+      approvalRisk: internal
+      approval: mode
+      activity: "Stopped tracking keyword {input.id} in DataForSEO"
+    - name: rankings
+      summary: Daily Google positions of the tracked domain per keyword
+      input:
+        type: object
+        properties:
+          keywordId: { type: integer, minimum: 1 }
+          from: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+          to: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          rankings: { type: array, items: { type: object } }
+        required: [rankings]
+      auditClass: read
+      approval: none
+    - name: volumes
+      summary: Monthly Google search volume per tracked keyword
+      input:
+        type: object
+        properties:
+          keywordId: { type: integer, minimum: 1 }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          volumes: { type: array, items: { type: object } }
+        required: [volumes]
+      auditClass: read
+      approval: none
+    - name: geo_questions
+      summary: The questions asked of AI engines every week
+      input:
+        type: object
+        properties:
+          includeInactive: { type: boolean }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          questions: { type: array, items: { type: object } }
+        required: [questions]
+      auditClass: read
+      approval: none
+    - name: geo_questions_set
+      summary: Set the questions asked of AI engines every week (replaces the list)
+      input:
+        type: object
+        properties:
+          questions:
+            type: array
+            maxItems: 100
+            items:
+              type: object
+              properties:
+                question: { type: string, minLength: 1, maxLength: 250 }
+                locationCode: { type: integer, minimum: 1 }
+                languageCode: { type: string, minLength: 2, maxLength: 8 }
+              required: [question, locationCode, languageCode]
+              additionalProperties: false
+        required: [questions]
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          questions: { type: array, items: { type: object } }
+        required: [questions]
+      auditClass: mutate
+      approvalRisk: internal
+      approval: mode
+      activity: "Set the AI questions DataForSEO asks every week"
+    - name: geo_results
+      summary: What AI engines answered, whether they named or cited the tracked domain, by week
+      input:
+        type: object
+        properties:
+          week: { type: string, pattern: '^\d{4}-W\d{2}$' }
+          questionId: { type: integer, minimum: 1 }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          results: { type: array, items: { type: object } }
+        required: [results]
+      auditClass: read
+      approval: none
+    - name: spend
+      summary: What DataForSEO requests cost in a month, by endpoint, and the monthly limit
+      input:
+        type: object
+        properties:
+          month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          month: { type: string }
+          totalUsd: { type: number }
+          limitUsd: { type: [number, 'null'] }
+          byEndpoint: { type: array, items: { type: object } }
+        required: [month, totalUsd, limitUsd, byEndpoint]
+      auditClass: read
+      approval: none
+    - name: run_now
+      summary: Run DataForSEO jobs now (ranks, collect, volumes, geo); they cost money on your account
+      input:
+        type: object
+        properties:
+          jobs:
+            type: array
+            minItems: 1
+            maxItems: 4
+            items: { type: string, enum: [ranks, collect, volumes, geo] }
+        required: [jobs]
+        additionalProperties: false
+      output:
+        type: object
+        properties:
+          queued: { type: array, items: { type: string } }
+        required: [queued]
+      auditClass: external
+      approvalRisk: external
+      approval: mode
+      activity: "Started DataForSEO jobs now"
+  events: []
+  slots: []
+permissions:
+  background: false
+  secrets: [DATAFORSEO_LOGIN, DATAFORSEO_PASSWORD]
+  network: ['api.dataforseo.com:443']
+  capabilities: []
