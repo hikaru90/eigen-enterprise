@@ -21,6 +21,11 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Not run:** e2e and component tests (not asked); not on any box.
 - **Next:** orchestrator review and merge; then the Search Console module on these tables.
 
+## 2026-12-09 — Company modules may reach approved hosts (decided, building)
+
+- **Found (DataForSEO module):** company modules have no network at all (`permissions.network` must be `[]`, D6 of `plan/phase-upgrades-u2.md`; ee runs them with `PrivateNetwork=yes`, `IPAddressDeny=any`, AF_UNIX only), and no core tool can make an authenticated POST for them. So no hub module can talk to an outside service.
+- **Decided (owner):** approved hosts. A module lists the hosts it needs in `permissions.network` (`host:port`, e.g. `api.dataforseo.com:443`); adding a host is a widening an admin approves; ee lets the module reach only those hosts through an egress proxy it runs. This builds the allowlist D6 deferred.
+
 ## 2026-12-09 — Module tables and search data (planned, nothing built)
 
 - **Owner asked for:** a small database for SEO and GEO: our pages, the Google queries, rank, CTR, impressions, average position, from Google Search Console.
