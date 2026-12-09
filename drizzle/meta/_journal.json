@@ -1744,6 +1744,13 @@
       "when": 1795200000256,
       "tag": "0256_module_schemas",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1795200000257,
+      "tag": "0257_task_closure",
+      "breakpoints": true
     }
   ]
 }
