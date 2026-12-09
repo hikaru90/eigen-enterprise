@@ -20,7 +20,7 @@ registerResourceResolver(resourceType, (resourceId) => Promise<boolean>): void
 
 Rules:
 
-- **Owner and admins always have `manage`** (on any resource that exists).
+- **Owner and admins always have `manage`** (on any resource that exists), except inside a participant-only folder (a DM's attachment folder, `AccessStore.participantOnlyFolders`): there only grants count.
 - Everyone else: the **strongest** grant that applies — to the user, to any
   group they belong to, or to `company` (every member) — on the resource
   itself or on any folder in `chain.ancestors`.

@@ -28,6 +28,13 @@ export type AccessStore = {
   existingUserIds(ids: string[]): Promise<Set<string>>
   /** Which of these group ids exist. */
   existingGroupIds(ids: string[]): Promise<Set<string>>
+  /**
+   * Which of these folder ids are participant-only: a direct message's attachment folder
+   * (Messages' `message_drive_folders` row for a `dm` conversation). Only its grants reach
+   * what is in it; the owner/admin override does not (owner, 2026-12-09: admins see all of
+   * Drive except DM attachments, which are the DM's participants' alone, like the DM itself).
+   */
+  participantOnlyFolders(folderIds: readonly string[]): Promise<Set<string>>
 }
 
 /** Whether a resource of this type with this id exists (registered by the owning module: Drive, Messages). */
@@ -95,6 +102,12 @@ export function createAccess(deps: AccessDeps) {
   }
 
   /** The strongest level this user holds on the resource, or null. Fail closed on anything unknown. */
+  /** Folder ids among these targets that are participant-only (no owner/admin override inside them). */
+  async function participantOnlyAmong(targets: ReadonlyArray<{ resourceType: ResourceType; resourceId: string }>): Promise<Set<string>> {
+    const ids = [...new Set(targets.filter((t) => t.resourceType === 'folder').map((t) => t.resourceId))]
+    return ids.length === 0 ? new Set() : deps.store.participantOnlyFolders(ids)
+  }
+
   async function effectiveLevel(
     userId: string,
     resourceType: ResourceType,
@@ -106,7 +119,7 @@ export function createAccess(deps: AccessDeps) {
     const role = await deps.store.userRole(userId)
     if (!role) return null
     if (!(await resourceExists(resourceType, resourceId))) return null
-    if (role === 'owner' || role === 'admin') return 'manage'
+    if ((role === 'owner' || role === 'admin') && (await participantOnlyAmong(targets)).size === 0) return 'manage'
     const [groups, grants] = await Promise.all([deps.store.groupIdsOf(userId), deps.store.grantsOn(targets)])
     const groupSet = new Set(groups)
     let best: AccessLevel | null = null
@@ -215,11 +228,17 @@ export function createAccess(deps: AccessDeps) {
     if (!role) return out
     const existing = await existingResources(resourceType, ids)
     const live = ids.filter((id) => existing.has(id))
-    if (role === 'owner' || role === 'admin') return new Set(live)
     if (live.length === 0) return out
+    let ruled = live
+    if (role === 'owner' || role === 'admin') {
+      const closed = resourceType === 'folder' ? await deps.store.participantOnlyFolders(live) : new Set<string>()
+      for (const id of live) if (!closed.has(id)) out.add(id)
+      ruled = live.filter((id) => closed.has(id))
+      if (ruled.length === 0) return out
+    }
     const [groups, grants] = await Promise.all([
       deps.store.groupIdsOf(userId),
-      deps.store.grantsOn(live.map((resourceId) => ({ resourceType, resourceId }))),
+      deps.store.grantsOn(ruled.map((resourceId) => ({ resourceType, resourceId }))),
     ])
     const groupSet = new Set(groups)
     for (const g of grants) {
@@ -256,10 +275,13 @@ export function createAccess(deps: AccessDeps) {
       byType.set(r.resourceType, ids)
     }
     for (const [type, ids] of byType) for (const id of await existingResources(type, [...new Set(ids)])) existing.add(`${type}:${id}`)
-    const live = wanted.map((r, i) => ({ key: `${r.resourceType}:${r.resourceId}`, targets: targets[i]! })).filter((r) => existing.has(r.key))
+    let live = wanted.map((r, i) => ({ key: `${r.resourceType}:${r.resourceId}`, targets: targets[i]! })).filter((r) => existing.has(r.key))
     if (role === 'owner' || role === 'admin') {
-      for (const r of live) out.set(r.key, 'manage')
-      return out
+      // Everything but what sits in (or is) a participant-only folder: those go by their grants below.
+      const closed = await participantOnlyAmong(live.flatMap((r) => r.targets))
+      const isClosed = (r: (typeof live)[number]) => r.targets.some((t) => t.resourceType === 'folder' && closed.has(t.resourceId))
+      for (const r of live) if (!isClosed(r)) out.set(r.key, 'manage')
+      live = live.filter(isClosed)
     }
     if (live.length === 0) return out
     const unique = new Map<string, { resourceType: ResourceType; resourceId: string }>()
@@ -290,7 +312,8 @@ export function createAccess(deps: AccessDeps) {
   /**
    * The resources of these types a grant names the user on (directly, via one
    * of their groups, or the whole company), or `everything` for the owner and
-   * admins (they hold manage on all). Unknown users get nothing.
+   * admins (they hold manage on all but participant-only folders: callers decide those per item
+   * through effectiveLevel(s)). Unknown users get nothing.
    */
   async function grantedResources(
     userId: string,
@@ -347,7 +370,24 @@ export function createAccess(deps: AccessDeps) {
     return next
   }
 
-  return { canAccess, canAccessMany, effectiveLevel, effectiveLevels, grantedResources, listGrants, setGrants, initializeGrants, registerResourceResolver }
+  /** Which of these folder ids are participant-only (see AccessStore.participantOnlyFolders). */
+  async function participantOnlyFolders(folderIds: readonly string[]): Promise<Set<string>> {
+    const ids = [...new Set(folderIds.filter((id) => typeof id === 'string' && id !== ''))]
+    return ids.length === 0 ? new Set() : deps.store.participantOnlyFolders(ids)
+  }
+
+  return {
+    canAccess,
+    canAccessMany,
+    effectiveLevel,
+    effectiveLevels,
+    grantedResources,
+    listGrants,
+    setGrants,
+    initializeGrants,
+    participantOnlyFolders,
+    registerResourceResolver,
+  }
 }
 
 export type Access = ReturnType<typeof createAccess>

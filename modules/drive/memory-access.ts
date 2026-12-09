@@ -8,10 +8,13 @@ import { assertCompanyOnly, levelCovers, LEVEL_RANK, type AccessLevel, type Driv
 export type MemoryAccessOptions = {
   users: Record<string, { role: 'owner' | 'admin' | 'member'; name?: string; groups?: string[] }>
   groups?: Record<string, string>
+  /** Participant-only folder ids (a DM's attachment folder): no owner/admin override inside. */
+  participantOnly?: string[]
 }
 
-export function memoryDriveAccess(opts: MemoryAccessOptions): DriveAccessPort & { grants: Grant[] } {
+export function memoryDriveAccess(opts: MemoryAccessOptions): DriveAccessPort & { grants: Grant[]; participantOnly: Set<string> } {
   const grants: Grant[] = []
+  const participantOnly = new Set(opts.participantOnly ?? [])
   const effective = (userId: string, type: string, id: string): AccessLevel | null => {
     const user = opts.users[userId]
     let best: AccessLevel | null = null
@@ -28,7 +31,8 @@ export function memoryDriveAccess(opts: MemoryAccessOptions): DriveAccessPort & 
   const levelOn = (userId: string, ref: DriveResourceRef): AccessLevel | null => {
     const user = opts.users[userId]
     if (!user) return null
-    if (user.role === 'owner' || user.role === 'admin') return 'manage'
+    const closed = (ref.resourceType === 'folder' && participantOnly.has(ref.resourceId)) || ref.folderChain.some((f) => participantOnly.has(f))
+    if ((user.role === 'owner' || user.role === 'admin') && !closed) return 'manage'
     let best: AccessLevel | null = null
     for (const [t, id] of [[ref.resourceType, ref.resourceId], ...ref.folderChain.map((f) => ['folder', f])] as Array<[string, string]>) {
       const have = effective(userId, t, id)
@@ -38,6 +42,10 @@ export function memoryDriveAccess(opts: MemoryAccessOptions): DriveAccessPort & 
   }
   return {
     grants,
+    participantOnly,
+    async participantOnlyFolders(ids) {
+      return new Set(ids.filter((id) => participantOnly.has(id)))
+    },
     async canAccess(userId, ref, level) {
       const have = levelOn(userId, ref)
       return have !== null && levelCovers(have, level)

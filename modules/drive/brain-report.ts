@@ -192,6 +192,7 @@ export async function liveDriveBrainDeps(): Promise<DriveBrainDeps> {
     import('$lib/server/brain/intake/reconcile'),
   ])
   const service = await driveService()
+  // The id is service.ts BRAIN_SYSTEM_READER: the one agent besides Messages that reads DM attachments (for their participants).
   const system = { kind: 'agent', id: 'brain' } as const
   return {
     listAll: () => dbDriveStore.findByName(''),

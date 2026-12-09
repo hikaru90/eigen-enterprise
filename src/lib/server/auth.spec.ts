@@ -108,6 +108,7 @@ type AuthConfig = {
     }) => Promise<void>
   }
   emailAndPassword: {
+    enabled: boolean
     requireEmailVerification: boolean
     sendResetPassword?: (input: { user: { email: string }; url: string }) => Promise<void>
   }
@@ -161,6 +162,7 @@ describe('auth config', () => {
   it('is passwordless: no verification-by-link and no password-reset mail (codes prove the address)', async () => {
     await loadAuth()
     const config = lastConfig()
+    expect(config.emailAndPassword.enabled).toBe(false)
     expect(config.emailAndPassword.requireEmailVerification).toBe(false)
     expect(config.emailAndPassword.sendResetPassword).toBeUndefined()
     expect(config.emailVerification).toBeUndefined()

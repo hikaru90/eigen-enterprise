@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — No password sign-in; DM attachments private from admins; security mail (not released)
+
+- **Removed (announced, owner-approved):** password sign-in and sign-up. `auth.ts` sets `emailAndPassword.enabled: false`, so `/api/auth/sign-in/email` and `/sign-up/email` refuse. No UI offered them. Accounts created with a password (e.g. `scripts/create-admin.mjs`, the `ADMIN_*` bootstrap in `entrypoint.sh`) still sign in by email code; the script still writes a credential row nobody can use (left as is, flagged). Test: `src/lib/server/auth/no-password.spec.ts` (real Better Auth: password refused, the same account signs in by code).
+- **Changed (owner rule):** admins and the owner see all of Drive **except DM attachments**, which only the DM's participants reach. Marker: Messages' `message_drive_folders` row for a conversation of kind `dm` (no name matching, no migration). The access contract asks `AccessStore.participantOnlyFolders`; inside such a folder the owner/admin override does not apply (canAccess, effectiveLevel(s), canAccessMany, listGrants, setGrants), so Drive's list, search, read/download, sharing and the Messages folder list follow. Drive's agent override (non-member AI principals) also stops there, except the system writers `messages` and `brain` (the brain reads the text with the participants as the audience). Export: `DM_FILE` now also covers files sitting in a DM's folder that were not sent yet (metadata only). Tests: `modules/drive/dm-attachments.spec.ts`, `src/lib/server/access/service.spec.ts`.
+- **SECURITY.md:** `security@eigenenterprise.app` beside the GitHub private advisory.
+- **Decisions (log; owner may veto):** the DM folder's own row in the export stays full (its name lists the participants, as the DM's metadata does); a subfolder a participant makes inside a DM folder is closed to admins too (the access check walks the chain), but the export's `DM_FILE` only looks at the DM folder itself.
+
 ## 2026-12-09 — DataForSEO as a company module (merged into main, not released)
 
 - **Built:** `company-modules/dataforseo/`, a complete out-of-process module (module.yaml, LICENSE, code, migration 0001, vendored SDK, 22 tests on DataForSEO's documented example answers): ranks daily (SERP standard queue), search volume monthly (Google Ads), GEO weekly (LLM Scraper, LLM Mentions, LLM Responses opt-in), on the company's own DataForSEO account (two secrets). Nothing runs until a monthly limit is set; every request's cost is recorded; answers are cached by request hash + period. As built: `plan/phase-seo-modules.md` §3.1. Commit `01c6923b`.

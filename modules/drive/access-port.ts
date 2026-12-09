@@ -5,7 +5,8 @@ import { subjectKey, type AccessAudit } from '$lib/server/access/service'
  * Drive's one seam onto the company access contract (src/lib/server/access,
  * plan/phase-workspace.md §2). Drive codes against DriveAccessPort only.
  *
- * Rules (the contract's): owner and admins always manage; otherwise the
+ * Rules (the contract's): owner and admins always manage, except inside a
+ * participant-only folder (a DM's attachments: only its grants reach it); otherwise the
  * strongest grant via the user, any of their groups or the whole company, on
  * the item or any folder above it (Drive passes the chain, nearest parent
  * first). Fail closed on anything unknown.
@@ -45,6 +46,12 @@ export type DriveAccessPort = {
   initializeGrants(creatorId: string, resourceType: 'folder' | 'file', resourceId: string, grants: Grant[]): Promise<void>
   /** Replaces the resource's direct grants (validated + audited; the contract checks the actor holds manage). */
   setGrants(actorId: string, resourceType: 'folder' | 'file', resourceId: string, grants: Grant[], folderChain: readonly string[]): Promise<void>
+  /**
+   * Which of these folder ids are participant-only (a direct message's attachment folder):
+   * only their grants reach what is inside, not the owner/admin override, and not Drive's
+   * agent override either (see service.ts rightsEach).
+   */
+  participantOnlyFolders(folderIds: readonly string[]): Promise<Set<string>>
   /** Who a Share dialog can name: company members and groups. */
   shareTargets(): Promise<ShareTargets>
   /** Drop every grant on a resource about to be deleted forever (call while it still exists). */
@@ -79,7 +86,7 @@ export function levelCovers(have: AccessLevel, need: AccessLevel): boolean {
 }
 
 export type ContractDeps = {
-  access: Pick<Access, 'canAccess' | 'effectiveLevels' | 'grantedResources' | 'setGrants' | 'initializeGrants'>
+  access: Pick<Access, 'canAccess' | 'effectiveLevels' | 'grantedResources' | 'setGrants' | 'initializeGrants' | 'participantOnlyFolders'>
   store: Pick<AccessStore, 'grantsOn' | 'replaceGrants'>
   shareTargets: () => Promise<ShareTargets>
   /** Where systemGrants are recorded (the contract's own audit: kernel_events). */
@@ -113,6 +120,7 @@ export function contractDriveAccess(deps: ContractDeps): DriveAccessPort {
     async setGrants(actorId, type, id, grants, folderChain) {
       await deps.access.setGrants(actorId, type, id, inputs(grants), { ancestors: folderChain })
     },
+    participantOnlyFolders: (ids) => deps.access.participantOnlyFolders(ids),
     shareTargets: deps.shareTargets,
     async dropResource(actorId, type, id, folderChain) {
       if ((await direct(type, id)).length === 0) return
