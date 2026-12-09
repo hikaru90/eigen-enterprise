@@ -178,6 +178,19 @@ export function createQuestionTools(opts: QuestionToolDeps = {}): ToolDescriptor
     },
     {
       ...base,
+      name: 'questions.delete',
+      summary:
+        'Delete a team question for good, on the person’s word: its answers go with it. Allowed for the person who asked it, an owner or admin, and — for a question the company brain asked (askedByBrain) — anyone it is addressed to. canDelete in questions.list says whether the person may.',
+      auditClass: 'mutate',
+      activity: (_input: z.infer<typeof idInput>, output: unknown) => {
+        const out = output as { text?: string } | undefined
+        return out?.text ? `Deleted the question: ${short(out.text)}` : 'Deleted a team question'
+      },
+      inputSchema: idInput,
+      handler: async (ctx, input) => (await service()).deleteQuestion(await deps(), await actor(ctx), idInput.parse(input).question_id),
+    },
+    {
+      ...base,
       name: 'questions.tags',
       summary: 'The tags in use on the team questions the person can read, most used first — reuse them when asking.',
       auditClass: 'read',

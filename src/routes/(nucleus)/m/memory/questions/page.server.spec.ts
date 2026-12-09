@@ -56,6 +56,7 @@ function setup() {
   const deps: TeamQuestionDeps = {
     store: memoryTeamQuestionStore(),
     notify: async () => {},
+    isAdmin: async () => false,
     directory: {
       get: async (id) => MEMBERS.find((m) => m.id === id) ?? null,
       list: async () => MEMBERS,

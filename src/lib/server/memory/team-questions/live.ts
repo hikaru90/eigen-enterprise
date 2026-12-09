@@ -75,6 +75,10 @@ export async function teamQuestionDeps(): Promise<TeamQuestionDeps> {
       },
     },
     notify: liveNotify,
+    async isAdmin(id) {
+      const { isUserAdmin } = await import('$lib/server/auth/user-role')
+      return isUserAdmin(id)
+    },
     groups: {
       list: async () => (await dbGroupStore.listGroups()).map((g) => ({ id: g.id, name: g.name, memberIds: g.memberIds })),
     },

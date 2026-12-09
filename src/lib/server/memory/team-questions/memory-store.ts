@@ -55,6 +55,11 @@ export function memoryTeamQuestionStore(): TeamQuestionStore & {
       Object.assign(q, { status: 'closed', closedAt: at, updatedAt: at })
       return copy(q)
     },
+    async delete(id) {
+      if (!questions.delete(id)) return false
+      for (let i = answerRows.length - 1; i >= 0; i--) if (answerRows[i]!.questionId === id) answerRows.splice(i, 1)
+      return true
+    },
     async answers(questionIds) {
       return answerRows
         .filter((a) => questionIds.includes(a.questionId))
