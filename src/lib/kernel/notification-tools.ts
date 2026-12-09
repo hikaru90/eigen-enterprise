@@ -42,6 +42,7 @@ const settingsSchema = z.object({
   dailySummaryEnabled: z.boolean(),
   dailySummaryTimeLocal: z.string(),
   taskEmailsEnabled: z.boolean(),
+  taskClosureToastsEnabled: z.boolean(),
 })
 export type NotificationSettings = z.infer<typeof settingsSchema>
 
@@ -53,6 +54,7 @@ const settingsSetInput = z
     dailySummaryEnabled: z.boolean(),
     dailySummaryTimeLocal: z.string().regex(/^\d{1,2}:\d{2}$/),
     taskEmailsEnabled: z.boolean().optional().describe('Mails about tasks given to you and tasks you gave out that were completed. Left out: unchanged.'),
+    taskClosureToastsEnabled: z.boolean().optional().describe('A toast in the app when a colleague closes a task (with an Applaud button). Left out: unchanged.'),
   })
   .strict()
 
@@ -150,7 +152,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.settings_get',
       module: 'kernel',
       summary:
-        'Your own notification settings: time zone offset (minutes), event reminders on/off and how many minutes before, the daily summary on/off and its local time (HH:MM), and whether you get mails about tasks (taskEmailsEnabled).',
+        'Your own notification settings: time zone offset (minutes), event reminders on/off and how many minutes before, the daily summary on/off and its local time (HH:MM), whether you get mails about tasks (taskEmailsEnabled), and whether you see a toast when a colleague closes a task (taskClosureToastsEnabled).',
       auditClass: 'read',
       inputSchema: z.object({}),
       outputSchema: settingsSchema,
@@ -161,7 +163,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.settings_set',
       module: 'kernel',
       summary:
-        'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled left out stays as it is): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
+        'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled / taskClosureToastsEnabled left out stay as they are): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed my notification settings',

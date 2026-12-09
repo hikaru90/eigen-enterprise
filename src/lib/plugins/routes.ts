@@ -106,6 +106,7 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
     page: '/m/memory',
     api: [
       '/api/capture',
+      '/api/tasks',
       '/api/thoughts',
       '/api/text-files',
       '/api/entities',

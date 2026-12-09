@@ -78,6 +78,7 @@ describe('/m/memory/settings page', () => {
       dailySummaryEnabled: true,
       dailySummaryTimeLocal: '07:30',
       taskEmailsEnabled: true,
+      taskClosureToastsEnabled: false,
     })
     expect(saveSettings).toHaveBeenCalledWith('u1', parsed)
     expect(result).toEqual({ saved: true, message: 'Notification settings saved.' })

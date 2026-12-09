@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Projects GTD S3: task-closure toasts (branch `t3/task-closure-toasts`, not merged)
+
+- Server: the presence heartbeat (`POST /api/messages/presence`) takes an optional `closureCursor` and answers `{ closures, closureCursor }` (`closureToastsSince` in `src/lib/server/tasks/closures.ts`: one query on `task_closure_closed_at_idx`; first beat (cursor null) starts at now, no backlog). Toasted: closes by people (`user.kind = 'human'`), never the viewer's own, only while the viewer's switch is on; a private close comes without its title. The cursor walks every row it saw, so switching toasts back on brings no backlog.
+- Preference: `user_preference.task_closure_toasts_enabled` (0260, default on) — `taskClosureToastsEnabled` in `notifications.settings_get/set` and Memory › Settings (checkbox).
+- Client: `SelfPresence` carries the cursor on each beat and hands closures to `ClosureToasts` (`src/lib/tasks/closure-toasts.svelte.ts`), batching in the pure `closure-toast-batch.ts` (one toast per 2 min; several closes → "Ana and 2 others closed 5 tasks" with See → /m/memory/projects; one close → Applaud). Card `closure-toast.svelte`, bottom left (the call card owns bottom right), mounted in the nucleus layout. No toast library exists in the repo; it follows the incoming-call card.
+- Applaud: `POST/DELETE /api/tasks/closures/[closureId]/applause` → `tasks.applaud` / `tasks.unapplaud` via the registry (parity-mapped).
+- Not done (owner rule): no component/screenshot spec for the card until its look is approved. The company export integration spec fails on the shared test DB for `canonical_entity.project_completed_at` — the parallel S1-D stream's column, not this branch.
+
 ## 2026-12-09 — Projects GTD S1 merged (plan `plan/phase-projects-gtd.md`)
 
 - S1-A `f50dbf79` task_closure + task_applause (0257, backfilled; backfilled shared rows carry no title — SQL can't encrypt), `recordClosure`/`removeClosure` from every completion path (thought lifecycle, roadmap shipped, assigned, connected agent) with a drift spec; tools `tasks.closures`, `tasks.applaud`, `tasks.unapplaud`; `closureCounts`. Applause notifies by web push; it is not in the bell inbox yet.

@@ -114,6 +114,16 @@
         {m.memory_settings_task_emails()}
       </label>
 
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="taskClosureToastsEnabled"
+          class="size-4 accent-primary"
+          checked={data.settings.taskClosureToastsEnabled}
+        />
+        {m.memory_settings_task_closure_toasts()}
+      </label>
+
       <div class="flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" disabled={saving}>{saving
             ? m.memory_settings_saving()

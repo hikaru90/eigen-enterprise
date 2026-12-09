@@ -685,6 +685,8 @@ export const userPreference = pgTable(
     dailySummaryMinutesLocal: integer('daily_summary_minutes_local').notNull().default(480),
     /** Mails about tasks given to the person and tasks they gave out that were completed (0248). */
     taskEmailsEnabled: boolean('task_emails_enabled').notNull().default(true),
+    /** App-wide toasts when a colleague closes a task (0260). */
+    taskClosureToastsEnabled: boolean('task_closure_toasts_enabled').notNull().default(true),
     /** YYYY-MM-DD in preferred timezone — last daily summary push sent. */
     lastDailySummaryLocalDate: text('last_daily_summary_local_date'),
     /** Set when the most recent dispatch attempt failed; cleared on successful delivery. */

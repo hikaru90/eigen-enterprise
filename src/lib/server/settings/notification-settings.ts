@@ -21,6 +21,8 @@ export type NotificationSettingsInput = {
   dailySummaryTimeLocal: string
   /** Mails about tasks (given to the person, or given out by them and completed). Left out: unchanged. */
   taskEmailsEnabled?: boolean
+  /** Toasts when a colleague closes a task. Left out: unchanged. */
+  taskClosureToastsEnabled?: boolean
 }
 
 export type NotificationSettingsStored = Required<NotificationSettingsInput>
@@ -59,6 +61,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
     dailySummaryEnabled,
     dailySummaryTimeLocal: formatMinutesLocal(dailySummaryMinutesLocal),
     ...(typeof o.taskEmailsEnabled === 'boolean' ? { taskEmailsEnabled: o.taskEmailsEnabled } : {}),
+    ...(typeof o.taskClosureToastsEnabled === 'boolean' ? { taskClosureToastsEnabled: o.taskClosureToastsEnabled } : {}),
   }
 }
 
@@ -79,12 +82,14 @@ export async function saveNotificationSettings(
       eventNotificationsEnabled: userPreference.eventNotificationsEnabled,
       eventReminderLeadMinutes: userPreference.eventReminderLeadMinutes,
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
+      taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
     .limit(1)
 
   const taskEmailsEnabled = input.taskEmailsEnabled ?? existing?.taskEmailsEnabled ?? true
+  const taskClosureToastsEnabled = input.taskClosureToastsEnabled ?? existing?.taskClosureToastsEnabled ?? true
 
   await getDb()
     .insert(userPreference)
@@ -97,6 +102,7 @@ export async function saveNotificationSettings(
       dailySummaryEnabled: input.dailySummaryEnabled,
       dailySummaryMinutesLocal,
       taskEmailsEnabled,
+      taskClosureToastsEnabled,
     })
     .onConflictDoUpdate({
       target: userPreference.userId,
@@ -108,6 +114,7 @@ export async function saveNotificationSettings(
         dailySummaryEnabled: input.dailySummaryEnabled,
         dailySummaryMinutesLocal,
         taskEmailsEnabled,
+        taskClosureToastsEnabled,
         updatedAt: new Date(),
       },
     })
@@ -129,6 +136,7 @@ export async function saveNotificationSettings(
   return {
     ...input,
     taskEmailsEnabled,
+    taskClosureToastsEnabled,
     message: `Notification settings saved.${syncMessage}`,
   }
 }
@@ -147,6 +155,7 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
       dailySummaryEnabled: userPreference.dailySummaryEnabled,
       dailySummaryMinutesLocal: userPreference.dailySummaryMinutesLocal,
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
+      taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -160,5 +169,6 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
     dailySummaryEnabled: row?.dailySummaryEnabled ?? false,
     dailySummaryTimeLocal: formatMinutesLocal(row?.dailySummaryMinutesLocal ?? 480),
     taskEmailsEnabled: row?.taskEmailsEnabled ?? true,
+    taskClosureToastsEnabled: row?.taskClosureToastsEnabled ?? true,
   }
 }

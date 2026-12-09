@@ -2,6 +2,8 @@ import type { HeartbeatBody, PresenceView } from './presence'
 import { getContext, setContext } from 'svelte'
 import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
 import { ChangeFeed } from '$lib/svelte/change-feed'
+import type { ClosureToastItem } from '$lib/tasks/closure-toast-batch'
+import type { ClosureCursor } from '$lib/tasks/closure-toasts.svelte'
 
 /**
  * My own status on every nucleus page (Contribute e4ef6be1): shown at the
@@ -18,6 +20,15 @@ import { ChangeFeed } from '$lib/svelte/change-feed'
 
 /** My presence as the presence routes answer it: with my Share where I am switch. */
 export type MyPresenceView = PresenceView & { shareWhere?: boolean }
+
+/**
+ * The task-closure toasts riding on the beat (plan/phase-projects-gtd.md "Delivery of toasts"):
+ * each beat sends the cursor and hands the answer's closures over.
+ */
+export type ClosureFeed = {
+  cursor: () => ClosureCursor | null
+  receive: (closures: ClosureToastItem[], cursor: ClosureCursor) => void
+}
 
 export type SelfPresenceFetch = (input: string, init: RequestInit) => Promise<Response>
 
@@ -49,6 +60,8 @@ export class SelfPresence {
       fetch: SelfPresenceFetch
       /** The page is hidden — on a navigation, by the time the browser aborts its last beats. */
       hidden: () => boolean
+      /** Left out: the beats carry no closures. */
+      closures?: ClosureFeed
     },
   ) {}
 
@@ -89,12 +102,21 @@ export class SelfPresence {
       .fetch(ROUTE, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(
+          this.env.closures && body.state !== 'gone' ? { ...body, closureCursor: this.env.closures.cursor() } : body,
+        ),
         keepalive: true,
       })
       .then(async (res) => {
         if (res.ok) {
-          this.receive(((await res.json()) as { presence: MyPresenceView }).presence)
+          const answer = (await res.json()) as {
+            presence: MyPresenceView
+            closures?: ClosureToastItem[]
+            closureCursor?: ClosureCursor
+          }
+          this.receive(answer.presence)
+          if (this.env.closures && answer.closures && answer.closureCursor)
+            this.env.closures.receive(answer.closures, answer.closureCursor)
           return
         }
         this.#error = await refusal(res)

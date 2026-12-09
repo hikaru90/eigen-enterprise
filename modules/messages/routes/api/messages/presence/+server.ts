@@ -1,14 +1,40 @@
 import type { RequestHandler } from '$lib/module-kit/types'
 import { messagesRoute, readJson } from '../../../../http'
 import { reportPresence, setDoNotDisturb } from '../../../../presence'
+import { MessagesError } from '../../../../service'
 
 const tracker = async () => (await import('$lib/server/presence')).presence()
 
-/** Heartbeat { clientId, state: active | idle | gone, where } from one of the person's tabs; answers their presence. */
+/**
+ * The closure toasts (plan/phase-projects-gtd.md "Delivery of toasts"): a beat that carries
+ * `closureCursor` (null on the tab's first beat) gets the colleagues' task closes since it.
+ */
+async function closureToasts(userId: string, raw: unknown) {
+  const [{ appSql, createScopedDrizzle }, { closureToastsSince, parseClosureCursor }] = await Promise.all([
+    import('$lib/server/db'),
+    import('$lib/server/tasks/closures'),
+  ])
+  let cursor
+  try {
+    cursor = parseClosureCursor(raw)
+  } catch (err) {
+    throw new MessagesError('invalid', err instanceof Error ? err.message : String(err))
+  }
+  return closureToastsSince(createScopedDrizzle(appSql), userId, cursor)
+}
+
+/**
+ * Heartbeat { clientId, state: active | idle | gone, where, closureCursor? } from one of the
+ * person's tabs; answers their presence (and, with a cursor, { closures, closureCursor }).
+ */
 export const POST: RequestHandler = ({ locals, request }) =>
-  messagesRoute(locals.user, 'Sending a presence heartbeat (/api/messages)', async (userId, d) => ({
-    presence: await reportPresence(d, await tracker(), userId, await readJson(request)),
-  }))
+  messagesRoute(locals.user, 'Sending a presence heartbeat (/api/messages)', async (userId, d) => {
+    const body = await readJson(request)
+    const presence = await reportPresence(d, await tracker(), userId, body)
+    if (!('closureCursor' in body) || body.state === 'gone') return { presence }
+    const { closures, cursor } = await closureToasts(userId, body.closureCursor)
+    return { presence, closures, closureCursor: cursor }
+  })
 
 /** { doNotDisturb: boolean } — the person's own toggle; answers their presence. */
 export const PUT: RequestHandler = ({ locals, request }) =>

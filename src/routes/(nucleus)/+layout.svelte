@@ -21,6 +21,8 @@
   import { shellVisible } from '$lib/shell/nav'
   import NavProgress from '$lib/shell/nav-progress.svelte'
   import { ShellFeeds } from '$lib/shell/shell-feeds'
+  import ClosureToast from '$lib/tasks/closure-toast.svelte'
+  import { ClosureToasts } from '$lib/tasks/closure-toasts.svelte'
 
   let { data, children } = $props()
 
@@ -52,9 +54,18 @@
   // off means off — no beat, no status (round 4 W7).
   let presenceBeat: PresenceHeartbeat | null = null
   // Page data of the first load decides, like the beat: a switch takes effect on the next full load.
+  // Colleagues' task closes (plan/phase-projects-gtd.md "Delivery of toasts") ride on the same beat.
+  // svelte-ignore state_referenced_locally
+  const closureToasts = data.user && data.liveFeeds?.presence ? new ClosureToasts({ fetch: (input, init) => fetch(input, init), now: () => Date.now() }) : null
   // svelte-ignore state_referenced_locally
   const selfPresence = setSelfPresence(
-    data.user && data.liveFeeds?.presence ? new SelfPresence({ fetch: (input, init) => fetch(input, init), hidden: () => document.visibilityState === 'hidden' }) : null,
+    data.user && data.liveFeeds?.presence
+      ? new SelfPresence({
+          fetch: (input, init) => fetch(input, init),
+          hidden: () => document.visibilityState === 'hidden',
+          closures: closureToasts ?? undefined,
+        })
+      : null,
   )
 
   // Where everyone is working (plan/phase-multiplayer-presence.md): every beat
@@ -115,6 +126,7 @@
         where: () => myWhere,
       })
       presenceBeat.start()
+      closureToasts?.start()
     }
   })
 
@@ -124,6 +136,7 @@
     shellFeeds.close()
     callPresence.close()
     presenceBeat?.stop()
+    closureToasts?.stop()
     if (typeof window === 'undefined') return
     window.removeEventListener('online', resume)
     document.removeEventListener('visibilitychange', onVisible)
@@ -179,5 +192,8 @@
   {/if}
   {#if data.user}
     <IncomingCallToast live={liveCalls} client={calls} inCall={callPresence.current?.id ?? null} />
+  {/if}
+  {#if closureToasts}
+    <ClosureToast toasts={closureToasts} />
   {/if}
 </div>
