@@ -35,7 +35,7 @@ vi.mock('$lib/server/overview/sources', () => ({ companyIdentity: async () => ({
 vi.mock('$lib/server/website/owner-run', () => ({
   ownerRun: async () => ({ repositories: [], activity: [] }),
 }))
-// Settings → Modules reads the kernel (kernel.module_list, past its guard).
+// Settings → Modules reads the kernel (kernel.module_list and kernel.module_data_list, past its guard).
 // Drive → GitHub reads its activation and the (empty) connected tokens past its guard.
 vi.mock('../../../modules/repos/live', () => ({ reposService: async () => ({ tokens: async () => [] }) }))
 vi.mock('$lib/server/boot', () => ({
@@ -45,6 +45,7 @@ vi.mock('$lib/server/boot', () => ({
     registry: {
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
+        if (name === 'kernel.module_data_list') return { modules: [] }
         throw new Error(`the guarded loads checked here only list modules, not ${name}`)
       },
     },
