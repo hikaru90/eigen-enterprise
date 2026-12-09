@@ -1,0 +1,54 @@
+# Search data: a Search Console module and a DataForSEO module
+
+**Status:** PROPOSED, 2026-12-09. Nothing is built yet. The shape may still change (owner: "it's subject for change").
+
+**Owner's words (2026-12-09):** "we kind of need a little database for SEO and for GEO … which subpages we have, which queries are being searched on Google, what we rank on, what the click-through rate is, total impressions … average position." DataForSEO "should be its own distinct module in the app store or the modules hub". "We wouldn't resell anything, the people would have to include their own account."
+
+**Needs:** `plan/phase-module-tables.md` (module tables) first.
+
+## 1. Two separate modules
+
+| | Search Console | DataForSEO |
+|---|---|---|
+| **Kind** | Official module | Module in the Module hub, built through the company-modules path (the first real hub module from us) |
+| **Data** | Our real numbers from Google: clicks, impressions, CTR, average position, per page, query and day | The outside view: rank for chosen keywords, search volume, competitors, **GEO** (are we mentioned or cited by ChatGPT, Perplexity, Gemini) |
+| **Account** | The company's own Google sign-in, read-only (`webmasters.readonly`) | The company's own DataForSEO login, as a module secret. eigenEnterprise resells nothing. |
+| **Cost** | Free (Google charges nothing for the API) | Paid by the company to DataForSEO, pay per use, $50 minimum top-up |
+| **Tables** | `mod_search_console.*` | `mod_dataforseo.*` |
+
+Neither module needs the other. A combined view comes from the tools: the agent and the CLI read both. A shared SEO module above them can come later if it turns out to be needed.
+
+The Website module stays as it is. Both modules read our pages through the Website tools, not its tables.
+
+## 2. Search Console module
+
+- **Tables:** `property` (which Search Console property, sign-in, last sync), `page` (every known URL, linked to our page when it is one of ours), `daily` (day × page × query, optional country/device: clicks, impressions, position).
+- **Stored, not stored:** clicks and impressions are stored, CTR is calculated from them (an average of CTRs is wrong). Position is weighted by impressions when combined.
+- **Sync:** daily, re-pulling the last 3 days (Google still changes them); a one-time backfill of 16 months (Google keeps no more, so from then on our history is longer than Google's).
+- **Page totals and query rows are stored separately.** Google hides rare queries, so the query rows do not add up to a page's total.
+- **Tools:** `search_console.connect`, `.sync_now`, `.top_queries`, `.page_report`, `.changes` (what rose or fell). Settings page with "Connect Search Console".
+- **Google sign-in:** the authorization code + PKCE + refresh code in `modules/calendar/sync/oauth.ts` moves into `@eigen/host`, so every module can connect an account.
+- **Google review:** the scope is, as far as known, "sensitive", not "restricted": the review is free but takes days to weeks. Until then the sign-in shows "unverified app" and has a user cap. Fine for Kindred first.
+
+## 3. DataForSEO module
+
+- **Tables:** `keyword` (what to track), `rank` (day × keyword × engine: position, our URL), `volume` (monthly search volume), `geo_check` (question, AI engine, mentioned or not, cited URL, how we are described), `raw` (responses kept so the same request is not paid twice), `spend` (each request's cost).
+- **APIs used:** SERP (rank), Keywords Data (volume), AI Optimization: LLM Responses, LLM Mentions and LLM Scraper (GEO). LLM Responses is allowed: DataForSEO makes those model calls on the company's own account, eigenEnterprise sends no model call, so the gateway rule does not apply (owner, 2026-12-09). Its cost shows up in `spend` like every other request.
+- **Spending:** a monthly limit in the module's settings; every request's cost is recorded and shown next to AI usage. No limit set = nothing runs (same rule as AI on hosted plans).
+- **Tools:** `dataforseo.track_keywords`, `.rankings`, `.volumes`, `.geo_questions_set`, `.geo_results`, `.spend`.
+- **Example cost, small company:** 200 keywords daily ≈ $3.60/month; volumes a few cents; 50 GEO questions weekly ≈ $20–30/month (AI product prices checked only as "starting at").
+
+## 4. Order
+
+1. Module tables (`phase-module-tables.md`).
+2. Search Console module, on Kindred's site.
+3. DataForSEO module, built as a company module and published to the Module hub.
+
+## 5. Decisions
+
+- **S1** Search Console and DataForSEO are two separate modules; DataForSEO is not part of another SEO module (owner).
+- **S2** Every company uses its own Google and DataForSEO accounts; eigenEnterprise resells nothing (owner).
+- **S3** All search data in Postgres module tables, no SQLite (owner).
+- **S4** DataForSEO LLM Responses is used: the calls are DataForSEO's, on the company's account, not ours (owner).
+- **S5** Google sign-in becomes a host service for every module (owner: yes).
+- **S6** DataForSEO runs only once the company set a monthly spending limit (owner: fine).

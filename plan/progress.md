@@ -2,6 +2,16 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-09 — Module tables and search data (planned, nothing built)
+
+- **Owner asked for:** a small database for SEO and GEO: our pages, the Google queries, rank, CTR, impressions, average position, from Google Search Console.
+- **Decided (owner):** every module, vibe-coded ones included, can have its own tables in the company's Postgres. This replaces D7 of `plan/phase-upgrades-u2.md` (modules only through `data.*`). Plan: `plan/phase-module-tables.md` (one schema `mod_<id>` and one role per module, connection limit, add-only migrations run by the kernel, data kept when a module is removed).
+- **Decided (owner):** no SQLite in modules; D16 stays.
+- **Decided (owner):** Search Console and DataForSEO are two separate modules; DataForSEO goes to the Module hub. Every company uses its own accounts; eigenEnterprise resells nothing. Plan: `plan/phase-seo-modules.md`.
+- **Decision log (owner may veto):** (1) one Postgres schema per module rather than a table prefix; (2) modules never share tables, only tools.
+- **Decided (owner):** DataForSEO "LLM Responses" is used (the model calls are DataForSEO's on the company's account, not ours); DataForSEO runs only once a monthly spending limit is set; the Google sign-in code moves from Calendar into `@eigen/host` for every module.
+- **Next:** module tables, then the Search Console module on Kindred's site, then DataForSEO as a hub module.
+
 ## 2026-12-08 — Brand process: form with saving, decision model and both languages → v0.5.72
 
 - **Owner asked for:** a branding process every onboarded company can use, from research plus the Brand Workbook and Brand Canvas, not based on eigenEnterprise's own brand. Concept: `plan/phase-brand-process.md` (PROPOSED, third version).
