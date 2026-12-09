@@ -1,5 +1,5 @@
 import { capabilityEnv, capabilitySyscalls } from './capabilities.ts'
-import { MODULE_DATABASE_SOCKET_DIR } from '../../contracts/module-workload.ts'
+import { MODULE_DATABASE_SOCKET_DIR, MODULE_EGRESS_DIR, MODULE_EGRESS_SOCKET, MODULE_EGRESS_SOCKET_ENV } from '../../contracts/module-workload.ts'
 import { PATHS } from './paths.ts'
 import { EE_API_URL, type AppContract, type Workload } from './spec.ts'
 
@@ -222,6 +222,11 @@ export type ModuleUnitInput = {
   socketDir: string
   /** Its EnvironmentFile (EE_MODULE_TOKEN and the declared secrets that have a value). */
   envFile: string
+  /**
+   * ee's egress socket directory for this module (egress.ts), bind-mounted to MODULE_EGRESS_DIR,
+   * when its manifest lists approved hosts (permissions.network); null: no way out at all.
+   */
+  egressDir: string | null
 }
 
 /** Where the module sees the kernel's socket directory (contracts/module-protocol.ts MODULE_SOCKET_DIR). */
@@ -252,6 +257,8 @@ export function renderModuleUnit(input: ModuleUnitInput): string {
     PATH: `${PATHS.runtimes}/node-${input.node}/bin:/usr/bin:/bin`,
     HOME: '/tmp',
   }
+  // Approved hosts: the egress proxy's socket, nothing else. The unit stays AF_UNIX only.
+  if (input.egressDir !== null) env[MODULE_EGRESS_SOCKET_ENV] = MODULE_EGRESS_SOCKET
   const memoryMb = Math.min(input.resources.memoryMb, MODULE_MEMORY_CAP_MB)
   const cpuPercent = Math.min(input.resources.cpuPercent, MODULE_CPU_CAP_PERCENT)
   return [
@@ -277,6 +284,7 @@ export function renderModuleUnit(input: ModuleUnitInput): string {
     `BindReadOnlyPaths=${releaseDir}`,
     `BindReadOnlyPaths=-${MODULE_DATABASE_SOCKET_DIR}`,
     `BindPaths=${socketDir}:${MODULE_UNIT_SOCKET_DIR}`,
+    ...(input.egressDir !== null ? [`BindPaths=${input.egressDir}:${MODULE_EGRESS_DIR}`] : []),
     `InaccessiblePaths=${MODULE_INACCESSIBLE.map((p) => `-${p}`).join(' ')}`,
     'PrivateNetwork=yes',
     'IPAddressDeny=any',

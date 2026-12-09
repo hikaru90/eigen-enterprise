@@ -18,6 +18,7 @@ const input = {
   releaseDir: '/var/lib/ee/workloads/mod-hello/releases/abc',
   socketDir: '/var/lib/ee-state/os/modules/hello/run',
   envFile: '/run/ee/env/mod-hello.env',
+  egressDir: null,
 }
 const lines = (u: string) => u.split('\n')
 
@@ -75,6 +76,16 @@ describe('renderModuleUnit: the hardened, network-less module unit (plan/phase-u
     expect(lines(unit)).toEqual(expect.arrayContaining(['MemoryMax=64M', 'CPUQuota=10%']))
     const big = renderModuleUnit({ ...input, resources: { memoryMb: 4096, cpuPercent: 400 } })
     expect(lines(big)).toEqual(expect.arrayContaining(['MemoryMax=1024M', 'CPUQuota=100%']))
+  })
+
+  it('with approved hosts: only the egress socket dir is added; still AF_UNIX only, no IP', () => {
+    const plain = lines(unit)
+    const withHosts = lines(renderModuleUnit({ ...input, egressDir: '/run/ee/egress/hello' }))
+    expect(withHosts.filter((l) => !plain.includes(l)).sort()).toEqual(
+      ['BindPaths=/run/ee/egress/hello:/run/ee-egress', 'Environment="EE_MODULE_EGRESS_SOCKET=/run/ee-egress/egress.sock"'].sort(),
+    )
+    expect(withHosts).toEqual(expect.arrayContaining(['PrivateNetwork=yes', 'IPAddressDeny=any', 'SocketBindDeny=any', 'RestrictAddressFamilies=AF_UNIX']))
+    expect(unit).not.toMatch(/ee-egress/)
   })
 
   it('is never enabled for boot ([Install] absent): ee starts it after it wrote the env file', () => {

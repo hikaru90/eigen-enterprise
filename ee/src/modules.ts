@@ -21,6 +21,7 @@ import {
   MODULE_TEST_TIMEOUT_MS,
   MODULE_TOKEN_ENV,
   MODULE_DATABASE_ENV,
+  MODULE_EGRESS_SOCKET_ENV,
   MODULE_UNIT_ENV,
   deployModuleRequestSchema,
   moduleIdParam,
@@ -32,10 +33,12 @@ import {
   startModuleRequestSchema,
   stopModuleRequestSchema,
   type DeployModuleRequest,
+  type ModuleEgressAnswer,
   type ModuleRunState,
   type ModuleView,
 } from '../../contracts/module-workload.ts'
 import { DeployRun, redact, secretValues } from './deploys.ts'
+import { egressDirOf, egressSocketOf, type EgressProxy } from './egress.ts'
 import { trustedHubKeys } from './hub-key.ts'
 import { PATHS } from './paths.ts'
 import { emit, prepareRelease, type PreparedRelease, type SecretAccess } from './reconcile.ts'
@@ -54,6 +57,7 @@ import { moduleUnitName, renderModuleUnit, MODULE_INACCESSIBLE } from './units.t
  *   POST   /v1/modules/:id/stop     { author, reason, sentence } → { module }
  *   POST   /v1/modules/:id/start    { author } → 202 { module }
  *   GET    /v1/modules/:id/logs     ?lines=200 → { lines } (redacted)
+ *   GET    /v1/modules/:id/egress   { hosts, connections, refused } (approved hosts, egress.ts)
  *   DELETE /v1/modules/:id          { author } → { module } (its data stays in the data repo)
  *
  * How a deploy goes: the kernel writes the bundle into the hand-off dir; ee
@@ -91,7 +95,7 @@ export const MODULE_RESERVED_ENV: readonly string[] = [
   ...MODULE_UNIT_ENV,
   MODULE_TOKEN_ENV,
   MODULE_DATABASE_ENV,
-  MODULE_DATABASE_ENV,
+  MODULE_EGRESS_SOCKET_ENV,
   'HOME',
   'DATABASE_URL',
   'DATABASE_ADMIN_URL',
@@ -286,7 +290,12 @@ export type ModuleReconcileContext = {
   secrets: SecretAccess
   /** Health-gate timing (tests shorten nothing: the fake clock moves). */
   health?: Partial<typeof MODULE_HEALTH>
+  /** ee's egress proxy (egress.ts) for modules with approved hosts; absent, such a module fails loud. */
+  egress?: EgressControl
 }
+
+/** What the reconcile and the read verb need of the egress proxy (EgressProxy). */
+export type EgressControl = Pick<EgressProxy, 'open' | 'close' | 'history'>
 
 /** A failure already journaled for this module (reported by the pass, not journaled again). */
 class ModuleFailure extends Error {}
@@ -380,6 +389,7 @@ async function reconcileModule(
         : verifyModule({ id, version: w.module.version, commit, manifest: w.module.manifest, receipt: w.module.receipt, sha256: w.source.sha256, bytes }, trusted.keys)
   if (!verdict.ok) {
     await stopUnit(sys, id)
+    await ctx.egress?.close(id)
     rec.live = null
     failed(`Module ${id} is stopped because its receipt does not check out: ${verdict.problem}.`, { stage: 'receipt' })
   }
@@ -388,6 +398,7 @@ async function reconcileModule(
   if (w.module.desired === 'stopped') {
     if ((await unitActive(sys, moduleUnitName(id))) !== 'inactive' || rec.state !== 'stopped') {
       await stopUnit(sys, id)
+      await ctx.egress?.close(id)
       if (rec.state !== 'stopped') emit(journal, sys, 'module.stopped', w.name, `module ${id} stopped (${w.module.stopReason}): ${w.module.sentence}`, { ...data, reason: w.module.stopReason })
     }
     rec.live = null
@@ -424,6 +435,23 @@ async function reconcileModule(
   // The module user only traverses it (the kernel's socket inside is 0666): the os workload's UMask makes it 0700.
   await mustRun(sys, 'chmod', ['711', socketDir])
 
+  // Approved hosts (permissions.network): its own socket to ee's egress proxy, the list from the
+  // receipted manifest. The socket is 0666 in a 0711 directory, like the kernel's: the unit's user is
+  // dynamic, and only this unit has it mounted (every other module sees a read-only /run).
+  const hosts = manifest.permissions.network
+  let egressDir: string | null = null
+  if (hosts.length > 0) {
+    if (!ctx.egress) failed(`Module ${id} can't start: it lists hosts in permissions.network, but ee's egress proxy is not running.`, { stage: 'egress' })
+    try {
+      await ctx.egress!.open(id, hosts, egressSocketOf(id))
+    } catch (err) {
+      failed(`Module ${id} can't start: ee could not open its egress socket: ${(err as Error).message}`, { stage: 'egress' })
+    }
+    await mustRun(sys, 'chmod', ['711', PATHS.egressDir, egressDirOf(id)])
+    await mustRun(sys, 'chmod', ['666', egressSocketOf(id)])
+    egressDir = egressDirOf(id)
+  } else await ctx.egress?.close(id)
+
   const envText = renderEnvFile(moduleEnv(ctx.secrets, w, manifest))
   const unitText = renderModuleUnit({
     id,
@@ -434,6 +462,7 @@ async function reconcileModule(
     releaseDir: rel!.dir,
     socketDir,
     envFile: moduleEnvFile(id),
+    egressDir,
   })
   const fingerprint = sha(JSON.stringify({ release: rel!.id, unit: unitText, env: sha(envText) }))
   const unit = moduleUnitName(id)
@@ -473,6 +502,7 @@ async function reconcileModule(
 /** A module no longer desired: stop it and forget ee's copies (its data stays in the data repo). */
 async function removeModule(ctx: ModuleReconcileContext, id: string): Promise<void> {
   const { sys } = ctx
+  await ctx.egress?.close(id)
   const unit = moduleUnitName(id)
   await sys.run('systemctl', ['stop', unit])
   await sys.run('systemctl', ['reset-failed', unit])
@@ -540,6 +570,8 @@ export type ModuleServiceDeps = {
   /** ee's one mutation queue (the reconcile runs in it too). */
   exclusive<T>(fn: () => Promise<T>): Promise<T>
   io: ModuleIo
+  /** ee's egress proxy: what the module may reach now and its last connections and refusals. */
+  egress?: Pick<EgressControl, 'history'>
 }
 
 type Candidate = { version: string; commit: string; bundleSha256: string }
@@ -916,6 +948,16 @@ export class ModuleService {
     return { ...before, desired: 'stopped', state: 'stopped', error: null, restarts: 0, since: this.sys.now().toISOString() }
   }
 
+  /**
+   * GET /v1/modules/:id/egress: the hosts ee's proxy lets it reach now, its last connections and
+   * its last refused or failed attempts (kept in memory since ee started; each also a journald line).
+   */
+  async egress(id: string): Promise<ModuleEgressAnswer> {
+    await this.mustExist(id)
+    if (!this.d.egress) throw new Error("ee's egress proxy is not running")
+    return this.d.egress.history(id)
+  }
+
   /** GET /v1/modules/:id/logs: the unit's journal, every stored secret value masked. */
   async logs(id: string, query: Record<string, string>): Promise<{ lines: string[] }> {
     const q = moduleLogsQuerySchema.parse(query)
@@ -926,7 +968,7 @@ export class ModuleService {
   }
 }
 
-const MODULE_PATH = /^(GET|POST|DELETE) \/v1\/modules(?:\/([^/]+)(?:\/(stop|start|logs))?)?$/
+const MODULE_PATH = /^(GET|POST|DELETE) \/v1\/modules(?:\/([^/]+)(?:\/(stop|start|logs|egress))?)?$/
 
 /** The module verbs of the control API (daemon.ts). */
 export async function moduleRoute(
@@ -945,6 +987,7 @@ export async function moduleRoute(
     if (id && verb === 'stop' && method === 'POST') return { status: 200, data: { module: await svc.stop(id, await readBody()) } }
     if (id && verb === 'start' && method === 'POST') return { status: 202, data: { module: await svc.start(id, await readBody()) } }
     if (id && verb === 'logs' && method === 'GET') return { status: 200, data: await svc.logs(id, Object.fromEntries(query)) }
+    if (id && verb === 'egress' && method === 'GET') return { status: 200, data: await svc.egress(id) }
     if (id && !verb && method === 'DELETE') return { status: 200, data: { module: await svc.remove(id, await readBody()) } }
     return null
   } catch (err) {

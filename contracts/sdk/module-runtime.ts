@@ -12,6 +12,8 @@
  * only (no enums, namespaces or parameter properties).
  */
 import { connect, type Socket } from 'node:net'
+// First: inside a unit, Node's fetch goes through ee's egress proxy (approved hosts, module-egress.ts).
+import './module-egress.ts'
 
 export const PROTOCOL = 'eem/1'
 export const MAX_LINE_BYTES = 4 * 1024 * 1024

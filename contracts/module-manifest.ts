@@ -71,6 +71,7 @@ export const MODULE_LIMITS = {
   cpuPercent: { min: 10, max: 100, default: 50 },
   timeoutMs: { min: 1000, max: 120_000, default: 30_000 },
   secrets: 10,
+  network: 16,
 } as const
 
 // ─── Derived names ───────────────────────────────────────────────────────────
@@ -258,6 +259,56 @@ const secretName = z
     message: 'is set by ee itself',
   })
 
+// ─── Approved hosts (permissions.network) ───────────────────────────────────
+
+/** One DNS label: lowercase letters, digits and inner "-", at most 63 characters. */
+const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
+/** Names that never leave the box or the local network (RFC 6761, 6762, 8375, and `internal`). */
+const LOCAL_SUFFIXES = ['localhost', 'local', 'internal', 'home.arpa', 'arpa', 'lan', 'test', 'invalid', 'example', 'onion']
+
+/** Why `host` is not a public DNS name a module may reach, or null when it is. */
+function hostProblem(host: string): string | null {
+  if (host.length > 253) return 'the host name is longer than 253 characters'
+  if (host.includes('*')) return 'no wildcards: list every host exactly'
+  if (host !== host.toLowerCase()) return 'write the host name in lowercase'
+  const labels = host.split('.')
+  if (labels.length < 2) return 'a full host name like "api.example.com"'
+  if (!labels.every((l) => DNS_LABEL.test(l))) return 'not a host name (letters, digits, "-" and dots only)'
+  // A numeric last label is an IP address (or not a name at all): IPs are never allowed.
+  if (/^[0-9]+$/.test(labels.at(-1)!)) return 'no IP addresses: name the host'
+  const suffix = LOCAL_SUFFIXES.find((s) => host === s || host.endsWith(`.${s}`))
+  if (suffix) return `".${suffix}" names are local, not on the internet`
+  return null
+}
+
+/**
+ * One approved host in `permissions.network`: exactly `host:port` (`api.dataforseo.com:443`).
+ * No wildcards, no IP addresses, no local names; ee's egress proxy also refuses a host that
+ * resolves to a private, loopback or link-local address (ee/src/egress.ts).
+ */
+export function parseNetworkTarget(entry: string): { host: string; port: number } {
+  const problem = networkTargetProblem(entry)
+  if (problem) throw new Error(`"${entry}": ${problem}`)
+  const at = entry.lastIndexOf(':')
+  return { host: entry.slice(0, at), port: Number(entry.slice(at + 1)) }
+}
+
+function networkTargetProblem(entry: string): string | null {
+  if (entry.includes('/')) return 'a host and port like "api.example.com:443", not a URL'
+  const at = entry.lastIndexOf(':')
+  if (at < 0) return 'add the port: "host:443"'
+  const host = entry.slice(0, at)
+  const port = entry.slice(at + 1)
+  if (host.includes(':') || host.startsWith('[')) return 'no IP addresses: name the host'
+  if (!/^[1-9][0-9]{0,4}$/.test(port) || Number(port) > 65535) return 'the port is a number from 1 to 65535'
+  return hostProblem(host)
+}
+
+const networkTarget = z.string().superRefine((entry, ctx) => {
+  const problem = networkTargetProblem(entry)
+  if (problem) ctx.addIssue({ code: 'custom', message: problem })
+})
+
 const namesUnique = <T extends { name: string }>(
   items: T[],
   ctx: z.RefinementCtx,
@@ -328,7 +379,7 @@ export const moduleManifestSchema = z.strictObject({
     .strictObject({
       background: z.boolean().default(false),
       secrets: unique(secretName).max(MODULE_LIMITS.secrets).default([]),
-      network: z.array(z.string()).max(0, 'must be [] in v1 (no network egress)').default([]),
+      network: unique(networkTarget).max(MODULE_LIMITS.network).default([]),
       capabilities: unique(z.string().regex(CAPABILITY_PATTERN)).default([]),
     })
     .default({ background: false, secrets: [], network: [], capabilities: [] }),

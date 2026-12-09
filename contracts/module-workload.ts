@@ -58,6 +58,14 @@ export const MODULE_DATABASE_ENV = 'EE_MODULE_DATABASE_URL'
  * network, so its connection URL names this as host (`?host=/run/postgresql`).
  */
 export const MODULE_DATABASE_SOCKET_DIR = '/run/postgresql'
+/**
+ * Approved hosts (`permissions.network`, plan/phase-upgrades-u2.md D6 as built): a module that
+ * lists hosts gets ee's egress proxy as one unix socket at this path (its unit stays AF_UNIX
+ * only), and this env names it. The SDK points Node's fetch at it (vendor/eigen-sdk/module-egress.ts).
+ */
+export const MODULE_EGRESS_SOCKET_ENV = 'EE_MODULE_EGRESS_SOCKET'
+export const MODULE_EGRESS_DIR = '/run/ee-egress'
+export const MODULE_EGRESS_SOCKET = `${MODULE_EGRESS_DIR}/egress.sock`
 /** The test unit's time limit. */
 export const MODULE_TEST_TIMEOUT_MS = 10 * 60_000
 
@@ -165,6 +173,31 @@ export const moduleLogsQuerySchema = z.strictObject({
 })
 export const moduleLogsAnswerSchema = z.strictObject({ lines: z.array(z.string()) })
 export type ModuleLogsAnswer = z.output<typeof moduleLogsAnswerSchema>
+
+/** GET /v1/modules/:id/egress: a connection through ee's egress proxy, or a refused attempt (never contents). */
+export const moduleEgressRecordSchema = z.strictObject({
+  at: z.string(),
+  module: z.string(),
+  host: z.string(),
+  port: z.number().int().nullable(),
+  outcome: z.enum(['connected', 'refused', 'failed']),
+  reason: z.string().nullable(),
+  address: z.string().nullable(),
+  bytesOut: z.number().int().min(0),
+  bytesIn: z.number().int().min(0),
+  ms: z.number().min(0),
+})
+export type ModuleEgressRecord = z.output<typeof moduleEgressRecordSchema>
+/**
+ * The hosts ee's proxy lets the module reach now (empty when it is not running), its last
+ * connections and its last refused or failed attempts, newest first (kept since ee started).
+ */
+export const moduleEgressAnswerSchema = z.strictObject({
+  hosts: z.array(z.string()),
+  connections: z.array(moduleEgressRecordSchema),
+  refused: z.array(moduleEgressRecordSchema),
+})
+export type ModuleEgressAnswer = z.output<typeof moduleEgressAnswerSchema>
 
 // ─── Problems ────────────────────────────────────────────────────────────────
 
