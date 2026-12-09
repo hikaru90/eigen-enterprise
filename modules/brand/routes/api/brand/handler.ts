@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { GENERIC_SENTENCE, errorReport, refusalReport } from '$lib/server/errors/report'
 import { GuideError } from '../../../guide/types'
 
 const GUIDE_STATUS: Record<GuideError['code'], number> = { invalid: 400, forbidden: 403, not_found: 404, unavailable: 503, upstream: 502 }
@@ -60,7 +60,18 @@ export async function executeBrandTool(
         { status: problem.status },
       )
     }
-    throw err
+    // Anything else is a real failure: still the one error shape, never a raw 500 page.
+    console.error(`[brand] ${name} failed`, err)
+    return json(
+      {
+        message: GENERIC_SENTENCE,
+        ...errorReport(err, {
+          ...ctx,
+          nextSteps: [`${name} failed with an error the brand tools do not map; \`agent.cause\` holds it. Find where it is thrown and either fix it or map it to a GuideError with a plain sentence.`],
+        }),
+      },
+      { status: 500 },
+    )
   }
 }
 

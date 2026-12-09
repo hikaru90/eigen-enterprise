@@ -150,3 +150,22 @@ export function dailyCapErrorMessage(e: unknown): string | null {
   }
   return null
 }
+
+/**
+ * The provider did not answer within the time a request was given (wish 9c014cdd). Typed so
+ * surfaces say so in a sentence and callers never retry by matching the message.
+ */
+export class LlmTimeoutError extends Error {
+  readonly timeoutMs: number
+
+  constructor(timeoutMs: number, what = 'LLM request') {
+    super(`${what} timed out after ${timeoutMs}ms`)
+    this.name = 'LlmTimeoutError'
+    this.timeoutMs = timeoutMs
+  }
+}
+
+/** Walks the error's cause chain (bounded) looking for LlmTimeoutError. */
+export function isLlmTimeoutError(e: unknown): boolean {
+  return inCauseChain(e, LlmTimeoutError)
+}

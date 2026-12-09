@@ -1,7 +1,7 @@
 import type { GuideChat } from './suggest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ToolPrincipal } from '$lib/kernel/types'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { LlmNotConfiguredError, LlmTimeoutError } from '$lib/server/llm/errors'
 import { needsReview, reviewsWanted, statusOf, type Guide } from './progress'
 import { questionsOf, type GuideDecide } from './review'
 import { STEPS, stepById } from './steps'
@@ -165,6 +165,12 @@ describe('brand.guide_* tools', () => {
     decide.mockRejectedValue(new LlmNotConfiguredError('no slot'))
     await expect(call('guide_review', { step: 'customers' })).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('no AI set up') })
     expect((await call('guide_decide', { step: 'customers' })).decisions.customers!.tested).toBe(false)
+  })
+
+  it('says plainly that the AI took too long (a timeout is an upstream failure, not a crash)', async () => {
+    await call('guide_save', { answers: KNOWN })
+    decide.mockRejectedValue(new LlmTimeoutError(15_000, 'Decision request'))
+    await expect(call('guide_review', { step: 'customers' })).rejects.toMatchObject({ code: 'upstream', message: expect.stringContaining('took too long') })
   })
 
   it('still takes the retired step id "us" for 1.1 until its deprecation window ends', async () => {

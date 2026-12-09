@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { isDirectHuman } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
+import { isLlmHttpError, isLlmNotConfiguredError, isLlmTimeoutError } from '$lib/server/llm/errors'
 import { answerReview, answerText, beforeMark, emptyGuide, has, isLocked, isReady, ownMark, statusOf, testHolds, textOf, type Guide, type GuidePerson } from './progress'
 import { liveGuideDecide, reviewStep, suggestScales, suggestValues, type GuideDecide } from './review'
 import { PARTS, STEPS, stepById, type Answer, type Flaw } from './steps'
@@ -46,6 +46,7 @@ const NO_PROVIDER = 'The company has no AI set up yet, so the guideline can’t 
 /** What the AI's side refuses, as a sentence for the person; anything else is a real failure. */
 function aiFailure(err: unknown): unknown {
   if (isLlmNotConfiguredError(err)) return new GuideError('unavailable', NO_PROVIDER, { cause: err })
+  if (isLlmTimeoutError(err)) return new GuideError('upstream', 'The company’s AI took too long to answer, so the check stopped. Try again in a minute; you can decide without it.', { cause: err })
   if (isLlmHttpError(err)) return new GuideError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}). Try again later; you can decide without it.`, { cause: err })
   return err
 }

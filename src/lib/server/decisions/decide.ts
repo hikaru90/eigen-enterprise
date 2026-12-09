@@ -108,8 +108,29 @@ async function askJev<I, C extends string>(kind: DecisionKind<I, C>, input: I, r
 
 const questionId = (n: number) => `q${n}`
 
-/** One Jev call for many inputs of a batch kind: one outcome per input (they fail together). */
+/**
+ * Most questions sent in one Jev request (wish 9c014cdd): a larger batch is split into
+ * chunks of this size, asked in parallel, so no single request grows past its timeout.
+ */
+export const MAX_QUESTIONS_PER_REQUEST = 8
+
+/** Many inputs of a batch kind in chunks of MAX_QUESTIONS_PER_REQUEST, in parallel; outcomes in input order. */
 async function askJevMany<I, C extends string>(
+  kind: DecisionKind<I, C>,
+  batch: NonNullable<DecisionKind<I, C>['batch']>,
+  state: string,
+  inputs: readonly I[],
+  requestedBy: string,
+  deps: DecideDeps,
+): Promise<JevOutcome<C>[]> {
+  const chunks: I[][] = []
+  for (let i = 0; i < inputs.length; i += MAX_QUESTIONS_PER_REQUEST) chunks.push(inputs.slice(i, i + MAX_QUESTIONS_PER_REQUEST))
+  const outcomes = await Promise.all(chunks.map((chunk) => askJevChunk(kind, batch, state, chunk, requestedBy, deps)))
+  return outcomes.flat()
+}
+
+/** One Jev call for a chunk of inputs: one outcome per input (they fail together). */
+async function askJevChunk<I, C extends string>(
   kind: DecisionKind<I, C>,
   batch: NonNullable<DecisionKind<I, C>['batch']>,
   state: string,

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { logActivityCall } from '$lib/server/activity/log-call'
 import { getCurrentTraceGroupId, runWithTrace } from '$lib/server/activity/trace-context'
 import { getDb } from '$lib/server/db'
-import { LlmHttpError, LlmNotConfiguredError } from './errors'
+import { LlmHttpError, LlmNotConfiguredError, LlmTimeoutError } from './errors'
 import { gatewayReportedCostUsdForLog } from './gateway-cost'
 import { gatewayHostFromBaseUrl } from './llm-client'
 import { assertGatewayCallWithinMemberDailyCap } from './member-daily-cap'
@@ -97,8 +97,16 @@ export const liveLlmDecideDeps: LlmDecideDeps = {
   now: () => Date.now(),
 }
 
-const DECISION_TIMEOUT_MS = 15_000
+/** A decision request's time: a base plus an allowance per question, capped (wish 9c014cdd). */
+export const DECISION_TIMEOUT_BASE_MS = 15_000
+export const DECISION_TIMEOUT_PER_QUESTION_MS = 3_000
+export const DECISION_TIMEOUT_MAX_MS = 60_000
 const MAX_ATTEMPTS = 3
+
+/** How long one request with `questionCount` questions may take before it is abandoned. */
+export function decisionTimeoutMs(questionCount: number): number {
+  return Math.min(DECISION_TIMEOUT_MAX_MS, DECISION_TIMEOUT_BASE_MS + DECISION_TIMEOUT_PER_QUESTION_MS * Math.max(0, questionCount - 1))
+}
 
 /** The Decisions API next to an OpenAI-compatible `/v1` base (OpenRouter: /api/v1 → /api/alpha/decisions). */
 export function decisionsUrl(baseUrl: string): string {
@@ -174,8 +182,9 @@ function httpDetail(text: string): string {
 /**
  * One decision call: every question is answered from its closed set, or the call fails loud
  * (out-of-set answer, malformed response, missing slot/key, a model outside the pool).
- * A refusal (4xx) and an out-of-set answer are not retried; transport errors and 5xx are,
- * up to three attempts.
+ * A refusal (4xx), an out-of-set answer and a timeout (LlmTimeoutError) are not retried;
+ * transport errors, 429 and 5xx are, up to three attempts. The timeout scales with the
+ * number of questions (decisionTimeoutMs).
  */
 export async function llmDecide(
   input: {
@@ -218,13 +227,15 @@ async function llmDecideInTrace(
     ),
   })
 
+  const timeoutMs = decisionTimeoutMs(Object.keys(input.questions).length)
   let lastError: unknown
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const started = deps.now()
     let retry = true
     try {
       const ac = new AbortController()
-      const timer = setTimeout(() => ac.abort(new Error(`Decision request timed out after ${DECISION_TIMEOUT_MS}ms`)), DECISION_TIMEOUT_MS)
+      const timedOut = new LlmTimeoutError(timeoutMs, 'Decision request')
+      const timer = setTimeout(() => ac.abort(timedOut), timeoutMs)
       let res: Response
       try {
         res = await deps.fetch(url, {
@@ -233,6 +244,13 @@ async function llmDecideInTrace(
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${target.config.apiKey}` },
           body,
         })
+      } catch (fetchErr) {
+        // A timeout held the person long enough already; retrying it would triple the wait.
+        if (ac.signal.aborted && ac.signal.reason === timedOut) {
+          retry = false
+          throw timedOut
+        }
+        throw fetchErr
       } finally {
         clearTimeout(timer)
       }

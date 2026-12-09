@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DecisionOutOfSetError, type LlmDecideResult } from '$lib/server/llm/llm-decide'
-import { decide, decideMany, inputDigest, type DecideDeps } from './decide'
+import { MAX_QUESTIONS_PER_REQUEST, decide, decideMany, inputDigest, type DecideDeps } from './decide'
 import { defineDecisionKind, type DecisionKindDef } from './kind'
 import { inMemoryDecisionStore } from './store'
 
@@ -323,6 +323,30 @@ describe('decideMany — one Jev call, many questions about one state', () => {
     const { store, deps } = setup(vi.fn(async () => Promise.reject(new Error('gateway down'))))
     await expect(decideMany(kind, items, { requestedBy: 'author-1', judge: { none: true } }, deps)).rejects.toThrow('gateway down')
     expect(store.rows().map((r) => r.outcome)).toEqual(['failed', 'failed'])
+  })
+
+  it('splits a batch larger than MAX_QUESTIONS_PER_REQUEST into parallel requests; results stay in order', async () => {
+    const kind = defineDecisionKind(routedDef())
+    const count = MAX_QUESTIONS_PER_REQUEST * 2 + 1
+    const many = Array.from({ length: count }, (_, n) => ({ input: { mail, coworker: { id: `cw-${n}`, role: `Role ${n}` } }, subjectUserId: `cw-${n}` }))
+    // Each request answers its own questions: "yes" for even roles, "no" for odd, read from the question text.
+    const ask = vi.fn(async (req: Parameters<DecideDeps['ask']>[0]): Promise<LlmDecideResult> => ({
+      model: 'typesafe/jev-1.13-20260917',
+      answers: Object.fromEntries(
+        Object.entries(req.questions).map(([id, q]) => {
+          const n = Number(q.instructions.split('Role ').pop())
+          const choice = n % 2 === 0 ? 'yes' : 'no'
+          return [id, { choice, confidence: 1, distribution: { yes: choice === 'yes' ? 1 : 0, no: choice === 'no' ? 1 : 0 } }]
+        }),
+      ),
+      costUsd: 0.00003,
+      durationMs: 200,
+    }))
+    const { store, deps } = setup(ask)
+    await decideMany(kind, many, { requestedBy: 'author-1', judge: { none: true } }, deps)
+    expect(ask).toHaveBeenCalledTimes(3)
+    for (const call of ask.mock.calls) expect(Object.keys(call[0].questions).length).toBeLessThanOrEqual(MAX_QUESTIONS_PER_REQUEST)
+    expect(store.rows().map((r) => r.jevChoice)).toEqual(many.map((_m, n) => (n % 2 === 0 ? 'yes' : 'no')))
   })
 
   it('fails loud: no items, a kind without a batch shape, items that do not share one state', async () => {
