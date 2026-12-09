@@ -31,6 +31,53 @@ file's outcome) and every spec no change reached stand on HEAD; failed ones keep
 So a global trigger costs one full run, and a red run re-runs only what failed plus what the fix
 touches. The old single-base record (`{ base, deps }`) is read as every spec file on that base.
 
+## Content manifests (unit and components, `manifest.mjs`)
+
+A second, independent proof that a spec file need not run: a selected spec file is skipped when
+one of its last 8 **passing manifests** matches the content now. Either proof suffices; the
+commit-based selection above is never weakened. It works across branches, worktrees, merges,
+renumbers and dirty trees, because it never looks at commits. It also applies when a global
+trigger selected everything (a trigger that is part of the manifest just does not match).
+`EE_GATE_FULL=1` runs everything. The log says `manifest match: N of M selected spec file(s)
+skipped` and why the others did not match (`no manifest`, `files changed`, `toolchain changed`,
+`messages changed`, `schema changed`). Matched files also stand on HEAD in the commit record
+(clean tree only, as before).
+
+A manifest is every input of the spec file with its content hash:
+
+- **closure**: unit, the modules Vitest's module runner evaluated for that file (the worker's
+  `evaluatedModules`, reset between files; runtime dynamic imports included) plus repo files
+  loaded with `require`, written by `vitest-record.ts`; components, the browser Vite server's
+  module graph walked from the spec over `importedModules` (static and literal dynamic imports,
+  globs), written by `vitest-results.mjs`; plus what the spec reads and lists (`deps`, listings
+  hashed by name). Hashes: the index blob hash for tracked unmodified files, `git hash-object`
+  for modified, untracked and ignored ones.
+- **messages**: not `src/lib/paraglide/**` (one module holds every message of a locale) but the
+  text, in every locale, of the message keys the closure's files name (as `derive.mjs` finds them).
+- **schema** (only when the closure reaches the database layer: a connection module under
+  `src/lib/server/db/` and friends, or a Postgres driver): the sorted blob hashes of every
+  `drizzle/*.sql` that is not additive; names, numbers and additive files do not count.
+- **toolchain** (one hash): `package.json` / lockfile without the root version, the Vite / Svelte
+  / TS / Vitest configs, `vitest.global-*`, the iframe patch, `.npmrc`, inlang settings,
+  `vendor/`, the env files Vite loads in test mode (`.env`, `.env.local`, `.env.test`,
+  `.env.test.local`), the Node version; components also `static/` (fetched by URL).
+
+No manifest (selected by commits only): a unit spec that runs git or repo scripts, lists the
+whole repo, or whose worker state was missing; a component spec whose graph holds a module with
+a computed dynamic import or a `new URL(…, import.meta.url)` asset; any spec whose inputs changed
+during the run (start and end hashes differ; for ignored files and listings, a newer mtime).
+Manifests are recorded from the content at run start, on dirty trees too.
+
+Record: `<cache dir>/manifests/<suite>/<sha256(suite, spec)[:32]>.json`, one file per spec file
+(parallel sessions do not race on one file; a lost update loses one manifest, never a wrong
+one): `{ version: 1, suite, spec, paths, manifests: [{ at, idx, files, keys, messages, db,
+schema, toolchain }] }`, newest first, `idx` into `paths`. `manifests/additive.json` caches
+whether a migration blob is additive.
+
+Limits: a repo file a spec loads through Node's own `import()` from a package (outside Vitest's
+runner), a worker thread's modules, files under `build/`, `dist/`, `.svelte-kit/` a spec reads
+(the recorder ignores those, like the commit rule), and environment variables are not inputs.
+
 ## e2e: every file against the commit it last passed on
 
 Each e2e file keeps its own last green commit. A run records every file that passed, even

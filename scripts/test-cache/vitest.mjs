@@ -135,7 +135,8 @@ function record() {
   const passed = passedVitestFiles(JSON.parse(fs.readFileSync(results, 'utf8'))).filter((f) => ran.has(f))
   /** @type {Record<string, unknown>} */
   const deps = {}
-  if (depsDir) for (const { spec, ...d } of readJsonl(depsDir, 'unit-')) deps[spec] = d
+  // The closure goes into the manifests (recordContent), not the commit record.
+  if (depsDir) for (const { spec, modules: _m, packages: _p, ...d } of readJsonl(depsDir, 'unit-')) deps[spec] = d
   writeState(suite, { ...mergeVitestRun(state, { at: startHead, passed: [...passed, ...(plan.unreached ?? [])], deps, allSpecs }), at: new Date().toISOString() })
   const failed = ran.size - passed.length
   log(`recorded ${passed.length} spec file(s) as green on ${startHead.slice(0, 12)}${failed ? `; ${failed} did not pass and keep their last green commit` : ''}`)

@@ -4,7 +4,7 @@
 import cp from 'node:child_process'
 import { promisify } from 'node:util'
 import fs from 'node:fs'
-import { syncBuiltinESMExports } from 'node:module'
+import { createRequire, syncBuiltinESMExports } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, expect } from 'vitest'
@@ -23,6 +23,42 @@ type G = typeof globalThis & {
 const out = process.env.EE_TEST_DEPS_DIR
 const root = fs.realpathSync(process.cwd())
 const g = globalThis as G
+const roots = [...new Set([process.cwd(), root])]
+
+/**
+ * The modules this spec file's run evaluated (content manifests, manifest.mjs): Vitest's module
+ * runner keeps them per file (`evaluatedModules`, reset between files when isolated), plus repo
+ * files loaded through `require` (outside the runner). Repo files repo-relative; packages by name.
+ * Null when the runner's state is not there (the spec then gets no manifest).
+ */
+function closure(): { modules: string[]; packages: string[] } | null {
+  const state = (globalThis as { __vitest_worker__?: { evaluatedModules?: { idToModuleMap?: Map<string, unknown> } } }).__vitest_worker__
+  const map = state?.evaluatedModules?.idToModuleMap
+  if (!(map instanceof Map)) return null
+  const req = createRequire(import.meta.url)
+  const ids = [...map.keys(), ...Object.keys(req.cache)]
+  const modules = new Set<string>()
+  const packages = new Set<string>()
+  for (const id of ids) {
+    if (!id || id.startsWith('\0') || id.startsWith('virtual:')) continue
+    let p = id.replace(/^file:\/\//, '').replace(/[?#].*$/, '')
+    if (p.startsWith('/@fs/')) p = p.slice(4)
+    try {
+      p = decodeURI(p)
+    } catch {
+      // keep as is
+    }
+    const nm = p.lastIndexOf('/node_modules/')
+    if (nm !== -1) {
+      const rest = p.slice(nm + '/node_modules/'.length).split('/')
+      packages.add(rest[0].startsWith('@') ? `${rest[0]}/${rest[1]}` : rest[0])
+      continue
+    }
+    const r = roots.find((x) => p.startsWith(`${x}/`))
+    if (r) modules.add(p.slice(r.length + 1))
+  }
+  return { modules: [...modules].sort(), packages: [...packages].sort() }
+}
 // Our own checks must not count as the spec's reads.
 const exists = fs.existsSync
 
@@ -164,6 +200,7 @@ if (out) {
         recursiveDirs: [...r.recursiveDirs].sort(),
         spawnRepo: r.spawnRepo,
         spawnTmp: r.spawnTmp,
+        ...(closure() ?? { modules: null, packages: [] }),
       })}\n`,
     )
   })
