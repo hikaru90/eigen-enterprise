@@ -48,6 +48,11 @@ These used to re-run everything; now they count as the code they actually reach:
   on its own. `drizzle/meta/_journal.json` counts as nothing when it only appends such files.
   Anything else (data changes, functions, triggers, policies, unique indexes or constraints on
   existing tables, an edited migration, DO blocks) stays global.
+- **Renumbered migrations** (a merge moves `drizzle/0255_x.sql` to `drizzle/0262_x.sql`): a
+  migration gone from its path whose byte-identical content appears at a new path is a rename,
+  judged as the new file: additive counts as nothing (old path included), anything else stays
+  global. The journal counts as nothing when, besides appending additive files, it only replaces
+  the entries of such renames (idx/tag/when); any other journal edit stays global.
 - **A release bump**: `package.json` / `package-lock.json` that differ only in the root version
   (the `[release] vX.Y.Z` commit). Vitest's own `--changed` would still run every spec for a
   `package.json` change (its default `forceRerunTriggers`), so `vitest.mjs` hands Vitest the

@@ -230,6 +230,36 @@ export function journalAppended(before, after) {
   return tags.every((x) => typeof x === 'string') ? tags : null
 }
 
+/**
+ * Whether the journal changed only by appending `added` tags and replacing the entries of
+ * `removed` tags (a renumbered rename: its idx/tag/when move). Every other entry and the
+ * journal's own fields must be identical.
+ * @param {string | null} before
+ * @param {string | null} after
+ * @param {Set<string>} added
+ * @param {Set<string>} removed
+ */
+export function journalOnly(before, after, added, removed) {
+  if (before == null || after == null) return false
+  let a
+  let b
+  try {
+    a = JSON.parse(before)
+    b = JSON.parse(after)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(a?.entries) || !Array.isArray(b?.entries)) return false
+  const { entries: ea, ...ra } = a
+  const { entries: eb, ...rb } = b
+  if (JSON.stringify(ra) !== JSON.stringify(rb)) return false
+  const keptA = ea.filter((e) => !removed.has(e?.tag))
+  if (ea.length - keptA.length !== removed.size) return false
+  const keptB = eb.filter((e) => !added.has(e?.tag))
+  if (eb.length - keptB.length !== added.size) return false
+  return JSON.stringify(keptA) === JSON.stringify(keptB)
+}
+
 const MESSAGES = /^messages\/[^/]+\.json$/
 const MIGRATION = /^drizzle\/([^/]+)\.sql$/
 const JOURNAL = 'drizzle/meta/_journal.json'
@@ -269,25 +299,38 @@ export function resolveChanges(changed, io) {
     for (const f of Object.keys(messageLines)) out.add(f)
     notes.push(`${keys.size} message key(s) changed → ${Object.keys(messageLines).length} file(s) name them`)
   }
+  const migrations = changed.map((f) => ({ f, m: MIGRATION.exec(f) })).filter((x) => x.m)
+  const content = new Map(migrations.map(({ f }) => [f, { before: io.before(f), now: io.now(f) }]))
+  // A rename: a migration gone from its path whose byte-identical content appeared at a new path.
+  /** @type {Map<string, string>} new path → old path */
+  const renamedFrom = new Map()
+  for (const { f } of migrations) {
+    const c = content.get(f)
+    if (c?.before == null || c.now != null) continue
+    const to = migrations.find(({ f: g }) => !renamedFrom.has(g) && content.get(g)?.before == null && content.get(g)?.now === c.before)
+    if (to) renamedFrom.set(to.f, f)
+  }
   const additive = new Set()
-  for (const f of changed) {
-    const m = MIGRATION.exec(f)
-    if (!m) continue
-    const now = io.now(f)
-    if (io.before(f) != null || now == null) continue // edited or removed: global
-    const why = additiveMigration(now)
+  /** @type {Set<string>} journal tags of the old paths of additive renames */
+  const renamedAway = new Set()
+  for (const { f, m } of migrations) {
+    const c = content.get(f)
+    if (c?.before != null || c?.now == null) continue // edited or removed: global (a rename's old path is dropped below)
+    const why = additiveMigration(c.now)
     if (why) {
       notes.push(`${f}: not additive (${why})`)
       continue
     }
-    additive.add(m[1])
+    additive.add(m?.[1])
     out.delete(f)
-    notes.push(`${f}: additive (new tables/columns only)`)
+    const from = renamedFrom.get(f)
+    if (from) {
+      out.delete(from)
+      renamedAway.add(MIGRATION.exec(from)?.[1])
+      notes.push(`${from}: renamed to ${f}, content identical; additive (new tables/columns only)`)
+    } else notes.push(`${f}: additive (new tables/columns only)`)
   }
-  if (out.has(JOURNAL)) {
-    const appended = journalAppended(io.before(JOURNAL), io.now(JOURNAL))
-    if (appended && appended.every((t) => additive.has(t))) out.delete(JOURNAL)
-  }
+  if (out.has(JOURNAL) && journalOnly(io.before(JOURNAL), io.now(JOURNAL), additive, renamedAway)) out.delete(JOURNAL)
   return { changed: [...out].sort(), global: null, notes, messageLines }
 }
 
