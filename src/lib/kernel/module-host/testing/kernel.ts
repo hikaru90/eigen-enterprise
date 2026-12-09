@@ -1,3 +1,10 @@
+import type {
+  ModuleBundles,
+  ModuleDatabasePort,
+  ModuleRecord,
+  ModuleWorkloadPort,
+  PublishedVersion,
+} from '../types'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,13 +27,6 @@ import {
   InMemoryModuleStore,
   inMemoryEventFeed,
 } from '../memory'
-import type {
-  ModuleBundles,
-  ModuleDatabasePort,
-  ModuleRecord,
-  ModuleWorkloadPort,
-  PublishedVersion,
-} from '../types'
 import { FakeModuleWorkload } from './fake-workload'
 
 /**
@@ -229,6 +229,7 @@ export function recordingWorkload(overrides: Partial<ModuleWorkloadPort> = {}) {
       return v
     },
     logs: async () => ['a log line'],
+    egress: async () => ({ hosts: [], connections: [], refused: [] }),
     remove: async (id, body) => {
       calls.push({ verb: 'remove', id, body })
       const v = views.get(id)!

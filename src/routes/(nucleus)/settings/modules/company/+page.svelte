@@ -1,8 +1,8 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
   import { resolve } from '$app/paths'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
   import { docTitle } from '$lib/shell/title'
@@ -26,6 +26,10 @@
     failed: () => m.settings_company_modules_state_failed(),
     off: () => m.settings_company_modules_state_off(),
   }
+  /** One line of what a waiting deploy newly grants (D13); a new outside host reads as such. */
+  const NETWORK_WIDEN = 'permissions.network: '
+  const widenText = (line: string) =>
+    line.startsWith(NETWORK_WIDEN) ? m.settings_company_modules_widen_network({ host: line.slice(NETWORK_WIDEN.length) }) : line
   const resultFor = (id: string | null) => (form && 'id' in form && form.id === id ? form : null)
 </script>
 
@@ -85,6 +89,30 @@
             >
             <Button type="submit" size="sm" data-testid="company-module-deploy">{m.settings_company_modules_deploy()}</Button>
           </form>
+          {#if mod.pendingDeploy.widens && mod.pendingDeploy.widens.length > 0}
+            <div class="mt-2 text-xs text-foreground/70" data-testid="company-module-widens">
+              <p>{m.settings_company_modules_widens()}</p>
+              <ul class="mt-1 list-disc pl-5">
+                {#each mod.pendingDeploy.widens as line (line)}<li class="font-mono">{widenText(line)}</li>{/each}
+              </ul>
+            </div>
+          {/if}
+        {/if}
+        {#if mod.network.length > 0}
+          {@const net = data.network[mod.id]}
+          <div class="mt-3 text-xs text-foreground/70" data-testid="company-module-network">
+            <p>{m.settings_company_modules_network({ hosts: mod.network.join(', ') })}</p>
+            {#if net && 'error' in net}
+              <p class="mt-1 text-destructive">{m.settings_company_modules_network_unreadable({ error: net.error })}</p>
+            {:else if net && net.refused.length > 0}
+              <p class="mt-1">{m.settings_company_modules_network_refused()}</p>
+              <ul class="mt-1 space-y-0.5" data-testid="company-module-refused">
+                {#each net.refused as r (r.at + r.host)}
+                  <li><span class="font-mono">{r.host}{r.port === null ? '' : `:${r.port}`}</span> · {new Date(r.at).toLocaleString()} · {r.reason}</li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
         {/if}
         <div class="mt-3 flex gap-2">
           {#if confirmingRemove === mod.id}

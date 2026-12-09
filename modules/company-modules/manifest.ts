@@ -8,6 +8,7 @@ export const COMPANY_MODULES_TOOLS = [
   'modules.get',
   'modules.status',
   'modules.logs',
+  'modules.network',
   'modules.source',
   'modules.scaffold',
   'modules.write_file',

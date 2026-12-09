@@ -25981,6 +25981,124 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": "destructive"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "type": "string"
+          },
+          "module_id": {
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm",
+          "module_id"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.module_data_delete",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "migrations": {
+            "type": "number"
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "roleDropped": {
+            "type": "boolean"
+          },
+          "schemaDropped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "migrations",
+          "moduleId",
+          "roleDropped",
+          "schemaDropped"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "kernel.module_data_list",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "modules": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bytes": {
+                  "type": "number"
+                },
+                "installed": {
+                  "type": "boolean"
+                },
+                "moduleId": {
+                  "type": "string"
+                },
+                "schema": {
+                  "type": "string"
+                },
+                "tables": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "bytes",
+                "installed",
+                "moduleId",
+                "schema",
+                "tables"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "modules"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "destructive"
       },
@@ -31613,6 +31731,37 @@
       },
       "module": "company-modules",
       "name": "modules.logs",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "properties": {
+          "id": {
+            "description": "The module id (lowercase words joined by \"-\").",
+            "maxLength": 24,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "company-modules",
+      "name": "modules.network",
       "output": null,
       "permission": {
         "roles": [

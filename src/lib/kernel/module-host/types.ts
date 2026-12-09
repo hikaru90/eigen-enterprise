@@ -3,6 +3,7 @@ import type { ModuleReceiptV1 } from '../../../../contracts/module-receipt'
 import type {
   DeployModuleRequest,
   DryRunAnswer,
+  ModuleEgressAnswer,
   ModuleView,
 } from '../../../../contracts/module-workload'
 import type { KernelEvent } from '../events'
@@ -27,7 +28,8 @@ export const COMPANY_MODULE_STATES = [
 export type CompanyModuleState = (typeof COMPANY_MODULE_STATES)[number]
 
 /** A deploy an agent asked for that needs an admin's own click (D13), until one deploys. */
-export type PendingDeploy = { commit: string; by: string; at: string }
+/** A deploy waiting for an admin's own click; `widens` names what it would newly grant (D13), e.g. `permissions.network: api.example.com:443`. */
+export type PendingDeploy = { commit: string; by: string; at: string; widens?: string[] }
 
 /** One row of `kernel_modules`. */
 export type ModuleRecord = {
@@ -160,6 +162,8 @@ export type ModuleWorkloadPort = {
   stop(id: string, body: { author: string; reason: 'person' | 'failed'; sentence: string }): Promise<ModuleView>
   start(id: string, body: { author: string }): Promise<ModuleView>
   logs(id: string, lines: number): Promise<string[]>
+  /** ee's egress proxy for the module (approved hosts): what it lets through now, last connections and refusals. */
+  egress(id: string): Promise<ModuleEgressAnswer>
   remove(id: string, body: { author: string }): Promise<ModuleView>
 }
 

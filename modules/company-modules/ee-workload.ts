@@ -29,6 +29,7 @@ export function eeModuleWorkload(client: EeClient = new EeClient()): ModuleWorkl
     stop: (id, body) => onEe(() => client.stopModule(id, body)),
     start: (id, body) => onEe(() => client.startModule(id, body)),
     logs: (id, lines) => onEe(() => client.moduleLogs(id, lines)),
+    egress: (id) => onEe(() => client.moduleEgress(id)),
     remove: (id, body) => onEe(() => client.removeModule(id, body)),
   }
 }

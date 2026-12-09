@@ -1,8 +1,8 @@
+import type { CompanyModules } from './service'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { MODULE_LOG_LINES } from '../../contracts/module-workload'
 import { COMPANY_MODULES_MODULE_ID } from './manifest'
-import type { CompanyModules } from './service'
 
 /**
  * The `modules.*` registry tools (plan/phase-upgrades-u2.md §8). Settings →
@@ -77,6 +77,16 @@ export function createCompanyModulesTools(service: () => Promise<CompanyModules>
         const p = logsInput.parse(input)
         return (await service()).logs(p.id, p.lines ?? MODULE_LOG_LINES.default)
       },
+    },
+    {
+      name: 'modules.network',
+      module: m,
+      summary:
+        "A company module's approved hosts (module.yaml permissions.network, host:port, each approved by an admin on deploy), what ee's egress proxy lets it reach now, and its last connections and refused attempts (host, port, address, bytes, time and why; never contents). Kept since the server last started.",
+      auditClass: 'read',
+      inputSchema: idInput,
+      permission: { roles: ['admin', 'agent'] },
+      handler: async (_ctx, input) => (await service()).network(idInput.parse(input).id),
     },
     {
       name: 'modules.source',

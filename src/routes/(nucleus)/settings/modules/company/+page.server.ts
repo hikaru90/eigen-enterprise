@@ -1,3 +1,4 @@
+import type { ModuleListItem } from '../../../../../../modules/company-modules/service'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'
@@ -8,7 +9,6 @@ import { getUserRole } from '$lib/server/auth/user-role'
 import { appKernel } from '$lib/server/boot'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
-import type { ModuleListItem } from '../../../../../../modules/company-modules/service'
 
 /**
  * Settings → Plugins → Company modules (plan/phase-upgrades-u2.md §8): the
@@ -21,10 +21,16 @@ import type { ModuleListItem } from '../../../../../../modules/company-modules/s
 
 const REASON = 'Only the owner or an admin manages the company modules.'
 
+/** modules.network for a module that lists hosts: what ee lets through and the last refusals, or why it could not be read. */
+export type ModuleNetworkView =
+  | { hosts: string[]; refused: { at: string; host: string; port: number | null; outcome: string; reason: string | null }[] }
+  | { error: string }
+
 export type CompanyModulesData = {
   modules: ModuleListItem[]
   sharing: { by: string; at: string } | null
   isOwner: boolean
+  network: Record<string, ModuleNetworkView>
 }
 
 function personCtx(user: { id: string }): ToolContext {
@@ -38,7 +44,21 @@ export const load: PageServerLoad = async ({ locals }): Promise<CompanyModulesDa
     modules: ModuleListItem[]
     sharing: { by: string; at: string } | null
   }
-  return { ...listed, isOwner: (await getUserRole(user.id)) === 'owner' }
+  // Approved hosts (permissions.network): what ee's egress proxy refused lately, per module that lists hosts.
+  const network: Record<string, ModuleNetworkView> = {}
+  for (const mod of listed.modules) {
+    if (mod.network.length === 0 || mod.commit === null) continue
+    try {
+      const n = (await kernel.registry.execute('modules.network', { id: mod.id }, personCtx(user))) as {
+        reachable: string[]
+        refused: { at: string; host: string; port: number | null; outcome: string; reason: string | null }[]
+      }
+      network[mod.id] = { hosts: n.reachable, refused: n.refused.slice(0, 5) }
+    } catch (err) {
+      network[mod.id] = { error: (err as Error).message }
+    }
+  }
+  return { ...listed, isOwner: (await getUserRole(user.id)) === 'owner', network }
 }
 
 type Act = 'acceptSharing' | 'deploy' | 'remove'

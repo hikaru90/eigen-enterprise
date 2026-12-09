@@ -4336,6 +4336,30 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "kernel.module_data_delete": {
+    input: {
+      "confirm": string
+      "module_id": string
+    }
+    output: {
+      "migrations": number
+      "moduleId": string
+      "roleDropped": boolean
+      "schemaDropped": boolean
+    }
+  }
+  "kernel.module_data_list": {
+    input: Record<string, never>
+    output: {
+      "modules": Array<{
+        "bytes": number
+        "installed": boolean
+        "moduleId": string
+        "schema": string
+        "tables": number
+      }>
+    }
+  }
   "kernel.module_deactivate": {
     input: {
       "module_id": string
@@ -5374,6 +5398,12 @@ export type CoreApiTools = {
     input: {
       "id": string
       "lines"?: number
+    }
+    output: unknown
+  }
+  "modules.network": {
+    input: {
+      "id": string
     }
     output: unknown
   }
@@ -7399,6 +7429,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "kernel.export_list",
   "kernel.export_status",
   "kernel.module_activate",
+  "kernel.module_data_delete",
+  "kernel.module_data_list",
   "kernel.module_deactivate",
   "kernel.module_list",
   "kernel.module_release_available",
@@ -7528,6 +7560,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "modules.get",
   "modules.list",
   "modules.logs",
+  "modules.network",
   "modules.publish",
   "modules.remove",
   "modules.scaffold",
