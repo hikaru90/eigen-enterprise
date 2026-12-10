@@ -9,7 +9,7 @@ async function book(id: string) {
   return a
 }
 
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ params }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }) => {
   const a = await book(params.id)
   return v1Json(200, bookOut(await a.getListView(params.id)))
 })

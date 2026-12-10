@@ -11,7 +11,7 @@ async function domain(id: string) {
   return d
 }
 
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ params }) => v1Json(200, domainOut(await domain(params.id))))
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }) => v1Json(200, domainOut(await domain(params.id))))
 
 /** Removes the domain (tool email.domain_delete); an adopted one stays at Amazon. */
 export const DELETE: RequestHandler = v1Route({ manage: true }, async ({ params }, key) => {

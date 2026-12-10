@@ -72,6 +72,11 @@ ALTER TABLE "mail_messages" ADD COLUMN IF NOT EXISTS "attachments" jsonb;
 --> statement-breakpoint
 ALTER TABLE "mail_messages" ADD COLUMN IF NOT EXISTS "in_reply_to" uuid;
 --> statement-breakpoint
+-- A key's second mail scope (Owlery's FULL vs SENDING permission): "Can manage mail" lets it read and
+-- change contact books, contacts and domains through the v1 API. Only an admin can tick it; an app's
+-- injected sending key never has it.
+ALTER TABLE "user_api_key" ADD COLUMN IF NOT EXISTS "mail_manage" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
 -- Idempotency-Key for the v1 API (Owlery's idempotency-service): the first answer per key and
 -- Idempotency-Key is replayed for 24 hours; the same key with another body is a 409.
 CREATE TABLE IF NOT EXISTS "mail_api_idempotency" (

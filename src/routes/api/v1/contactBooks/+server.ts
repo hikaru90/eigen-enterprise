@@ -4,7 +4,7 @@ import { parseBody, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/htt
 import { emailPlatform } from '../../../../../modules/email/platform/service'
 
 /** Owlery's /api/v1/contactBooks: the contact lists (?search by name) and creating one. */
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ url }) => {
   const lists = await emailPlatform().audience.listLists(url.searchParams.get('search') ?? undefined)
   return v1Json(200, { data: lists.map(bookOut) })
 })

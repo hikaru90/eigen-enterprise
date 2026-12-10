@@ -11,7 +11,7 @@ async function book(id: string) {
 }
 
 /** Owlery's listContacts: ?search (address), ?subscribed=true|false or ?status, ?limit, ?cursor. */
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ params, url }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params, url }) => {
   const a = await book(params.id)
   const sp = url.searchParams
   const statusParam = sp.get('status')

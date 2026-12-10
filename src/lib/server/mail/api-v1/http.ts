@@ -95,15 +95,16 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
 export type V1Key = { id: string; name: string; userId: string; isAdmin: boolean }
 
 export type V1AuthDeps = {
-  /** The owner ticked "Can send mail" for this (active) key. */
-  canUseMail(keyId: string): Promise<boolean>
+  /** The (active) key's mail scopes: "Can send mail" and "Can manage mail"; null for an unknown or revoked key. */
+  scopes(keyId: string): Promise<{ mailSend: boolean; mailManage: boolean } | null>
   isAdmin(userId: string): Promise<boolean>
 }
 
 /**
- * Who calls: an API key (Authorization: Bearer eigen_…) the owner allowed to
- * use mail ("Can send mail", Email › API). Changing lists, contacts and domains
- * needs a key of the owner or an admin, as on the Email pages.
+ * Who calls: an API key (Authorization: Bearer eigen_…). Mail (/emails) needs
+ * "Can send mail" (Email › API; an app's injected key has only this). Contact
+ * books, contacts and domains need "Can manage mail" (Owlery's FULL permission,
+ * Settings › API keys) on a key of the owner or an admin, as on the Email pages.
  */
 export async function requireV1Key(
   deps: V1AuthDeps,
@@ -113,24 +114,45 @@ export async function requireV1Key(
   const key = locals.apiKeyAuth
   const user = locals.user
   if (!key || !user) throw new V1Error(401, 'Missing or invalid Authorization header: send Authorization: Bearer <API key>.', 'UNAUTHORIZED')
-  if (!(await deps.canUseMail(key.id))) {
-    throw new V1Error(403, 'This key may not use the mail API: the owner ticks "Can send mail" for it under Email › API.', 'FORBIDDEN')
-  }
+  const scopes = await deps.scopes(key.id)
+  if (!scopes) throw new V1Error(401, 'This API key is revoked.', 'UNAUTHORIZED')
   const isAdmin = await deps.isAdmin(user.id)
-  if (opts.manage && !isAdmin) {
-    throw new V1Error(403, 'Only a key of the owner or an admin can change lists, contacts and domains.', 'FORBIDDEN')
+  if (opts.manage) {
+    if (!scopes.mailManage) {
+      throw new V1Error(403, 'This key may not manage contact books, contacts or domains: the owner ticks "Can manage mail" for it under Settings › API keys.', 'FORBIDDEN')
+    }
+    if (!isAdmin) throw new V1Error(403, 'Only a key of the owner or an admin can manage contact books, contacts and domains.', 'FORBIDDEN')
+  } else if (!scopes.mailSend) {
+    throw new V1Error(403, 'This key may not use the mail API: the owner ticks "Can send mail" for it under Email › API.', 'FORBIDDEN')
   }
   return { id: key.id, name: key.name, userId: user.id, isAdmin }
 }
 
 /** The live auth deps (the key store, the member roles). */
 export async function liveV1Auth(): Promise<V1AuthDeps> {
-  const [{ dbMailSendStore }, { isUserAdmin }] = await Promise.all([import('../api-send-store'), import('$lib/server/auth/user-role')])
-  const store = dbMailSendStore()
-  return { canUseMail: (id) => store.canSendMail(id), isAdmin: isUserAdmin }
+  const [{ and, eq }, { getDb }, { userApiKey }, { isUserAdmin }] = await Promise.all([
+    import('drizzle-orm'),
+    import('$lib/server/db'),
+    import('$lib/server/db/schema'),
+    import('$lib/server/auth/user-role'),
+  ])
+  return {
+    async scopes(keyId) {
+      const [row] = await getDb()
+        .select({ mailSend: userApiKey.mailSend, mailManage: userApiKey.mailManage })
+        .from(userApiKey)
+        .where(and(eq(userApiKey.id, keyId), eq(userApiKey.isActive, true)))
+        .limit(1)
+      return row ?? null
+    },
+    isAdmin: isUserAdmin,
+  }
 }
 
-/** A v1 route: the key checked, the handler run, problems answered in Owlery's shape. */
+/**
+ * A v1 route: the key checked, the handler run, problems answered in Owlery's
+ * shape. `manage`: contact books, contacts and domains ("Can manage mail").
+ */
 export function v1Route<E extends RequestEvent>(opts: { manage: boolean }, handler: (event: E, key: V1Key) => Promise<Response>) {
   return (event: E): Promise<Response> =>
     v1Run(async () => {

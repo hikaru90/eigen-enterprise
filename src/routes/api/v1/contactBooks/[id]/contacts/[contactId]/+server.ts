@@ -12,7 +12,7 @@ async function contact(listId: string, contactId: string) {
   return { a, c }
 }
 
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ params }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }) => {
   const { c } = await contact(params.id, params.contactId)
   return v1Json(200, contactV1(c))
 })

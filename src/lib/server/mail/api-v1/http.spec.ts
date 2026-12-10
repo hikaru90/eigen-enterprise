@@ -6,24 +6,29 @@ import { TemplateError, TemplateRenderError } from '../../../../../modules/email
 import { parseInput, requireV1Key, V1Error, v1ErrorOf, v1Run } from './http'
 
 const user = { id: 'u1', email: '', name: '', emailVerified: false, createdAt: new Date(), updatedAt: new Date(), image: null }
-const deps = (canUseMail: boolean, admin: boolean) => ({ canUseMail: async () => canUseMail, isAdmin: async () => admin })
+const deps = (scopes: { mailSend: boolean; mailManage: boolean } | null, admin: boolean) => ({
+  scopes: async () => scopes,
+  isAdmin: async () => admin,
+})
+const send = { mailSend: true, mailManage: false }
+const full = { mailSend: true, mailManage: true }
+const withKey = { user, apiKeyAuth: { id: 'k', name: 'app' } }
 
-describe('v1 API: who may call (eigenEnterprise API keys)', () => {
-  it('401 without a key (a session cookie never sets apiKeyAuth)', async () => {
-    await expect(requireV1Key(deps(true, true), { user }, { manage: false })).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
+describe('v1 API: who may call (eigenEnterprise API keys, Owlery FULL vs SENDING)', () => {
+  it('401 without a key (a session cookie never sets apiKeyAuth) or with a revoked one', async () => {
+    await expect(requireV1Key(deps(full, true), { user }, { manage: false })).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
+    await expect(requireV1Key(deps(null, true), withKey, { manage: false })).rejects.toMatchObject({ status: 401 })
   })
 
-  it('403 for a key without "Can send mail"', async () => {
-    await expect(requireV1Key(deps(false, true), { user, apiKeyAuth: { id: 'k', name: 'app' } }, { manage: false })).rejects.toMatchObject({
-      status: 403,
-    })
+  it('mail needs "Can send mail"', async () => {
+    await expect(requireV1Key(deps({ mailSend: false, mailManage: true }, true), withKey, { manage: false })).rejects.toMatchObject({ status: 403 })
+    await expect(requireV1Key(deps(send, false), withKey, { manage: false })).resolves.toEqual({ id: 'k', name: 'app', userId: 'u1', isAdmin: false })
   })
 
-  it('reads and mail need the scope only; lists, contacts and domains need the owner or an admin', async () => {
-    const member = { user, apiKeyAuth: { id: 'k', name: 'app' } }
-    await expect(requireV1Key(deps(true, false), member, { manage: false })).resolves.toEqual({ id: 'k', name: 'app', userId: 'u1', isAdmin: false })
-    await expect(requireV1Key(deps(true, false), member, { manage: true })).rejects.toMatchObject({ status: 403 })
-    await expect(requireV1Key(deps(true, true), member, { manage: true })).resolves.toMatchObject({ isAdmin: true })
+  it('contact books, contacts and domains need "Can manage mail" on a key of the owner or an admin; an app sending key never reaches them', async () => {
+    await expect(requireV1Key(deps(send, true), withKey, { manage: true })).rejects.toMatchObject({ status: 403 })
+    await expect(requireV1Key(deps(full, false), withKey, { manage: true })).rejects.toMatchObject({ status: 403 })
+    await expect(requireV1Key(deps(full, true), withKey, { manage: true })).resolves.toMatchObject({ isAdmin: true })
   })
 })
 

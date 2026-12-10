@@ -7,7 +7,7 @@ import { emailPlatform } from '../../../../../modules/email/platform/service'
 const createSchema = z.object({ name: z.string().trim().min(1).max(253), region: z.string().max(40).optional() }).strict()
 
 /** Owlery's /api/v1/domains: the sender domains with their DNS records, and adding one. */
-export const GET: RequestHandler = v1Route({ manage: false }, async () => {
+export const GET: RequestHandler = v1Route({ manage: true }, async () => {
   return v1Json(200, { data: (await emailPlatform().listDomains()).map(domainOut) })
 })
 
