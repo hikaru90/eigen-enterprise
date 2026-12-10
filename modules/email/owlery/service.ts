@@ -508,11 +508,32 @@ export class OwleryService implements CompanyMail {
    * retries with backoff, the timeline shows each attempt).
    */
   async sendScheduled(messageId: string): Promise<void> {
-    const row = await this.deps.log.getMessage(messageId)
+    let row = await this.deps.log.getMessage(messageId)
     if (!row || !row.scheduledAt || (row.status !== 'scheduled' && row.status !== 'failed')) return
     const s = await this.settings()
     if (!s) throw new MailNotConfiguredError()
-    if (await this.deps.log.isSuppressed(row.toAddress)) {
+    // The suppression list may have grown since the mail was scheduled: check every To / Cc / Bcc again.
+    if (row.recipients) {
+      const leftOut: string[] = []
+      const keep = async (list: string[]) => {
+        const out: string[] = []
+        for (const r of list) {
+          if (await this.deps.log.isSuppressed(r)) leftOut.push(r)
+          else out.push(r)
+        }
+        return out
+      }
+      const recipients = { to: await keep(row.recipients.to), cc: await keep(row.recipients.cc), bcc: await keep(row.recipients.bcc) }
+      if (recipients.to.length === 0) {
+        await this.deps.log.updateMessage(row.id, { status: 'suppressed' })
+        await this.deps.log.addEvent(row.id, 'suppressed', { reason: 'Every To recipient is on the suppression list.', recipients: leftOut })
+        return
+      }
+      if (leftOut.length > 0) {
+        row = await this.deps.log.updateMessage(row.id, { recipients, toAddress: recipients.to[0]! })
+        await this.deps.log.addEvent(row.id, 'suppressed', { reason: 'Left out when it went out: on the suppression list.', recipients: leftOut })
+      }
+    } else if (await this.deps.log.isSuppressed(row.toAddress)) {
       await this.deps.log.updateMessage(row.id, { status: 'suppressed' })
       await this.deps.log.addEvent(row.id, 'suppressed', { reason: 'The recipient is on the suppression list.' })
       return
