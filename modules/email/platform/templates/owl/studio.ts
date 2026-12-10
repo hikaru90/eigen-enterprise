@@ -84,6 +84,16 @@ export function newSectionId(): string {
 }
 
 /**
+ * A `{{ name | "fallback" }}` inside an attribute value comes back from the
+ * browser (the builder's DOMParser edits) and from linkedom with its quotes
+ * written `&quot;`. Inside `{{ … }}` they are turned back into `"`, so the
+ * placeholder reads as written (templates/variables.ts).
+ */
+export function unescapePlaceholderQuotes(text: string): string {
+  return text.replace(/\{\{[^{}]*\}\}/g, (p) => p.replaceAll('&quot;', '"'))
+}
+
+/**
  * Every text of a doc that can hold {{ variables }}: the shell, each section,
  * the preheader and the text slot values. The variables a template expects
  * are read from these (templateVariables), and the renderer protects them
@@ -95,7 +105,7 @@ export function owlDocTexts(doc: OwlDoc): string[] {
     ...doc.sections.map((s) => s.html),
     doc.preheader ?? '',
     ...Object.values(doc.slotValues).filter((v): v is string => typeof v === 'string'),
-  ]
+  ].map(unescapePlaceholderQuotes)
 }
 
 /** The same doc with every text passed through `fn` (section ids, keys and labels untouched). */

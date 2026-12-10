@@ -1,4 +1,5 @@
 import { placeholderPattern } from '../variables'
+import { unescapePlaceholderQuotes } from './studio'
 
 /**
  * eigenEnterprise's `{{ name }}` / `{{ name | "fallback" }}` placeholders
@@ -12,7 +13,7 @@ import { placeholderPattern } from '../variables'
  */
 
 export type PlaceholderVault = {
-  /** Replaces every placeholder in `text` by its token. */
+  /** Replaces every placeholder in `text` by its token (also one whose quotes were written `&quot;`). */
   protect(text: string): string
   /** Replaces every token in `text` by `resolve(<the original placeholder>)`. */
   restore(text: string, resolve: (placeholder: string) => string): string
@@ -34,7 +35,7 @@ export function placeholderVault(sources: readonly string[]): PlaceholderVault {
   return {
     placeholders,
     protect(text) {
-      return text.replace(placeholderPattern(), (whole) => {
+      return unescapePlaceholderQuotes(text).replace(placeholderPattern(), (whole) => {
         let token = tokenOf.get(whole)
         if (!token) {
           token = `${prefix}${placeholders.length}q`

@@ -25,4 +25,11 @@ describe('placeholderVault (eigenEnterprise {{ variables }} through the Owl pipe
     const safe = vault.protect('Hello {{ n | "there" }}')
     expect(vault.restore(safe, (p) => `[${p}]`)).toBe('Hello [{{ n | "there" }}]')
   })
+
+  it('reads a placeholder whose quotes a serializer wrote as &quot; (an attribute value)', () => {
+    const src = '<a href="{{ link | &quot;https://x.io&quot; }}">x</a>'
+    const vault = placeholderVault([src])
+    expect(vault.protect(src)).toBe('<a href="eeph0q">x</a>')
+    expect(vault.placeholders).toEqual(['{{ link | "https://x.io" }}'])
+  })
 })
