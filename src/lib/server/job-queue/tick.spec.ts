@@ -40,6 +40,9 @@ vi.mock('./contribute-share-tick', () => ({
 vi.mock('./traces-tick', () => ({
   tickTraces: tracesTickMock,
 }))
+vi.mock('./connect-hub-tick', () => ({
+  tickConnectHub: vi.fn(async () => {}),
+}))
 vi.mock('./calendar-reminders-tick', () => ({
   tickCalendarReminders: calendarTickMock,
 }))

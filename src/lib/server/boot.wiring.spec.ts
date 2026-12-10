@@ -819,6 +819,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'brand.visual_set_get',
   'brand.visual_set_list',
   'brand.visual_set_update',
+  // The makers' sign-in relay (plan/phase-connect-relay.md R1).
+  'connect_hub.status',
   'contribute_hub.get',
   'contribute_hub.list',
   'contribute_hub.revoke_install',

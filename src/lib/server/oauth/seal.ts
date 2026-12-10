@@ -49,3 +49,28 @@ export function appSeal(masterKey: string | undefined): AppSeal {
     open: (sealed, provider) => decryptEnvelope(sealed, key, aad(provider)),
   }
 }
+
+/**
+ * Sealing for the sign-in relay's short-lived rows (connect-hub, plan/phase-connect-relay.md §2): a
+ * state row's PKCE verifier and a handoff row's token answer, with their own purpose-derived key;
+ * the AAD binds a value to its table, row and install, so it can't be moved to another row.
+ */
+const RELAY_PURPOSE = 'connect-hub-relay'
+
+export type RelayColumn = 'state_verifier' | 'handoff_payload'
+
+export type RelaySeal = {
+  seal(value: string, column: RelayColumn, rowId: string, installId: string): string
+  open(sealed: string, column: RelayColumn, rowId: string, installId: string): string
+}
+
+export function relaySeal(masterKey: string | undefined): RelaySeal {
+  const k = masterKey?.trim()
+  if (!k) throw new Error('TENANT_MASTER_KEY is required to run the sign-in relay')
+  const key = createHash('sha256').update(`${RELAY_PURPOSE}:${k}`, 'utf8').digest()
+  const aad = (column: RelayColumn, rowId: string, installId: string) => `connect_hub:${column}:${rowId}:${installId}`
+  return {
+    seal: (value, column, rowId, installId) => encryptEnvelope(value, key, aad(column, rowId, installId)),
+    open: (sealed, column, rowId, installId) => decryptEnvelope(sealed, key, aad(column, rowId, installId)),
+  }
+}

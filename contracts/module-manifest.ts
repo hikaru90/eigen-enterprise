@@ -31,6 +31,7 @@ export const CORE_MODULE_IDS = [
   'calls',
   'chat-gateway',
   'company-modules',
+  'connect-hub',
   'contacts',
   'contribute',
   'contribute-hub',

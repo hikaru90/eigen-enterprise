@@ -39,7 +39,10 @@ export function authorizationUrl(cfg: ClientConfig, input: { redirectUri: string
 
 export type TokenSet = { accessToken: string; refreshToken: string | null; expiresAt: Date; idToken: string | null }
 
-async function tokenRequest(cfg: ClientConfig, body: Record<string, string>, f: Fetch, now: Date, what: string): Promise<TokenSet> {
+type TokenAnswer = { ok: true; tokens: TokenSet } | { ok: false; status: number; error: string; message: string }
+
+/** One token-endpoint call; a refusal comes back as the provider's error code (never the request: it carries the secret and the code). */
+async function tokenAnswer(cfg: ClientConfig, body: Record<string, string>, f: Fetch, now: Date, what: string): Promise<TokenAnswer> {
   const label = PROVIDER_LABEL[cfg.provider]
   const res = await f(cfg.tokenUrl, {
     method: 'POST',
@@ -54,19 +57,27 @@ async function tokenRequest(cfg: ClientConfig, body: Record<string, string>, f: 
     throw new OAuthError('upstream', `${label} ${what} answered ${res.status} with no JSON`)
   }
   if (!res.ok || typeof data.access_token !== 'string') {
-    // The error code and description only: never the request (it carries the secret and the code).
     const code = typeof data.error === 'string' ? data.error : `HTTP ${res.status}`
     const desc = typeof data.error_description === 'string' ? `: ${data.error_description.slice(0, 200)}` : ''
-    throw new OAuthError('upstream', `${label} ${what} failed (${code}${desc})`)
+    return { ok: false, status: res.status, error: code, message: `${label} ${what} failed (${code}${desc})` }
   }
   const expiresIn = typeof data.expires_in === 'number' ? data.expires_in : Number(data.expires_in)
   if (!Number.isFinite(expiresIn) || expiresIn <= 0) throw new OAuthError('upstream', `${label} ${what}: no expires_in`)
   return {
-    accessToken: data.access_token,
-    refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : null,
-    expiresAt: new Date(now.getTime() + expiresIn * 1000),
-    idToken: typeof data.id_token === 'string' ? data.id_token : null,
+    ok: true,
+    tokens: {
+      accessToken: data.access_token,
+      refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : null,
+      expiresAt: new Date(now.getTime() + expiresIn * 1000),
+      idToken: typeof data.id_token === 'string' ? data.id_token : null,
+    },
   }
+}
+
+async function tokenRequest(cfg: ClientConfig, body: Record<string, string>, f: Fetch, now: Date, what: string): Promise<TokenSet> {
+  const a = await tokenAnswer(cfg, body, f, now, what)
+  if (!a.ok) throw new OAuthError('upstream', a.message)
+  return a.tokens
 }
 
 /** The callback's code → tokens (PKCE verifier included). A sign-in without a refresh token fails loud. */
@@ -123,4 +134,20 @@ export async function accountEmail(provider: OAuthProviderId, tokens: TokenSet, 
   }
   const me = (await res.json()) as { mail?: string | null; userPrincipalName?: string | null }
   return me.mail ?? me.userPrincipalName ?? null
+}
+
+/**
+ * A refresh whose refusal is an answer, not a throw (the sign-in relay, plan/phase-connect-relay.md §3):
+ * `revoked` when the provider says the grant is gone (`invalid_grant`), `refused` for any other
+ * provider refusal (its message names the code). `scopes` null or empty: no scope parameter, the
+ * provider refreshes what was granted.
+ */
+export type RefreshOutcome = { kind: 'ok'; tokens: TokenSet } | { kind: 'revoked'; message: string } | { kind: 'refused'; message: string }
+
+export async function refreshGrant(cfg: ClientConfig, refreshToken: string, scopes: readonly string[] | null, f: Fetch, now: Date): Promise<RefreshOutcome> {
+  const body: Record<string, string> = { grant_type: 'refresh_token', refresh_token: refreshToken }
+  if (scopes && scopes.length > 0) body.scope = scopes.join(' ')
+  const a = await tokenAnswer(cfg, body, f, now, 'token refresh')
+  if (a.ok) return { kind: 'ok', tokens: a.tokens }
+  return a.error === 'invalid_grant' ? { kind: 'revoked', message: a.message } : { kind: 'refused', message: a.message }
 }
