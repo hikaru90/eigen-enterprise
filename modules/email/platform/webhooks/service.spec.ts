@@ -385,8 +385,7 @@ describe('the outbox (written by triggers) and the kernel bus', () => {
   })
 
   it('kernel-bus events the catalog mirrors (one line each) fan out in order, the position moves on', async () => {
-    const catalog = [...WEBHOOK_EVENT_CATALOG, { type: 'campaign.sent', group: 'campaign' as const, kernel: 'email.campaign_sent' }]
-    const { service, calls, kernel, store } = setup({ catalog })
+    const { service, calls, kernel, store } = setup()
     await service.createEndpoint({ url: 'https://example.com/x', eventTypes: ['campaign.sent'] }, 'u1')
     kernel.push(
       { id: randomUUID(), ts: '2026-12-10T10:00:00.000Z', type: 'email.campaign_sent', payload: { campaignId: 'c1' } },
@@ -399,7 +398,7 @@ describe('the outbox (written by triggers) and the kernel bus', () => {
   })
 
   it('with no kernel events in the catalog the bus is not read', async () => {
-    const { service, store } = setup()
+    const { service, store } = setup({ catalog: WEBHOOK_EVENT_CATALOG.filter((e) => !e.kernel) })
     const spy = vi.spyOn(store, 'busPosition')
     expect(await service.drainBus()).toBe(0)
     expect(spy).not.toHaveBeenCalled()

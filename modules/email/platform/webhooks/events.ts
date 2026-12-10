@@ -43,6 +43,24 @@ export const WEBHOOK_EVENT_CATALOG: readonly WebhookEventDef[] = [
   { type: 'domain.updated', group: 'domain' },
   { type: 'domain.deleted', group: 'domain' },
   // Kernel-bus events (campaigns and other modules): one line each, see above.
+  // Campaigns (campaigns/events.ts CAMPAIGN_EVENT_TYPES; Owlery's campaign webhooks): the bus payload is the data.
+  { type: 'campaign.created', group: 'campaign', kernel: 'email.campaign_created' },
+  { type: 'campaign.updated', group: 'campaign', kernel: 'email.campaign_updated' },
+  { type: 'campaign.deleted', group: 'campaign', kernel: 'email.campaign_deleted' },
+  { type: 'campaign.scheduled', group: 'campaign', kernel: 'email.campaign_scheduled' },
+  { type: 'campaign.started', group: 'campaign', kernel: 'email.campaign_started' },
+  { type: 'campaign.paused', group: 'campaign', kernel: 'email.campaign_paused' },
+  { type: 'campaign.resumed', group: 'campaign', kernel: 'email.campaign_resumed' },
+  { type: 'campaign.sent', group: 'campaign', kernel: 'email.campaign_sent' },
+  { type: 'campaign.mail_sent', group: 'campaign', kernel: 'email.campaign_mail_sent' },
+  { type: 'campaign.mail_suppressed', group: 'campaign', kernel: 'email.campaign_mail_suppressed' },
+  { type: 'campaign.mail_failed', group: 'campaign', kernel: 'email.campaign_mail_failed' },
+  { type: 'campaign.mail_delivered', group: 'campaign', kernel: 'email.campaign_mail_delivered' },
+  { type: 'campaign.mail_opened', group: 'campaign', kernel: 'email.campaign_mail_opened' },
+  { type: 'campaign.mail_clicked', group: 'campaign', kernel: 'email.campaign_mail_clicked' },
+  { type: 'campaign.mail_bounced', group: 'campaign', kernel: 'email.campaign_mail_bounced' },
+  { type: 'campaign.mail_complained', group: 'campaign', kernel: 'email.campaign_mail_complained' },
+  { type: 'campaign.mail_unsubscribed', group: 'campaign', kernel: 'email.campaign_mail_unsubscribed' },
   { type: 'webhook.test', group: 'webhook' },
 ]
 

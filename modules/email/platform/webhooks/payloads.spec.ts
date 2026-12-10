@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CAMPAIGN_EVENT_TYPES } from '../campaigns/events'
 import { endpointWants, isWebhookEventType, kernelWebhookEvents, SUBSCRIBABLE_WEBHOOK_EVENTS, WEBHOOK_EVENT_TYPES } from './events'
 import { contactEventTypes, contactPayload, domainEventTypes, kindOfSource, messageEventPayload } from './payloads'
 
@@ -36,6 +37,11 @@ describe('the webhook event catalog (Owlery webhook-events)', () => {
 
   it('a kernel-bus mirror is one catalog line', () => {
     expect(kernelWebhookEvents([{ type: 'campaign.sent', group: 'campaign', kernel: 'email.campaign_sent' }])).toEqual(new Map([['email.campaign_sent', 'campaign.sent']]))
+  })
+
+  it('every campaign bus event can be subscribed to as campaign.<what>', () => {
+    const mirrored = kernelWebhookEvents()
+    for (const type of CAMPAIGN_EVENT_TYPES) expect(mirrored.get(type)).toBe(type.replace('email.campaign_', 'campaign.'))
   })
 })
 
