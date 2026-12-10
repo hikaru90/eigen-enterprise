@@ -48,7 +48,6 @@
 
   const DEBOUNCE_MS = 120
   // The field starts from the bound value once; afterwards the chips are the truth.
-  // svelte-ignore state_referenced_locally
   let chips = $state<string[]>(splitRecipients(value))
   let typing = $state('')
   type Option = { kind: 'person'; s: Suggestion } | { kind: 'company' }
@@ -70,6 +69,7 @@
   }
 
   function addEntries(entries: string[]) {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local dedupe set, never rendered
     const have = new Set(chips.map((c) => addressOf(c).toLowerCase()))
     const fresh: string[] = []
     for (const e of entries) {
