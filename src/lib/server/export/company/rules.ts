@@ -538,6 +538,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   call_chat_image: meta(dmCall('t.call_id'), ['id', 'call_id', 'uploaded_by', 'mime', 'size', 'created_at'], ['name', 'bytes']),
   // A person's own saved call summary (0198): theirs alone, like an unshared brain answer.
   call_brain_recap: meta(always, ['call_id', 'user_id', 'created_at'], ['recap']),
+  // The call's shared recap (0268): company content, except a DM call's (like its transcript).
+  call_recap: meta(dmCall('t.call_id'), ['call_id', 'written_by', 'created_at'], ['recap']),
   call_brain_answer: meta('t.shared_at IS NULL', ['id', 'call_id', 'asked_by', 'asked_at', 'shared_at'], ['question', 'answer']),
   call_brain_listen: full,
 

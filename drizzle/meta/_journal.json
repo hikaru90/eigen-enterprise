@@ -1842,6 +1842,13 @@
       "when": 1795200000270,
       "tag": "0270_call_waiting_alerts_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1795200000271,
+      "tag": "0271_call_recap",
+      "breakpoints": true
     }
   ]
 }
