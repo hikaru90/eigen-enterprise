@@ -173,6 +173,16 @@ export const callBrainRecaps = pgTable(
   (t) => [primaryKey({ columns: [t.callId, t.userId], name: 'call_brain_recap_pk' })],
 )
 
+/** One shared recap per call (0268): what happened, takeaways, to-dos — every member reads it (a DM call's: its participants). */
+export const callRecaps = pgTable('call_recap', {
+  callId: uuid('call_id')
+    .primaryKey()
+    .references(() => calls.id, { onDelete: 'cascade' }),
+  recap: text('recap').notNull(),
+  writtenBy: text('written_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 export const callChatMessages = pgTable(
   'call_chat_message',
   {
