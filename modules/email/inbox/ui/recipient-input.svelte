@@ -123,7 +123,8 @@
       const found = await suggest(query)
       if (ticket !== asked) return
       items = withCompany(found)
-      active = items.length > 0 ? 0 : -1
+      // Highlight the first person only: with nobody found, Enter makes a chip of what was typed, never "Whole company".
+      active = found.length > 0 ? 0 : -1
     }, DEBOUNCE_MS)
   }
 
