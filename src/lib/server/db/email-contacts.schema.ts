@@ -1,4 +1,5 @@
 import { boolean, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { mailTemplates } from './email.schema'
 
 /**
  * Email platform stage 3 (migration 0116): contact lists with subscribe /
@@ -14,6 +15,21 @@ export const mailContactLists = pgTable('mail_contact_lists', {
   doubleOptIn: boolean('double_opt_in').notNull().default(false),
   /** The public sign-up page /mail/subscribe/<list id> accepts new contacts. */
   publicSignup: boolean('public_signup').notNull().default(false),
+  /** Owlery's book emoji, shown next to the name (migration 0278). */
+  emoji: text('emoji'),
+  /**
+   * The custom fields its contacts carry (Owlery's book "variables"): property
+   * names, each usable as {{ name }} in mail and settable per contact.
+   */
+  fields: jsonb('fields').$type<string[]>().notNull().default([]),
+  /** Free book properties (Owlery's book properties; API v1). */
+  properties: jsonb('properties').$type<Record<string, unknown>>().notNull().default({}),
+  /** The confirmation mail's sender (one of the senders); null = the default sender. */
+  doiFrom: text('doi_from'),
+  /** The confirmation mail's subject; null = the template's own subject or the built-in one. */
+  doiSubject: text('doi_subject'),
+  /** The confirmation mail as a template ({{ confirm_url }} inside); null = the built-in mail. */
+  doiTemplateId: uuid('doi_template_id').references(() => mailTemplates.id, { onDelete: 'set null' }),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -39,6 +55,8 @@ export const mailContacts = pgTable(
     /** Secret for the unsubscribe and confirm links (random, unguessable). */
     token: text('token').notNull().unique(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    /** When the confirmation mail last went out; its link works for 7 days (null = before 0278). */
+    confirmationSentAt: timestamp('confirmation_sent_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -54,8 +72,13 @@ export const mailFlows = pgTable('mail_flows', {
   status: text('status').$type<FlowStatus>().notNull().default('draft'),
   /** Trigger: a contact becomes subscribed on this list. */
   triggerListId: uuid('trigger_list_id').references(() => mailContactLists.id, { onDelete: 'set null' }),
-  /** The ordered steps (flows/engine.ts FlowStep[]). */
+  /**
+   * The ordered steps of a chain-shaped graph (flows/engine.ts FlowStep[]), kept
+   * for an older release after a rollback; [] when the graph branches off a chain.
+   */
   steps: jsonb('steps').$type<unknown[]>().notNull().default([]),
+  /** Owlery's node graph { nodes, edges } (flows/engine.ts FlowGraph; migration 0278). */
+  graph: jsonb('graph').$type<unknown>(),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -72,7 +95,10 @@ export const mailFlowEnrollments = pgTable(
       .notNull()
       .references(() => mailContacts.id, { onDelete: 'cascade' }),
     status: text('status').$type<'active' | 'completed' | 'exited'>().notNull().default('active'),
+    /** The position in `steps` (kept for an older release; flows/engine.ts chainIndex). */
     stepIndex: integer('step_index').notNull().default(0),
+    /** The graph node the contact is at (migration 0278). */
+    currentNodeId: text('current_node_id'),
     waitUntil: timestamp('wait_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

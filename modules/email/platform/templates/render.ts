@@ -3,6 +3,7 @@ import { brandValues, type EmailBrand } from './brand'
 import { readOwlDoc } from './owl/doc-schema'
 import type { OwlIssue, OwlSlot } from './owl/format'
 import { CONTENT_SLOT, hasOneContentSlot, substitute } from './variables'
+import { absolutizeMailAssetUrls, hasMailAssetUrls } from '../design/asset-urls'
 
 /**
  * Template rendering (Owlery's render-template-for-send, on MJML, HTML and
@@ -133,4 +134,16 @@ export async function renderTemplate(
     throw new TemplateRenderError('The MJML has errors; fix them in the template editor first.', [], compiled.problems)
   }
   return { ...finish(compiled.html), missing, problems: compiled.problems }
+}
+
+/**
+ * Links to mail assets made absolute under the company's origin (Owlery's absolutize-email-urls): what
+ * leaves the app — a template send, a campaign mail, an export — must load its images without the app
+ * around it. Every send path calls this one step. No origin while the mail links an asset: refused.
+ */
+export function withAbsoluteAssets(out: RenderOutput, origin: (() => string) | undefined): RenderOutput {
+  if (!hasMailAssetUrls(out.html) && !hasMailAssetUrls(out.text)) return out
+  if (!origin) throw new TemplateRenderError('This mail links to files in the email asset library, but the server has no public origin to link them under (ORIGIN).')
+  const o = origin()
+  return { subject: out.subject, html: absolutizeMailAssetUrls(out.html, o), text: absolutizeMailAssetUrls(out.text, o) }
 }

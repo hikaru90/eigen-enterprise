@@ -3,9 +3,12 @@ import type { ExtendedPrivateEnv } from '$lib/server/env/private-env'
 import { fetchMockInit, fetchMockUrl } from '$lib/test/vitest-mock-call'
 import { LlmDailyCapError, LlmNotConfiguredError } from './errors'
 import {
+  chatCompletionText,
   DEFAULT_CHAT_MAX_TOKENS,
   describeChatModel,
   llmChatCompletion,
+  llmChatCompletionStream,
+  sseDataPayloads,
   llmCreateEmbeddings,
   llmCreateSpeech,
   llmCreateTranscription,
@@ -2718,5 +2721,97 @@ describe('llm client: per-person daily AI cap (members)', () => {
       .catch((e: unknown) => e)
     expect((err as Error).name).toBe('LlmDailyCapError')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+
+/** A streamed chat-completions response: one SSE `data:` line per chunk, split across reads. */
+function sseResponse(chunks: unknown[], opts: { status?: number; split?: number } = {}): Response {
+  const text = chunks.map((c) => `data: ${typeof c === 'string' ? c : JSON.stringify(c)}\n\n`).join('')
+  const bytes = new TextEncoder().encode(text)
+  const step = opts.split ?? 7
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += step) controller.enqueue(bytes.subarray(i, i + step))
+      controller.close()
+    },
+  })
+  return new Response(body, { status: opts.status ?? 200, headers: { 'content-type': 'text/event-stream' } })
+}
+
+describe('sseDataPayloads', () => {
+  it('yields each data payload, across chunk boundaries, skipping comments', async () => {
+    const out: string[] = []
+    const res = sseResponse([{ a: 1 }, '[DONE]'], { split: 3 })
+    for await (const p of sseDataPayloads(res.body!)) out.push(p)
+    expect(out).toEqual(['{"a":1}', '[DONE]'])
+  })
+})
+
+describe('llmChatCompletionStream (the gateway, streamed)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockEnv.LLM_BASE_URL = 'https://example.test'
+    mockEnv.LLM_MODEL_CHAT = 'gpt-test'
+    mockEnv.LLM_MIN_REQUEST_INTERVAL_MS = '0'
+    mockEnv.LLM_REQUEST_TIMEOUT_MS = ''
+    mockEnv.LLM_API_KEY = 'key-1'
+  })
+
+  it('hands each piece of text over as it arrives and logs one call with the reported cost', async () => {
+    const fetchMock = vi.fn(async () =>
+      sseResponse([
+        { choices: [{ delta: { content: 'Hel' } }] },
+        { choices: [{ delta: { content: 'lo' } }] },
+        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+        { choices: [], usage: { prompt_tokens: 5, completion_tokens: 2, cost: 0.0012 } },
+        '[DONE]',
+      ]),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const deltas: Array<[string, number]> = []
+    const body = await llmChatCompletionStream({
+      task: 'email.owl_compose',
+      userId: 'u1',
+      messages: [{ role: 'user', content: 'write' }],
+      onDelta: (d, n) => deltas.push([d, n]),
+    })
+    expect(deltas).toEqual([
+      ['Hel', 3],
+      ['lo', 5],
+    ])
+    expect(chatCompletionText(body)).toBe('Hello')
+    const sent = JSON.parse(fetchMockInit(fetchMock, 0).body as string) as Record<string, unknown>
+    expect(sent).toMatchObject({ stream: true, stream_options: { include_usage: true } })
+    expect(logActivityCallMock).toHaveBeenCalledTimes(1)
+    expect(logActivityCallMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'u1',
+      expect.objectContaining({ operation: expect.stringMatching(/\.stream\.success\(attempt=1\)$/), outcome: 'ok', baseCostUsd: 0.0012 }),
+    )
+  })
+
+  it('retries a stream that failed before any text, and never after text was shown', async () => {
+    let calls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1
+        if (calls === 1) return response(false, 503, { error: 'busy' })
+        return sseResponse([{ choices: [{ delta: { content: 'ok' } }] }, { error: { message: 'provider died' } }])
+      }),
+    )
+    await expect(
+      llmChatCompletionStream({ task: 'email.owl_compose', userId: 'u1', messages: [{ role: 'user', content: 'x' }], onDelta: () => {} }),
+    ).rejects.toThrow(/provider died/)
+    expect(calls).toBe(2)
+  })
+
+  it('stops with an AbortError when the caller aborts', async () => {
+    vi.stubGlobal('fetch', fetchThatWaitsForAbort())
+    const ac = new AbortController()
+    const run = llmChatCompletionStream({ task: 'email.owl_compose', userId: 'u1', messages: [{ role: 'user', content: 'x' }], onDelta: () => {}, signal: ac.signal })
+    ac.abort()
+    await expect(run).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

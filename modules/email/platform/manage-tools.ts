@@ -1,5 +1,5 @@
 import type { EmailPlatform } from './service'
-import { flowSteps } from './flows/engine'
+import { flowGraph, flowSteps } from './flows/engine'
 import { z } from 'zod'
 import type { BoughtDomain } from '$lib/domains/contract'
 import type { ToolDescriptor } from '$lib/kernel/types'
@@ -67,7 +67,16 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
   const onOff = z.object({ id: z.uuid(), on: z.boolean() }).strict()
   const named = z.object({ name: z.string().min(1).max(200) }).strict()
   const layoutSave = z.object({ id: z.uuid(), name: z.string().min(1).max(200), format: z.enum(LAYOUT_FORMATS), body: z.string() }).strict()
-  const templateCreate = z.object({ name: z.string().min(1).max(200), layoutId: z.uuid().optional(), format: z.enum(TEMPLATE_FORMATS).optional() }).strict()
+  const templateTags = z.array(z.string().max(40)).max(20)
+  const templateCreate = z
+    .object({
+      name: z.string().min(1).max(200),
+      layoutId: z.uuid().optional(),
+      format: z.enum(TEMPLATE_FORMATS).optional(),
+      description: z.string().max(2000).nullable().optional(),
+      tags: templateTags.optional(),
+    })
+    .strict()
   const templateDraft = z
     .object({
       id: z.uuid(),
@@ -78,19 +87,42 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       textBody: z.string().optional(),
       layoutId: z.uuid().optional(),
       sampleVariables: z.record(z.string(), z.string()).default({}),
+      description: z.string().max(2000).nullable().optional(),
+      tags: templateTags.optional(),
     })
     .strict()
   const flowCreate = z.object({ name: z.string().min(1).max(200), listId: z.uuid().optional() }).strict()
-  const flowSave = z.object({ id: z.uuid(), name: z.string().min(1).max(200), listId: z.uuid().optional(), steps: flowSteps }).strict()
-  const flowStatus = z.object({ id: z.uuid(), status: z.enum(['active', 'paused']) }).strict()
-  const listCreate = z.object({ name: z.string().min(1).max(200), doubleOptIn: z.boolean().default(false) }).strict()
-  const listSave = z
+  const flowSave = z
     .object({
       id: z.uuid(),
       name: z.string().min(1).max(200),
+      listId: z.uuid().optional(),
+      /** Owlery's canvas graph (as email.flow_get returns it) … */
+      graph: flowGraph.optional(),
+      /** … or a plain step list, saved as the chain trigger → steps → end. */
+      steps: flowSteps.optional(),
+    })
+    .strict()
+    .refine((f) => (f.graph === undefined) !== (f.steps === undefined), 'Give either graph or steps.')
+  const flowStatus = z.object({ id: z.uuid(), status: z.enum(['active', 'paused']) }).strict()
+  const listCreate = z
+    .object({
+      name: z.string().min(1).max(200),
+      doubleOptIn: z.boolean().default(false),
+      emoji: z.string().max(16).optional(),
+      /** Custom fields: contact property names usable as {{ name }} in mail. */
+      fields: z.array(z.string().max(64)).max(50).optional(),
+    })
+    .strict()
+  const listSave = z
+    .object({
+      id: z.uuid(),
+      name: z.string().min(1).max(200).optional(),
       description: z.string().max(2000).optional(),
-      doubleOptIn: z.boolean(),
-      publicSignup: z.boolean(),
+      doubleOptIn: z.boolean().optional(),
+      publicSignup: z.boolean().optional(),
+      emoji: z.string().max(16).nullable().optional(),
+      fields: z.array(z.string().max(64)).max(50).optional(),
     })
     .strict()
   const listImport = z.object({ listId: z.uuid(), csv: z.string().min(1).max(LIST_IMPORT_MAX_CHARS) }).strict()
@@ -106,6 +138,8 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     textBody: p.textBody || null,
     layoutId: p.layoutId ?? null,
     sampleVariables: p.sampleVariables,
+    ...(p.description !== undefined ? { description: p.description } : {}),
+    ...(p.tags !== undefined ? { tags: p.tags } : {}),
   })
 
   const senderId = async (address: string): Promise<string> => {
@@ -196,13 +230,19 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.template_create',
       summary:
-        'Create a mail template: MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
+        'Create a mail template (optional description: what it is for, the builder AI’s default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
       activity: (input: z.infer<typeof templateCreate>) => `Created the mail template ${input.name}`,
       inputSchema: templateCreate,
       handler: async (ctx, input) => {
         const p = templateCreate.parse(input)
         const t = await (await platform()).templates.createTemplate(
-          { name: p.name, layoutId: p.layoutId ?? null, ...(p.format ? { format: p.format } : {}) },
+          {
+            name: p.name,
+            layoutId: p.layoutId ?? null,
+            ...(p.format ? { format: p.format } : {}),
+            ...(p.description !== undefined ? { description: p.description } : {}),
+            ...(p.tags ? { tags: p.tags } : {}),
+          },
           ctx.principal.id,
         )
         return { id: t.id }
@@ -211,7 +251,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.template_update',
       summary:
-        'Save a mail template: name, subject, format (mjml|html|owl), body, optional text body and layout, sample variable values. For format "owl" (the visual builder) the body is the builder document as a JSON string — {"owl":"v1","shell","sections":[{id,key,label,html}],"preheader","slotValues"} as email.template_get returns it in "doc"; sections come from email.template_sections; owl takes no layout.',
+        'Save a mail template: name, subject, format (mjml|html|owl), body, optional text body and layout, sample variable values, and (left out = unchanged) its description and tags. For format "owl" (the visual builder) the body is the builder document as a JSON string — {"owl":"v1","shell","sections":[{id,key,label,html}],"preheader","slotValues"} as email.template_get returns it in "doc"; sections come from email.template_sections; owl takes no layout.',
       activity: (input: z.infer<typeof templateDraft>) => `Saved the mail template ${input.name}`,
       inputSchema: templateDraft,
       handler: async (_ctx, input) => {
@@ -262,12 +302,17 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     }),
     write({
       name: 'email.flow_update',
-      summary: 'Save an email flow: name, the list that starts it, and its steps (the same step objects the flow editor saves; checked on save).',
+      summary:
+        'Save an email flow: name, the list that starts it, and either its graph (the canvas: nodes trigger, sendEmail {templateId, from?, subject?}, wait {amount, unit}, end; edges source → target, one way on per node, no loop — as email.flow_get returns it) or a plain step list (send {templateId, from?, subject?} / wait {amount, unit}), saved as a chain. Checked on save.',
       activity: (input: z.infer<typeof flowSave>) => `Saved the email flow ${input.name}`,
       inputSchema: flowSave,
       handler: async (_ctx, input) => {
         const p = flowSave.parse(input)
-        await (await platform()).audience.updateFlow(p.id, { name: p.name, triggerListId: p.listId ?? null, steps: p.steps })
+        await (await platform()).audience.updateFlow(p.id, {
+          name: p.name,
+          triggerListId: p.listId ?? null,
+          ...(p.graph ? { graph: p.graph } : { steps: p.steps }),
+        })
         return { id: p.id, saved: true }
       },
     }),
@@ -304,21 +349,26 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
       inputSchema: listCreate,
       handler: async (ctx, input) => {
         const p = listCreate.parse(input)
-        return { id: (await (await platform()).audience.createList({ name: p.name, doubleOptIn: p.doubleOptIn }, ctx.principal.id)).id }
+        return {
+          id: (await (await platform()).audience.createList({ name: p.name, doubleOptIn: p.doubleOptIn, emoji: p.emoji ?? null, fields: p.fields ?? [] }, ctx.principal.id)).id,
+        }
       },
     }),
     write({
       name: 'email.list_update',
-      summary: "A contact list's settings: name, description, double opt-in, public sign-up.",
-      activity: (input: z.infer<typeof listSave>) => `Saved the settings of the contact list ${input.name}`,
+      summary:
+        "A contact list's settings: name, emoji, description, double opt-in, public sign-up, custom fields (contact property names usable as {{ name }} in mail). Fields left out stay as they are.",
+      activity: (input: z.infer<typeof listSave>) => (input.name ? `Saved the settings of the contact list ${input.name}` : 'Saved the settings of a contact list'),
       inputSchema: listSave,
       handler: async (_ctx, input) => {
         const p = listSave.parse(input)
         await (await platform()).audience.updateList(p.id, {
-          name: p.name,
-          description: p.description || null,
-          doubleOptIn: p.doubleOptIn,
-          publicSignup: p.publicSignup,
+          ...(p.name !== undefined ? { name: p.name } : {}),
+          ...(p.description !== undefined ? { description: p.description || null } : {}),
+          ...(p.doubleOptIn !== undefined ? { doubleOptIn: p.doubleOptIn } : {}),
+          ...(p.publicSignup !== undefined ? { publicSignup: p.publicSignup } : {}),
+          ...(p.emoji !== undefined ? { emoji: p.emoji } : {}),
+          ...(p.fields !== undefined ? { fields: p.fields } : {}),
         })
         return { id: p.id, saved: true }
       },
@@ -326,7 +376,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.list_import',
       summary:
-        'Import people into a list from CSV text (one per line: email, first name, last name; comma, semicolon or tab). They are subscribed directly. Returns added, updated and the invalid lines.',
+        'Import people into a list from CSV text (one per line: email, first name, last name; comma, semicolon or tab). A header line starting with "email" names the columns: firstName, lastName, and any other column becomes a contact property of that name (the list\'s custom fields). They are subscribed directly. Returns added, updated and the invalid lines.',
       activity: () => 'Imported people into a contact list',
       inputSchema: listImport,
       handler: async (_ctx, input) => {

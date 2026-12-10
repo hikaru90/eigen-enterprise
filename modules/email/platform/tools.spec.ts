@@ -26,12 +26,15 @@ const fake = {
     getMessage: async () => message,
     events: async () => [{ status: 'delivered', occurredAt: new Date('2026-11-04T12:00:05Z'), detail: {} }],
     listSuppressions: async () => [],
+    suppressionPage: async () => ({ rows: [], total: 0 }),
   },
   addDomain: async (name: string) => ({ id: 'd1', name, status: 'PENDING', records: [] }),
 } as unknown as EmailPlatform
 
 const tools = createEmailPlatformTools({ platform: () => fake })
 const tool = (name: string) => tools.find((t) => t.name === name)!
+
+const WEBHOOK_EXTERNAL = ['email.webhook_create', 'email.webhook_update', 'email.webhook_test', 'email.webhook_retry']
 
 describe('email platform tools', () => {
   it('are all in the manifest; reads are read, changes declare a risk and an activity', () => {
@@ -42,8 +45,17 @@ describe('email platform tools', () => {
       const sends = name === 'email.send_template'
       expect(tool(name).auditClass).toBe(sends ? 'external' : 'mutate')
       const removes = (EMAIL_PLATFORM_DESTRUCTIVE_TOOLS as readonly string[]).includes(name)
-      // Starting a flow mails the people on its list, so it is external like a send.
-      const mailsPeople = sends || name === 'email.flow_set_status'
+      // Starting a flow, sending or resuming a campaign mails the people on its lists: external like a send; a
+      // webhook posts company mail events to another system (create, change, test, retry). Resending a
+      // confirmation and a bulk add (double-opt-in lists) mail people too.
+      const mailsPeople =
+        sends ||
+        name === 'email.flow_set_status' ||
+        name === 'email.campaign_schedule' ||
+        name === 'email.campaign_resume' ||
+        name === 'email.contact_resend_confirmation' ||
+        name === 'email.contacts_bulk_add' ||
+        WEBHOOK_EXTERNAL.includes(name)
       expect(tool(name).approvalRisk).toBe(mailsPeople ? 'external' : removes ? 'destructive' : 'internal')
       expect(typeof tool(name).activity).toBe('function')
     }

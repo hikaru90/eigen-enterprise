@@ -2,9 +2,17 @@ import type { EmailPlatform } from './service'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
+import type { MailAnalyticsService } from './analytics/service'
+import { createEmailAnalyticsTools } from './analytics/tools'
+import { createEmailCampaignTools } from './campaigns/tools'
+import { createEmailAudienceTools } from './audience-tools'
 import { createEmailManageTools } from './manage-tools'
+import { createMailDesignTools } from './design/tools'
 import { reputationOut } from './reputation-service'
+import { SUPPRESSION_REASONS } from '$lib/server/db/email.schema'
 import { MESSAGE_STATUSES } from './status'
+import type { WebhookService } from './webhooks/service'
+import { createEmailWebhookTools } from './webhooks/tools'
 
 /**
  * The assistant's hands on the email platform (plan/phase-polish-1.md P-6).
@@ -13,7 +21,11 @@ import { MESSAGE_STATUSES } from './status'
  * the status timeline only, activity sentences name addresses, never content.
  */
 
-export type EmailPlatformToolDeps = { platform?: () => EmailPlatform }
+export type EmailPlatformToolDeps = {
+  platform?: () => EmailPlatform
+  webhooks?: () => WebhookService
+  analytics?: () => MailAnalyticsService
+}
 
 const ROLES = { roles: ['admin', 'agent'] }
 
@@ -45,8 +57,23 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       email: z.email(),
       firstName: z.string().max(200).optional(),
       lastName: z.string().max(200).optional(),
+      /** The list's custom fields (and any other property), usable as {{ name }} in mail. */
+      properties: z.record(z.string().max(64), z.union([z.string().max(10_000), z.number(), z.boolean()])).optional(),
+      /** false: store them unsubscribed (no mail). */
+      subscribed: z.boolean().optional(),
+      /** They already confirmed with you (your own double opt-in): no confirmation mail, subscribed at once. */
+      emailConfirmed: z.boolean().optional(),
     })
     .strict()
+  const suppressionList = z
+    .object({
+      search: z.string().max(200).optional(),
+      reason: z.enum(SUPPRESSION_REASONS).optional(),
+      limit: z.number().int().min(1).max(500).default(500),
+      offset: z.number().int().min(0).default(0),
+    })
+    .strict()
+  const emailsInput = z.object({ emails: z.array(z.string().max(320)).min(1).max(10_000) }).strict()
   const logList = z
     .object({
       status: z.enum(MESSAGE_STATUSES).optional(),
@@ -183,11 +210,17 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       module: EMAIL_MODULE_ID,
       summary: 'Addresses the company never mails (hard bounces, spam complaints, manual), with the reason.',
       auditClass: 'read',
-      inputSchema: z.object({ search: z.string().max(200).optional() }).strict(),
+      inputSchema: suppressionList,
       permission: ROLES,
       handler: async (_ctx, input) => {
-        const { search } = z.object({ search: z.string().optional() }).parse(input)
-        return (await (await platform()).store.listSuppressions(search)).map((s) => ({
+        const p = suppressionList.parse(input)
+        const page = await (await platform()).store.suppressionPage({
+          ...(p.search ? { search: p.search } : {}),
+          ...(p.reason ? { reason: p.reason } : {}),
+          limit: p.limit,
+          offset: p.offset,
+        })
+        return page.rows.map((s) => ({
           email: s.email,
           reason: s.reason,
           since: s.createdAt.toISOString(),
@@ -197,7 +230,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     {
       name: 'email.template_list',
       module: EMAIL_MODULE_ID,
-      summary: 'The saved email templates (id, name, subject, the variables each expects). Send one with email.send_template.',
+      summary: 'The saved email templates (id, name, subject, format, description, tags, the variables each expects). Send one with email.send_template.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -205,7 +238,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         const t = (await platform()).templates
         const rows = await t.listTemplates()
         return Promise.all(
-          rows.map(async (r) => ({ id: r.id, name: r.name, subject: r.subject, format: r.format, variables: await t.variablesOf(r) })),
+          rows.map(async (r) => ({ id: r.id, name: r.name, subject: r.subject, format: r.format, description: r.description, tags: r.tags, variables: await t.variablesOf(r) })),
         )
       },
     },
@@ -225,6 +258,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           name: r.name,
           subject: r.subject,
           format: r.format,
+          description: r.description,
+          tags: r.tags,
           body: r.body,
           ...(r.format === 'owl' ? { doc: JSON.parse(r.body) as unknown } : {}),
           layoutId: r.layoutId,
@@ -236,7 +271,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       name: 'email.template_sections',
       module: EMAIL_MODULE_ID,
       summary:
-        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor) and every section (key, name, description, html). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL). Put sections into an owl template\'s doc and save it with email.template_update.',
+        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor), every section (key, name, description, html) and the company\'s saved sections ("saved", key = the saved section id; a section taken from one keeps that key so email.section_reapply can update it). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL or an asset path /api/mail/assets/<id> from email.asset_list). Put sections into an owl template\'s doc and save it with email.template_update.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -248,7 +283,10 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           description: c.description,
           html: c.html,
         })
-        return { shell: out(lib.shell), sections: lib.sections.map(out) }
+        // The company's saved sections (Marketing mail › Design) are part of the library: key = their id.
+        const { mailDesign } = await import('./design/live')
+        const saved = (await mailDesign().listSections()).map((s) => ({ key: s.id, name: s.name, description: s.description ?? '', html: s.html }))
+        return { shell: out(lib.shell), sections: lib.sections.map(out), saved }
       },
     },
     {
@@ -297,7 +335,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     {
       name: 'email.contact_lists',
       module: EMAIL_MODULE_ID,
-      summary: 'The contact lists (id, name, double opt-in, how many are subscribed / waiting to confirm / unsubscribed).',
+      summary: 'The contact lists (id, name, emoji, custom fields, double opt-in, how many are subscribed / waiting to confirm / unsubscribed). One list in full: email.list_get.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -305,6 +343,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         (await (await platform()).audience.listLists()).map((l) => ({
           id: l.id,
           name: l.name,
+          emoji: l.emoji,
+          fields: l.fields,
           doubleOptIn: l.doubleOptIn,
           subscribed: l.subscribed,
           pending: l.pending,
@@ -315,7 +355,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       name: 'email.contact_add',
       module: EMAIL_MODULE_ID,
       summary:
-        'Add a person to a contact list. On a double-opt-in list they get a confirmation mail first; otherwise they are subscribed and the list’s running flows start for them.',
+        'Add a person to a contact list (with properties). On a double-opt-in list they get a confirmation mail first (unless emailConfirmed: they already confirmed with you); otherwise they are subscribed and the list’s running flows start for them. An address already on the list is updated, never re-subscribed once unsubscribed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof contactAdd>) => `Added ${input.email} to a contact list`,
@@ -327,14 +367,24 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           email: p.email,
           firstName: p.firstName ?? null,
           lastName: p.lastName ?? null,
+          ...(p.properties ? { properties: Object.fromEntries(Object.entries(p.properties).map(([k, v]) => [k, String(v)])) } : {}),
+          ...(p.subscribed !== undefined ? { subscribed: p.subscribed } : {}),
+          ...(p.emailConfirmed !== undefined ? { emailConfirmed: p.emailConfirmed } : {}),
         })
-        return { email: out.contact.email, status: out.contact.status, created: out.created }
+        return {
+          id: out.contact.id,
+          email: out.contact.email,
+          status: out.contact.status,
+          created: out.created,
+          confirmationSent: out.doiSent,
+          ...(out.doiError ? { confirmationError: out.doiError } : {}),
+        }
       },
     },
     {
       name: 'email.flow_list',
       module: EMAIL_MODULE_ID,
-      summary: 'The email flows (automations): status, the list that starts them, step count, people in progress and done.',
+      summary: 'The email flows (automations): status, the list that starts them, how many send and wait steps, people in progress and done. The graph: email.flow_get.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -344,7 +394,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           name: f.name,
           status: f.status,
           triggerListId: f.triggerListId,
-          steps: Array.isArray(f.steps) ? f.steps.length : 0,
+          steps: f.nodes,
           inProgress: f.active,
           completed: f.completed,
         })),
@@ -417,6 +467,35 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       },
     },
     {
+      name: 'email.suppression_stats',
+      module: EMAIL_MODULE_ID,
+      summary: 'How many addresses are on the suppression list, per reason (hard bounce, spam complaint, manual).',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      permission: ROLES,
+      handler: async () => (await platform()).store.suppressionStats(),
+    },
+    {
+      name: 'email.suppression_check',
+      module: EMAIL_MODULE_ID,
+      summary: 'Which of these addresses the company never mails: { address: true | false } for each.',
+      auditClass: 'read',
+      inputSchema: emailsInput,
+      permission: ROLES,
+      handler: async (_ctx, input) => (await platform()).checkSuppressed(emailsInput.parse(input).emails),
+    },
+    {
+      name: 'email.suppression_add_many',
+      module: EMAIL_MODULE_ID,
+      summary: 'Stop all mail to many addresses at once (up to 10,000; an address already listed keeps its reason). Every entry must be a plain address.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof emailsInput>) => `Suppressed ${input.emails.length} addresses`,
+      inputSchema: emailsInput,
+      permission: ROLES,
+      handler: async (ctx, input) => (await platform()).suppressMany(emailsInput.parse(input).emails, ctx.principal.id),
+    },
+    {
       name: 'email.suppression_remove',
       module: EMAIL_MODULE_ID,
       summary: "Allow mail to an address again (removes it from the suppression list and from Amazon's account-level list).",
@@ -432,5 +511,10 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       },
     },
     ...createEmailManageTools(deps.platform ? { platform: deps.platform } : {}),
+    ...createMailDesignTools(deps.platform ? { platform: deps.platform } : {}),
+    ...createEmailWebhookTools(deps.webhooks ? { webhooks: deps.webhooks } : {}),
+    ...createEmailAnalyticsTools(deps.analytics ? { analytics: deps.analytics } : {}),
+    ...createEmailCampaignTools(platform),
+    ...createEmailAudienceTools(deps.platform ? { platform: deps.platform } : {}),
   ]
 }

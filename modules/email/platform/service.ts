@@ -4,7 +4,7 @@ import type { DbHandle } from '$lib/kernel/db-stores'
 import { env } from '$lib/server/env/private-env'
 import { MailSetupError } from '$lib/server/mail/company-mail'
 import { ReceivingSetupError, receivingService, type ReceivingService, type ReceivingState } from '../owlery/receiving'
-import { owleryService, SEND_SCHEDULED_JOB, type OwleryService } from '../owlery/service'
+import { owleryService, SEND_SCHEDULED_JOB, sendRef, type OwleryService } from '../owlery/service'
 import { awsErrorCode, describeSesError, NO_DOMAIN_IDENTITY, type DomainIdentityInfo } from '../owlery/ses'
 import {
   DKIM_SELECTOR,
@@ -18,16 +18,22 @@ import {
   type DnsStatus,
   type MxRecord,
 } from './dns'
-import { AudienceService, FLOW_STEP_JOB } from './flows/service'
+import { CampaignService } from './campaigns/service'
+import type { CampaignEmit } from './campaigns/events'
+import { AudienceService, CONTACT_BULK_JOB, FLOW_STEP_JOB } from './flows/service'
 import { ReputationService } from './reputation-service'
 import { isRepeatableEngagement, parseSesEvent, type ParsedSesEvent } from './ses-events'
 import { isSnsUrl, type SnsMessage } from './sns-signature'
 import { nextStatus, type MessageStatus } from './status'
 import { defaultEmailStore, type DomainRow, type EmailStore, type JobRow, type MessageRow } from './store'
 import { normalizeEmail } from './suppression'
-import { emailBrandFromCssVars, type EmailBrand } from './templates/brand'
+import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
+import { mailAnalytics } from './analytics/service'
+import { webhookSealKey } from './webhooks/secret'
+import { WebhookService } from './webhooks/service'
+import { DbWebhookStore, WEBHOOK_DISPATCH_JOB } from './webhooks/store'
 
 /**
  * The email platform (plan/phase-polish-1.md P-6): sender domains, senders,
@@ -87,6 +93,8 @@ export type EmailPlatformDeps = {
   db: DbHandle
   /** This server's public https origin, for unsubscribe and confirm links. */
   origin: () => string
+  /** Puts campaign and campaign-mail events on the kernel event bus (src/lib/kernel/event-catalog.ts). */
+  emit: CampaignEmit
   now?: () => Date
 }
 
@@ -107,6 +115,8 @@ export type DomainReceivingResult = {
 export class EmailPlatform {
   /** Extra job kinds (stage 3 flows) register here. */
   private readonly handlers = new Map<string, JobHandler>()
+  /** Extra work on every tick before the job queue runs (outbound webhooks drain their outbox here). */
+  private readonly tickSteps: { name: string; run: () => Promise<unknown> }[] = []
   /** Called after every applied SES event (stage 3: contacts unsubscribe on hard bounce/complaint). */
   private readonly eventListeners: ((e: ParsedSesEvent, message: MessageRow) => Promise<void>)[] = []
 
@@ -116,19 +126,41 @@ export class EmailPlatform {
   readonly audience: AudienceService
   /** Sender reputation: the ledger, Amazon's verdict, the send gate (plan/mail-reputation.md). */
   readonly reputation: ReputationService
+  /** Campaigns: one email to everyone on some lists, now or later, in batches (Owlery's campaigns). */
+  readonly campaigns: CampaignService
 
   constructor(private readonly deps: EmailPlatformDeps) {
-    this.templates = new TemplateService({ store: deps.store, owlery: deps.owlery, brand: deps.brand })
+    this.templates = new TemplateService({
+      store: deps.store,
+      owlery: deps.owlery,
+      brand: deps.brand,
+      origin: deps.origin,
+      confirmationOf: async (templateId) => (await this.audience.listLists()).filter((l) => l.doiTemplateId === templateId).map((l) => l.name),
+    })
     this.audience = new AudienceService({
       db: deps.db,
       owlery: deps.owlery,
       templates: this.templates,
       enqueue: (kind, payload, runAt, dedupeKey) => deps.store.enqueueJob(kind, payload, runAt, dedupeKey),
       origin: deps.origin,
+      isSender: async (address) => (await deps.store.getSenderByAddress(address)) !== null,
       ...(deps.now ? { now: deps.now } : {}),
     })
     this.reputation = new ReputationService({ store: deps.store, owlery: deps.owlery, ...(deps.now ? { now: deps.now } : {}) })
+    this.campaigns = new CampaignService({
+      db: deps.db,
+      owlery: deps.owlery,
+      templates: this.templates,
+      audience: this.audience,
+      store: deps.store,
+      emit: deps.emit,
+      origin: deps.origin,
+      ...(deps.now ? { now: deps.now } : {}),
+    })
+    // Campaign stats: the first delivery, open, click, bounce, complaint of each campaign mail.
+    this.eventListeners.push((e, message) => this.campaigns.applyEvent(e, message))
     this.handlers.set(FLOW_STEP_JOB, (job) => this.audience.runJob(job))
+    this.handlers.set(CONTACT_BULK_JOB, (job) => this.audience.runBulkJob(job))
     // A hard bounce or a spam complaint also unsubscribes the address from every list.
     this.eventListeners.push(async (e) => {
       for (const s of e.suppress) {
@@ -148,6 +180,18 @@ export class EmailPlatform {
 
   registerJob(kind: string, handler: JobHandler): void {
     this.handlers.set(kind, handler)
+  }
+
+  /** Asked before the job queue runs: an admin paused it (analytics/service.ts, Owlery's worker control). */
+  private jobsPaused: (() => Promise<boolean>) | null = null
+
+  pauseJobsWhen(paused: () => Promise<boolean>): void {
+    this.jobsPaused = paused
+  }
+
+  /** A step of the module's background tick, run before the job queue (its failure is logged, never stops the tick). */
+  registerTickStep(name: string, run: () => Promise<unknown>): void {
+    this.tickSteps.push({ name, run })
   }
 
   onSesEvent(listener: (e: ParsedSesEvent, message: MessageRow) => Promise<void>): void {
@@ -606,6 +650,28 @@ export class EmailPlatform {
     return this.deps.store.addSuppression(address, 'MANUAL', `human:${by}`)
   }
 
+  /**
+   * Many addresses on the list at once (a pasted list or a file, Owlery's addMultipleSuppressions): every
+   * line must be a plain address, or nothing is added and the bad lines are named.
+   */
+  async suppressMany(emails: readonly string[], by: string): Promise<{ added: number; alreadyListed: number }> {
+    const addresses = [...new Set(emails.map(normalizeEmail).filter((e) => e.length > 0))]
+    if (addresses.length === 0) throw new EmailPlatformError('Enter at least one address.')
+    if (addresses.length > 10_000) throw new EmailPlatformError('At most 10,000 addresses at once.')
+    const bad = addresses.filter((a) => !ADDRESS.test(a))
+    if (bad.length > 0) {
+      throw new EmailPlatformError(`These are not plain email addresses: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`)
+    }
+    const added = await this.deps.store.addSuppressions(addresses, 'MANUAL', `human:${by}`)
+    return { added, alreadyListed: addresses.length - added }
+  }
+
+  /** Which of these addresses the company never mails (Owlery's checkMultipleEmails). */
+  async checkSuppressed(emails: readonly string[]): Promise<Record<string, boolean>> {
+    const listed = await this.deps.store.suppressedAmong([...emails])
+    return Object.fromEntries(emails.map((e) => [e, listed.has(normalizeEmail(e))]))
+  }
+
   /** Removes it here and from Amazon's own account-level list (both, or a plain error). */
   async unsuppress(email: string): Promise<void> {
     const address = normalizeEmail(email)
@@ -617,6 +683,20 @@ export class EmailPlatform {
       throw new EmailPlatformError(`Amazon still blocks ${address}: ${describeSesError(err)}`)
     }
     await this.deps.store.removeSuppression(address)
+  }
+
+  /** Moves a scheduled send to another time (Owlery's updateEmail; API v1 PATCH /emails/:id). */
+  async rescheduleScheduled(messageId: string, at: Date): Promise<void> {
+    const m = await this.deps.store.getMessage(messageId)
+    if (!m) throw new EmailPlatformError('That mail does not exist (any more).')
+    if (m.status !== 'scheduled') throw new EmailPlatformError('Only a scheduled mail can be moved; this one was already handled.')
+    if (Number.isNaN(at.getTime())) throw new EmailPlatformError('That is not a time.')
+    if (at.getTime() - this.now().getTime() > 30 * 24 * 60 * 60 * 1000) throw new EmailPlatformError('A mail can be scheduled at most 30 days ahead.')
+    await this.deps.store.cancelJobs(`send:${m.id}`)
+    await this.deps.store.updateMessage(m.id, { scheduledAt: at })
+    await this.deps.store.addEvent(m.id, 'scheduled', { at: at.toISOString(), moved: true })
+    // The dedupe key is unique among pending jobs only, so the cancelled one leaves it free (cancelScheduled finds this one).
+    await this.deps.store.enqueueJob(SEND_SCHEDULED_JOB, { messageId: m.id }, at, `send:${m.id}`)
   }
 
   /** Cancels a scheduled send before its job runs. */
@@ -663,7 +743,7 @@ export class EmailPlatform {
         sesMessageId: e.sesMessageId,
         origin: message.source,
         sender: message.fromAddress,
-        ref: message.flowId ? `flow:${message.flowId}` : message.apiKeyId ? `api_key:${message.apiKeyId}` : null,
+        ref: sendRef({ flowId: message.flowId, campaignId: message.campaignId, apiKey: message.apiKeyId ? { id: message.apiKeyId } : null }),
         occurredAt: e.occurredAt,
       })
     }
@@ -762,7 +842,12 @@ export class EmailPlatform {
   }
 
   /** One pass of the module's background work. */
-  async tick(): Promise<{ domains: number; jobs: { done: number; failed: number }; reputationChecked: boolean }> {
+  async tick(): Promise<{
+    domains: number
+    jobs: { done: number; failed: number }
+    reputationChecked: boolean
+    campaigns: { started: number; sent: number; finished: number } | { error: string }
+  }> {
     const domains = await this.refreshDueDomains()
     let reputationChecked = false
     try {
@@ -771,8 +856,31 @@ export class EmailPlatform {
       // The hourly record is not worth blocking the jobs for; the next tick tries again.
       console.error('[email] reputation check failed', { error: err instanceof Error ? err.message : String(err) })
     }
-    const jobs = await this.runJobs()
-    return { domains, jobs, reputationChecked }
+    for (const step of this.tickSteps) {
+      try {
+        await step.run()
+      } catch (err) {
+        console.error(`[email] ${step.name} failed`, { error: err instanceof Error ? err.message : String(err) })
+      }
+    }
+    // A paused queue runs nothing: due jobs and campaign batches wait (and stay due) until an admin resumes it.
+    const paused = this.jobsPaused ? await this.jobsPaused() : false
+    const jobs = paused ? { done: 0, failed: 0 } : await this.runJobs()
+    // Campaign batches last: the scheduled sends and flow steps above are never held up by a big send.
+    let campaigns: { started: number; sent: number; finished: number } | { error: string }
+    if (paused) {
+      campaigns = { started: 0, sent: 0, finished: 0 }
+    } else {
+      try {
+        campaigns = await this.campaigns.tick()
+      } catch (err) {
+        // The batch's lease runs out and the next pass settles and resumes it (CampaignService.runBatch).
+        const error = err instanceof Error ? err.message : String(err)
+        console.error('[email] campaign send failed', { error })
+        campaigns = { error }
+      }
+    }
+    return { domains, jobs, reputationChecked, campaigns }
   }
 }
 
@@ -784,7 +892,51 @@ const EMAIL_SERVICE_CTX = {
   requestId: 'email-platform',
 }
 
-const host = globalThis as { __eeEmailPlatform?: EmailPlatform }
+/** This server's public origin (ORIGIN): email links and the public address of mail assets. */
+export function liveOrigin(): string {
+  const origin = env.ORIGIN?.trim()
+  if (!origin) throw new Error('ORIGIN is not set: email links (unsubscribe, confirm, images) need the public address of this server')
+  return origin.replace(/\/+$/, '')
+}
+
+/** The company's Brand as email tokens (the active visual set, else the app's own style), before Marketing mail's design values. */
+export async function liveBaseBrand(): Promise<EmailBrand> {
+  const [{ appKernel }, { foundingCompanyName }] = await Promise.all([
+    import('$lib/server/boot'),
+    import('$lib/server/overview/sources'),
+  ])
+  const kernel = await appKernel()
+  // The brand module owns the visual sets; email reads them through the kernel (module boundary).
+  // A switched-off brand module means no brand style is active for the company.
+  let cssVars: Record<string, string> | null = null
+  if ((await kernel.activations.get('brand')) === true) {
+    const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
+    cssVars = sets.find((set) => set.status === 'active')?.cssVars ?? null
+  }
+  return emailBrandFromCssVars(cssVars, await foundingCompanyName())
+}
+
+const host = globalThis as { __eeEmailPlatform?: EmailPlatform; __eeMailWebhooks?: WebhookService }
+
+/** The process-wide outbound webhook service over the Postgres store (sealing key from TENANT_MASTER_KEY). */
+export function mailWebhooks(): WebhookService {
+  if (!host.__eeMailWebhooks) {
+    host.__eeMailWebhooks = new WebhookService({
+      store: new DbWebhookStore(async () => {
+        const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
+        return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
+      }),
+      key: () => {
+        const master = env.TENANT_MASTER_KEY
+        if (!master) throw new Error('TENANT_MASTER_KEY is required to seal and unseal webhook signing secrets')
+        return webhookSealKey(master)
+      },
+      senderDomains: async () => (await defaultEmailStore().listDomains()).map((d) => d.name),
+      fetch,
+    })
+  }
+  return host.__eeMailWebhooks
+}
 
 /** The process-wide email platform over the Owlery service and the Postgres store. */
 export function emailPlatform(): EmailPlatform {
@@ -807,27 +959,31 @@ export function emailPlatform(): EmailPlatform {
         const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
         return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
       },
-      origin: () => {
-        const origin = env.ORIGIN?.trim()
-        if (!origin) throw new Error('ORIGIN is not set: email links (unsubscribe, confirm) need the public address of this server')
-        return origin.replace(/\/+$/, '')
-      },
-      brand: async () => {
-        const [{ appKernel }, { foundingCompanyName }] = await Promise.all([
+      emit: async (type, payload, principalId) => {
+        const [{ appKernel }, { emitKernelEvent }, { moduleSource }] = await Promise.all([
           import('$lib/server/boot'),
-          import('$lib/server/overview/sources'),
+          import('$lib/kernel/events'),
+          import('$lib/kernel/cloudevents'),
         ])
         const kernel = await appKernel()
-        // The brand module owns the visual sets; email reads them through the kernel (module boundary).
-        // A switched-off brand module means no brand style is active for the company.
-        let cssVars: Record<string, string> | null = null
-        if ((await kernel.activations.get('brand')) === true) {
-          const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
-          cssVars = sets.find((set) => set.status === 'active')?.cssVars ?? null
-        }
-        return emailBrandFromCssVars(cssVars, await foundingCompanyName())
+        await emitKernelEvent(kernel.eventSink, { type, payload, source: moduleSource('email'), ...(principalId ? { principalId } : {}) })
+      },
+      origin: liveOrigin,
+      // The Brand, with Marketing mail › Design's email values on top (design/service.ts).
+      brand: async () => {
+        const { defaultMailDesignStore } = await import('./design/store')
+        const [base, design] = await Promise.all([liveBaseBrand(), defaultMailDesignStore().getDesign()])
+        return withEmailDesign(base, design?.tokens ?? {})
       },
     })
+    // Outbound webhooks (Owlery's webhook-service): deliveries are mail_jobs; the outbox drains on every tick.
+    const webhooks = mailWebhooks()
+    platform.registerJob(WEBHOOK_DISPATCH_JOB, (job) => webhooks.processCall(job))
+    platform.registerTickStep('webhooks', () => webhooks.tick())
+    // The queue's heartbeat and an admin's pause (Owlery's worker status and control).
+    const analytics = mailAnalytics()
+    platform.registerTickStep('queue heartbeat', () => analytics.beat(process.pid))
+    platform.pauseJobsWhen(() => analytics.isPaused())
     host.__eeEmailPlatform = platform
   }
   return host.__eeEmailPlatform

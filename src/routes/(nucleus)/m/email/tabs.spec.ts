@@ -52,11 +52,14 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'Suppression',
       'Reputation',
       'API',
+      'Webhooks',
     ])
   })
-  it('Marketing mail holds the builder emails, the lists, the flows on them and what they sent', () => {
+  it('Marketing mail holds the builder emails, the campaigns that send them, the lists, the flows on them and what they sent', () => {
     expect(EMAIL_MARKETING_TABS).toEqual([
       { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
+      { id: 'campaigns', label: 'Campaigns', href: '/m/email/marketing/campaigns' },
+      { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
       {
         id: 'lists',
         label: 'Lists',
@@ -65,6 +68,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       },
       { id: 'flows', label: 'Flows', href: '/m/email/marketing/flows' },
       { id: 'sent', label: 'Sent', href: '/m/email/marketing/sent' },
+      { id: 'overview', label: 'Overview', href: '/m/email/marketing/overview' },
     ])
     expect(EMAIL_TABS.find((t) => t.id === 'marketing')).toEqual({
       id: 'marketing',
@@ -73,14 +77,17 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       match: ['/m/email/marketing'],
     })
   })
-  it('what the flows sent is for the owner and admins only; every member sees the emails, lists and flows', () => {
+  it('what was sent is for the owner and admins only; every member sees the emails, campaigns, lists and flows', () => {
     expect(emailMarketingTabs({ isAdmin: true }).map((t) => t.id)).toEqual([
       'emails',
+      'campaigns',
+      'design',
       'lists',
       'flows',
       'sent',
+      'overview',
     ])
-    expect(emailMarketingTabs({ isAdmin: false }).map((t) => t.id)).toEqual(['emails', 'lists', 'flows'])
+    expect(emailMarketingTabs({ isAdmin: false }).map((t) => t.id)).toEqual(['emails', 'campaigns', 'design', 'lists', 'flows'])
   })
   it('domains live under Account (no Domains tab since 2026-11-14)', () => {
     expect(EMAIL_SETUP_TABS[0]).toEqual({

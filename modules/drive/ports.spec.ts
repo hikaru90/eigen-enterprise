@@ -22,6 +22,7 @@ describe('drive.side-files (the port Drive gives Brand › Social)', () => {
       await rm(dir, { recursive: true, force: true })
     }
     expect(() => driveSideFilesPort({}).store('brand-social')).toThrow(/not configured/)
+    expect(() => driveSideFilesPort({}).liveStore('mail-assets')).toThrow(/not configured/)
     expect(() => driveSideFilesPort({ EE_STATE_DIR: '/var/lib/ee' }).store('brand-social')).toThrow(/TENANT_MASTER_KEY/)
   })
 })

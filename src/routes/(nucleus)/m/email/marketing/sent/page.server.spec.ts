@@ -49,7 +49,7 @@ describe('Email › Marketing mail › Sent (what the flows sent to the lists: p
     expect(listMock).not.toHaveBeenCalled()
   })
 
-  it('lists pending sends (scheduled, queued) apart from sent mail, only marketing (flow) mail', async () => {
+  it('lists pending sends (scheduled, queued) apart from sent mail, only marketing (flow and campaign) mail', async () => {
     settingsMock.mockResolvedValue({ region: 'eu-west-1' })
     listMock.mockImplementation(async (f: { statuses?: string[] }) =>
       f.statuses ? [row('p1', 'scheduled')] : [row('s1', 'delivered')],
@@ -57,12 +57,12 @@ describe('Email › Marketing mail › Sent (what the flows sent to the lists: p
     const out = await run()
     expect(listMock).toHaveBeenCalledWith({
       statuses: ['scheduled', 'queued'],
-      sources: ['flow'],
+      sources: ['flow', 'campaign'],
       limit: 10,
     })
     expect(listMock).toHaveBeenCalledWith({
       excludeStatuses: ['scheduled', 'queued'],
-      sources: ['flow'],
+      sources: ['flow', 'campaign'],
       limit: 10,
     })
     expect(out).toEqual({

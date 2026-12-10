@@ -3,7 +3,9 @@ import { json } from '@sveltejs/kit'
 import { eq, and } from 'drizzle-orm'
 import { getDb } from '$lib/server/db'
 import { userApiKey } from '$lib/server/db/schema'
+import { isUserAdmin } from '$lib/server/auth/user-role'
 import { jsonError } from '$lib/server/http/api-error'
+import { INVALID, parseMailDomain } from '$lib/server/api-keys/mail-domain'
 
 export const DELETE: RequestHandler = async (event) => {
   const user = event.locals.user
@@ -29,7 +31,11 @@ export const DELETE: RequestHandler = async (event) => {
   return json({ ok: true })
 }
 
-/** Edit a key's scopes: `mailSend` ("Can send mail") and/or `mcp` ("MCP access"). Owner session only. */
+/**
+ * Edit a key's scopes: `mailSend` ("Can send mail"), `mailManage` ("Can manage mail": API v1 contact
+ * books, contacts, domains, campaigns; admins only), `mcp` ("MCP access") and/or `mailDomain` (the one
+ * sender domain a mail key is limited to; null = any). Owner session only.
+ */
 export const PATCH: RequestHandler = async (event) => {
   const user = event.locals.user
   if (!user) {
@@ -39,9 +45,23 @@ export const PATCH: RequestHandler = async (event) => {
     return jsonError('Only the owner (signed in) can change what a key may do', 403)
   }
   const body: unknown = await event.request.json().catch(() => null)
-  const patch = parseScopePatch(body)
-  if (!patch) {
-    return jsonError('Body must be { "mailSend"?: boolean, "mcp"?: boolean } with at least one', 400)
+  const scopes = parseScopePatch(body)
+  if (!scopes) {
+    return jsonError(
+      'Body must be { "mailSend"?: boolean, "mailManage"?: boolean, "mcp"?: boolean, "mailDomain"?: string | null } with at least one',
+      400,
+    )
+  }
+  if (scopes.flags.mailManage === true && !(await isUserAdmin(user.id))) {
+    return jsonError('Only the owner or an admin can let a key manage mail', 403)
+  }
+  const patch: ScopeFlags & { mailDomain?: string | null } = { ...scopes.flags }
+  if (scopes.hasMailDomain) {
+    const mailDomain = await parseMailDomain(scopes.mailDomain)
+    if (mailDomain === INVALID) {
+      return jsonError('mailDomain must be one of your sender domains (Email › Setup › Account) or null', 400)
+    }
+    patch.mailDomain = mailDomain
   }
 
   const { id } = event.params
@@ -61,15 +81,19 @@ export const PATCH: RequestHandler = async (event) => {
   return json({ id, ...patch })
 }
 
-function parseScopePatch(body: unknown): { mailSend?: boolean; mcp?: boolean } | null {
+type ScopeFlags = { mailSend?: boolean; mailManage?: boolean; mcp?: boolean }
+const FLAGS = ['mailSend', 'mailManage', 'mcp'] as const
+
+function parseScopePatch(body: unknown): { flags: ScopeFlags; hasMailDomain: boolean; mailDomain: unknown } | null {
   if (typeof body !== 'object' || body === null) return null
   const keys = Object.keys(body)
-  if (keys.length === 0 || keys.some((k) => k !== 'mailSend' && k !== 'mcp')) return null
-  const patch: { mailSend?: boolean; mcp?: boolean } = {}
-  for (const k of keys as Array<'mailSend' | 'mcp'>) {
+  if (keys.length === 0 || keys.some((k) => k !== 'mailDomain' && !(FLAGS as readonly string[]).includes(k))) return null
+  const flags: ScopeFlags = {}
+  for (const k of keys.filter((k): k is (typeof FLAGS)[number] => k !== 'mailDomain')) {
     const v = (body as Record<string, unknown>)[k]
     if (typeof v !== 'boolean') return null
-    patch[k] = v
+    flags[k] = v
   }
-  return patch
+  const hasMailDomain = keys.includes('mailDomain')
+  return { flags, hasMailDomain, mailDomain: hasMailDomain ? (body as Record<string, unknown>).mailDomain : undefined }
 }

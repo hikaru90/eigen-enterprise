@@ -4,16 +4,16 @@ import { appKernel } from '$lib/server/boot'
 import { AudienceError } from '../../../../modules/email/platform/flows/service'
 import { emailPlatform } from '../../../../modules/email/platform/service'
 import { createMemoryRateLimiter } from './api-send'
-import { dbMailSendStore } from './api-send-store'
+import { mailKeyScopes } from '$lib/server/api-keys/mail-scopes'
 import { SubscribeRefused, type MailSubscribeDeps } from './api-subscribe'
 
 /** 300 sign-ups per key per hour (in-memory); the app limits each visitor itself. */
 const limiter = createMemoryRateLimiter({ limit: 300, windowMs: 60 * 60_000 })
 
 export function mailSubscribeDeps(principalId: string): MailSubscribeDeps {
-  const store = dbMailSendStore()
   return {
-    canSendMail: (keyId) => store.canSendMail(keyId),
+    // One read of the key's mail scopes for every mail API (src/lib/server/api-keys/mail-scopes.ts).
+    canSendMail: async (keyId) => (await mailKeyScopes(keyId))?.mailSend === true,
     async publicList(listId) {
       const list = await emailPlatform()
         .audience.getList(listId)

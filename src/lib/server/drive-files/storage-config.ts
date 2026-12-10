@@ -202,8 +202,17 @@ export async function liveObjectsFor(c: S3Connection): Promise<ObjectStore> {
   return awsObjectStore(client, c.bucket)
 }
 
-export function s3StoreFor(objects: ObjectStore, c: { prefix: string }, env: Record<string, string | undefined>, localRoot: string): S3BlobStore {
-  return s3BlobStore({ objects, prefix: objectPrefixOf(c), key: driveBlobKey(env), nameKey: driveObjectNameKey(env), stagingDir: join(localRoot, STAGING_DIR) })
+export function s3StoreFor(
+  objects: ObjectStore,
+  c: { prefix: string },
+  env: Record<string, string | undefined>,
+  localRoot: string,
+  area?: string,
+): S3BlobStore {
+  // A side area's objects live under their own prefix (<prefix>/<area>/drive/…), so Drive's own
+  // listing (<prefix>/drive/…, its blob sweep) never sees them.
+  const prefix = area ? `${objectPrefixOf(c)}${area}/` : objectPrefixOf(c)
+  return s3BlobStore({ objects, prefix, key: driveBlobKey(env), nameKey: driveObjectNameKey(env), stagingDir: join(localRoot, STAGING_DIR) })
 }
 
 /**
@@ -219,6 +228,11 @@ export function driveBlobStoreFrom(deps: {
   objectsFor: (c: S3Connection) => ObjectStore | Promise<ObjectStore>
   /** The plan's storage limit: asked before new bytes land on this server's disk (the company's own bucket is its own). */
   assertStorage?: (size: number, isStored: () => Promise<boolean>) => Promise<void>
+  /**
+   * A side area of another module (drive.side-files liveStore): its own disk root (`localRoot`)
+   * and, once S3 is saved, its own object prefix `<prefix>/<area>/` — never Drive's own blobs.
+   */
+  area?: string
 }): StagingBlobStore {
   const disk = diskBlobStore(deps.localRoot, driveBlobKey(deps.env))
   const local = deps.assertStorage ? limitedBlobStore(disk, deps.assertStorage) : disk
@@ -229,7 +243,7 @@ export function driveBlobStoreFrom(deps: {
     if (!c) return local
     const version = `${row!.updatedAt.getTime()}|${row!.bucket}|${row!.prefix}`
     if (cached?.version !== version) {
-      const remote = s3StoreFor(await deps.objectsFor(c), c, deps.env, deps.localRoot)
+      const remote = s3StoreFor(await deps.objectsFor(c), c, deps.env, deps.localRoot, deps.area)
       cached = { version, store: routedBlobStore({ local, remote }) }
     }
     return cached.store

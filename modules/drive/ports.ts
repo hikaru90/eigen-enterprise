@@ -1,8 +1,10 @@
 import { join } from 'node:path'
 import { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+import { liveAreaBlobStore } from '$lib/server/drive-files/live-storage'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir } from '$lib/server/drive-files/storage'
 import type {
   DriveFilesPort,
+  DriveLiveSideArea,
   DriveSideArea,
   DriveSideFileStore,
   DriveSideFilesPort,
@@ -42,12 +44,21 @@ export function driveSideFilesPort(
   env: Record<string, string | undefined> = process.env,
 ): DriveSideFilesPort {
   const stores = new Map<DriveSideArea, DriveSideFileStore>()
+  const liveStores = new Map<DriveLiveSideArea, DriveSideFileStore>()
   return {
     store: (area) => {
       let store = stores.get(area)
       if (!store) {
         store = diskBlobStore(join(resolveDriveStorageDir(env), area), driveBlobKey(env))
         stores.set(area, store)
+      }
+      return store
+    },
+    liveStore: (area) => {
+      let store = liveStores.get(area)
+      if (!store) {
+        store = liveAreaBlobStore(area, env)
+        liveStores.set(area, store)
       }
       return store
     },

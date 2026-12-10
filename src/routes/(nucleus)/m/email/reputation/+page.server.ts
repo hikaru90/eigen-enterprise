@@ -18,12 +18,14 @@ export const load: PageServerLoad = async ({ locals }) => {
   const platform = emailPlatform()
   const settings = await platform.owlery.settings()
   if (!settings) return { configured: false as const }
-  const [view, history, flows] = await Promise.all([
+  const [view, history, flows, campaigns] = await Promise.all([
     platform.reputation.view(),
     platform.reputation.history(48),
     platform.audience.listFlows(),
+    platform.campaigns.list({ limit: 100 }),
   ])
   const flowName = new Map(flows.map((f) => [`flow:${f.id}`, f.name]))
+  const campaignName = new Map(campaigns.map((c) => [`campaign:${c.id}`, c.name]))
   const out = reputationOut(view)
   return {
     configured: true as const,
@@ -34,10 +36,16 @@ export const load: PageServerLoad = async ({ locals }) => {
         label:
           s.dimension === 'ref' && flowName.has(s.value)
             ? `Flow “${flowName.get(s.value)}”`
-            : s.label,
+            : s.dimension === 'ref' && campaignName.has(s.value)
+              ? `Campaign “${campaignName.get(s.value)}”`
+              : s.label,
         flowId:
           s.dimension === 'ref' && s.value.startsWith('flow:')
             ? s.value.slice('flow:'.length)
+            : null,
+        campaignId:
+          s.dimension === 'ref' && s.value.startsWith('campaign:')
+            ? s.value.slice('campaign:'.length)
             : null,
         apiKey: s.dimension === 'ref' && s.value.startsWith('api_key:'),
       })),

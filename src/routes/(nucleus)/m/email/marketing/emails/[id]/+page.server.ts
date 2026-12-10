@@ -4,12 +4,17 @@ import { z } from 'zod'
 import { emailPlatform } from '../../../../../../../../modules/email/platform/service'
 import { readOwlDoc } from '../../../../../../../../modules/email/platform/templates/owl/doc-schema'
 import { TemplateError } from '../../../../../../../../modules/email/platform/templates/service'
+import { builderLibrary } from '../../../../../../../../modules/email/platform/design/ai-live'
+import { mailDesign } from '../../../../../../../../modules/email/platform/design/live'
 import { act, field, requireAdmin, requireMember } from '../../../access.server'
 
 /**
  * The visual email builder (Owlery's OwlStudio) for one email (a template in format `owl`):
- * the doc, the brand's section library and colours, the test values. Saving is
- * email.template_update, the test email.template_send_test, delete email.template_delete.
+ * the doc, the section library (starters and the company's saved sections) in the email design,
+ * the asset library's images, the test values. Saving is email.template_update, the test
+ * email.template_send_test, delete email.template_delete, "Save as section" email.section_save;
+ * uploads go to /api/mail/asset-upload (email.asset_upload), the AI panels to ./ai/* (drafts
+ * the person saves).
  */
 export const load: PageServerLoad = async ({ locals, params, parent }) => {
   // May redirect below: let the layouts finish first (route-redirects-guard).
@@ -21,16 +26,22 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (template.format !== 'owl') redirect(307, `/m/email/templates/${template.id}`)
   const read = readOwlDoc(template.body)
   if (!read.ok) error(500, `The builder document of “${template.name}” is broken: ${read.reason}`)
-  const [library, brand] = await Promise.all([t.owlLibrary(), t.brand()])
+  const [library, brand, assets] = await Promise.all([builderLibrary(), t.brand(), mailDesign().listAssets()])
   return {
     template: {
       id: template.id,
       name: template.name,
       subject: template.subject,
+      description: template.description ?? '',
+      tags: template.tags,
       doc: read.doc,
       sampleVariables: template.sampleVariables,
     },
-    library: library.sections.map((s) => ({ key: s.key, name: s.name, description: s.description, html: s.html })),
+    library: library.starters,
+    /** The company's saved sections (key = the saved section's id), in the email design. */
+    saved: library.saved,
+    /** The asset library's images and logos (image slots and <img> take their path). */
+    assets: assets.filter((a) => a.kind !== 'font').map((a) => ({ id: a.id, kind: a.kind, name: a.name, path: a.path })),
     brandTokens: brand.tokens,
   }
 }
@@ -53,6 +64,11 @@ function draftFrom(form: FormData) {
     textBody: null,
     layoutId: null,
     sampleVariables,
+    description: field(form, 'description') || null,
+    tags: field(form, 'tags')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean),
   }
 }
 
@@ -74,6 +90,37 @@ export const actions: Actions = {
       await t.updateTemplate(params.id, draftFrom(form))
       const out = await t.sendTest(params.id, me.email)
       return { sentTo: me.email, status: out.status }
+    })
+  },
+  /**
+   * Sends the saved email to any address (Owlery's "send preview"): its test values plus the
+   * recipient's email and the first and last name given (email.send_template).
+   */
+  sendTo: async ({ locals, params, request }) => {
+    await requireAdmin(locals)
+    const form = await request.formData()
+    const to = field(form, 'to')
+    return act('sendTo', 'Sending a marketing email to an address', async () => {
+      const t = emailPlatform().templates
+      const saved = await t.getTemplate(params.id)
+      const firstName = field(form, 'firstName')
+      const lastName = field(form, 'lastName')
+      const variables = { ...saved.sampleVariables, email: to, ...(firstName ? { firstName } : {}), ...(lastName ? { lastName } : {}) }
+      const out = await t.send({ templateId: params.id, to, variables, source: 'test' })
+      return { sentTo: to, status: out.status }
+    })
+  },
+  /** Saves a section of this email to the library (email.section_save; with id: updates that saved section). */
+  saveSection: async ({ locals, request }) => {
+    const me = await requireAdmin(locals)
+    const form = await request.formData()
+    return act('saveSection', 'Saving a section of a marketing email to the library', async () => {
+      const id = field(form, 'id')
+      const s = await mailDesign().saveSection(
+        { ...(id ? { id } : {}), name: field(form, 'name'), description: field(form, 'description') || null, html: String(form.get('html') ?? '') },
+        me.userId,
+      )
+      return { section: { key: s.id, name: s.name, description: s.description ?? '', html: s.html } }
     })
   },
   delete: async ({ locals, params }) => {

@@ -30,7 +30,7 @@ export type LedgerRow = {
   origin: string
   /** The From address; null for webmail. */
   sender: string | null
-  /** 'flow:<id>' or 'api_key:<id>', else null. */
+  /** 'flow:<id>', 'campaign:<id>' or 'api_key:<id>', else null. */
   ref: string | null
 }
 
@@ -256,14 +256,18 @@ const ORIGIN_LABEL: Record<string, string> = { ...SOURCE_LABEL, webmail: 'Person
 function sliceSubject(dimension: SliceDimension, value: string): string {
   if (dimension === 'sender') return `the mail from ${value}`
   if (dimension === 'ref')
-    return value.startsWith('flow:') ? 'this flow’s mail' : 'the mail sent with this API key'
+    return value.startsWith('flow:')
+      ? 'this flow’s mail'
+      : value.startsWith('campaign:')
+        ? 'this campaign’s mail'
+        : 'the mail sent with this API key'
   return `the ${(ORIGIN_LABEL[value] ?? value).toLowerCase()} mail`
 }
 
 /** A slice in a person's words ("Flow", "hello@acme.com", "API key"). */
 export function sliceLabel(dimension: SliceDimension, value: string): string {
   if (dimension === 'sender') return value
-  if (dimension === 'ref') return value.startsWith('flow:') ? 'Flow' : 'API key'
+  if (dimension === 'ref') return value.startsWith('flow:') ? 'Flow' : value.startsWith('campaign:') ? 'Campaign' : 'API key'
   return ORIGIN_LABEL[value] ?? value
 }
 
@@ -272,7 +276,9 @@ function heldSliceMessage(dimension: SliceDimension, value: string, reason: stri
     dimension === 'ref'
       ? value.startsWith('flow:')
         ? 'This flow’s mail is on hold'
-        : 'Mail sent with this API key is on hold'
+        : value.startsWith('campaign:')
+          ? 'This campaign’s mail is on hold'
+          : 'Mail sent with this API key is on hold'
       : dimension === 'sender'
         ? `Mail from ${value} is on hold`
         : `${ORIGIN_LABEL[value] ?? value} is on hold`
@@ -290,7 +296,7 @@ export function reputationRefusal(state: ReputationState, send: SendSlice): stri
     if (state.band === 'paused') return why
     return `Sending is on hold to protect your sender reputation: ${why} Clean the list it went to, then an admin resumes sending under Email › Setup › Reputation.`
   }
-  // Most specific first: the flow or API key, then the sender, then the kind of mail.
+  // Most specific first: the flow, campaign or API key, then the sender, then the kind of mail.
   for (const dimension of ['ref', 'sender', 'origin'] as const) {
     const value = send[dimension]
     if (!value) continue

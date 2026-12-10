@@ -223,6 +223,7 @@ describe('plugin route map', () => {
       '/api/mail/ses-events': 'open',
       '/api/mail/ses-inbound': 'drop',
       '/api/mail/unsubscribe': 'open',
+      '/api/mail/assets': 'open',
     })
     expect(routeOwner('/api/mail/unsubscribe/tok123')).toMatchObject({
       plugin: 'email',

@@ -16,10 +16,19 @@ import {
   mailSenders,
   mailSuppressions,
   mailTemplates,
+  mailQueueState,
+  mailWebhookBusCursor,
+  mailWebhookCalls,
+  mailWebhookEndpoints,
+  mailWebhookOutbox,
   type MailSource,
+  type MessageAttachment,
+  type MessageRecipients,
   type SuppressionReason,
 } from '$lib/server/db/email.schema'
+import { mailAssets, mailDesign, mailSections } from '$lib/server/db/email-design.schema'
 import { mailboxAddresses, mailboxes } from '$lib/server/db/inbox.schema'
+import { mailCampaigns } from '$lib/server/db/email-campaigns.schema'
 import { normalizeEmail } from './suppression'
 
 /**
@@ -57,7 +66,14 @@ export type NewMessage = {
   templateId?: string | null
   contactId?: string | null
   flowId?: string | null
+  campaignId?: string | null
   scheduledAt?: Date | null
+  /** API v1: every To / Cc / Bcc when there is more than the one toAddress (toAddress = the first To). */
+  recipients?: MessageRecipients | null
+  /** API v1: attachments (base64), kept until the mail went out. */
+  attachments?: MessageAttachment[] | null
+  /** API v1: the logged mail this one answers. */
+  inReplyTo?: string | null
   error?: string | null
 }
 
@@ -73,6 +89,8 @@ export type MessageListFilter = {
   excludeSources?: readonly MailSource[]
   /** Matches recipient or subject (case-insensitive). */
   search?: string
+  /** Only messages sent from an address on this domain (a domain-limited API key). */
+  fromDomain?: string
   limit: number
   /** created_at of the last row on the previous page. */
   before?: Date
@@ -247,6 +265,7 @@ export class EmailStore {
         ? [or(ilike(mailMessages.toAddress, `%${f.search}%`), ilike(mailMessages.subject, `%${f.search}%`))!]
         : []),
       ...(f.before ? [lt(mailMessages.createdAt, f.before)] : []),
+      ...(f.fromDomain ? [ilike(mailMessages.fromAddress, `%@${f.fromDomain.replace(/[\\%_]/g, (c) => `\\${c}`)}`)] : []),
     ]
     return (await this.db())
       .select()
@@ -333,6 +352,48 @@ export class EmailStore {
       .where(search ? ilike(mailSuppressions.email, `%${search}%`) : undefined)
       .orderBy(desc(mailSuppressions.createdAt))
       .limit(500)
+  }
+
+  /** One page of the list (Owlery's getSuppressionList): search, reason, newest first; with the total. */
+  async suppressionPage(f: { search?: string; reason?: SuppressionReason; limit: number; offset: number }): Promise<{ rows: SuppressionRow[]; total: number }> {
+    const where = and(
+      ...(f.search ? [ilike(mailSuppressions.email, `%${f.search}%`)] : []),
+      ...(f.reason ? [eq(mailSuppressions.reason, f.reason)] : []),
+    )
+    const db = await this.db()
+    const [rows, [totalRow]] = await Promise.all([
+      db.select().from(mailSuppressions).where(where).orderBy(desc(mailSuppressions.createdAt), asc(mailSuppressions.email)).limit(f.limit).offset(f.offset),
+      db.select({ n: count() }).from(mailSuppressions).where(where),
+    ])
+    return { rows, total: totalRow?.n ?? 0 }
+  }
+
+  /** How many addresses per reason (Owlery's getSuppressionStats). */
+  async suppressionStats(): Promise<Record<SuppressionReason, number>> {
+    const rows = await (await this.db())
+      .select({ reason: mailSuppressions.reason, n: count() })
+      .from(mailSuppressions)
+      .groupBy(mailSuppressions.reason)
+    const out: Record<SuppressionReason, number> = { HARD_BOUNCE: 0, COMPLAINT: 0, MANUAL: 0 }
+    for (const r of rows) out[r.reason] = r.n
+    return out
+  }
+
+  /** Many addresses at once (Owlery's addMultipleSuppressions): an address already listed keeps its reason. Returns how many were new. */
+  async addSuppressions(emails: readonly string[], reason: SuppressionReason, source: string | null): Promise<number> {
+    const unique = [...new Set(emails.map(normalizeEmail))]
+    const db = await this.db()
+    let added = 0
+    for (let i = 0; i < unique.length; i += 1000) {
+      const batch = unique.slice(i, i + 1000)
+      const rows = await db
+        .insert(mailSuppressions)
+        .values(batch.map((email) => ({ email, reason, source })))
+        .onConflictDoNothing({ target: mailSuppressions.email })
+        .returning({ id: mailSuppressions.id })
+      added += rows.length
+    }
+    return added
   }
 
   // ─── sender reputation (plan/mail-reputation.md) ───────────────────────────
@@ -526,10 +587,15 @@ export class EmailStore {
 
 /**
  * Every email-platform table, children first (the e2e harness reset under
- * MAIL_TRANSPORT=fake). Mailboxes go before domains: their addresses hold
+ * MAIL_TRANSPORT=fake). Webhook endpoints go first (their triggers write the outbox). Mailboxes go before domains: their addresses hold
  * domains with ON DELETE RESTRICT (received mail and attachments cascade).
  */
 export const EMAIL_PLATFORM_TABLES = [
+  // Campaigns first: their recipients and list links cascade; their log rows keep campaign_id SET NULL.
+  mailCampaigns,
+  // Webhook endpoints first: while one is active, deleting messages, contacts and domains writes the outbox.
+  mailWebhookCalls,
+  mailWebhookEndpoints,
   mailMessageEvents,
   mailMessages,
   mailSenders,
@@ -539,9 +605,15 @@ export const EMAIL_PLATFORM_TABLES = [
   mailJobs,
   mailTemplates,
   mailLayouts,
+  mailSections,
+  mailAssets,
+  mailDesign,
   mailReputationLedger,
   mailReputationChecks,
   mailReputationResets,
+  mailWebhookOutbox,
+  mailWebhookBusCursor,
+  mailQueueState,
 ] as const
 
 export function defaultEmailStore(): EmailStore {

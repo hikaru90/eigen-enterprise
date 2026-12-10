@@ -947,8 +947,12 @@ export const userApiKey = pgTable(
     isActive: boolean('is_active').notNull().default(true),
     /** Owner ticked "Can send mail": the key may call POST /api/mail/send (migration 0096). */
     mailSend: boolean('mail_send').notNull().default(false),
+    /** Owner/admin ticked "Can manage mail": API v1 contact books, contacts and domains (migration 0278). */
+    mailManage: boolean('mail_manage').notNull().default(false),
     /** "MCP access": the key may call /api/mcp. Off for mail-only keys such as an app's (migration 0098). */
     mcp: boolean('mcp').notNull().default(true),
+    /** A mail key limited to one sender domain (migration 0276): From and analytics only on it; null = any. */
+    mailDomain: text('mail_domain'),
     lastUsedAt: timestamp('last_used_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at')

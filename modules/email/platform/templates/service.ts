@@ -3,7 +3,7 @@ import type { EmailStore, LayoutRow, TemplateRow } from '../store'
 import type { EmailBrand } from './brand'
 import { LAYOUT_FORMATS, TEMPLATE_FORMATS, type LayoutFormat, type TemplateFormat } from '$lib/server/db/email.schema'
 import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mail'
-import { renderTemplate, TemplateRenderError, type RenderOutput } from './render'
+import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
 import { hasOneContentSlot, templateVariables } from './variables'
 import { readOwlDoc } from './owl/doc-schema'
@@ -33,17 +33,51 @@ export type TemplateDraft = {
   textBody: string | null
   layoutId: string | null
   sampleVariables: Record<string, string>
+  /** What the email is for (Owlery's prompt); unchanged when left out. */
+  description?: string | null
+  /** Its tags; unchanged when left out. */
+  tags?: string[]
+}
+
+const TAG_MAX_LENGTH = 40
+const TAG_MAX_COUNT = 20
+
+/** Tags as stored (Owlery's normalizeTemplateTags): trimmed, lower case, unique, at most 20 of 40 characters. */
+export function normalizeTemplateTags(raw: readonly string[]): string[] {
+  const out: string[] = []
+  for (const value of raw) {
+    const tag = String(value).trim().toLowerCase().slice(0, TAG_MAX_LENGTH)
+    if (!tag || out.includes(tag)) continue
+    out.push(tag)
+    if (out.length >= TAG_MAX_COUNT) break
+  }
+  return out
+}
+
+function checkDescription(d: string | null | undefined): string | null {
+  const v = d?.trim() || null
+  if (v && v.length > 2000) throw new TemplateError('The description may be at most 2,000 characters.')
+  return v
 }
 
 export type TemplateSendInput = Omit<SendMailInput, 'subject' | 'html' | 'text' | 'templateId'> & {
   templateId: string
   variables: Record<string, string>
+  /** Replaces the template's subject (a flow's send node, a list's confirmation mail); {{ variables }} work. */
+  subject?: string
 }
 
 export type TemplateServiceDeps = {
   store: EmailStore
   owlery: OwleryService
   brand: () => Promise<EmailBrand>
+  /**
+   * This server's public origin (ORIGIN): a rendered mail's links to mail assets
+   * (/api/mail/assets/…) are made absolute under it, since mail clients have no page origin.
+   */
+  origin?: () => string
+  /** The names of the contact lists whose confirmation mail is this template (deleting it is refused then). */
+  confirmationOf?: (templateId: string) => Promise<string[]>
 }
 
 function checkFormat(format: string): TemplateFormat {
@@ -122,7 +156,14 @@ export class TemplateService {
    * format `owl` — a builder email: the base layout with a heading, a paragraph, a button
    * and the footer, in the brand.
    */
-  async createTemplate(input: { name: string; layoutId: string | null; format?: string }, createdBy: string): Promise<TemplateRow> {
+  async createTemplate(
+    input: { name: string; layoutId: string | null; format?: string; description?: string | null; tags?: string[] },
+    createdBy: string,
+  ): Promise<TemplateRow> {
+    const meta = {
+      ...(input.description !== undefined ? { description: checkDescription(input.description) } : {}),
+      ...(input.tags !== undefined ? { tags: normalizeTemplateTags(input.tags) } : {}),
+    }
     if (input.format !== undefined && checkFormat(input.format) === 'owl') {
       if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
       const { newOwlDoc } = await import('./owl/library')
@@ -135,6 +176,7 @@ export class TemplateService {
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
         createdBy,
+        ...meta,
       })
     }
     const layout = input.layoutId ? await this.getLayout(input.layoutId) : null
@@ -151,6 +193,7 @@ export class TemplateService {
       layoutId: layout?.id ?? null,
       sampleVariables: STARTER_TEMPLATE.sampleVariables,
       createdBy,
+      ...meta,
     })
   }
 
@@ -180,10 +223,25 @@ export class TemplateService {
       textBody: d.textBody?.trim() ? d.textBody : null,
       layoutId: layout?.id ?? null,
       sampleVariables: d.sampleVariables,
+      ...(d.description !== undefined ? { description: checkDescription(d.description) } : {}),
+      ...(d.tags !== undefined ? { tags: normalizeTemplateTags(d.tags) } : {}),
+    })
+  }
+
+  /** Sets a template's tags and/or description (Owlery's setTags / prompt), nothing else. */
+  async setTemplateMeta(id: string, meta: { tags?: string[]; description?: string | null }): Promise<TemplateRow> {
+    await this.getTemplate(id)
+    return this.deps.store.updateTemplate(id, {
+      ...(meta.tags !== undefined ? { tags: normalizeTemplateTags(meta.tags) } : {}),
+      ...(meta.description !== undefined ? { description: checkDescription(meta.description) } : {}),
     })
   }
 
   async deleteTemplate(id: string): Promise<void> {
+    const lists = (await this.deps.confirmationOf?.(id)) ?? []
+    if (lists.length > 0) {
+      throw new TemplateError(`Still the confirmation mail of ${lists.map((n) => `“${n}”`).join(', ')}: choose another one under the list’s Confirmation mail first.`)
+    }
     await this.deps.store.deleteTemplate(id)
   }
 
@@ -234,19 +292,89 @@ export class TemplateService {
     )
   }
 
+  /**
+   * Links to mail assets made absolute under the company's origin (Owlery's absolutize-email-urls):
+   * what leaves the app — a sent mail, an export — must load its images without the app around it.
+   */
+  private absolute(out: RenderOutput): RenderOutput {
+    return withAbsoluteAssets(out, this.deps.origin)
+  }
+
   /** Renders a saved template for sending; refuses missing variables and MJML problems (TemplateRenderError). */
-  async render(templateId: string, variables: Record<string, string>): Promise<RenderOutput> {
-    const t = await this.getTemplate(templateId)
+  async render(templateId: string, variables: Record<string, string>, opts: { subject?: string } = {}): Promise<RenderOutput> {
+    const saved = await this.getTemplate(templateId)
+    const t = opts.subject?.trim() ? { ...saved, subject: opts.subject.trim() } : saved
     const layout = t.layoutId ? await this.getLayout(t.layoutId) : null
     const out = await renderTemplate({ template: t, layout, variables, brand: await this.deps.brand() })
-    return { subject: out.subject, html: out.html, text: out.text }
+    return this.absolute({ subject: out.subject, html: out.html, text: out.text })
+  }
+
+  /**
+   * A saved template as a standalone HTML file (Owlery's template export): rendered with its
+   * sample values (or `variables`), asset links absolute, ready to open in a browser or hand to
+   * another mail tool. Missing variables stay visible as {{name}} and are listed.
+   */
+  async exportHtml(templateId: string, variables?: Record<string, string>): Promise<{ filename: string; subject: string; html: string; text: string; missing: string[] }> {
+    const t = await this.getTemplate(templateId)
+    const out = await this.previewSaved(templateId, variables)
+    if (!out.html.trim()) throw new TemplateError('The email renders to nothing yet; compose it before exporting.')
+    const abs = this.absolute({ subject: out.subject, html: out.html, text: out.text })
+    const filename = `${t.name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'email'}.html`
+    return { filename, ...abs, missing: out.missing }
+  }
+
+  /**
+   * Renders unsaved content (Owlery's /api/to-html): a builder doc (owl), MJML or HTML with its
+   * variables, asset links absolute. Missing variables are refused unless `allowMissing`.
+   */
+  async renderDraft(input: { format: string; body: string; subject?: string; variables: Record<string, string>; allowMissing?: boolean }) {
+    const format = checkFormat(input.format)
+    if (format === 'owl') {
+      const read = readOwlDoc(input.body)
+      if (!read.ok) throw new TemplateError(`The email builder document is broken: ${read.reason}`)
+    }
+    const out = await renderTemplate(
+      { template: { subject: input.subject ?? '', format, body: input.body, textBody: null }, layout: null, variables: input.variables, brand: await this.deps.brand() },
+      { allowMissing: input.allowMissing === true },
+    )
+    return { ...this.absolute({ subject: out.subject, html: out.html, text: out.text }), missing: out.missing, problems: out.problems, ...(out.owl ? { issues: out.owl.issues } : {}) }
   }
 
   /** Send by template id: rendered here, delivered (and logged) by the one send path. */
   async send(input: TemplateSendInput): Promise<SendMailResult> {
-    const { templateId, variables, ...rest } = input
-    const r = await this.render(templateId, variables)
+    const { templateId, variables, subject, ...rest } = input
+    const r = await this.render(templateId, variables, subject ? { subject } : {})
     return this.deps.owlery.send({ ...rest, source: rest.source ?? 'template', templateId, subject: r.subject, html: r.html, text: r.text })
+  }
+
+  /**
+   * A list's confirmation mail as a builder (owl) email: the new-email starter
+   * in the brand, its button leading to {{ confirm_url }} (Owlery's default
+   * double-opt-in content: a line, a Confirm button, why they get it).
+   */
+  async createConfirmationTemplate(name: string, createdBy: string): Promise<TemplateRow> {
+    const { newOwlDoc } = await import('./owl/library')
+    const doc = newOwlDoc((await this.deps.brand()).tokens)
+    const edit = (key: string, from: string, to: string) => {
+      const section = doc.sections.find((x) => x.key === key)
+      if (!section || !section.html.includes(from)) throw new Error(`The owl starter section "${key}" no longer contains ${JSON.stringify(from)}; update createConfirmationTemplate`)
+      section.html = section.html.replace(from, to)
+    }
+    edit('heading', '>Hello friend<', '>Please confirm your subscription<')
+    edit('text', '>Write a short, benefit-focused paragraph here. Keep it to one to three sentences.<', '>Hello {{ firstName | "there" }}, thank you for signing up. Please confirm that you want to receive emails from us.<')
+    edit('cta-button', 'href="https://example.com"', 'href="{{ confirm_url }}"')
+    edit('cta-button', '>Get started<', '>Confirm<')
+    edit('footer-legal', '>You are receiving this email because you signed up for updates.<', '>You are receiving this email because you opted in via our site. If it was not you, ignore it — you will not hear from us again.<')
+    return this.deps.store.insertTemplate({
+      name: name.trim() || 'Confirmation',
+      subject: 'Please confirm your subscription',
+      format: 'owl',
+      body: serializeOwlDoc(doc),
+      textBody: null,
+      layoutId: null,
+      sampleVariables: { ...OWL_SAMPLE_VARIABLES, confirm_url: 'https://example.com/confirm' },
+      createdBy,
+    })
   }
 
   /** The editor's "Send me a test": the saved template with its sample values. */

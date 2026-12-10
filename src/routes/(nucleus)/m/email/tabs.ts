@@ -2,7 +2,7 @@ import type { AreaTab } from '$lib/shell/area-nav'
 
 /**
  * The setup sections: SES account (with its domains), senders, mailboxes (receiving addresses), templates, layouts,
- * logs, suppression, reputation, the API. Mailboxes (the receiving addresses, hello@ and personal ones) moved to the
+ * logs (with the queue that sends), suppression, reputation, the API, webhooks. Mailboxes (the receiving addresses, hello@ and personal ones) moved to the
  * Mailbox mode on 2026-12-10 (wish round 12-10, "Postfach | Studio"); its URL stays /m/email/mailboxes. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
  * they are listed and added under Account now; a domain's DNS page stays at /m/email/domains/<id>. Flows moved to
  * Marketing mail on 2026-11-16 (Contribute d7080d17). Templates and layouts stay here: both transactional and
@@ -18,15 +18,22 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
   // Sender reputation against Amazon SES's criteria, flagged slices, holds (plan/mail-reputation.md, 2026-11-27).
   { id: 'reputation', label: 'Reputation', href: '/m/email/reputation' },
   { id: 'api', label: 'API', href: '/m/email/api' },
+  // Outbound webhooks (Owlery's Webhooks, 2026-12-10): beside the API — both are how the company's own systems
+  // talk to its mail (the API sends and reads numbers; webhooks hear what happened).
+  { id: 'webhooks', label: 'Webhooks', href: '/m/email/webhooks', match: ['/m/email/webhooks'] },
 ]
 
 /**
  * Marketing mail's sections (2026-11-16, Contribute d7080d17): the emails built in the visual builder (Owlery's
- * builder, 2026-12-10, first: what marketing mail is made of), the lists people opted into (was the Lists tab at
- * /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what those flows sent.
+ * builder, 2026-12-10, first: what marketing mail is made of), the campaigns that send one of them to lists
+ * (Owlery's campaigns, 2026-12-10, right after the emails they send), the lists people opted into (was the Lists
+ * tab at /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what was sent.
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
   { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
+  { id: 'campaigns', label: 'Campaigns', href: '/m/email/marketing/campaigns' },
+  // Owlery's design system (2026-12-10): the email design on top of the Brand, the asset library, saved sections.
+  { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
   {
     id: 'lists',
     label: 'Lists',
@@ -35,6 +42,8 @@ export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
   },
   { id: 'flows', label: 'Flows', href: '/m/email/marketing/flows' },
   { id: 'sent', label: 'Sent', href: '/m/email/marketing/sent' },
+  // Owlery's dashboard for marketing mail (2026-12-10): sent, delivered, opened, clicked, bounced, complained per day.
+  { id: 'overview', label: 'Overview', href: '/m/email/marketing/overview' },
 ]
 
 /**
@@ -72,17 +81,17 @@ export function emailTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
   return viewer.isAdmin ? EMAIL_TABS : EMAIL_TABS.filter((t) => t.id !== 'transactional')
 }
 
-/** Marketing mail's sections for this person: what the flows sent is for the owner and admins only, like transactional mail. */
+/** Marketing mail's sections for this person: what the flows and campaigns sent and its numbers are for the owner and admins only, like transactional mail. */
 export function emailMarketingTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
-  return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent')
+  return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent' && t.id !== 'overview')
 }
 
 /**
  * The two modes of the Email area (wish round 12-10, owner: "a toggle between personal mail and mail studio"):
  * - mailbox ("Postfach"): a person's own mail — the inbox (personal and owned shared addresses), Contacts, Mailboxes.
  * - studio: everything the company sends — transactional mail and its log, marketing mail (Owlery's builder,
- *   lists, flows, sent) and how sending is set up (account, domains, senders, templates, layouts, logs,
- *   suppression, reputation, API).
+ *   campaigns, design, lists, flows, sent, overview) and how sending is set up (account, domains, senders,
+ *   templates, layouts, logs, suppression, reputation, API, webhooks).
  * No URL moved; the mode is read from the tab the path belongs to.
  */
 export type EmailMode = 'mailbox' | 'studio'

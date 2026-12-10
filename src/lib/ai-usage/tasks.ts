@@ -23,7 +23,7 @@ export const AI_PRODUCTS = {
   website: { label: 'Website', description: 'Page audience checks and app deploy help.' },
   drive: { label: 'Drive', description: 'Archive and folder suggestions, looking at images and summarising changes between versions.' },
   contribute: { label: 'Contribute', description: 'Judging, scrubbing and summarising wishes and modules.' },
-  email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail.' },
+  email: { label: 'Email', description: 'To-dos, summaries and prepared replies for arrived mail; writing and editing marketing emails in the builder; email design from a website.' },
   speech: { label: 'Speech', description: 'Speech to text and the assistant’s voice.' },
   setup: { label: 'Setup', description: 'Provider connection tests and quality evaluations.' },
 } as const satisfies Record<string, { label: string; description: string }>
@@ -139,6 +139,12 @@ export const AI_TASKS = {
 
   'email.mail_triage': { product: 'email', label: 'To-dos and summaries of arrived mail' },
   'email.mail_reply': { product: 'email', label: 'Prepared replies' },
+  'email.owl_compose_plan': { product: 'email', label: 'Picking the sections of a composed marketing email' },
+  'email.owl_compose': { product: 'email', label: 'Writing a composed marketing email' },
+  'email.owl_copy': { product: 'email', label: 'Writing the copy of a marketing email' },
+  'email.owl_edit': { product: 'email', label: 'Editing a marketing email by instruction' },
+  'email.design_pick': { product: 'email', label: 'Picking email design values from a website' },
+  'email.design_notes': { product: 'email', label: 'Writing email design notes from a website' },
 
   'speech.stt': { product: 'speech', label: 'Speech to text' },
   'speech.tts': { product: 'speech', label: 'Text to speech' },

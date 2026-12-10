@@ -19,17 +19,33 @@ export type SendMailInput = {
    * Who sent it, for the sent-mail log. `system` (the default: sign-in codes,
    * notifications) never stores the body in the log.
    */
-  source?: 'system' | 'agent' | 'api' | 'test' | 'template' | 'flow' | 'double_opt_in'
+  source?: 'system' | 'agent' | 'api' | 'test' | 'template' | 'flow' | 'double_opt_in' | 'campaign'
   /** The API key that sent it (source `api`). */
   apiKey?: { id: string; name: string }
   templateId?: string
   contactId?: string
   flowId?: string
+  /** The campaign this mail is part of (source `campaign`). */
+  campaignId?: string
   /** Extra headers, e.g. List-Unsubscribe. */
   headers?: { name: string; value: string }[]
   /** Send later: the log holds it as "scheduled" and the background job sends it. */
   scheduledAt?: Date
+  /**
+   * API v1 (Owlery's /api/v1/emails): more To recipients after `to`, Cc, Bcc
+   * (one mail, everyone in its headers but Bcc), attachments, and the logged
+   * mail this one answers. Any of them makes the mail go out as raw MIME.
+   */
+  moreTo?: string[]
+  cc?: string[]
+  bcc?: string[]
+  attachments?: SendMailAttachment[]
+  /** A sent-mail log id (mail_messages); In-Reply-To / References point at its Message-ID. */
+  inReplyTo?: string
 }
+
+/** One attachment; content as base64; without contentType it follows from the filename. */
+export type SendMailAttachment = { filename: string; contentType?: string; content: string }
 
 /**
  * The log row id and what happened: sent now, held as scheduled, or not sent

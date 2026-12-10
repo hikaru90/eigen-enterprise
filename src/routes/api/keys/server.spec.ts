@@ -10,6 +10,13 @@ vi.mock('$lib/server/db', () => ({
   getDb: getDbMock,
 }))
 
+vi.mock('$lib/server/api-keys/mail-domain', () => {
+  const INVALID = Symbol('invalid mail domain')
+  return {
+    INVALID,
+    parseMailDomain: async (raw: unknown) => (raw === undefined || raw === null ? null : raw === 'kindred.com' ? 'kindred.com' : INVALID),
+  }
+})
 vi.mock('$lib/server/api-keys/api-key-utils', () => ({
   generateApiKey: generateApiKeyMock,
 }))
@@ -113,6 +120,7 @@ describe('POST /api/keys', () => {
       keyHash: 'hash-abc',
       mailSend: false,
       mcp: true,
+      mailDomain: null,
     })
     expect(await res.json()).toEqual({
       key: 'eigen_raw_secret_key',
@@ -121,6 +129,7 @@ describe('POST /api/keys', () => {
       id: 'key-1',
       mailSend: false,
       mcp: true,
+      mailDomain: null,
     })
   })
 
@@ -160,6 +169,17 @@ describe('POST /api/keys', () => {
     expect(res.status).toBe(201)
     expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ mailSend: true }))
     expect(await res.json()).toMatchObject({ mailSend: true })
+  })
+
+  it('limits a mail key to one sender domain (Owlery: domain-scoped keys); an unknown domain is 400', async () => {
+    const insertChain = insertKeyChain({ id: 'key-d' })
+    getDbMock.mockReturnValue({ insert: vi.fn(() => insertChain) })
+    const res = await POST(postEvent({ body: { name: 'shop', mailSend: true, mailDomain: 'kindred.com' } }))
+    expect(res.status).toBe(201)
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({ mailDomain: 'kindred.com' }))
+    expect(await res.json()).toMatchObject({ mailDomain: 'kindred.com' })
+    const bad = await POST(postEvent({ body: { name: 'shop', mailSend: true, mailDomain: 'other.com' } }))
+    expect(bad.status).toBe(400)
   })
 
   it('rejects a non-boolean mailSend', async () => {

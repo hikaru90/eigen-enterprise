@@ -4,7 +4,9 @@ import { eq, and } from 'drizzle-orm'
 import { generateApiKey } from '$lib/server/api-keys/api-key-utils'
 import { getDb } from '$lib/server/db'
 import { userApiKey } from '$lib/server/db/schema'
+import { isUserAdmin } from '$lib/server/auth/user-role'
 import { jsonError } from '$lib/server/http/api-error'
+import { INVALID, parseMailDomain } from '$lib/server/api-keys/mail-domain'
 
 export const POST: RequestHandler = async (event) => {
   const user = event.locals.user
@@ -25,6 +27,22 @@ export const POST: RequestHandler = async (event) => {
   if (mailSend && event.locals.apiKeyAuth) {
     return jsonError('Only the owner (signed in) can create a key that can send mail', 403)
   }
+  // A mail key limited to one sender domain (Owlery's domain-scoped keys); null / absent = any domain.
+  const mailDomain = await parseMailDomain(body.mailDomain)
+  if (mailDomain === INVALID) {
+    return jsonError('mailDomain must be one of your sender domains (Email › Setup › Account) or null', 400)
+  }
+  if (mailDomain && event.locals.apiKeyAuth) {
+    return jsonError('Only the owner (signed in) can limit a key to a sender domain', 403)
+  }
+  const mailManage = body.mailManage === undefined ? false : body.mailManage
+  if (typeof mailManage !== 'boolean') {
+    return jsonError('mailManage must be true or false', 400)
+  }
+  // "Can manage mail" (API v1 contact books, contacts, domains): an admin's own act, never a key's.
+  if (mailManage && (event.locals.apiKeyAuth || !(await isUserAdmin(user.id)))) {
+    return jsonError('Only the owner or an admin (signed in) can create a key that can manage mail', 403)
+  }
   const name =
     typeof body.name === 'string' && body.name.trim().length > 0 ? body.name.trim() : 'default'
 
@@ -39,11 +57,13 @@ export const POST: RequestHandler = async (event) => {
       keyPrefix: prefix,
       keyHash: hash,
       mailSend,
+      mailManage,
       mcp,
+      mailDomain,
     })
     .returning({ id: userApiKey.id })
 
-  return json({ key: raw, prefix, name, id: inserted.id, mailSend, mcp }, { status: 201 })
+  return json({ key: raw, prefix, name, id: inserted.id, mailSend, mailManage, mcp, mailDomain }, { status: 201 })
 }
 
 export const GET: RequestHandler = async (event) => {
@@ -60,7 +80,9 @@ export const GET: RequestHandler = async (event) => {
       keyPrefix: userApiKey.keyPrefix,
       isActive: userApiKey.isActive,
       mailSend: userApiKey.mailSend,
+      mailManage: userApiKey.mailManage,
       mcp: userApiKey.mcp,
+      mailDomain: userApiKey.mailDomain,
       lastUsedAt: userApiKey.lastUsedAt,
       createdAt: userApiKey.createdAt,
     })

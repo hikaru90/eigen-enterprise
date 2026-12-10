@@ -1,7 +1,7 @@
 import type { ExportFile } from './run'
 import type postgres from 'postgres'
 import { join } from 'node:path'
-import { driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
+import { areaBlobStoreVia, driveBlobStoreVia } from '$lib/server/drive-files/live-storage'
 import { diskBlobStore, driveBlobKey, resolveDriveStorageDir, type BlobStore } from '$lib/server/drive-files/storage'
 import { env } from '$lib/server/env/private-env'
 import { safeSegment } from './paths'
@@ -15,7 +15,7 @@ export { safeSegment }
  *   folder tree, with its current bytes;
  * - `files/blobs/<store>/<sha256>`: every other stored blob the tables point
  *   at by sha256 (older revisions, trashed files, brand social media, profile
- *   pictures, the company logo), so `data/` can be put back together exactly.
+ *   pictures, the company logo, marketing mail's images and fonts), so `data/` can be put back together exactly.
  * A DM's attachments are a DM's (rules.ts): they are not in it. A blob a table
  * points at but the disk doesn't have stops the export — never a silent gap.
  *
@@ -107,5 +107,12 @@ export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<Expo
       const open = await present(diskBlobStore(join(root, store), key), sha256, `${store} blob ${sha256}`)
       yield { path: `blobs/${store}/${sha256}`, open }
     }
+  }
+
+  // Marketing mail's public images and fonts (mail_assets): the disk or the bucket, like Drive's own.
+  const mailAssets = areaBlobStoreVia(sql, 'mail-assets', env)
+  for (const { sha256 } of await sql.unsafe<{ sha256: string }[]>(`SELECT DISTINCT sha256 FROM mail_assets ORDER BY 1`)) {
+    const open = await present(mailAssets, sha256, `mail-assets blob ${sha256}`)
+    yield { path: `blobs/mail-assets/${sha256}`, open }
   }
 }
