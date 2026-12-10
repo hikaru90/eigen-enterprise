@@ -125,6 +125,9 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       scope: z.enum(['element', 'section']).optional(),
     })
     .strict()
+  const setMeta = z
+    .object({ id: z.uuid(), tags: z.array(z.string().max(40)).max(20).optional(), description: z.string().max(2000).nullable().optional() })
+    .strict()
   const sectionAiEdit = z.object({ id: z.uuid(), instruction: z.string().trim().min(1).max(4000), reapply: z.boolean().default(false) }).strict()
   const exportInput = z.object({ id: z.uuid(), variables: z.record(z.string(), z.string()).optional() }).strict()
   const renderInput = z
@@ -351,7 +354,9 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       handler: async (ctx, input) => {
         const i = composeInput.parse(input)
         const p = await platform()
-        const target = i.id ? await owlTemplate(i.id) : await owlTemplate((await p.templates.createTemplate({ name: i.name!, layoutId: null, format: 'owl' }, ctx.principal.id)).id)
+        const target = i.id
+          ? await owlTemplate(i.id)
+          : await owlTemplate((await p.templates.createTemplate({ name: i.name!, layoutId: null, format: 'owl', description: i.description }, ctx.principal.id)).id)
         const lib = await library()
         const out = await (await ai()).compose(
           { description: i.description, templateName: target.t.name, subject: target.t.subject, shell: lib.shell, library: [...lib.saved, ...lib.starters] },
@@ -375,7 +380,10 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       handler: async (ctx, input) => {
         const i = copyInput.parse(input)
         const { t, doc } = await owlTemplate(i.id)
-        const out = await (await ai()).writeCopy({ doc, templateName: t.name, subject: t.subject, prompt: i.prompt, ...(i.sectionId ? { sectionId: i.sectionId } : {}) }, { userId: ctx.principal.id })
+        const out = await (await ai()).writeCopy(
+          { doc, templateName: t.name, subject: t.subject, prompt: i.prompt, ...(t.description ? { description: t.description } : {}), ...(i.sectionId ? { sectionId: i.sectionId } : {}) },
+          { userId: ctx.principal.id },
+        )
         await saveOwl(t, out.doc)
         return { id: t.id, slots: out.copy.slots, preheader: out.copy.preheader ?? null, suggestedSubject: out.copy.subject ?? null, ignored: out.copy.ignored }
       },
@@ -394,11 +402,27 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
         const i = editInput.parse(input)
         const { t, doc } = await owlTemplate(i.id)
         const out = await (await ai()).edit(
-          { doc, instruction: i.instruction, templateName: t.name, subject: t.subject, ...(i.sectionId ? { sectionId: i.sectionId } : {}), ...(i.owlId ? { owlId: i.owlId } : {}), ...(i.scope ? { scope: i.scope } : {}) },
+          { doc, instruction: i.instruction, templateName: t.name, subject: t.subject, ...(t.description ? { description: t.description } : {}), ...(i.sectionId ? { sectionId: i.sectionId } : {}), ...(i.owlId ? { owlId: i.owlId } : {}), ...(i.scope ? { scope: i.scope } : {}) },
           { userId: ctx.principal.id },
         )
         await saveOwl(t, out.doc)
         return { id: t.id, part: out.part, sections: out.doc.sections.map((s) => ({ id: s.id, key: s.key, label: s.label })) }
+      },
+    },
+    {
+      name: 'email.template_set_meta',
+      module: EMAIL_MODULE_ID,
+      summary:
+        'Set a template’s tags (replacing them; lower case, at most 20) and/or its description (what the email is for — the builder AI’s default brief; null clears it). Nothing else changes.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: () => 'Changed the tags or description of a mail template',
+      inputSchema: setMeta,
+      permission: ROLES,
+      handler: async (_ctx, input) => {
+        const i = setMeta.parse(input)
+        const t = await (await platform()).templates.setTemplateMeta(i.id, { ...(i.tags ? { tags: i.tags } : {}), ...(i.description !== undefined ? { description: i.description } : {}) })
+        return { id: t.id, tags: t.tags, description: t.description }
       },
     },
     {

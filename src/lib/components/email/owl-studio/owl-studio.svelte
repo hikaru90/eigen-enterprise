@@ -20,7 +20,9 @@
   import Copy from '@lucide/svelte/icons/copy'
   import Layers from '@lucide/svelte/icons/layers'
   import Monitor from '@lucide/svelte/icons/monitor'
+  import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus'
   import Pencil from '@lucide/svelte/icons/pencil'
+  import Sparkles from '@lucide/svelte/icons/sparkles'
   import Plus from '@lucide/svelte/icons/plus'
   import Smartphone from '@lucide/svelte/icons/smartphone'
   import Trash2 from '@lucide/svelte/icons/trash-2'
@@ -70,6 +72,9 @@
     type StyleRow,
   } from '../../../../../modules/email/platform/templates/owl/studio-client'
   import { tokenRefs } from '../../../../../modules/email/platform/templates/owl/token-refs'
+  import * as Dialog from '$lib/components/ui/dialog'
+  import AssetPicker, { type OwlStudioAsset } from './asset-picker.svelte'
+  import OwlAiDialog, { type OwlAiResult, type OwlAiTarget } from './owl-ai-dialog.svelte'
   import StyleColorCombobox from './style-color-combobox.svelte'
   import StylePropertyCombobox from './style-property-combobox.svelte'
 
@@ -81,24 +86,61 @@
    * attributes, HTML source) with the selected section's content slots. Every change goes
    * through `setDoc`, which reports the doc to the page and schedules a recompile — no
    * `$effect`. The page owns saving, the subject, the test values and the compile itself
-   * (`compile`, the preview API).
+   * (`compile`, the preview API). Ported in full (2026-12-10): the company's saved sections in the
+   * library and "Save as section", image slots and <img> elements picked from the asset library or
+   * uploaded (drop or choose), and the AI (build from a description, write copy, edit the email, a
+   * section or an element by instruction, streamed) — every result lands in the unsaved doc.
    */
   let {
     doc: initialDoc,
     library,
+    saved: initialSaved = [],
+    assets: initialAssets = [],
     brandTokens,
+    canEdit = false,
+    aiEndpoint = null,
+    name = '',
+    subject = '',
+    description = '',
     compile,
     onchange,
+    onsubject,
+    saveSection,
   }: {
     doc: OwlDoc
     library: OwlStudioSection[]
+    /** The company's saved sections (key = the saved section's id), in the email design. */
+    saved?: OwlStudioSection[]
+    /** The asset library's images and logos. */
+    assets?: OwlStudioAsset[]
     brandTokens: Record<string, string>
+    /** The owner or an admin: may upload, save sections and use the AI. */
+    canEdit?: boolean
+    /** The email's AI routes (…/emails/<id>/ai); null hides the AI. */
+    aiEndpoint?: string | null
+    name?: string
+    subject?: string
+    /** What the email is for (the AI's default brief). */
+    description?: string
     /** Renders the doc (the preview API); the page shows a failure with its report. */
     compile: (doc: OwlDoc) => Promise<{ ok: true; preview: OwlStudioPreview } | { ok: false; error: string }>
     onchange: (doc: OwlDoc) => void
+    /** The AI suggested a subject (compose). */
+    onsubject?: (subject: string) => void
+    /** Saves a section to the library (email.section_save); with `id`, updates that saved section. */
+    saveSection?: (input: { id?: string; name: string; description: string; html: string }) => Promise<{ ok: true; section: OwlStudioSection } | { ok: false; error: string }>
   } = $props()
 
   let currentDoc = $state<OwlDoc>(untrack(() => JSON.parse(JSON.stringify(initialDoc)) as OwlDoc))
+  let savedSections = $state<OwlStudioSection[]>(untrack(() => [...initialSaved]))
+  let assetList = $state<OwlStudioAsset[]>(untrack(() => [...initialAssets]))
+  let aiTarget = $state<OwlAiTarget | null>(null)
+  let saveTarget = $state<OwlSection | null>(null)
+  let saveName = $state('')
+  let saveDescription = $state('')
+  let saveBusy = $state(false)
+  let saveError = $state<string | null>(null)
+  let saveNotice = $state<string | null>(null)
   let selectedId = $state<string | null>(untrack(() => initialDoc.sections[0]?.id ?? null))
   let selectedOwlId = $state<string | null>(null)
   let renamingSectionId = $state<string | null>(null)
@@ -584,6 +626,84 @@
     setDoc({ ...currentDoc, sections: currentDoc.sections.map((s) => (s.id === id ? { ...s, label } : s)) })
   }
 
+  // ─── assets, saved sections, AI ────────────────────────────────────────────
+
+  function assetUploaded(asset: OwlStudioAsset) {
+    if (!assetList.some((a) => a.id === asset.id)) assetList = [asset, ...assetList]
+  }
+
+  /** The saved section a section was taken from (its key is the saved section's id). */
+  function savedOf(section: OwlSection): OwlStudioSection | null {
+    return savedSections.find((s) => s.key === section.key) ?? null
+  }
+
+  function openSave(section: OwlSection) {
+    const linked = savedOf(section)
+    saveTarget = section
+    saveName = linked?.name ?? section.label
+    saveDescription = linked?.description ?? ''
+    saveError = null
+  }
+
+  async function runSave() {
+    const section = saveTarget
+    if (!section || !saveSection) return
+    if (!saveName.trim()) {
+      saveError = m.email_section_name_required()
+      return
+    }
+    saveBusy = true
+    saveError = null
+    const linked = savedOf(section)
+    const out = await saveSection({ ...(linked ? { id: linked.key } : {}), name: saveName.trim(), description: saveDescription.trim(), html: section.html })
+    saveBusy = false
+    if (!out.ok) {
+      saveError = out.error
+      return
+    }
+    const entry = out.section
+    savedSections = savedSections.some((s) => s.key === entry.key) ? savedSections.map((s) => (s.key === entry.key ? entry : s)) : [entry, ...savedSections]
+    // The email's section now comes from the saved one (so a later change can be reapplied to it).
+    setDoc({ ...currentDoc, sections: currentDoc.sections.map((s) => (s.id === section.id ? { ...s, key: entry.key, label: entry.name } : s)) })
+    saveNotice = linked ? m.email_section_updated({ name: entry.name }) : m.email_section_saved({ name: entry.name })
+    saveTarget = null
+  }
+
+  /** A finished AI run: the changed email replaces the doc (unsaved), the selection follows. */
+  function applyAi(result: OwlAiResult) {
+    const target = aiTarget
+    setDoc(result.doc)
+    if (result.subject && onsubject) onsubject(result.subject)
+    if (target?.kind === 'section' && result.doc.sections.some((s) => s.id === target.sectionId)) {
+      selectedId = target.sectionId
+    } else if (target?.kind !== 'element' || !selectedId || !result.doc.sections.some((s) => s.id === selectedId)) {
+      selectedId = result.doc.sections[0]?.id ?? null
+    }
+    selectedOwlId = target?.kind === 'element' && result.doc.shell.concat(...result.doc.sections.map((s) => s.html)).includes(`${OWL.id}="${target.owlId}"`) ? target.owlId : null
+    selectedMarkedEl = null
+    refreshInspector()
+  }
+
+  /** The image an <img> shows: its slot value, else its src attribute. */
+  function imageSrcOf(snap: InspectorSnapshot): string {
+    if (snap.slotName) {
+      const v = currentDoc.slotValues[snap.owlId] ?? currentDoc.slotValues[snap.slotName]
+      if (typeof v === 'string') return v
+    }
+    return snap.attrRows.find((r) => r.name === 'src')?.value ?? ''
+  }
+
+  function setImageSrc(snap: InspectorSnapshot, src: string) {
+    if (snap.slotName && snap.slotType === 'image') {
+      setSlot(snap.owlId, src)
+      refreshInspector()
+      return
+    }
+    const rows = attrRows.some((r) => r.name === 'src') ? attrRows.map((r) => (r.name === 'src' ? { ...r, value: src } : r)) : [...attrRows, { name: 'src', value: src }]
+    attrRows = rows
+    applyToOwlId(snap.owlId, { attrRows: rows })
+  }
+
   /** A section's rendered root as a document for its thumbnail (sandboxed iframe, scaled). */
   function thumbDoc(sectionId: string): string {
     const html = preview?.sectionHtml[sectionId]
@@ -605,14 +725,37 @@
         <Layers class="size-4 text-muted-foreground" />
         {m.email_owl_sections()}
       </h2>
-      <Button size="sm" variant="outline" onclick={() => (addOpen = !addOpen)} aria-expanded={addOpen} data-testid="owl-add">
-        <Plus />
-        {m.email_owl_add()}
-      </Button>
+      <div class="flex items-center gap-1">
+        {#if aiEndpoint && canEdit}
+          <Button size="sm" variant="outline" onclick={() => (aiTarget = { kind: 'email' })} title={m.email_ai_open_email()} data-testid="owl-ai">
+            <Sparkles />
+            {m.email_ai_button()}
+          </Button>
+        {/if}
+        <Button size="sm" variant="outline" onclick={() => (addOpen = !addOpen)} aria-expanded={addOpen} data-testid="owl-add">
+          <Plus />
+          {m.email_owl_add()}
+        </Button>
+      </div>
     </div>
+    {#if saveNotice}<p class="mb-2 text-xs text-muted-foreground" role="status" data-testid="owl-section-saved">{saveNotice}</p>{/if}
 
     {#if addOpen}
       <div class="mb-3 max-h-72 space-y-0.5 overflow-auto rounded-md border border-border p-1.5" data-testid="owl-library">
+        {#if savedSections.length > 0}
+          <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_saved_sections()}</p>
+          {#each savedSections as saved (saved.key)}
+            <button
+              type="button"
+              class="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+              onclick={() => addSection(saved)}
+              data-testid={`owl-saved-${saved.key}`}
+            >
+              <span class="block font-medium">{saved.name}</span>
+              {#if saved.description}<span class="block text-xs text-muted-foreground">{saved.description}</span>{/if}
+            </button>
+          {/each}
+        {/if}
         <p class="px-1.5 py-1 text-xs font-medium text-muted-foreground">{m.email_owl_library()}</p>
         {#each library as starter (starter.key)}
           <button
@@ -723,6 +866,29 @@
                   <button type="button" class={iconButton} aria-label={m.email_owl_move_up()} title={m.email_owl_move_up()} disabled={i === 0} onclick={() => moveSection(section.id, -1)}><ChevronUp class="size-3.5" /></button>
                   <button type="button" class={iconButton} aria-label={m.email_owl_move_down()} title={m.email_owl_move_down()} disabled={i === currentDoc.sections.length - 1} onclick={() => moveSection(section.id, 1)}><ChevronDown class="size-3.5" /></button>
                   <button type="button" class={iconButton} aria-label={m.email_owl_duplicate()} title={m.email_owl_duplicate()} onclick={() => duplicateSection(section)}><Copy class="size-3.5" /></button>
+                  {#if canEdit && saveSection}
+                    <button
+                      type="button"
+                      class={iconButton}
+                      aria-label={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
+                      title={savedOf(section) ? m.email_section_update_button() : m.email_section_save_button()}
+                      onclick={() => openSave(section)}
+                      data-testid={`owl-save-section-${i}`}><BookmarkPlus class="size-3.5" /></button
+                    >
+                  {/if}
+                  {#if aiEndpoint && canEdit}
+                    <button
+                      type="button"
+                      class={iconButton}
+                      aria-label={m.email_ai_open_section()}
+                      title={m.email_ai_open_section()}
+                      onclick={() => {
+                        selectSection(section)
+                        aiTarget = { kind: 'section', sectionId: section.id, label: section.label }
+                      }}
+                      data-testid={`owl-ai-section-${i}`}><Sparkles class="size-3.5" /></button
+                    >
+                  {/if}
                   <button
                     type="button"
                     class="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -868,6 +1034,33 @@
           </nav>
         {/if}
 
+        {#if aiEndpoint && canEdit}
+          <Button
+            size="xs"
+            variant="outline"
+            onclick={() => {
+              if (inspector) aiTarget = { kind: 'element', owlId: inspector.owlId, label: `<${inspector.tag}>` }
+            }}
+            data-testid="owl-ai-element"><Sparkles />{m.email_ai_open_element()}</Button
+          >
+        {/if}
+
+        {#if inspector.tag.toLowerCase() === 'img'}
+          {@const snap = inspector}
+          <div>
+            <p class="mb-1 text-xs font-medium">{m.email_owl_image()}</p>
+            <AssetPicker
+              value={imageSrcOf(snap)}
+              assets={assetList}
+              kind={snap.slotName?.startsWith('logo') ? 'logo' : 'image'}
+              canUpload={canEdit}
+              onpick={(src) => setImageSrc(snap, src)}
+              onuploaded={assetUploaded}
+              testid="owl-img-picker"
+            />
+          </div>
+        {/if}
+
         <div>
           <p class="mb-1 text-xs font-medium">{m.email_owl_content()}</p>
           {#if inspector.slotName}
@@ -979,7 +1172,7 @@
                 data-testid={`owl-slot-${slot.name}`}
               />
               <p class="text-[0.7rem] text-muted-foreground">{m.email_owl_markdown_hint()}</p>
-            {:else if slot.type === 'url' || slot.type === 'image'}
+            {:else if slot.type === 'url'}
               <Input
                 id={fieldId}
                 type="url"
@@ -988,7 +1181,17 @@
                 oninput={(e) => setSlot(slot.owlId, e.currentTarget.value)}
                 data-testid={`owl-slot-${slot.name}`}
               />
-              {#if slot.type === 'image'}<p class="text-[0.7rem] text-muted-foreground">{m.email_owl_image_url_hint()}</p>{/if}
+            {:else if slot.type === 'image'}
+              <AssetPicker
+                value={typeof value === 'string' ? value : ''}
+                assets={assetList}
+                kind={slot.name.startsWith('logo') ? 'logo' : 'image'}
+                canUpload={canEdit}
+                onpick={(src) => setSlot(slot.owlId, src)}
+                onuploaded={assetUploaded}
+                testid={`owl-slot-${slot.name}`}
+              />
+              <p class="text-[0.7rem] text-muted-foreground">{m.email_owl_image_hint()}</p>
             {:else if slot.type === 'color'}
               <StyleColorCombobox
                 value={typeof value === 'string' ? value : ''}
@@ -1013,3 +1216,45 @@
     {/if}
   </section>
 </div>
+
+{#if aiTarget && aiEndpoint}
+  <OwlAiDialog
+    target={aiTarget}
+    endpoint={aiEndpoint}
+    {name}
+    {subject}
+    {description}
+    getDoc={() => currentDoc}
+    onapply={applyAi}
+    onclose={() => (aiTarget = null)}
+  />
+{/if}
+
+{#if saveTarget}
+  <Dialog.Root
+    open={true}
+    onOpenChange={(open) => {
+      if (!open && !saveBusy) saveTarget = null
+    }}
+  >
+    <Dialog.Content class="max-w-md grid-cols-[minmax(0,1fr)]" data-testid="owl-save-section-dialog">
+      <Dialog.Header>
+        <Dialog.Title>{saveTarget && savedOf(saveTarget) ? m.email_section_update_title() : m.email_section_save_title()}</Dialog.Title>
+        <Dialog.Description>{m.email_section_save_intro()}</Dialog.Description>
+      </Dialog.Header>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">{m.coworkers_field_name()}</span>
+        <Input bind:value={saveName} disabled={saveBusy} data-testid="owl-save-section-name" />
+      </label>
+      <label class="grid gap-1.5 text-sm">
+        <span class="font-medium">{m.email_section_description()}</span>
+        <Textarea rows={2} bind:value={saveDescription} disabled={saveBusy} placeholder={m.email_section_description_placeholder()} />
+      </label>
+      {#if saveError}<p class="text-sm text-destructive" role="alert">{saveError}</p>{/if}
+      <Dialog.Footer>
+        <Button variant="outline" disabled={saveBusy} onclick={() => (saveTarget = null)}>{m.email_ai_close()}</Button>
+        <Button disabled={saveBusy || !saveName.trim()} onclick={() => void runSave()} data-testid="owl-save-section-confirm">{m.email_section_save_confirm()}</Button>
+      </Dialog.Footer>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}

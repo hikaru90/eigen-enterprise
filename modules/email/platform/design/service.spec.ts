@@ -57,7 +57,7 @@ function setup(templates: TemplateRow[] = []) {
 }
 
 function owlRow(id: string, name: string, doc: OwlDoc): TemplateRow {
-  return { id, name, subject: 'Hi', format: 'owl', body: serializeOwlDoc(doc), textBody: null, layoutId: null, sampleVariables: {}, createdBy: 'u1', createdAt: new Date(), updatedAt: new Date() }
+  return { id, name, subject: 'Hi', format: 'owl', body: serializeOwlDoc(doc), textBody: null, layoutId: null, sampleVariables: {}, description: null, tags: [], createdBy: 'u1', createdAt: new Date(), updatedAt: new Date() }
 }
 
 describe('sniffMailAssetType', () => {

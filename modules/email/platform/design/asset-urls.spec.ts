@@ -5,6 +5,7 @@ import {
   mailAssetIdsIn,
   mailAssetPath,
   mailAssetUrl,
+  normalizeMailAssetSrc,
   relativizeMailAssetUrls,
 } from './asset-urls'
 
@@ -67,5 +68,13 @@ describe('absolutizeMailAssetUrls', () => {
 describe('mailAssetIdsIn', () => {
   it('lists each linked asset once', () => {
     expect(mailAssetIdsIn(`<img src="/api/mail/assets/${ID}"><img src="https://x.io/api/mail/assets/${ID}"><i style="url(/api/mail/assets/${ID2})">`)).toEqual([ID, ID2])
+  })
+})
+
+describe('normalizeMailAssetSrc', () => {
+  it('wraps a bare asset id as its path; leaves paths and URLs alone', () => {
+    expect(normalizeMailAssetSrc(ID)).toBe(`/api/mail/assets/${ID}`)
+    expect(normalizeMailAssetSrc(`/api/mail/assets/${ID}`)).toBe(`/api/mail/assets/${ID}`)
+    expect(normalizeMailAssetSrc('https://cdn.example/logo.png')).toBe('https://cdn.example/logo.png')
   })
 })

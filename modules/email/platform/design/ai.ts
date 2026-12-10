@@ -184,6 +184,8 @@ export function parseCopyJson(raw: string, slotTypes: Map<string, string>, asset
 export function buildCopyMessages(input: {
   templateName: string
   subject: string
+  /** What the email is for (the template's description). */
+  description?: string
   contexts: OwlSectionContext[]
   target: OwlSectionContext | null
   allowed: Array<{ name: string; type: string; label?: string }>
@@ -210,6 +212,7 @@ export function buildCopyMessages(input: {
     '# Email',
     `Name: ${input.templateName}`,
     `Subject: ${input.subject || '(not set)'}`,
+    ...(input.description?.trim() ? [`What it is for: ${input.description.trim()}`] : []),
     '',
     '# Copy for',
     input.target ? `The section “${input.target.label}” only.` : 'The whole email: every section.',
@@ -254,7 +257,7 @@ export class OwlAi {
 
   /** Writes the copy of an email's slots (or one section's). Does not save. */
   async writeCopy(
-    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string },
+    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string; description?: string },
     run: OwlAiRun,
   ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
     const emit = run.emit ?? (() => {})
@@ -270,6 +273,7 @@ export class OwlAi {
     const messages = buildCopyMessages({
       templateName: input.templateName,
       subject: input.subject,
+      ...(input.description ? { description: input.description } : {}),
       contexts,
       target,
       allowed: [...slotTypes].map(([name, type]) => ({ name, type })),
@@ -360,6 +364,7 @@ export class OwlAi {
       owlId?: string
       scope?: ComponentPiScope
       sessionId?: string
+      description?: string
     },
     run: OwlAiRun,
   ): Promise<{ doc: OwlDoc; sessionId: string; part: 'section' | 'element' | 'email' }> {
@@ -401,7 +406,7 @@ export class OwlAi {
         instruction,
       ].join('\n'),
     }
-    const system = editSystemPrompt(rule, design, input.templateName, input.subject)
+    const system = editSystemPrompt(rule, design, input.templateName, input.subject, input.description)
     const messages: ChatMessage[] = session ? [...session.messages, turn] : [{ role: 'system', content: system }, turn]
     if (!session) emit({ type: 'system', content: system })
     emit({ type: 'context', content: turn.content })
@@ -469,13 +474,14 @@ const ELEMENT_RULE =
 const SECTION_RULE =
   'Preserve data-owl-component and data-owl-role="section" on the section root element (one root). Preserve every data-owl-id on elements you keep and the data-owl-slot annotations of the content, plus the dark-mode scaffold (owll-* classes, data-ogsc/data-ogsb).'
 
-function editSystemPrompt(rule: string, design: OwlAiDesign, name: string, subject: string): string {
+function editSystemPrompt(rule: string, design: OwlAiDesign, name: string, subject: string, description?: string): string {
   return [
     'You edit the HTML of a marketing email in a visual email builder (Owl HTML: table-based email HTML with data-owl-* annotations).',
     ...SHARED_RULES,
     rule,
     '',
     `# Email: ${name}${subject ? ` — subject “${subject}”` : ''}`,
+    ...(description?.trim() ? [`What it is for: ${description.trim()}`] : []),
     '',
     designBlock(design),
     '',

@@ -27,6 +27,8 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
   { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
+  // Owlery's design system (2026-12-10): the email design on top of the Brand, the asset library, saved sections.
+  { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
   {
     id: 'lists',
     label: 'Lists',

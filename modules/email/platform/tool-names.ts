@@ -36,6 +36,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.template_create',
   'email.template_update',
   'email.template_send_test',
+  'email.template_set_meta',
   'email.template_ai_compose',
   'email.template_ai_copy',
   'email.template_ai_edit',

@@ -25,6 +25,12 @@ export function mailAssetUrl(id: string, origin: string): string {
 const ABSOLUTE = /https?:\/\/[^/"'\s)]+\/(api\/mail\/assets\/[A-Za-z0-9_-]+)/gi
 const ROOT_RELATIVE = /(^|[\s"'(=])\/(api\/mail\/assets\/[A-Za-z0-9_-]+)/g
 
+/** A bare asset id (an image slot set to just the id) becomes its path; anything else stays (Owlery's normalizeDesignAssetSrc). */
+export function normalizeMailAssetSrc(value: string): string {
+  const v = value.trim()
+  return MAIL_ASSET_ID.test(v) ? mailAssetPath(v) : value
+}
+
 /** True when the text links to a mail asset (relative or absolute). */
 export function hasMailAssetUrls(text: string): boolean {
   return text.includes('/api/mail/assets/')

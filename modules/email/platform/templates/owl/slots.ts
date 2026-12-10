@@ -16,6 +16,7 @@ import { normalizeDocument } from './normalize'
 import { OWL, OWL_SLOT_TYPES, type OwlSlot, type OwlSlotType, type OwlSlotValues } from './format'
 import { renderOwlMarkdown, type OwlMarkdownOptions } from './markdown'
 import { mergeStyleDecls, removeStyleDecls } from './style'
+import { normalizeMailAssetSrc } from '../../design/asset-urls'
 
 function slotTypeOf(el: Element): OwlSlotType {
   const raw = el.getAttribute(OWL.slotType) ?? 'text'
@@ -115,8 +116,8 @@ export function applySlotValues(
         break
       }
       case 'image': {
-        // A public image URL: eigenEnterprise has no public asset store, so image slots take URLs.
-        el.setAttribute('src', String(value))
+        // An asset of the email asset library (its path; a bare id is made one) or a public https URL.
+        el.setAttribute('src', normalizeMailAssetSrc(String(value)))
         break
       }
       case 'color': {

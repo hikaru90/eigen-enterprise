@@ -34,6 +34,31 @@ export type TemplateDraft = {
   textBody: string | null
   layoutId: string | null
   sampleVariables: Record<string, string>
+  /** What the email is for (Owlery's prompt); unchanged when left out. */
+  description?: string | null
+  /** Its tags; unchanged when left out. */
+  tags?: string[]
+}
+
+const TAG_MAX_LENGTH = 40
+const TAG_MAX_COUNT = 20
+
+/** Tags as stored (Owlery's normalizeTemplateTags): trimmed, lower case, unique, at most 20 of 40 characters. */
+export function normalizeTemplateTags(raw: readonly string[]): string[] {
+  const out: string[] = []
+  for (const value of raw) {
+    const tag = String(value).trim().toLowerCase().slice(0, TAG_MAX_LENGTH)
+    if (!tag || out.includes(tag)) continue
+    out.push(tag)
+    if (out.length >= TAG_MAX_COUNT) break
+  }
+  return out
+}
+
+function checkDescription(d: string | null | undefined): string | null {
+  const v = d?.trim() || null
+  if (v && v.length > 2000) throw new TemplateError('The description may be at most 2,000 characters.')
+  return v
 }
 
 export type TemplateSendInput = Omit<SendMailInput, 'subject' | 'html' | 'text' | 'templateId'> & {
@@ -128,7 +153,14 @@ export class TemplateService {
    * format `owl` — a builder email: the base layout with a heading, a paragraph, a button
    * and the footer, in the brand.
    */
-  async createTemplate(input: { name: string; layoutId: string | null; format?: string }, createdBy: string): Promise<TemplateRow> {
+  async createTemplate(
+    input: { name: string; layoutId: string | null; format?: string; description?: string | null; tags?: string[] },
+    createdBy: string,
+  ): Promise<TemplateRow> {
+    const meta = {
+      ...(input.description !== undefined ? { description: checkDescription(input.description) } : {}),
+      ...(input.tags !== undefined ? { tags: normalizeTemplateTags(input.tags) } : {}),
+    }
     if (input.format !== undefined && checkFormat(input.format) === 'owl') {
       if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
       const { newOwlDoc } = await import('./owl/library')
@@ -141,6 +173,7 @@ export class TemplateService {
         layoutId: null,
         sampleVariables: OWL_SAMPLE_VARIABLES,
         createdBy,
+        ...meta,
       })
     }
     const layout = input.layoutId ? await this.getLayout(input.layoutId) : null
@@ -157,6 +190,7 @@ export class TemplateService {
       layoutId: layout?.id ?? null,
       sampleVariables: STARTER_TEMPLATE.sampleVariables,
       createdBy,
+      ...meta,
     })
   }
 
@@ -186,6 +220,17 @@ export class TemplateService {
       textBody: d.textBody?.trim() ? d.textBody : null,
       layoutId: layout?.id ?? null,
       sampleVariables: d.sampleVariables,
+      ...(d.description !== undefined ? { description: checkDescription(d.description) } : {}),
+      ...(d.tags !== undefined ? { tags: normalizeTemplateTags(d.tags) } : {}),
+    })
+  }
+
+  /** Sets a template's tags and/or description (Owlery's setTags / prompt), nothing else. */
+  async setTemplateMeta(id: string, meta: { tags?: string[]; description?: string | null }): Promise<TemplateRow> {
+    await this.getTemplate(id)
+    return this.deps.store.updateTemplate(id, {
+      ...(meta.tags !== undefined ? { tags: normalizeTemplateTags(meta.tags) } : {}),
+      ...(meta.description !== undefined ? { description: checkDescription(meta.description) } : {}),
     })
   }
 

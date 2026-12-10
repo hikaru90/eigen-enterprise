@@ -34,3 +34,8 @@ CREATE TABLE IF NOT EXISTS "mail_design" (
   "updated_by" text,
   "updated_at" timestamptz NOT NULL DEFAULT now()
 );
+
+-- Owlery's template tags and description ("prompt": what the email is for, the AI's default
+-- brief). Expand only: two new columns with defaults.
+ALTER TABLE "mail_templates" ADD COLUMN IF NOT EXISTS "description" text;
+ALTER TABLE "mail_templates" ADD COLUMN IF NOT EXISTS "tags" jsonb NOT NULL DEFAULT '[]'::jsonb;

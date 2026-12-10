@@ -32,6 +32,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
   it('Marketing mail holds the builder emails, the lists, the flows on them and what they sent', () => {
     expect(EMAIL_MARKETING_TABS).toEqual([
       { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
+      { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
       {
         id: 'lists',
         label: 'Lists',
