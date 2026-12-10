@@ -3558,9 +3558,18 @@ export type CoreApiTools = {
   "email.contact_add": {
     input: {
       "email": string
+      "emailConfirmed"?: boolean
       "firstName"?: string
       "lastName"?: string
       "listId": string
+      "properties"?: Record<string, string | number | boolean>
+      "subscribed"?: boolean
+    }
+    output: unknown
+  }
+  "email.contact_get": {
+    input: {
+      "id": string
     }
     output: unknown
   }
@@ -3571,6 +3580,55 @@ export type CoreApiTools = {
   "email.contact_remove": {
     input: {
       "id": string
+    }
+    output: unknown
+  }
+  "email.contact_resend_confirmation": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.contact_search": {
+    input: {
+      "cursor"?: string
+      "limit"?: number
+      "listId": string
+      "search"?: string
+      "status"?: "pending" | "subscribed" | "unsubscribed"
+    }
+    output: unknown
+  }
+  "email.contact_update": {
+    input: {
+      "email"?: string
+      "firstName"?: string | null
+      "id": string
+      "lastName"?: string | null
+      "properties"?: Record<string, string | number | boolean>
+      "subscribed"?: boolean
+    }
+    output: unknown
+  }
+  "email.contacts_bulk_add": {
+    input: {
+      "contacts": Array<{
+        "email": string
+        "emailConfirmed"?: boolean
+        "firstName"?: string
+        "lastName"?: string
+        "properties"?: Record<string, string | number | boolean>
+        "subscribed"?: boolean
+      }>
+      "listId": string
+    }
+    output: unknown
+  }
+  "email.contacts_bulk_remove": {
+    input: {
+      "emails"?: Array<string>
+      "ids"?: Array<string>
+      "listId": string
     }
     output: unknown
   }
@@ -3693,6 +3751,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.flow_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
   "email.flow_list": {
     input: Record<string, never>
     output: unknown
@@ -3706,10 +3770,59 @@ export type CoreApiTools = {
   }
   "email.flow_update": {
     input: {
+      "graph"?: {
+        "edges": Array<{
+          "id": string
+          "source": string
+          "sourceHandle"?: string | null
+          "target": string
+          "targetHandle"?: string | null
+        }>
+        "nodes": Array<({
+          "data": Record<string, never>
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "trigger"
+        }) | ({
+          "data": {
+            "from"?: string
+            "subject"?: string
+            "templateId": string
+          }
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "sendEmail"
+        }) | ({
+          "data": {
+            "amount": number
+            "unit": "minutes" | "hours" | "days"
+          }
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "wait"
+        }) | ({
+          "data": Record<string, never>
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "end"
+        })>
+      }
       "id": string
       "listId"?: string
       "name": string
-      "steps": Array<({
+      "steps"?: Array<({
         "amount": number
         "id": string
         "type": "wait"
@@ -3717,6 +3830,7 @@ export type CoreApiTools = {
       }) | ({
         "from"?: string
         "id": string
+        "subject"?: string
         "templateId": string
         "type": "send"
       })>
@@ -3758,6 +3872,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.list_confirmation_template_create": {
+    input: {
+      "listId": string
+    }
+    output: unknown
+  }
   "email.list_contacts": {
     input: {
       "listId": string
@@ -3768,11 +3888,25 @@ export type CoreApiTools = {
   "email.list_create": {
     input: {
       "doubleOptIn"?: boolean
+      "emoji"?: string
+      "fields"?: Array<string>
       "name": string
     }
     output: unknown
   }
   "email.list_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.list_duplicate": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.list_get": {
     input: {
       "id": string
     }
@@ -3785,13 +3919,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.list_set_confirmation": {
+    input: {
+      "from"?: string | null
+      "listId": string
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
   "email.list_update": {
     input: {
       "description"?: string
-      "doubleOptIn": boolean
+      "doubleOptIn"?: boolean
+      "emoji"?: string | null
+      "fields"?: Array<string>
       "id": string
-      "name": string
-      "publicSignup": boolean
+      "name"?: string
+      "publicSignup"?: boolean
     }
     output: unknown
   }
@@ -3812,6 +3957,13 @@ export type CoreApiTools = {
       "limit"?: number
       "search"?: string
       "status"?: "scheduled" | "queued" | "sent" | "delivery_delayed" | "bounced" | "rejected" | "rendering_failure" | "delivered" | "opened" | "clicked" | "complained" | "failed" | "cancelled" | "suppressed"
+    }
+    output: unknown
+  }
+  "email.log_reschedule": {
+    input: {
+      "at": string
+      "id": string
     }
     output: unknown
   }
@@ -7794,8 +7946,14 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.view_image",
   "drive.write_text",
   "email.contact_add",
+  "email.contact_get",
   "email.contact_lists",
   "email.contact_remove",
+  "email.contact_resend_confirmation",
+  "email.contact_search",
+  "email.contact_update",
+  "email.contacts_bulk_add",
+  "email.contacts_bulk_remove",
   "email.domain_add",
   "email.domain_delete",
   "email.domain_list",
@@ -7811,6 +7969,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.draft_update",
   "email.flow_create",
   "email.flow_delete",
+  "email.flow_get",
   "email.flow_list",
   "email.flow_set_status",
   "email.flow_update",
@@ -7819,14 +7978,19 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.layout_create",
   "email.layout_delete",
   "email.layout_update",
+  "email.list_confirmation_template_create",
   "email.list_contacts",
   "email.list_create",
   "email.list_delete",
+  "email.list_duplicate",
+  "email.list_get",
   "email.list_import",
+  "email.list_set_confirmation",
   "email.list_update",
   "email.log_cancel",
   "email.log_get",
   "email.log_list",
+  "email.log_reschedule",
   "email.mail_label",
   "email.mail_list",
   "email.mail_mark_read",
