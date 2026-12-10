@@ -108,10 +108,11 @@
     >{m.email_owl_back()}</a
   >
   <span class="flex items-center gap-3 text-[13px]">
-    <a class="text-muted-foreground hover:text-foreground" href={`/m/email/marketing/emails/${initial.id}/export`} target="_blank" rel="noopener" data-testid="owl-export-open"
+    <a class="text-muted-foreground hover:text-foreground" href={resolve(`/m/email/marketing/emails/${initial.id}/export`)} target="_blank" rel="noopener noreferrer" data-testid="owl-export-open"
       >{m.email_export_open()}</a
     >
-    <a class="text-muted-foreground hover:text-foreground" href={`/m/email/marketing/emails/${initial.id}/export?download=1`} data-testid="owl-export-download"
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve()d path plus the download query -->
+    <a class="text-muted-foreground hover:text-foreground" href={`${resolve(`/m/email/marketing/emails/${initial.id}/export`)}?download=1`} data-testid="owl-export-download"
       >{m.email_export_download()}</a
     >
   </span>

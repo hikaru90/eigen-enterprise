@@ -133,6 +133,9 @@ test('every area page wears the one page header', async ({ page, context }) => {
   await page.goto('/m/email')
   await expect(page).toHaveURL(/\/m\/email\/inbox$/)
   await expect(page.getByTestId('email-tab-inbox')).toHaveAttribute('aria-current', 'page')
+  // Mailbox | Studio (wish round 12-10): the inbox shows the Mailbox tabs; company sending is behind Studio.
+  await expect(page.getByTestId('email-tab-setup')).not.toBeVisible()
+  await page.getByTestId('email-mode-studio').click()
   await expect(page.getByTestId('email-tab-setup')).toBeVisible()
   await page.getByTestId('email-tab-transactional').click()
   await expect(page.getByTestId('email-pending-header').or(page.getByTestId('email-not-connected'))).toBeVisible()

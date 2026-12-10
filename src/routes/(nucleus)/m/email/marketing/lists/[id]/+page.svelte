@@ -45,6 +45,7 @@
   }
   const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
   const href = (over: Record<string, string | null>) => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local query builder, never rendered
     const p = new URLSearchParams()
     const merged = { status: data.status || null, q: data.q || null, ...over }
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v)

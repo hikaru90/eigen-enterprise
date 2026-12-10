@@ -169,7 +169,7 @@
         {/if}
       {/each}
     </svg>
-    <div class="flex justify-between pb-1 text-[11px] text-muted-foreground tabular-nums">
+    <div class="flex justify-between pb-1 text-xs text-muted-foreground tabular-nums">
       <span>{points[0] ? dayLabel(points[0].date) : ''}</span>
       <span>{m.email_analytics_axis_top({ n: fmt(top) })}</span>
       <span>{points.length > 0 ? dayLabel(points[points.length - 1]!.date) : ''}</span>

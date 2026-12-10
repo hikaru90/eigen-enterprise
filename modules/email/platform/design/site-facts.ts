@@ -109,7 +109,7 @@ function pickBestSrc(srcValue: string, cssBaseUrl: URL): { url: string; format: 
     const formatMatch = part.match(/format\(\s*['"]?([^'")\s]+)['"]?\s*\)/i)
     const ext = rawUrl.split('?')[0]!.split('.').pop()?.toLowerCase() ?? ''
     const format = (formatMatch?.[1] ?? ext).toLowerCase()
-    let rank = 0
+    let rank: number
     if (format.includes('woff2') || ext === 'woff2') rank = 3
     else if (format.includes('woff') || ext === 'woff') rank = 2
     else if (format.includes('truetype') || format.includes('ttf') || ext === 'ttf') rank = 1

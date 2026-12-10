@@ -57,7 +57,8 @@ describe('brand font cache', () => {
     const cache = createBrandFontCache({ dir: () => dir, fetch: f })
     expect(await brandFontFaceCss(cache, ['Inter'])).toBe('')
     expect(await brandFontFaceCss(cache, ['Inter'])).toBe('')
-    await flush()
+    // Join the background download (ensure shares the job in flight, it does not fetch again) instead of a fixed wait.
+    await cache.ensure('Inter')
     // One stylesheet + one shared file (both weights point at it), fetched server-side only once.
     expect(calls.filter((c) => c.includes('css2'))).toHaveLength(1)
     expect(calls.filter((c) => c.endsWith('.woff2'))).toHaveLength(1)

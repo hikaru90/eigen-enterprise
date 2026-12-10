@@ -69,7 +69,7 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <h3 class="text-sm font-semibold">{p.label}</h3>
       <span
-        class="text-xs {p.conflict ? 'text-destructive' : p.configured ? 'text-foreground/70' : 'text-foreground/50'}"
+        class="text-xs {p.conflict ? 'text-destructive' : p.configured ? 'text-foreground/70' : 'text-muted-foreground'}"
         data-testid={`sign-in-apps-${p.provider}-status`}>{statusLabel(p)}</span
       >
     </div>
@@ -86,7 +86,7 @@
       {/if}
     </p>
     {#if p.via === 'relay'}
-      <p class="text-[11px] text-foreground/50">{m.settings_sign_in_apps_switch_note()}</p>
+      <p class="text-xs text-muted-foreground">{m.settings_sign_in_apps_switch_note()}</p>
     {/if}
 
     <!-- The own-app guide and form: collapsed while eigenEnterprise's sign-in is in use. -->
@@ -136,11 +136,11 @@
         <ul class="space-y-1">
           {#each list.rows as row (row.value)}
             <li class="flex items-center gap-2">
-              <code class="min-w-0 flex-1 break-all bg-muted px-2 py-1 font-mono text-[11px]">{row.value}</code>
-              {#if row.note}<span class="hidden text-[11px] text-foreground/50 sm:inline">{row.note}</span>{/if}
+              <code class="min-w-0 flex-1 break-all bg-muted px-2 py-1 font-mono text-xs">{row.value}</code>
+              {#if row.note}<span class="hidden text-xs text-muted-foreground sm:inline">{row.note}</span>{/if}
               <button
                 type="button"
-                class="h-7 shrink-0 border border-border px-2 text-[11px] hover:border-primary"
+                class="h-7 shrink-0 border border-border px-2 text-xs hover:border-primary"
                 onclick={() => copy(row.value)}
               >
                 {copied === row.value ? m.settings_sign_in_apps_copied() : m.settings_sign_in_apps_copy()}
@@ -171,7 +171,7 @@
       <div class="space-y-1">
         <label class="text-xs" for={`sia-${p.provider}-secret`}>{m.settings_sign_in_apps_client_secret()}</label>
         <input id={`sia-${p.provider}-secret`} name="clientSecret" type="password" class={input} required autocomplete="off" />
-        <p class="text-[11px] text-foreground/50">{m.settings_sign_in_apps_secret_help()}</p>
+        <p class="text-xs text-muted-foreground">{m.settings_sign_in_apps_secret_help()}</p>
       </div>
       {#if p.provider === 'microsoft'}
         <div class="space-y-1">
@@ -185,7 +185,7 @@
             placeholder="common"
             value={p.tenant ?? ''}
           />
-          <p class="text-[11px] text-foreground/50">{m.settings_sign_in_apps_tenant_help()}</p>
+          <p class="text-xs text-muted-foreground">{m.settings_sign_in_apps_tenant_help()}</p>
         </div>
       {/if}
       <div class="flex flex-wrap gap-2">

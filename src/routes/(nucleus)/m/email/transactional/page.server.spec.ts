@@ -53,7 +53,7 @@ describe('Email › Transactional mail (the automatic mail the company sends: pe
     expect(listMock).not.toHaveBeenCalled()
   })
 
-  it('lists pending sends (scheduled, queued) apart from sent mail, leaving out marketing (flow) mail', async () => {
+  it('lists pending sends (scheduled, queued) apart from sent mail, leaving out marketing (flow and campaign) mail', async () => {
     settingsMock.mockResolvedValue({ region: 'eu-west-1' })
     listMock.mockImplementation(async (f: { statuses?: string[] }) =>
       f.statuses ? [row('p1', 'scheduled')] : [row('s1', 'delivered')],
@@ -61,12 +61,12 @@ describe('Email › Transactional mail (the automatic mail the company sends: pe
     const out = await run()
     expect(listMock).toHaveBeenCalledWith({
       statuses: ['scheduled', 'queued'],
-      excludeSources: ['flow'],
+      excludeSources: ['flow', 'campaign'],
       limit: 10,
     })
     expect(listMock).toHaveBeenCalledWith({
       excludeStatuses: ['scheduled', 'queued'],
-      excludeSources: ['flow'],
+      excludeSources: ['flow', 'campaign'],
       limit: 10,
     })
     expect(analyticsMock).toHaveBeenCalledWith(expect.any(URL), 'transactional')

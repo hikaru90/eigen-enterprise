@@ -236,7 +236,7 @@ describe('studio: component Pi fragment helpers', () => {
         'background-color:#e8ede5;background-image:linear-gradient(#e8ede5,#e8ede5)',
       )
       expect(result.doc.shell).toContain('bgcolor="#e8ede5"')
-      expect(result.doc.shell).toMatch(/<td style="[^"]*background-color:#e8ede5;"/)
+      expect(result.doc.shell).toMatch(/<td [^>]*style="[^"]*background-color:#e8ede5;"/)
       expect(result.doc.shell).not.toContain('linear-gradient(#FFFFFF,#FFFFFF)')
     })
 

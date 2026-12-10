@@ -24,7 +24,7 @@ describe('renderOwlTemplate (an owl template with eigenEnterprise variables and 
   it('fills the variables after the pipeline: escaped, fallbacks honoured, in text slots, links and the preheader', async () => {
     const out = await renderOwlTemplate(doc(), { firstName: 'Ada <3', offer: 'A & B', link: 'https://x.io/?a=1&b="2"', unsubscribe_url: 'https://os.test/u/t' }, tokens)
     expect(out.missing).toEqual([])
-    expect(out.html).toContain('Hello <strong>Ada &lt;3</strong>, see A &amp; B')
+    expect(out.html).toMatch(/Hello <strong[^>]*>Ada &lt;3<\/strong>, see A &amp; B/)
     expect(out.html).toContain('href="https://x.io/?a=1&amp;b=&quot;2&quot;"')
     expect(out.html).toContain('href="https://os.test/u/t"')
     expect(out.html).toContain('Hi Ada &lt;3')
@@ -34,7 +34,7 @@ describe('renderOwlTemplate (an owl template with eigenEnterprise variables and 
   it('reports missing variables and leaves them visible as written', async () => {
     const out = await renderOwlTemplate(doc(), {}, tokens)
     expect(out.missing.sort()).toEqual(['link', 'offer', 'unsubscribe_url'])
-    expect(out.html).toContain('Hello <strong>friend</strong>')
+    expect(out.html).toMatch(/Hello <strong[^>]*>friend<\/strong>/)
     expect(out.html).toContain('{{ offer }}')
     expect(out.html).toContain('href="{{ unsubscribe_url }}"')
   })

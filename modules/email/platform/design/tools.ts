@@ -72,7 +72,6 @@ export function createMailDesignTools(deps: MailDesignToolDeps = {}): ToolDescri
       sampleVariables: t.sampleVariables,
     })
 
-  const byId = z.object({ id: z.string().min(1).max(100) }).strict()
   const assetUpload = z
     .object({
       kind: z.enum(MAIL_ASSET_KINDS),

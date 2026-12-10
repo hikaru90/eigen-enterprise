@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types'
-import { connectHubCallbackRoute, liveConnectHubRuntime } from '../../../../../../../modules/connect-hub/http'
+import { connectHubCallbackRoute, liveConnectHubRuntime } from '$lib/server/connect/hub-route'
 
 /**
  * GET /api/hub/connect/<provider>/callback?code&state (plan/phase-connect-relay.md §3): the person's

@@ -108,7 +108,7 @@ describe('merged module manifests', () => {
     }
   })
 
-  it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
+  it('the orchestrator, members, coworkers, contribute, traces, contribute-hub, trace-hub, connect-hub, module-hub, domains, demo and company-modules modules are internal (no owner-facing card); the others are not', async () => {
     const { kernel: k } = await bootedKernel()
     // Official modules (demo, module-hub; loaded from their bundles) register after the static cut, so compare as a set.
     expect(k.modules.list().filter((m) => m.internal === true).map((m) => m.id).sort()).toEqual([
@@ -119,6 +119,7 @@ describe('merged module manifests', () => {
       'traces',
       'contribute-hub',
       'trace-hub',
+      'connect-hub',
       'module-hub',
       'domains',
       'demo',

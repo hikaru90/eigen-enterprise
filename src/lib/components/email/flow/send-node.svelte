@@ -15,7 +15,7 @@
   data-testid="flow-node-send"
 >
   <Handle type="target" position={Position.Top} />
-  <p class="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+  <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
     <Mail class="size-3.5 text-sky-600 dark:text-sky-400" />{m.email_flow_node_send()}
   </p>
   <p class="mt-0.5 truncate text-sm font-medium">{(d.templateId ? labels.templateName(d.templateId) : null) ?? m.email_flow_pick_template()}</p>

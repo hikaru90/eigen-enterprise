@@ -53,10 +53,11 @@ describe('memorySection', () => {
 })
 
 describe('BRAIN_LINKS', () => {
-  it('the Company brain page links its own pages: what it knows, what it took in, its settings', () => {
+  it('the Company brain page links its own pages: what it knows, what it took in, the wiki, its settings', () => {
     expect(BRAIN_LINKS.map((l) => [l.id, l.label(), l.href])).toEqual([
       ['knows', 'What the brain knows', '/m/memory/capture'],
       ['intake', 'What the brain took in', '/m/memory/capture/intake'],
+      ['wiki', 'Wiki', '/m/memory/wiki'],
       ['overview', 'Overview', '/m/memory/overview'],
       ['settings', 'Settings', '/m/memory/settings'],
     ])
@@ -65,8 +66,8 @@ describe('BRAIN_LINKS', () => {
   // Owner, 2026-12-04: the brain's overview is for admins (company.manage); a member is never offered it.
   it('offers the Overview only to someone who may manage the company', () => {
     const caps = (manage: boolean) => Object.fromEntries(CAPABILITIES.map((c) => [c, c === 'company.manage' ? manage : false])) as Capabilities
-    expect(brainLinks(caps(true)).map((l) => l.id)).toEqual(['knows', 'intake', 'overview', 'settings'])
-    expect(brainLinks(caps(false)).map((l) => l.id)).toEqual(['knows', 'intake', 'settings'])
+    expect(brainLinks(caps(true)).map((l) => l.id)).toEqual(['knows', 'intake', 'wiki', 'overview', 'settings'])
+    expect(brainLinks(caps(false)).map((l) => l.id)).toEqual(['knows', 'intake', 'wiki', 'settings'])
   })
 })
 

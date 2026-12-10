@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types'
-import { connectHubRoute, liveConnectHubRuntime } from '../../../../../../modules/connect-hub/http'
+import { connectHubRoute, liveConnectHubRuntime } from '$lib/server/connect/hub-route'
 import { redeem } from '../../../../../../modules/connect-hub/service'
 
 /** POST /api/hub/connect/redeem (plan/phase-connect-relay.md §3): signed by the install, no session. 404 while connect-hub is off. */

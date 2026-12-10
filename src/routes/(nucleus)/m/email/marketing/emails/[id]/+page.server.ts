@@ -16,7 +16,9 @@ import { act, field, requireAdmin, requireMember } from '../../../access.server'
  * uploads go to /api/mail/asset-upload (email.asset_upload), the AI panels to ./ai/* (drafts
  * the person saves).
  */
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
+  // May redirect below: let the layouts finish first (route-redirects-guard).
+  await parent()
   await requireMember(locals)
   const t = emailPlatform().templates
   const template = await emailPlatform().store.getTemplate(params.id)

@@ -12,7 +12,7 @@
   data-testid="flow-node-end"
 >
   <Handle type="target" position={Position.Top} />
-  <p class="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+  <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
     <Flag class="size-3.5" />{m.email_flow_node_end()}
   </p>
 </div>

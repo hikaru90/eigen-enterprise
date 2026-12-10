@@ -148,3 +148,4 @@
     {#if data.page < data.pages}<a class="underline-offset-4 hover:underline" href={pageHref(data.page + 1)}>{m.email_suppression_older()}</a>{/if}
   </nav>
 
+{/if}

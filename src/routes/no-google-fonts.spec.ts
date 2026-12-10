@@ -15,6 +15,8 @@ const ALLOWED = new Set([
   'modules/brand/taxonomy/preview/render.ts',
   // The e2e helper that records browser requests to Google Fonts to assert there are none (test code, never shipped).
   'src/routes/e2e/brand-fonts.ts',
+  // Email design inference: the server reads the company website's stylesheets (font services first) to learn its fonts; no browser request.
+  'modules/email/platform/design/site-facts.ts',
 ])
 
 function walk(dir: string, out: string[] = []): string[] {

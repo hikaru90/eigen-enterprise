@@ -123,7 +123,8 @@
       const found = await suggest(query)
       if (ticket !== asked) return
       items = withCompany(found)
-      active = items.length > 0 ? 0 : -1
+      // Highlight the first person only: with nobody found, Enter makes a chip of what was typed, never "Whole company".
+      active = found.length > 0 ? 0 : -1
     }, DEBOUNCE_MS)
   }
 
@@ -193,7 +194,7 @@
 
 <div class="relative min-w-0 flex-1">
   <div
-    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring"
     data-testid="{testid}-chips"
   >
     {#each chips as chip, i (chip)}

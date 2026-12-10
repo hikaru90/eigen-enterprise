@@ -18,15 +18,13 @@ export function connectHubDeps(): Promise<ConnectHubDeps> {
     const { appSeal, relaySeal } = await import('$lib/server/oauth/seal')
     const { sealedOAuthApps } = await import('$lib/server/oauth/apps')
     const { resolveClientSettings } = await import('$lib/server/oauth/providers')
-    const { contributeHubDeps } = await import('../contribute-hub/live')
-    const { authenticate } = await import('../contribute-hub/service')
+    const { hubInstallAuthenticate } = await import('$lib/server/connect/hub-auth')
     const { dbConnectHubStore } = await import('./db-store')
     const envRecord = env as unknown as Record<string, string | undefined>
     const apps = sealedOAuthApps(dbOAuthAppStore(createScopedDrizzle(appSql)), () => appSeal(env.TENANT_MASTER_KEY))
-    const contribute = await contributeHubDeps()
     return {
       store: dbConnectHubStore(createScopedDrizzle(appSql)),
-      authenticate: async (req) => ({ installId: (await authenticate(contribute, req)).installId }),
+      authenticate: hubInstallAuthenticate,
       seal: () => relaySeal(env.TENANT_MASTER_KEY),
       settings: async (p) => resolveClientSettings(p, envRecord, await apps.read(p)),
       origin: () => normalizeAuthOrigin(env.ORIGIN),
