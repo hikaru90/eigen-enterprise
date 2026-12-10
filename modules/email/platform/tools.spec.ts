@@ -33,6 +33,8 @@ const fake = {
 const tools = createEmailPlatformTools({ platform: () => fake })
 const tool = (name: string) => tools.find((t) => t.name === name)!
 
+const WEBHOOK_EXTERNAL = ['email.webhook_create', 'email.webhook_update', 'email.webhook_test', 'email.webhook_retry']
+
 describe('email platform tools', () => {
   it('are all in the manifest; reads are read, changes declare a risk and an activity', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([...EMAIL_PLATFORM_READ_TOOLS, ...EMAIL_PLATFORM_WRITE_TOOLS].sort())
@@ -42,8 +44,9 @@ describe('email platform tools', () => {
       const sends = name === 'email.send_template'
       expect(tool(name).auditClass).toBe(sends ? 'external' : 'mutate')
       const removes = (EMAIL_PLATFORM_DESTRUCTIVE_TOOLS as readonly string[]).includes(name)
-      // Starting a flow mails the people on its list, so it is external like a send.
-      const mailsPeople = sends || name === 'email.flow_set_status'
+      // Starting a flow mails the people on its list, so it is external like a send; a webhook posts company
+      // mail events to another system (create, change, test, retry).
+      const mailsPeople = sends || name === 'email.flow_set_status' || WEBHOOK_EXTERNAL.includes(name)
       expect(tool(name).approvalRisk).toBe(mailsPeople ? 'external' : removes ? 'destructive' : 'internal')
       expect(typeof tool(name).activity).toBe('function')
     }

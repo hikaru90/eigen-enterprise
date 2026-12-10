@@ -16,6 +16,10 @@ import {
   mailSenders,
   mailSuppressions,
   mailTemplates,
+  mailWebhookBusCursor,
+  mailWebhookCalls,
+  mailWebhookEndpoints,
+  mailWebhookOutbox,
   type MailSource,
   type SuppressionReason,
 } from '$lib/server/db/email.schema'
@@ -526,10 +530,13 @@ export class EmailStore {
 
 /**
  * Every email-platform table, children first (the e2e harness reset under
- * MAIL_TRANSPORT=fake). Mailboxes go before domains: their addresses hold
+ * MAIL_TRANSPORT=fake). Webhook endpoints go first (their triggers write the outbox). Mailboxes go before domains: their addresses hold
  * domains with ON DELETE RESTRICT (received mail and attachments cascade).
  */
 export const EMAIL_PLATFORM_TABLES = [
+  // Webhook endpoints first: while one is active, deleting messages, contacts and domains writes the outbox.
+  mailWebhookCalls,
+  mailWebhookEndpoints,
   mailMessageEvents,
   mailMessages,
   mailSenders,
@@ -542,6 +549,8 @@ export const EMAIL_PLATFORM_TABLES = [
   mailReputationLedger,
   mailReputationChecks,
   mailReputationResets,
+  mailWebhookOutbox,
+  mailWebhookBusCursor,
 ] as const
 
 export function defaultEmailStore(): EmailStore {

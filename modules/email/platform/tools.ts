@@ -2,9 +2,13 @@ import type { EmailPlatform } from './service'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
+import type { MailAnalyticsService } from './analytics/service'
+import { createEmailAnalyticsTools } from './analytics/tools'
 import { createEmailManageTools } from './manage-tools'
 import { reputationOut } from './reputation-service'
 import { MESSAGE_STATUSES } from './status'
+import type { WebhookService } from './webhooks/service'
+import { createEmailWebhookTools } from './webhooks/tools'
 
 /**
  * The assistant's hands on the email platform (plan/phase-polish-1.md P-6).
@@ -13,7 +17,11 @@ import { MESSAGE_STATUSES } from './status'
  * the status timeline only, activity sentences name addresses, never content.
  */
 
-export type EmailPlatformToolDeps = { platform?: () => EmailPlatform }
+export type EmailPlatformToolDeps = {
+  platform?: () => EmailPlatform
+  webhooks?: () => WebhookService
+  analytics?: () => MailAnalyticsService
+}
 
 const ROLES = { roles: ['admin', 'agent'] }
 
@@ -432,5 +440,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       },
     },
     ...createEmailManageTools(deps.platform ? { platform: deps.platform } : {}),
+    ...createEmailWebhookTools(deps.webhooks ? { webhooks: deps.webhooks } : {}),
+    ...createEmailAnalyticsTools(deps.analytics ? { analytics: deps.analytics } : {}),
   ]
 }

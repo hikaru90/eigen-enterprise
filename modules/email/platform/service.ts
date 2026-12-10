@@ -28,6 +28,9 @@ import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, type EmailBrand } from './templates/brand'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
+import { webhookSealKey } from './webhooks/secret'
+import { WebhookService } from './webhooks/service'
+import { DbWebhookStore, WEBHOOK_DISPATCH_JOB } from './webhooks/store'
 
 /**
  * The email platform (plan/phase-polish-1.md P-6): sender domains, senders,
@@ -107,6 +110,8 @@ export type DomainReceivingResult = {
 export class EmailPlatform {
   /** Extra job kinds (stage 3 flows) register here. */
   private readonly handlers = new Map<string, JobHandler>()
+  /** Extra work on every tick before the job queue runs (outbound webhooks drain their outbox here). */
+  private readonly tickSteps: { name: string; run: () => Promise<unknown> }[] = []
   /** Called after every applied SES event (stage 3: contacts unsubscribe on hard bounce/complaint). */
   private readonly eventListeners: ((e: ParsedSesEvent, message: MessageRow) => Promise<void>)[] = []
 
@@ -148,6 +153,11 @@ export class EmailPlatform {
 
   registerJob(kind: string, handler: JobHandler): void {
     this.handlers.set(kind, handler)
+  }
+
+  /** A step of the module's background tick, run before the job queue (its failure is logged, never stops the tick). */
+  registerTickStep(name: string, run: () => Promise<unknown>): void {
+    this.tickSteps.push({ name, run })
   }
 
   onSesEvent(listener: (e: ParsedSesEvent, message: MessageRow) => Promise<void>): void {
@@ -771,6 +781,13 @@ export class EmailPlatform {
       // The hourly record is not worth blocking the jobs for; the next tick tries again.
       console.error('[email] reputation check failed', { error: err instanceof Error ? err.message : String(err) })
     }
+    for (const step of this.tickSteps) {
+      try {
+        await step.run()
+      } catch (err) {
+        console.error(`[email] ${step.name} failed`, { error: err instanceof Error ? err.message : String(err) })
+      }
+    }
     const jobs = await this.runJobs()
     return { domains, jobs, reputationChecked }
   }
@@ -784,7 +801,26 @@ const EMAIL_SERVICE_CTX = {
   requestId: 'email-platform',
 }
 
-const host = globalThis as { __eeEmailPlatform?: EmailPlatform }
+const host = globalThis as { __eeEmailPlatform?: EmailPlatform; __eeMailWebhooks?: WebhookService }
+
+/** The process-wide outbound webhook service over the Postgres store (sealing key from TENANT_MASTER_KEY). */
+export function mailWebhooks(): WebhookService {
+  if (!host.__eeMailWebhooks) {
+    host.__eeMailWebhooks = new WebhookService({
+      store: new DbWebhookStore(async () => {
+        const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
+        return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
+      }),
+      key: () => {
+        const master = env.TENANT_MASTER_KEY
+        if (!master) throw new Error('TENANT_MASTER_KEY is required to seal and unseal webhook signing secrets')
+        return webhookSealKey(master)
+      },
+      fetch,
+    })
+  }
+  return host.__eeMailWebhooks
+}
 
 /** The process-wide email platform over the Owlery service and the Postgres store. */
 export function emailPlatform(): EmailPlatform {
@@ -828,6 +864,10 @@ export function emailPlatform(): EmailPlatform {
         return emailBrandFromCssVars(cssVars, await foundingCompanyName())
       },
     })
+    // Outbound webhooks (Owlery's webhook-service): deliveries are mail_jobs; the outbox drains on every tick.
+    const webhooks = mailWebhooks()
+    platform.registerJob(WEBHOOK_DISPATCH_JOB, (job) => webhooks.processCall(job))
+    platform.registerTickStep('webhooks', () => webhooks.tick())
     host.__eeEmailPlatform = platform
   }
   return host.__eeEmailPlatform
