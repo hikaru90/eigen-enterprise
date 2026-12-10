@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Hide Settings › Sign-in apps on hosted instances (on main, not released)
+
+- **Owner decision:** on hosted (managed) instances, eigenEnterprise Cloud manages sign-in apps (`cloud.eigenenterprise.app/ops/sign-in`); customers must never see a "Sign-in apps" page with hardcoded company redirect URIs. Keep it for self-hosted installs only.
+- **Built:** `ShellData.hosted = Boolean(env.EE_FLEET_LOCAL_TOKEN)`; `settingsSections(capabilities, { hosted })` omits `sign-in-apps` on hosted boxes; `/settings/sign-in-apps` returns 404 on hosted boxes; Calendar sync and SEO hide the `/settings/sign-in-apps` link on hosted boxes.
+- **Verified:** `npx vitest run src/lib/shell/settings-nav.spec.ts`.
+
 ## 2026-12-10 — One-click Connect: dedicated neutral relay URL `https://connect.eigenenterprise.app` (on main, not released)
 
 - **Owner decision (C5):** `os.cerberusblue.com` is a company instance and must never be the relay; the sign-in relay lives at its own neutral URL `https://connect.eigenenterprise.app`.

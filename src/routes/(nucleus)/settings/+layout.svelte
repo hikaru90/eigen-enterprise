@@ -19,7 +19,7 @@
 
   const settingsTabs = $derived(
     data.shell
-      ? settingsSections(data.shell.capabilities).map((s) => ({ id: s.id, label: s.name, href: s.href }))
+      ? settingsSections(data.shell.capabilities, { hosted: data.shell.hosted }).map((s) => ({ id: s.id, label: s.name, href: s.href }))
       : [],
   )
   const current = $derived(currentSettingsSection(page.url.pathname))

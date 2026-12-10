@@ -181,6 +181,8 @@ export type ShellData = {
    * plan/phase-module-releases.md §11); null while the module is not loaded (no button).
    */
   wish: EmbedPayload | null
+  /** True on a box managed by eigenEnterprise Cloud (EE_FLEET_LOCAL_TOKEN is set); hides self-hosted-only settings like Sign-in apps. */
+  hosted?: boolean
 }
 
 /**

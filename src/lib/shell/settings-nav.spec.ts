@@ -22,8 +22,14 @@ describe('settings sub-navigation', () => {
       'Security',
       'Updates',
       'Drive storage',
+      'Sign-in apps',
     ])
     expect(settingsSections(owner).map((s) => s.id).slice(-3)).toEqual(['backups', 'encryption', 'export'])
+  })
+  it('hides Sign-in apps on hosted (managed) instances: eigenEnterprise Cloud manages sign-in apps there', () => {
+    expect(settingsSections(owner, { hosted: false }).some((s) => s.id === 'sign-in-apps')).toBe(true)
+    expect(settingsSections(owner, { hosted: true }).some((s) => s.id === 'sign-in-apps')).toBe(false)
+    expect(settingsSections(admin, { hosted: true }).some((s) => s.id === 'sign-in-apps')).toBe(false)
   })
   it('has no Company brain link (86953958: the Ask bar\'s brain icon is the way in) and no Brand link (8a2ddc1d: Brand is under Company)', () => {
     expect(SETTINGS_SECTIONS.some((s) => s.id === 'company-brain' || s.href === '/m/memory/settings')).toBe(false)

@@ -59,8 +59,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('export', () => m.settings_section_export(), '/settings/export'),
 ]
 
-export function settingsSections(capabilities: Capabilities): SettingsSection[] {
-  return SETTINGS_SECTIONS.filter((s) => canOpen(capabilities, s.href))
+export function settingsSections(capabilities: Capabilities, options?: { hosted?: boolean }): SettingsSection[] {
+  return SETTINGS_SECTIONS.filter((s) => !(options?.hosted && s.id === 'sign-in-apps') && canOpen(capabilities, s.href))
 }
 
 /** The current section: exact for the Account root, prefix for the rest. */

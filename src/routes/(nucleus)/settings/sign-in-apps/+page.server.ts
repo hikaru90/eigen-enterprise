@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { error, fail } from '@sveltejs/kit'
+import { env } from '$env/dynamic/private'
 import type { Actions, PageServerLoad } from './$types'
 import { KernelError } from '$lib/kernel/errors'
 import type { ToolContext } from '$lib/kernel/types'
@@ -33,7 +34,13 @@ type OAuthAppEntry = {
 }
 type OAuthApps = { origin: string; providers: OAuthAppEntry[] }
 
+/** Overridable in tests. On hosted (managed) boxes, eigenEnterprise Cloud manages sign-in apps. */
+export const _signInAppsDeps = {
+  isHosted: (): boolean => Boolean(env.EE_FLEET_LOCAL_TOKEN),
+}
+
 async function member(locals: App.Locals): Promise<ToolContext> {
+  if (_signInAppsDeps.isHosted()) error(404, 'Sign-in apps are managed by eigenEnterprise on hosted instances.')
   const { user, role } = await requireCapability(locals, 'company.manage', "Only the owner or an admin can set up the company's sign-in apps.")
   if (!role) error(403, "Only the owner or an admin can set up the company's sign-in apps.")
   return { principal: { id: user.id, kind: 'human', roles: kernelRolesFor(role) }, requestId: randomUUID() }
