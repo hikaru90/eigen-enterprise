@@ -426,6 +426,15 @@
     --mark-fg: #111111;
   }
 
+  /* What the company brain made (BrainNote): the brand yellow in a small dose —
+     a soft wash and a thin yellow edge, so it stands out without shouting.
+     --tone-yellow is quieter in dark mode, so the wash follows the theme. */
+  .brain-note {
+    background: color-mix(in oklab, var(--tone-yellow) 13%, var(--background));
+    border-left: 3px solid var(--tone-yellow);
+    padding: 0.75rem 1rem;
+  }
+
   /* The assistant's face on the website: a blue orb. Decorative. */
   .orb {
     flex: none;

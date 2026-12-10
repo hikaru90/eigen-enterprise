@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ToolContext } from '$lib/kernel/types'
-import { suggestRecipients } from './recipients'
+import { companyRecipients, suggestRecipients } from './recipients'
 import { assignPersonalMailbox } from './service'
 import { fixture, message } from './test-fixtures'
 import { createInboxTools } from './tools'
@@ -102,5 +102,26 @@ describe('email.recipient_suggest tool', () => {
     })
     expect(asked).toEqual(['ana'])
     expect(() => tool.inputSchema.parse({ query: 'x', limit: 99 })).toThrow()
+  })
+})
+
+describe('companyRecipients (send to the whole company)', () => {
+  it('lists every person in the company, not AI co-workers, and nothing for a non-member', async () => {
+    const f = fixture()
+    const base = f.deps.members
+    f.deps.members = async () => [
+      ...(await base()),
+      { id: 'bot', name: 'Helper', email: 'helper@home.example', firstName: null, lastName: null, kind: 'coworker' },
+    ]
+    const all = await companyRecipients(f.deps, 'ana')
+    expect(all.map((p) => p.address)).toEqual([
+      'olga@home.example',
+      'adam@home.example',
+      'ana@home.example',
+      'ben@home.example',
+      'sam@home.example',
+    ])
+    expect(all[0]).toEqual({ name: 'Olga Owner', address: 'olga@home.example' })
+    expect(await companyRecipients(f.deps, 'stranger')).toEqual([])
   })
 })
