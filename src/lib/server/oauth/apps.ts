@@ -1,5 +1,6 @@
 import type { AppSeal } from './seal'
 import { OAuthError } from './errors'
+import { signInWay, type RelayClient } from './relay'
 import { MODULE_CALLBACK_PATHS, MODULE_SCOPES, type ScopeUse } from './module-uses'
 import {
   OAUTH_PROVIDERS,
@@ -76,6 +77,9 @@ export type OAuthAppEntry = {
   redirectUris: string[]
   /** The scopes to allow at the provider: the identity ones, then each module's. */
   scopes: ScopeUse[]
+  /** How sign-ins go now (plan/phase-connect-relay.md §4): own app, the makers' relay, or null (relayReason says why). */
+  via: 'own' | 'relay' | null
+  relayReason: string | null
 }
 
 export type OAuthAppsAdminDeps = {
@@ -84,6 +88,8 @@ export type OAuthAppsAdminDeps = {
   env: Env
   /** This instance's public origin (the callback URLs are built on it). */
   origin: () => string
+  /** The makers' sign-in relay at CONTRIBUTE_HUB_URL (null: no hub configured). */
+  relay: () => RelayClient | null
   now?: () => Date
 }
 
@@ -97,6 +103,9 @@ export async function oauthAppEntry(deps: OAuthAppsAdminDeps, provider: OAuthPro
   const stored = row ? { clientId: row.clientId, clientSecret: deps.seal().open(row.clientSecretSealed, provider), tenant: row.tenant } : null
   const s = resolveClientSettings(provider, deps.env, stored)
   const fromEnv = resolveClientSettings(provider, deps.env, null).values
+  const scopes = [...identityScopes(provider).map((scope) => ({ scope, usedBy: IDENTITY_USE })), ...MODULE_SCOPES[provider]]
+  // Every scope any module asks for: the relay is the way only when it offers all of them.
+  const way = await signInWay(s, deps.relay(), provider, [...new Set(scopes.map((u) => u.scope))])
   return {
     provider,
     label: PROVIDER_LABEL[provider],
@@ -108,7 +117,9 @@ export async function oauthAppEntry(deps: OAuthAppsAdminDeps, provider: OAuthPro
     conflict: s.conflict,
     missing: s.missing,
     redirectUris: [genericCallbackPath(provider), ...MODULE_CALLBACK_PATHS[provider]].map((p) => new URL(p, origin).href),
-    scopes: [...identityScopes(provider).map((scope) => ({ scope, usedBy: IDENTITY_USE })), ...MODULE_SCOPES[provider]],
+    scopes,
+    via: way.via,
+    relayReason: way.relayReason,
   }
 }
 

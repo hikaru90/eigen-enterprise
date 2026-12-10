@@ -187,6 +187,9 @@ export function clientConfig(provider: OAuthProviderId, s: ClientSettings): Clie
 /** The generic callback every module's sign-in returns to, unless the module keeps its own URL. */
 export const genericCallbackPath = (provider: OAuthProviderId): string => `/api/oauth/${provider}/callback`
 
+/** Where the makers' sign-in relay hands a sign-in back (plan/phase-connect-relay.md §3: `?handoff=<id>` appended). */
+export const relayCallbackPath = (provider: OAuthProviderId): string => `/api/oauth/${provider}/relay`
+
 /** The env setting names of a provider (generic), e.g. to say which ones an admin could set on the server. */
 export const envSettingNames = (provider: OAuthProviderId): string[] => DEFS[provider].settings.map(([, name]) => name)
 

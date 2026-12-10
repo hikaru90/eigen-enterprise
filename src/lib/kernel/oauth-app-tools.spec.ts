@@ -18,6 +18,8 @@ const entry = (provider: 'google' | 'microsoft'): OAuthAppEntryView => ({
   missing: [],
   redirectUris: [`https://os.example.com/api/oauth/${provider}/callback`],
   scopes: [],
+  via: 'own',
+  relayReason: null,
 })
 
 function setup(opts: { setError?: Error } = {}) {

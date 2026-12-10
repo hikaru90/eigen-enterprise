@@ -26,6 +26,7 @@ describe.skipIf(!url)('host OAuth store (Postgres)', () => {
     accessExpiresAt: new Date('2026-12-04T13:00:00Z'),
     createdAt: new Date('2026-12-04T12:00:00Z'),
     updatedAt: new Date('2026-12-04T12:00:00Z'),
+    via: 'own',
     ...over,
   })
 
@@ -73,6 +74,7 @@ describe.skipIf(!url)('host OAuth store (Postgres)', () => {
       codeVerifier: 'v',
       redirectUri: 'https://os.example.com/api/oauth/google/callback',
       returnTo: '/m/seo',
+      via: 'own' as const,
     }
     const now = new Date()
     await store.putState({ ...base, state: `s-${owner}`, expiresAt: new Date(now.getTime() + 600_000) })
