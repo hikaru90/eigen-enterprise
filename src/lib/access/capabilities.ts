@@ -63,6 +63,8 @@ export const GUARDED_PAGES: readonly { prefix: string; capability: Capability }[
   { prefix: '/settings/encryption', capability: 'backups.manage' },
   // Where Drive keeps its files (disk or an S3 bucket, plan/phase-drive-storage.md): owner and admins.
   { prefix: '/settings/drive-storage', capability: 'company.manage' },
+  // The company's Google / Microsoft OAuth apps for modules' sign-in: owner and admins.
+  { prefix: '/settings/sign-in-apps', capability: 'company.manage' },
   { prefix: '/settings/export', capability: 'export.manage' },
   { prefix: '/settings/updates', capability: 'updates.manage' },
   { prefix: '/settings/security', capability: 'security.manage' },

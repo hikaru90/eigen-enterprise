@@ -49,6 +49,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   section('updates', () => m.settings_section_updates(), '/settings/updates'),
   // Where Drive keeps its files: this server's disk or an S3 bucket (plan/phase-drive-storage.md) — owner and admins.
   section('drive-storage', () => m.settings_section_drive_storage(), '/settings/drive-storage'),
+  // The company's Google / Microsoft OAuth apps the modules' "Connect with …" use — owner and admins.
+  section('sign-in-apps', () => m.settings_section_sign_in_apps(), '/settings/sign-in-apps'),
   // The owner's alone: backups hold the company's recovery code (D11).
   section('backups', () => m.settings_section_backups(), '/settings/backups'),
   // The owner's alone: the server's data on an encrypted volume (plan/phase-server-encryption.md).
