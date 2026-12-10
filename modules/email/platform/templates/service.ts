@@ -46,6 +46,8 @@ export type TemplateServiceDeps = {
   store: EmailStore
   owlery: OwleryService
   brand: () => Promise<EmailBrand>
+  /** The names of the contact lists whose confirmation mail is this template (deleting it is refused then). */
+  confirmationOf?: (templateId: string) => Promise<string[]>
 }
 
 function checkFormat(format: string): TemplateFormat {
@@ -186,6 +188,10 @@ export class TemplateService {
   }
 
   async deleteTemplate(id: string): Promise<void> {
+    const lists = (await this.deps.confirmationOf?.(id)) ?? []
+    if (lists.length > 0) {
+      throw new TemplateError(`Still the confirmation mail of ${lists.map((n) => `“${n}”`).join(', ')}: choose another one under the list’s Confirmation mail first.`)
+    }
     await this.deps.store.deleteTemplate(id)
   }
 

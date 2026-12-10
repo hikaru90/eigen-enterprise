@@ -118,7 +118,12 @@ export class EmailPlatform {
   readonly reputation: ReputationService
 
   constructor(private readonly deps: EmailPlatformDeps) {
-    this.templates = new TemplateService({ store: deps.store, owlery: deps.owlery, brand: deps.brand })
+    this.templates = new TemplateService({
+      store: deps.store,
+      owlery: deps.owlery,
+      brand: deps.brand,
+      confirmationOf: async (templateId) => (await this.audience.listLists()).filter((l) => l.doiTemplateId === templateId).map((l) => l.name),
+    })
     this.audience = new AudienceService({
       db: deps.db,
       owlery: deps.owlery,

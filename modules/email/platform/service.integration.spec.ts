@@ -680,6 +680,9 @@ describe.skipIf(!hasDb)('EmailPlatform (test database)', () => {
     const html = await a.setDoubleOptInHtml(list.id, '<p><a href="{{doubleOptInUrl}}">Yes</a></p>', 'u1')
     expect((await platform.templates.getTemplate(html.doiTemplateId!)).format).toBe('html')
 
+    // A template that is a list's confirmation mail cannot be deleted.
+    await expect(platform.templates.deleteTemplate(html.doiTemplateId!)).rejects.toThrow(/confirmation mail of “Members”/)
+
     // Duplicate: the settings, not the people.
     const copy = await a.duplicateList(list.id, 'u1')
     expect(copy).toMatchObject({ name: 'Members (copy)', emoji: '🦉', fields: ['tier'], doubleOptIn: true, doiTemplateId: html.doiTemplateId, publicSignup: false })
