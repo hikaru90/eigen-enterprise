@@ -10,6 +10,11 @@
 /** {{ name }} or {{ name | "fallback" }} — names are letters, digits, _ and dots. */
 const PLACEHOLDER = /\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*(?:\|\s*"((?:[^"\\]|\\.)*)"\s*)?\}\}/g
 
+/** A fresh copy of the placeholder pattern (global; its own lastIndex) for callers that scan text themselves. */
+export function placeholderPattern(): RegExp {
+  return new RegExp(PLACEHOLDER.source, 'g')
+}
+
 /** The layout slot a template's body goes into. */
 export const CONTENT_SLOT = 'content'
 

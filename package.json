@@ -156,6 +156,7 @@
     "culori": "^4.0.2",
     "fflate": "^0.8.3",
     "isomorphic-dompurify": "^3.14.0",
+    "linkedom": "0.18.13",
     "livekit-client": "2.23.0",
     "livekit-server-sdk": "2.19.2",
     "mailparser": "^3.14.3",
