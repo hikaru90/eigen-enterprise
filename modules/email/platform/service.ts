@@ -25,7 +25,7 @@ import { isSnsUrl, type SnsMessage } from './sns-signature'
 import { nextStatus, type MessageStatus } from './status'
 import { defaultEmailStore, type DomainRow, type EmailStore, type JobRow, type MessageRow } from './store'
 import { normalizeEmail } from './suppression'
-import { emailBrandFromCssVars, type EmailBrand } from './templates/brand'
+import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
 
@@ -118,7 +118,7 @@ export class EmailPlatform {
   readonly reputation: ReputationService
 
   constructor(private readonly deps: EmailPlatformDeps) {
-    this.templates = new TemplateService({ store: deps.store, owlery: deps.owlery, brand: deps.brand })
+    this.templates = new TemplateService({ store: deps.store, owlery: deps.owlery, brand: deps.brand, origin: deps.origin })
     this.audience = new AudienceService({
       db: deps.db,
       owlery: deps.owlery,
@@ -784,6 +784,30 @@ const EMAIL_SERVICE_CTX = {
   requestId: 'email-platform',
 }
 
+/** This server's public origin (ORIGIN): email links and the public address of mail assets. */
+export function liveOrigin(): string {
+  const origin = env.ORIGIN?.trim()
+  if (!origin) throw new Error('ORIGIN is not set: email links (unsubscribe, confirm, images) need the public address of this server')
+  return origin.replace(/\/+$/, '')
+}
+
+/** The company's Brand as email tokens (the active visual set, else the app's own style), before Marketing mail's design values. */
+export async function liveBaseBrand(): Promise<EmailBrand> {
+  const [{ appKernel }, { foundingCompanyName }] = await Promise.all([
+    import('$lib/server/boot'),
+    import('$lib/server/overview/sources'),
+  ])
+  const kernel = await appKernel()
+  // The brand module owns the visual sets; email reads them through the kernel (module boundary).
+  // A switched-off brand module means no brand style is active for the company.
+  let cssVars: Record<string, string> | null = null
+  if ((await kernel.activations.get('brand')) === true) {
+    const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
+    cssVars = sets.find((set) => set.status === 'active')?.cssVars ?? null
+  }
+  return emailBrandFromCssVars(cssVars, await foundingCompanyName())
+}
+
 const host = globalThis as { __eeEmailPlatform?: EmailPlatform }
 
 /** The process-wide email platform over the Owlery service and the Postgres store. */
@@ -807,25 +831,12 @@ export function emailPlatform(): EmailPlatform {
         const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
         return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
       },
-      origin: () => {
-        const origin = env.ORIGIN?.trim()
-        if (!origin) throw new Error('ORIGIN is not set: email links (unsubscribe, confirm) need the public address of this server')
-        return origin.replace(/\/+$/, '')
-      },
+      origin: liveOrigin,
+      // The Brand, with Marketing mail › Design's email values on top (design/service.ts).
       brand: async () => {
-        const [{ appKernel }, { foundingCompanyName }] = await Promise.all([
-          import('$lib/server/boot'),
-          import('$lib/server/overview/sources'),
-        ])
-        const kernel = await appKernel()
-        // The brand module owns the visual sets; email reads them through the kernel (module boundary).
-        // A switched-off brand module means no brand style is active for the company.
-        let cssVars: Record<string, string> | null = null
-        if ((await kernel.activations.get('brand')) === true) {
-          const sets = visualSetList.parse(await kernel.registry.execute('brand.visual_set_list', {}, EMAIL_SERVICE_CTX))
-          cssVars = sets.find((set) => set.status === 'active')?.cssVars ?? null
-        }
-        return emailBrandFromCssVars(cssVars, await foundingCompanyName())
+        const { defaultMailDesignStore } = await import('./design/store')
+        const [base, design] = await Promise.all([liveBaseBrand(), defaultMailDesignStore().getDesign()])
+        return withEmailDesign(base, design?.tokens ?? {})
       },
     })
     host.__eeEmailPlatform = platform

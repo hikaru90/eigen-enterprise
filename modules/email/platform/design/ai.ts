@@ -1,0 +1,518 @@
+import { randomUUID } from 'node:crypto'
+import type { AiTaskId } from '$lib/ai-usage/tasks'
+import type { AnyDecisionKind } from '$lib/server/decisions/kind'
+import type { ChatMessage } from '$lib/server/llm/llm-client'
+import { COMPOSE_END, emailComposeSection, type ComposeSectionInput } from '../../decision-kinds'
+import { OWL } from '../templates/owl/format'
+import { renderOwlMarkupHtml } from '../templates/owl/render-doc'
+import { owlIdsIn, remintFragmentIds } from '../templates/owl/section-library'
+import { slotsFromFragment } from '../templates/owl/slots'
+import {
+  applyComponentPiEdit,
+  applySectionPiEdit,
+  extractComponentPiFragment,
+  extractSectionPiFragment,
+  mergeEditedHtmlIntoOwlDoc,
+  type ComponentPiScope,
+} from '../templates/owl/studio-server'
+import { newSectionId, type OwlDoc } from '../templates/owl/studio'
+import { mailAssetPath, relativizeMailAssetUrls } from './asset-urls'
+import { EMAIL_FORMATTING_RULES } from './email-formatting-rules'
+
+/**
+ * The builder's AI (Owlery's owl-ai, owl-ai-compose and owl-pi-edit, on eigenEnterprise's
+ * gateway): write the copy of an email's sections, compose a whole email from a description,
+ * edit an element, a section or the whole email by instruction — streamed to the studio, and the
+ * same for the agent and the CLI (tools). The engines are split by the shape of each step
+ * (AGENTS.md): which sections an email is made of is a closed-set choice per position (the
+ * decision model, kind email.compose_section); the words and the HTML are new text (the chat
+ * model through llmChatCompletionStream, which only writes). Everything after the model is code:
+ * the JSON is parsed and checked against the slots, the HTML is checked and patched back into the
+ * doc, nothing the model said is acted on beyond that.
+ */
+
+/** What the studio's feed shows while the AI works (Owlery's stream-feed events). */
+export type OwlAiEvent =
+  | { type: 'step'; message: string }
+  | { type: 'system'; content: string }
+  | { type: 'context'; content: string }
+  | { type: 'text'; delta: string }
+
+export type OwlAiDesign = {
+  notes: string
+  tokens: Record<string, string>
+  assets: Array<{ id: string; kind: string; name: string }>
+  savedSections: Array<{ id: string; name: string; description: string | null; html: string }>
+}
+
+export type OwlAiDeps = {
+  /** The chat model, streamed through the gateway (company provider, cost row): the text it wrote. */
+  write: (input: {
+    userId: string
+    messages: ChatMessage[]
+    task: AiTaskId
+    json?: boolean
+    signal?: AbortSignal
+    onDelta: (delta: string) => void
+  }) => Promise<string>
+  /** The decision model (decide(), enforced, logged): the choice key. */
+  pick: <I>(kind: AnyDecisionKind, input: I, userId: string) => Promise<string>
+  /** The company's email design for the prompts. */
+  design: () => Promise<OwlAiDesign>
+}
+
+export class OwlAiError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'OwlAiError'
+  }
+}
+
+function aborted(): Error {
+  const err = new Error('Stopped')
+  err.name = 'AbortError'
+  return err
+}
+
+/** The text inside one Markdown code fence around the whole answer, else the answer. Structure only. */
+export function stripFences(text: string): string {
+  const trimmed = text.trim()
+  const fenced = trimmed.match(/^```[a-zA-Z]*\s*([\s\S]*?)\s*```$/)
+  return fenced ? fenced[1]!.trim() : trimmed
+}
+
+function designBlock(design: OwlAiDesign): string {
+  const tokens = Object.entries(design.tokens).map(([k, v]) => `- ${k}: ${v}`).join('\n')
+  const logos = design.assets.filter((a) => a.kind === 'logo')
+  const images = design.assets.filter((a) => a.kind === 'image')
+  const list = (xs: typeof design.assets) => (xs.length ? xs.map((a) => `- ${a.name} → ${mailAssetPath(a.id)}`).join('\n') : '(none)')
+  return [
+    '# Email design (the brand for email)',
+    tokens,
+    '',
+    '# Design notes',
+    design.notes.trim() || '(none written)',
+    '',
+    '# Logos (use these exact paths for logo images)',
+    list(logos),
+    '',
+    '# Images in the asset library (use these exact paths)',
+    list(images),
+  ].join('\n')
+}
+
+// ─── copy (owl-ai) ──────────────────────────────────────────────────────────
+
+export type OwlSectionContext = { id: string; label: string; key: string; slots: Array<{ name: string; type: string; label?: string; owlId: string }> }
+
+export function owlSectionContexts(doc: OwlDoc): OwlSectionContext[] {
+  return doc.sections.map((s) => ({
+    id: s.id,
+    label: s.label,
+    key: s.key,
+    slots: slotsFromFragment(s.html).map((slot) => ({ name: slot.name, type: slot.type, owlId: slot.owlId, ...(slot.label ? { label: slot.label } : {}) })),
+  }))
+}
+
+export type OwlCopy = {
+  subject?: string
+  preheader?: string
+  /** Slot name → value. */
+  slots: Record<string, string>
+  /** Keys or values the model gave that do not fit the email (left out, named here). */
+  ignored: string[]
+}
+
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+const PLACEHOLDER = /^\{\{[^{}]+\}\}$/
+
+/** Why `value` does not fit a slot of `type`; null when it does. */
+function slotValueProblem(type: string, value: string, assetPaths: Set<string>): string | null {
+  const v = value.trim()
+  if (type === 'url') return v === '' || /^https:\/\/\S+$/.test(v) || /^mailto:\S+$/.test(v) || PLACEHOLDER.test(v) ? null : 'not an https link'
+  if (type === 'image') return v === '' || assetPaths.has(v) || /^https:\/\/\S+$/.test(v) ? null : 'not an image of the library or an https link'
+  if (type === 'color') return HEX.test(v) ? null : 'not a hex colour'
+  if (type === 'boolean') return 'a show/hide switch is the person’s'
+  return null
+}
+
+/**
+ * Reads the model's JSON (Owlery's parseScaffoldJson): `{ subject?, preheader?, slots }` (flat
+ * slot keys at the top level are read too). Only slots of the email, with values that fit their
+ * type, are kept; everything else is listed in `ignored`, never silently applied.
+ */
+export function parseCopyJson(raw: string, slotTypes: Map<string, string>, assetPaths: Set<string>): OwlCopy {
+  const cleaned = stripFences(raw)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(cleaned)
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/)
+    if (!match) throw new OwlAiError('The AI did not answer with the copy as JSON.')
+    try {
+      parsed = JSON.parse(match[0])
+    } catch {
+      throw new OwlAiError('The AI did not answer with the copy as JSON.')
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new OwlAiError('The AI’s copy is not a JSON object.')
+  const obj = parsed as Record<string, unknown>
+  const slots: Record<string, string> = {}
+  const ignored: string[] = []
+  const take = (key: string, value: unknown) => {
+    if (key in slots) return
+    const type = slotTypes.get(key)
+    if (type === undefined) return void ignored.push(key)
+    if (typeof value !== 'string') return void ignored.push(key)
+    const problem = slotValueProblem(type, value, assetPaths)
+    if (problem) return void ignored.push(`${key} (${problem})`)
+    slots[key] = relativizeMailAssetUrls(value)
+  }
+  if (obj.slots && typeof obj.slots === 'object' && !Array.isArray(obj.slots)) {
+    for (const [k, v] of Object.entries(obj.slots as Record<string, unknown>)) take(k, v)
+  }
+  for (const [k, v] of Object.entries(obj)) if (k !== 'subject' && k !== 'preheader' && k !== 'slots') take(k, v)
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
+  return {
+    ...(str(obj.subject, 200) ? { subject: str(obj.subject, 200)! } : {}),
+    ...(str(obj.preheader, 200) ? { preheader: str(obj.preheader, 200)! } : {}),
+    slots,
+    ignored,
+  }
+}
+
+export function buildCopyMessages(input: {
+  templateName: string
+  subject: string
+  contexts: OwlSectionContext[]
+  target: OwlSectionContext | null
+  allowed: Array<{ name: string; type: string; label?: string }>
+  prompt: string
+  design: OwlAiDesign
+}): ChatMessage[] {
+  const system = [
+    'You write the copy of a marketing email built from annotated HTML sections: the values of its content slots.',
+    'Return ONLY a JSON object (no Markdown fences, no commentary): { "subject"?: string, "preheader"?: string, "slots": { "<slot name>": "<value>" } }.',
+    'Rules:',
+    '- Use ONLY the slot names listed under Allowed slots; any other key is rejected.',
+    '- text slots take Markdown (**bold**, *italic*, [links](https://…), lists); keep paragraphs to 1–3 sentences, one clear call to action.',
+    '- url slots take an https:// link or stay "" when you do not know it; never invent a domain.',
+    '- image slots take one of the asset library paths listed (exactly as written) or stay "".',
+    '- color slots take a hex colour from the email design.',
+    '- Keep {{ placeholders }} that are already in the email; you may use {{ firstName | "there" }} for a greeting.',
+    '- preheader: one short preview sentence (at most 90 characters). subject: optional (at most 60 characters).',
+    '- Do not write HTML or CSS. Text, links and paths only.',
+  ].join('\n')
+  const sections = input.contexts
+    .map((c) => `- ${c.label} [${c.key}]: ${c.slots.length ? c.slots.map((s) => `${s.name} (${s.type}${s.label ? `: ${s.label}` : ''})`).join(', ') : '(no slots)'}`)
+    .join('\n')
+  const user = [
+    '# Email',
+    `Name: ${input.templateName}`,
+    `Subject: ${input.subject || '(not set)'}`,
+    '',
+    '# Copy for',
+    input.target ? `The section “${input.target.label}” only.` : 'The whole email: every section.',
+    '',
+    '# Sections, top to bottom',
+    sections || '(none)',
+    '',
+    '# Allowed slots',
+    input.allowed.map((s) => `${s.name} (${s.type})`).join(', ') || '(none)',
+    '',
+    designBlock(input.design),
+    '',
+    '# Email formatting rules (tone and structure)',
+    EMAIL_FORMATTING_RULES.trim(),
+    '',
+    '# What the person asks for',
+    input.prompt.trim() || '(nothing more: write good copy for what the email is about)',
+  ].join('\n')
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ]
+}
+
+/** The doc with the copy applied: each slot value set on every matching element of the target sections (per element id). */
+export function applyCopyToDoc(doc: OwlDoc, copy: OwlCopy, sectionId?: string): OwlDoc {
+  const slotValues = { ...doc.slotValues }
+  for (const ctx of owlSectionContexts(doc)) {
+    if (sectionId && ctx.id !== sectionId) continue
+    for (const slot of ctx.slots) {
+      const value = copy.slots[slot.name]
+      if (value !== undefined) slotValues[slot.owlId] = value
+    }
+  }
+  return { ...doc, slotValues, ...(copy.preheader !== undefined && !sectionId ? { preheader: copy.preheader } : {}) }
+}
+
+export type OwlAiRun = { userId: string; signal?: AbortSignal; emit?: (e: OwlAiEvent) => void }
+
+export class OwlAi {
+  constructor(private readonly deps: OwlAiDeps) {}
+
+  /** Writes the copy of an email's slots (or one section's). Does not save. */
+  async writeCopy(
+    input: { doc: OwlDoc; templateName: string; subject: string; prompt: string; sectionId?: string },
+    run: OwlAiRun,
+  ): Promise<{ copy: OwlCopy; doc: OwlDoc }> {
+    const emit = run.emit ?? (() => {})
+    if (run.signal?.aborted) throw aborted()
+    emit({ type: 'step', message: 'Reading the sections, their slots and the email design…' })
+    const contexts = owlSectionContexts(input.doc)
+    const target = input.sectionId ? (contexts.find((c) => c.id === input.sectionId) ?? null) : null
+    if (input.sectionId && !target) throw new OwlAiError('That section is not in the email (any more).')
+    const slotTypes = new Map<string, string>()
+    for (const c of target ? [target] : contexts) for (const s of c.slots) if (s.type !== 'boolean') slotTypes.set(s.name, s.type)
+    if (slotTypes.size === 0) throw new OwlAiError(target ? 'This section has no content slots to write.' : 'The email has no content slots to write.')
+    const design = await this.deps.design()
+    const messages = buildCopyMessages({
+      templateName: input.templateName,
+      subject: input.subject,
+      contexts,
+      target,
+      allowed: [...slotTypes].map(([name, type]) => ({ name, type })),
+      prompt: input.prompt,
+      design,
+    })
+    emit({ type: 'system', content: messages[0]!.content })
+    emit({ type: 'context', content: messages[1]!.content })
+    emit({ type: 'step', message: 'Writing the copy…' })
+    const raw = await this.deps.write({ userId: run.userId, messages, task: 'email.owl_copy', json: true, signal: run.signal, onDelta: (delta) => emit({ type: 'text', delta }) })
+    emit({ type: 'step', message: 'Checking the copy against the slots…' })
+    const copy = parseCopyJson(raw, slotTypes, new Set(design.assets.map((a) => mailAssetPath(a.id))))
+    if (copy.ignored.length) emit({ type: 'step', message: `Left out: ${copy.ignored.join(', ')}` })
+    return { copy, doc: applyCopyToDoc(input.doc, copy, input.sectionId) }
+  }
+
+  /**
+   * Composes a whole email from a description (Owlery's owl-ai-compose, split by engine): the
+   * decision model picks the sections position by position from the library (starters in the
+   * brand and the company's saved sections), then the chat model writes their copy.
+   */
+  async compose(
+    input: {
+      description: string
+      templateName: string
+      subject: string
+      shell: string
+      library: Array<{ key: string; name: string; description: string; html: string }>
+    },
+    run: OwlAiRun,
+  ): Promise<{ doc: OwlDoc; subject?: string; preheader?: string; ignored: string[] }> {
+    const emit = run.emit ?? (() => {})
+    const description = input.description.trim()
+    if (!description) throw new OwlAiError('Describe what the email is for.')
+    if (input.library.length === 0) throw new OwlAiError('The section library is empty.')
+    const byKey = new Map(input.library.map((s) => [s.key, s]))
+    const catalog: Record<string, string> = {}
+    for (const s of input.library) {
+      const slots = slotsFromFragment(s.html).map((slot) => slot.label ?? slot.name)
+      catalog[s.key] = `${s.name}${s.description ? ` — ${s.description}` : ''}${slots.length ? `; content: ${slots.join(', ')}` : ''}`
+    }
+    emit({ type: 'step', message: 'Picking the sections, top to bottom…' })
+    const chosen: string[] = []
+    const MAX = 8
+    for (let position = 1; position <= MAX; position++) {
+      if (run.signal?.aborted) throw aborted()
+      const offered: Record<string, string> = { ...catalog }
+      if (position > 1) offered[COMPOSE_END] = 'The email already has everything the description needs; nothing more comes after the sections chosen.'
+      const pickInput: ComposeSectionInput = { description, position, chosen: chosen.map((k) => byKey.get(k)!.name), catalog: offered }
+      const key = await this.deps.pick(emailComposeSection, pickInput, run.userId)
+      if (key === COMPOSE_END) break
+      const section = byKey.get(key)
+      if (!section) throw new OwlAiError(`The decision model picked “${key}”, which is not in the library.`)
+      chosen.push(key)
+      emit({ type: 'step', message: `${position}. ${section.name}` })
+    }
+    if (chosen.length === 0) throw new OwlAiError('No section was picked for the email.')
+    const reserved = owlIdsIn(input.shell)
+    const doc: OwlDoc = {
+      owl: 'v1',
+      shell: input.shell,
+      sections: chosen.map((key) => {
+        const s = byKey.get(key)!
+        return { id: newSectionId(), key, label: s.name, html: remintFragmentIds(s.html, reserved) }
+      }),
+      preheader: '',
+      slotValues: {},
+    }
+    const out = await this.writeCopy({ doc, templateName: input.templateName, subject: input.subject, prompt: description }, run)
+    return { doc: out.doc, ...(out.copy.subject ? { subject: out.copy.subject } : {}), ...(out.copy.preheader ? { preheader: out.copy.preheader } : {}), ignored: out.copy.ignored }
+  }
+
+  // ─── edit by instruction (owl-pi-edit) ────────────────────────────────────
+
+  /**
+   * Edits the email by an instruction (Owlery's Pi edit, as a written answer): a section
+   * (`sectionId`), one element or its section (`owlId` + `scope`), or the whole email. The model
+   * writes the new HTML of exactly that part; it is checked and patched back into the doc. A
+   * `sessionId` continues an earlier edit's conversation (follow-ups).
+   */
+  async edit(
+    input: {
+      doc: OwlDoc
+      instruction: string
+      templateName: string
+      subject: string
+      sectionId?: string
+      owlId?: string
+      scope?: ComponentPiScope
+      sessionId?: string
+    },
+    run: OwlAiRun,
+  ): Promise<{ doc: OwlDoc; sessionId: string; part: 'section' | 'element' | 'email' }> {
+    const emit = run.emit ?? (() => {})
+    const instruction = input.instruction.trim()
+    if (!instruction) throw new OwlAiError('Say what to change.')
+    const design = await this.deps.design()
+    let part: 'section' | 'element' | 'email'
+    let html: string
+    let apply: (edited: string) => OwlDoc
+    let rule: string
+    if (input.sectionId) {
+      const fragment = extractSectionPiFragment(input.doc, input.sectionId)
+      part = 'section'
+      html = fragment.html
+      apply = (edited) => applySectionPiEdit(input.doc, input.sectionId!, edited)
+      rule = SECTION_RULE
+    } else if (input.owlId) {
+      const fragment = extractComponentPiFragment(input.doc, input.owlId, input.scope ?? 'element')
+      part = fragment.scope === 'section' ? 'section' : 'element'
+      html = fragment.html
+      apply = (edited) => applyComponentPiEdit(input.doc, input.owlId!, fragment.scope, edited)
+      rule = fragment.scope === 'section' ? SECTION_RULE : ELEMENT_RULE
+    } else {
+      part = 'email'
+      html = renderOwlMarkupHtml(input.doc, { tokens: design.tokens }).html
+      apply = (edited) => mergeEditedHtmlIntoOwlDoc(input.doc, edited)
+      rule = EMAIL_RULE
+    }
+    const session = input.sessionId ? editSessions.get(input.sessionId) : undefined
+    if (input.sessionId && !session) throw new OwlAiError('That edit conversation has ended (it is kept for 30 minutes). Start a new edit.')
+    const turn: ChatMessage = {
+      role: 'user',
+      content: [
+        `# The ${part === 'email' ? 'whole email (compiled builder HTML)' : part} to edit${session ? ' (as it is now)' : ''}`,
+        html,
+        '',
+        '# Instruction',
+        instruction,
+      ].join('\n'),
+    }
+    const system = editSystemPrompt(rule, design, input.templateName, input.subject)
+    const messages: ChatMessage[] = session ? [...session.messages, turn] : [{ role: 'system', content: system }, turn]
+    if (!session) emit({ type: 'system', content: system })
+    emit({ type: 'context', content: turn.content })
+    emit({ type: 'step', message: session ? 'Continuing the edit…' : `Editing the ${part}…` })
+    const raw = await this.deps.write({ userId: run.userId, messages, task: 'email.owl_edit', signal: run.signal, onDelta: (delta) => emit({ type: 'text', delta }) })
+    const edited = relativizeMailAssetUrls(stripFences(raw))
+    if (!looksLikeHtml(edited)) throw new OwlAiError('The AI did not answer with HTML; nothing was changed. Try a more specific instruction.')
+    if (htmlEffectivelyUnchanged(html, edited)) throw new OwlAiError('The AI answered without changing anything; nothing was changed. Try a more specific instruction.')
+    if (part !== 'email' && !edited.includes(`${OWL.id}=`)) throw new OwlAiError('The AI’s HTML lost the builder’s element ids; nothing was changed. Try again.')
+    let doc: OwlDoc
+    try {
+      doc = apply(edited)
+    } catch (err) {
+      throw new OwlAiError(`The edited HTML could not be put back into the email: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    const sessionId = input.sessionId ?? randomUUID()
+    keepSession(sessionId, [...messages, { role: 'assistant', content: edited }])
+    emit({ type: 'step', message: 'Applied to the email.' })
+    return { doc, sessionId, part }
+  }
+
+  /** Edits a saved section by an instruction (Owlery's design-system Pi edit): its new HTML. */
+  async editSection(
+    input: { html: string; name: string; description: string | null; instruction: string },
+    run: OwlAiRun,
+  ): Promise<string> {
+    const emit = run.emit ?? (() => {})
+    const instruction = input.instruction.trim()
+    if (!instruction) throw new OwlAiError('Say what to change.')
+    const design = await this.deps.design()
+    const system = editSystemPrompt(SECTION_RULE, design, input.name, '')
+    const user = [`# The saved section “${input.name}”${input.description ? ` — ${input.description}` : ''}`, input.html, '', '# Instruction', instruction].join('\n')
+    emit({ type: 'system', content: system })
+    emit({ type: 'context', content: user })
+    emit({ type: 'step', message: 'Editing the section…' })
+    const raw = await this.deps.write({
+      userId: run.userId,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      task: 'email.owl_edit',
+      signal: run.signal,
+      onDelta: (delta) => emit({ type: 'text', delta }),
+    })
+    const edited = relativizeMailAssetUrls(stripFences(raw))
+    if (!looksLikeHtml(edited)) throw new OwlAiError('The AI did not answer with HTML; nothing was changed.')
+    if (htmlEffectivelyUnchanged(input.html, edited)) throw new OwlAiError('The AI answered without changing anything; nothing was changed.')
+    return edited
+  }
+}
+
+const SHARED_RULES = [
+  'Return ONLY the complete edited HTML of the part you were given — no Markdown fences, no explanation.',
+  'Change only what the instruction asks; leave all other markup exactly as it is.',
+  'Keep email-safe HTML: tables with role="presentation", inline CSS, <tbody> around every <tr>.',
+  'Keep every {{ placeholder }} unless the instruction is about it.',
+  'Use colours and fonts from the email design; for images use the asset library paths listed (exactly) or https links.',
+]
+
+const EMAIL_RULE =
+  'Preserve every data-owl-component and data-owl-role="section" marker on section root elements so the builder can split the email back into sections. Preserve every data-owl-id on elements you keep. Preserve the dark-mode scaffold: the data-owl-light-css style, class="body", gmail-blend-screen/gmail-blend-difference wrappers, owll-* classes and data-ogsc/data-ogsb attributes.'
+const ELEMENT_RULE =
+  'Preserve the data-owl-id attribute on the root element you edit so the builder can patch it back. Keep all other data-owl-* attributes on it and its descendants, and the dark-mode scaffold (owll-* classes, data-ogsc/data-ogsb).'
+const SECTION_RULE =
+  'Preserve data-owl-component and data-owl-role="section" on the section root element (one root). Preserve every data-owl-id on elements you keep and the data-owl-slot annotations of the content, plus the dark-mode scaffold (owll-* classes, data-ogsc/data-ogsb).'
+
+function editSystemPrompt(rule: string, design: OwlAiDesign, name: string, subject: string): string {
+  return [
+    'You edit the HTML of a marketing email in a visual email builder (Owl HTML: table-based email HTML with data-owl-* annotations).',
+    ...SHARED_RULES,
+    rule,
+    '',
+    `# Email: ${name}${subject ? ` — subject “${subject}”` : ''}`,
+    '',
+    designBlock(design),
+    '',
+    '# Saved sections of the company (patterns to follow)',
+    design.savedSections.length ? design.savedSections.map((s) => `- ${s.name}${s.description ? ` — ${s.description}` : ''}`).join('\n') : '(none)',
+    '',
+    EMAIL_FORMATTING_RULES.trim(),
+  ].join('\n')
+}
+
+/** True when the text is markup (a tag). Structure only. */
+export function looksLikeHtml(text: string): boolean {
+  const t = text.trim()
+  return t.startsWith('<') && /<\/?[a-zA-Z][\w:-]*\b/.test(t)
+}
+
+/** True when `after` differs from `before` in whitespace only (the model changed nothing). */
+export function htmlEffectivelyUnchanged(before: string, after: string): boolean {
+  const norm = (s: string) => s.replace(/\s+/g, ' ').replace(/>\s+</g, '><').trim()
+  return norm(before) === norm(after)
+}
+
+// ─── edit conversations (follow-ups) ────────────────────────────────────────
+
+const SESSION_TTL_MS = 30 * 60 * 1000
+const MAX_SESSIONS = 200
+const editSessions = new Map<string, { messages: ChatMessage[]; at: number }>()
+
+function keepSession(id: string, messages: ChatMessage[]): void {
+  const now = Date.now()
+  for (const [k, v] of editSessions) if (now - v.at > SESSION_TTL_MS) editSessions.delete(k)
+  editSessions.delete(id)
+  editSessions.set(id, { messages, at: now })
+  while (editSessions.size > MAX_SESSIONS) editSessions.delete(editSessions.keys().next().value!)
+}
+
+/** Ends an edit conversation (the studio's Close). */
+export function endEditSession(id: string): boolean {
+  return editSessions.delete(id)
+}

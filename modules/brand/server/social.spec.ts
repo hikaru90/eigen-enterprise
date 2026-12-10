@@ -8,6 +8,9 @@ describe('socialMediaFiles (Drive’s side files, area brand-social)', () => {
     const areas: string[] = []
     const port: DriveSideFilesPort = {
       store: (area) => (areas.push(area), store),
+      liveStore: () => {
+        throw new Error('Social keeps its files in a disk area, never a live one')
+      },
       maxUploadBytes: () => 1234,
     }
     expect(await socialMediaFiles(async () => port)).toEqual({ blobs: store, maxUploadBytes: 1234 })

@@ -824,6 +824,233 @@ async function llmChatCompletionInner(input: {
 }
 
 /**
+ * One streamed chat completion's input: what llmChatCompletion takes (no tools or plugins — a
+ * stream is text being written), plus where the text goes as it arrives.
+ */
+export type LlmChatStreamInput = {
+  userId: string
+  messages: ChatMessage[]
+  temperature?: number
+  maxTokens?: number
+  task: AiTaskId
+  operationLabel?: string
+  modelOverride?: string
+  responseFormat?: 'json_object'
+  aiSessionId?: string
+  contentOrigin?: LlmContentOrigin
+  /** Each piece of text as the provider sends it, with the characters received so far. */
+  onDelta: (delta: string, chars: number) => void
+  /** Stops the stream (the person pressed Stop or closed the page); the call ends with an AbortError. */
+  signal?: AbortSignal
+}
+
+/** An AbortError, the way fetch reports a cancelled request. */
+function streamAborted(): Error {
+  const err = new Error('The model stream was stopped')
+  err.name = 'AbortError'
+  return err
+}
+
+/**
+ * Streamed chat completion (OpenAI-compatible `stream: true`, usage in the last chunk): the
+ * text arrives through `onDelta` while the model writes it, and the call resolves with the
+ * same body shape llmChatCompletion returns (`choices[0].message.content`, `usage`), so the
+ * caller reads it the same way. The gateway's rules all hold: the member's daily cap, the
+ * company's chat slot (BYOK / platform), the rate limit, one activity_call_log row per attempt
+ * with the provider-reported cost. An attempt that failed before any text arrived is retried
+ * (3 attempts); once text has reached the caller a failure is final (no doubled text).
+ */
+export async function llmChatCompletionStream(input: LlmChatStreamInput): Promise<unknown> {
+  await assertGatewayCallWithinMemberDailyCap(input.userId)
+  return serialLlmRequestsEnabled()
+    ? runLlmRequestGated(input.userId, () => llmChatCompletionStreamInner(input))
+    : llmChatCompletionStreamInner(input)
+}
+
+/** One SSE `data:` payload of a chat-completions stream, as far as the gateway reads it. */
+type StreamChunk = {
+  choices?: Array<{ delta?: { content?: unknown }; finish_reason?: unknown }>
+  usage?: TokenUsage & { cost?: unknown }
+  cost?: unknown
+  error?: unknown
+}
+
+/** Splits an SSE byte stream into its `data:` payloads (comment and event lines skipped). */
+export async function* sseDataPayloads(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+      let nl: number
+      while ((nl = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, nl).replace(/\r$/, '')
+        buffer = buffer.slice(nl + 1)
+        if (line.startsWith('data:')) yield line.slice(5).trim()
+      }
+      if (done) {
+        const last = buffer.trim()
+        if (last.startsWith('data:')) yield last.slice(5).trim()
+        return
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<unknown> {
+  const target = await resolveSlot('chat', input.userId)
+  const config = target.config
+  const activityProvider = activityProviderForLlmConfig(config.provider)
+  const gatewayHost = gatewayHostFromBaseUrl(config.baseUrl)
+  const url = `${config.baseUrl}/chat/completions`
+  const routing = await chatRoutingConfig(target, input.modelOverride)
+  const { task } = input
+  const operation = input.operationLabel ?? aiTaskOperation(task)
+  const messages = sanitizeChatMessages(input.messages) as ChatMessage[]
+  const wireMessages = messages.map(toWireMessage)
+  const origin = input.contentOrigin
+  const aiSessionId = normalizeAiIdentifier(input.aiSessionId, `user-${input.userId}`)
+  const providerSessionId =
+    input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
+  const maxTokens = input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS
+  const maxAttempts = 3
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (input.signal?.aborted) throw streamAborted()
+    const attemptStart = Date.now()
+    const db = getDb()
+    let text = ''
+    let finish: unknown = null
+    let usage: (TokenUsage & { cost?: unknown }) | undefined
+    let rootCost: unknown
+    let headers: Headers | null = null
+    // The idle budget: LLM_REQUEST_TIMEOUT_MS without a byte, not for the whole (long) stream.
+    const idleMs = requestTimeoutMs()
+    const ac = new AbortController()
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const arm = () => {
+      if (idle) clearTimeout(idle)
+      idle = setTimeout(() => ac.abort(new Error(`LLM stream idle for ${idleMs}ms`)), idleMs)
+    }
+    const onAbort = () => ac.abort(streamAborted())
+    input.signal?.addEventListener('abort', onAbort, { once: true })
+    try {
+      logLlmChatRequest(task, attempt, messages, origin)
+      await waitForLlmRateLimit(input.userId)
+      arm()
+      const res = await fetch(url, {
+        signal: ac.signal,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${config.apiKey}`,
+          ...opperUsageTagHeaders(config),
+        },
+        body: JSON.stringify({
+          model: routing.model,
+          messages: wireMessages,
+          stream: true,
+          stream_options: { include_usage: true },
+          ...(input.temperature !== undefined && modelSupportsTemperature(routing.poolModel ?? routing.model)
+            ? { temperature: input.temperature }
+            : {}),
+          max_tokens: maxTokens,
+          ...(input.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
+          ...(providerSessionId ? { session_id: providerSessionId } : {}),
+        }),
+      })
+      headers = res.headers
+      if (!res.ok || !res.body) {
+        const body = await res.text()
+        throw new LlmHttpError(res.status, keepsText(origin) ? body.slice(0, 500) : `(${body.length} chars)`)
+      }
+      for await (const payload of sseDataPayloads(res.body)) {
+        arm()
+        if (payload === '[DONE]') break
+        let chunk: StreamChunk
+        try {
+          chunk = JSON.parse(payload) as StreamChunk
+        } catch {
+          throw new LlmHttpError(502, `the provider sent an unreadable stream chunk (${payload.length} chars)`)
+        }
+        if (chunk.error) throw new LlmHttpError(502, JSON.stringify(chunk.error).slice(0, 500))
+        const choice = chunk.choices?.[0]
+        const delta = choice?.delta?.content
+        if (typeof delta === 'string' && delta) {
+          text += delta
+          input.onDelta(delta, text.length)
+        }
+        if (choice?.finish_reason) finish = choice.finish_reason
+        if (chunk.usage) usage = chunk.usage
+        if (chunk.cost !== undefined) rootCost = chunk.cost
+      }
+      const json = {
+        choices: [{ message: { role: 'assistant', content: text }, finish_reason: finish }],
+        ...(usage ? { usage } : {}),
+        ...(rootCost !== undefined ? { cost: rootCost } : {}),
+      }
+      const attemptMs = Date.now() - attemptStart
+      logLlmChatResponse(task, attempt, json, origin)
+      addTraceTokens(reportedTokenCount(usage))
+      const cutShort = cutShortBelowBudget(json, usage, maxTokens)
+      await logActivityCall(db, input.userId, {
+        provider: activityProvider,
+        gatewayHost,
+        task,
+        model: routing.model,
+        operation: `llm.chat.${operation}.stream.${cutShort ? 'cut_short' : 'success'}(attempt=${attempt})`,
+        attempt,
+        outcome: cutShort ? 'cut_short' : 'ok',
+        baseCostUsd: gatewayReportedCostUsdForLog(json, headers),
+        context: chatActivityPreview(input.messages, origin),
+        durationMs: attemptMs,
+        tokens: reportedCallTokens(usage),
+      })
+      if (cutShort) throw cutShort
+      return json
+    } catch (err) {
+      const stopped = input.signal?.aborted === true
+      const failure = stopped ? streamAborted() : ac.signal.aborted && ac.signal.reason instanceof Error ? ac.signal.reason : err
+      lastError = failure
+      const msg = failure instanceof Error ? failure.message : String(failure)
+      if (!(failure instanceof LlmCutShortError)) {
+        await logActivityCall(db, input.userId, {
+          provider: activityProvider,
+          gatewayHost,
+          task,
+          model: routing.model,
+          operation: `llm.chat.${operation}.stream.${stopped ? 'stopped' : 'error'}(attempt=${attempt})`,
+          // What a stopped or broken stream cost is reported only in its last chunk; none came.
+          baseCostUsd: 0,
+          context: chatActivityPreview(input.messages, origin),
+          errorMessage: msg,
+          durationMs: Date.now() - attemptStart,
+        })
+      }
+      // Stopped, cut short, or text already shown: final.
+      if (stopped || failure instanceof LlmCutShortError || text.length > 0) throw failure
+      console.warn(`[llm.chat.stream:${task}] attempt ${attempt} failed`, { message: msg.slice(0, 500) })
+      if (attempt === maxAttempts) break
+    } finally {
+      if (idle) clearTimeout(idle)
+      input.signal?.removeEventListener('abort', onAbort)
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(`LLM stream failed after ${maxAttempts} attempts`)
+}
+
+/** The text of a chat completion body (llmChatCompletion / llmChatCompletionStream). */
+export function chatCompletionText(body: unknown): string {
+  return extractChatResponseText(body)
+}
+
+/**
  * Embeddings: `POST ${baseUrl}/embeddings`, by model name.
  */
 export async function llmCreateEmbeddings(input: {

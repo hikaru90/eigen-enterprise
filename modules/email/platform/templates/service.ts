@@ -8,6 +8,7 @@ import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
 import { hasOneContentSlot, templateVariables } from './variables'
 import { readOwlDoc } from './owl/doc-schema'
 import { owlDocTexts, serializeOwlDoc } from './owl/studio'
+import { absolutizeMailAssetUrls, hasMailAssetUrls } from '../design/asset-urls'
 
 /**
  * Templates and layouts (plan/phase-polish-1.md P-6, E-P2): CRUD, preview,
@@ -44,6 +45,11 @@ export type TemplateServiceDeps = {
   store: EmailStore
   owlery: OwleryService
   brand: () => Promise<EmailBrand>
+  /**
+   * This server's public origin (ORIGIN): a rendered mail's links to mail assets
+   * (/api/mail/assets/…) are made absolute under it, since mail clients have no page origin.
+   */
+  origin?: () => string
 }
 
 function checkFormat(format: string): TemplateFormat {
@@ -234,12 +240,54 @@ export class TemplateService {
     )
   }
 
+  /**
+   * Links to mail assets made absolute under the company's origin (Owlery's absolutize-email-urls):
+   * what leaves the app — a sent mail, an export — must load its images without the app around it.
+   */
+  private absolute(out: RenderOutput): RenderOutput {
+    if (!hasMailAssetUrls(out.html) && !hasMailAssetUrls(out.text)) return out
+    if (!this.deps.origin) throw new TemplateRenderError('This mail links to files in the email asset library, but the server has no public origin to link them under (ORIGIN).')
+    const origin = this.deps.origin()
+    return { subject: out.subject, html: absolutizeMailAssetUrls(out.html, origin), text: absolutizeMailAssetUrls(out.text, origin) }
+  }
+
   /** Renders a saved template for sending; refuses missing variables and MJML problems (TemplateRenderError). */
   async render(templateId: string, variables: Record<string, string>): Promise<RenderOutput> {
     const t = await this.getTemplate(templateId)
     const layout = t.layoutId ? await this.getLayout(t.layoutId) : null
     const out = await renderTemplate({ template: t, layout, variables, brand: await this.deps.brand() })
-    return { subject: out.subject, html: out.html, text: out.text }
+    return this.absolute({ subject: out.subject, html: out.html, text: out.text })
+  }
+
+  /**
+   * A saved template as a standalone HTML file (Owlery's template export): rendered with its
+   * sample values (or `variables`), asset links absolute, ready to open in a browser or hand to
+   * another mail tool. Missing variables stay visible as {{name}} and are listed.
+   */
+  async exportHtml(templateId: string, variables?: Record<string, string>): Promise<{ filename: string; subject: string; html: string; text: string; missing: string[] }> {
+    const t = await this.getTemplate(templateId)
+    const out = await this.previewSaved(templateId, variables)
+    if (!out.html.trim()) throw new TemplateError('The email renders to nothing yet; compose it before exporting.')
+    const abs = this.absolute({ subject: out.subject, html: out.html, text: out.text })
+    const filename = `${t.name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'email'}.html`
+    return { filename, ...abs, missing: out.missing }
+  }
+
+  /**
+   * Renders unsaved content (Owlery's /api/to-html): a builder doc (owl), MJML or HTML with its
+   * variables, asset links absolute. Missing variables are refused unless `allowMissing`.
+   */
+  async renderDraft(input: { format: string; body: string; subject?: string; variables: Record<string, string>; allowMissing?: boolean }) {
+    const format = checkFormat(input.format)
+    if (format === 'owl') {
+      const read = readOwlDoc(input.body)
+      if (!read.ok) throw new TemplateError(`The email builder document is broken: ${read.reason}`)
+    }
+    const out = await renderTemplate(
+      { template: { subject: input.subject ?? '', format, body: input.body, textBody: null }, layout: null, variables: input.variables, brand: await this.deps.brand() },
+      { allowMissing: input.allowMissing === true },
+    )
+    return { ...this.absolute({ subject: out.subject, html: out.html, text: out.text }), missing: out.missing, problems: out.problems, ...(out.owl ? { issues: out.owl.issues } : {}) }
   }
 
   /** Send by template id: rendered here, delivered (and logged) by the one send path. */

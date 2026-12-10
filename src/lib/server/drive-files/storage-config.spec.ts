@@ -103,6 +103,22 @@ describe('backend selection (driveBlobStoreFrom)', () => {
     expect(Buffer.from(await blobs.get(before.sha256)).toString()).toBe('before')
     expect(Buffer.from(await blobs.get(after.sha256)).toString()).toBe('after')
   })
+  it('a side area keeps its objects under <prefix>/<area>/, apart from Drive’s own blobs', async () => {
+    const root = await tmp()
+    const repo = memoryDriveStorageRepo()
+    const bucket = memoryObjectStore()
+    await saveS3Settings(repo, ENV, settings, 'human:u1')
+    const drive = driveBlobStoreFrom({ repo, env: ENV, localRoot: root, objectsFor: () => bucket })
+    const area = driveBlobStoreFrom({ repo, env: ENV, localRoot: join(root, 'mail-assets'), objectsFor: () => bucket, area: 'mail-assets' })
+    const a = await area.put(Buffer.from('logo'))
+    await drive.put(Buffer.from('doc'))
+    const keys = [...bucket.dump().keys()]
+    expect(keys.filter((k) => k.startsWith(`${settings.prefix}/mail-assets/drive/`))).toHaveLength(1)
+    expect(keys.filter((k) => k.startsWith(`${settings.prefix}/drive/`))).toHaveLength(1)
+    // Drive's listing (its blob sweep) never sees the area's bytes.
+    expect((await drive.list()).map((b) => b.sha256)).not.toContain(a.sha256)
+    expect(Buffer.from(await area.get(a.sha256)).toString()).toBe('logo')
+  })
   it('an S3 write failure fails the write; nothing lands on disk', async () => {
     const root = await tmp()
     const repo = memoryDriveStorageRepo()

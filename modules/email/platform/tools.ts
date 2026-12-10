@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { createEmailManageTools } from './manage-tools'
+import { createMailDesignTools } from './design/tools'
 import { reputationOut } from './reputation-service'
 import { MESSAGE_STATUSES } from './status'
 
@@ -432,5 +433,6 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       },
     },
     ...createEmailManageTools(deps.platform ? { platform: deps.platform } : {}),
+    ...createMailDesignTools(deps.platform ? { platform: deps.platform } : {}),
   ]
 }
