@@ -2,6 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Calls: crisper video (uncommitted)
+
+Owner: calls work but the picture is "not crisp enough"; do resolution, bitrate and codec (low-effort subagent).
+
+- **Resolution:** Auto now captures 1080p30 (was LiveKit's 720p default); High stays 1080p30, Low 360p15. Labels: "Auto (1080p)", "High (1080p, more bandwidth)".
+- **Bitrate:** camera publish encoding Auto 3 Mbps, High 5 Mbps (30 fps); Low keeps LiveKit's own choice. Screen share always 1080p30 at 5 Mbps (`ScreenSharePresets.h1080fps30`).
+- **Codec:** VP9 with `backupCodec` (VP8 for subscribers/browsers that can't decode VP9).
+- **Changed behaviour:** encoding is fixed at publish time, so changing the quality with the camera on now republishes the camera (its tile drops briefly for others) instead of the old seamless `restartTrack`.
+- **Files:** `src/lib/calls/media-settings.ts`, `modules/calls/ui/livekit-room.ts` + both specs. Tests not run (they run at release). **Not proven on devices**, including CPU on phones at 1080p VP9.
+- **Decision:** no TURN this round — it fixes reachability on UDP-blocking networks, not sharpness. **Next (optional):** per-tile quality via `attach()` so small tiles stop pulling the top layer; connection-quality indicator on tiles.
+
 ## 2026-12-09 — Release v0.5.76: everything unreleased since v0.5.72
 
 - **Why this number:** v0.5.73 (ai-credit worktree), v0.5.74 (main) and v0.5.75 (round-1209) were tagged locally but their release gates never finished, so none reached origin (last pushed tag v0.5.72). This release takes all of it on main as v0.5.76; the stale local tags stay unpushed.

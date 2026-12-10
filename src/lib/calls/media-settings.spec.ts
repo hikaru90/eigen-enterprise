@@ -6,6 +6,8 @@ import {
   readMedia,
   saveMedia,
   videoCaptureOf,
+  videoEncodingOf,
+  VIDEO_QUALITY_LABEL,
 } from './media-settings'
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -41,10 +43,21 @@ describe('media settings (a client media preference, remembered per browser)', (
     err.mockRestore()
   })
 
-  it('maps video quality to camera capture: auto leaves it to the room, low is 360p, high is 1080p', () => {
-    expect(videoCaptureOf('auto')).toEqual({})
-    expect(videoCaptureOf('low').resolution).toMatchObject({ width: 640, height: 360 })
-    expect(videoCaptureOf('high').resolution).toMatchObject({ width: 1920, height: 1080 })
+  it('maps video quality to camera capture: auto and high are 1080p30, low is 360p15', () => {
+    expect(videoCaptureOf('auto')).toEqual({ resolution: { width: 1920, height: 1080, frameRate: 30 } })
+    expect(videoCaptureOf('high')).toEqual({ resolution: { width: 1920, height: 1080, frameRate: 30 } })
+    expect(videoCaptureOf('low')).toEqual({ resolution: { width: 640, height: 360, frameRate: 15 } })
+  })
+
+  it('maps video quality to the publish encoding: auto 3 Mbps, high 5 Mbps, low left to LiveKit', () => {
+    expect(videoEncodingOf('auto')).toEqual({ maxBitrate: 3_000_000, maxFramerate: 30 })
+    expect(videoEncodingOf('high')).toEqual({ maxBitrate: 5_000_000, maxFramerate: 30 })
+    expect(videoEncodingOf('low')).toBeNull()
+  })
+
+  it('labels auto and high as 1080p', () => {
+    expect(VIDEO_QUALITY_LABEL.auto).toBe('Auto (1080p)')
+    expect(VIDEO_QUALITY_LABEL.high).toBe('High (1080p, more bandwidth)')
   })
 
   it('maps noise cancellation to the three browser audio constraints', () => {

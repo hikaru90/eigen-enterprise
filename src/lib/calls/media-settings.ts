@@ -17,8 +17,8 @@ export const MEDIA_KEY = 'ee.calls.media'
 export const DEFAULT_MEDIA: MediaSettings = { videoQuality: 'auto', noiseCancellation: true }
 
 export const VIDEO_QUALITY_LABEL: Record<VideoQuality, string> = {
-  auto: 'Auto',
-  high: 'High (720p and up)',
+  auto: 'Auto (1080p)',
+  high: 'High (1080p, more bandwidth)',
   low: 'Low (data saver, 360p)',
 }
 
@@ -50,11 +50,22 @@ export function saveMedia(storage: MediaStorage, patch: Partial<MediaSettings>):
 
 type Resolution = { width: number; height: number; frameRate: number }
 
-/** Camera capture for a quality. Auto adds nothing: the room's own default and adaptive stream decide. */
-export function videoCaptureOf(q: VideoQuality): { resolution?: Resolution } {
-  if (q === 'high') return { resolution: { width: 1920, height: 1080, frameRate: 30 } }
+/** Camera capture for a quality: Auto and High capture 1080p30, Low 360p15. */
+export function videoCaptureOf(q: VideoQuality): { resolution: Resolution } {
   if (q === 'low') return { resolution: { width: 640, height: 360, frameRate: 15 } }
-  return {}
+  return { resolution: { width: 1920, height: 1080, frameRate: 30 } }
+}
+
+export type VideoEncoding = { maxBitrate: number; maxFramerate: number }
+
+/**
+ * Camera publish encoding for a quality: Auto 3 Mbps, High 5 Mbps (both 30 fps).
+ * Low has none: LiveKit picks its own bitrate for 360p.
+ */
+export function videoEncodingOf(q: VideoQuality): VideoEncoding | null {
+  if (q === 'high') return { maxBitrate: 5_000_000, maxFramerate: 30 }
+  if (q === 'auto') return { maxBitrate: 3_000_000, maxFramerate: 30 }
+  return null
 }
 
 /** Microphone capture: the browser's noise suppression, echo cancellation and auto gain, all together. */
