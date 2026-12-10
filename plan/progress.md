@@ -2,6 +2,17 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — One-click Connect: dedicated neutral relay URL `https://connect.eigenenterprise.app` (on main, not released)
+
+- **Owner decision (C5):** `os.cerberusblue.com` is a company instance and must never be the relay; the sign-in relay lives at its own neutral URL `https://connect.eigenenterprise.app`.
+- **Built:**
+  - `ee`: new `ee/src/connect-relay.ts` (`OFFICIAL_CONNECT_RELAY = 'https://connect.eigenenterprise.app'`, `--connect-relay <origin|off>`, `connectRelay` in `settings.json`, omitted on disk when equal to default for pre-relay `ee` compatibility), rendered into `os` env as `CONNECT_RELAY_URL`; local test boxes (`ee/e2e/box.sh`, `ee/e2e/volume/full.sh`) pass `--connect-relay off`.
+  - App (`src/lib/server/oauth/relay-live.ts`, `relay.ts`, `service.ts`, `private-env.ts`): reads `CONNECT_RELAY_URL` (no fallback to `CONTRIBUTE_HUB_URL`), registers the install's Ed25519 key directly at `<CONNECT_RELAY_URL>/api/hub/register` (cached, re-registers on 401).
+  - Relay (`src/routes/api/hub/register/+server.ts`): active when either `contribute-hub` or `connect-hub` is active, so a standalone `connect.eigenenterprise.app` relay works without `contribute-hub`.
+  - Fixed a stray closing `})` in `src/lib/server/oauth/service.spec.ts` that prevented the spec file from parsing.
+- **Verified:** `npx vitest run src/lib/server/oauth/ modules/connect-hub/ src/routes/api/hub/` (104 passed) and `npm --prefix ee test` (833 passed).
+- **Next:** host `connect.eigenenterprise.app` (DNS + standalone box with `connect-hub` on + Google/Microsoft credentials pasted in Settings → Sign-in apps), then release.
+
 ## 2026-12-10 — One-click Connect: makers' Google/Microsoft app through a sign-in relay (R1 + R2 on main, not released)
 
 - **Owner asked for:** Connect like Notion (click → Google sign-in → Allow), no Google Cloud for customers; secure; EU. Plan: `plan/phase-connect-relay.md` (approved).

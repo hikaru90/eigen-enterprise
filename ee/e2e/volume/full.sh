@@ -9,7 +9,7 @@ up() { sleep 35; for _ in 1 2 3 4 5 6 7 8; do T=15 vm true 2>/dev/null && return
 limactl delete -f $N >/dev/null 2>&1 || true
 limactl start --name=$N --tty=false --vm-type=vz --cpus=4 --memory=4 --disk=40 --mount-none template:debian-13 >/dev/null 2>&1
 B=https://github.com/hikaru90/eigen-enterprise/releases/download/v$R
-INSTALL="sh /root/install.sh --from $B --node-ip 127.0.0.1 --console-host os.vol.localhost --contribute-hub off"
+INSTALL="sh /root/install.sh --from $B --node-ip 127.0.0.1 --console-host os.vol.localhost --contribute-hub off --connect-relay off"
 T=900 vm sh -c "curl -fsSL $B/install.sh -o /root/install.sh && $INSTALL > /root/install.log 2>&1; echo install exit \$?"
 for f in fake-cloud.mjs setup.sh lib.sh; do vm tee /root/$f < "$HERE/$f" >/dev/null; done
 vm tee /root/ee.mjs < "$HERE/../../dist/ee.mjs" >/dev/null
