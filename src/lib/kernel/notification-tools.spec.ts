@@ -28,6 +28,7 @@ const settings: NotificationSettings = {
   dailySummaryTimeLocal: '08:00',
   taskEmailsEnabled: true,
   taskClosureToastsEnabled: true,
+  callWaitingAlertsEnabled: true,
 }
 
 const iphone: NotificationDevice = {
@@ -129,7 +130,7 @@ describe('notification tools', () => {
     expect(saved).toEqual([{ userId: 'u1', input }])
     expect(out).toMatchObject({ dailySummaryTimeLocal: '07:30', message: 'Saved.' })
     // The switch for task mails came later: a caller that leaves it out changes nothing about it.
-    const { taskEmailsEnabled: _, taskClosureToastsEnabled: __, ...older } = settings
+    const { taskEmailsEnabled: _, taskClosureToastsEnabled: __, callWaitingAlertsEnabled: ___, ...older } = settings
     await registry.execute('notifications.settings_set', older, person)
     expect(saved[1]!.input).toEqual(older)
   })

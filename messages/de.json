@@ -788,6 +788,8 @@
   "calls_ring_dm": "Videoanruf",
   "calls_ring_channel": "Anruf in {title}",
   "calls_ring_busy": "Du bist schon in einem Anruf. Leg auf, um diesen anzunehmen.",
+  "calls_waiting_who": "Schon im Call: {names}",
+  "memory_settings_call_waiting_alerts": "Spiel einen kurzen Jingle und benachrichtige mich, wenn in einem geplanten Call, zu dem ich eingeladen bin, schon jemand ist und ich noch nicht",
   "calls_ring_join": "Beitreten",
   "calls_ring_decline": "Ablehnen",
   "calls_ring_failed_title": "Anruf von {caller}",
