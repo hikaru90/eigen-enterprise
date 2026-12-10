@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { CompanyMail, SendMailInput } from '../company-mail'
-import type { RateLimiter } from '../api-send'
+import { MAX_SCHEDULE_MS, type RateLimiter } from '../api-send'
+import { MAX_ATTACHMENT_BYTES, MAX_RECIPIENTS } from '../../../../../modules/email/inbox/compose'
+import { escapeHtml } from '../../../../../modules/email/platform/templates/variables'
 import type { MessageEventRow, MessageRow } from '../../../../../modules/email/platform/store'
 import { V1Error, type V1Key } from './http'
 import { fromAllowed } from '../../api-keys/mail-scopes'
@@ -15,10 +17,8 @@ import { fromAllowed } from '../../api-keys/mail-scopes'
  * (unsubscribe_url …) are filled in, the caller's variables win.
  */
 
-const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000
-/** As the webmail (modules/email/inbox/compose.ts): 50 recipients, 25 MB of attachments. */
-export const MAX_RECIPIENTS = 50
-export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+/** The webmail's limits (modules/email/inbox/compose.ts): 50 recipients, 25 MB of attachments. */
+export { MAX_ATTACHMENT_BYTES, MAX_RECIPIENTS }
 export const MAX_BATCH = 100
 
 /** Headers the mail itself sets; a caller may not replace them. */
@@ -115,10 +115,6 @@ export type V1SendDeps = {
   contactVariables(email: string): Promise<Record<string, string>>
   htmlToText(html: string): string
   limiter: RateLimiter
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 /** One mail. Returns Owlery's { id, status } (status: sent | scheduled | suppressed). */

@@ -1,10 +1,8 @@
 import type { RequestEvent, RequestHandler } from './$types'
 import { domainOut } from '$lib/server/mail/api-v1/books'
-import { V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
+import { UUID, V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
 import { domainAllowed } from '$lib/server/api-keys/mail-scopes'
 import { emailPlatform } from '../../../../../../modules/email/platform/service'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function domain(id: string, key: V1Key) {
   const d = UUID.test(id) ? await emailPlatform().getDomain(id) : null

@@ -33,7 +33,7 @@ import {
   recipientOut,
 } from '../../../../modules/email/platform/campaigns/tools'
 import { RECIPIENT_STATUSES } from '$lib/server/db/email-campaigns.schema'
-import type { RateLimiter } from './api-send'
+import { fieldErrors, type RateLimiter } from './api-send'
 import { fromAllowed, type MailKeyScopes } from '../api-keys/mail-scopes'
 
 export type CampaignApiService = Pick<
@@ -127,19 +127,6 @@ const recipientsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
   before: z.iso.datetime({ offset: true }).optional(),
 })
-
-function fieldErrors(error: z.ZodError): Record<string, string> {
-  const fields: Record<string, string> = {}
-  for (const issue of error.issues) {
-    if (issue.code === 'unrecognized_keys') {
-      for (const k of issue.keys) fields[k] = 'unknown field'
-      continue
-    }
-    const path = issue.path.length > 0 ? issue.path.join('.') : 'body'
-    fields[path] ??= issue.message
-  }
-  return fields
-}
 
 /** Key order independent hash of the request (JSON values only). */
 function requestHash(action: string, id: string | undefined, body: Record<string, unknown>): string {

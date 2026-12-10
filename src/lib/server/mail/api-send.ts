@@ -15,7 +15,8 @@ import { z } from 'zod'
 import { MailNotConfiguredError, MailSetupError, type CompanyMail } from './company-mail'
 import { fromAllowed } from '../api-keys/mail-scopes'
 
-const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000
+/** How far ahead a mail may be scheduled (also API v1's /emails). */
+export const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000
 
 export const mailSendBody = z
   .object({
@@ -208,7 +209,8 @@ function bodyHash(b: MailSendBody): string {
   return createHash('sha256').update(canonical).digest('hex')
 }
 
-function fieldErrors(error: z.ZodError): Record<string, string> {
+/** Zod issues as { field: message } (unknown fields named) — the mail APIs' 400 body (also /api/mail/campaigns). */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {}
   for (const issue of error.issues) {
     if (issue.code === 'unrecognized_keys') {

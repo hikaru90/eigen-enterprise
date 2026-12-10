@@ -92,6 +92,9 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
   return parseInput(schema, await readBody(request))
 }
 
+/** A path id the v1 routes look up (ids are UUIDs); anything else is a 404 without a query. */
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export type V1Key = {
   id: string
   name: string

@@ -1,11 +1,10 @@
 import type { RequestEvent, RequestHandler } from './$types'
 import { z } from 'zod'
-import { parseBody, V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
+import { UUID, parseBody, V1Error, v1Audit, v1Json, v1Route, type V1Key } from '$lib/server/mail/api-v1/http'
 import { fromAllowed } from '$lib/server/api-keys/mail-scopes'
 import { serializeEmail } from '$lib/server/mail/api-v1/emails'
 import { emailPlatform } from '../../../../../../modules/email/platform/service'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const patchSchema = z.object({ scheduledAt: z.iso.datetime({ offset: true }) }).strict()
 
 async function message(id: string, key: V1Key) {

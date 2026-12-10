@@ -304,7 +304,7 @@
                 />
                 {m.settings_apikeys_can_manage_mail()}
               </label>
-              {#if key.mailSend && data.mailDomains.length > 0}
+              {#if (key.mailSend || key.mailManage) && data.mailDomains.length > 0}
                 <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
                   <span class="sr-only">{m.settings_apikeys_mail_domain()}</span>
                   <select
