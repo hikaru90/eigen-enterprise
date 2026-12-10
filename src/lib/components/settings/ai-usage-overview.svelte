@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
   import { billingLine } from '$lib/ai-usage/billing'
-  import type { AiAmounts, AiUsageOverview, AiUsageProductId } from '$lib/ai-usage/overview'
+  import { USAGE_PRODUCT_IDS, type AiAmounts, type AiUsageOverview, type AiUsageProductId } from '$lib/ai-usage/overview'
   import { formatAiUsd, formatTokens } from '$lib/ai-usage/usage'
   import { AI_USAGE_PERIODS, dailyBars, formatShown, periodLabel, providerUsdOf, shownAmount, usedProducts, type AiUsagePeriod } from '$lib/ai-usage/view'
   import SectionHeader from '$lib/components/page/section-header.svelte'
@@ -10,8 +10,8 @@
   /**
    * Settings → AI usage (plan/phase-ai-usage-overview.md §5), a view of
    * settings.ai_usage_overview: where the company's AI money goes. Observation only: amounts
-   * and counts, people listed by name. Neutral bars; the one accent marks the product picked
-   * in the legend. On the hosted plan with eigenInference (overview.billing) every amount is the
+   * and counts, people listed by name. Each product has its own muted colour
+   * (bars and legend alike, round 12-10); picking one in the legend fades the others. On the hosted plan with eigenInference (overview.billing) every amount is the
    * € the company is invoiced, the provider's USD beside it, and the rate is stated.
    *
    * scope 'mine' (f869112e): a member's own usage (settings.my_ai_usage breakdown) — the same
@@ -42,8 +42,17 @@
   const dayLabel = (date: string) =>
     new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
-  const segmentClass = (id: AiUsageProductId) =>
-    picked === null ? 'bg-foreground/55' : picked === id ? 'bg-(--tone-blue)' : 'bg-foreground/15'
+  // Muted design tokens (softened toward grey), stable per product by its place in the display
+  // order; past six hues the cycle repeats lighter. The unattributed bucket stays plain grey.
+  const HUES = ['--tone-blue', '--tone-green', '--tone-coral', '--tone-yellow', '--tone-taupe', '--tone-ice']
+  const productTone = (id: AiUsageProductId): string => {
+    const i = USAGE_PRODUCT_IDS.indexOf(id)
+    if (i === USAGE_PRODUCT_IDS.length - 1) return 'var(--tone-grey)'
+    const strength = i < HUES.length ? 75 : 45
+    return `color-mix(in oklab, var(${HUES[i % HUES.length]}) ${strength}%, var(--tone-grey))`
+  }
+  const segmentTone = (id: AiUsageProductId) => productTone(id)
+  const segmentFaded = (id: AiUsageProductId) => picked !== null && picked !== id
 
   const card = 'rounded-lg border border-border bg-card'
 </script>
@@ -154,7 +163,8 @@
             >
               {#each bar.segments as segment (segment.id)}
                 <span
-                  class={['block w-full max-w-6 shrink last:rounded-t-sm', segmentClass(segment.id)]}
+                  class={['block w-full max-w-6 shrink transition-opacity last:rounded-t-sm', segmentFaded(segment.id) && 'opacity-20']}
+                  style:background-color={segmentTone(segment.id)}
                   style:height={`${(segment.amount / peak) * 100}%`}
                 ></span>
               {/each}
@@ -173,7 +183,7 @@
               aria-pressed={picked === product.id}
               onclick={() => (picked = picked === product.id ? null : product.id)}
             >
-              <span class={['size-2 rounded-full', segmentClass(product.id)]}></span>
+              <span class={['size-2 rounded-full', segmentFaded(product.id) && 'opacity-20']} style:background-color={segmentTone(product.id)}></span>
               {product.label}
               <span class="font-mono text-muted-foreground">{amountOf(product)}</span>
             </button>
