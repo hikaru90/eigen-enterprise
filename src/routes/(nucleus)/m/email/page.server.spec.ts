@@ -6,9 +6,14 @@ vi.mock('./access.server', () => ({
 
 const { load } = await import('./+page.server')
 
-const visit = async (url: string) => {
+const visit = async (url: string, mode?: string) => {
   try {
-    await load({ parent: async () => ({}),  locals: {}, url: new URL(url) } as never)
+    await load({
+      parent: async () => ({}),
+      locals: {},
+      url: new URL(url),
+      cookies: { get: (name: string) => (name === 'ee_email_mode' ? mode : undefined) },
+    } as never)
   } catch (err) {
     return err as { status: number; location: string }
   }
@@ -23,9 +28,18 @@ describe('Email lands on your inbox (Contribute eb674853, plan/email-inbox.md S6
     })
   })
   it('keeps a mailbox, folder or mail in the query (old bookmarks keep working)', async () => {
-    expect(await visit('https://os.example/m/email?box=b1&folder=spam')).toMatchObject({
+    expect(await visit('https://os.example/m/email?box=b1&folder=spam', 'studio')).toMatchObject({
       status: 303,
       location: '/m/email/inbox?box=b1&folder=spam',
+    })
+  })
+  it('opens Studio when the person last chose it (round 12-10, Mailbox | Studio)', async () => {
+    expect(await visit('https://os.example/m/email', 'studio')).toMatchObject({
+      status: 303,
+      location: '/m/email/marketing/emails',
+    })
+    expect(await visit('https://os.example/m/email', 'mailbox')).toMatchObject({
+      location: '/m/email/inbox',
     })
   })
 })

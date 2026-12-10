@@ -358,7 +358,7 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     ),
     read(
       'email.mailbox_admin',
-      'Setup › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
+      'Mailbox › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
       empty,
       async (ctx) => mailboxAdmin(await inbox(), actor(ctx)),
       ADMIN_ROLES,
