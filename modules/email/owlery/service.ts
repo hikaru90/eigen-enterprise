@@ -790,7 +790,7 @@ export async function buildApiMime(m: {
   html: string
   text: string
   headers: { name: string; value: string }[]
-  attachments: { filename: string; contentType: string; content: string }[]
+  attachments: { filename: string; contentType?: string; content: string }[]
   inReplyTo: string | null
 }): Promise<Buffer> {
   const { default: MailComposer } = await import('nodemailer/lib/mail-composer')
@@ -804,7 +804,8 @@ export async function buildApiMime(m: {
     html: m.html,
     ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: [m.inReplyTo] } : {}),
     ...(m.headers.length > 0 ? { headers: m.headers.map((h) => ({ key: h.name, value: h.value })) } : {}),
-    attachments: m.attachments.map((a) => ({ filename: a.filename, contentType: a.contentType, content: Buffer.from(a.content, 'base64') })),
+    // Without a contentType, MailComposer takes it from the filename's extension.
+    attachments: m.attachments.map((a) => ({ filename: a.filename, ...(a.contentType ? { contentType: a.contentType } : {}), content: Buffer.from(a.content, 'base64') })),
   })
   return composer.compile().build()
 }

@@ -42,8 +42,8 @@ export type SendMailInput = {
   inReplyTo?: string
 }
 
-/** One attachment; content as base64. */
-export type SendMailAttachment = { filename: string; contentType: string; content: string }
+/** One attachment; content as base64; without contentType it follows from the filename. */
+export type SendMailAttachment = { filename: string; contentType?: string; content: string }
 
 /**
  * The log row id and what happened: sent now, held as scheduled, or not sent

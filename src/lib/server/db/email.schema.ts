@@ -56,7 +56,7 @@ export type MailSource = (typeof MAIL_SOURCES)[number]
 
 /** One row per mail the company sends: the sent-mail log. */
 export type MessageRecipients = { to: string[]; cc: string[]; bcc: string[] }
-export type MessageAttachment = { filename: string; contentType: string; content: string }
+export type MessageAttachment = { filename: string; contentType?: string; content: string }
 
 export const mailMessages = pgTable('mail_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
