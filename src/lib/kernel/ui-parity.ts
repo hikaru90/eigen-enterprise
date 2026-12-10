@@ -272,6 +272,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/memory/settings ?/retryFailed': tool('brain.intake_retry'),
   '/(nucleus)/m/memory/settings ?/resendAll': tool('brain.intake_backfill'),
   '/(nucleus)/m/memory/settings ?/rebuildWiki': tool('brain.wiki_rebuild'),
+  // Company brain › Wiki (owner, 2026-12-10): "Correct this page".
+  '/(nucleus)/m/memory/wiki ?/correct': tool('brain.wiki_correct'),
   '/(nucleus)/m/memory/projects ?/comment': tool('tasks.comment'),
   '/(nucleus)/m/memory/projects ?/complete': tool('tasks.complete'),
   '/(nucleus)/m/memory/projects ?/seen': tool('tasks.mark_seen'),

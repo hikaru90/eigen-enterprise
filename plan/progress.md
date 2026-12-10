@@ -2,6 +2,13 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Memory › Wiki: the company wiki gets a screen (branch, not merged)
+
+- **Asked for (owner):** the LLM-compiled company wiki had no screen; the owner uses only the UI and wants to see it.
+- **Built:** `src/routes/(nucleus)/m/memory/wiki/` — a "Wiki" tab among the Company brain's pages (`BRAIN_LINKS`, between Intake and Overview). Left: the index by kind (`brain.wiki_index`, company overview first) and a search box (`brain.wiki_search`, `?q=`). Right: the page (`brain.wiki_read`, `?page=<slug>`, default the first index entry = company) rendered with the chat Markdown renderer; `[[slug]]` / `[[slug|text]]` become links to `?page=`, `[^itemId]` become numbered links to the source's `ref`; below it per section its sources (title → `ref`, module/kind). Last update, version and source count in the header; "History" (`?history=1`, `brain.wiki_history`) lists revisions with their bodies. "Correct this page" opens an inline form → `?/correct` → `brain.wiki_correct` (mapped in `ui-parity.ts`). Strings en + de (`brain_wiki_*`, `brain_link_wiki`).
+- **Decisions:** open to every member (the wiki tools are member tools; not in GUARDED_PAGES); revert/rebuild/schema stay admin tools without buttons here (rebuild already has one in Memory › Settings) — revert on the history view is a follow-up if wanted. No new styling: kernel button/input/textarea, `chat-markdown`, muted/card tokens.
+- **Tests:** none written or run (owner 2026-12-09: tests at release only); `ui-parity.spec.ts` should pass with the new key.
+
 ## 2026-12-10 — Brain cost: Jev decides, the LLM only copies names; no paid retries (on main, not released)
 
 - **Asked for (owner):** the company brain cost ~$11 in a week on one.eigenenterprise.app ($7 graph entities, $3.30 wiki pages), $2 today; "use decision models where you can and as little LLM as possible … reduce the cost by 10x".
