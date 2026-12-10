@@ -39,6 +39,8 @@ export const MEMORY_TABS: ReadonlyArray<{
 export const BRAIN_LINKS: ReadonlyArray<{ id: string; label: () => string; href: Pathname }> = [
   { id: 'knows', label: () => m.memory_tab_knows(), href: '/m/memory/capture' },
   { id: 'intake', label: () => m.memory_intake_title(), href: '/m/memory/capture/intake' },
+  // The company wiki, read-only (owner, 2026-12-10): every member reads it (brain.wiki_* are member tools).
+  { id: 'wiki', label: () => m.brain_link_wiki(), href: '/m/memory/wiki' },
   // The brain at a glance for admins (owner, 2026-12-04): embeddings, graph and wiki per module, two maps.
   // Guarded in $lib/access/capabilities (GUARDED_PAGES), so brainLinks() offers it only to who may open it.
   { id: 'overview', label: () => m.brain_link_overview(), href: '/m/memory/overview' },

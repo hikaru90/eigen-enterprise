@@ -10,7 +10,7 @@ import { BRAIN_WIKI_TOOL_NAMES } from './manifest'
 
 /**
  * The company wiki's registry tools (plan/phase-brain-wiki.md W3, §4.5). Memory owns the `brain`
- * namespace. There is no wiki page in the app (owner §1.2): these tools are how the assistant, the
+ * namespace. Memory › Wiki (/m/memory/wiki, owner 2026-12-10) is a read-only UI client of these tools; they are how the assistant, the
  * `ee` CLI and admins reach it.
  *
  * - members: `brain.wiki_index` (every page's line, grouped by kind), `brain.wiki_read` (pages by
