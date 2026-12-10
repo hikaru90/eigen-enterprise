@@ -731,6 +731,7 @@ export type CoreApiTools = {
         "name"?: string
         "role"?: "required" | "optional"
       })>
+      "call_link"?: string
       "end": string
       "location"?: string
       "notes"?: string
@@ -739,6 +740,7 @@ export type CoreApiTools = {
       "time_zone": string
       "title": string
       "visibility"?: "company" | "busy" | "private"
+      "with_call"?: boolean
     }
     output: unknown
   }
@@ -885,6 +887,38 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.agenda_next": {
+    input: {
+      "call_id": string
+      "point_id"?: string
+    }
+    output: unknown
+  }
+  "calls.agenda_read": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.agenda_set": {
+    input: {
+      "agenda": Array<{
+        "id"?: string
+        "planned_minutes"?: number
+        "title": string
+      }>
+      "call_id": string
+    }
+    output: unknown
+  }
+  "calls.agenda_tick": {
+    input: {
+      "call_id": string
+      "done": boolean
+      "point_id": string
+    }
+    output: unknown
+  }
   "calls.brain_recap": {
     input: {
       "call_id": string
@@ -955,6 +989,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "calls.recap_get": {
+    input: {
+      "call_id": string
+    }
+    output: unknown
+  }
   "calls.remove_guest": {
     input: {
       "call_id": string
@@ -964,10 +1004,16 @@ export type CoreApiTools = {
   }
   "calls.schedule": {
     input: {
+      "agenda"?: Array<{
+        "id"?: string
+        "planned_minutes"?: number
+        "title": string
+      }>
       "duration_minutes"?: number
       "external_url"?: string
       "guests"?: Array<string>
       "invite_later"?: boolean
+      "notes"?: string
       "starts_at"?: string
       "time_zone": string
       "title"?: string
@@ -3976,6 +4022,7 @@ export type CoreApiTools = {
   }
   "email.recipient_suggest": {
     input: {
+      "company"?: boolean
       "limit"?: number
       "query": string
     }
@@ -5676,6 +5723,7 @@ export type CoreApiTools = {
   "notifications.settings_get": {
     input: Record<string, unknown>
     output: {
+      "callWaitingAlertsEnabled": boolean
       "dailySummaryEnabled": boolean
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
@@ -5687,6 +5735,7 @@ export type CoreApiTools = {
   }
   "notifications.settings_set": {
     input: {
+      "callWaitingAlertsEnabled"?: boolean
       "dailySummaryEnabled": boolean
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
@@ -5696,6 +5745,7 @@ export type CoreApiTools = {
       "timezoneOffsetMinutes": number
     }
     output: {
+      "callWaitingAlertsEnabled": boolean
       "dailySummaryEnabled": boolean
       "dailySummaryTimeLocal": string
       "eventNotificationsEnabled": boolean
@@ -7609,6 +7659,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calendar.sync_now",
   "calendar.update_booking_page",
   "calendar.update_event",
+  "calls.agenda_next",
+  "calls.agenda_read",
+  "calls.agenda_set",
+  "calls.agenda_tick",
   "calls.brain_recap",
   "calls.brain_set",
   "calls.brain_share_answer",
@@ -7619,6 +7673,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "calls.end",
   "calls.invite_guests",
   "calls.list",
+  "calls.recap_get",
   "calls.remove_guest",
   "calls.schedule",
   "calls.start",
