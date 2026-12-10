@@ -28,6 +28,7 @@ import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, type EmailBrand } from './templates/brand'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
+import { mailAnalytics } from './analytics/service'
 import { webhookSealKey } from './webhooks/secret'
 import { WebhookService } from './webhooks/service'
 import { DbWebhookStore, WEBHOOK_DISPATCH_JOB } from './webhooks/store'
@@ -153,6 +154,13 @@ export class EmailPlatform {
 
   registerJob(kind: string, handler: JobHandler): void {
     this.handlers.set(kind, handler)
+  }
+
+  /** Asked before the job queue runs: an admin paused it (analytics/service.ts, Owlery's worker control). */
+  private jobsPaused: (() => Promise<boolean>) | null = null
+
+  pauseJobsWhen(paused: () => Promise<boolean>): void {
+    this.jobsPaused = paused
   }
 
   /** A step of the module's background tick, run before the job queue (its failure is logged, never stops the tick). */
@@ -788,7 +796,8 @@ export class EmailPlatform {
         console.error(`[email] ${step.name} failed`, { error: err instanceof Error ? err.message : String(err) })
       }
     }
-    const jobs = await this.runJobs()
+    // A paused queue runs nothing: due jobs wait (and stay due) until an admin resumes it.
+    const jobs = this.jobsPaused && (await this.jobsPaused()) ? { done: 0, failed: 0 } : await this.runJobs()
     return { domains, jobs, reputationChecked }
   }
 }
@@ -868,6 +877,10 @@ export function emailPlatform(): EmailPlatform {
     const webhooks = mailWebhooks()
     platform.registerJob(WEBHOOK_DISPATCH_JOB, (job) => webhooks.processCall(job))
     platform.registerTickStep('webhooks', () => webhooks.tick())
+    // The queue's heartbeat and an admin's pause (Owlery's worker status and control).
+    const analytics = mailAnalytics()
+    platform.registerTickStep('queue heartbeat', () => analytics.beat(process.pid))
+    platform.pauseJobsWhen(() => analytics.isPaused())
     host.__eeEmailPlatform = platform
   }
   return host.__eeEmailPlatform

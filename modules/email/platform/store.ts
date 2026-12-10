@@ -16,6 +16,7 @@ import {
   mailSenders,
   mailSuppressions,
   mailTemplates,
+  mailQueueState,
   mailWebhookBusCursor,
   mailWebhookCalls,
   mailWebhookEndpoints,
@@ -551,6 +552,7 @@ export const EMAIL_PLATFORM_TABLES = [
   mailReputationResets,
   mailWebhookOutbox,
   mailWebhookBusCursor,
+  mailQueueState,
 ] as const
 
 export function defaultEmailStore(): EmailStore {

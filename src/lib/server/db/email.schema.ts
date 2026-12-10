@@ -303,3 +303,14 @@ export const mailWebhookBusCursor = pgTable('mail_webhook_bus_cursor', {
   lastTs: timestamp('last_ts', { withTimezone: true }),
   lastId: uuid('last_id'),
 })
+
+/** The email job queue's state (migration 0275): the last tick (heartbeat) and an admin's pause. One row, id 'mail'. */
+export const mailQueueState = pgTable('mail_queue_state', {
+  id: text('id').primaryKey(),
+  paused: boolean('paused').notNull().default(false),
+  pausedBy: text('paused_by'),
+  pausedAt: timestamp('paused_at', { withTimezone: true }),
+  lastTickAt: timestamp('last_tick_at', { withTimezone: true }),
+  lastTickPid: integer('last_tick_pid'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
