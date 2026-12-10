@@ -340,6 +340,48 @@ export class EmailStore {
       .limit(500)
   }
 
+  /** One page of the list (Owlery's getSuppressionList): search, reason, newest first; with the total. */
+  async suppressionPage(f: { search?: string; reason?: SuppressionReason; limit: number; offset: number }): Promise<{ rows: SuppressionRow[]; total: number }> {
+    const where = and(
+      ...(f.search ? [ilike(mailSuppressions.email, `%${f.search}%`)] : []),
+      ...(f.reason ? [eq(mailSuppressions.reason, f.reason)] : []),
+    )
+    const db = await this.db()
+    const [rows, [totalRow]] = await Promise.all([
+      db.select().from(mailSuppressions).where(where).orderBy(desc(mailSuppressions.createdAt), asc(mailSuppressions.email)).limit(f.limit).offset(f.offset),
+      db.select({ n: count() }).from(mailSuppressions).where(where),
+    ])
+    return { rows, total: totalRow?.n ?? 0 }
+  }
+
+  /** How many addresses per reason (Owlery's getSuppressionStats). */
+  async suppressionStats(): Promise<Record<SuppressionReason, number>> {
+    const rows = await (await this.db())
+      .select({ reason: mailSuppressions.reason, n: count() })
+      .from(mailSuppressions)
+      .groupBy(mailSuppressions.reason)
+    const out: Record<SuppressionReason, number> = { HARD_BOUNCE: 0, COMPLAINT: 0, MANUAL: 0 }
+    for (const r of rows) out[r.reason] = r.n
+    return out
+  }
+
+  /** Many addresses at once (Owlery's addMultipleSuppressions): an address already listed keeps its reason. Returns how many were new. */
+  async addSuppressions(emails: readonly string[], reason: SuppressionReason, source: string | null): Promise<number> {
+    const unique = [...new Set(emails.map(normalizeEmail))]
+    const db = await this.db()
+    let added = 0
+    for (let i = 0; i < unique.length; i += 1000) {
+      const batch = unique.slice(i, i + 1000)
+      const rows = await db
+        .insert(mailSuppressions)
+        .values(batch.map((email) => ({ email, reason, source })))
+        .onConflictDoNothing({ target: mailSuppressions.email })
+        .returning({ id: mailSuppressions.id })
+      added += rows.length
+    }
+    return added
+  }
+
   // ─── sender reputation (plan/mail-reputation.md) ───────────────────────────
 
   /** One Send / hard bounce / complaint; a repeated event key (SNS redelivery) is a no-op. */

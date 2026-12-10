@@ -6,6 +6,7 @@ import type { MailAnalyticsService } from './analytics/service'
 import { createEmailAnalyticsTools } from './analytics/tools'
 import { createEmailManageTools } from './manage-tools'
 import { reputationOut } from './reputation-service'
+import { SUPPRESSION_REASONS } from '$lib/server/db/email.schema'
 import { MESSAGE_STATUSES } from './status'
 import type { WebhookService } from './webhooks/service'
 import { createEmailWebhookTools } from './webhooks/tools'
@@ -55,6 +56,15 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       lastName: z.string().max(200).optional(),
     })
     .strict()
+  const suppressionList = z
+    .object({
+      search: z.string().max(200).optional(),
+      reason: z.enum(SUPPRESSION_REASONS).optional(),
+      limit: z.number().int().min(1).max(500).default(500),
+      offset: z.number().int().min(0).default(0),
+    })
+    .strict()
+  const emailsInput = z.object({ emails: z.array(z.string().max(320)).min(1).max(10_000) }).strict()
   const logList = z
     .object({
       status: z.enum(MESSAGE_STATUSES).optional(),
@@ -191,11 +201,17 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       module: EMAIL_MODULE_ID,
       summary: 'Addresses the company never mails (hard bounces, spam complaints, manual), with the reason.',
       auditClass: 'read',
-      inputSchema: z.object({ search: z.string().max(200).optional() }).strict(),
+      inputSchema: suppressionList,
       permission: ROLES,
       handler: async (_ctx, input) => {
-        const { search } = z.object({ search: z.string().optional() }).parse(input)
-        return (await (await platform()).store.listSuppressions(search)).map((s) => ({
+        const p = suppressionList.parse(input)
+        const page = await (await platform()).store.suppressionPage({
+          ...(p.search ? { search: p.search } : {}),
+          ...(p.reason ? { reason: p.reason } : {}),
+          limit: p.limit,
+          offset: p.offset,
+        })
+        return page.rows.map((s) => ({
           email: s.email,
           reason: s.reason,
           since: s.createdAt.toISOString(),
@@ -423,6 +439,35 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         const s = await (await platform()).suppress(emailOnly.parse(input).email, ctx.principal.id)
         return { email: s.email, reason: s.reason }
       },
+    },
+    {
+      name: 'email.suppression_stats',
+      module: EMAIL_MODULE_ID,
+      summary: 'How many addresses are on the suppression list, per reason (hard bounce, spam complaint, manual).',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      permission: ROLES,
+      handler: async () => (await platform()).store.suppressionStats(),
+    },
+    {
+      name: 'email.suppression_check',
+      module: EMAIL_MODULE_ID,
+      summary: 'Which of these addresses the company never mails: { address: true | false } for each.',
+      auditClass: 'read',
+      inputSchema: emailsInput,
+      permission: ROLES,
+      handler: async (_ctx, input) => (await platform()).checkSuppressed(emailsInput.parse(input).emails),
+    },
+    {
+      name: 'email.suppression_add_many',
+      module: EMAIL_MODULE_ID,
+      summary: 'Stop all mail to many addresses at once (up to 10,000; an address already listed keeps its reason). Every entry must be a plain address.',
+      auditClass: 'mutate',
+      approvalRisk: 'internal',
+      activity: (input: z.infer<typeof emailsInput>) => `Suppressed ${input.emails.length} addresses`,
+      inputSchema: emailsInput,
+      permission: ROLES,
+      handler: async (ctx, input) => (await platform()).suppressMany(emailsInput.parse(input).emails, ctx.principal.id),
     },
     {
       name: 'email.suppression_remove',

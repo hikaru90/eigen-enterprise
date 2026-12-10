@@ -213,6 +213,7 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/m/email/reputation ?/check': tool('email.reputation_check'),
   '/(nucleus)/m/email/reputation ?/resume': tool('email.reputation_resume'),
   '/(nucleus)/m/email/suppression ?/add': tool('email.suppression_add'),
+  '/(nucleus)/m/email/suppression ?/addMany': tool('email.suppression_add_many'),
   '/(nucleus)/m/email/suppression ?/remove': tool('email.suppression_remove'),
   '/(nucleus)/m/email/templates ?/create': tool('email.template_create'),
   '/(nucleus)/m/email/templates/[id] ?/delete': tool('email.template_delete'),

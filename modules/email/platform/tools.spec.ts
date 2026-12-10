@@ -26,6 +26,7 @@ const fake = {
     getMessage: async () => message,
     events: async () => [{ status: 'delivered', occurredAt: new Date('2026-11-04T12:00:05Z'), detail: {} }],
     listSuppressions: async () => [],
+    suppressionPage: async () => ({ rows: [], total: 0 }),
   },
   addDomain: async (name: string) => ({ id: 'd1', name, status: 'PENDING', records: [] }),
 } as unknown as EmailPlatform

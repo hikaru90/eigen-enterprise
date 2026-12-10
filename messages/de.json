@@ -6833,5 +6833,15 @@
   "email_webhooks_delete_confirm": "Diesen Webhook und sein Zustellprotokoll entfernen?",
   "email_webhooks_howto_title": "Eine Zustellung empfangen",
   "email_webhooks_howto_body": "Jedes Ereignis ist ein POST mit JSON-Inhalt und diesen Kopfzeilen. Prüfe die Signatur mit dem Signaturgeheimnis, antworte binnen 10 Sekunden mit 2xx und ignoriere Ereignis-IDs, die du schon verarbeitet hast.",
-  "email_webhooks_howto_retry": "Eine gescheiterte Zustellung wird bis zu 6-mal mit wachsenden Pausen versucht; nach 30 gescheiterten Zustellungen hintereinander wird der Webhook abgeschaltet."
+  "email_webhooks_howto_retry": "Eine gescheiterte Zustellung wird bis zu 6-mal mit wachsenden Pausen versucht; nach 30 gescheiterten Zustellungen hintereinander wird der Webhook abgeschaltet.",
+  "email_suppression_add_many": "Viele auf einmal hinzufügen",
+  "email_suppression_add_many_label": "Adressen, eine pro Zeile (oder durch Kommas getrennt)",
+  "email_suppression_add_many_placeholder": "a@example.com\nb@example.com",
+  "email_suppression_added_many": "{added} hinzugefügt, {already} standen schon auf der Liste.",
+  "email_suppression_stats": "{bounces} dauerhaft unzustellbar · {complaints} als Spam markiert · {manual} von Hand hinzugefügt",
+  "email_suppression_reason": "Grund",
+  "email_suppression_all_reasons": "Alle Gründe",
+  "email_suppression_newer": "Neuere",
+  "email_suppression_older": "Ältere",
+  "email_suppression_page": "Seite {page} von {pages} ({total} Adressen)"
 }

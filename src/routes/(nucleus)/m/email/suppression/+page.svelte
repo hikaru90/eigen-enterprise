@@ -7,6 +7,8 @@
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
+  import { Textarea } from '$lib/components/ui/textarea'
+  /* eslint-disable svelte/no-navigation-without-resolve -- paging links carry a query string on resolve('/m/email/suppression') */
   import { shownErrorOf } from '$lib/errors/agent-report'
   import { docTitle } from '$lib/shell/title'
   import { m } from '$lib/paraglide/messages.js'
@@ -18,6 +20,19 @@
       : null
   const addError = $derived(shownErrorOf(feedback('add')))
   const removeError = $derived(shownErrorOf(feedback('remove')))
+  const addManyError = $derived(shownErrorOf(feedback('addMany')))
+  const addedMany = $derived(
+    form && form.action === 'addMany' && 'added' in form ? (form as { added: number; alreadyListed: number }) : null,
+  )
+  const pageHref = (p: number) =>
+    `${base}?${[
+      ['q', data.q],
+      ['reason', data.reason],
+      ['page', p > 1 ? String(p) : ''],
+    ]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&')}`
   const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
   const base = resolve('/m/email/suppression')
   /** Why an address is on the list, in the reader's language. */
@@ -57,9 +72,31 @@
     {#if addError}<ErrorNotice {...addError} class="w-full" />{/if}
   </form>
 {/if}
+{#if data.email.isAdmin}
+  <details class="mt-4 max-w-2xl" data-testid="suppression-add-many">
+    <summary class="cursor-pointer text-sm">{m.email_suppression_add_many()}</summary>
+    <form method="POST" action="?/addMany" class="mt-2 grid gap-2" use:enhance>
+      <Label for="suppress-many">{m.email_suppression_add_many_label()}</Label>
+      <Textarea id="suppress-many" name="emails" rows={5} required placeholder={m.email_suppression_add_many_placeholder()} />
+      <div><Button type="submit" variant="outline">{m.email_suppression_suppress()}</Button></div>
+      {#if addedMany}<p class="text-xs text-muted-foreground" data-testid="suppression-added-many">
+          {m.email_suppression_added_many({ added: addedMany.added, already: addedMany.alreadyListed })}
+        </p>{/if}
+      {#if addManyError}<ErrorNotice {...addManyError} />{/if}
+    </form>
+  </details>
+{/if}
 {#if removeError}<ErrorNotice {...removeError} class="mt-3" />{/if}
 
-<form method="GET" action={base} class="mt-6 flex items-center gap-2">
+<p class="mt-6 text-sm text-muted-foreground" data-testid="suppression-stats">
+  {m.email_suppression_stats({
+    bounces: data.stats.HARD_BOUNCE,
+    complaints: data.stats.COMPLAINT,
+    manual: data.stats.MANUAL,
+  })}
+</p>
+
+<form method="GET" action={base} class="mt-3 flex flex-wrap items-center gap-2">
   <Input
     dictation={false}
     name="q"
@@ -67,12 +104,17 @@
     placeholder={m.email_suppression_search_placeholder()}
     class="h-9 w-64"
   />
+  <label class="sr-only" for="suppression-reason">{m.email_suppression_reason()}</label>
+  <select id="suppression-reason" name="reason" class="h-9 rounded-md border border-input bg-transparent px-2 text-sm">
+    <option value="" selected={data.reason === ''}>{m.email_suppression_all_reasons()}</option>
+    {#each Object.keys(REASON_LABEL) as r (r)}<option value={r} selected={data.reason === r}>{REASON_LABEL[r]!()}</option>{/each}
+  </select>
   <Button type="submit" size="sm" variant="ghost">{m.email_search()}</Button>
 </form>
 
 {#if data.suppressions.length === 0}
   <p class="mt-4 text-sm text-muted-foreground" data-testid="suppression-empty">
-    {data.q ? m.email_suppression_no_match() : m.email_suppression_empty()}
+    {data.q || data.reason ? m.email_suppression_no_match() : m.email_suppression_empty()}
   </p>
 {:else}
   <ul
@@ -98,3 +140,11 @@
     {/each}
   </ul>
 {/if}
+
+{#if data.pages > 1}
+  <nav class="mt-3 flex items-center gap-3 text-sm" data-testid="suppression-pages">
+    {#if data.page > 1}<a class="underline-offset-4 hover:underline" href={pageHref(data.page - 1)}>{m.email_suppression_newer()}</a>{/if}
+    <span class="text-muted-foreground">{m.email_suppression_page({ page: data.page, pages: data.pages, total: data.total })}</span>
+    {#if data.page < data.pages}<a class="underline-offset-4 hover:underline" href={pageHref(data.page + 1)}>{m.email_suppression_older()}</a>{/if}
+  </nav>
+

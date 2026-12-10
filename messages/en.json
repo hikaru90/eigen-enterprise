@@ -6833,5 +6833,15 @@
   "email_webhooks_delete_confirm": "Remove this webhook and its delivery log?",
   "email_webhooks_howto_title": "Receiving a delivery",
   "email_webhooks_howto_body": "Each event is a POST with a JSON body and these headers. Check the signature with the signing secret, answer 2xx within 10 seconds, and ignore an event id you already handled.",
-  "email_webhooks_howto_retry": "A failed delivery is tried up to 6 times with growing pauses; after 30 failed deliveries in a row the webhook is switched off."
+  "email_webhooks_howto_retry": "A failed delivery is tried up to 6 times with growing pauses; after 30 failed deliveries in a row the webhook is switched off.",
+  "email_suppression_add_many": "Add many at once",
+  "email_suppression_add_many_label": "Addresses, one per line (or separated by commas)",
+  "email_suppression_add_many_placeholder": "a@example.com\nb@example.com",
+  "email_suppression_added_many": "{added} added, {already} were already on the list.",
+  "email_suppression_stats": "{bounces} bounced for good · {complaints} marked as spam · {manual} added by hand",
+  "email_suppression_reason": "Reason",
+  "email_suppression_all_reasons": "All reasons",
+  "email_suppression_newer": "Newer",
+  "email_suppression_older": "Older",
+  "email_suppression_page": "Page {page} of {pages} ({total} addresses)"
 }

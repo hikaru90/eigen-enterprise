@@ -16,6 +16,8 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.flow_list',
   'email.list_contacts',
   'email.reputation_get',
+  'email.suppression_stats',
+  'email.suppression_check',
   ...EMAIL_WEBHOOK_READ_TOOLS,
   ...EMAIL_ANALYTICS_READ_TOOLS,
 ] as const
@@ -27,6 +29,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.sender_add',
   'email.suppression_add',
   'email.suppression_remove',
+  'email.suppression_add_many',
   'email.send_template',
   'email.contact_add',
   'email.domain_set_receiving',

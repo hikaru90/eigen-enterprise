@@ -624,6 +624,28 @@ export class EmailPlatform {
     return this.deps.store.addSuppression(address, 'MANUAL', `human:${by}`)
   }
 
+  /**
+   * Many addresses on the list at once (a pasted list or a file, Owlery's addMultipleSuppressions): every
+   * line must be a plain address, or nothing is added and the bad lines are named.
+   */
+  async suppressMany(emails: readonly string[], by: string): Promise<{ added: number; alreadyListed: number }> {
+    const addresses = [...new Set(emails.map(normalizeEmail).filter((e) => e.length > 0))]
+    if (addresses.length === 0) throw new EmailPlatformError('Enter at least one address.')
+    if (addresses.length > 10_000) throw new EmailPlatformError('At most 10,000 addresses at once.')
+    const bad = addresses.filter((a) => !ADDRESS.test(a))
+    if (bad.length > 0) {
+      throw new EmailPlatformError(`These are not plain email addresses: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`)
+    }
+    const added = await this.deps.store.addSuppressions(addresses, 'MANUAL', `human:${by}`)
+    return { added, alreadyListed: addresses.length - added }
+  }
+
+  /** Which of these addresses the company never mails (Owlery's checkMultipleEmails). */
+  async checkSuppressed(emails: readonly string[]): Promise<Record<string, boolean>> {
+    const listed = await this.deps.store.suppressedAmong([...emails])
+    return Object.fromEntries(emails.map((e) => [e, listed.has(normalizeEmail(e))]))
+  }
+
   /** Removes it here and from Amazon's own account-level list (both, or a plain error). */
   async unsuppress(email: string): Promise<void> {
     const address = normalizeEmail(email)
