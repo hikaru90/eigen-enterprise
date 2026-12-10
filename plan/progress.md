@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Settings → Sign-in apps: Google/Microsoft OAuth clients set in the app (on main, not released)
+
+- **Owner found:** the SEO page said "Missing: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET" and no admin could set them: they were only settable by `ee secret set os` on the server shell (a no-UI gap, a bug by the CLI/UI rule).
+- **Built:** core table `oauth_app` (`drizzle/0265_oauth_app.sql`, client secret sealed with the tenant master key, own purpose label). Tools `settings.oauth_apps_get` (admin; agent may read, no secrets), `settings.oauth_app_set` / `settings.oauth_app_clear` (admin, person only). Page Settings → Sign-in apps: per provider status, a step-by-step guide, this instance's exact redirect URIs and the scopes modules need with Copy buttons, Client ID / secret (+ tenant for Microsoft), Save / Remove. SEO and Calendar "not set up" messages now point there with a link (en + de). `plan/calendar-oauth-setup.md` updated. Commits ddea24df, de51e72e.
+- **Decision (owner may veto):** server env stays a valid source (existing boxes keep working); Settings and env both set with different values is a conflict shown on the page, never a silent precedence.
+- **Not run:** no tests/check/lint (build rule). Page waits for the owner's look.
+- **Next:** release; owner creates the Google OAuth client in Google Cloud and pastes it in Settings → Sign-in apps; connect Google + Bing on the SEO page.
+
 ## 2026-12-10 — SEO module: Google Search Console + Bing in one page (on main, not released)
 
 - **Owner asked for:** one SEO module showing Google Search Console and Bing results.
