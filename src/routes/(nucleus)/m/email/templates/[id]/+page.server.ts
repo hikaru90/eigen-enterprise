@@ -6,7 +6,9 @@ import { TemplateError } from '../../../../../../../modules/email/platform/templ
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 /** The template editor (MJML / HTML): source, layout, sample values, live preview, test send. */
-export const load: PageServerLoad = async ({ locals, params, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url, parent }) => {
+  // May redirect below: let the layouts finish first (route-redirects-guard).
+  await parent()
   await requireMember(locals)
   const t = emailPlatform().templates
   const template = await emailPlatform().store.getTemplate(params.id)

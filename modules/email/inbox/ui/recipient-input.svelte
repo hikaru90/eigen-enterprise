@@ -193,7 +193,7 @@
 
 <div class="relative min-w-0 flex-1">
   <div
-    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring"
     data-testid="{testid}-chips"
   >
     {#each chips as chip, i (chip)}

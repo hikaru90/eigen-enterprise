@@ -18,9 +18,10 @@ import { settingsSections } from '$lib/shell/settings-nav'
  */
 
 const { roleMock } = vi.hoisted(() => ({ roleMock: vi.fn(async (_id: string): Promise<MemberRole | null> => 'member') }))
-vi.mock('$lib/server/auth/user-role', async () => {
+vi.mock('$lib/server/auth/user-role', async (importOriginal) => {
   const { isAdminRole } = await import('$lib/server/auth/roles')
-  return { getUserRole: roleMock, isUserAdmin: async (id: string) => isAdminRole(await roleMock(id)) }
+  const { kernelRolesFor } = await importOriginal<typeof import('$lib/server/auth/user-role')>()
+  return { getUserRole: roleMock, isUserAdmin: async (id: string) => isAdminRole(await roleMock(id)), kernelRolesFor }
 })
 vi.mock('$lib/server/members', () => ({
   humanActor: async (id: string) => ({ id, role: await roleMock(id) }),
@@ -46,7 +47,8 @@ vi.mock('$lib/server/boot', () => ({
       execute: async (name: string) => {
         if (name === 'kernel.module_list') return []
         if (name === 'kernel.module_data_list') return { modules: [] }
-        throw new Error(`the guarded loads checked here only list modules, not ${name}`)
+        if (name === 'settings.oauth_apps_get') return { origin: 'http://x', providers: [] }
+        throw new Error(`the guarded loads checked here only list modules and sign-in apps, not ${name}`)
       },
     },
   }),
@@ -86,6 +88,7 @@ import { _exportDeps, load as exportPage } from './settings/export/+page.server'
 import { load as members } from './settings/members/+page.server'
 import { load as modules } from './settings/modules/+page.server'
 import { _securityDeps, load as security } from './settings/security/+page.server'
+import { load as signInApps } from './settings/sign-in-apps/+page.server'
 import { _updatesDeps, load as updates } from './settings/updates/+page.server'
 
 type Load = (event: never) => Promise<unknown>
@@ -101,6 +104,7 @@ const LOADS: Record<string, { path: string; load: Load }> = {
   '/settings/export': { path: '/settings/export', load: exportPage as Load },
   '/settings/modules': { path: '/settings/modules', load: modules as Load },
   '/settings/security': { path: '/settings/security', load: security as Load },
+  '/settings/sign-in-apps': { path: '/settings/sign-in-apps', load: signInApps as Load },
   '/settings/updates': { path: '/settings/updates', load: updates as Load },
   '/m/website': { path: '/m/website', load: website as Load },
   '/brand/extract': { path: '/brand/extract', load: brandExtract as Load },
@@ -215,6 +219,7 @@ describe('role-aware UI: a member is never offered a page that refuses them', ()
       '/settings/members',
       '/settings/modules',
       '/settings/security',
+      '/settings/sign-in-apps',
       '/settings/updates',
     ])
     roleMock.mockResolvedValue('member')

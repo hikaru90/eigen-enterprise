@@ -22,6 +22,7 @@ describe('settings sub-navigation', () => {
       'Security',
       'Updates',
       'Drive storage',
+      'Sign-in apps',
     ])
     expect(settingsSections(owner).map((s) => s.id).slice(-3)).toEqual(['backups', 'encryption', 'export'])
   })

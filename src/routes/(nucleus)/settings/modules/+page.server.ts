@@ -10,6 +10,7 @@ import { DEMO_MODULE_ID } from '$lib/server/demo/guest-access'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
+import { CONNECT_HUB_MODULE_ID } from '../../../../../modules/connect-hub/manifest'
 import { CONTRIBUTE_HUB_MODULE_ID } from '../../../../../modules/contribute-hub/manifest'
 import { TRACE_HUB_MODULE_ID } from '../../../../../modules/trace-hub/manifest'
 
@@ -128,7 +129,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
         requiredBy: m.requiredBy.map(ref),
         unavailable: m.requires.some((id) => !byId.has(id)),
       })),
-    // The central Contribute board, the module hub and the demo company seed are internal but
+    // The central Contribute board, the sign-in relay, the module hub and the demo company seed are internal but
     // switched on only on one install each (the owner's, the demo box): where they are off, they
     // are not part of this company's core.
     core: listed
@@ -141,6 +142,7 @@ export const load: PageServerLoad = async ({ locals }): Promise<PluginsData> => 
 }
 
 const OFF_UNLESS_SWITCHED_ON: ReadonlySet<string> = new Set([
+  CONNECT_HUB_MODULE_ID,
   CONTRIBUTE_HUB_MODULE_ID,
   MODULE_HUB_MODULE_ID,
   TRACE_HUB_MODULE_ID,

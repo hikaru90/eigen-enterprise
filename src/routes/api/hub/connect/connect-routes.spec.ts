@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { ConnectHubRuntime } from '../../../../../modules/connect-hub/http'
+import type { ConnectHubRuntime } from '$lib/server/connect/hub-route'
 import type { ConnectHubDeps } from '../../../../../modules/connect-hub/service'
 import { HubError } from '../../../../../modules/contribute-hub/errors'
 import { memoryConnectHubStore } from '../../../../../modules/connect-hub/memory-store'

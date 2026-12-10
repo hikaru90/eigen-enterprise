@@ -650,7 +650,7 @@
           >
             <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={emailBackdropColor} aria-hidden="true"></span>
             <span class="min-w-0 flex-1 truncate text-sm">{m.email_owl_backdrop()}</span>
-            <span class="font-mono text-[0.65rem] text-muted-foreground">{emailBackdropColor}</span>
+            <span class="font-mono text-xs text-muted-foreground">{emailBackdropColor}</span>
           </button>
         </li>
       {/if}
@@ -663,7 +663,7 @@
           >
             <span class="size-4 shrink-0 rounded-sm border border-border" style:background-color={emailContainerColor} aria-hidden="true"></span>
             <span class="min-w-0 flex-1 truncate text-sm">{m.email_owl_container()}</span>
-            <span class="font-mono text-[0.65rem] text-muted-foreground">{emailContainerColor}</span>
+            <span class="font-mono text-xs text-muted-foreground">{emailContainerColor}</span>
           </button>
         </li>
       {/if}
@@ -884,7 +884,7 @@
             class="min-h-12 text-sm"
             data-testid="owl-content"
           />
-          {#if isTextSlot(inspector)}<p class="mt-1 text-[0.7rem] text-muted-foreground">{m.email_owl_markdown_hint()}</p>{/if}
+          {#if isTextSlot(inspector)}<p class="mt-1 text-xs text-muted-foreground">{m.email_owl_markdown_hint()}</p>{/if}
         </div>
 
         <div>
@@ -979,7 +979,7 @@
                 class="text-sm"
                 data-testid={`owl-slot-${slot.name}`}
               />
-              <p class="text-[0.7rem] text-muted-foreground">{m.email_owl_markdown_hint()}</p>
+              <p class="text-xs text-muted-foreground">{m.email_owl_markdown_hint()}</p>
             {:else if slot.type === 'url' || slot.type === 'image'}
               <Input
                 id={fieldId}
@@ -989,7 +989,7 @@
                 oninput={(e) => setSlot(slot.owlId, e.currentTarget.value)}
                 data-testid={`owl-slot-${slot.name}`}
               />
-              {#if slot.type === 'image'}<p class="text-[0.7rem] text-muted-foreground">{m.email_owl_image_url_hint()}</p>{/if}
+              {#if slot.type === 'image'}<p class="text-xs text-muted-foreground">{m.email_owl_image_url_hint()}</p>{/if}
             {:else if slot.type === 'color'}
               <StyleColorCombobox
                 value={typeof value === 'string' ? value : ''}

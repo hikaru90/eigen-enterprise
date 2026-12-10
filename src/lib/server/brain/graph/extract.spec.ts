@@ -112,7 +112,9 @@ describe('extractCompanyGraph: Jev decides, the LLM only copies names', () => {
 
 describe('the names call', () => {
   it('asks only for names: no kinds, no verbs, never the item title or file names', () => {
-    const prompt = JSON.stringify(namesMessages({ item: item('body', '001_Text.txt'), text: 'body', index: 0, of: 1 }))
+    const prompt = namesMessages({ item: item('body', '001_Text.txt'), text: 'body', index: 0, of: 1 })
+      .map((m) => m.content)
+      .join('\n')
     expect(prompt).toContain('"names"')
     expect(prompt).toContain("Never list the item's own title or file name")
     expect(prompt).not.toContain('works_on')

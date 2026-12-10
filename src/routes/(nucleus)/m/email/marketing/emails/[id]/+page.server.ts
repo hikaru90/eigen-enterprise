@@ -11,7 +11,9 @@ import { act, field, requireAdmin, requireMember } from '../../../access.server'
  * the doc, the brand's section library and colours, the test values. Saving is
  * email.template_update, the test email.template_send_test, delete email.template_delete.
  */
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
+  // May redirect below: let the layouts finish first (route-redirects-guard).
+  await parent()
   await requireMember(locals)
   const t = emailPlatform().templates
   const template = await emailPlatform().store.getTemplate(params.id)

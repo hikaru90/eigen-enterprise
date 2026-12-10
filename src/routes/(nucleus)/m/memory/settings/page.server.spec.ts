@@ -67,6 +67,7 @@ describe('/m/memory/settings page', () => {
     form.set('dailySummaryEnabled', 'on')
     form.set('dailySummaryTimeLocal', '07:30')
     form.set('taskEmailsEnabled', 'on')
+    form.set('callWaitingAlertsEnabled', 'on')
     const result = await actions.settings({
       ...signedIn,
       request: { formData: async () => form },
@@ -79,6 +80,7 @@ describe('/m/memory/settings page', () => {
       dailySummaryTimeLocal: '07:30',
       taskEmailsEnabled: true,
       taskClosureToastsEnabled: false,
+      callWaitingAlertsEnabled: true,
     })
     expect(saveSettings).toHaveBeenCalledWith('u1', parsed)
     expect(result).toEqual({ saved: true, message: 'Notification settings saved.' })

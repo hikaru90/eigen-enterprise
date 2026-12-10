@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { resolveClientSettings, type OAuthProviderId } from '$lib/server/oauth/providers'
 import { relaySeal } from '$lib/server/oauth/seal'
-import { HubError } from '../contribute-hub/errors'
 import { memoryConnectHubStore } from './memory-store'
 import { callback, ConnectHubError, HANDOFF_TTL_MS, offer, redeem, refresh, start, STATE_TTL_MS, status, sweep, type ConnectHubDeps, type RelayLog } from './service'
+
+/** Stands in for the hub's signature error (the core injects the real check; connect-hub never imports Contribute). */
+class SignatureRefused extends Error {
+  readonly code = 'unauthorized'
+}
 
 const INSTALL = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
@@ -123,10 +127,10 @@ describe('start', () => {
   it('reads nothing when the signature does not hold, and counts a failure', async () => {
     const { deps, store, logs } = fixture({
       authenticate: async () => {
-        throw new HubError('unauthorized', 'request not accepted: bad signature')
+        throw new SignatureRefused('request not accepted: bad signature')
       },
     })
-    await expect(start(deps, req(startBody()))).rejects.toBeInstanceOf(HubError)
+    await expect(start(deps, req(startBody()))).rejects.toBeInstanceOf(SignatureRefused)
     expect(store.states.size).toBe(0)
     expect((await store.counts('2026-12-10')).failure).toBe(1)
     expect(logs).toEqual([{ installId: null, provider: null, route: 'start', outcome: 'unauthorized' }])

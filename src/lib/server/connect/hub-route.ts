@@ -1,7 +1,7 @@
-import type { CallbackResult, ConnectHubDeps, ConnectHubReply, ConnectHubRequest } from './service'
+import type { CallbackResult, ConnectHubDeps, ConnectHubReply, ConnectHubRequest } from '../../../../modules/connect-hub/service'
 import { json } from '@sveltejs/kit'
-import { HUB_ERROR_STATUS, HubError } from '../contribute-hub/errors'
-import { CONNECT_HUB_ERROR_STATUS, ConnectHubError } from './service'
+import { HUB_ERROR_STATUS, HubError } from '../../../../modules/contribute-hub/errors'
+import { CONNECT_HUB_ERROR_STATUS, ConnectHubError } from '../../../../modules/connect-hub/service'
 
 /**
  * /api/hub/connect/* plumbing (plan/phase-connect-relay.md §3): machine endpoints called by
@@ -13,8 +13,8 @@ import { CONNECT_HUB_ERROR_STATUS, ConnectHubError } from './service'
 export type ConnectHubRuntime = { active: () => Promise<boolean>; deps: () => Promise<ConnectHubDeps> }
 
 export const liveConnectHubRuntime: ConnectHubRuntime = {
-  active: async () => (await import('./live')).connectHubActive(),
-  deps: async () => (await import('./live')).connectHubDeps(),
+  active: async () => (await import('../../../../modules/connect-hub/live')).connectHubActive(),
+  deps: async () => (await import('../../../../modules/connect-hub/live')).connectHubDeps(),
 }
 
 const notFound = () => json({ error: 'Not found', code: 'not_found' }, { status: 404 })
@@ -50,7 +50,7 @@ export function callbackResponse(result: CallbackResult): Response {
 
 export async function connectHubCallbackRoute(runtime: ConnectHubRuntime, provider: string, url: URL): Promise<Response> {
   if (!(await runtime.active())) return notFound()
-  const { callback } = await import('./service')
+  const { callback } = await import('../../../../modules/connect-hub/service')
   try {
     return callbackResponse(await callback(await runtime.deps(), provider, url))
   } catch (err) {
