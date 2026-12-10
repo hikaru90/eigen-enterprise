@@ -3555,6 +3555,30 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.analytics_reputation": {
+    input: {
+      "domain"?: string
+      "kind"?: "all" | "transactional" | "marketing"
+      "sender"?: string
+    }
+    output: unknown
+  }
+  "email.analytics_senders": {
+    input: {
+      "days"?: 7 | 30 | 90
+      "kind"?: "all" | "transactional" | "marketing"
+    }
+    output: unknown
+  }
+  "email.analytics_time_series": {
+    input: {
+      "days"?: 7 | 30 | 90
+      "domain"?: string
+      "kind"?: "all" | "transactional" | "marketing"
+      "sender"?: string
+    }
+    output: unknown
+  }
   "email.contact_add": {
     input: {
       "email": string
@@ -3970,6 +3994,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.queue_pause": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.queue_resume": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.queue_retry_failed": {
+    input: {
+      "jobId"?: string
+    }
+    output: unknown
+  }
+  "email.queue_status": {
+    input: Record<string, never>
+    output: unknown
+  }
   "email.recipient_suggest": {
     input: {
       "limit"?: number
@@ -4048,8 +4090,23 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.suppression_add_many": {
+    input: {
+      "emails": Array<string>
+    }
+    output: unknown
+  }
+  "email.suppression_check": {
+    input: {
+      "emails": Array<string>
+    }
+    output: unknown
+  }
   "email.suppression_list": {
     input: {
+      "limit"?: number
+      "offset"?: number
+      "reason"?: "HARD_BOUNCE" | "COMPLAINT" | "MANUAL"
       "search"?: string
     }
     output: unknown
@@ -4058,6 +4115,10 @@ export type CoreApiTools = {
     input: {
       "email": string
     }
+    output: unknown
+  }
+  "email.suppression_stats": {
+    input: Record<string, never>
     output: unknown
   }
   "email.template_create": {
@@ -4118,6 +4179,89 @@ export type CoreApiTools = {
       "sampleVariables"?: Record<string, string>
       "subject": string
       "textBody"?: string
+    }
+    output: unknown
+  }
+  "email.webhook_call_get": {
+    input: {
+      "callId": string
+    }
+    output: unknown
+  }
+  "email.webhook_calls": {
+    input: {
+      "before"?: string
+      "id"?: string
+      "limit"?: number
+      "status"?: "pending" | "in_progress" | "delivered" | "failed" | "discarded"
+    }
+    output: unknown
+  }
+  "email.webhook_create": {
+    input: {
+      "description"?: string
+      "eventTypes"?: Array<string>
+      "url": string
+    }
+    output: unknown
+  }
+  "email.webhook_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_events": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.webhook_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.webhook_retry": {
+    input: {
+      "callId": string
+    }
+    output: unknown
+  }
+  "email.webhook_rotate_secret": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_secret_reveal": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_set_status": {
+    input: {
+      "id": string
+      "status": "active" | "paused"
+    }
+    output: unknown
+  }
+  "email.webhook_test": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_update": {
+    input: {
+      "description"?: string | null
+      "eventTypes"?: Array<string>
+      "id": string
+      "url"?: string
     }
     output: unknown
   }
@@ -7793,6 +7937,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.upload",
   "drive.view_image",
   "drive.write_text",
+  "email.analytics_reputation",
+  "email.analytics_senders",
+  "email.analytics_time_series",
   "email.contact_add",
   "email.contact_lists",
   "email.contact_remove",
@@ -7847,6 +7994,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mailbox_set_ai",
   "email.mailbox_set_disabled",
   "email.mailbox_set_owner",
+  "email.queue_pause",
+  "email.queue_resume",
+  "email.queue_retry_failed",
+  "email.queue_status",
   "email.recipient_suggest",
   "email.reputation_check",
   "email.reputation_get",
@@ -7860,8 +8011,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.setup_events",
   "email.setup_receiving",
   "email.suppression_add",
+  "email.suppression_add_many",
+  "email.suppression_check",
   "email.suppression_list",
   "email.suppression_remove",
+  "email.suppression_stats",
   "email.template_create",
   "email.template_delete",
   "email.template_get",
@@ -7870,6 +8024,19 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.template_sections",
   "email.template_send_test",
   "email.template_update",
+  "email.webhook_call_get",
+  "email.webhook_calls",
+  "email.webhook_create",
+  "email.webhook_delete",
+  "email.webhook_events",
+  "email.webhook_get",
+  "email.webhook_list",
+  "email.webhook_retry",
+  "email.webhook_rotate_secret",
+  "email.webhook_secret_reveal",
+  "email.webhook_set_status",
+  "email.webhook_test",
+  "email.webhook_update",
   "github.app_create",
   "github.app_deploy",
   "github.auto_deploy",
