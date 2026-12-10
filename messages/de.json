@@ -6783,5 +6783,22 @@
   "email_list_unsubscribe_contact": "Abmelden",
   "email_public_confirm_expired": "Dieser Link für {email} auf „{list}“ ist abgelaufen (er gilt 7 Tage). Fordere dort, wo du dich angemeldet hast, einen neuen an.",
   "settings_apikeys_can_manage_mail": "Darf Mail verwalten",
-  "settings_apikeys_can_manage_mail_hint": "API v1: Kontaktbücher, Kontakte und Domains lesen und ändern. Nur die Inhaberin oder ein Admin kann das ankreuzen."
+  "settings_apikeys_can_manage_mail_hint": "API v1: Kontaktbücher, Kontakte und Domains lesen und ändern. Nur die Inhaberin oder ein Admin kann das ankreuzen.",
+  "email_api_v1_title": "Die v1-API (Owlery-kompatibel)",
+  "email_api_v1_intro": "Die REST-API von Owlery auf diesem Server, gleiche Pfade und Felder: eine Mail an mehrere Personen, Cc, Bcc, Anhänge, Stapel, das Versandprotokoll, Kontaktbücher, Kontakte und Domains. Fehler kommen als {shape}.",
+  "email_api_v1_send": "Eine Mail senden: to (eine oder mehrere), cc, bcc, replyTo, subject + text/html oder templateId + variables, attachments, headers, inReplyToId, scheduledAt.",
+  "email_api_v1_batch": "Bis zu 100 Mails in einer Anfrage; die Antwort nennt für jede die ID oder den Fehler.",
+  "email_api_v1_list": "Das Versandprotokoll, neueste zuerst (limit, cursor).",
+  "email_api_v1_get": "Eine Mail mit ihrem Statusverlauf.",
+  "email_api_v1_reschedule": "Eine geplante Mail verschieben (scheduledAt).",
+  "email_api_v1_cancel": "Eine geplante Mail abbrechen.",
+  "email_api_v1_books": "Die Kontaktbücher (Listen); eins anlegen.",
+  "email_api_v1_book": "Ein Buch: Einstellungen, eigene Felder (variables), Double-Opt-in und seine Bestätigungsmail.",
+  "email_api_v1_contacts": "Seine Kontakte (Suche, Status, Seiten); einen hinzufügen (emailConfirmed überspringt die Bestätigungsmail).",
+  "email_api_v1_contact": "Ein Kontakt: lesen, ändern, anlegen oder aktualisieren, entfernen.",
+  "email_api_v1_bulk": "Bis zu 1000 im Hintergrund hinzufügen oder nach IDs oder Adressen entfernen.",
+  "email_api_v1_domains": "Die Absender-Domains mit ihren DNS-Einträgen; eine hinzufügen.",
+  "email_api_v1_domain": "Eine Domain; sie entfernen.",
+  "email_api_v1_verify": "Amazon erneut fragen, ob die DNS-Einträge stehen.",
+  "email_api_v1_idempotency": "Schick einen {header}-Header bei POST /emails und /emails/batch mit: die erste Antwort wird 24 Stunden lang wiederholt, ein erneuter Versuch sendet also nie doppelt."
 }

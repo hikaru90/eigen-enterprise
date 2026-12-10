@@ -6783,5 +6783,22 @@
   "email_list_unsubscribe_contact": "Unsubscribe",
   "email_public_confirm_expired": "This link for {email} on “{list}” has expired (it works for 7 days). Ask for a new one where you signed up.",
   "settings_apikeys_can_manage_mail": "Can manage mail",
-  "settings_apikeys_can_manage_mail_hint": "API v1: read and change contact books, contacts and domains. Only the owner or an admin can tick it."
+  "settings_apikeys_can_manage_mail_hint": "API v1: read and change contact books, contacts and domains. Only the owner or an admin can tick it.",
+  "email_api_v1_title": "The v1 API (Owlery-compatible)",
+  "email_api_v1_intro": "Owlery’s REST API on this server, same paths and fields: one mail to several people, Cc, Bcc, attachments, batches, the sent-mail log, contact books, contacts and domains. Errors come as {shape}.",
+  "email_api_v1_send": "Send one mail: to (one or many), cc, bcc, replyTo, subject + text/html or templateId + variables, attachments, headers, inReplyToId, scheduledAt.",
+  "email_api_v1_batch": "Up to 100 mails in one request; the answer lists each one’s id or error.",
+  "email_api_v1_list": "The sent-mail log, newest first (limit, cursor).",
+  "email_api_v1_get": "One mail with its status timeline.",
+  "email_api_v1_reschedule": "Move a scheduled mail (scheduledAt).",
+  "email_api_v1_cancel": "Cancel a scheduled mail.",
+  "email_api_v1_books": "The contact books (lists); create one.",
+  "email_api_v1_book": "One book: settings, custom fields (variables), double opt-in and its confirmation mail.",
+  "email_api_v1_contacts": "Its contacts (search, status, pages); add one (emailConfirmed skips the confirmation mail).",
+  "email_api_v1_contact": "One contact: read, change, upsert, remove.",
+  "email_api_v1_bulk": "Add up to 1000 in the background, or remove by ids or addresses.",
+  "email_api_v1_domains": "The sender domains with their DNS records; add one.",
+  "email_api_v1_domain": "One domain; remove it.",
+  "email_api_v1_verify": "Ask Amazon again whether the DNS records are in place.",
+  "email_api_v1_idempotency": "Send an {header} header on POST /emails and /emails/batch: the first answer is replayed for 24 hours, so a retry never sends twice."
 }

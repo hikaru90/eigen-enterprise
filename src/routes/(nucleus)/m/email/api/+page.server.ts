@@ -13,6 +13,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const senders = configured ? await platform.listSenders() : []
   return {
     endpoint: `${url.origin}/api/mail/send`,
+    /** Owlery's public API v1 on this server (src/lib/server/mail/api-v1). */
+    v1Base: `${url.origin}/api/v1`,
     howtoUrl: `${url.origin}/docs/send-mail.md`,
     sender: senders.find((s) => s.isDefault)?.address ?? null,
     senders: senders.map((s) => s.address),
