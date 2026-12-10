@@ -242,6 +242,8 @@ export const mailWebhookEndpoints = pgTable('mail_webhook_endpoints', {
   description: text('description'),
   /** Webhook event types (modules/email/platform/webhooks/events.ts); empty = every event. */
   eventTypes: jsonb('event_types').$type<string[]>().notNull().default([]),
+  /** Sender domains (names) whose events it gets (Owlery's domainIds); empty = every domain. Events without a domain (contacts, the bus) go to all. */
+  domains: jsonb('domains').$type<string[]>().notNull().default([]),
   /** whsec_… sealed with a key derived from TENANT_MASTER_KEY (webhooks/secret.ts). */
   sealedSecret: text('sealed_secret').notNull(),
   status: text('status').$type<WebhookEndpointStatus>().notNull().default('active'),

@@ -42,7 +42,12 @@ describe.skipIf(!hasDb)('webhooks + analytics (test database)', () => {
     await wipe()
     fetchMock.mockClear()
     store = new EmailStore(db)
-    webhooks = new WebhookService({ store: new DbWebhookStore(db), key: () => webhookSealKey('integration'), fetch: fetchMock as unknown as typeof fetch })
+    webhooks = new WebhookService({
+      store: new DbWebhookStore(db),
+      key: () => webhookSealKey('integration'),
+      senderDomains: async () => (await store.listDomains()).map((d) => d.name),
+      fetch: fetchMock as unknown as typeof fetch,
+    })
     analytics = new MailAnalyticsService({ db })
   })
 

@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types'
-import { mailWebhooks } from '../../../../../../modules/email/platform/service'
+import { emailPlatform, mailWebhooks } from '../../../../../../modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../access.server'
 
 /**
@@ -13,6 +13,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   return {
     webhooks: await webhooks.listEndpoints(),
     events: webhooks.subscribableEvents().map((e) => ({ type: e.type, group: e.group })),
+    domains: (await emailPlatform().store.listDomains()).map((d) => d.name),
   }
 }
 
@@ -23,9 +24,10 @@ export const actions: Actions = {
     const url = field(form, 'url')
     const description = field(form, 'description')
     const eventTypes = form.getAll('eventTypes').filter((v): v is string => typeof v === 'string')
+    const domains = form.getAll('domains').filter((v): v is string => typeof v === 'string')
     return act('create', 'Adding a webhook', async () => {
       const webhooks = mailWebhooks()
-      const created = await webhooks.createEndpoint({ url, description: description || null, eventTypes }, me.userId)
+      const created = await webhooks.createEndpoint({ url, description: description || null, eventTypes, domains }, me.userId)
       return { id: created.id, url: created.url, secret: await webhooks.revealSecret(created.id) }
     })
   },

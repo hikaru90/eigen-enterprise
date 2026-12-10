@@ -25241,6 +25241,15 @@
             "maxLength": 500,
             "type": "string"
           },
+          "domains": {
+            "default": [],
+            "items": {
+              "maxLength": 253,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
           "eventTypes": {
             "default": [],
             "items": {
@@ -25558,6 +25567,14 @@
                 "type": "null"
               }
             ]
+          },
+          "domains": {
+            "items": {
+              "maxLength": 253,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           },
           "eventTypes": {
             "items": {

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { WebhookCallStatus, WebhookEndpointStatus } from '$lib/server/db/email.schema'
 import { postWebhook, WebhookHttpError, type WebhookBody } from './deliver'
-import { endpointWants, kernelWebhookEvents, SUBSCRIBABLE_WEBHOOK_EVENTS, WEBHOOK_EVENT_CATALOG, WEBHOOK_EVENT_VERSION, type WebhookEventDef } from './events'
+import { endpointCoversDomain, endpointWants, kernelWebhookEvents, SUBSCRIBABLE_WEBHOOK_EVENTS, WEBHOOK_EVENT_CATALOG, WEBHOOK_EVENT_VERSION, type WebhookEventDef } from './events'
 import { contactEventTypes, contactPayload, domainEventTypes, domainPayload, messageEventPayload } from './payloads'
 import { generateWebhookSecret, sealWebhookSecret, unsealWebhookSecret } from './secret'
 import type { WebhookCallRow, WebhookEndpointRow, WebhookOutboxRow, WebhookStore } from './store'
@@ -32,6 +32,8 @@ export class WebhookError extends Error {
 
 export type WebhookServiceDeps = {
   store: WebhookStore
+  /** The company's sender domain names (a webhook may be limited to some of them). */
+  senderDomains: () => Promise<string[]>
   /** The sealing key (TENANT_MASTER_KEY-derived, secret.ts). */
   key: () => Buffer
   fetch: typeof fetch
@@ -44,6 +46,8 @@ export type WebhookEndpointView = {
   url: string
   description: string | null
   eventTypes: string[]
+  /** Sender domains whose events it gets; empty = every domain. */
+  domains: string[]
   status: WebhookEndpointStatus
   consecutiveFailures: number
   lastSuccessAt: string | null
@@ -73,6 +77,7 @@ export function endpointView(r: WebhookEndpointRow): WebhookEndpointView {
     url: r.url,
     description: r.description,
     eventTypes: r.eventTypes,
+    domains: r.domains,
     status: r.status,
     consecutiveFailures: r.consecutiveFailures,
     lastSuccessAt: iso(r.lastSuccessAt),
@@ -138,6 +143,15 @@ export class WebhookService {
     return [...new Set(types)]
   }
 
+  private async normalizeDomains(domains: readonly string[]): Promise<string[]> {
+    const wanted = [...new Set(domains.map((d) => d.trim().toLowerCase()).filter((d) => d.length > 0))]
+    if (wanted.length === 0) return []
+    const known = new Set(await this.deps.senderDomains())
+    const unknown = wanted.filter((d) => !known.has(d))
+    if (unknown.length > 0) throw new WebhookError(`Not one of your sender domains: ${unknown.join(', ')}.`)
+    return wanted
+  }
+
   private async mustEndpoint(id: string): Promise<WebhookEndpointRow> {
     const row = await this.deps.store.getEndpoint(id)
     if (!row) throw new WebhookError('That webhook does not exist (any more).')
@@ -161,11 +175,15 @@ export class WebhookService {
     return { ...endpointView(row), deliveries: await this.deps.store.callCounts(id) }
   }
 
-  async createEndpoint(input: { url: string; description?: string | null; eventTypes: readonly string[] }, createdBy: string): Promise<WebhookEndpointView> {
+  async createEndpoint(
+    input: { url: string; description?: string | null; eventTypes: readonly string[]; domains?: readonly string[] },
+    createdBy: string,
+  ): Promise<WebhookEndpointView> {
     const row = await this.deps.store.insertEndpoint({
       url: parseWebhookUrl(input.url),
       description: input.description?.trim() || null,
       eventTypes: this.normalizeEventTypes(input.eventTypes),
+      domains: await this.normalizeDomains(input.domains ?? []),
       sealedSecret: sealWebhookSecret(generateWebhookSecret(), this.deps.key()),
       status: 'active',
       createdBy,
@@ -173,12 +191,19 @@ export class WebhookService {
     return endpointView(row)
   }
 
-  async updateEndpoint(input: { id: string; url?: string; description?: string | null; eventTypes?: readonly string[] }): Promise<WebhookEndpointView> {
+  async updateEndpoint(input: {
+    id: string
+    url?: string
+    description?: string | null
+    eventTypes?: readonly string[]
+    domains?: readonly string[]
+  }): Promise<WebhookEndpointView> {
     await this.mustEndpoint(input.id)
     const row = await this.deps.store.updateEndpoint(input.id, {
       ...(input.url === undefined ? {} : { url: parseWebhookUrl(input.url) }),
       ...(input.description === undefined ? {} : { description: input.description?.trim() || null }),
       ...(input.eventTypes === undefined ? {} : { eventTypes: this.normalizeEventTypes(input.eventTypes) }),
+      ...(input.domains === undefined ? {} : { domains: await this.normalizeDomains(input.domains) }),
     })
     return endpointView(row)
   }
@@ -260,10 +285,14 @@ export class WebhookService {
    * One event to every active endpoint that wants it: a call row each (once per endpoint per event id) and
    * its dispatch job. Returns how many endpoints got it.
    */
-  async fanOut(event: { eventId: string; type: string; data: unknown }, endpoints?: readonly WebhookEndpointRow[]): Promise<number> {
+  async fanOut(
+    event: { eventId: string; type: string; data: unknown; domain?: string | null },
+    endpoints?: readonly WebhookEndpointRow[],
+  ): Promise<number> {
     let n = 0
     for (const endpoint of endpoints ?? (await this.deps.store.activeEndpoints())) {
       if (endpoint.status !== 'active' || !endpointWants(endpoint.eventTypes, event.type)) continue
+      if (!endpointCoversDomain(endpoint.domains, event.domain ?? null)) continue
       const call = await this.deps.store.insertCall({
         endpointId: endpoint.id,
         eventId: event.eventId,
@@ -280,13 +309,13 @@ export class WebhookService {
   }
 
   /** For a caller in this process: an event of the catalog, now. */
-  async emit(type: string, data: unknown, eventId: string = randomUUID()): Promise<number> {
+  async emit(type: string, data: unknown, opts: { eventId?: string; domain?: string | null } = {}): Promise<number> {
     if (!this.catalog.some((e) => e.type === type)) throw new Error(`emit: "${type}" is not a webhook event (modules/email/platform/webhooks/events.ts)`)
-    return this.fanOut({ eventId, type, data })
+    return this.fanOut({ eventId: opts.eventId ?? randomUUID(), type, data, domain: opts.domain ?? null })
   }
 
   /** The events one outbox row means (none when its row is already gone, or it repeats a status). */
-  async eventsOf(row: WebhookOutboxRow): Promise<{ eventId: string; type: string; data: unknown }[]> {
+  async eventsOf(row: WebhookOutboxRow): Promise<{ eventId: string; type: string; data: unknown; domain: string | null }[]> {
     const store = this.deps.store
     if (row.kind === 'message_event') {
       const found = await store.messageEvent(row.refId)
@@ -294,7 +323,8 @@ export class WebhookService {
       // Only the first entry of each status is an event (the send path and SES both report "sent").
       if (await store.earlierEventOfStatus(found.message.id, found.event.status, found.event.id, found.event.createdAt)) return []
       const p = messageEventPayload(found.message, found.event)
-      return p ? [{ eventId: found.event.id, ...p }] : []
+      const from = found.message.fromAddress
+      return p ? [{ eventId: found.event.id, ...p, domain: from.slice(from.lastIndexOf('@') + 1).toLowerCase() }] : []
     }
     if (row.kind === 'contact') {
       const live = row.op === 'DELETE' ? null : await store.contact(row.refId)
@@ -306,6 +336,7 @@ export class WebhookService {
         eventId: derivedEventId(row.id, type),
         type,
         data,
+        domain: null,
       }))
     }
     const live = row.op === 'DELETE' ? null : await store.domain(row.refId)
@@ -316,6 +347,7 @@ export class WebhookService {
       eventId: derivedEventId(row.id, type),
       type,
       data,
+      domain: typeof data.name === 'string' ? data.name.toLowerCase() : null,
     }))
   }
 

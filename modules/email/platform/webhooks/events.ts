@@ -64,3 +64,8 @@ export function kernelWebhookEvents(catalog: readonly WebhookEventDef[] = WEBHOO
 export function endpointWants(eventTypes: readonly string[], type: string): boolean {
   return type === 'webhook.test' || eventTypes.length === 0 || eventTypes.includes(type)
 }
+
+/** Does an endpoint limited to `domains` (empty = all) get an event from `domain` (null = not about one domain)? */
+export function endpointCoversDomain(domains: readonly string[], domain: string | null): boolean {
+  return domain === null || domains.length === 0 || domains.includes(domain.toLowerCase())
+}

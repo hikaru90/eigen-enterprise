@@ -76,7 +76,7 @@
       <Label for="webhook-description">{m.email_webhooks_description_label()}</Label>
       <Input id="webhook-description" name="description" maxlength={500} placeholder={m.email_webhooks_description_placeholder()} />
     </div>
-    <WebhookEventsPicker events={data.events} idPrefix="webhook-new" />
+    <WebhookEventsPicker events={data.events} domains={data.domains} idPrefix="webhook-new" />
     <div class="flex gap-2">
       <Button type="submit">{m.email_webhooks_add()}</Button>
       <Button type="button" variant="ghost" onclick={() => (adding = false)}>{m.email_webhooks_cancel()}</Button>
@@ -99,7 +99,7 @@
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-medium">{w.url}</span>
             <span class="block truncate text-xs text-muted-foreground"
-              >{w.description ? `${w.description} · ` : ''}{w.eventTypes.length === 0
+              >{w.description ? `${w.description} · ` : ''}{w.domains.length > 0 ? `${w.domains.join(', ')} · ` : ''}{w.eventTypes.length === 0
                 ? m.email_webhooks_all_events()
                 : w.eventTypes.join(', ')}</span
             >

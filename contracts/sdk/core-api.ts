@@ -4200,6 +4200,7 @@ export type CoreApiTools = {
   "email.webhook_create": {
     input: {
       "description"?: string
+      "domains"?: Array<string>
       "eventTypes"?: Array<string>
       "url": string
     }
@@ -4259,6 +4260,7 @@ export type CoreApiTools = {
   "email.webhook_update": {
     input: {
       "description"?: string | null
+      "domains"?: Array<string>
       "eventTypes"?: Array<string>
       "id": string
       "url"?: string

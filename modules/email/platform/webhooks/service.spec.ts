@@ -38,6 +38,7 @@ function memoryStore() {
         id: randomUUID(),
         description: null,
         eventTypes: [],
+        domains: [],
         status: 'active',
         consecutiveFailures: 0,
         lastSuccessAt: null,
@@ -143,6 +144,7 @@ function setup(opts: { fetch?: typeof fetch; catalog?: readonly WebhookEventDef[
   const service = new WebhookService({
     store: mem.store,
     key: () => key,
+    senderDomains: async () => ['kindred.com', 'other.com'],
     fetch: fetchMock as unknown as typeof fetch,
     ...(opts.catalog ? { catalog: opts.catalog } : {}),
   })
@@ -232,9 +234,20 @@ describe('emit / fan-out', () => {
     const { service, calls } = setup()
     await service.createEndpoint({ url: 'https://example.com/all', eventTypes: [] }, 'u1')
     const id = randomUUID()
-    await service.emit('email.sent', {}, id)
-    await service.emit('email.sent', {}, id)
+    await service.emit('email.sent', {}, { eventId: id })
+    await service.emit('email.sent', {}, { eventId: id })
     expect(calls.size).toBe(1)
+  })
+
+  it('an endpoint limited to sender domains gets only their events (Owlery domainIds); events without a domain go to all', async () => {
+    const { service, calls } = setup()
+    const only = await service.createEndpoint({ url: 'https://example.com/k', eventTypes: [], domains: ['Kindred.com'] }, 'u1')
+    expect(only.domains).toEqual(['kindred.com'])
+    expect(await service.emit('email.sent', {}, { domain: 'other.com' })).toBe(0)
+    expect(await service.emit('email.sent', {}, { domain: 'kindred.com' })).toBe(1)
+    expect(await service.emit('contact.created', {})).toBe(1)
+    expect(calls.size).toBe(2)
+    await expect(service.createEndpoint({ url: 'https://example.com/k', eventTypes: [], domains: ['nope.com'] }, 'u1')).rejects.toThrow('Not one of your sender domains')
   })
 
   it('refuses an event the catalog does not know', async () => {

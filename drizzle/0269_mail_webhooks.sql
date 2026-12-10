@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS "mail_webhook_endpoints" (
 	"url" text NOT NULL,
 	"description" text,
 	"event_types" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"domains" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"sealed_secret" text NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
 	"consecutive_failures" integer DEFAULT 0 NOT NULL,

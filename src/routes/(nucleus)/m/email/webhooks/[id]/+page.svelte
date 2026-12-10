@@ -189,7 +189,7 @@
           <Label for="webhook-description">{m.email_webhooks_description_label()}</Label>
           <Input id="webhook-description" name="description" maxlength={500} value={w.description ?? ''} />
         </div>
-        <WebhookEventsPicker events={data.events} selected={w.eventTypes} idPrefix="webhook-edit" />
+        <WebhookEventsPicker events={data.events} selected={w.eventTypes} domains={data.domains} selectedDomains={w.domains} idPrefix="webhook-edit" />
         <div><Button type="submit" variant="outline">{m.email_webhooks_save()}</Button></div>
         {#if errorOf('save')}<ErrorNotice {...errorOf('save')!} />{/if}
         {#if form && form.action === 'save' && form.ok}<p class="text-xs text-muted-foreground">{m.email_webhooks_saved()}</p>{/if}

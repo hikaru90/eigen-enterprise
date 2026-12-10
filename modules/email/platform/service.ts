@@ -847,6 +847,7 @@ export function mailWebhooks(): WebhookService {
         if (!master) throw new Error('TENANT_MASTER_KEY is required to seal and unseal webhook signing secrets')
         return webhookSealKey(master)
       },
+      senderDomains: async () => (await defaultEmailStore().listDomains()).map((d) => d.name),
       fetch,
     })
   }

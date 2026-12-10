@@ -1,7 +1,7 @@
 import type { Actions, PageServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { WEBHOOK_CALL_STATUSES, type WebhookCallStatus } from '$lib/server/db/email.schema'
-import { mailWebhooks } from '../../../../../../../modules/email/platform/service'
+import { emailPlatform, mailWebhooks } from '../../../../../../../modules/email/platform/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
 const PAGE = 30
@@ -27,6 +27,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
   return {
     webhook,
     events: webhooks.subscribableEvents().map((e) => ({ type: e.type, group: e.group })),
+    domains: (await emailPlatform().store.listDomains()).map((d) => d.name),
     calls: page,
     older: calls.length > PAGE ? page[page.length - 1]!.createdAt : null,
     filter: { status: status ?? '' },
@@ -39,8 +40,9 @@ export const actions: Actions = {
     await requireAdmin(locals)
     const form = await request.formData()
     const eventTypes = form.getAll('eventTypes').filter((v): v is string => typeof v === 'string')
+    const domains = form.getAll('domains').filter((v): v is string => typeof v === 'string')
     return act('save', 'Changing a webhook', async () => {
-      await mailWebhooks().updateEndpoint({ id: params.id, url: field(form, 'url'), description: field(form, 'description') || null, eventTypes })
+      await mailWebhooks().updateEndpoint({ id: params.id, url: field(form, 'url'), description: field(form, 'description') || null, eventTypes, domains })
       return {}
     })
   },

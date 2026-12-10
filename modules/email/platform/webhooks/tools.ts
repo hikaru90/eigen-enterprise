@@ -32,6 +32,8 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       description: z.string().max(500).optional(),
       /** Empty or left out = every event. */
       eventTypes: z.array(z.string()).max(100).default([]),
+      /** Sender domains whose events it gets (email.domain_list names); empty or left out = every domain. */
+      domains: z.array(z.string().max(253)).max(100).default([]),
     })
     .strict()
   const update = z
@@ -40,6 +42,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       url: z.string().min(1).max(2000).optional(),
       description: z.string().max(500).nullable().optional(),
       eventTypes: z.array(z.string()).max(100).optional(),
+      domains: z.array(z.string().max(253)).max(100).optional(),
     })
     .strict()
   const setStatus = z.object({ id: z.uuid(), status: z.enum(['active', 'paused']) }).strict()
@@ -136,7 +139,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       name: 'email.webhook_create',
       module: EMAIL_MODULE_ID,
       summary:
-        'Register an https endpoint that gets a signed POST for each chosen mail event (eventTypes from email.webhook_events; empty = all). The signing secret is made here; a person reads it with email.webhook_secret_reveal.',
+        'Register an https endpoint that gets a signed POST for each chosen mail event (eventTypes from email.webhook_events; empty = all), optionally only for some sender domains. The signing secret is made here; a person reads it with email.webhook_secret_reveal.',
       auditClass: 'mutate',
       approvalRisk: 'external',
       activity: (input: z.infer<typeof create>) => `Added a webhook to ${hostOf(input.url)}`,
@@ -144,13 +147,16 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
       permission: ROLES,
       handler: async (ctx, input) => {
         const p = create.parse(input)
-        return (await webhooks()).createEndpoint({ url: p.url, description: p.description ?? null, eventTypes: p.eventTypes }, ctx.principal.id)
+        return (await webhooks()).createEndpoint(
+          { url: p.url, description: p.description ?? null, eventTypes: p.eventTypes, domains: p.domains },
+          ctx.principal.id,
+        )
       },
     },
     {
       name: 'email.webhook_update',
       module: EMAIL_MODULE_ID,
-      summary: "Change a webhook's address, description or events (empty list = all events).",
+      summary: "Change a webhook's address, description, events or sender domains (an empty list = all).",
       auditClass: 'mutate',
       approvalRisk: 'external',
       activity: () => 'Changed a webhook',
@@ -163,6 +169,7 @@ export function createEmailWebhookTools(deps: EmailWebhookToolDeps = {}): ToolDe
           ...(p.url === undefined ? {} : { url: p.url }),
           ...(p.description === undefined ? {} : { description: p.description }),
           ...(p.eventTypes === undefined ? {} : { eventTypes: p.eventTypes }),
+          ...(p.domains === undefined ? {} : { domains: p.domains }),
         })
       },
     },

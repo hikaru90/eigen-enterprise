@@ -6846,5 +6846,7 @@
   "email_suppression_page": "Page {page} of {pages} ({total} addresses)",
   "settings_apikeys_mail_domain": "Sender domain",
   "settings_apikeys_any_domain": "Any sender domain",
-  "settings_apikeys_only_domain": "Only {domain}"
+  "settings_apikeys_only_domain": "Only {domain}",
+  "email_webhooks_domains": "Sender domains",
+  "email_webhooks_domains_hint": "Tick none for mail from every domain. Contact events are not about one domain and always arrive."
 }
