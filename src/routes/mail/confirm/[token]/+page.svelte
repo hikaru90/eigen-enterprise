@@ -6,6 +6,7 @@
 
   let { data, form }: PageProps = $props()
   const status = $derived(form?.status ?? data.status)
+  const expired = $derived(form?.expired ?? data.expired)
 </script>
 
 <svelte:head><title>{m.email_public_confirm_title()}</title><meta name="robots" content="noindex" /></svelte:head>
@@ -15,6 +16,8 @@
     <p data-testid="confirmed">{m.email_public_confirmed({ email: data.email, list: data.list })}</p>
   {:else if status === 'unsubscribed'}
     <p>{m.email_public_confirm_unsubscribed({ email: data.email, list: data.list })}</p>
+  {:else if expired}
+    <p data-testid="confirm-expired">{m.email_public_confirm_expired({ email: data.email, list: data.list })}</p>
   {:else}
     <p>{m.email_public_confirm_question({ email: data.email, list: data.list })}</p>
     <form method="POST" class="mt-6">
