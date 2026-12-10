@@ -4,5 +4,5 @@ import { dbMailSendStore } from './api-send-store'
 
 export function mailAnalyticsDeps(): MailAnalyticsApiDeps {
   const store = dbMailSendStore()
-  return { canSendMail: (keyId) => store.canSendMail(keyId), analytics: mailAnalytics }
+  return { canSendMail: (keyId) => store.canSendMail(keyId), mailDomain: (keyId) => store.mailDomain(keyId), analytics: mailAnalytics }
 }

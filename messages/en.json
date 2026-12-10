@@ -6843,5 +6843,8 @@
   "email_suppression_all_reasons": "All reasons",
   "email_suppression_newer": "Newer",
   "email_suppression_older": "Older",
-  "email_suppression_page": "Page {page} of {pages} ({total} addresses)"
+  "email_suppression_page": "Page {page} of {pages} ({total} addresses)",
+  "settings_apikeys_mail_domain": "Sender domain",
+  "settings_apikeys_any_domain": "Any sender domain",
+  "settings_apikeys_only_domain": "Only {domain}"
 }

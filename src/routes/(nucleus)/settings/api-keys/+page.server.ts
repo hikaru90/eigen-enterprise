@@ -20,6 +20,7 @@ export const load: PageServerLoad = async (event) => {
       isActive: userApiKey.isActive,
       mailSend: userApiKey.mailSend,
       mcp: userApiKey.mcp,
+      mailDomain: userApiKey.mailDomain,
       lastUsedAt: userApiKey.lastUsedAt,
       createdAt: userApiKey.createdAt,
     })
@@ -27,8 +28,13 @@ export const load: PageServerLoad = async (event) => {
     .where(and(eq(userApiKey.userId, event.locals.user.id), eq(userApiKey.isActive, true)))
     .orderBy(userApiKey.createdAt)
 
+  // The sender domains a mail key can be limited to (Owlery's domain-scoped keys).
+  const { emailPlatform } = await import('../../../../../modules/email/platform/service')
+  const mailDomains = (await emailPlatform().store.listDomains()).map((d) => d.name)
+
   return {
     user: event.locals.user,
     keys,
+    mailDomains,
   }
 }

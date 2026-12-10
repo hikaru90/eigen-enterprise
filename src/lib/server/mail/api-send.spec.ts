@@ -16,6 +16,7 @@ const SECRET_TEXT = 'TOP-SECRET-BODY-TEXT'
 
 function memoryStore(
   scopes: Record<string, boolean>,
+  domains: Record<string, string> = {},
 ): MailSendStore & { rows: Map<string, unknown> } {
   type Row = {
     id: string
@@ -31,6 +32,9 @@ function memoryStore(
     rows,
     async canSendMail(keyId) {
       return scopes[keyId] === true
+    },
+    async mailDomain(keyId) {
+      return domains[keyId] ?? null
     },
     async claim({ keyId, idempotencyKey, bodyHash }) {
       const k = `${keyId}:${idempotencyKey}`
@@ -93,6 +97,28 @@ describe('auth', () => {
     expect(res.body).toEqual({ error: 'forbidden', message: 'this key may not send mail' })
     expect(send).not.toHaveBeenCalled()
     expect(audits[0]).toMatchObject({ keyName: 'reader', outcome: 'forbidden', ok: false })
+  })
+})
+
+describe('a key limited to one sender domain (Owlery: domain-scoped keys)', () => {
+  beforeEach(() => {
+    deps.store = memoryStore({ k1: true }, { k1: 'kindred.com' })
+  })
+
+  it('sends From an address on its domain', async () => {
+    const res = await handleMailSend(deps, { apiKey: KEY, body: { ...BODY, from: 'hello@Kindred.com' } })
+    expect(res.status).toBe(200)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses another domain, and a send without "from" (the default sender may be elsewhere): 403, audited, nothing sent', async () => {
+    for (const body of [{ ...BODY, from: 'hello@other.com' }, BODY]) {
+      const res = await handleMailSend(deps, { apiKey: KEY, body })
+      expect(res.status).toBe(403)
+      expect(res.body).toMatchObject({ error: 'domain_restricted' })
+    }
+    expect(send).not.toHaveBeenCalled()
+    expect(audits.map((a) => a.outcome)).toEqual(['domain_restricted', 'domain_restricted'])
   })
 })
 

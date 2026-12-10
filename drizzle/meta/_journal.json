@@ -1828,6 +1828,13 @@
       "when": 1795200000275,
       "tag": "0275_mail_queue_state",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1795200000276,
+      "tag": "0276_api_key_mail_domain",
+      "breakpoints": true
     }
   ]
 }
