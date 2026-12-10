@@ -1,6 +1,6 @@
 import { expect, test, type Page, type BrowserContext } from './e2e-test'
 import postgres from 'postgres'
-import { registerUser, waitForHydration } from './test-helpers'
+import { islandsHydrated, registerUser, waitForHydration } from './test-helpers'
 
 /**
  * The Website module's Apps cut, driven in a real browser against the real
@@ -96,7 +96,10 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     // The module's recent activity sits in the right rail.
     await expect(page.locator('section[aria-label="Recent activity"]')).toBeVisible()
 
-    await page.waitForFunction(() => document.body.dataset.eigenHydrated === 'true')
+    // Add is the Website island's button: the app can be hydrated while the island's entry still
+    // loads, and a click on its server html does nothing.
+    await waitForHydration(page)
+    await islandsHydrated(page)
     await page.getByTestId('add-app').click()
     const dialog = page.getByRole('dialog', { name: 'Add an app' })
     await expect(dialog).toBeVisible()
@@ -116,8 +119,9 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     // Both client navigation and a fresh SSR hydration must use the same runtime.
     await page.reload()
     await expect(page.getByTestId('step-repository')).toBeVisible()
-    // The radios are script-driven: a click before hydration changes nothing.
+    // The radios are script-driven (the Website island): a click before hydration changes nothing.
     await waitForHydration(page)
+    await islandsHydrated(page)
     await page.getByRole('radio', { name: 'Private repository', exact: true }).click()
     await expect(page.getByTestId('check-link')).toBeDisabled()
     await page.getByRole('radio', { name: 'Public repository', exact: true }).click()
@@ -161,8 +165,9 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     await page.goto('/m/website/apps/new')
     await expect(page.getByTestId('step-repository')).toBeVisible()
     // Wait for hydration: the form must submit through enhance, not natively
-    // (a native POST would reload and swallow the plain sentence).
+    // (a native POST would reload and swallow the plain sentence). The form is the Website island's.
     await waitForHydration(page)
+    await islandsHydrated(page)
 
     await page.getByLabel('Repository link').fill('https://example.com/owner/repo')
     await page.getByTestId('check-link').click()
@@ -258,8 +263,10 @@ test.describe('website apps (the module cut, no ee attached)', () => {
     await newOwner(context, page)
     await page.goto('/m/website')
     await connectProvider(page)
-    // Add lives in the Website page header (C3b); a click before hydration is a no-op.
-    await page.waitForFunction(() => document.body.dataset.eigenHydrated === 'true')
+    // Add lives in the Website page header (C3b), inside the Website island: a click before the
+    // island's entry owns its html is a no-op (the app's own hydration flag comes first).
+    await waitForHydration(page)
+    await islandsHydrated(page)
     await page.getByTestId('add-app').click()
     await page
       .getByRole('dialog', { name: 'Add an app' })

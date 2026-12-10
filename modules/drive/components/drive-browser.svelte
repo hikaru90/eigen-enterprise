@@ -21,7 +21,7 @@
   import UploadIcon from '@lucide/svelte/icons/upload'
   import UsersIcon from '@lucide/svelte/icons/users'
   import { onMount } from 'svelte'
-  import { afterNavigate, goto, invalidate } from '$app/navigation'
+  import { afterNavigate, beforeNavigate, goto, invalidate } from '$app/navigation'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
   import { Button } from '$lib/components/ui/button'
@@ -344,8 +344,32 @@
   // A new place (folder, search, another list) starts with nothing selected.
   afterNavigate(() => clearSelection())
 
+  /**
+   * The navigation underway from this page (a file opened, another folder), until it has ended.
+   * SvelteKit lets an invalidation started during a navigation take over and drops the navigation
+   * (the page stays, "Loading the page…" stuck), so a refresh waits for it: a file opened just as an
+   * upload batch settled (the listing refresh follows 250 ms later) never opened.
+   */
+  let leaving: Promise<void> | null = null
+  /** This listing has left the page: a refresh that waited for the navigation has nothing to reload. */
+  let gone = false
+  beforeNavigate((nav) => {
+    if (nav.willUnload) return
+    // Landed or failed, it has ended (a failed navigation is SvelteKit's to show, not this refresh's).
+    const ended = nav.complete.then(
+      () => undefined,
+      () => undefined,
+    )
+    leaving = ended
+    void ended.then(() => {
+      if (leaving === ended) leaving = null
+    })
+  })
+
   /** The listing and the storage figure, reloaded alone (not the whole page): after an act or uploads. */
   async function refreshListing() {
+    while (leaving) await leaving
+    if (gone) return
     await Promise.all([invalidate(DRIVE_LISTING), invalidate(DRIVE_STORAGE)])
   }
 
@@ -365,6 +389,7 @@
       // Storage blocked (private window): the list view stays.
     }
     return () => {
+      gone = true
       stopFollowing()
       stopRefreshing()
     }

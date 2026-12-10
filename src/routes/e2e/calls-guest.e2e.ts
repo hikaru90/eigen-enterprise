@@ -11,6 +11,7 @@ import {
   sql,
 } from './calls-helpers'
 import { expect, test } from './e2e-test'
+import { islandsHydrated } from './test-helpers'
 
 callsSuite()
 
@@ -23,6 +24,9 @@ test('a guest outside the company joins from a personal link (no account), shows
   const guestEmail = `kunde-${suffix}@example.org`
   await ann.page.goto('/calls')
   await expect(ann.page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
+  // /calls is the Calls module's island: its entry can still be loading after the app hydrated,
+  // and a click on its server html opens nothing.
+  await islandsHydrated(ann.page)
 
   // New call: guests by email first; start now → the host's call tab opens, the guest's link comes back once.
   await ann.page.getByTestId('calls-new-call').click()
@@ -56,6 +60,7 @@ test('a guest outside the company joins from a personal link (no account), shows
   const link = new URL(out.invitations[0]!.url)
   await guest.goto(link.pathname)
   await expect(guest.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
+  await islandsHydrated(guest) // the join page is the Calls island too
   await expect(guest.getByTestId('guest-state')).toHaveAttribute('data-status', 'ok')
   await guest.getByLabel('Your name').fill('Ony Kunde')
   await guest.getByTestId('guest-continue').click()

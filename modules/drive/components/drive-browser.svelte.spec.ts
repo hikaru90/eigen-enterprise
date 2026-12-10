@@ -5,10 +5,11 @@ import type { DriveItem, DriveOrigin } from '$lib/drive/api'
 import { DRIVE_UPLOADS_KEY } from '$lib/drive/drive-uploads'
 import DriveBrowser from './drive-browser.svelte'
 
-const { gotoMock, invalidateAllMock, invalidateMock, send, api } = vi.hoisted(() => ({
+const { gotoMock, invalidateAllMock, invalidateMock, beforeNavigateMock, send, api } = vi.hoisted(() => ({
   gotoMock: vi.fn(),
   invalidateAllMock: vi.fn(),
   invalidateMock: vi.fn(),
+  beforeNavigateMock: vi.fn(),
   /** The upload endpoint, one file per request (what xhrUpload sends). */
   send: vi.fn(),
   api: {
@@ -26,6 +27,7 @@ vi.mock('$app/navigation', () => ({
   invalidate: invalidateMock,
   invalidateAll: invalidateAllMock,
   afterNavigate: vi.fn(),
+  beforeNavigate: beforeNavigateMock,
 }))
 vi.mock('$lib/drive/upload-xhr', () => ({
   xhrUpload: (...args: unknown[]) => send(...args),
@@ -542,6 +544,42 @@ describe('drive-browser: the full-width listing', () => {
       ['f0', 'mood.png', 'replace'],
     ])
     expect(page.getByTestId('drive-upload-conflict').elements()).toHaveLength(0)
+  })
+
+  it('a file opened as an upload batch settles still opens: the listing refresh waits until that navigation has landed', async () => {
+    // SvelteKit lets an invalidation started during a navigation take over and drops the navigation:
+    // the release-gate e2e opened a PDF right after "Uploaded 3 files." and stayed on the listing.
+    send.mockResolvedValue({ uploaded: [{ ...image, id: 'p1', name: 'notes.pdf', outcome: 'created' }], errors: [], conflicts: [] })
+    render(DriveBrowser, { props: { company: null, folderId: 'f0', path: [{ id: 'f0', name: 'Top' }], items: [], canEdit: true } })
+    // A navigation from this listing is underway (held here) when the batch's refresh is due.
+    let land!: () => void
+    const complete = new Promise<void>((ok) => (land = ok))
+    const onBeforeNavigate = beforeNavigateMock.mock.calls[0]![0] as (nav: unknown) => void
+    onBeforeNavigate({ type: 'link', willUnload: false, from: null, to: null, complete, cancel: () => {} })
+    const input = page.getByTestId('drive-upload-input').element() as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'notes.pdf')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 1 file.')
+    // Past the refresh's 250 ms wait: nothing invalidated while the navigation loads.
+    await new Promise((r) => setTimeout(r, 600))
+    expect(invalidateMock).not.toHaveBeenCalled()
+    land()
+    await expect.poll(() => invalidateMock.mock.calls.map(([k]) => k)).toEqual(['drive:listing', 'drive:storage'])
+  })
+
+  it('a navigation that fails or is dropped no longer holds the listing refresh', async () => {
+    send.mockResolvedValue({ uploaded: [{ ...image, id: 'p2', name: 'plan.pdf', outcome: 'created' }], errors: [], conflicts: [] })
+    render(DriveBrowser, { props: { company: null, folderId: 'f0', path: [{ id: 'f0', name: 'Top' }], items: [], canEdit: true } })
+    let drop!: (err: Error) => void
+    const complete = new Promise<void>((_ok, no) => (drop = no))
+    const onBeforeNavigate = beforeNavigateMock.mock.calls[0]![0] as (nav: unknown) => void
+    onBeforeNavigate({ type: 'link', willUnload: false, from: null, to: null, complete, cancel: () => {} })
+    const input = page.getByTestId('drive-upload-input').element() as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'plan.pdf')], configurable: true })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await expect.element(page.getByTestId('drive-upload-note')).toHaveTextContent('Uploaded 1 file.')
+    drop(new Error('navigation aborted'))
+    await expect.poll(() => invalidateMock.mock.calls.map(([k]) => k)).toEqual(['drive:listing', 'drive:storage'])
   })
 })
 

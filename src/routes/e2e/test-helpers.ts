@@ -112,6 +112,9 @@ export function pngBytes(w = 160, h = 100): Buffer {
 /** SvelteKit hydration replaces the SSR DOM: input set before it is lost (root layout marker). */
 export async function waitForHydration(page: Page): Promise<void> {
   await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
+  // The body flag is set before module islands load their own client code: a click on an island's
+  // server HTML before then is a no-op (website-apps and calls-guest lost that race under load).
+  await islandsHydrated(page)
 }
 
 export async function completeProfileStepInUi(page: Page, names: ProfileNames): Promise<void> {
