@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { PageProps } from './$types'
   import { untrack } from 'svelte'
-  import { enhance } from '$app/forms'
+  import { deserialize, enhance } from '$app/forms'
   import { resolve } from '$app/paths'
   import ErrorNotice from '$lib/components/error-notice.svelte'
-  import OwlStudio, { type OwlStudioPreview } from '$lib/components/email/owl-studio/owl-studio.svelte'
+  import OwlStudio, { type OwlStudioPreview, type OwlStudioSection } from '$lib/components/email/owl-studio/owl-studio.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
@@ -23,6 +23,8 @@
   const initial = untrack(() => data.template)
   let name = $state(initial.name)
   let subject = $state(initial.subject)
+  let description = $state(initial.description)
+  let tags = $state(initial.tags.join(', '))
   let doc = $state<OwlDoc>(initial.doc)
   let sample = $state<Record<string, string>>({ ...initial.sampleVariables })
   let studio = $state<{ recompile: () => Promise<void> } | null>(null)
@@ -72,6 +74,22 @@
     timer = setTimeout(() => void studio?.recompile(), 400)
   }
 
+  /** "Save as section" in the builder: the page's saveSection action (email.section_save). */
+  async function saveSection(input: { id?: string; name: string; description: string; html: string }): Promise<{ ok: true; section: OwlStudioSection } | { ok: false; error: string }> {
+    const body = new FormData()
+    if (input.id) body.append('id', input.id)
+    body.append('name', input.name)
+    body.append('description', input.description)
+    body.append('html', input.html)
+    const res = await fetch('?/saveSection', { method: 'POST', body, headers: { accept: 'application/json', 'x-sveltekit-action': 'true' } })
+    const result = deserialize(await res.text())
+    if (result.type === 'success' && result.data && typeof result.data === 'object' && 'section' in result.data) {
+      return { ok: true, section: result.data.section as OwlStudioSection }
+    }
+    const data = result.type === 'failure' ? (result.data as { error?: string } | undefined) : undefined
+    return { ok: false, error: data?.error ?? m.email_section_save_failed() }
+  }
+
   const feedback = (action: string) =>
     form && form.action === action ? (form as { ok?: boolean; error?: string; sentTo?: string; status?: string }) : null
   const enhanced = (action: string) => () => {
@@ -85,10 +103,18 @@
 
 <svelte:head><title>{docTitle(name || m.email_owl_emails_title(), m.wish_area_email())}</title></svelte:head>
 
-<div class="mt-2">
+<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
   <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/emails')}
     >{m.email_owl_back()}</a
   >
+  <span class="flex items-center gap-3 text-[13px]">
+    <a class="text-muted-foreground hover:text-foreground" href={`/m/email/marketing/emails/${initial.id}/export`} target="_blank" rel="noopener" data-testid="owl-export-open"
+      >{m.email_export_open()}</a
+    >
+    <a class="text-muted-foreground hover:text-foreground" href={`/m/email/marketing/emails/${initial.id}/export?download=1`} data-testid="owl-export-download"
+      >{m.email_export_download()}</a
+    >
+  </span>
 </div>
 
 <form method="POST" action="?/save" class="mt-3" use:enhance={enhanced('save')} data-testid="owl-email-editor">
@@ -120,6 +146,17 @@
         >
       </div>
     {/if}
+  </div>
+
+  <div class="mt-3 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div class="grid gap-1.5">
+      <Label for="owl-description">{m.email_template_description()}</Label>
+      <Input id="owl-description" name="description" bind:value={description} placeholder={m.email_template_description_placeholder()} data-testid="owl-description" />
+    </div>
+    <div class="grid gap-1.5">
+      <Label for="owl-tags">{m.email_template_tags()}</Label>
+      <Input id="owl-tags" name="tags" bind:value={tags} placeholder={m.email_template_tags_placeholder()} data-testid="owl-tags" />
+    </div>
   </div>
 
   <div class="mt-2 min-h-5 text-sm">
@@ -155,6 +192,27 @@
   {/if}
 </details>
 
+{#if data.email.isAdmin}
+  <details class="mt-3 rounded-lg border border-border px-4 py-3" data-testid="owl-send-to">
+    <summary class="cursor-pointer text-sm font-medium">{m.email_owl_send_to_title()}</summary>
+    <p class="mt-1 text-xs text-muted-foreground">{m.email_owl_send_to_hint()}</p>
+    <form method="POST" action="?/sendTo" use:enhance={enhanced('sendTo')} class="mt-3 grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+      <label class="grid gap-1 text-xs"><span>{m.email_owl_send_to_address()}</span><Input name="to" type="email" required data-testid="owl-send-to-address" /></label>
+      <label class="grid gap-1 text-xs"><span>{m.email_owl_send_to_first()}</span><Input name="firstName" /></label>
+      <label class="grid gap-1 text-xs"><span>{m.email_owl_send_to_last()}</span><Input name="lastName" /></label>
+      <Button type="submit" variant="outline" disabled={busy === 'sendTo'} data-testid="owl-send-to-button">{m.email_owl_send_to_button()}</Button>
+    </form>
+    {#if feedback('sendTo')?.ok}
+      <p class="mt-2 text-sm" role="status">
+        {feedback('sendTo')?.status === 'suppressed'
+          ? m.email_template_test_suppressed({ to: feedback('sendTo')?.sentTo ?? '' })
+          : m.email_setup_sent_to({ to: feedback('sendTo')?.sentTo ?? '' })}
+      </p>
+    {/if}
+    {#if shownErrorOf(feedback('sendTo'))}<ErrorNotice {...shownErrorOf(feedback('sendTo'))!} class="mt-2" />{/if}
+  </details>
+{/if}
+
 <div class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
   <p class="min-w-0 truncate" data-testid="owl-preview-subject">
     <span class="text-muted-foreground">{m.email_template_subject_colon()}</span>
@@ -175,8 +233,20 @@
     bind:this={studio}
     doc={initial.doc}
     library={data.library}
+    saved={data.saved}
+    assets={data.assets}
     brandTokens={data.brandTokens}
+    canEdit={data.email.isAdmin}
+    aiEndpoint={`/m/email/marketing/emails/${initial.id}/ai`}
+    {name}
+    {subject}
+    {description}
     {compile}
     onchange={(next) => (doc = next)}
+    onsubject={(next) => {
+      subject = next
+      edited()
+    }}
+    {saveSection}
   />
 </div>

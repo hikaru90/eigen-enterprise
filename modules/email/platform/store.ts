@@ -19,6 +19,7 @@ import {
   type MailSource,
   type SuppressionReason,
 } from '$lib/server/db/email.schema'
+import { mailAssets, mailDesign, mailSections } from '$lib/server/db/email-design.schema'
 import { mailboxAddresses, mailboxes } from '$lib/server/db/inbox.schema'
 import { normalizeEmail } from './suppression'
 
@@ -539,6 +540,9 @@ export const EMAIL_PLATFORM_TABLES = [
   mailJobs,
   mailTemplates,
   mailLayouts,
+  mailSections,
+  mailAssets,
+  mailDesign,
   mailReputationLedger,
   mailReputationChecks,
   mailReputationResets,

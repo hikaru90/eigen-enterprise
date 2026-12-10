@@ -99,6 +99,11 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
         policy: 'open',
         why: 'An unsubscribe must always work, also for mail sent before the switch-off.',
       },
+      '/api/mail/assets': {
+        caller: 'Mail clients (the images and fonts a sent marketing mail shows)',
+        policy: 'open',
+        why: 'Mail already sent keeps its images while Email is off; it only reads a public file and starts nothing.',
+      },
     },
   },
   brand: { page: '/brand', api: ['/api/brand'] },

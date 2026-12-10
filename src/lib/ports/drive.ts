@@ -135,10 +135,22 @@ export type DriveSideFileStore = {
   remove(sha256: string): Promise<void>
 }
 
+/**
+ * Areas whose files follow Settings → Drive storage (the disk, or the company's S3 bucket under
+ * `<prefix>/<area>/`): `mail-assets`, the images and fonts marketing mail links to publicly.
+ */
+export type DriveLiveSideArea = 'mail-assets'
+
 /** `drive.side-files`. Both throw when Drive storage (or its key) is not configured, never a default. */
 export type DriveSideFilesPort = {
   /** `<Drive storage dir>/<area>` as a file store (one per area, built on first use). */
   store(area: DriveSideArea): DriveSideFileStore
+  /**
+   * A live area's store: like `store`, but on the backend Settings → Drive storage chose (disk or
+   * the company's bucket, reads falling back to the disk), with the plan's storage limit. Drive's
+   * blob sweep never touches it; the area's owner removes its own bytes.
+   */
+  liveStore(area: DriveLiveSideArea): DriveSideFileStore
   /** Drive's upload limit in bytes (DRIVE_MAX_UPLOAD_BYTES, else Drive's default). */
   maxUploadBytes(): number
 }

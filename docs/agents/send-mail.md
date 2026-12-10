@@ -19,7 +19,7 @@ The rest of this page is for everything else: curl, scripts, agents elsewhere.
 - The key looks like `eigen_<hex>` and is shown once. Keep it in a secret
   (e.g. `EIGEN_API_KEY`); never put it in a prompt, a log or a repo.
 - Only API keys work here. A browser session cookie gets `401`. And a key works
-  only on `/api/mail/send`, `/api/mail/subscribe` and `/api/mcp`; everywhere else it is ignored.
+  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html` and `/api/mcp`; everywhere else it is ignored.
 - A key cannot grant itself (or another key) "Can send mail"; only the signed-in owner can.
 
 ## Send
@@ -86,3 +86,21 @@ owner either verifies the recipient in the SES console or requests production ac
 Every attempt is audited with the key name, the recipient, the outcome and the id;
 never the key or the mail content. Sends show in Overview recent activity as
 "Sent an email to <to> (via key <name>)".
+
+## Render without sending (`POST /api/mail/to-html`)
+
+Turns email content into the HTML a mail client gets (Owlery's to-html), nothing is saved or sent.
+Any API key (or a signed-in member) may call it.
+
+```bash
+curl -sS -X POST https://<console-host>/api/mail/to-html \
+  -H "Authorization: Bearer $EIGEN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"format":"html","body":"<p>Hi {{ firstName }}</p>","subject":"Hello","variables":{"firstName":"Ada"}}'
+```
+
+- `format`: `owl` (a builder email's doc as a JSON string, as `email.template_get` returns it in `doc`), `mjml` or `html`.
+- `variables`: the `{{ variables }}`; a missing one answers `422 render_failed` with `missing`, unless `allowMissing: true`.
+- Answers `{ subject, html, text, missing, problems, issues? }`. Images of the email asset library
+  (`/api/mail/assets/<id>`) come back as absolute URLs under the company's address.
+

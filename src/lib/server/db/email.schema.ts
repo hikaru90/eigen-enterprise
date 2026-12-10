@@ -155,6 +155,10 @@ export const mailTemplates = pgTable('mail_templates', {
   layoutId: uuid('layout_id').references(() => mailLayouts.id, { onDelete: 'restrict' }),
   /** Example values for the preview and the test send. */
   sampleVariables: jsonb('sample_variables').$type<Record<string, string>>().notNull().default({}),
+  /** What the email is for, in the person's words (Owlery's template prompt; the AI's default brief). Migration 0270. */
+  description: text('description'),
+  /** Tags to group and filter emails (lower case, unique, at most 20 of 40 characters). Migration 0270. */
+  tags: jsonb('tags').$type<string[]>().notNull().default([]),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

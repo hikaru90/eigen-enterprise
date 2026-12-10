@@ -49,4 +49,75 @@ export const emailMailReply = defineDecisionKind<MailDecisionInput, 'reply' | 'n
   },
 })
 
-export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply]
+
+// ─── Marketing mail: the builder's closed-set questions (Owlery's builder, 2026-12-10) ──────────
+
+/** One position of an email being composed from a description: which library section comes there. */
+export type ComposeSectionInput = {
+  /** What the person asked for (their words). */
+  description: string
+  /** The 1-based position being filled. */
+  position: number
+  /** The sections already chosen for the positions before it (names, in order). */
+  chosen: string[]
+  /** The sections that may come here: key → "name — description; content: slots". */
+  catalog: Record<string, string>
+}
+
+/** The choice that ends the email (offered from position 2 on). */
+export const COMPOSE_END = 'end'
+
+export const emailComposeSection = defineDecisionKind<ComposeSectionInput, string>({
+  id: 'email.compose_section',
+  module: 'email',
+  title: 'Which section comes next in a composed marketing email?',
+  instructions:
+    'A marketing email is being built from library sections, top to bottom, for the description in the state. Pick the section that belongs at the position named in the state, given the sections already chosen before it, or end the email when it is complete. A typical email has a header or logo, a heading, body text, one call to action and the legal footer (3 to 8 sections).',
+  choices: [],
+  criteria: {},
+  offer: (i) => i.catalog,
+  status: 'enforced',
+  lowConfidence: 0,
+  task: 'email.owl_compose_plan',
+  state: (i) =>
+    [
+      '# What the email is for (the person’s words)',
+      i.description,
+      '',
+      `# Position to fill: ${i.position}`,
+      i.chosen.length ? `# Already chosen, in order: ${i.chosen.join(' → ')}` : '# Nothing chosen yet: this is the top of the email.',
+    ].join('\n'),
+  logInput: (i) => ({ position: i.position, chosen: i.chosen, offered: Object.keys(i.catalog) }),
+})
+
+/** One email design value read off a website: which of the site's values plays this role. */
+export type DesignTokenInput = {
+  /** The website the values come from. */
+  url: string
+  /** The email design token (templates/brand.ts EMAIL_TOKEN_NAMES). */
+  token: string
+  /** What the token is for in an email, in words. */
+  role: string
+  /** What the site's CSS uses (colours, fonts or radii with where they are used), as text. */
+  facts: string
+  /** The site's candidate values: key → "value — where the site uses it". `keep` keeps the Brand's. */
+  candidates: Record<string, string>
+}
+
+export const emailDesignToken = defineDecisionKind<DesignTokenInput, string>({
+  id: 'email.design_token',
+  module: 'email',
+  title: 'Which of a website’s values is this email design value?',
+  instructions:
+    'The state lists what a company website’s CSS uses and how often. Pick the site value that plays the named role in the company’s marketing emails, or keep the Brand’s current value when none of the site’s values fits the role.',
+  choices: [],
+  criteria: {},
+  offer: (i) => i.candidates,
+  status: 'enforced',
+  lowConfidence: 0,
+  task: 'email.design_pick',
+  state: (i) => [`# Website: ${i.url}`, `# Role to fill: ${i.token} — ${i.role}`, '', '# What the site’s CSS uses', i.facts].join('\n'),
+  logInput: (i) => ({ url: i.url, token: i.token, offered: Object.keys(i.candidates) }),
+})
+
+export const EMAIL_DECISION_KINDS = [emailMailAction, emailMailReply, emailComposeSection, emailDesignToken]

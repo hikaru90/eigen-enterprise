@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { createEmailManageTools } from './manage-tools'
+import { createMailDesignTools } from './design/tools'
 import { reputationOut } from './reputation-service'
 import { MESSAGE_STATUSES } from './status'
 
@@ -197,7 +198,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     {
       name: 'email.template_list',
       module: EMAIL_MODULE_ID,
-      summary: 'The saved email templates (id, name, subject, the variables each expects). Send one with email.send_template.',
+      summary: 'The saved email templates (id, name, subject, format, description, tags, the variables each expects). Send one with email.send_template.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -205,7 +206,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         const t = (await platform()).templates
         const rows = await t.listTemplates()
         return Promise.all(
-          rows.map(async (r) => ({ id: r.id, name: r.name, subject: r.subject, format: r.format, variables: await t.variablesOf(r) })),
+          rows.map(async (r) => ({ id: r.id, name: r.name, subject: r.subject, format: r.format, description: r.description, tags: r.tags, variables: await t.variablesOf(r) })),
         )
       },
     },
@@ -225,6 +226,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           name: r.name,
           subject: r.subject,
           format: r.format,
+          description: r.description,
+          tags: r.tags,
           body: r.body,
           ...(r.format === 'owl' ? { doc: JSON.parse(r.body) as unknown } : {}),
           layoutId: r.layoutId,
@@ -236,7 +239,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       name: 'email.template_sections',
       module: EMAIL_MODULE_ID,
       summary:
-        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor) and every section (key, name, description, html). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL). Put sections into an owl template\'s doc and save it with email.template_update.',
+        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor), every section (key, name, description, html) and the company\'s saved sections ("saved", key = the saved section id; a section taken from one keeps that key so email.section_reapply can update it). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL or an asset path /api/mail/assets/<id> from email.asset_list). Put sections into an owl template\'s doc and save it with email.template_update.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -248,7 +251,10 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           description: c.description,
           html: c.html,
         })
-        return { shell: out(lib.shell), sections: lib.sections.map(out) }
+        // The company's saved sections (Marketing mail › Design) are part of the library: key = their id.
+        const { mailDesign } = await import('./design/live')
+        const saved = (await mailDesign().listSections()).map((s) => ({ key: s.id, name: s.name, description: s.description ?? '', html: s.html }))
+        return { shell: out(lib.shell), sections: lib.sections.map(out), saved }
       },
     },
     {
@@ -432,5 +438,6 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       },
     },
     ...createEmailManageTools(deps.platform ? { platform: deps.platform } : {}),
+    ...createMailDesignTools(deps.platform ? { platform: deps.platform } : {}),
   ]
 }

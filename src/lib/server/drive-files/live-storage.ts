@@ -1,4 +1,5 @@
 import type postgres from 'postgres'
+import { join } from 'node:path'
 import {
   connectionFor,
   copyLocalBlobsToS3,
@@ -56,6 +57,28 @@ export function liveDriveBlobStore(env: Record<string, string | undefined> = pro
     objectsFor: liveObjectsFor,
     assertStorage: async (size, isStored) => (await import('$lib/server/plan')).planGate.assertStorage(size, isStored),
   })
+}
+
+/**
+ * A side area's store that follows Settings → Drive storage like Drive's own blobs: the disk under
+ * `<Drive storage dir>/<area>` while local, the company's bucket under `<prefix>/<area>/` once S3
+ * is saved (reads fall back to the disk). Not swept by Drive's blob GC: the area's owner deletes
+ * its own bytes. Built per call site; the backend is chosen on every call.
+ */
+export function liveAreaBlobStore(area: string, env: Record<string, string | undefined> = process.env): StagingBlobStore {
+  return driveBlobStoreFrom({
+    repo: liveRepo(),
+    env,
+    localRoot: join(resolveDriveStorageDir(env), area),
+    objectsFor: liveObjectsFor,
+    area,
+    assertStorage: async (size, isStored) => (await import('$lib/server/plan')).planGate.assertStorage(size, isStored),
+  })
+}
+
+/** A side area's store through a given postgres handle (the company export). */
+export function areaBlobStoreVia(sql: postgres.Sql, area: string, env: Record<string, string | undefined> = process.env): StagingBlobStore {
+  return driveBlobStoreFrom({ repo: pgDriveStorageRepo(() => sql), env, localRoot: join(resolveDriveStorageDir(env), area), objectsFor: liveObjectsFor, area })
 }
 
 /** The same through a given postgres handle (the company export runs on its own). */
