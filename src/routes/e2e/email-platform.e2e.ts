@@ -257,7 +257,9 @@ test.describe('email platform', () => {
     await expect(page).toHaveURL(/\/m\/email\/templates\/[0-9a-f-]+$/)
 
     // A double-opt-in list.
+    // Marketing mail opens on Emails (the visual builder); the lists are its second section.
     await page.getByTestId('email-tab-marketing').click()
+    await page.getByTestId('email-marketing-tab-lists').click()
     await page.locator('#list-name').fill(`News ${stamp}`)
     await page.getByTestId('list-doi').check()
     await page.getByRole('button', { name: 'Create list' }).click()
