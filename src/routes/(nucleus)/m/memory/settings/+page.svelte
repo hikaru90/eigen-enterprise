@@ -124,6 +124,16 @@
         {m.memory_settings_task_closure_toasts()}
       </label>
 
+      <label class="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="callWaitingAlertsEnabled"
+          class="size-4 accent-primary"
+          checked={data.settings.callWaitingAlertsEnabled}
+        />
+        {m.memory_settings_call_waiting_alerts()}
+      </label>
+
       <div class="flex flex-wrap items-center gap-3">
         <Button type="submit" size="sm" disabled={saving}>{saving
             ? m.memory_settings_saving()

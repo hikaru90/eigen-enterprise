@@ -121,3 +121,46 @@ export function webAudioRinger(): Ringer {
     },
   }
 }
+
+/**
+ * Wish round 12-10: a short, friendly two-note chime played once ("people are waiting for you in a
+ * call"), softer than the ringtone. Web Audio, no asset; silent when the browser keeps audio suspended
+ * (autoplay rules) or has none. Never throws.
+ */
+export type Jingle = () => void
+
+const CHIME = [
+  { freq: 659.25, at: 0, dur: 0.22 },
+  { freq: 987.77, at: 0.16, dur: 0.42 },
+] as const
+
+export function webAudioJingle(): Jingle {
+  let ctx: AudioContext | null = null
+  return () => {
+    if (typeof AudioContext === 'undefined') return
+    try {
+      ctx ??= new AudioContext()
+      const c = ctx
+      void Promise.resolve(c.resume())
+        .then(() => {
+          if (c.state !== 'running') return
+          const t0 = c.currentTime
+          for (const n of CHIME) {
+            const osc = c.createOscillator()
+            const gain = c.createGain()
+            osc.type = 'sine'
+            osc.frequency.value = n.freq
+            gain.gain.setValueAtTime(0, t0 + n.at)
+            gain.gain.linearRampToValueAtTime(0.25, t0 + n.at + ATTACK_S)
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.dur)
+            osc.connect(gain).connect(c.destination)
+            osc.start(t0 + n.at)
+            osc.stop(t0 + n.at + n.dur + 0.02)
+          }
+        })
+        .catch(() => {})
+    } catch {
+      // no audio device / blocked: the card alone shows it
+    }
+  }
+}

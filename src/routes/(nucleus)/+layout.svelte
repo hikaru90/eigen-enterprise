@@ -191,7 +191,13 @@
     <NotificationsBanner variant="floating" standaloneOnly />
   {/if}
   {#if data.user}
-    <IncomingCallToast live={liveCalls} client={calls} inCall={callPresence.current?.id ?? null} />
+    <IncomingCallToast
+      live={liveCalls}
+      client={calls}
+      inCall={callPresence.current?.id ?? null}
+      me={data.callWaitingAlerts ? data.user.id : null}
+      quiet={() => selfPresence?.view?.doNotDisturb === true}
+    />
   {/if}
   {#if closureToasts}
     <ClosureToast toasts={closureToasts} />

@@ -1835,6 +1835,13 @@
       "when": 1795200000269,
       "tag": "0269_oauth_grant_via",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1795200000270,
+      "tag": "0270_call_waiting_alerts_setting",
+      "breakpoints": true
     }
   ]
 }

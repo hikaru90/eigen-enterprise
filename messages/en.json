@@ -790,6 +790,8 @@
   "calls_ring_dm": "Video call",
   "calls_ring_channel": "Call in {title}",
   "calls_ring_busy": "You're already in a call. Hang up to answer this one.",
+  "calls_waiting_who": "Already in the call: {names}",
+  "memory_settings_call_waiting_alerts": "Play a short jingle and notify me when people are already in a scheduled call I'm invited to and I'm not",
   "calls_ring_join": "Join",
   "calls_ring_decline": "Decline",
   "calls_ring_failed_title": "Call from {caller}",

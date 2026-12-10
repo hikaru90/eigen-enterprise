@@ -6,6 +6,7 @@ export type NotificationSettingsPayload = {
   dailySummaryTimeLocal: string
   taskEmailsEnabled?: boolean
   taskClosureToastsEnabled?: boolean
+  callWaitingAlertsEnabled?: boolean
 }
 
 export type NotificationSettingsResponse = NotificationSettingsPayload & {
