@@ -884,7 +884,8 @@ export class CampaignService {
       bounced: 'bouncedAt',
       complained: 'complainedAt',
     } as const
-    const patch: Partial<typeof mailCampaignRecipients.$inferInsert> = { [field[key]]: at, updatedAt: this.now() }
+    const patch: Partial<typeof mailCampaignRecipients.$inferInsert> = { updatedAt: this.now() }
+    patch[field[key]] = at
     if (r.messageId === null) patch.messageId = message.id
     // Amazon confirms a mail the send could not confirm (interrupted, see settleInterrupted).
     if (r.status === 'sending' || r.status === 'failed') {
