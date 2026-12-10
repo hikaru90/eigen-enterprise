@@ -44,8 +44,12 @@ describe('compose-form.svelte drafts', () => {
     expect(save.mock.calls[0]![0].get('draftId')).toBe('')
     await userEvent.type(page.getByLabelText('Message', { exact: true }), 'Hi')
     await page.getByRole('button', { name: 'Save draft' }).click()
-    await vi.waitFor(() => expect(save.mock.calls.at(-1)![0].get('draftVersion')).toBe('1'))
-    expect(save.mock.calls.at(-1)![0].get('draftId')).toBe('d1')
+    // Each save goes on from the version the one before returned (the fake bumps it per save). A slow run may
+    // autosave once more while "Hi" is typed, so count the saves instead of assuming exactly two.
+    await vi.waitFor(() => expect(save.mock.calls.at(-1)![0].get('body')).toBe('Hi'))
+    const last = save.mock.calls.at(-1)![0]
+    expect(last.get('draftVersion')).toBe(String(save.mock.calls.length - 1))
+    expect(last.get('draftId')).toBe('d1')
   })
 
   it('opens a saved draft with Bcc and files; a file can be taken off', async () => {
