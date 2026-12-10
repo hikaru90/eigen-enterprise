@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../../manifest'
 import type { MailAnalyticsService } from './service'
-import { ANALYTICS_PERIODS, MAIL_KIND_FILTERS } from './series'
+import { MAIL_KIND_FILTERS } from './series'
 
 /**
  * Mail analytics and the email queue as registry tools (the Transactional and Marketing overviews, Setup ›
@@ -14,9 +14,8 @@ export type EmailAnalyticsToolDeps = { analytics?: () => MailAnalyticsService }
 
 const ROLES = { roles: ['admin', 'agent'] }
 
-const period = z
-  .union(ANALYTICS_PERIODS.map((p) => z.literal(p)) as unknown as [z.ZodLiteral<7>, z.ZodLiteral<30>, z.ZodLiteral<90>])
-  .default(30)
+/** ANALYTICS_PERIODS. */
+const period = z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30)
 
 export function createEmailAnalyticsTools(deps: EmailAnalyticsToolDeps = {}): ToolDescriptor[] {
   const analytics = async (): Promise<MailAnalyticsService> => {

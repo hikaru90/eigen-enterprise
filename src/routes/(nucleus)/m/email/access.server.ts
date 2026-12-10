@@ -4,9 +4,11 @@ import { isUserAdmin } from '$lib/server/auth/user-role'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company-mail'
 import { InboxError } from '../../../../../modules/email/inbox/errors'
+import { MailAnalyticsError } from '../../../../../modules/email/platform/analytics/service'
 import { AudienceError } from '../../../../../modules/email/platform/flows/service'
 import { ReputationError } from '../../../../../modules/email/platform/reputation-service'
 import { EmailPlatformError } from '../../../../../modules/email/platform/service'
+import { WebhookError } from '../../../../../modules/email/platform/webhooks/service'
 import {
   TemplateError,
   TemplateRenderError,
@@ -53,6 +55,8 @@ export async function act<T extends Record<string, unknown>>(
       })
     if (
       err instanceof EmailPlatformError ||
+      err instanceof WebhookError ||
+      err instanceof MailAnalyticsError ||
       err instanceof ReputationError ||
       err instanceof TemplateError ||
       err instanceof AudienceError ||
