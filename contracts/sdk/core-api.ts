@@ -3559,6 +3559,30 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.analytics_reputation": {
+    input: {
+      "domain"?: string
+      "kind"?: "all" | "transactional" | "marketing"
+      "sender"?: string
+    }
+    output: unknown
+  }
+  "email.analytics_senders": {
+    input: {
+      "days"?: 7 | 30 | 90
+      "kind"?: "all" | "transactional" | "marketing"
+    }
+    output: unknown
+  }
+  "email.analytics_time_series": {
+    input: {
+      "days"?: 7 | 30 | 90
+      "domain"?: string
+      "kind"?: "all" | "transactional" | "marketing"
+      "sender"?: string
+    }
+    output: unknown
+  }
   "email.asset_delete": {
     input: {
       "force"?: boolean
@@ -3590,12 +3614,99 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.campaign_create": {
+    input: {
+      "batchSize"?: number
+      "batchWindowMinutes"?: number
+      "from"?: string | null
+      "listIds"?: Array<string>
+      "name": string
+      "preheader"?: string | null
+      "replyTo"?: string | null
+      "sendRate"?: number
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
+  "email.campaign_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_list": {
+    input: {
+      "before"?: string
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "email.campaign_pause": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_recipients": {
+    input: {
+      "before"?: string
+      "id": string
+      "limit"?: number
+      "status"?: "pending" | "sending" | "sent" | "suppressed" | "skipped" | "failed"
+    }
+    output: unknown
+  }
+  "email.campaign_resume": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_schedule": {
+    input: {
+      "at"?: string
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_update": {
+    input: {
+      "batchSize"?: number
+      "batchWindowMinutes"?: number
+      "from"?: string | null
+      "id": string
+      "listIds"?: Array<string>
+      "name"?: string
+      "preheader"?: string | null
+      "replyTo"?: string | null
+      "sendRate"?: number
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
   "email.contact_add": {
     input: {
       "email": string
+      "emailConfirmed"?: boolean
       "firstName"?: string
       "lastName"?: string
       "listId": string
+      "properties"?: Record<string, string | number | boolean>
+      "subscribed"?: boolean
+    }
+    output: unknown
+  }
+  "email.contact_get": {
+    input: {
+      "id": string
     }
     output: unknown
   }
@@ -3606,6 +3717,55 @@ export type CoreApiTools = {
   "email.contact_remove": {
     input: {
       "id": string
+    }
+    output: unknown
+  }
+  "email.contact_resend_confirmation": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.contact_search": {
+    input: {
+      "cursor"?: string
+      "limit"?: number
+      "listId": string
+      "search"?: string
+      "status"?: "pending" | "subscribed" | "unsubscribed"
+    }
+    output: unknown
+  }
+  "email.contact_update": {
+    input: {
+      "email"?: string
+      "firstName"?: string | null
+      "id": string
+      "lastName"?: string | null
+      "properties"?: Record<string, string | number | boolean>
+      "subscribed"?: boolean
+    }
+    output: unknown
+  }
+  "email.contacts_bulk_add": {
+    input: {
+      "contacts": Array<{
+        "email": string
+        "emailConfirmed"?: boolean
+        "firstName"?: string
+        "lastName"?: string
+        "properties"?: Record<string, string | number | boolean>
+        "subscribed"?: boolean
+      }>
+      "listId": string
+    }
+    output: unknown
+  }
+  "email.contacts_bulk_remove": {
+    input: {
+      "emails"?: Array<string>
+      "ids"?: Array<string>
+      "listId": string
     }
     output: unknown
   }
@@ -3756,6 +3916,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.flow_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
   "email.flow_list": {
     input: Record<string, never>
     output: unknown
@@ -3769,10 +3935,59 @@ export type CoreApiTools = {
   }
   "email.flow_update": {
     input: {
+      "graph"?: {
+        "edges": Array<{
+          "id": string
+          "source": string
+          "sourceHandle"?: string | null
+          "target": string
+          "targetHandle"?: string | null
+        }>
+        "nodes": Array<({
+          "data": Record<string, never>
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "trigger"
+        }) | ({
+          "data": {
+            "from"?: string
+            "subject"?: string
+            "templateId": string
+          }
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "sendEmail"
+        }) | ({
+          "data": {
+            "amount": number
+            "unit": "minutes" | "hours" | "days"
+          }
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "wait"
+        }) | ({
+          "data": Record<string, never>
+          "id": string
+          "position": {
+            "x": number
+            "y": number
+          }
+          "type": "end"
+        })>
+      }
       "id": string
       "listId"?: string
       "name": string
-      "steps": Array<({
+      "steps"?: Array<({
         "amount": number
         "id": string
         "type": "wait"
@@ -3780,6 +3995,7 @@ export type CoreApiTools = {
       }) | ({
         "from"?: string
         "id": string
+        "subject"?: string
         "templateId": string
         "type": "send"
       })>
@@ -3821,6 +4037,12 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.list_confirmation_template_create": {
+    input: {
+      "listId": string
+    }
+    output: unknown
+  }
   "email.list_contacts": {
     input: {
       "listId": string
@@ -3831,11 +4053,25 @@ export type CoreApiTools = {
   "email.list_create": {
     input: {
       "doubleOptIn"?: boolean
+      "emoji"?: string
+      "fields"?: Array<string>
       "name": string
     }
     output: unknown
   }
   "email.list_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.list_duplicate": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.list_get": {
     input: {
       "id": string
     }
@@ -3848,13 +4084,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.list_set_confirmation": {
+    input: {
+      "from"?: string | null
+      "listId": string
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
   "email.list_update": {
     input: {
       "description"?: string
-      "doubleOptIn": boolean
+      "doubleOptIn"?: boolean
+      "emoji"?: string | null
+      "fields"?: Array<string>
       "id": string
-      "name": string
-      "publicSignup": boolean
+      "name"?: string
+      "publicSignup"?: boolean
     }
     output: unknown
   }
@@ -3875,6 +4122,13 @@ export type CoreApiTools = {
       "limit"?: number
       "search"?: string
       "status"?: "scheduled" | "queued" | "sent" | "delivery_delayed" | "bounced" | "rejected" | "rendering_failure" | "delivered" | "opened" | "clicked" | "complained" | "failed" | "cancelled" | "suppressed"
+    }
+    output: unknown
+  }
+  "email.log_reschedule": {
+    input: {
+      "at": string
+      "id": string
     }
     output: unknown
   }
@@ -4033,6 +4287,24 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.queue_pause": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.queue_resume": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.queue_retry_failed": {
+    input: {
+      "jobId"?: string
+    }
+    output: unknown
+  }
+  "email.queue_status": {
+    input: Record<string, never>
+    output: unknown
+  }
   "email.recipient_suggest": {
     input: {
       "limit"?: number
@@ -4145,8 +4417,23 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.suppression_add_many": {
+    input: {
+      "emails": Array<string>
+    }
+    output: unknown
+  }
+  "email.suppression_check": {
+    input: {
+      "emails": Array<string>
+    }
+    output: unknown
+  }
   "email.suppression_list": {
     input: {
+      "limit"?: number
+      "offset"?: number
+      "reason"?: "HARD_BOUNCE" | "COMPLAINT" | "MANUAL"
       "search"?: string
     }
     output: unknown
@@ -4155,6 +4442,10 @@ export type CoreApiTools = {
     input: {
       "email": string
     }
+    output: unknown
+  }
+  "email.suppression_stats": {
+    input: Record<string, never>
     output: unknown
   }
   "email.template_ai_compose": {
@@ -4272,6 +4563,91 @@ export type CoreApiTools = {
       "subject": string
       "tags"?: Array<string>
       "textBody"?: string
+    }
+    output: unknown
+  }
+  "email.webhook_call_get": {
+    input: {
+      "callId": string
+    }
+    output: unknown
+  }
+  "email.webhook_calls": {
+    input: {
+      "before"?: string
+      "id"?: string
+      "limit"?: number
+      "status"?: "pending" | "in_progress" | "delivered" | "failed" | "discarded"
+    }
+    output: unknown
+  }
+  "email.webhook_create": {
+    input: {
+      "description"?: string
+      "domains"?: Array<string>
+      "eventTypes"?: Array<string>
+      "url": string
+    }
+    output: unknown
+  }
+  "email.webhook_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_events": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.webhook_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.webhook_retry": {
+    input: {
+      "callId": string
+    }
+    output: unknown
+  }
+  "email.webhook_rotate_secret": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_secret_reveal": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_set_status": {
+    input: {
+      "id": string
+      "status": "active" | "paused"
+    }
+    output: unknown
+  }
+  "email.webhook_test": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.webhook_update": {
+    input: {
+      "description"?: string | null
+      "domains"?: Array<string>
+      "eventTypes"?: Array<string>
+      "id": string
+      "url"?: string
     }
     output: unknown
   }
@@ -7952,13 +8328,31 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.upload",
   "drive.view_image",
   "drive.write_text",
+  "email.analytics_reputation",
+  "email.analytics_senders",
+  "email.analytics_time_series",
   "email.asset_delete",
   "email.asset_list",
   "email.asset_update",
   "email.asset_upload",
+  "email.campaign_create",
+  "email.campaign_delete",
+  "email.campaign_get",
+  "email.campaign_list",
+  "email.campaign_pause",
+  "email.campaign_recipients",
+  "email.campaign_resume",
+  "email.campaign_schedule",
+  "email.campaign_update",
   "email.contact_add",
+  "email.contact_get",
   "email.contact_lists",
   "email.contact_remove",
+  "email.contact_resend_confirmation",
+  "email.contact_search",
+  "email.contact_update",
+  "email.contacts_bulk_add",
+  "email.contacts_bulk_remove",
   "email.design_accept",
   "email.design_get",
   "email.design_infer",
@@ -7979,6 +8373,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.draft_update",
   "email.flow_create",
   "email.flow_delete",
+  "email.flow_get",
   "email.flow_list",
   "email.flow_set_status",
   "email.flow_update",
@@ -7987,14 +8382,19 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.layout_create",
   "email.layout_delete",
   "email.layout_update",
+  "email.list_confirmation_template_create",
   "email.list_contacts",
   "email.list_create",
   "email.list_delete",
+  "email.list_duplicate",
+  "email.list_get",
   "email.list_import",
+  "email.list_set_confirmation",
   "email.list_update",
   "email.log_cancel",
   "email.log_get",
   "email.log_list",
+  "email.log_reschedule",
   "email.mail_label",
   "email.mail_list",
   "email.mail_mark_read",
@@ -8015,6 +8415,10 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.mailbox_set_ai",
   "email.mailbox_set_disabled",
   "email.mailbox_set_owner",
+  "email.queue_pause",
+  "email.queue_resume",
+  "email.queue_retry_failed",
+  "email.queue_status",
   "email.recipient_suggest",
   "email.reputation_check",
   "email.reputation_get",
@@ -8033,8 +8437,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.setup_events",
   "email.setup_receiving",
   "email.suppression_add",
+  "email.suppression_add_many",
+  "email.suppression_check",
   "email.suppression_list",
   "email.suppression_remove",
+  "email.suppression_stats",
   "email.template_ai_compose",
   "email.template_ai_copy",
   "email.template_ai_edit",
@@ -8049,6 +8456,19 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.template_send_test",
   "email.template_set_meta",
   "email.template_update",
+  "email.webhook_call_get",
+  "email.webhook_calls",
+  "email.webhook_create",
+  "email.webhook_delete",
+  "email.webhook_events",
+  "email.webhook_get",
+  "email.webhook_list",
+  "email.webhook_retry",
+  "email.webhook_rotate_secret",
+  "email.webhook_secret_reveal",
+  "email.webhook_set_status",
+  "email.webhook_test",
+  "email.webhook_update",
   "github.app_create",
   "github.app_deploy",
   "github.auto_deploy",
