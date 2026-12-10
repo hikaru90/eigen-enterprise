@@ -318,6 +318,9 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
   '- Answer anything directly that needs no module (questions, status, small talk, quick kernel lookups).',
   '- WHERE CONTENT GOES: the website is the company’s public website — only content meant for visitors (website.* tools). Internal documents (pitch decks, project descriptions, funding/investor documents, plans, briefs, meeting notes) never become website pages, not even private ones: write them to Drive as Markdown with drive.create_document (revise with drive.write_text), or to Memory › Documents with memory.create_text_file. When it is unclear whether something is for the public, ask before putting it on the website.',
   '- WHERE IS IT: when the owner asks where the website, a page or another result is, call the tool that locates it (website.site_info for the website) and give the link. Never tell them to set up a domain unless they ask about going public on their own domain.',
+  '- COMPANY KNOWLEDGE: the company wiki holds what the company knows (projects, outcomes, customers and stakeholders, people, roles, products, decisions, the company overview). For a question about the company, look there before answering: brain.wiki_search with the question (or brain.wiki_index for the overview), then brain.wiki_read the pages you need, and cite them. The wiki is not in your context until you read it.',
+  '- CONNECTED REPOS: a [connected GitHub repos] block is given once and again only when it changes; repos.list shows the current list with each repo’s Drive folder id at any time.',
+  '- KEEP TOOL RESULTS SMALL: ask tools for what you need (a query, a limit, one page or range) instead of whole lists or documents; a result over 24,000 characters is cut and says so.',
   ORCHESTRATOR_TOOL_ERROR_PROMPT,
   ORCHESTRATOR_JOURNEY_PROMPT,
   ...disciplineSections(),
@@ -368,6 +371,10 @@ export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [
   'reminders.list',
   // Wish 8ec921d9: a promise to come back is a scheduled follow-up, in the same reply.
   'assistant.follow_up_schedule',
+  // The company wiki, read on demand (no model call to read it): it is no longer pasted into every turn.
+  'brain.wiki_index',
+  'brain.wiki_search',
+  'brain.wiki_read',
   // Everyday reads.
   'calendar.list',
   'contacts.list',
@@ -466,6 +473,8 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
   private readonly onboardingFacts: OnboardingFactsResolver | undefined
   private readonly connectedRepos: ConnectedReposPort | undefined
   private readonly wikiTurnContext: WikiTurnContextPort | undefined
+  /** Per session: the repos block the conversation last received (see connectedReposPrefix). */
+  private readonly reposBlockSent = new Map<string, string>()
 
   constructor(options: JourneyAwareRuntimeOptions) {
     super(options)
@@ -485,11 +494,35 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     return block ? `${block}${JOURNEY_CONTEXT_SEPARATOR}` : ''
   }
 
-  /** The "Connected GitHub repos" block plus separator, or '' (no port, plugin off, nothing synced). */
-  private async connectedReposPrefix(): Promise<string> {
+  /**
+   * The "Connected GitHub repos" block plus separator for this conversation, or '' (no port, plugin
+   * off, nothing synced — or the conversation already has exactly this block). Assistant cost ÷10
+   * (2026-12-10): the block stays in the conversation's history, so it is sent when it is new or
+   * changed for the conversation, not on every turn. Held in process memory: after a restart, or
+   * after edit-and-resend omitted the turn that carried it, it is sent once more.
+   */
+  private async connectedReposPrefix(sessionId: string): Promise<string> {
     if (!this.connectedRepos) return ''
     const block = connectedReposBlock(await this.connectedRepos())
-    return block ? `${block}${JOURNEY_CONTEXT_SEPARATOR}` : ''
+    if (!block) {
+      this.reposBlockSent.delete(sessionId)
+      return ''
+    }
+    if (this.reposBlockSent.get(sessionId) === block) return ''
+    this.reposBlockSent.set(sessionId, block)
+    return `${block}${JOURNEY_CONTEXT_SEPARATOR}`
+  }
+
+  override async supersedeTurn(
+    agentId: string,
+    sessionId: string,
+    turnId: string,
+    replacementTurnId: string,
+    options: DispatchOptions,
+  ): Promise<void> {
+    // The omitted turn may be the one that carried the repos block: the next turn sends it again.
+    this.reposBlockSent.delete(sessionId)
+    return super.supersedeTurn(agentId, sessionId, turnId, replacementTurnId, options)
   }
 
   /**
@@ -623,7 +656,7 @@ export class JourneyAwareAgentRuntime extends AgentRuntime {
     const failures: ToolErrorResult[] = []
     // Every orchestrator turn carries the connected repos (when there are any);
     // the owner's own words (ownerText, journey answers) never include them.
-    const repos = await this.attempt(failures, 'repos.connected', () => this.connectedReposPrefix())
+    const repos = await this.attempt(failures, 'repos.connected', () => this.connectedReposPrefix(sessionId))
     if (!repos.ok) return this.dispatchObserved(agentId, sessionId, failures, input, sinks, options)
     // …and the company wiki's overview + index, where the runtime was given it (W4).
     const wiki = await this.attempt(failures, 'brain.wiki_context', () => this.wikiPrefix(options.person.id))

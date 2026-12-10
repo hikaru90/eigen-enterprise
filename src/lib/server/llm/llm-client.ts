@@ -5,7 +5,7 @@ import { logActivityCall } from '$lib/server/activity/log-call'
 import { addTraceTokens } from '$lib/server/activity/trace-context'
 import { getDb } from '$lib/server/db'
 import { env } from '$lib/server/env/private-env'
-import { LlmCutShortError, LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { isTransientLlmFailure, LlmCutShortError, LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {
   gatewayReportedCostUsdForLog,
   reportedCallTokens,
@@ -675,6 +675,11 @@ async function llmChatCompletionInner(input: {
   // across an agent's steps and turns. Only a caller's own session, never the per-user fallback.
   const providerSessionId =
     input.aiSessionId?.trim() && target.pool === 'openrouter' ? aiSessionId.slice(0, 256) : null
+  // Opper does the same with `prompt_cache_key` (body; also forwarded to Mistral, which serves
+  // DeepSeek there and bills cached tokens at ~2 % of input) and `X-Session-Affinity` (header):
+  // without them a conversation's calls spread over upstream replicas that never saw its prefix
+  // (docs.opper.ai/build/gateway/prompt-caching; owner 2026-12-10: only 7–18 % was cached).
+  const opperCacheKey = input.aiSessionId?.trim() && target.pool === 'opper' ? aiSessionId.slice(0, 256) : null
 
   const maxTokens = input.maxTokens ?? DEFAULT_CHAT_MAX_TOKENS
   const maxAttempts = 3
@@ -711,6 +716,7 @@ async function llmChatCompletionInner(input: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${config.apiKey}`,
             ...opperUsageTagHeaders(config),
+            ...(opperCacheKey ? { 'X-Session-Affinity': opperCacheKey } : {}),
           },
           body: JSON.stringify({
             model: routing.model,
@@ -725,6 +731,7 @@ async function llmChatCompletionInner(input: {
             ...(input.tools !== undefined ? { tools: input.tools } : {}),
             ...(input.toolChoice !== undefined ? { tool_choice: input.toolChoice } : {}),
             ...(providerSessionId ? { session_id: providerSessionId } : {}),
+            ...(opperCacheKey ? { prompt_cache_key: opperCacheKey } : {}),
             ...(input.plugins !== undefined ? { plugins: input.plugins } : {}),
           }),
         })
@@ -815,6 +822,12 @@ async function llmChatCompletionInner(input: {
         })
       }
       if (attempt === maxAttempts) break
+      // Owner, 2026-12-10: no blind repeats — a failure that fails the same way every time
+      // (a 4xx other than 408/409/425/429) is not sent again; it is logged above with its reason.
+      if (!isTransientLlmFailure(err)) {
+        console.warn(`[llm.chat:${task}] not retried: the failure is not transient`, { message: msg.slice(0, 200) })
+        break
+      }
     }
   }
 

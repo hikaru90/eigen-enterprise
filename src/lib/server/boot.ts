@@ -74,11 +74,15 @@ export type AppBootOptions = {
 export type BrainTurnContext = 'none' | 'wiki'
 
 /**
- * Production turns' context: the owner chose hybrid (2026-12-04, before the W6 numbers): the wiki's
- * overview + index on every turn, next to the graph/vector retrieval the brain already runs.
- * Back to nothing is this one line: 'wiki' → 'none'.
+ * Production turns' context. 2026-12-04 the owner chose hybrid (the wiki's overview + index on every
+ * turn). 2026-12-10 (assistant cost ÷10): that block (up to 6,000 tokens) was prepended to every
+ * user message and stayed in the conversation, so it was re-sent once per earlier turn on every
+ * model call — the largest share of the ~50k tokens per call. Reading the wiki needs no model, so the
+ * brain now reads it on demand: brain.wiki_index / brain.wiki_search / brain.wiki_read are pinned
+ * direct tools and the persona prompt says to look there first (modules/orchestrator/brain.ts).
+ * Back to the block on every turn is this one line: 'none' → 'wiki'.
  */
-export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'wiki'
+export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'none'
 
 /** The wiki's turn block, read as the turn's person (their RLS session). */
 async function wikiTurnBlock(personId: string): Promise<string | null> {
