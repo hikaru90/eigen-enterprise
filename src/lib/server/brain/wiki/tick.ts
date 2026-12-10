@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { AppDatabase } from '$lib/server/db/context'
 
 /**
@@ -22,6 +23,9 @@ export async function tickBrainWiki(): Promise<void> {
     const { sealPlainWiki } = await import('./store')
     const sealed = await sealPlainWiki(deps.db)
     if (sealed > 0) console.info('[brain-wiki] sealed plain wiki rows at rest', { sealed })
+    await mergeDuplicatesOnce(deps.db).catch((err) =>
+      console.error('[brain-wiki] merging duplicate pages failed', { message: err instanceof Error ? err.message : String(err) }),
+    )
     await runWikiPass({
       next: (limit) => port.claimItemsFor('wiki', limit, deps.db),
       compile: (item) => compileItem(item, deps),
@@ -35,6 +39,25 @@ export async function tickBrainWiki(): Promise<void> {
   } catch (err) {
     console.error('[brain-wiki] pass failed', { message: err instanceof Error ? err.message : String(err) })
   }
+}
+
+/** The mark of the one-shot merge of pages a re-ingested item had duplicated (2026-12-10). */
+export const MERGE_DUPLICATES_MARK = 'once:merge-duplicate-pages-2026-12-10'
+
+/**
+ * Once per company (marked in the same transaction, so a failure rolls the mark back and the next
+ * tick tries again; no model calls): merges the `-2`/`-3` pages that re-ingested items opened
+ * before ingest reused the item's own page (store.mergeDuplicatePages).
+ */
+export async function mergeDuplicatesOnce(db: AppDatabase): Promise<void> {
+  const store = await import('./store')
+  if (await store.hasMark(db, MERGE_DUPLICATES_MARK)) return
+  const merged = await db.transaction(async (tx) => {
+    const t = tx as unknown as AppDatabase
+    if (!(await store.markOnce(t, MERGE_DUPLICATES_MARK, new Date().toISOString().slice(0, 10)))) return new Map<string, string>()
+    return store.mergeDuplicatePages(t, randomUUID())
+  })
+  if (merged.size > 0) console.info('[brain-wiki] merged duplicate pages', { merged: Object.fromEntries(merged) })
 }
 
 async function tickWikiLint(db: AppDatabase): Promise<void> {

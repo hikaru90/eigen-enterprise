@@ -135,9 +135,20 @@ async function ingestItem(item: BrainQueueItem, deps: WikiCompileDeps): Promise<
   // New pages first, so the touched pages may link them ("a page created in the same run").
   const fresh: { kind: WikiPageKind; entityKey: string | null; slug?: string }[] = []
   if (newKind !== 'none') {
+    // Jev decided a page of this kind is needed; which page is structure. A page bound to the
+    // item's entity is reused (above: it is a candidate via byKey). Without an entity, the page is
+    // bound to the item itself (`<kind>:item:<itemId>`), so the next version of the same item
+    // updates that page instead of opening `-2`, `-3` — as does a page of this kind that already
+    // cites the item (pages written before the item key existed).
     const key = keys.find((k) => k.startsWith(`${newKind}:`)) ?? null
     const bound = key ? byKey.find((p) => p.entityKey === key) : undefined
-    if (!bound) fresh.push({ kind: newKind, entityKey: key })
+    if (!bound) {
+      const own = key ? undefined : await pageFromItem(db, newKind, item.id, citing)
+      if (own) {
+        if (!touchedPages.some((c) => c.slug === own.slug)) touchedPages.push({ slug: own.slug, kind: own.kind, title: own.title, indexLine: own.indexLine, headings: [] })
+        seen.set(own.slug, own)
+      } else fresh.push({ kind: newKind, entityKey: key ?? itemPageKey(newKind, item.id) })
+    }
   }
   if (wantsSource) {
     const [existing] = await store.livePages(db, { entityKeys: [`source:${item.id}`] })
@@ -371,6 +382,17 @@ export function applySections(current: readonly WikiSection[], out: z.infer<type
   const next = current.map((s) => out.sections.find((o) => o.anchor === s.anchor) ?? s)
   for (const s of out.sections) if (!current.some((c) => c.anchor === s.anchor)) next.push(s)
   return next.filter((s) => !out.remove.includes(s.anchor)).map((s) => ({ anchor: s.anchor, heading: s.heading.trim(), text: s.text.trim(), cites: [...new Set(s.cites)] }))
+}
+
+/** The entity key of a page of `kind` created from an item that names no entity of that kind. */
+export function itemPageKey(kind: WikiPageKind, itemId: string): string {
+  return `${kind}:item:${itemId}`
+}
+
+/** The live page of `kind` this item created (its item key) or already feeds (it cites the item). */
+async function pageFromItem(db: AppDatabase, kind: WikiPageKind, itemId: string, citing: readonly store.StoredPage[]): Promise<store.StoredPage | undefined> {
+  const [bound] = await store.livePages(db, { entityKeys: [itemPageKey(kind, itemId)] })
+  return bound ?? citing.filter((p) => p.kind === kind).sort((a, b) => b.sourceCount - a.sourceCount || b.updatedAt.getTime() - a.updatedAt.getTime())[0]
 }
 
 export async function freeSlug(db: AppDatabase, base: string, taken: ReadonlySet<string>): Promise<string> {
