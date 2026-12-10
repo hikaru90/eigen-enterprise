@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { contactInputSchema, contactV1, propertiesIn } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { CONTACT_STATUSES, type ContactStatus } from '$lib/server/db/email-contacts.schema'
@@ -11,7 +11,7 @@ async function book(id: string) {
 }
 
 /** Owlery's listContacts: ?search (address), ?subscribed=true|false or ?status, ?limit, ?cursor. */
-export const GET: RequestHandler = v1Route({ manage: true }, async ({ params, url }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params, url }: RequestEvent) => {
   const a = await book(params.id)
   const sp = url.searchParams
   const statusParam = sp.get('status')
@@ -37,7 +37,7 @@ export const GET: RequestHandler = v1Route({ manage: true }, async ({ params, ur
 })
 
 /** Owlery's addOrUpdateContact (emailConfirmed: pre-verified, no confirmation mail). */
-export const POST: RequestHandler = v1Route({ manage: true }, async ({ params, request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: true }, async ({ params, request }: RequestEvent, key) => {
   const p = await parseBody(request, contactInputSchema)
   const a = await book(params.id)
   const out = await a.addContact(params.id, {

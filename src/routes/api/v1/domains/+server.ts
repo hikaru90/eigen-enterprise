@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { z } from 'zod'
 import { domainOut } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
@@ -15,7 +15,7 @@ export const GET: RequestHandler = v1Route({ manage: true }, async () => {
  * Adds a domain at Amazon SES with its own DKIM key (tool email.domain_add).
  * Domains live in the region of the company's mail account; another region is refused.
  */
-export const POST: RequestHandler = v1Route({ manage: true }, async ({ request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: true }, async ({ request }: RequestEvent, key) => {
   const p = await parseBody(request, createSchema)
   const platform = emailPlatform()
   if (p.region) {

@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { z } from 'zod'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { serializeEmail } from '$lib/server/mail/api-v1/emails'
@@ -14,13 +14,13 @@ async function message(id: string) {
 }
 
 /** One mail with its status timeline (Owlery's getEmail). */
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ params }) => {
+export const GET: RequestHandler = v1Route({ manage: false }, async ({ params }: RequestEvent) => {
   const m = await message(params.emailId)
   return v1Json(200, serializeEmail(m, await emailPlatform().store.events(m.id)))
 })
 
 /** Move a scheduled mail to another time (Owlery's updateEmail; tool email.log_reschedule). */
-export const PATCH: RequestHandler = v1Route({ manage: false }, async ({ params, request }, key) => {
+export const PATCH: RequestHandler = v1Route({ manage: false }, async ({ params, request }: RequestEvent, key) => {
   const { scheduledAt } = await parseBody(request, patchSchema)
   const m = await message(params.emailId)
   await emailPlatform().rescheduleScheduled(m.id, new Date(scheduledAt))

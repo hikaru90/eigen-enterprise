@@ -1,16 +1,16 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { bookCreateSchema, bookOut } from '$lib/server/mail/api-v1/books'
 import { parseBody, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { emailPlatform } from '../../../../../modules/email/platform/service'
 
 /** Owlery's /api/v1/contactBooks: the contact lists (?search by name) and creating one. */
-export const GET: RequestHandler = v1Route({ manage: true }, async ({ url }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ url }: RequestEvent) => {
   const lists = await emailPlatform().audience.listLists(url.searchParams.get('search') ?? undefined)
   return v1Json(200, { data: lists.map(bookOut) })
 })
 
 /** Like Owlery, a new book has double opt-in on unless doubleOptInEnabled is false. */
-export const POST: RequestHandler = v1Route({ manage: true }, async ({ request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: true }, async ({ request }: RequestEvent, key) => {
   const p = await parseBody(request, bookCreateSchema)
   const a = emailPlatform().audience
   const l = await a.createList(

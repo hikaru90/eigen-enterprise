@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { dbIdempotencyStore, idempotent } from '$lib/server/mail/api-v1/idempotency'
 import { parseInput, readBody, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { serializeEmail, v1SendOne, v1SendSchema } from '$lib/server/mail/api-v1/emails'
@@ -9,7 +9,7 @@ import { emailPlatform } from '../../../../../modules/email/platform/service'
  * Owlery's /api/v1/emails: GET the sent-mail log, newest first (?limit, ?cursor),
  * POST one mail (Idempotency-Key header: the first answer is replayed for 24h).
  */
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }) => {
+export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }: RequestEvent) => {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 100)
   const cursor = url.searchParams.get('cursor')
   const before = cursor ? new Date(cursor) : undefined
@@ -19,7 +19,7 @@ export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }) =>
   return v1Json(200, { data: items.map((m) => serializeEmail(m)), nextCursor: more ? items[items.length - 1]!.createdAt.toISOString() : null })
 })
 
-export const POST: RequestHandler = v1Route({ manage: false }, async ({ request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: false }, async ({ request }: RequestEvent, key) => {
   const body = await readBody(request)
   const out = await idempotent(
     dbIdempotencyStore(),

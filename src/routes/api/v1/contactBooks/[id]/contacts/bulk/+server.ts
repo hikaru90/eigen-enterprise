@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { bulkAddSchema, bulkDeleteSchema, propertiesIn } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { emailPlatform } from '../../../../../../../../modules/email/platform/service'
@@ -10,7 +10,7 @@ async function book(id: string) {
 }
 
 /** Owlery's bulkAddContacts: up to 1000, added in the background (each like POST …/contacts). */
-export const POST: RequestHandler = v1Route({ manage: true }, async ({ params, request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: true }, async ({ params, request }: RequestEvent, key) => {
   const { contacts } = await parseBody(request, bulkAddSchema)
   const a = await book(params.id)
   const { queued } = await a.bulkAddContacts(
@@ -29,7 +29,7 @@ export const POST: RequestHandler = v1Route({ manage: true }, async ({ params, r
 })
 
 /** Owlery's bulk delete: { contactIds } or { emails }. */
-export const DELETE: RequestHandler = v1Route({ manage: true }, async ({ params, request }, key) => {
+export const DELETE: RequestHandler = v1Route({ manage: true }, async ({ params, request }: RequestEvent, key) => {
   const body = await parseBody(request, bulkDeleteSchema)
   const a = await book(params.id)
   const count = await a.bulkRemoveContacts(params.id, 'contactIds' in body ? { ids: body.contactIds } : { emails: body.emails })

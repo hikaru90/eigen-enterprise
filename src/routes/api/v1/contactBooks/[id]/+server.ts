@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { bookOut, bookPatchSchema } from '$lib/server/mail/api-v1/books'
 import { parseBody, V1Error, v1Audit, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { emailPlatform } from '../../../../../../modules/email/platform/service'
@@ -9,7 +9,7 @@ async function book(id: string) {
   return a
 }
 
-export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }) => {
+export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }: RequestEvent) => {
   const a = await book(params.id)
   return v1Json(200, bookOut(await a.getListView(params.id)))
 })
@@ -19,7 +19,7 @@ export const GET: RequestHandler = v1Route({ manage: true }, async ({ params }) 
  * with {{ confirm_url }}) or doubleOptInTemplateId (a saved template, e.g. a
  * builder email); Owlery's old editor JSON is refused — send HTML.
  */
-export const PATCH: RequestHandler = v1Route({ manage: true }, async ({ params, request }, key) => {
+export const PATCH: RequestHandler = v1Route({ manage: true }, async ({ params, request }: RequestEvent, key) => {
   const p = await parseBody(request, bookPatchSchema)
   const a = await book(params.id)
   await a.updateList(params.id, {
@@ -52,7 +52,7 @@ export const PATCH: RequestHandler = v1Route({ manage: true }, async ({ params, 
   return v1Json(200, bookOut(view))
 })
 
-export const DELETE: RequestHandler = v1Route({ manage: true }, async ({ params }, key) => {
+export const DELETE: RequestHandler = v1Route({ manage: true }, async ({ params }: RequestEvent, key) => {
   const a = await book(params.id)
   await a.deleteList(params.id)
   await v1Audit(key, { tool: 'email.list_delete', activity: 'Deleted a contact list' })

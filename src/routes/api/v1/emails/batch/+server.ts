@@ -1,4 +1,4 @@
-import type { RequestHandler } from './$types'
+import type { RequestEvent, RequestHandler } from './$types'
 import { dbIdempotencyStore, idempotent } from '$lib/server/mail/api-v1/idempotency'
 import { fieldErrors, parseInput, readBody, v1Audit, v1ErrorOf, v1Json, v1Route } from '$lib/server/mail/api-v1/http'
 import { v1BatchSchema, v1SendOne, v1SendSchema } from '$lib/server/mail/api-v1/emails'
@@ -8,7 +8,7 @@ import { liveV1SendDeps } from '$lib/server/mail/api-v1/live'
  * Owlery's /api/v1/emails/batch: up to 100 mails, each sent on its own; the
  * answer lists { id, status } or { error } per mail, in order.
  */
-export const POST: RequestHandler = v1Route({ manage: false }, async ({ request }, key) => {
+export const POST: RequestHandler = v1Route({ manage: false }, async ({ request }: RequestEvent, key) => {
   const body = await readBody(request)
   const out = await idempotent(
     dbIdempotencyStore(),
