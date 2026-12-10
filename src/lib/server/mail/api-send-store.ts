@@ -1,76 +1,43 @@
-import { and, eq, lt } from 'drizzle-orm'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { emitKernelEvent } from '$lib/kernel/events'
 import { appKernel } from '$lib/server/boot'
-import { getDb } from '$lib/server/db'
-import { mailApiSend } from '$lib/server/db/mail-api.schema'
-import { userApiKey } from '$lib/server/db/schema'
+import { mailKeyScopes } from '$lib/server/api-keys/mail-scopes'
 import { companyMail } from '.'
 import { emailPlatform } from '../../../../modules/email/platform/service'
 import { TemplateError, TemplateRenderError } from '../../../../modules/email/platform/templates/service'
 import { createMemoryRateLimiter, TemplateInvalid, TemplateNotFound, type MailSendDeps, type MailSendStore } from './api-send'
+import { dbIdempotencyStore } from './api-v1/idempotency'
 
-const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000
+/** What a finished /api/mail/send keeps for its replays (the sent-mail log row and what happened to it). */
+type SendReplay = { messageId: string | null; logId: string; sendStatus: string }
 
-/** Idempotency rows live in Postgres (mail_api_send) so a retry after a restart still never sends twice. */
+/**
+ * Idempotency rows live in Postgres, in the one table every mail API shares (mail_api_idempotency, route
+ * "POST /api/mail/send"), so a retry after a restart still never sends twice. The older mail_api_send table
+ * (0096/0114) is no longer read or written; it is dropped by a later `-- ee:contract` migration.
+ */
 export function dbMailSendStore(): MailSendStore {
+  const store = dbIdempotencyStore()
   return {
-    async canSendMail(keyId) {
-      const [row] = await getDb()
-        .select({ mailSend: userApiKey.mailSend })
-        .from(userApiKey)
-        .where(and(eq(userApiKey.id, keyId), eq(userApiKey.isActive, true)))
-        .limit(1)
-      return row?.mailSend === true
+    // One read of the key's mail scopes for every mail API (src/lib/server/api-keys/mail-scopes.ts).
+    canSendMail: async (keyId) => (await mailKeyScopes(keyId))?.mailSend === true,
+    mailDomain: async (keyId) => (await mailKeyScopes(keyId))?.mailDomain ?? null,
+    async claim({ keyId, idempotencyKey, bodyHash }) {
+      const claim = await store.claim({ keyId, idempotencyKey, route: 'POST /api/mail/send', bodyHash, now: new Date() })
+      if (claim.kind === 'claimed') return claim
+      const r = claim.record
+      const replay = (r.response ?? null) as SendReplay | null
+      return {
+        kind: 'existing',
+        id: r.id,
+        bodyHash: r.bodyHash,
+        status: r.status === 'done' ? 'sent' : 'pending',
+        logId: replay?.logId ?? null,
+        sendStatus: replay?.sendStatus ?? null,
+      }
     },
-    async mailDomain(keyId) {
-      const [row] = await getDb()
-        .select({ mailDomain: userApiKey.mailDomain })
-        .from(userApiKey)
-        .where(and(eq(userApiKey.id, keyId), eq(userApiKey.isActive, true)))
-        .limit(1)
-      return row?.mailDomain ?? null
-    },
-    async claim({ keyId, idempotencyKey, bodyHash, to }) {
-      const db = getDb()
-      await db
-        .delete(mailApiSend)
-        .where(
-          and(
-            eq(mailApiSend.keyId, keyId),
-            eq(mailApiSend.idempotencyKey, idempotencyKey),
-            lt(mailApiSend.createdAt, new Date(Date.now() - IDEMPOTENCY_WINDOW_MS)),
-          ),
-        )
-      const [inserted] = await db
-        .insert(mailApiSend)
-        .values({ keyId, idempotencyKey, bodyHash, recipient: to, status: 'pending' })
-        .onConflictDoNothing()
-        .returning({ id: mailApiSend.id })
-      if (inserted) return { kind: 'claimed', id: inserted.id }
-      const [existing] = await db
-        .select({
-          id: mailApiSend.id,
-          bodyHash: mailApiSend.bodyHash,
-          status: mailApiSend.status,
-          logId: mailApiSend.logId,
-          sendStatus: mailApiSend.sendStatus,
-        })
-        .from(mailApiSend)
-        .where(and(eq(mailApiSend.keyId, keyId), eq(mailApiSend.idempotencyKey, idempotencyKey)))
-        .limit(1)
-      if (!existing) throw new Error('mail_api_send: conflicting row vanished during claim')
-      return { kind: 'existing', ...existing }
-    },
-    async markSent(id, { messageId, logId, sendStatus }) {
-      await getDb()
-        .update(mailApiSend)
-        .set({ status: 'sent', messageId, logId, sendStatus })
-        .where(eq(mailApiSend.id, id))
-    },
-    async release(id) {
-      await getDb().delete(mailApiSend).where(eq(mailApiSend.id, id))
-    },
+    markSent: (id, result) => store.finish(id, 200, result satisfies SendReplay),
+    release: (id) => store.release(id),
   }
 }
 

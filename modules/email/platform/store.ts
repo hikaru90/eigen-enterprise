@@ -81,6 +81,8 @@ export type MessageListFilter = {
   excludeSources?: readonly MailSource[]
   /** Matches recipient or subject (case-insensitive). */
   search?: string
+  /** Only messages sent from an address on this domain (a domain-limited API key). */
+  fromDomain?: string
   limit: number
   /** created_at of the last row on the previous page. */
   before?: Date
@@ -255,6 +257,7 @@ export class EmailStore {
         ? [or(ilike(mailMessages.toAddress, `%${f.search}%`), ilike(mailMessages.subject, `%${f.search}%`))!]
         : []),
       ...(f.before ? [lt(mailMessages.createdAt, f.before)] : []),
+      ...(f.fromDomain ? [ilike(mailMessages.fromAddress, `%@${f.fromDomain.replace(/[\\%_]/g, (c) => `\\${c}`)}`)] : []),
     ]
     return (await this.db())
       .select()

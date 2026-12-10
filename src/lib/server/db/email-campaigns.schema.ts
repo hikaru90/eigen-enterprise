@@ -106,18 +106,3 @@ export const mailCampaignRecipients = pgTable(
   ],
 )
 
-/** The public API's Idempotency-Key replays (Owlery's idempotency service), 24 hours per key. */
-export const mailCampaignIdempotency = pgTable(
-  'mail_campaign_idempotency',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    keyId: uuid('key_id').notNull(),
-    idempotencyKey: text('idempotency_key').notNull(),
-    requestHash: text('request_hash').notNull(),
-    status: text('status').$type<'pending' | 'done'>().notNull().default('pending'),
-    responseStatus: integer('response_status'),
-    response: jsonb('response').$type<Record<string, unknown>>(),
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (t) => [uniqueIndex('mail_campaign_idempotency_key_idx').on(t.keyId, t.idempotencyKey)],
-)

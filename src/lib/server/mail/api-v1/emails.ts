@@ -3,6 +3,7 @@ import type { CompanyMail, SendMailInput } from '../company-mail'
 import type { RateLimiter } from '../api-send'
 import type { MessageEventRow, MessageRow } from '../../../../../modules/email/platform/store'
 import { V1Error, type V1Key } from './http'
+import { fromAllowed } from '../../api-keys/mail-scopes'
 
 /**
  * POST /api/v1/emails and /emails/batch (Owlery's email-service sendEmail),
@@ -124,6 +125,10 @@ function escapeHtml(s: string): string {
 export async function v1SendOne(deps: V1SendDeps, key: V1Key, input: V1SendInput): Promise<{ id: string; status: string }> {
   const rate = deps.limiter.take(key.id)
   if (!rate.ok) throw new V1Error(429, `Too many mails from this key. Retry in ${rate.retryAfterSec}s.`, 'RATE_LIMITED', { retryAfter: rate.retryAfterSec })
+  // A key limited to one sender domain sends only From an address on it (no default sender), as on /api/mail/send.
+  if (!fromAllowed(key.mailDomain ?? null, input.from)) {
+    throw new V1Error(403, `This key may only send from an address on ${key.mailDomain}: set "from" to one.`, 'DOMAIN_RESTRICTED')
+  }
   if (!(await deps.mail.isConfigured())) throw new V1Error(503, 'Email delivery is not configured yet. The owner sets it up under Email › Setup.', 'MAIL_NOT_CONFIGURED')
 
   const to = list(input.to)

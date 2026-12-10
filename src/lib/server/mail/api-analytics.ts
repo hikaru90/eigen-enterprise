@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { MailAnalyticsService } from '../../../../modules/email/platform/analytics/service'
 import { MAIL_KIND_FILTERS } from '../../../../modules/email/platform/analytics/series'
+import { domainAllowed, fromAllowed, type MailKeyScopes } from '../api-keys/mail-scopes'
 
 /**
  * GET /api/mail/analytics/email-time-series and …/reputation-metrics (Owlery's /api/v1/analytics/*): the
@@ -9,9 +10,11 @@ import { MAIL_KIND_FILTERS } from '../../../../modules/email/platform/analytics/
  */
 
 export type MailAnalyticsApiDeps = {
-  canSendMail(keyId: string): Promise<boolean>
-  /** A key limited to one sender domain reads only that domain's numbers (Owlery's apiKey.domainId). */
-  mailDomain(keyId: string): Promise<string | null>
+  /**
+   * The (active) key's mail scopes (src/lib/server/api-keys/mail-scopes.ts): "Can send mail" is needed; a key
+   * limited to one sender domain reads only that domain's numbers (Owlery's apiKey.domainId).
+   */
+  scopes(keyId: string): Promise<MailKeyScopes | null>
   analytics(): MailAnalyticsService
 }
 
@@ -42,16 +45,16 @@ export async function handleAnalytics(
   deps: MailAnalyticsApiDeps,
   req: { apiKey: { id: string }; which: 'email-time-series' | 'reputation-metrics'; params: URLSearchParams },
 ): Promise<ApiResult> {
-  if (!(await deps.canSendMail(req.apiKey.id))) {
+  const scopes = await deps.scopes(req.apiKey.id)
+  if (!scopes?.mailSend) {
     return { status: 403, body: { error: 'forbidden', message: 'this key may not use the mail API' } }
   }
   const parsed = parseQuery(req.params)
   if (!parsed.success) return invalid(parsed.error)
   const p = parsed.data
-  const onlyDomain = (await deps.mailDomain(req.apiKey.id))?.toLowerCase() ?? null
+  const onlyDomain = scopes.mailDomain?.toLowerCase() ?? null
   if (onlyDomain) {
-    const senderDomain = p.sender ? p.sender.slice(p.sender.lastIndexOf('@') + 1).toLowerCase() : null
-    if ((p.domain && p.domain.toLowerCase() !== onlyDomain) || (senderDomain && senderDomain !== onlyDomain)) {
+    if ((p.domain && !domainAllowed(onlyDomain, p.domain)) || (p.sender && !fromAllowed(onlyDomain, p.sender))) {
       return { status: 403, body: { error: 'domain_restricted', message: `this key may only read ${onlyDomain}` } }
     }
   }

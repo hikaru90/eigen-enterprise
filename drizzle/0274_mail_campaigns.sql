@@ -9,8 +9,7 @@
 -- mail_campaign_recipients one row per address the send reaches (fixed when the send starts, unique
 --                          per campaign: nobody gets it twice) with its log row and the first time
 --                          it was sent, delivered, opened, clicked, bounced, complained, unsubscribed.
--- mail_campaign_idempotency the public API's Idempotency-Key replays (24 h), Owlery's idempotency
---                          service for campaign creation and scheduling.
+-- The campaign API's Idempotency-Key replays use mail_api_idempotency (0275), shared with API v1.
 
 CREATE TABLE IF NOT EXISTS "mail_campaigns" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -91,17 +90,3 @@ CREATE UNIQUE INDEX IF NOT EXISTS "mail_campaign_recipients_once_idx" ON "mail_c
 CREATE INDEX IF NOT EXISTS "mail_campaign_recipients_status_idx" ON "mail_campaign_recipients" ("campaign_id", "status");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "mail_campaign_recipients_message_idx" ON "mail_campaign_recipients" ("message_id");
---> statement-breakpoint
-CREATE TABLE IF NOT EXISTS "mail_campaign_idempotency" (
-	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"key_id" uuid NOT NULL,
-	"idempotency_key" text NOT NULL,
-	"request_hash" text NOT NULL,
-	"status" text DEFAULT 'pending' NOT NULL,
-	"response_status" integer,
-	"response" jsonb,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "mail_campaign_idempotency_status_check" CHECK ("status" IN ('pending', 'done'))
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX IF NOT EXISTS "mail_campaign_idempotency_key_idx" ON "mail_campaign_idempotency" ("key_id", "idempotency_key");

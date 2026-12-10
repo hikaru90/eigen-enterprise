@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { MailNotConfiguredError, MailSetupError, type CompanyMail } from './company-mail'
+import { fromAllowed } from '../api-keys/mail-scopes'
 
 const MAX_SCHEDULE_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -255,8 +256,7 @@ export async function handleMailSend(
   // A key limited to one domain sends only From an address on it (no default sender: it must say which).
   const onlyDomain = await deps.store.mailDomain(key.id)
   if (onlyDomain) {
-    const fromDomain = body.from ? body.from.slice(body.from.lastIndexOf('@') + 1).toLowerCase() : null
-    if (fromDomain !== onlyDomain.toLowerCase()) {
+    if (!fromAllowed(onlyDomain, body.from)) {
       await audit(body.to, 'domain_restricted')
       return {
         status: 403,

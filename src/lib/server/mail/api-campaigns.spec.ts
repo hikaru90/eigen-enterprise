@@ -80,7 +80,8 @@ function setup(over: Partial<CampaignApiService> = {}, deps: Partial<CampaignApi
   const idempotency = memoryIdempotency()
   const d: CampaignApiDeps = {
     campaigns: async () => service,
-    canSendMail: async () => true,
+    scopes: async () => ({ mailSend: true, mailManage: true, mailDomain: null }),
+    isAdmin: async () => true,
     idempotency,
     limiter: createMemoryRateLimiter({ limit: 100, windowMs: 60_000 }),
     audit,
@@ -99,10 +100,25 @@ function setup(over: Partial<CampaignApiService> = {}, deps: Partial<CampaignApi
 }
 
 describe('the public campaign API (Owlery /api/v1/campaigns on /api/mail/campaigns)', () => {
-  it('needs a key with "Can send mail"', async () => {
-    const { deps } = setup({}, { canSendMail: async () => false })
+  it('needs a key of the owner or an admin with "Can send mail" and "Can manage mail" (Owlery FULL)', async () => {
+    const { deps } = setup({}, { scopes: async () => ({ mailSend: true, mailManage: false, mailDomain: null }) })
     expect(await handleCampaignApi(deps, { apiKey: null, principalId: 'u1', action: 'list' })).toMatchObject({ status: 401 })
     expect(await handleCampaignApi(deps, { apiKey: key, principalId: 'u1', action: 'list' })).toMatchObject({ status: 403, body: { error: 'forbidden' } })
+    const sendOnly = setup({}, { scopes: async () => ({ mailSend: false, mailManage: true, mailDomain: null }) })
+    expect(await sendOnly.call('list')).toMatchObject({ status: 403, body: { error: 'forbidden' } })
+    const member = setup({}, { isAdmin: async () => false })
+    expect(await member.call('list')).toMatchObject({ status: 403, body: { error: 'forbidden' } })
+  })
+
+  it('a key limited to one sender domain runs only campaigns sent from it', async () => {
+    const limited = { scopes: async () => ({ mailSend: true, mailManage: true, mailDomain: 'kindred.com' }) }
+    const { call } = setup({ get: vi.fn(async () => view({ fromAddress: 'news@other.com' })) }, limited)
+    expect(await call('create', { body: { name: 'December' } })).toMatchObject({ status: 403, body: { error: 'domain_restricted' } })
+    expect(await call('create', { body: { name: 'December', from: 'news@other.com' } })).toMatchObject({ status: 403, body: { error: 'domain_restricted' } })
+    expect(await call('get', { id: ID })).toMatchObject({ status: 404, body: { error: 'campaign_not_found' } })
+    const own = setup({ get: vi.fn(async () => view({ fromAddress: 'news@kindred.com' })) }, limited)
+    expect(await own.call('get', { id: ID })).toMatchObject({ status: 200 })
+    expect(await own.call('create', { body: { name: 'December', from: 'news@kindred.com' } })).toMatchObject({ status: 200 })
   })
 
   it('lists with limit and before; a bad query is a 400 naming the field', async () => {

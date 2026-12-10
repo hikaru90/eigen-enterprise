@@ -1,7 +1,11 @@
 import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { userApiKey } from './brain.schema'
 
-/** One row per (key, idempotencyKey) sent through POST /api/mail/send (migration 0096). */
+/**
+ * One row per (key, idempotencyKey) sent through POST /api/mail/send (migration 0096). No longer read or
+ * written since the Owlery port: /api/mail/send keeps its replays in mail_api_idempotency like every mail
+ * API. Kept until a later `-- ee:contract` migration drops it (expand/contract).
+ */
 export const mailApiSend = pgTable(
   'mail_api_send',
   {
@@ -23,9 +27,10 @@ export const mailApiSend = pgTable(
 )
 
 /**
- * Idempotency-Key of the v1 API (Owlery's idempotency-service, migration 0275):
- * the first answer per (key, Idempotency-Key) is replayed for 24 hours; the
- * same key with another body is a 409, one still running a 409 too.
+ * Idempotency-Key of every mail API (Owlery's idempotency-service, migration 0275): API v1,
+ * /api/mail/send and /api/mail/campaigns (src/lib/server/mail/api-v1/idempotency.ts). The first
+ * answer per (key, Idempotency-Key) is replayed for 24 hours; the same key with another body is a
+ * 409, one still running a 409 too.
  */
 export const mailApiIdempotency = pgTable(
   'mail_api_idempotency',

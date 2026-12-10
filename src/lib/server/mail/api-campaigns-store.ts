@@ -1,57 +1,36 @@
-import { and, eq, lt } from 'drizzle-orm'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { emitKernelEvent } from '$lib/kernel/events'
 import { appKernel } from '$lib/server/boot'
-import { getDb } from '$lib/server/db'
-import { mailCampaignIdempotency } from '$lib/server/db/email-campaigns.schema'
 import { emailPlatform } from '../../../../modules/email/platform/service'
 import type { CampaignApiDeps, CampaignIdempotencyStore } from './api-campaigns'
 import { createMemoryRateLimiter } from './api-send'
-import { dbMailSendStore } from './api-send-store'
+import { mailKeyScopes } from '$lib/server/api-keys/mail-scopes'
+import { isUserAdmin } from '$lib/server/auth/user-role'
+import { dbIdempotencyStore } from './api-v1/idempotency'
 
-const IDEMPOTENCY_WINDOW_MS = 24 * 60 * 60 * 1000
-
-/** Idempotency rows live in Postgres (mail_campaign_idempotency): a retry after a restart still never makes two campaigns. */
+/**
+ * Idempotency rows live in Postgres, in the one table every mail API shares (mail_api_idempotency, API v1's
+ * store): a retry after a restart still never makes two campaigns. Route "campaigns"; the campaign API hashes
+ * its own request (action, id, body).
+ */
 export function dbCampaignIdempotencyStore(): CampaignIdempotencyStore {
+  const store = dbIdempotencyStore()
   return {
     async claim({ keyId, idempotencyKey, requestHash }) {
-      const db = getDb()
-      await db
-        .delete(mailCampaignIdempotency)
-        .where(
-          and(
-            eq(mailCampaignIdempotency.keyId, keyId),
-            eq(mailCampaignIdempotency.idempotencyKey, idempotencyKey),
-            lt(mailCampaignIdempotency.createdAt, new Date(Date.now() - IDEMPOTENCY_WINDOW_MS)),
-          ),
-        )
-      const [inserted] = await db
-        .insert(mailCampaignIdempotency)
-        .values({ keyId, idempotencyKey, requestHash, status: 'pending' })
-        .onConflictDoNothing()
-        .returning({ id: mailCampaignIdempotency.id })
-      if (inserted) return { kind: 'claimed', id: inserted.id }
-      const [existing] = await db
-        .select()
-        .from(mailCampaignIdempotency)
-        .where(and(eq(mailCampaignIdempotency.keyId, keyId), eq(mailCampaignIdempotency.idempotencyKey, idempotencyKey)))
-        .limit(1)
-      if (!existing) throw new Error('mail_campaign_idempotency: conflicting row vanished during claim')
+      const claim = await store.claim({ keyId, idempotencyKey, route: 'campaigns', bodyHash: requestHash, now: new Date() })
+      if (claim.kind === 'claimed') return claim
+      const r = claim.record
       return {
         kind: 'existing',
-        id: existing.id,
-        requestHash: existing.requestHash,
-        status: existing.status,
-        responseStatus: existing.responseStatus,
-        response: existing.response,
+        id: r.id,
+        requestHash: r.bodyHash,
+        status: r.status,
+        responseStatus: r.responseStatus,
+        response: (r.response ?? null) as Record<string, unknown> | null,
       }
     },
-    async finish(id, responseStatus, response) {
-      await getDb().update(mailCampaignIdempotency).set({ status: 'done', responseStatus, response }).where(eq(mailCampaignIdempotency.id, id))
-    },
-    async release(id) {
-      await getDb().delete(mailCampaignIdempotency).where(eq(mailCampaignIdempotency.id, id))
-    },
+    finish: (id, responseStatus, response) => store.finish(id, responseStatus, response),
+    release: (id) => store.release(id),
   }
 }
 
@@ -59,10 +38,10 @@ export function dbCampaignIdempotencyStore(): CampaignIdempotencyStore {
 const limiter = createMemoryRateLimiter({ limit: 120, windowMs: 60_000 })
 
 export function campaignApiDeps(principalId: string): CampaignApiDeps {
-  const sendStore = dbMailSendStore()
   return {
     campaigns: async () => emailPlatform().campaigns,
-    canSendMail: (keyId) => sendStore.canSendMail(keyId),
+    scopes: mailKeyScopes,
+    isAdmin: isUserAdmin,
     idempotency: dbCampaignIdempotencyStore(),
     limiter,
     // Shown in Overview recent activity as a tool.executed write, like /api/mail/send.

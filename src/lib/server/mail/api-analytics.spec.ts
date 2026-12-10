@@ -7,8 +7,7 @@ function deps(over: Partial<MailAnalyticsApiDeps> = {}) {
   const timeSeries = vi.fn(async (f: unknown) => ({ days: 30, result: [], totalCounts: {}, f }))
   const reputation = vi.fn(async (f: unknown) => ({ delivered: 0, hardBounced: 0, complained: 0, bounceRate: 0, complaintRate: 0, f }))
   const d: MailAnalyticsApiDeps = {
-    canSendMail: async () => true,
-    mailDomain: async () => null,
+    scopes: async () => ({ mailSend: true, mailManage: false, mailDomain: null }),
     analytics: () => ({ timeSeries, reputation }) as unknown as MailAnalyticsService,
     ...over,
   }
@@ -39,7 +38,7 @@ describe('GET /api/mail/analytics/*', () => {
   })
 
   it('refuses a key without the mail scope (403) and unknown parameters (400)', async () => {
-    const { d } = deps({ canSendMail: async () => false })
+    const { d } = deps({ scopes: async () => ({ mailSend: false, mailManage: false, mailDomain: null }) })
     expect((await handleAnalytics(d, { apiKey: KEY, which: 'reputation-metrics', params: params('') })).status).toBe(403)
     const ok = deps().d
     expect((await handleAnalytics(ok, { apiKey: KEY, which: 'email-time-series', params: params('days=14') })).status).toBe(400)
@@ -47,7 +46,7 @@ describe('GET /api/mail/analytics/*', () => {
   })
 
   it('a key limited to one domain reads only that domain', async () => {
-    const { d, timeSeries } = deps({ mailDomain: async () => 'kindred.com' })
+    const { d, timeSeries } = deps({ scopes: async () => ({ mailSend: true, mailManage: false, mailDomain: 'kindred.com' }) })
     await handleAnalytics(d, { apiKey: KEY, which: 'email-time-series', params: params('') })
     expect(timeSeries).toHaveBeenCalledWith({ kind: 'all', domain: 'kindred.com', days: 30 })
     const other = await handleAnalytics(d, { apiKey: KEY, which: 'email-time-series', params: params('domain=other.com') })

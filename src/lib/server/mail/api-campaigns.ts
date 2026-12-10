@@ -12,7 +12,11 @@
  *   POST   /api/mail/campaigns/<id>/resume
  *   GET    /api/mail/campaigns/<id>/recipients    per-recipient delivery records (status, limit, before)
  *
- * Order of checks: key (401) → "Can send mail" scope (403) → rate limit (429) → body (400) →
+ * Also served at Owlery's own paths, /api/v1/campaigns, /<id> and /<id>/schedule|pause|resume (thin aliases
+ * onto api-campaigns-route.ts: the same auth, bodies and answers as here).
+ *
+ * Order of checks: key (401) → "Can send mail" + "Can manage mail" on a key of the owner or an admin (403;
+ * Owlery's FULL permission: a campaign mails whole contact books) → rate limit (429) → body (400) →
  * idempotency (replay / 409) → the campaign service (404 unknown campaign, 422 what the campaign
  * lacks). The owner's tick on the key is the consent, as for /api/mail/send: no approval round.
  * Audited per write with the key's name; never the mail's content.
@@ -30,6 +34,7 @@ import {
 } from '../../../../modules/email/platform/campaigns/tools'
 import { RECIPIENT_STATUSES } from '$lib/server/db/email-campaigns.schema'
 import type { RateLimiter } from './api-send'
+import { fromAllowed, type MailKeyScopes } from '../api-keys/mail-scopes'
 
 export type CampaignApiService = Pick<
   CampaignService,
@@ -58,8 +63,10 @@ export type CampaignApiAudit = { keyName: string; action: CampaignApiAction; ok:
 
 export type CampaignApiDeps = {
   campaigns: () => Promise<CampaignApiService>
-  /** Whether the owner ticked "Can send mail" for this (active) key. */
-  canSendMail(keyId: string): Promise<boolean>
+  /** The (active) key's mail scopes (src/lib/server/api-keys/mail-scopes.ts); null for an unknown or revoked key. */
+  scopes(keyId: string): Promise<MailKeyScopes | null>
+  /** Whether the key's owner is the owner or an admin (campaigns are theirs to run, as on the pages). */
+  isAdmin(userId: string): Promise<boolean>
   idempotency: CampaignIdempotencyStore
   limiter: RateLimiter
   audit(entry: CampaignApiAudit): Promise<void>
@@ -176,10 +183,24 @@ export async function handleCampaignApi(deps: CampaignApiDeps, req: CampaignApiR
     await deps.audit({ keyName: key.name, action: req.action, ok, campaignId, activity })
   }
 
-  if (!(await deps.canSendMail(key.id))) {
+  const scopes = await deps.scopes(key.id)
+  if (!scopes?.mailSend || !scopes.mailManage || !(await deps.isAdmin(req.principalId))) {
     await audit(false, req.id ?? null, 'forbidden')
-    return { status: 403, body: { error: 'forbidden', message: 'this key may not send mail' } }
+    return {
+      status: 403,
+      body: {
+        error: 'forbidden',
+        message: 'campaigns need a key of the owner or an admin with "Can send mail" and "Can manage mail" (Settings › API keys)',
+      },
+    }
   }
+  // A key limited to one sender domain runs only campaigns sent from it (no default sender: it must name its From).
+  const onlyDomain = scopes.mailDomain
+  const offDomain = (c: { fromAddress: string | null }) => !fromAllowed(onlyDomain, c.fromAddress)
+  const domainRefused = (): CampaignApiResult => ({
+    status: 403,
+    body: { error: 'domain_restricted', message: `this key may only run campaigns sent from an address on ${onlyDomain}: set "from" to one` },
+  })
 
   const rate = deps.limiter.take(key.id)
   if (!rate.ok) {
@@ -195,12 +216,21 @@ export async function handleCampaignApi(deps: CampaignApiDeps, req: CampaignApiR
   const by = { principalId: req.principalId }
 
   const run = async (): Promise<CampaignApiResult> => {
+    if (onlyDomain && req.id) {
+      // Another domain's campaign does not exist for this key.
+      if (offDomain(await campaigns.get(req.id))) throw new CampaignNotFoundError()
+    }
+    if (onlyDomain && (req.action === 'create' || req.action === 'update')) {
+      const from = (req.body as { from?: unknown } | undefined)?.from
+      if (from !== undefined && (typeof from !== 'string' || !fromAllowed(onlyDomain, from))) return domainRefused()
+      if (req.action === 'create' && from === undefined) return domainRefused()
+    }
     switch (req.action) {
       case 'list': {
         const q = listQuery.safeParse(Object.fromEntries(req.query ?? []))
         if (!q.success) return { status: 400, body: { error: 'invalid_request', fields: fieldErrors(q.error) } }
         const rows = await campaigns.list({ limit: q.data.limit, ...(q.data.before ? { before: new Date(q.data.before) } : {}) })
-        return { status: 200, body: { data: rows.map(campaignOut) } }
+        return { status: 200, body: { data: rows.filter((c) => !offDomain(c)).map(campaignOut) } }
       }
       case 'get':
         return { status: 200, body: campaignOut(await campaigns.get(req.id!)) }

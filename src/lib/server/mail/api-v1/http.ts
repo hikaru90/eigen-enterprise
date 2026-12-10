@@ -92,11 +92,18 @@ export async function parseBody<T extends z.ZodType>(request: Request, schema: T
   return parseInput(schema, await readBody(request))
 }
 
-export type V1Key = { id: string; name: string; userId: string; isAdmin: boolean }
+export type V1Key = {
+  id: string
+  name: string
+  userId: string
+  isAdmin: boolean
+  /** The one sender domain the key is limited to (Settings › API keys); null / absent = any. */
+  mailDomain?: string | null
+}
 
 export type V1AuthDeps = {
-  /** The (active) key's mail scopes: "Can send mail" and "Can manage mail"; null for an unknown or revoked key. */
-  scopes(keyId: string): Promise<{ mailSend: boolean; mailManage: boolean } | null>
+  /** The (active) key's mail scopes (src/lib/server/api-keys/mail-scopes.ts); null for an unknown or revoked key. */
+  scopes(keyId: string): Promise<{ mailSend: boolean; mailManage: boolean; mailDomain?: string | null } | null>
   isAdmin(userId: string): Promise<boolean>
 }
 
@@ -125,28 +132,13 @@ export async function requireV1Key(
   } else if (!scopes.mailSend) {
     throw new V1Error(403, 'This key may not use the mail API: the owner ticks "Can send mail" for it under Email › API.', 'FORBIDDEN')
   }
-  return { id: key.id, name: key.name, userId: user.id, isAdmin }
+  return { id: key.id, name: key.name, userId: user.id, isAdmin, mailDomain: scopes.mailDomain ?? null }
 }
 
-/** The live auth deps (the key store, the member roles). */
+/** The live auth deps (the one key-scope read every mail API shares, the member roles). */
 export async function liveV1Auth(): Promise<V1AuthDeps> {
-  const [{ and, eq }, { getDb }, { userApiKey }, { isUserAdmin }] = await Promise.all([
-    import('drizzle-orm'),
-    import('$lib/server/db'),
-    import('$lib/server/db/schema'),
-    import('$lib/server/auth/user-role'),
-  ])
-  return {
-    async scopes(keyId) {
-      const [row] = await getDb()
-        .select({ mailSend: userApiKey.mailSend, mailManage: userApiKey.mailManage })
-        .from(userApiKey)
-        .where(and(eq(userApiKey.id, keyId), eq(userApiKey.isActive, true)))
-        .limit(1)
-      return row ?? null
-    },
-    isAdmin: isUserAdmin,
-  }
+  const [{ mailKeyScopes }, { isUserAdmin }] = await Promise.all([import('$lib/server/api-keys/mail-scopes'), import('$lib/server/auth/user-role')])
+  return { scopes: mailKeyScopes, isAdmin: isUserAdmin }
 }
 
 /**

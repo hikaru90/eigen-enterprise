@@ -9,11 +9,16 @@ import { emailPlatform } from '../../../../../modules/email/platform/service'
  * Owlery's /api/v1/emails: GET the sent-mail log, newest first (?limit, ?cursor),
  * POST one mail (Idempotency-Key header: the first answer is replayed for 24h).
  */
-export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }: RequestEvent) => {
+export const GET: RequestHandler = v1Route({ manage: false }, async ({ url }: RequestEvent, key) => {
   const limit = Math.min(Math.max(Number(url.searchParams.get('limit') ?? 30) || 30, 1), 100)
   const cursor = url.searchParams.get('cursor')
   const before = cursor ? new Date(cursor) : undefined
-  const rows = await emailPlatform().store.listMessages({ limit: limit + 1, ...(before && !Number.isNaN(before.getTime()) ? { before } : {}) })
+  const rows = await emailPlatform().store.listMessages({
+    limit: limit + 1,
+    ...(before && !Number.isNaN(before.getTime()) ? { before } : {}),
+    // A key limited to one sender domain reads only the mail sent from it.
+    ...(key.mailDomain ? { fromDomain: key.mailDomain } : {}),
+  })
   const more = rows.length > limit
   const items = more ? rows.slice(0, limit) : rows
   return v1Json(200, { data: items.map((m) => serializeEmail(m)), nextCursor: more ? items[items.length - 1]!.createdAt.toISOString() : null })
