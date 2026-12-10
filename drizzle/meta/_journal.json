@@ -1863,6 +1863,13 @@
       "when": 1795200000273,
       "tag": "0273_api_key_mail_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1795200000274,
+      "tag": "0274_mail_campaigns",
+      "breakpoints": true
     }
   ]
 }

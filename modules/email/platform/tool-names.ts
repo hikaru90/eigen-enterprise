@@ -25,6 +25,9 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.suppression_check',
   ...EMAIL_WEBHOOK_READ_TOOLS,
   ...EMAIL_ANALYTICS_READ_TOOLS,
+  'email.campaign_list',
+  'email.campaign_get',
+  'email.campaign_recipients',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */
@@ -68,7 +71,13 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.setup_receiving',
   'email.reputation_check',
   'email.reputation_resume',
-  // Destructive: removes a domain, a layout, a template, an asset, a saved section, a flow, a list, a person on a list, a sender.
+  'email.campaign_create',
+  'email.campaign_update',
+  'email.campaign_pause',
+  // Mail everyone on the campaign's lists (external, like starting a flow).
+  'email.campaign_schedule',
+  'email.campaign_resume',
+  // Destructive: removes a domain, a layout, a template, an asset, a saved section, a flow, a list, a person on a list, a sender, a campaign.
   'email.domain_delete',
   'email.layout_delete',
   'email.template_delete',
@@ -80,6 +89,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.sender_remove',
   ...EMAIL_WEBHOOK_WRITE_TOOLS,
   ...EMAIL_ANALYTICS_WRITE_TOOLS,
+  'email.campaign_delete',
 ] as const
 
 /** The write tools that remove something (approvalRisk 'destructive'). */
@@ -94,4 +104,5 @@ export const EMAIL_PLATFORM_DESTRUCTIVE_TOOLS = [
   'email.contact_remove',
   'email.sender_remove',
   ...EMAIL_WEBHOOK_DESTRUCTIVE_TOOLS,
+  'email.campaign_delete',
 ] as const satisfies readonly (typeof EMAIL_PLATFORM_WRITE_TOOLS)[number][]

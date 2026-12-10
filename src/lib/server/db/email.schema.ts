@@ -51,7 +51,7 @@ export const mailSenders = pgTable('mail_senders', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const MAIL_SOURCES = ['system', 'agent', 'api', 'test', 'template', 'flow', 'double_opt_in'] as const
+export const MAIL_SOURCES = ['system', 'agent', 'api', 'test', 'template', 'flow', 'double_opt_in', 'campaign'] as const
 export type MailSource = (typeof MAIL_SOURCES)[number]
 
 /** One row per mail the company sends: the sent-mail log. */
@@ -74,6 +74,8 @@ export const mailMessages = pgTable('mail_messages', {
   templateId: uuid('template_id'),
   contactId: uuid('contact_id'),
   flowId: uuid('flow_id'),
+  /** The campaign that sent it (migration 0274; mail_campaigns, ON DELETE SET NULL). */
+  campaignId: uuid('campaign_id'),
   scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

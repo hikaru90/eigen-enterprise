@@ -19,7 +19,7 @@ The rest of this page is for everything else: curl, scripts, agents elsewhere.
 - The key looks like `eigen_<hex>` and is shown once. Keep it in a secret
   (e.g. `EIGEN_API_KEY`); never put it in a prompt, a log or a repo.
 - Only API keys work here. A browser session cookie gets `401`. And a key works
-  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html`, `/api/mail/analytics/*` and `/api/mcp`; everywhere else it is ignored.
+  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html`, `/api/mail/analytics/*`, `/api/mail/campaigns` and `/api/mcp`; everywhere else it is ignored.
 - A key cannot grant itself (or another key) "Can send mail"; only the signed-in owner can.
 
 ## Send
@@ -103,6 +103,40 @@ The owner registers an https endpoint under **Email › Setup › Webhooks** and
 endpoint's signing secret (`whsec_…`, shown on the webhook's page). Check it, answer `2xx` within 10 seconds,
 and dedupe on `id`: a failed delivery is retried up to 6 times with growing pauses.
 
+## Campaigns: one email to everyone on some lists
+
+A campaign sends one saved email (a template from Email › Templates or Marketing mail › Emails;
+`templateId`) to everyone subscribed on one or more contact lists (`listIds`), now or at a set time.
+It goes out in batches at the campaign's pace; nobody gets it twice (an address on two lists gets
+it once), and people who unsubscribed, still have to confirm a double opt-in, or are on the
+suppression list are left out. The email must contain `{{ unsubscribe_url }}`. Same key and
+"Can send mail" tick as `/api/mail/send`; the tick is the consent, no approval round.
+
+| Method and path | Body / query | Answer |
+|---|---|---|
+| `GET /api/mail/campaigns` | `?limit=1..100&before=<createdAt>` | `{"data":[campaign…]}`, newest first |
+| `POST /api/mail/campaigns` | `{"name", "templateId"?, "listIds"?, "from"?, "replyTo"?, "subject"?, "preheader"?, "batchSize"?, "batchWindowMinutes"?, "sendRate"?, "sendNow"?, "scheduledAt"?, "idempotencyKey"?}` | the campaign (a draft, or scheduled with `sendNow` / `scheduledAt`) |
+| `GET /api/mail/campaigns/<id>` | | the campaign with its `stats` |
+| `PATCH /api/mail/campaigns/<id>` | any create field but `sendNow`/`scheduledAt`; `null` clears an override | the campaign (draft, scheduled or paused only) |
+| `DELETE /api/mail/campaigns/<id>` | | `{"id","removed":true}` (pause a sending one first) |
+| `POST /api/mail/campaigns/<id>/schedule` | `{"scheduledAt"?, "batchSize"?, "idempotencyKey"?}` | the campaign, `status: "scheduled"` (now when `scheduledAt` is left out) |
+| `POST /api/mail/campaigns/<id>/pause` | | the campaign, `status: "paused"` |
+| `POST /api/mail/campaigns/<id>/resume` | | the campaign, `running` again (or `scheduled` if it had not started) |
+| `GET /api/mail/campaigns/<id>/recipients` | `?status=pending\|sending\|sent\|suppressed\|skipped\|failed&limit=1..500&before=<updatedAt>` | `{"data":[recipient…]}`: address, status, log id, error, and when it was sent, delivered, opened, clicked, bounced, complained, unsubscribed |
+
+A campaign: `id, name, status (draft|scheduled|running|paused|sent), templateId, templateName,
+lists[{id,name}], from, replyTo, subject, preheader, scheduledAt, batchSize (mails per batch, 1–10000),
+batchWindowMinutes (pause between batches, 0–1440), sendRate (mails per second, 1–100), startedAt,
+finishedAt, pausedReason (why it paused itself: a reputation hold, the sender, repeated failures),
+stats {total, pending, sent, delivered, opened, clicked, bounced, hardBounced, complained,
+unsubscribed, suppressed, skipped, failed}`. Before the send starts, `stats.total` is who is subscribed now.
+
+Errors: `400 invalid_request` (`fields`), `401`, `403 forbidden`, `404 campaign_not_found`,
+`409 idempotency_conflict`, `422 invalid_campaign` (`message` says what the campaign lacks: an
+email, lists, subscribers, an unsubscribe link; a create with `sendNow` that cannot start keeps the
+draft and returns it as `campaign`), `429 rate_limited` (120 requests per key per minute). Send an
+`idempotencyKey` with create and schedule: within 24h the same key returns the first answer.
+
 ## Amazon SES sandbox
 
 A new SES account is in the sandbox: it only delivers to addresses Amazon has
@@ -112,7 +146,8 @@ owner either verifies the recipient in the SES console or requests production ac
 ## What is recorded
 
 Every attempt is audited with the key name, the recipient, the outcome and the id;
-never the key or the mail content. Sends show in Overview recent activity as
+never the key or the mail content. Campaign changes are audited with the key name and the
+campaign id ("Created a campaign (via key <name>)"). Sends show in Overview recent activity as
 "Sent an email to <to> (via key <name>)".
 
 ## Render without sending (`POST /api/mail/to-html`)

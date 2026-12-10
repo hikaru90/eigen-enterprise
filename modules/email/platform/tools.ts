@@ -4,6 +4,7 @@ import type { ToolDescriptor } from '$lib/kernel/types'
 import { EMAIL_MODULE_ID } from '../manifest'
 import type { MailAnalyticsService } from './analytics/service'
 import { createEmailAnalyticsTools } from './analytics/tools'
+import { createEmailCampaignTools } from './campaigns/tools'
 import { createEmailManageTools } from './manage-tools'
 import { createMailDesignTools } from './design/tools'
 import { reputationOut } from './reputation-service'
@@ -494,5 +495,6 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     ...createMailDesignTools(deps.platform ? { platform: deps.platform } : {}),
     ...createEmailWebhookTools(deps.webhooks ? { webhooks: deps.webhooks } : {}),
     ...createEmailAnalyticsTools(deps.analytics ? { analytics: deps.analytics } : {}),
+    ...createEmailCampaignTools(platform),
   ]
 }

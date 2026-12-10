@@ -6,6 +6,7 @@ import { MailNotConfiguredError, MailSetupError } from '$lib/server/mail/company
 import { InboxError } from '../../../../../modules/email/inbox/errors'
 import { MailDesignError } from '../../../../../modules/email/platform/design/service'
 import { MailAnalyticsError } from '../../../../../modules/email/platform/analytics/service'
+import { CampaignError } from '../../../../../modules/email/platform/campaigns/service'
 import { AudienceError } from '../../../../../modules/email/platform/flows/service'
 import { ReputationError } from '../../../../../modules/email/platform/reputation-service'
 import { EmailPlatformError } from '../../../../../modules/email/platform/service'
@@ -62,6 +63,7 @@ export async function act<T extends Record<string, unknown>>(
       err instanceof TemplateError ||
       err instanceof MailDesignError ||
       err instanceof AudienceError ||
+      err instanceof CampaignError ||
       err instanceof InboxError ||
       err instanceof MailSetupError ||
       err instanceof MailNotConfiguredError

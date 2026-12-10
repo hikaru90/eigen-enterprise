@@ -67,6 +67,7 @@ function setup() {
     brand: async () => ({}) as never,
     db: async () => ({}) as never,
     origin: () => 'https://os.example',
+    emit: async () => {},
   })
   // Like the real box key: reads are scoped by the ee-box tag (plan/managed-mail.md, T0).
   ses.tagScopedReads = true

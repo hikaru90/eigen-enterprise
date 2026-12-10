@@ -25,11 +25,13 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
 
 /**
  * Marketing mail's sections (2026-11-16, Contribute d7080d17): the emails built in the visual builder (Owlery's
- * builder, 2026-12-10, first: what marketing mail is made of), the lists people opted into (was the Lists tab at
- * /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what those flows sent.
+ * builder, 2026-12-10, first: what marketing mail is made of), the campaigns that send one of them to lists
+ * (Owlery's campaigns, 2026-12-10, right after the emails they send), the lists people opted into (was the Lists
+ * tab at /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what was sent.
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
   { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
+  { id: 'campaigns', label: 'Campaigns', href: '/m/email/marketing/campaigns' },
   // Owlery's design system (2026-12-10): the email design on top of the Brand, the asset library, saved sections.
   { id: 'design', label: 'Design', href: '/m/email/marketing/design' },
   {
@@ -78,7 +80,7 @@ export function emailTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
   return viewer.isAdmin ? EMAIL_TABS : EMAIL_TABS.filter((t) => t.id !== 'transactional')
 }
 
-/** Marketing mail's sections for this person: what the flows sent and its numbers are for the owner and admins only, like transactional mail. */
+/** Marketing mail's sections for this person: what the flows and campaigns sent and its numbers are for the owner and admins only, like transactional mail. */
 export function emailMarketingTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
   return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent' && t.id !== 'overview')
 }

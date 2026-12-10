@@ -42,6 +42,7 @@ export class InMemoryMailLog implements MailLog {
       templateId: m.templateId ?? null,
       contactId: m.contactId ?? null,
       flowId: m.flowId ?? null,
+      campaignId: m.campaignId ?? null,
       scheduledAt: m.scheduledAt ?? null,
       error: m.error ?? null,
       createdAt: now,

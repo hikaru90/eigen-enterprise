@@ -26,6 +26,7 @@ import {
 } from '$lib/server/db/email.schema'
 import { mailAssets, mailDesign, mailSections } from '$lib/server/db/email-design.schema'
 import { mailboxAddresses, mailboxes } from '$lib/server/db/inbox.schema'
+import { mailCampaigns } from '$lib/server/db/email-campaigns.schema'
 import { normalizeEmail } from './suppression'
 
 /**
@@ -63,6 +64,7 @@ export type NewMessage = {
   templateId?: string | null
   contactId?: string | null
   flowId?: string | null
+  campaignId?: string | null
   scheduledAt?: Date | null
   error?: string | null
 }
@@ -578,6 +580,8 @@ export class EmailStore {
  * domains with ON DELETE RESTRICT (received mail and attachments cascade).
  */
 export const EMAIL_PLATFORM_TABLES = [
+  // Campaigns first: their recipients and list links cascade; their log rows keep campaign_id SET NULL.
+  mailCampaigns,
   // Webhook endpoints first: while one is active, deleting messages, contacts and domains writes the outbox.
   mailWebhookCalls,
   mailWebhookEndpoints,
