@@ -15,8 +15,12 @@ Return ONE JSON object:
 - "cites": the ids (from "cites") of the sources the section's text rests on. At least one.
 - "remove": anchors of sections that no longer hold (e.g. replaced by a rewrite under another anchor).
 - mode "ingest": fold the new source into the page. For each entry of "contradictions", rewrite that
-  section: "supersedes" → state the new fact and keep the old one marked *superseded*; "disputes" → keep
-  both versions, marked *disputed*.
+  section: "supersedes" → rewrite the fact to the new one; keep the old one only as a short clause marked
+  *superseded* (e.g. "2–5 people (*superseded:* 1–3)"), never as its own paragraph; "disputes" → keep the
+  section's text and mark the point with ONE short line "*Disputed:* <version A> vs. <version B>". If the
+  section already has a *Disputed:* line about that point, update that line; never add a paragraph per
+  source. A source that only adds (a plan, idea, learning, new prospect) is folded in as an addition, never
+  as a dispute. The page always reads as the company's current picture, not a log of changes.
 - mode "lint": write exactly the sections in "rewrite" (for a new page, page.slug is null: the whole page)
   from "sources" only. For each entry of "contradictions", rewrite that section as in mode "ingest". Drop
   any [[link]] whose slug is not in "slugs" (write the plain words instead). Touch no other section.
