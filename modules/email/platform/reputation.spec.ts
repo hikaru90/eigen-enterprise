@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { sendRef } from '../owlery/service'
 import {
   evaluateReputation,
   reputationRefusal,
+  sliceLabel,
   type AwsReputation,
   type LedgerRow,
 } from './reputation'
@@ -187,6 +189,21 @@ describe('reputationRefusal', () => {
     expect(
       reputationRefusal(s, { origin: 'agent', sender: 'hello@acme.com', ref: null }),
     ).toBeNull()
+  })
+
+  it('holds a bouncing campaign on its own and names it a campaign', () => {
+    const rows = [
+      ...mails(3000, { origin: 'agent', prefix: 'a' }),
+      ...mails(60, { origin: 'campaign', ref: 'campaign:c1', sender: 'news@acme.com', bounces: 6, prefix: 'c' }),
+    ]
+    const s = evaluateReputation(rows, healthyAws)
+    expect(reputationRefusal(s, { origin: 'campaign', sender: 'news@acme.com', ref: 'campaign:c1' })).toMatch(
+      /This campaign’s mail is on hold/,
+    )
+    expect(sliceLabel('ref', 'campaign:c1')).toBe('Campaign')
+    expect(sendRef({ campaignId: 'c1' })).toBe('campaign:c1')
+    expect(sendRef({ flowId: 'f1', campaignId: 'c1' })).toBe('flow:f1')
+    expect(sendRef({ apiKey: { id: 'k1' } })).toBe('api_key:k1')
   })
 
   it('names Amazon when Amazon paused the account', () => {

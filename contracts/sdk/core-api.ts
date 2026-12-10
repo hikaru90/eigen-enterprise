@@ -3555,6 +3555,84 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.campaign_create": {
+    input: {
+      "batchSize"?: number
+      "batchWindowMinutes"?: number
+      "from"?: string | null
+      "listIds"?: Array<string>
+      "name": string
+      "preheader"?: string | null
+      "replyTo"?: string | null
+      "sendRate"?: number
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
+  "email.campaign_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_get": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_list": {
+    input: {
+      "before"?: string
+      "limit"?: number
+    }
+    output: unknown
+  }
+  "email.campaign_pause": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_recipients": {
+    input: {
+      "before"?: string
+      "id": string
+      "limit"?: number
+      "status"?: "pending" | "sending" | "sent" | "suppressed" | "skipped" | "failed"
+    }
+    output: unknown
+  }
+  "email.campaign_resume": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_schedule": {
+    input: {
+      "at"?: string
+      "id": string
+    }
+    output: unknown
+  }
+  "email.campaign_update": {
+    input: {
+      "batchSize"?: number
+      "batchWindowMinutes"?: number
+      "from"?: string | null
+      "id": string
+      "listIds"?: Array<string>
+      "name"?: string
+      "preheader"?: string | null
+      "replyTo"?: string | null
+      "sendRate"?: number
+      "subject"?: string | null
+      "templateId"?: string | null
+    }
+    output: unknown
+  }
   "email.contact_add": {
     input: {
       "email": string
@@ -7793,6 +7871,15 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.upload",
   "drive.view_image",
   "drive.write_text",
+  "email.campaign_create",
+  "email.campaign_delete",
+  "email.campaign_get",
+  "email.campaign_list",
+  "email.campaign_pause",
+  "email.campaign_recipients",
+  "email.campaign_resume",
+  "email.campaign_schedule",
+  "email.campaign_update",
   "email.contact_add",
   "email.contact_lists",
   "email.contact_remove",
