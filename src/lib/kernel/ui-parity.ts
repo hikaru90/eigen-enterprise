@@ -483,6 +483,10 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/hub/traces DELETE': transport(HUB),
   '/api/hub/traces POST': transport(HUB),
   '/api/hub/traces/[batchId] DELETE': transport(HUB),
+  // The sign-in relay (plan/phase-connect-relay.md §3): installs start, redeem and refresh, signed.
+  '/api/hub/connect/start POST': transport(HUB),
+  '/api/hub/connect/redeem POST': transport(HUB),
+  '/api/hub/connect/refresh POST': transport(HUB),
   // The module hub (plan/phase-upgrades-u2.md §6.2): other installs publish and report runs, signed.
   '/api/hub/modules/publish POST': transport(HUB),
   '/api/hub/modules/[moduleId]/run PUT': transport(HUB),

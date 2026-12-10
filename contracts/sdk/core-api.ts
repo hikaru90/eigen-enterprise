@@ -1026,6 +1026,10 @@ export type CoreApiTools = {
     input: Record<string, unknown>
     output: unknown
   }
+  "connect_hub.status": {
+    input: Record<string, never>
+    output: unknown
+  }
   "contacts.create": {
     input: {
       "channels"?: Array<{
@@ -7621,6 +7625,7 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "chat-gateway.allowlist_list",
   "chat-gateway.allowlist_remove",
   "chat-gateway.status",
+  "connect_hub.status",
   "contacts.create",
   "contacts.delete",
   "contacts.follow_ups",

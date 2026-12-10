@@ -59,6 +59,8 @@ import { provideConnectedReposPort } from './orchestrator/repos-context'
 import { createRoadmapTools } from './orchestrator/roadmap/tools'
 import { createWebTools } from './orchestrator/web/tools'
 import { traceHubManifest } from './trace-hub/manifest'
+import { connectHubManifest } from './connect-hub/manifest'
+import { createConnectHubTools } from './connect-hub/tools'
 import { createTraceHubTools } from './trace-hub/tools'
 
 export { registerModuleTools, type WiredKernel } from '$lib/kernel/wiring'
@@ -108,6 +110,9 @@ export const moduleManifests = [
   // The makers' trace hub (plan/traces-phone-home.md T3): like the Contribute board, registered
   // everywhere, never self-seeded — off until the owner switches it on, on the makers' box only.
   traceHubManifest,
+  // The makers' sign-in relay (plan/phase-connect-relay.md R1): like the Contribute board, registered
+  // everywhere, never self-seeded — off until the owner switches it on, on the makers' instance only.
+  connectHubManifest,
   // The central module hub (plan/phase-upgrades-u2.md §7) is an official module (modules/module-hub,
   // plan/phase-module-releases.md §10): registered everywhere from its bundle, never self-seeded.
   assistantManifest,
@@ -371,6 +376,7 @@ export function buildKernel(options: BootstrapKernelOptions = {}): WiredKernel {
     ...createFollowUpTools(),
     ...createTraceHubTools(),
     ...createContributeHubTools(),
+    ...createConnectHubTools(),
     // The company's own modules (plan/phase-upgrades-u2.md §8): lazy, so composing touches nothing.
     ...createCompanyModulesTools(
       liveCompanyModules({ registry, modules, activations, eventSink, db }).service,

@@ -642,6 +642,12 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   hub_trace_batches: full,
   hub_trace_spans: full,
   hub_trace_daily: full,
+
+  // --- Sign-in relay (connect-hub, 0267; only on the makers' instance) ----------
+  // Minutes-long sealed rows of sign-ins in flight; never company data, never exported.
+  connect_hub_state: excluded('sign-in relay: sign-ins in flight (ten minutes, sealed PKCE verifier)'),
+  connect_hub_handoff: excluded('sign-in relay: sealed tokens waiting for their install (two minutes, single use)'),
+  connect_hub_daily: excluded('sign-in relay: daily counters'),
 }
 
 /**
