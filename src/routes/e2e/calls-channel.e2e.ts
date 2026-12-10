@@ -154,7 +154,7 @@ test('a call runs in its own tab: the main tab browses freely, the call tab cann
   ).toBe(1)
   await expect(annCall.getByTestId('call-view')).toHaveAttribute('data-phase', 'connected')
   // One call at a time across tabs: a meeting cannot be started from the main tab.
-  await ann.page.getByTestId('calls-new-call').click()
+  await openNewCall(ann.page)
   await ann.page.locator(`[data-testid="new-call-person"][data-email="${ben.email}"]`).check()
   await ann.page.getByTestId('new-call-submit').click()
   await expect(ann.page.getByTestId('new-call-error')).toContainText("You're already in a call")
@@ -217,7 +217,7 @@ test('a call runs in its own tab: the main tab browses freely, the call tab cann
   await hangUp(annCall)
   await expect(benCall.getByTestId('call-ended')).toHaveAttribute('data-reason', 'call_over')
   await expect.poll(async () => (await stored(callId)).state).toBe('ended')
-  await ann.page.getByTestId('calls-new-call').click()
+  await openNewCall(ann.page)
   await ann.page.locator(`[data-testid="new-call-person"][data-email="${ben.email}"]`).check()
   const [meetingTab] = await Promise.all([
     ann.ctx.waitForEvent('page'),
@@ -231,3 +231,14 @@ test('a call runs in its own tab: the main tab browses freely, the call tab cann
   await ann.ctx.close()
   await ben.ctx.close()
 })
+
+/**
+ * New call: a click can land while the Live now list re-renders the header (the call tab's presence comes in), so
+ * the dialog is opened until it shows instead of assuming the first click took.
+ */
+async function openNewCall(page: Page) {
+  await expect(async () => {
+    await page.getByTestId('calls-new-call').click()
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+}
