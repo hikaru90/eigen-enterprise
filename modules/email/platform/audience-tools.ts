@@ -266,7 +266,7 @@ export function createEmailAudienceTools(deps: EmailAudienceToolDeps = {}): Tool
         const p = bulkAdd.parse(input)
         return (await platform()).audience.bulkAddContacts(
           p.listId,
-          p.contacts.map((c) => ({ ...c, ...(c.properties ? { properties: Object.fromEntries(Object.entries(c.properties).map(([k, v]) => [k, String(v)])) } : {}) })),
+          p.contacts.map(({ properties, ...c }) => ({ ...c, ...(properties ? { properties: Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, String(v)])) } : {}) })),
         )
       },
     }),

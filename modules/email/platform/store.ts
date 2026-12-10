@@ -22,6 +22,8 @@ import {
   mailWebhookEndpoints,
   mailWebhookOutbox,
   type MailSource,
+  type MessageAttachment,
+  type MessageRecipients,
   type SuppressionReason,
 } from '$lib/server/db/email.schema'
 import { mailAssets, mailDesign, mailSections } from '$lib/server/db/email-design.schema'
@@ -66,6 +68,12 @@ export type NewMessage = {
   flowId?: string | null
   campaignId?: string | null
   scheduledAt?: Date | null
+  /** API v1: every To / Cc / Bcc when there is more than the one toAddress (toAddress = the first To). */
+  recipients?: MessageRecipients | null
+  /** API v1: attachments (base64), kept until the mail went out. */
+  attachments?: MessageAttachment[] | null
+  /** API v1: the logged mail this one answers. */
+  inReplyTo?: string | null
   error?: string | null
 }
 

@@ -105,7 +105,7 @@ const recipientsInput = z
   .strict()
 
 /** The settings part of a create/update input, in the service's names (undefined = unchanged). */
-export function draftPatch(p: z.infer<typeof campaignUpdateInput> | z.infer<typeof campaignCreateInput>) {
+export function draftPatch(p: Omit<z.infer<typeof campaignUpdateInput>, 'id'> | z.infer<typeof campaignCreateInput>) {
   return {
     ...('name' in p && p.name !== undefined ? { name: p.name } : {}),
     ...(p.templateId !== undefined ? { templateId: p.templateId } : {}),
