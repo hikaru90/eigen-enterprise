@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { settingsMock, listMock, requireAdminMock } = vi.hoisted(() => ({
+const { settingsMock, listMock, requireAdminMock, analyticsMock } = vi.hoisted(() => ({
   settingsMock: vi.fn(),
   listMock: vi.fn(),
   requireAdminMock: vi.fn(async () => ({ userId: 'u1', email: 'me@x.co' })),
+  analyticsMock: vi.fn(async (_url: URL, kind: string) => ({ kind })),
 }))
 vi.mock('../access.server', () => ({ requireAdmin: requireAdminMock }))
+vi.mock('../analytics.server', () => ({ loadAnalytics: analyticsMock }))
 vi.mock('../../../../../../modules/email/platform/service', () => ({
   emailPlatform: () => ({
     owlery: { settings: settingsMock },
@@ -14,7 +16,8 @@ vi.mock('../../../../../../modules/email/platform/service', () => ({
 }))
 
 const { load } = await import('./+page.server')
-const run = () => load({ locals: {} } as never) as Promise<Record<string, unknown>>
+const run = () =>
+  load({ locals: {}, url: new URL('http://localhost/m/email/transactional') } as never) as Promise<Record<string, unknown>>
 
 const row = (id: string, status: string) => ({
   id,
@@ -36,6 +39,7 @@ describe('Email › Transactional mail (the automatic mail the company sends: pe
     await expect(run()).rejects.toMatchObject({ status: 403 })
     expect(settingsMock).not.toHaveBeenCalled()
     expect(listMock).not.toHaveBeenCalled()
+    expect(analyticsMock).not.toHaveBeenCalled()
   })
 
   beforeEach(() => {
@@ -45,7 +49,7 @@ describe('Email › Transactional mail (the automatic mail the company sends: pe
 
   it('without Amazon SES connected: no mail', async () => {
     settingsMock.mockResolvedValue(null)
-    expect(await run()).toEqual({ connected: false, pending: [], sent: [] })
+    expect(await run()).toEqual({ connected: false, pending: [], sent: [], analytics: { kind: 'transactional' } })
     expect(listMock).not.toHaveBeenCalled()
   })
 
@@ -65,7 +69,9 @@ describe('Email › Transactional mail (the automatic mail the company sends: pe
       excludeSources: ['flow'],
       limit: 10,
     })
+    expect(analyticsMock).toHaveBeenCalledWith(expect.any(URL), 'transactional')
     expect(out).toEqual({
+      analytics: { kind: 'transactional' },
       connected: true,
       pending: [
         {

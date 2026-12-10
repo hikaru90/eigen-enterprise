@@ -2,7 +2,7 @@ import type { AreaTab } from '$lib/shell/area-nav'
 
 /**
  * The setup sections: SES account (with its domains), senders, mailboxes (receiving addresses), templates, layouts,
- * logs, suppression, reputation, the API. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
+ * logs (with the queue that sends), suppression, reputation, the API, webhooks. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
  * they are listed and added under Account now; a domain's DNS page stays at /m/email/domains/<id>. Flows moved to
  * Marketing mail on 2026-11-16 (Contribute d7080d17). Templates and layouts stay here: both transactional and
  * marketing mail use them.
@@ -18,6 +18,9 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
   // Sender reputation against Amazon SES's criteria, flagged slices, holds (plan/mail-reputation.md, 2026-11-27).
   { id: 'reputation', label: 'Reputation', href: '/m/email/reputation' },
   { id: 'api', label: 'API', href: '/m/email/api' },
+  // Outbound webhooks (Owlery's Webhooks, 2026-12-10): beside the API — both are how the company's own systems
+  // talk to its mail (the API sends and reads numbers; webhooks hear what happened).
+  { id: 'webhooks', label: 'Webhooks', href: '/m/email/webhooks', match: ['/m/email/webhooks'] },
 ]
 
 /**
@@ -35,6 +38,8 @@ export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
   },
   { id: 'flows', label: 'Flows', href: '/m/email/marketing/flows' },
   { id: 'sent', label: 'Sent', href: '/m/email/marketing/sent' },
+  // Owlery's dashboard for marketing mail (2026-12-10): sent, delivered, opened, clicked, bounced, complained per day.
+  { id: 'overview', label: 'Overview', href: '/m/email/marketing/overview' },
 ]
 
 /**
@@ -71,7 +76,7 @@ export function emailTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
   return viewer.isAdmin ? EMAIL_TABS : EMAIL_TABS.filter((t) => t.id !== 'transactional')
 }
 
-/** Marketing mail's sections for this person: what the flows sent is for the owner and admins only, like transactional mail. */
+/** Marketing mail's sections for this person: what the flows sent and its numbers are for the owner and admins only, like transactional mail. */
 export function emailMarketingTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
-  return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent')
+  return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent' && t.id !== 'overview')
 }

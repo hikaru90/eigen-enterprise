@@ -3,6 +3,8 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the filter/paging links carry a query string on resolve('/m/email/logs') */
   import { resolve } from '$app/paths'
   import MessageStatus from '$lib/components/email/message-status.svelte'
+  import QueueStatus from '$lib/components/email/queue-status.svelte'
+  import { shownErrorOf } from '$lib/errors/agent-report'
   import SectionHeader from '$lib/components/page/section-header.svelte'
   import { Button } from '$lib/components/ui/button'
   import { Input } from '$lib/components/ui/input'
@@ -13,7 +15,8 @@
   import { sourceLabel, statusLabel } from '$lib/components/email/status-labels'
   import { m } from '$lib/paraglide/messages.js'
 
-  let { data }: PageProps = $props()
+  let { data, form }: PageProps = $props()
+  const queueError = $derived(shownErrorOf(form && form.action === 'queue' ? form : null))
   const base = resolve('/m/email/logs')
   const olderHref = $derived(
     `${base}?` +
@@ -50,6 +53,8 @@
   title={m.email_logs_title()}
   description={m.email_logs_description()}
 />
+
+<QueueStatus queue={data.queue} isAdmin={data.email.isAdmin} error={queueError} />
 
 <form
   method="GET"
