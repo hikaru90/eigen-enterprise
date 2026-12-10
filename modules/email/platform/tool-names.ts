@@ -13,6 +13,9 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.flow_list',
   'email.list_contacts',
   'email.reputation_get',
+  'email.campaign_list',
+  'email.campaign_get',
+  'email.campaign_recipients',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */
@@ -42,7 +45,13 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.setup_receiving',
   'email.reputation_check',
   'email.reputation_resume',
-  // Destructive: removes a domain, a layout, a template, a flow, a list, a person on a list, a sender.
+  'email.campaign_create',
+  'email.campaign_update',
+  'email.campaign_pause',
+  // Mail everyone on the campaign's lists (external, like starting a flow).
+  'email.campaign_schedule',
+  'email.campaign_resume',
+  // Destructive: removes a domain, a layout, a template, a flow, a list, a person on a list, a sender, a campaign.
   'email.domain_delete',
   'email.layout_delete',
   'email.template_delete',
@@ -50,6 +59,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.list_delete',
   'email.contact_remove',
   'email.sender_remove',
+  'email.campaign_delete',
 ] as const
 
 /** The write tools that remove something (approvalRisk 'destructive'). */
@@ -61,4 +71,5 @@ export const EMAIL_PLATFORM_DESTRUCTIVE_TOOLS = [
   'email.list_delete',
   'email.contact_remove',
   'email.sender_remove',
+  'email.campaign_delete',
 ] as const satisfies readonly (typeof EMAIL_PLATFORM_WRITE_TOOLS)[number][]

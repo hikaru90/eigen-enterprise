@@ -196,6 +196,10 @@
                         class="underline underline-offset-4"
                         href={resolve(`/m/email/marketing/flows/${s.flowId}`)}
                         >{s.label}</a
+                      >{:else if s.campaignId}<a
+                        class="underline underline-offset-4"
+                        href={resolve(`/m/email/marketing/campaigns/${s.campaignId}`)}
+                        >{s.label}</a
                       >{:else if s.apiKey}<a
                         class="underline underline-offset-4"
                         href={resolve('/m/email/api')}>{s.label}</a

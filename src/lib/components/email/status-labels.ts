@@ -30,6 +30,7 @@ const SOURCE: Record<string, () => string> = {
   template: m.email_source_template,
   flow: m.email_source_flow,
   double_opt_in: m.email_source_double_opt_in,
+  campaign: m.email_source_campaign,
 }
 
 /** A message status in words; an unknown status is shown as it is. */

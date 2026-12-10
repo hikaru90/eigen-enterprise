@@ -19,12 +19,14 @@ export type SendMailInput = {
    * Who sent it, for the sent-mail log. `system` (the default: sign-in codes,
    * notifications) never stores the body in the log.
    */
-  source?: 'system' | 'agent' | 'api' | 'test' | 'template' | 'flow' | 'double_opt_in'
+  source?: 'system' | 'agent' | 'api' | 'test' | 'template' | 'flow' | 'double_opt_in' | 'campaign'
   /** The API key that sent it (source `api`). */
   apiKey?: { id: string; name: string }
   templateId?: string
   contactId?: string
   flowId?: string
+  /** The campaign this mail is part of (source `campaign`). */
+  campaignId?: string
   /** Extra headers, e.g. List-Unsubscribe. */
   headers?: { name: string; value: string }[]
   /** Send later: the log holds it as "scheduled" and the background job sends it. */

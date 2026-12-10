@@ -3,13 +3,14 @@ import { API_KEY_ROUTES, isApiKeyRoute, parseBearerApiKey } from './bearer-route
 
 describe('isApiKeyRoute', () => {
   it('accepts exactly the routes built for API keys', () => {
-    expect(API_KEY_ROUTES).toEqual(['/api/mcp', '/api/mail/send', '/api/mail/subscribe'])
+    expect(API_KEY_ROUTES).toEqual(['/api/mcp', '/api/mail/send', '/api/mail/subscribe', '/api/mail/campaigns'])
     for (const route of API_KEY_ROUTES) expect(isApiKeyRoute(route)).toBe(true)
   })
 
   it('accepts sub-paths of an allowed route', () => {
     expect(isApiKeyRoute('/api/mcp/')).toBe(true)
     expect(isApiKeyRoute('/api/mcp/sse')).toBe(true)
+    expect(isApiKeyRoute('/api/mail/campaigns/0b9e4c1e-0000-4000-8000-000000000000/schedule')).toBe(true)
   })
 
   it('denies every other API route, so a key can never act as the owner there', () => {
@@ -25,6 +26,7 @@ describe('isApiKeyRoute', () => {
       '/api/mail',
       '/api/mail/send-later',
       '/api/mail/subscribers',
+      '/api/mail/campaignsx',
       '/api/mcpx',
       '/api',
     ]) {

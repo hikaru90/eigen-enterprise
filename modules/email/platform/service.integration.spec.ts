@@ -104,6 +104,7 @@ describe.skipIf(!hasDb)('EmailPlatform (test database)', () => {
       brand: async () => emailBrandFromCssVars(null, 'Kindred'),
       db,
       origin: () => 'https://os.kindred.test',
+      emit: async () => {},
       now: () => now,
     })
   })
@@ -549,6 +550,7 @@ describe.skipIf(!hasDb)('sender reputation (test database, plan/mail-reputation.
       brand: async () => emailBrandFromCssVars(null, 'Kindred'),
       db,
       origin: () => 'https://os.kindred.test',
+      emit: async () => {},
       now: () => now,
     })
   })

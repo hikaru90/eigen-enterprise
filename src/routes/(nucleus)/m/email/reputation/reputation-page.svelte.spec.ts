@@ -44,6 +44,7 @@ const held = {
         complaintRate: 0,
         reasons: ['13.8% of this flow’s mail bounced (11 of 80).'],
         flowId: 'f-1',
+        campaignId: null,
         apiKey: false,
       },
     ],

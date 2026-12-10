@@ -94,6 +94,17 @@ export class ReputationHoldError extends MailSetupError {
   }
 }
 
+/**
+ * The reputation slice a mail belongs to beside its kind and sender (plan/mail-reputation.md): its flow,
+ * its campaign or the API key that sent it, else null. The SES event handler uses the same ref.
+ */
+export function sendRef(m: { flowId?: string | null; campaignId?: string | null; apiKey?: { id: string } | null }): string | null {
+  if (m.flowId) return `flow:${m.flowId}`
+  if (m.campaignId) return `campaign:${m.campaignId}`
+  if (m.apiKey) return `api_key:${m.apiKey.id}`
+  return null
+}
+
 /** The background job that sends a scheduled message (EmailPlatform.runJobs). */
 export const SEND_SCHEDULED_JOB = 'send_scheduled'
 
@@ -360,7 +371,7 @@ export class OwleryService implements CompanyMail {
     if (!check.ok && (s.mode === 'managed' || fromAddress !== s.emailFrom.toLowerCase())) throw new MailSetupError(check.reason)
     const from = formatFrom(fromAddress, check.ok ? check.displayName : null)
     const tracking = check.ok && check.tracking
-    const ref = input.flowId ? `flow:${input.flowId}` : input.apiKey ? `api_key:${input.apiKey.id}` : null
+    const ref = sendRef(input)
     const held = await this.reputationRefusal({ origin: source, sender: fromAddress, ref })
     if (held) throw new ReputationHoldError(held)
 
@@ -384,6 +395,7 @@ export class OwleryService implements CompanyMail {
       templateId: input.templateId ?? null,
       contactId: input.contactId ?? null,
       flowId: input.flowId ?? null,
+      campaignId: input.campaignId ?? null,
       scheduledAt: input.scheduledAt ?? null,
     })
 
@@ -486,7 +498,7 @@ export class OwleryService implements CompanyMail {
       await this.deps.log.addEvent(row.id, 'failed', { error: check.reason })
       return
     }
-    const ref = row.flowId ? `flow:${row.flowId}` : row.apiKeyId ? `api_key:${row.apiKeyId}` : null
+    const ref = sendRef({ flowId: row.flowId, campaignId: row.campaignId, apiKey: row.apiKeyId ? { id: row.apiKeyId } : null })
     const held = await this.reputationRefusal({ origin: row.source, sender: row.fromAddress, ref })
     if (held) {
       await this.deps.log.updateMessage(row.id, { status: 'failed', error: held })

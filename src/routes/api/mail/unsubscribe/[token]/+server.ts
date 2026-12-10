@@ -9,8 +9,12 @@ import { emailPlatform } from '../../../../../../modules/email/platform/service'
  * form check, $lib/server/csrf); the token is the authorisation and this can
  * only unsubscribe.
  */
-export const POST: RequestHandler = async ({ params }) => {
-  const c = await emailPlatform().audience.unsubscribe(params.token)
+export const POST: RequestHandler = async ({ params, url }) => {
+  const platform = emailPlatform()
+  const c = await platform.audience.unsubscribe(params.token)
   if (!c) return json({ error: 'unknown token' }, { status: 404 })
+  // A campaign's mail names its campaign (?campaign=<id>): the unsubscribe counts for it.
+  const campaign = url.searchParams.get('campaign')
+  if (campaign) await platform.campaigns.recordUnsubscribe(campaign, params.token)
   return json({ ok: true, unsubscribed: true })
 }

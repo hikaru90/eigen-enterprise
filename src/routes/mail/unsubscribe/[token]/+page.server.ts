@@ -14,9 +14,13 @@ export const load: PageServerLoad = async ({ params }) => {
 }
 
 export const actions: Actions = {
-  default: async ({ params }) => {
-    const c = await emailPlatform().audience.unsubscribe(params.token)
+  default: async ({ params, url }) => {
+    const platform = emailPlatform()
+    const c = await platform.audience.unsubscribe(params.token)
     if (!c) error(404, 'This unsubscribe link is not valid (any more).')
+    // A campaign's link names its campaign (?campaign=<id>): the unsubscribe counts for it.
+    const campaign = url.searchParams.get('campaign')
+    if (campaign) await platform.campaigns.recordUnsubscribe(campaign, params.token)
     return { done: true }
   },
 }
