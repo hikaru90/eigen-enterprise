@@ -8,7 +8,7 @@
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'
   import SortableHead from '$lib/table/sortable-head.svelte'
   import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
-  import { STAGE_LABEL, VIA_LABEL, relativeDays } from './labels'
+  import { STAGE_LABEL, STAGE_TONE, VIA_LABEL, relativeDays } from './labels'
   import LogContactForm from './log-contact-form.svelte'
 
   /**
@@ -176,7 +176,8 @@
       class="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3"
     >
       <div class="min-w-0">
-        <h3 id={`pipeline-${group.stage}-title`} class="text-sm font-medium">
+        <h3 id={`pipeline-${group.stage}-title`} class="flex items-center gap-2 text-sm font-medium">
+          <span class="size-2.5 shrink-0 rounded-full" style:background-color={STAGE_TONE[group.stage]} aria-hidden="true"></span>
           {n + 1} · {info.label()} <span class="font-normal text-muted-foreground">— {info.gtd()}</span>
         </h3>
         <p class="text-xs text-muted-foreground">{info.hint()}</p>
