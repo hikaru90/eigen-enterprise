@@ -36,7 +36,7 @@ Rules distilled from \`email-example.html\` (Cursor / Customer.io marketing emai
     <div
       style="line-height:1;height:1em;font-size:16px;overflow:hidden"
       aria-hidden="true"
-    > </div>
+    >\u2003</div>
   </div>
   \`\`\`
 

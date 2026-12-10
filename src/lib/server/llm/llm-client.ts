@@ -941,7 +941,7 @@ async function llmChatCompletionStreamInner(input: LlmChatStreamInput): Promise<
     let finish: unknown = null
     let usage: (TokenUsage & { cost?: unknown }) | undefined
     let rootCost: unknown
-    let headers: Headers | null = null
+    let headers: Headers | null
     // The idle budget: LLM_REQUEST_TIMEOUT_MS without a byte, not for the whole (long) stream.
     const idleMs = requestTimeoutMs()
     const ac = new AbortController()

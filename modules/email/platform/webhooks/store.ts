@@ -36,7 +36,7 @@ export type WebhookCallFilter = {
   before?: Date
 }
 
-export interface WebhookStore {
+export type WebhookStore = {
   listEndpoints(): Promise<WebhookEndpointRow[]>
   getEndpoint(id: string): Promise<WebhookEndpointRow | null>
   activeEndpoints(): Promise<WebhookEndpointRow[]>
