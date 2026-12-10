@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { BoughtDomain } from '$lib/domains/contract'
 import type { ToolDescriptor } from '$lib/kernel/types'
 import { CONTACT_STATUSES } from '$lib/server/db/email-contacts.schema'
+import { LAYOUT_FORMATS, TEMPLATE_FORMATS } from '$lib/server/db/email.schema'
 import { EMAIL_MODULE_ID } from '../manifest'
 import { EmailPlatformError } from './service'
 
@@ -65,14 +66,14 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
   const byId = z.object({ id: z.uuid() }).strict()
   const onOff = z.object({ id: z.uuid(), on: z.boolean() }).strict()
   const named = z.object({ name: z.string().min(1).max(200) }).strict()
-  const layoutSave = z.object({ id: z.uuid(), name: z.string().min(1).max(200), format: z.enum(['mjml', 'html']), body: z.string() }).strict()
-  const templateCreate = z.object({ name: z.string().min(1).max(200), layoutId: z.uuid().optional() }).strict()
+  const layoutSave = z.object({ id: z.uuid(), name: z.string().min(1).max(200), format: z.enum(LAYOUT_FORMATS), body: z.string() }).strict()
+  const templateCreate = z.object({ name: z.string().min(1).max(200), layoutId: z.uuid().optional(), format: z.enum(TEMPLATE_FORMATS).optional() }).strict()
   const templateDraft = z
     .object({
       id: z.uuid(),
       name: z.string().min(1).max(200),
       subject: z.string(),
-      format: z.enum(['mjml', 'html']),
+      format: z.enum(TEMPLATE_FORMATS),
       body: z.string(),
       textBody: z.string().optional(),
       layoutId: z.uuid().optional(),
@@ -194,18 +195,23 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     // ── Templates ──────────────────────────────────────────────────────────
     write({
       name: 'email.template_create',
-      summary: 'Create a mail template (optionally inside a layout). Edit it with email.template_update.',
+      summary:
+        'Create a mail template: MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
       activity: (input: z.infer<typeof templateCreate>) => `Created the mail template ${input.name}`,
       inputSchema: templateCreate,
       handler: async (ctx, input) => {
         const p = templateCreate.parse(input)
-        const t = await (await platform()).templates.createTemplate({ name: p.name, layoutId: p.layoutId ?? null }, ctx.principal.id)
+        const t = await (await platform()).templates.createTemplate(
+          { name: p.name, layoutId: p.layoutId ?? null, ...(p.format ? { format: p.format } : {}) },
+          ctx.principal.id,
+        )
         return { id: t.id }
       },
     }),
     write({
       name: 'email.template_update',
-      summary: 'Save a mail template: name, subject, format (mjml|html), body, optional text body and layout, sample variable values.',
+      summary:
+        'Save a mail template: name, subject, format (mjml|html|owl), body, optional text body and layout, sample variable values. For format "owl" (the visual builder) the body is the builder document as a JSON string — {"owl":"v1","shell","sections":[{id,key,label,html}],"preheader","slotValues"} as email.template_get returns it in "doc"; sections come from email.template_sections; owl takes no layout.',
       activity: (input: z.infer<typeof templateDraft>) => `Saved the mail template ${input.name}`,
       inputSchema: templateDraft,
       handler: async (_ctx, input) => {

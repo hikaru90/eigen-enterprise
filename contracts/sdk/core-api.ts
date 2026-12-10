@@ -4062,6 +4062,7 @@ export type CoreApiTools = {
   }
   "email.template_create": {
     input: {
+      "format"?: "mjml" | "html" | "owl"
       "layoutId"?: string
       "name": string
     }
@@ -4083,10 +4084,21 @@ export type CoreApiTools = {
     input: Record<string, never>
     output: unknown
   }
+  "email.template_preview": {
+    input: {
+      "id": string
+      "variables"?: Record<string, string>
+    }
+    output: unknown
+  }
+  "email.template_sections": {
+    input: Record<string, never>
+    output: unknown
+  }
   "email.template_send_test": {
     input: {
       "body": string
-      "format": "mjml" | "html"
+      "format": "mjml" | "html" | "owl"
       "id": string
       "layoutId"?: string
       "name": string
@@ -4099,7 +4111,7 @@ export type CoreApiTools = {
   "email.template_update": {
     input: {
       "body": string
-      "format": "mjml" | "html"
+      "format": "mjml" | "html" | "owl"
       "id": string
       "layoutId"?: string
       "name": string
@@ -7854,6 +7866,8 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.template_delete",
   "email.template_get",
   "email.template_list",
+  "email.template_preview",
+  "email.template_sections",
   "email.template_send_test",
   "email.template_update",
   "github.app_create",

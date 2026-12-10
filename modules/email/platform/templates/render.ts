@@ -1,21 +1,33 @@
-import type { TemplateFormat } from '$lib/server/db/email.schema'
+import type { LayoutFormat, TemplateFormat } from '$lib/server/db/email.schema'
 import { brandValues, type EmailBrand } from './brand'
+import { readOwlDoc } from './owl/doc-schema'
+import type { OwlIssue, OwlSlot } from './owl/format'
 import { CONTENT_SLOT, hasOneContentSlot, substitute } from './variables'
 
 /**
- * Template rendering (Owlery's render-template-for-send, on MJML + HTML):
- * layout ∘ template → {{variables}} + {{brand.*}} → MJML compile → html, plus
- * the plain-text part. Server only (MJML is loaded lazily).
+ * Template rendering (Owlery's render-template-for-send, on MJML, HTML and
+ * Owl): layout ∘ template → {{variables}} + {{brand.*}} → MJML compile →
+ * html, plus the plain-text part. An `owl` template (the visual builder) has
+ * no layout: its doc goes through the Owl pipeline with the brand as design
+ * tokens, and its {{variables}} are filled after it (owl/render-template.ts).
+ * Server only (MJML and linkedom are loaded lazily / server side).
  */
 
 export type RenderInput = {
   template: { subject: string; format: TemplateFormat; body: string; textBody: string | null }
-  layout: { format: TemplateFormat; body: string } | null
+  layout: { format: LayoutFormat; body: string } | null
   variables: Record<string, string>
   brand: EmailBrand
 }
 
 export type RenderOutput = { subject: string; html: string; text: string }
+
+/** What the builder needs beside the html: compiler issues, each section's slots and rendered root. */
+export type OwlRenderExtras = {
+  issues: OwlIssue[]
+  sectionSlots: Record<string, OwlSlot[]>
+  sectionHtml: Record<string, string>
+}
 
 /** Why a template cannot render, in words for the person editing or sending it. */
 export class TemplateRenderError extends Error {
@@ -40,7 +52,10 @@ export function htmlToText(html: string): string {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|h[1-6]|li|tr|table|section)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&nbsp;|\u00a0/g, ' ')
+    // The preheader's filler (zero-width non-joiners, Owl emails) is invisible: no text.
+    .replace(/&zwnj;|&#8204;|\u200c/g, '')
+    .replace(/&middot;/g, '·')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
@@ -55,6 +70,7 @@ export function htmlToText(html: string): string {
 /** Template body inside the layout's {{content}} slot (before variables). */
 export function compose(templateBody: string, layout: RenderInput['layout'], format: TemplateFormat): string {
   if (!layout) return templateBody
+  if (format === 'owl') throw new TemplateRenderError('An email built in the builder carries its own frame; it takes no layout.')
   if (layout.format !== format) {
     throw new TemplateRenderError(`The layout is ${layout.format.toUpperCase()} but the template is ${format.toUpperCase()}; use one format for both.`)
   }
@@ -77,25 +93,44 @@ async function compileMjml(source: string): Promise<{ html: string; problems: st
 export async function renderTemplate(
   input: RenderInput,
   opts: { allowMissing?: boolean } = {},
-): Promise<RenderOutput & { missing: string[]; problems: string[] }> {
+): Promise<RenderOutput & { missing: string[]; problems: string[]; owl?: OwlRenderExtras }> {
   const values = { ...brandValues(input.brand), ...input.variables }
-  const composed = compose(input.template.body, input.layout, input.template.format)
-  const body = substitute(composed, values, { escape: true, keep: [CONTENT_SLOT] })
   const subject = substitute(input.template.subject, values, { escape: false })
   const text = input.template.textBody === null ? null : substitute(input.template.textBody, values, { escape: false })
-  const missing = [...new Set([...body.missing, ...subject.missing, ...(text?.missing ?? [])])]
-  if (missing.length > 0 && !opts.allowMissing) {
-    throw new TemplateRenderError(`Missing variables: ${missing.join(', ')}. Pass them in "variables" or give them a fallback like {{ ${missing[0]} | "…" }}.`, missing)
+  const refuseMissing = (body: string[]): string[] => {
+    const missing = [...new Set([...body, ...subject.missing, ...(text?.missing ?? [])])]
+    if (missing.length > 0 && !opts.allowMissing) {
+      throw new TemplateRenderError(`Missing variables: ${missing.join(', ')}. Pass them in "variables" or give them a fallback like {{ ${missing[0]} | "…" }}.`, missing)
+    }
+    return missing
   }
+  const finish = (html: string) => ({
+    subject: subject.output.replace(/[\r\n]+/g, ' ').trim(),
+    html,
+    text: text ? text.output : htmlToText(html),
+  })
+
+  if (input.template.format === 'owl') {
+    if (input.layout) throw new TemplateRenderError('An email built in the builder carries its own frame; it takes no layout.')
+    const read = readOwlDoc(input.template.body)
+    if (!read.ok) throw new TemplateRenderError(`The email cannot be read: ${read.reason}`)
+    const { renderOwlTemplate } = await import('./owl/render-template')
+    const out = await renderOwlTemplate(read.doc, values, input.brand.tokens)
+    const missing = refuseMissing(out.missing)
+    return {
+      ...finish(out.html),
+      missing,
+      problems: [],
+      owl: { issues: out.issues, sectionSlots: out.sectionSlots, sectionHtml: out.sectionHtml },
+    }
+  }
+
+  const composed = compose(input.template.body, input.layout, input.template.format)
+  const body = substitute(composed, values, { escape: true, keep: [CONTENT_SLOT] })
+  const missing = refuseMissing(body.missing)
   const compiled = input.template.format === 'mjml' ? await compileMjml(body.output) : { html: body.output, problems: [] }
   if (compiled.problems.length > 0 && !opts.allowMissing) {
     throw new TemplateRenderError('The MJML has errors; fix them in the template editor first.', [], compiled.problems)
   }
-  return {
-    subject: subject.output.replace(/[\r\n]+/g, ' ').trim(),
-    html: compiled.html,
-    text: text ? text.output : htmlToText(compiled.html),
-    missing,
-    problems: compiled.problems,
-  }
+  return { ...finish(compiled.html), missing, problems: compiled.problems }
 }

@@ -1807,6 +1807,13 @@
       "when": 1795200000265,
       "tag": "0265_oauth_app",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1795200000266,
+      "tag": "0266_mail_template_owl",
+      "breakpoints": true
     }
   ]
 }
