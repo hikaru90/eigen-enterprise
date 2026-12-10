@@ -731,7 +731,7 @@ export class CampaignService {
         }
         let mail: Awaited<ReturnType<typeof renderCampaignMail>>
         try {
-          mail = await renderCampaignMail(content, variables)
+          mail = await renderCampaignMail(content, variables, this.deps.origin)
         } catch (err) {
           if (!(err instanceof TemplateRenderError)) throw err
           await this.setRecipient(r.id, { status: 'failed', contactId: contact.id, error: err.message })

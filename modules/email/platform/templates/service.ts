@@ -3,12 +3,11 @@ import type { EmailStore, LayoutRow, TemplateRow } from '../store'
 import type { EmailBrand } from './brand'
 import { LAYOUT_FORMATS, TEMPLATE_FORMATS, type LayoutFormat, type TemplateFormat } from '$lib/server/db/email.schema'
 import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mail'
-import { renderTemplate, TemplateRenderError, type RenderOutput } from './render'
+import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
 import { hasOneContentSlot, templateVariables } from './variables'
 import { readOwlDoc } from './owl/doc-schema'
 import { owlDocTexts, serializeOwlDoc } from './owl/studio'
-import { absolutizeMailAssetUrls, hasMailAssetUrls } from '../design/asset-urls'
 
 /**
  * Templates and layouts (plan/phase-polish-1.md P-6, E-P2): CRUD, preview,
@@ -298,10 +297,7 @@ export class TemplateService {
    * what leaves the app — a sent mail, an export — must load its images without the app around it.
    */
   private absolute(out: RenderOutput): RenderOutput {
-    if (!hasMailAssetUrls(out.html) && !hasMailAssetUrls(out.text)) return out
-    if (!this.deps.origin) throw new TemplateRenderError('This mail links to files in the email asset library, but the server has no public origin to link them under (ORIGIN).')
-    const origin = this.deps.origin()
-    return { subject: out.subject, html: absolutizeMailAssetUrls(out.html, origin), text: absolutizeMailAssetUrls(out.text, origin) }
+    return withAbsoluteAssets(out, this.deps.origin)
   }
 
   /** Renders a saved template for sending; refuses missing variables and MJML problems (TemplateRenderError). */

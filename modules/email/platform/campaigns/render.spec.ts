@@ -4,6 +4,7 @@ import { TemplateRenderError } from '../templates/render'
 import { hasUnsubscribeLink, injectPreheader, renderCampaignMail, subjectVariables, withOverrides } from './render'
 
 const brand = emailBrandFromCssVars(null, 'Kindred')
+const origin = () => 'https://os.test'
 const html = (body: string, subject = 'Hi {{ firstName | "there" }}') => ({
   template: { subject, format: 'html' as const, body, textBody: null },
   layout: null,
@@ -15,6 +16,7 @@ describe('a campaign’s mail for one recipient (Owlery: renderCampaignHtmlForCo
     const out = await renderCampaignMail(
       { ...html('<p>Hi {{ firstName | "there" }}</p><a href="{{ unsubscribe_url }}">Unsubscribe</a>'), subject: null, preheader: null },
       { firstName: 'Ada', unsubscribe_url: 'https://os.test/mail/unsubscribe/tok?campaign=c1' },
+      origin,
     )
     expect(out.subject).toBe('Hi Ada')
     expect(out.html).toContain('href="https://os.test/mail/unsubscribe/tok?campaign=c1"')
@@ -24,8 +26,14 @@ describe('a campaign’s mail for one recipient (Owlery: renderCampaignHtmlForCo
 
   it('the campaign’s subject override wins and takes variables; missing ones are refused', async () => {
     const c = { ...html('<p>x {{ unsubscribe_url }}</p>'), subject: 'News for {{ firstName }}', preheader: null }
-    expect((await renderCampaignMail(c, { firstName: 'Ada', unsubscribe_url: 'u' })).subject).toBe('News for Ada')
-    await expect(renderCampaignMail(c, { unsubscribe_url: 'u' })).rejects.toBeInstanceOf(TemplateRenderError)
+    expect((await renderCampaignMail(c, { firstName: 'Ada', unsubscribe_url: 'u' }, origin)).subject).toBe('News for Ada')
+    await expect(renderCampaignMail(c, { unsubscribe_url: 'u' }, origin)).rejects.toBeInstanceOf(TemplateRenderError)
+  })
+
+  it('makes asset-library links absolute under the origin, like every template send (Owlery absolutize)', async () => {
+    const path = `/api/mail/assets/${'a'.repeat(43)}`
+    const out = await renderCampaignMail({ ...html(`<img src="${path}"><a href="{{ unsubscribe_url }}">x</a>`), subject: null, preheader: null }, { unsubscribe_url: 'u' }, origin)
+    expect(out.html).toContain(`src="https://os.test${path}"`)
   })
 
   it('an empty override keeps the template’s subject', () => {
@@ -33,7 +41,7 @@ describe('a campaign’s mail for one recipient (Owlery: renderCampaignHtmlForCo
   })
 
   it('puts the preview text first in the body of an html or MJML email, escaped', async () => {
-    const out = await renderCampaignMail({ ...html('<p>Body {{ unsubscribe_url }}</p>'), subject: null, preheader: 'Sale <now>' }, { unsubscribe_url: 'u' })
+    const out = await renderCampaignMail({ ...html('<p>Body {{ unsubscribe_url }}</p>'), subject: null, preheader: 'Sale <now>' }, { unsubscribe_url: 'u' }, origin)
     expect(out.html.indexOf('Sale &lt;now&gt;')).toBeLessThan(out.html.indexOf('Body'))
     expect(injectPreheader('<html><body class="x"><p>a</p></body></html>', 'Pre')).toBe(
       '<html><body class="x"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">Pre</div><p>a</p></body></html>',

@@ -2,7 +2,7 @@ import type { EmailBrand } from '../templates/brand'
 import type { LayoutRow, TemplateRow } from '../store'
 import { readOwlDoc } from '../templates/owl/doc-schema'
 import { serializeOwlDoc } from '../templates/owl/studio'
-import { renderTemplate, TemplateRenderError, type RenderOutput } from '../templates/render'
+import { renderTemplate, TemplateRenderError, withAbsoluteAssets, type RenderOutput } from '../templates/render'
 import { escapeHtml, templateVariables } from '../templates/variables'
 
 /**
@@ -52,12 +52,15 @@ export function subjectVariables(subject: string | null): { name: string; requir
   return subject?.trim() ? templateVariables(subject) : []
 }
 
-/** One recipient's mail; throws TemplateRenderError when a variable is missing or the email cannot compile. */
-export async function renderCampaignMail(c: CampaignContent, variables: Record<string, string>): Promise<RenderOutput> {
+/**
+ * One recipient's mail; throws TemplateRenderError when a variable is missing or the email cannot compile.
+ * Asset links (/api/mail/assets/…) are made absolute under `origin`, the same step as every template send.
+ */
+export async function renderCampaignMail(c: CampaignContent, variables: Record<string, string>, origin: () => string): Promise<RenderOutput> {
   const template = withOverrides(c)
   const out = await renderTemplate({ template, layout: c.layout, variables, brand: c.brand })
   const html = c.preheader !== null && c.preheader !== '' && template.format !== 'owl' ? injectPreheader(out.html, c.preheader) : out.html
-  return { subject: out.subject, html, text: out.text }
+  return withAbsoluteAssets({ subject: out.subject, html, text: out.text }, origin)
 }
 
 /** The check before a campaign is scheduled: the email compiles (variables may still be missing here). */
