@@ -19,7 +19,7 @@ The rest of this page is for everything else: curl, scripts, agents elsewhere.
 - The key looks like `eigen_<hex>` and is shown once. Keep it in a secret
   (e.g. `EIGEN_API_KEY`); never put it in a prompt, a log or a repo.
 - Only API keys work here. A browser session cookie gets `401`. And a key works
-  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html`, `/api/mail/analytics/*`, `/api/mail/campaigns` and `/api/mcp`; everywhere else it is ignored.
+  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html`, `/api/mail/analytics/*`, `/api/mail/campaigns`, Owlery's `/api/v1/*` (emails, contactBooks, domains, campaigns, analytics) and `/api/mcp`; everywhere else it is ignored.
 - A key cannot grant itself (or another key) "Can send mail"; only the signed-in owner can.
 
 ## Send
@@ -77,7 +77,8 @@ Limit each visitor in the app itself; the key's limit is shared by everyone who 
 
 ## Read the numbers (analytics)
 
-The same key (one with **Can send mail**) reads the mail analytics, counts only:
+The same key (one with **Can send mail**) reads the mail analytics, counts only (also at Owlery's paths
+`/api/v1/analytics/email-time-series` and `/api/v1/analytics/reputation-metrics`):
 
 ```bash
 curl -sS "https://<console-host>/api/mail/analytics/email-time-series?days=30&kind=transactional" \
@@ -109,8 +110,12 @@ A campaign sends one saved email (a template from Email › Templates or Marketi
 `templateId`) to everyone subscribed on one or more contact lists (`listIds`), now or at a set time.
 It goes out in batches at the campaign's pace; nobody gets it twice (an address on two lists gets
 it once), and people who unsubscribed, still have to confirm a double opt-in, or are on the
-suppression list are left out. The email must contain `{{ unsubscribe_url }}`. Same key and
-"Can send mail" tick as `/api/mail/send`; the tick is the consent, no approval round.
+suppression list are left out. The email must contain `{{ unsubscribe_url }}`. A campaign mails whole
+contact lists, so the key needs **Can send mail** and **Can manage mail** (Settings › API keys) and must
+belong to the owner or an admin (Owlery's FULL permission); the ticks are the consent, no approval round.
+A key limited to one sender domain sees and runs only campaigns sent from it and must name its `from`.
+The same endpoints answer at Owlery's paths too: `/api/v1/campaigns`, `/api/v1/campaigns/<id>` and
+`/api/v1/campaigns/<id>/schedule|pause|resume` (same bodies and answers).
 
 | Method and path | Body / query | Answer |
 |---|---|---|

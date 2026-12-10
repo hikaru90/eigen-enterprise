@@ -274,6 +274,13 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/mail/asset-upload POST': tool('email.asset_upload'),
   '/api/mail/to-html POST': noEffect(PREVIEW),
   // Owlery's public API v1 (API keys, src/lib/server/mail/api-v1): the same services as the email tools.
+  // Owlery's /api/v1/campaigns/*: the same handler as /api/mail/campaigns/* (src/lib/server/mail/api-campaigns-route.ts).
+  '/api/v1/campaigns POST': tool('email.campaign_create'),
+  '/api/v1/campaigns/[id] DELETE': tool('email.campaign_delete'),
+  '/api/v1/campaigns/[id] PATCH': tool('email.campaign_update'),
+  '/api/v1/campaigns/[id]/pause POST': tool('email.campaign_pause'),
+  '/api/v1/campaigns/[id]/resume POST': tool('email.campaign_resume'),
+  '/api/v1/campaigns/[id]/schedule POST': tool('email.campaign_schedule'),
   '/api/v1/contactBooks POST': transport(API_KEY_ENDPOINT),
   '/api/v1/contactBooks/[id] DELETE': transport(API_KEY_ENDPOINT),
   '/api/v1/contactBooks/[id] PATCH': transport(API_KEY_ENDPOINT),
