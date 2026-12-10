@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { OAuthError } from './errors'
 import { pkceChallenge } from './protocol'
 import { resolveClientSettings, type ClientValues } from './providers'
+import { RELAY_NOT_CONFIGURED, type RelayClient } from './relay'
 import { grantSeal } from './seal'
 import { createHostOAuth, type HostOAuthDeps } from './service'
 import { memoryOAuthStore } from './store'
@@ -39,7 +40,7 @@ const NOW = new Date('2026-12-04T12:00:00Z')
 const GSC = 'https://www.googleapis.com/auth/webmasters.readonly'
 
 function setup(
-  opts: { env?: Record<string, string | undefined>; apps?: Partial<Record<'google' | 'microsoft', ClientValues>>; handlers?: Handler[]; active?: (id: string) => boolean } = {},
+  opts: { env?: Record<string, string | undefined>; apps?: Partial<Record<'google' | 'microsoft', ClientValues>>; handlers?: Handler[]; active?: (id: string) => boolean; relay?: RelayClient | null } = {},
 ) {
   const store = memoryOAuthStore()
   const { f, calls } = fakeFetch(opts.handlers ?? [])
@@ -53,6 +54,7 @@ function setup(
     apps: { read: async (p) => opts.apps?.[p] ?? null },
     origin: 'https://os.example.com',
     isActive: async (id) => (opts.active ? opts.active(id) : true),
+    relay: opts.relay ?? null,
     now: () => clock,
     newId: () => `00000000-0000-4000-8000-00000000000${++n}`,
   }
@@ -163,7 +165,7 @@ describe('declaring and starting', () => {
     expect((err as OAuthError).code).toBe('not_configured')
     expect((err as Error).message).toBe('Google sign-in is not set up yet: an admin adds it in Settings → Sign-in apps.')
     expect(await client.providers()).toEqual([
-      { provider: 'google', label: 'Google', configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'], usesFormerNames: false, conflict: null, source: null },
+      { provider: 'google', label: 'Google', configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'], usesFormerNames: false, conflict: null, source: null, via: null, relayReason: RELAY_NOT_CONFIGURED },
     ])
   })
 

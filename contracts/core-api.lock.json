@@ -40113,6 +40113,12 @@
             },
             "type": "array"
           },
+          "relayReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "scopes": {
             "items": {
               "additionalProperties": false,
@@ -40151,6 +40157,20 @@
               "string",
               "null"
             ]
+          },
+          "via": {
+            "anyOf": [
+              {
+                "enum": [
+                  "own",
+                  "relay"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -40162,9 +40182,11 @@
           "missing",
           "provider",
           "redirectUris",
+          "relayReason",
           "scopes",
           "source",
-          "tenant"
+          "tenant",
+          "via"
         ],
         "type": "object"
       },
@@ -40238,6 +40260,12 @@
                   },
                   "type": "array"
                 },
+                "relayReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "scopes": {
                   "items": {
                     "additionalProperties": false,
@@ -40276,6 +40304,20 @@
                     "string",
                     "null"
                   ]
+                },
+                "via": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "own",
+                        "relay"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -40287,9 +40329,11 @@
                 "missing",
                 "provider",
                 "redirectUris",
+                "relayReason",
                 "scopes",
                 "source",
-                "tenant"
+                "tenant",
+                "via"
               ],
               "type": "object"
             },

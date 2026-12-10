@@ -11,6 +11,7 @@ function setup(env: Record<string, string | undefined> = {}) {
     seal: () => appSeal('master-key-for-tests'),
     env,
     origin: () => 'https://os.example.com',
+    relay: () => null,
     now: () => NOW,
   }
   return { store, deps }

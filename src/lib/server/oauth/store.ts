@@ -15,7 +15,12 @@ export type GrantRow = {
   accessExpiresAt: Date | null
   createdAt: Date
   updatedAt: Date
+  /** The way it was signed in (plan/phase-connect-relay.md §4): refresh goes the same way, never the other. */
+  via: GrantVia
 }
+
+/** own: the company's own app · relay: the makers' sign-in relay. */
+export type GrantVia = 'own' | 'relay'
 
 export type GrantTokenPatch = Pick<GrantRow, 'accessTokenSealed' | 'accessExpiresAt' | 'updatedAt'> & { refreshTokenSealed?: string }
 
@@ -30,6 +35,8 @@ export type StateRow = {
   redirectUri: string
   returnTo: string
   expiresAt: Date
+  /** Which callback may finish it: own = the provider's answer, relay = the relay's handoff (codeVerifier is then unused, ''). */
+  via: GrantVia
 }
 
 export type OAuthStore = {

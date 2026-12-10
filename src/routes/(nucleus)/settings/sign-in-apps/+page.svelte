@@ -36,7 +36,9 @@
     p.conflict
       ? m.settings_sign_in_apps_status_conflict()
       : !p.configured
-        ? m.settings_sign_in_apps_status_not_set_up()
+        ? p.via === 'relay'
+          ? m.settings_sign_in_apps_status_relay()
+          : m.settings_sign_in_apps_status_not_set_up()
         : p.source === 'server'
           ? m.settings_sign_in_apps_status_server()
           : m.settings_sign_in_apps_status_settings()
@@ -71,6 +73,25 @@
         data-testid={`sign-in-apps-${p.provider}-status`}>{statusLabel(p)}</span
       >
     </div>
+    <p
+      class="text-xs {p.via === null ? 'text-foreground/60' : 'text-foreground/80'}"
+      data-testid={`sign-in-apps-${p.provider}-via`}
+    >
+      {#if p.via === 'relay'}
+        {m.settings_sign_in_apps_via_relay()}
+      {:else if p.via === 'own'}
+        {m.settings_sign_in_apps_via_own()}
+      {:else}
+        {m.settings_sign_in_apps_via_none({ reason: p.relayReason ?? '' })}
+      {/if}
+    </p>
+    {#if p.via === 'relay'}
+      <p class="text-[11px] text-foreground/50">{m.settings_sign_in_apps_switch_note()}</p>
+    {/if}
+
+    <!-- The own-app guide and form: collapsed while eigenEnterprise's sign-in is in use. -->
+    <details class="space-y-4" open={p.via !== 'relay'} data-testid={`sign-in-apps-${p.provider}-own`}>
+      <summary class="cursor-pointer text-xs font-medium">{m.settings_sign_in_apps_own_app_summary()}</summary>
     {#if p.conflict}
       <p class="text-xs text-destructive">{p.conflict}</p>
     {/if}
@@ -201,5 +222,6 @@
         {/if}
       {/each}
     </form>
+    </details>
   </section>
 {/each}

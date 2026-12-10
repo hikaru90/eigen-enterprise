@@ -28,6 +28,8 @@ type OAuthAppEntry = {
   missing: string[]
   redirectUris: string[]
   scopes: Array<{ scope: string; usedBy: string }>
+  via: 'own' | 'relay' | null
+  relayReason: string | null
 }
 type OAuthApps = { origin: string; providers: OAuthAppEntry[] }
 

@@ -6868,12 +6868,14 @@ export type CoreApiTools = {
       "missing": Array<string>
       "provider": "google" | "microsoft"
       "redirectUris": Array<string>
+      "relayReason": string | null
       "scopes": Array<{
         "scope": string
         "usedBy": string
       }>
       "source": ("settings" | "server") | null
       "tenant": string | null
+      "via": ("own" | "relay") | null
     }
   }
   "settings.oauth_apps_get": {
@@ -6889,12 +6891,14 @@ export type CoreApiTools = {
         "missing": Array<string>
         "provider": "google" | "microsoft"
         "redirectUris": Array<string>
+        "relayReason": string | null
         "scopes": Array<{
           "scope": string
           "usedBy": string
         }>
         "source": ("settings" | "server") | null
         "tenant": string | null
+        "via": ("own" | "relay") | null
       }>
     }
   }

@@ -1,6 +1,7 @@
 import type { OAuthApps } from './apps'
 import type { GrantSeal } from './seal'
-import type { GrantRow, OAuthStore } from './store'
+import type { RelayClient } from './relay'
+import type { GrantRow, GrantVia, OAuthStore } from './store'
 import { randomUUID } from 'node:crypto'
 import { OAuthError } from './errors'
 import { accountEmail, authorizationUrl, exchangeCode, newPkce, newState, refreshAccess, type Fetch } from './protocol'
@@ -10,11 +11,14 @@ import {
   clientConfig,
   genericCallbackPath,
   identityScopes,
+  notSetUpMessage,
   parseProvider,
+  relayCallbackPath,
   resolveClientSettings,
   type Env,
   type OAuthProviderId,
 } from './providers'
+import { signInWay } from './relay'
 
 /**
  * The host OAuth service (plan/phase-seo-modules.md S5): every module connects accounts through it.
@@ -62,12 +66,17 @@ export type OAuthGrant = {
 export type OAuthProviderStatus = {
   provider: OAuthProviderId
   label: string
+  /** Whether people can connect now: the company's own app is set up, or the makers' relay offers it (via). */
   configured: boolean
+  /** The own app's server env names still unset. */
   missing: string[]
   usesFormerNames: boolean
   conflict: string | null
   /** Where the client comes from: Settings → Sign-in apps or the server env (null: not set up, or conflicting). */
   source: 'settings' | 'server' | null
+  /** How a sign-in goes now: own app, the makers' relay, or null (not available; relayReason says why). */
+  via: GrantVia | null
+  relayReason: string | null
 }
 
 export type ImportGrantInput = {
@@ -112,6 +121,8 @@ export type HostOAuth = {
     error?: string | null
     errorDescription?: string | null
   }): Promise<{ returnTo: string; grant: OAuthGrant }>
+  /** The relay's handoff on `/api/oauth/<provider>/relay?s=<state>&handoff=<id>`: redeems it (signed), stores the grant via relay. */
+  completeRelay(input: { provider: unknown; state: unknown; handoff: unknown; signedInAs: string | null }): Promise<{ returnTo: string; grant: OAuthGrant }>
 }
 
 export type HostOAuthDeps = {
@@ -125,6 +136,8 @@ export type HostOAuthDeps = {
   origin: string
   /** Whether a module is switched on (a switched-off module's sign-in does not finish). */
   isActive: (moduleId: string) => Promise<boolean>
+  /** The makers' sign-in relay at CONTRIBUTE_HUB_URL (null: no hub configured). */
+  relay: RelayClient | null
   now?: () => Date
   newId?: () => string
 }
@@ -173,6 +186,17 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
     return decl
   }
 
+  function relayOf(d: HostOAuthDeps, provider: OAuthProviderId): RelayClient {
+    if (!d.relay) throw new OAuthError('not_configured', `This ${PROVIDER_LABEL[provider]} account was connected through eigenEnterprise’s sign-in, but no makers’ hub is configured on this server (CONTRIBUTE_HUB_URL) any more: set it again, or connect the account again with your own app.`)
+    return d.relay
+  }
+
+  const scopesOf = (provider: OAuthProviderId, decl: OAuthProviderDeclaration) => [...new Set([...identityScopes(provider), ...decl.scopes])]
+
+  async function wayOf(d: HostOAuthDeps, provider: OAuthProviderId, decl: OAuthProviderDeclaration) {
+    return signInWay(await settingsOf(d, provider), d.relay, provider, scopesOf(provider, decl))
+  }
+
   async function accessToken(moduleId: string, ownerId: string, provider: OAuthProviderId): Promise<string> {
     const d = await depsOf()
     const g = await d.store.grant(moduleId, ownerId, provider)
@@ -182,7 +206,8 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       return d.seal.open(g.accessTokenSealed, g.id, 'access')
     }
     const refresh = d.seal.open(g.refreshTokenSealed, g.id, 'refresh')
-    const t = await refreshAccess(await configOf(d, provider), refresh, g.scopes, d.fetch, at)
+    // Refresh goes the way the grant came, never the other (switching ways means connecting again).
+    const t = g.via === 'relay' ? await relayOf(d, provider).refresh(provider, refresh) : await refreshAccess(await configOf(d, provider), refresh, g.scopes, d.fetch, at)
     await d.store.updateGrantTokens(g.id, {
       accessTokenSealed: d.seal.seal(t.accessToken, g.id, 'access'),
       accessExpiresAt: t.expiresAt,
@@ -204,7 +229,19 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
           return Promise.all(
             providersOf().map(async (p) => {
               const s = await settingsOf(d, p)
-              return { provider: p, label: PROVIDER_LABEL[p], configured: s.configured, missing: s.missing, usesFormerNames: s.usesFormerNames, conflict: s.conflict, source: s.source }
+              const way = await signInWay(s, d.relay, p, scopesOf(p, declaration.providers[p]!))
+              return {
+                provider: p,
+                label: PROVIDER_LABEL[p],
+                // "Can people connect": the own app or the relay (modules gate their Connect button on it).
+                configured: way.via !== null,
+                missing: s.missing,
+                usesFormerNames: s.usesFormerNames,
+                conflict: s.conflict,
+                source: s.source,
+                via: way.via,
+                relayReason: way.relayReason,
+              }
             }),
           )
         },
@@ -214,14 +251,33 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
           checkReturnTo(input.returnTo)
           if (!input.ownerId) throw new OAuthError('invalid', 'A sign-in needs the person it is for')
           const d = await depsOf()
-          const cfg = await configOf(d, provider)
           if (!d.origin.trim()) throw new Error('oauth: the console origin (ORIGIN) is not set, so there is no callback URL')
+          const scopes = scopesOf(provider, decl)
+          const way = await wayOf(d, provider, decl)
+          if (way.via === 'relay') {
+            // The instance keeps its own state (owner, module, returnTo); the relay sends the person
+            // back to /api/oauth/<provider>/relay?s=<state>&handoff=<id>, which finds it.
+            const state = newState()
+            const back = new URL(relayCallbackPath(provider), d.origin)
+            back.searchParams.set('s', state)
+            const relay = relayOf(d, provider)
+            const out = await relay.start({ provider, scopes, returnTo: back.href })
+            const expiresAt = new Date(Math.min(out.expiresAt.getTime(), nowOf(d).getTime() + STATE_TTL_MS))
+            await d.store.putState({ state, moduleId, ownerId: input.ownerId, provider, scopes, codeVerifier: '', redirectUri: back.href, returnTo: input.returnTo, expiresAt, via: 'relay' })
+            return { provider, authorizationUrl: out.authorizationUrl, expiresAt }
+          }
+          const s = await settingsOf(d, provider)
+          if (way.via === null && d.relay && !s.conflict) {
+            // Neither the own app nor the relay (a hub is configured): say what to set, and why the relay can't.
+            throw new OAuthError('not_configured', `${notSetUpMessage(provider)} eigenEnterprise’s sign-in is not available either: ${way.relayReason}`)
+          }
+          // Own app (or none and no hub: clientConfig names what is missing or conflicting, as before the relay).
+          const cfg = clientConfig(provider, s)
           const redirectUri = new URL(decl.callbackPath ?? genericCallbackPath(provider), d.origin).href
-          const scopes = [...new Set([...identityScopes(provider), ...decl.scopes])]
           const { verifier, challenge } = newPkce()
           const state = newState()
           const expiresAt = new Date(nowOf(d).getTime() + STATE_TTL_MS)
-          await d.store.putState({ state, moduleId, ownerId: input.ownerId, provider, scopes, codeVerifier: verifier, redirectUri, returnTo: input.returnTo, expiresAt })
+          await d.store.putState({ state, moduleId, ownerId: input.ownerId, provider, scopes, codeVerifier: verifier, redirectUri, returnTo: input.returnTo, expiresAt, via: 'own' })
           return { provider, authorizationUrl: authorizationUrl(cfg, { redirectUri, scopes, state, challenge }), expiresAt }
         },
         async grant(ownerId, provider) {
@@ -248,6 +304,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
             accessExpiresAt: input.accessToken ? input.accessExpiresAt : null,
             createdAt: input.createdAt,
             updatedAt: at,
+            via: 'own',
           })
           return inserted ? 'imported' : 'exists'
         },
@@ -266,7 +323,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       const d = await depsOf()
       const at = nowOf(d)
       const st = await d.store.takeState(input.state, at)
-      if (!st || st.provider !== provider) throw new OAuthError('invalid', 'This connect link expired or was used already: start connecting again.')
+      if (!st || st.provider !== provider || st.via !== 'own') throw new OAuthError('invalid', 'This connect link expired or was used already: start connecting again.')
       if (input.signedInAs !== null && input.signedInAs !== st.ownerId) {
         throw new OAuthError('forbidden', 'This connect was started by someone else: sign in as that person, or start connecting yourself.')
       }
@@ -291,6 +348,45 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
         accessExpiresAt: tokens.expiresAt,
         createdAt: existing?.createdAt ?? at,
         updatedAt: at,
+        via: 'own',
+      })
+      const grant = toGrant(row)
+      await declaration.onConnected?.(grant)
+      return { returnTo: st.returnTo, grant }
+    },
+
+    async completeRelay(input) {
+      const provider = parseProvider(input.provider)
+      if (typeof input.state !== 'string' || !input.state) throw new OAuthError('invalid', 'The sign-in answer has no state: start connecting again.')
+      if (typeof input.handoff !== 'string' || !input.handoff) throw new OAuthError('invalid', 'The sign-in answer has no handoff: start connecting again.')
+      const d = await depsOf()
+      const at = nowOf(d)
+      const st = await d.store.takeState(input.state, at)
+      if (!st || st.provider !== provider || st.via !== 'relay') throw new OAuthError('invalid', 'This connect link expired or was used already: start connecting again.')
+      if (input.signedInAs !== null && input.signedInAs !== st.ownerId) {
+        throw new OAuthError('forbidden', 'This connect was started by someone else: sign in as that person, or start connecting yourself.')
+      }
+      const declaration = declarations.get(st.moduleId)
+      if (!declaration || !(await d.isActive(st.moduleId))) {
+        throw new OAuthError('unavailable', `Module ${st.moduleId} is not running, so its sign-in can't finish: switch it on and start connecting again.`)
+      }
+      const tokens = await relayOf(d, provider).redeem(input.handoff)
+      if (tokens.provider !== provider) throw new OAuthError('upstream', `The makers’ sign-in relay handed over a ${tokens.provider} sign-in for a ${provider} connect: start connecting again.`)
+      const existing = await d.store.grant(st.moduleId, st.ownerId, provider)
+      const id = existing?.id ?? idOf(d)
+      const row = await d.store.saveGrant({
+        id,
+        moduleId: st.moduleId,
+        ownerId: st.ownerId,
+        provider,
+        scopes: st.scopes,
+        accountEmail: tokens.account,
+        refreshTokenSealed: d.seal.seal(tokens.refreshToken, id, 'refresh'),
+        accessTokenSealed: d.seal.seal(tokens.accessToken, id, 'access'),
+        accessExpiresAt: tokens.expiresAt,
+        createdAt: existing?.createdAt ?? at,
+        updatedAt: at,
+        via: 'relay',
       })
       const grant = toGrant(row)
       await declaration.onConnected?.(grant)
