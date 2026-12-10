@@ -1,7 +1,7 @@
 import type { BrainPassRecord, BrainQueueItem } from './types'
 import { describe, expect, it, vi } from 'vitest'
-import { LlmDailyCapError, LlmHttpError } from '$lib/server/llm/errors'
-import { brainIntakeConcurrency, brainItemsPerPass, passStopOf, runIntakePass, type IntakePassDeps } from './pass'
+import { LlmDailyCapError, LlmHttpError, LlmTimeoutError } from '$lib/server/llm/errors'
+import { brainIntakeConcurrency, brainItemsPerPass, isTransientFailure, passStopOf, runIntakePass, type IntakePassDeps } from './pass'
 
 const item = (n: number): BrainQueueItem => ({
   id: `i${n}`,
@@ -20,14 +20,14 @@ const item = (n: number): BrainQueueItem => ({
 
 function harness(n: number, process: (item: BrainQueueItem) => Promise<{ costUsd?: number; calls?: number }>) {
   const queue = Array.from({ length: n }, (_, i) => item(i))
-  const marked: { id: string; ok: boolean }[] = []
+  const marked: { id: string; ok: boolean; retry?: boolean }[] = []
   const released: string[] = []
   const passes: BrainPassRecord[] = []
   const deps: IntakePassDeps = {
     claim: vi.fn(async (limit: number) => queue.splice(0, limit)),
     process,
     mark: vi.fn(async (it: BrainQueueItem, r) => {
-      marked.push({ id: it.id, ok: r.ok })
+      marked.push(r.ok ? { id: it.id, ok: true } : { id: it.id, ok: false, retry: r.retry })
       return true
     }),
     release: vi.fn(async (ids: readonly string[]) => {
@@ -110,8 +110,23 @@ describe('runIntakePass', () => {
       return {}
     })
     const r = await runIntakePass(h.deps, { consumer: 'graph', concurrency: 1, limit: 6 })
-    expect(h.marked).toEqual([{ id: 'i0', ok: true }, { id: 'i1', ok: false }])
+    expect(h.marked).toEqual([{ id: 'i0', ok: true }, { id: 'i1', ok: false, retry: false }])
     expect(r).toMatchObject({ processed: 1, failed: 1, released: 4, stoppedBy: 'failure' })
+  })
+
+  // Owner, 2026-12-10 ("limit retries"): only a transport failure is tried again; a model reply that
+  // failed validation or ran out of budget would fail the same way and be paid for again.
+  it('marks only a transient failure for retry', async () => {
+    expect(isTransientFailure(new LlmHttpError(502, 'embedding provider is unavailable'))).toBe(true)
+    expect(isTransientFailure(new Error('wrapped', { cause: new LlmHttpError(503, 'down') }))).toBe(true)
+    expect(isTransientFailure(new LlmTimeoutError(60_000))).toBe(true)
+    expect(isTransientFailure(new LlmHttpError(400, 'bad request'))).toBe(false)
+    expect(isTransientFailure(new Error('Company graph extraction: the model returned no content'))).toBe(false)
+    const h = harness(1, async () => {
+      throw new LlmHttpError(502, 'down')
+    })
+    await runIntakePass(h.deps, { consumer: 'graph', concurrency: 1, limit: 1 })
+    expect(h.marked).toEqual([{ id: 'i0', ok: false, retry: true }])
   })
 
   it('records an empty pass without claiming more', async () => {

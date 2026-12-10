@@ -3,8 +3,9 @@ import type { SearchDeps, SearchRow } from './search'
 import type { BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
 import { ageProjection, dbCypherRunner } from './age'
-import { brainEntitySame } from './decision-kinds'
-import { extractCompanyGraph } from './extract'
+import { brainEntityKind, brainEntityRelation, brainEntitySame, brainGraphWorthReading } from './decision-kinds'
+import { chatContent, extractCompanyGraph, EXTRACT_MAX_TOKENS, namesMessages, parseNames, type GraphReader } from './extract'
+import type { DecisionResult } from '$lib/server/decisions/decide'
 import { pgResolverStore } from './store'
 
 /**
@@ -36,6 +37,51 @@ export async function embedAs(payer: string, text: string, task: 'brain.company_
   return asPayer(payer, () => createThoughtEmbedding(payer, text, task))
 }
 
+/**
+ * Shadow kinds with no current judge return `observed`; the graph acts on Jev's observed choice (the
+ * graph is itself in shadow, like brain.entity_same). No answer fails the item — not retried
+ * (intake/pass.ts isTransientFailure), it waits for the item's next version or brain.intake_retry.
+ */
+function jevChoice<C extends string>(r: DecisionResult<C>, kind: string): C {
+  if (r.outcome === 'decided') return r.choice
+  if (r.outcome === 'observed' && r.jev) return r.jev.choice
+  throw new Error(`${kind}: Jev gave no answer.`)
+}
+
+/** The extraction's engines for one payer (already inside asPayer): Jev for every closed set, the gateway for the names. */
+export function liveGraphReader(payer: string): GraphReader {
+  const opts = { requestedBy: payer, subjectUserId: null, judge: { none: true as const } }
+  return {
+    async worthReading(part) {
+      const { decide } = await import('$lib/server/decisions/decide')
+      return jevChoice(await decide(brainGraphWorthReading, part, opts), brainGraphWorthReading.id) === 'yes'
+    },
+    async names(part) {
+      const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
+      const response = await llmChatCompletion({
+        userId: payer,
+        messages: namesMessages(part),
+        temperature: 0,
+        responseFormat: 'json_object',
+        task: 'brain.entity_extraction',
+        contentOrigin: 'memory',
+        maxTokens: EXTRACT_MAX_TOKENS,
+      })
+      return parseNames(chatContent(response), { title: part.item.title })
+    },
+    async kinds(part, names) {
+      const { decideMany } = await import('$lib/server/decisions/decide')
+      const rs = await decideMany(brainEntityKind, names.map((name) => ({ input: { part, name } })), opts)
+      return rs.map((r) => jevChoice(r, brainEntityKind.id))
+    },
+    async relations(part, pairs) {
+      const { decideMany } = await import('$lib/server/decisions/decide')
+      const rs = await decideMany(brainEntityRelation, pairs.map((p) => ({ input: { part, ...p } })), opts)
+      return rs.map((r) => jevChoice(r, brainEntityRelation.id))
+    },
+  }
+}
+
 export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
   return {
     db,
@@ -43,7 +89,7 @@ export function liveCompilerDeps(db: AppDatabase): CompilerDeps {
     payerOf,
     embedContent: (payer, text) => embedAs(payer, text, 'brain.company_content_embedding'),
     embedLabel: (payer, label) => embedAs(payer, label, 'brain.entity_embedding'),
-    extract: (payer, item) => asPayer(payer, () => extractCompanyGraph({ payerUserId: payer, title: item.title, text: item.text })),
+    extract: (payer, item) => asPayer(payer, () => extractCompanyGraph(item, liveGraphReader(payer))),
     same: (payer) => async (mention, candidate, aliases) => {
       const { decide } = await import('$lib/server/decisions/decide')
       const r = await asPayer(payer, () =>

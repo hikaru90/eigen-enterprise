@@ -1,5 +1,5 @@
 import type { GraphProjection } from './age'
-import type { GraphExtraction } from './extract'
+import type { GraphExtraction, GraphItemRef } from './extract'
 import { brainIntakeConcurrency, brainItemsPerPass, runIntakePass } from '$lib/server/brain/intake/pass'
 import type { BrainPassRecord, BrainPassStop, BrainProcessResult, BrainQueueItem } from '$lib/server/brain/intake/types'
 import type { AppDatabase } from '$lib/server/db/context'
@@ -13,7 +13,7 @@ import { compiledVersion, removeContent, writeContent } from './store'
  * job-queue tick (./tick.ts). Per item version, idempotent:
  *
  *   deleted → remove its content (mentions + activity cascade) and its projection;
- *   otherwise → embed + extract (gateway) → resolve each name (resolve.ts: members by structure,
+ *   otherwise → embed + extract (Jev gate, names from the gateway, Jev kinds + relations) → resolve each name (resolve.ts: members by structure,
  *   then key / alias / Jev) → write content, mentions, activity (one transaction) → project to AGE.
  *
  * A version the graph already holds is not compiled again. A pass (../intake/pass.ts) claims up to
@@ -33,7 +33,8 @@ export type CompilerDeps = {
   embedContent: (payer: string, text: string) => Promise<number[]>
   /** An entity label's vector (gateway embedding). */
   embedLabel: (payer: string, label: string) => Promise<number[]>
-  extract: (payer: string, item: { title: string; text: string }) => Promise<GraphExtraction>
+  /** Jev gate, the names (gateway), Jev kinds and relations (extract.ts); `id`/`source` go to the decision log. */
+  extract: (payer: string, item: GraphItemRef) => Promise<GraphExtraction>
   same: (payer: string) => ResolverDeps['same']
   seal: (item: BrainQueueItem, plaintext: string) => Promise<string>
   projection: GraphProjection
@@ -70,7 +71,7 @@ export async function compileItem(deps: CompilerDeps, item: BrainQueueItem, coun
     return fn(...a)
   }
   const embedding = await counted(deps.embedContent)(payer, plaintext)
-  const extraction = await counted(deps.extract)(payer, { title: item.title, text: item.text })
+  const extraction = await counted(deps.extract)(payer, { id: item.id, source: `${item.sourceModule}.${item.sourceKind}`, title: item.title, text: item.text })
   const resolver: ResolverDeps = { store: deps.store, embed: counted((label: string) => deps.embedLabel(payer, label)), same: counted(deps.same(payer)) }
 
   const byName = new Map<string, GraphEntity>()

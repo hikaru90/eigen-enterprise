@@ -1,6 +1,6 @@
 import type { BrainConsumer, BrainPassRecord, BrainPassStop, BrainProcessResult, BrainQueueItem } from './types'
 import { backgroundPoolMax } from '$lib/server/db/pool-config'
-import { isLlmDailyCapError, isLlmHttpError } from '$lib/server/llm/errors'
+import { isLlmDailyCapError, isLlmHttpError, isLlmTimeoutError } from '$lib/server/llm/errors'
 import { brainErrorMessage } from '../error-message'
 
 /**
@@ -12,7 +12,8 @@ import { brainErrorMessage } from '../error-message'
  *   pass's own spend / model-call cap → `budget`;
  * - the provider answers rate-limited (HTTP 429) → `rate_limited`;
  * - an item fails for any other reason → `failure` (that item is marked failed; a broken provider
- *   costs one failure per pass, not the whole queue).
+ *   costs one failure per pass, not the whole queue). Only a transient failure is tried again
+ *   (isTransientFailure); any other ends the item's attempts until its next version.
  *
  * Items already running finish. The item that hit the cap or the rate limit and every item not yet
  * started are released unmarked: they stay queued for the next pass, their attempts untouched.
@@ -46,6 +47,21 @@ export function passStopOf(err: unknown): Exclude<BrainPassStop, 'failure'> | nu
     e = typeof e === 'object' && 'cause' in e ? (e as { cause?: unknown }).cause : undefined
   }
   return null
+}
+
+/**
+ * Whether trying the same item version again can succeed: only a transient transport failure (the
+ * provider's 5xx or 408, a timeout), found by type along the cause chain, never by message text.
+ * Everything else (a model reply that failed validation or ran out of budget, a bug) would fail the
+ * same way and be paid for again.
+ */
+export function isTransientFailure(err: unknown): boolean {
+  if (isLlmTimeoutError(err)) return true
+  for (let e: unknown = err, guard = 0; e && guard < 8; guard += 1) {
+    if (isLlmHttpError(e) && (e.status >= 500 || e.status === 408)) return true
+    e = typeof e === 'object' && 'cause' in e ? (e as { cause?: unknown }).cause : undefined
+  }
+  return false
 }
 
 export async function runIntakePass(deps: IntakePassDeps, opts: IntakePassOptions): Promise<IntakePassResult> {
@@ -83,9 +99,10 @@ export async function runIntakePass(deps: IntakePassDeps, opts: IntakePassOption
         }
         r.failed += 1
         const message = brainErrorMessage(err)
-        console.error(`[brain-${opts.consumer}] compile failed`, { item: label(item), message })
+        const retry = isTransientFailure(err)
+        console.error(`[brain-${opts.consumer}] compile failed`, { item: label(item), message, retry })
         stop('failure')
-        await deps.mark(item, { ok: false, error: message })
+        await deps.mark(item, { ok: false, error: message, retry })
         continue
       }
       r.spentUsd += outcome.costUsd ?? 0

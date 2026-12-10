@@ -68,7 +68,7 @@ describe('runWikiPass', () => {
       throw new Error('provider down')
     })
     expect(await runWikiPass(d, { limit: 10, spendCapUsd: 1 })).toEqual({ compiled: 0, failed: 1, spentUsd: 0, capped: false, released: 1, stoppedBy: 'failure' })
-    expect(d.marked).toEqual([['a', 1, { ok: false, error: 'provider down' }]])
+    expect(d.marked).toEqual([['a', 1, { ok: false, error: 'provider down', retry: false }]])
   })
 
   it('the payer’s AI cap stops the pass with the item still queued, not failed', async () => {

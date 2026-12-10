@@ -58,36 +58,14 @@ export const brainMetaLevel = defineDecisionKind<BrainQueueItem, BrainMetaLevel>
 })
 
 // ─── documents ───────────────────────────────────────────────────────────────
-
-export type MemoryDocumentSnapshot = {
-  driveFileId: string
-  ownerId: string
-  title: string
-  body: string
-  visibility: 'company' | 'private'
-  updatedAt: Date
-}
+//
+// A Memory document is a Markdown file in Drive, and Drive reports it to the brain as that file
+// (modules/drive/brain-report.ts, audience from its grants). Memory reported it a second time until
+// 2026-12-10 — every document reached the graph and the wiki twice (cost, duplicate pages). Memory
+// now reports no document; the backfill only withdraws what it reported before (migration 0267
+// already did so once on upgrade).
 
 const documentKey = (driveFileId: string) => ({ sourceModule: MODULE, sourceKind: 'document', sourceId: driveFileId })
-
-/**
- * The report for a document as it is now. `version` defaults to its updated_at; pass a newer one
- * (Date.now()) for a change that does not touch updated_at (the visibility switch).
- */
-export function memoryDocumentReport(doc: MemoryDocumentSnapshot, version = doc.updatedAt.getTime()): BrainItemReport {
-  if (doc.visibility !== 'company') return { op: 'delete', key: documentKey(doc.driveFileId), version }
-  const item: BrainItem = {
-    ...documentKey(doc.driveFileId),
-    version,
-    ownerUserId: doc.ownerId,
-    audience: { kind: 'company' },
-    title: doc.title,
-    text: doc.body,
-    occurredAt: doc.updatedAt,
-    ref: `/m/drive/file/${doc.driveFileId}`,
-  }
-  return { op: 'upsert', item }
-}
 
 export function memoryDocumentDeleted(driveFileId: string, version = Date.now()): BrainItemReport {
   return { op: 'delete', key: documentKey(driveFileId), version }
@@ -191,49 +169,12 @@ export async function reconcileMemoryProjects(db?: AppDatabase): Promise<number>
 
 // ─── backfill ────────────────────────────────────────────────────────────────
 
-export type MemoryBackfillDeps = {
-  /** Every company-visible document with its text (live: the index rows + each body read from Drive as its owner). */
-  companyDocuments: (db: AppDatabase) => Promise<MemoryDocumentSnapshot[]>
-}
-
-async function liveCompanyDocuments(db: AppDatabase): Promise<MemoryDocumentSnapshot[]> {
-  const { eq } = await import('drizzle-orm')
-  const { memoryDocument } = await import('$lib/server/db/schema')
-  const { readMemoryDocumentBody } = await import('$lib/server/text-files/service')
-  const rows = await db
-    .select({
-      driveFileId: memoryDocument.driveFileId,
-      ownerId: memoryDocument.userId,
-      title: memoryDocument.title,
-      updatedAt: memoryDocument.updatedAt,
-    })
-    .from(memoryDocument)
-    .where(eq(memoryDocument.visibility, 'company'))
-  const out: MemoryDocumentSnapshot[] = []
-  for (const r of rows) {
-    const body = await readMemoryDocumentBody(r.ownerId, r.driveFileId)
-    // Gone from Drive: not company content any more (the reconcile below reports it deleted).
-    if (body === null) continue
-    out.push({ ...r, body, visibility: 'company' })
-  }
-  return out
-}
-
-/** Reports every company document and project once (idempotent); returns how many reports changed something or not. */
-export async function backfillMemory(
-  db?: AppDatabase,
-  deps: MemoryBackfillDeps = { companyDocuments: liveCompanyDocuments },
-): Promise<{ documents: number; projects: number }> {
+/** Withdraws every document Memory reported before (see above) and reconciles every company project; returns how many reports were sent. */
+export async function backfillMemory(db?: AppDatabase): Promise<{ documents: number; projects: number }> {
   const { brainIntakeDb, reportToBrain } = await import('$lib/server/brain/intake/port')
   const { liveSourceVersions } = await import('$lib/server/brain/intake/store')
   const handle = db ?? (await brainIntakeDb())
-  const docs = await deps.companyDocuments(handle)
-  const reports = reconcileReports(
-    docs.map((d) => ({ ...d, id: d.driveFileId })),
-    await liveSourceVersions(handle, MODULE, 'document'),
-    (d) => memoryDocumentReport(d),
-    (id, version) => memoryDocumentDeleted(id, version),
-  )
+  const reports = [...(await liveSourceVersions(handle, MODULE, 'document'))].map(([id, version]) => memoryDocumentDeleted(id, version + 1))
   if (reports.length > 0) await reportToBrain(reports, handle)
   return { documents: reports.length, projects: await reconcileMemoryProjects(handle) }
 }

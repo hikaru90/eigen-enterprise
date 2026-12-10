@@ -73,9 +73,9 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
         FROM brain_item WHERE source_id = ${id('known')}`)
       await reportToBrain({ op: 'delete', key: { sourceModule: 'drive', sourceKind: 'document', sourceId: id('gone') }, version: 11 }, tx)
       const mine = (items: { sourceId: string }[]) => items.map((x) => x.sourceId).filter((x) => x.startsWith(`full_${tag}`)).sort()
-      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { onlyKnown: true }))).toEqual([id('gone'), id('known')])
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { onlyKnown: true, settleMs: 0 }))).toEqual([id('gone'), id('known')])
       // After an upgrade the waiting item is picked up.
-      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([id('new')])
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))).toEqual([id('new')])
     })
   })
 
@@ -97,7 +97,7 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
     await inRolledBackTx(async (tx) => {
       await reportToBrain({ op: 'upsert', item: item() }, tx)
       const [queued] = (await nextItemsFor('graph', 500, tx)).filter((q) => q.sourceId === key.sourceId)
-      expect(await markProcessed('graph', queued!.id, queued!.version, { ok: false, error: 'value too long (code 22001)' }, tx)).toBe(true)
+      expect(await markProcessed('graph', queued!.id, queued!.version, { ok: false, error: 'value too long (code 22001)', retry: true }, tx)).toBe(true)
       const graph = (await brainFailedItems({ consumer: 'graph', limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)
       expect(graph).toEqual([
         expect.objectContaining({ consumer: 'graph', sourceModule: 'memory', sourceKind: 'document', ref: item().ref, version: 10, attempts: 1, retrying: true, error: 'value too long (code 22001)' }),
@@ -114,7 +114,7 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       await reportToBrain({ op: 'upsert', item: item() }, tx)
       for (const consumer of ['graph', 'wiki'] as const) {
         const [queued] = (await nextItemsFor(consumer, 500, tx)).filter((q) => q.sourceId === key.sourceId)
-        for (let i = 0; i < 5; i++) await markProcessed(consumer, queued!.id, queued!.version, { ok: false, error: 'boom' }, tx)
+        for (let i = 0; i < 5; i++) await markProcessed(consumer, queued!.id, queued!.version, { ok: false, error: 'boom', retry: true }, tx)
       }
       const mine = async (consumer: 'graph' | 'wiki') => (await brainFailedItems({ consumer, limit: 200 }, tx)).filter((f) => f.sourceId === key.sourceId)
       expect((await mine('graph'))[0]).toMatchObject({ attempts: 5, retrying: false })
@@ -144,9 +144,36 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       const again = (await nextItemsFor('graph', 500, tx)).find((i) => i.id === q!.id)
       expect(again).toMatchObject({ version: 11, text: 'Per seat, yearly.' })
 
-      // A failure is retried (stays on the queue) and counted.
-      expect(await markProcessed('graph', q!.id, 11, { ok: false, error: 'boom' }, tx)).toBe(true)
+      // A transient failure is retried (stays on the queue) and counted.
+      expect(await markProcessed('graph', q!.id, 11, { ok: false, error: 'boom', retry: true }, tx)).toBe(true)
       expect((await nextItemsFor('graph', 500, tx)).some((i) => i.id === q!.id)).toBe(true)
+    })
+  })
+
+  // Owner, 2026-12-10 ("limit retries"): a failure that would fail the same way again (a model reply
+  // that failed validation, ran out of budget) ends the item's attempts at once — no paid repeats.
+  it('a failure that is not transient is not retried until a new version', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item() }, tx)
+      const [q] = (await nextItemsFor('graph', 500, tx)).filter((i) => i.sourceId === key.sourceId)
+      expect(await markProcessed('graph', q!.id, 10, { ok: false, error: 'the model returned no content', retry: false }, tx)).toBe(true)
+      expect((await nextItemsFor('graph', 500, tx)).some((i) => i.id === q!.id)).toBe(false)
+      expect((await brainFailedItems({ consumer: 'graph', limit: 200 }, tx)).find((f) => f.sourceId === key.sourceId)).toMatchObject({ attempts: 5, retrying: false })
+      expect(await reportToBrain({ op: 'upsert', item: item({ version: 11 }) }, tx)).toEqual(['updated'])
+      expect((await nextItemsFor('graph', 500, tx)).some((i) => i.id === q!.id)).toBe(true)
+    })
+  })
+
+  // Owner, 2026-12-10 (cut the brain's cost): a changed item waits BRAIN_SETTLE_MS unchanged before a
+  // compiler claims it, so a document saved many times while written is compiled once.
+  it('claims a changed item only once it settled; a deletion at once', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain({ op: 'upsert', item: item() }, tx)
+      const fresh = await claimItemsFor(tx, 'graph', 500)
+      expect(fresh.some((i) => i.sourceId === key.sourceId)).toBe(false)
+      expect((await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 })).some((i) => i.sourceId === key.sourceId)).toBe(true)
+      await reportToBrain({ op: 'delete', key, version: 11 }, tx)
+      expect((await claimItemsFor(tx, 'wiki', 500)).some((i) => i.sourceId === key.sourceId)).toBe(true)
     })
   })
 
@@ -312,20 +339,20 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
     await inRolledBackTx(async (tx) => {
       const mine = (items: { sourceId: string }[]) => items.filter((i) => i.sourceId.startsWith(`claim_${tag}`)).map((i) => i.sourceId).sort()
       for (const n of [1, 2, 3]) await reportToBrain({ op: 'upsert', item: item({ sourceId: `claim_${tag}_${n}` }) }, tx)
-      const first = mine(await claimItemsFor(tx, 'graph', 500))
+      const first = mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))
       expect(first).toEqual([`claim_${tag}_1`, `claim_${tag}_2`, `claim_${tag}_3`])
       // A second pass meanwhile gets none of them (no double processing); the wiki's queue is its own.
-      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([])
-      expect(mine(await claimItemsFor(tx, 'wiki', 500))).toHaveLength(3)
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))).toEqual([])
+      expect(mine(await claimItemsFor(tx, 'wiki', 500, undefined, { settleMs: 0 }))).toHaveLength(3)
       const claimed = (await nextItemsFor('graph', 500, tx)).filter((i) => i.sourceId.startsWith(`claim_${tag}`))
       const [one, two] = [claimed.find((i) => i.sourceId.endsWith('_1'))!, claimed.find((i) => i.sourceId.endsWith('_2'))!]
       // Released (a pass stopped early): queued again, attempts untouched, not failed.
       await releaseClaims(tx, 'graph', [one.id])
       expect(await brainFailedItems({ consumer: 'graph', limit: 200 }, tx)).not.toContainEqual(expect.objectContaining({ sourceId: one.sourceId }))
-      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([`claim_${tag}_1`])
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))).toEqual([`claim_${tag}_1`])
       // A failed item is claimable again once marked (its lease ends with the mark).
       await markProcessed('graph', two.id, two.version, { ok: false, error: 'boom' }, tx)
-      expect(mine(await claimItemsFor(tx, 'graph', 500))).toEqual([`claim_${tag}_2`])
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))).toEqual([`claim_${tag}_2`])
     })
   })
 
@@ -335,7 +362,7 @@ describe.skipIf(!url)('brain intake (Postgres)', () => {
       const mine = (items: { sourceId: string }[]) => items.filter((i) => i.sourceId === `lease_${tag}`)
       expect(mine(await claimItemsFor(tx, 'graph', 500, 1))).toHaveLength(1)
       await tx.execute(sql_`select pg_sleep(0.01)`)
-      expect(mine(await claimItemsFor(tx, 'graph', 500))).toHaveLength(1)
+      expect(mine(await claimItemsFor(tx, 'graph', 500, undefined, { settleMs: 0 }))).toHaveLength(1)
     })
   })
 

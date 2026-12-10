@@ -4,7 +4,6 @@ import { memoryManifest } from './manifest'
 import {
   MEMORY_BRAIN_KINDS,
   memoryDocumentDeleted,
-  memoryDocumentReport,
   memoryProjectItem,
   reconcileReports,
 } from './brain-report'
@@ -26,15 +25,12 @@ describe('memory → brain reports', () => {
     expect(memoryManifest.toolNamespaces).toContain('brain')
   })
 
-  it('a company document is an upsert with company audience; a private one a delete', () => {
-    const r = memoryDocumentReport(doc)
-    expect(parseBrainItemReport(r)).toEqual(r)
-    expect(r).toMatchObject({
-      op: 'upsert',
-      item: { sourceModule: 'memory', sourceKind: 'document', sourceId: 'f1', version: doc.updatedAt.getTime(), ownerUserId: 'u1', audience: { kind: 'company' }, text: 'Per seat.', ref: '/m/drive/file/f1' },
-    })
-    expect(memoryDocumentReport({ ...doc, visibility: 'private' }, 99)).toEqual({ op: 'delete', key: { sourceModule: 'memory', sourceKind: 'document', sourceId: 'f1' }, version: 99 })
-    expect(memoryDocumentDeleted('f1', 5)).toMatchObject({ op: 'delete', version: 5 })
+  // 2026-12-10: a document reaches the brain once, as the Drive file it is (modules/drive/brain-report.ts);
+  // Memory only withdraws what it reported before.
+  it('Memory withdraws a document it reported before; it reports none of its own', async () => {
+    expect(memoryDocumentDeleted('f1', 5)).toEqual({ op: 'delete', key: { sourceModule: 'memory', sourceKind: 'document', sourceId: 'f1' }, version: 5 })
+    expect(parseBrainItemReport(memoryDocumentDeleted('f1', 5))).toEqual(memoryDocumentDeleted('f1', 5))
+    expect('memoryDocumentReport' in (await import('./brain-report'))).toBe(false)
   })
 
   it('a project is its name, status and deadline, with its id as an entity hint', () => {

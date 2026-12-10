@@ -2,6 +2,22 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Brain cost: Jev decides, the LLM only copies names; no paid retries (on main, not released)
+
+- **Asked for (owner):** the company brain cost ~$11 in a week on one.eigenenterprise.app ($7 graph entities, $3.30 wiki pages), $2 today; "use decision models where you can and as little LLM as possible … reduce the cost by 10x".
+- **Found (ee-one, settings.ai_usage_overview + brain.intake_failures, Dec 3–10):** `brain.entity_extraction` 1,409 calls, 0.9M prompt vs **4.2M completion** tokens — a reasoning model (DeepSeek V4.1 Flash on Opper) thinking ~3–4k tokens per item to emit a ≤16-entity JSON, for every chat message (598 of 717 intake items are messages). 22 items died on "the model returned no content" (budget 16384 spent thinking) and each was **retried 5×** (≈1.8M tokens, ≈$3); ~55 co-worker messages failed 5× after the paid call (already-fixed hint bug). Wiki: today 137 `brain.wiki_compile` calls but ~13 kept pages — 5 items failed validation (index_line > 400 chars, title null) or Jev (`wiki_contradicts` no answer) and each retry rewrote every touched page, rolled back. Every Memory document reached the brain twice (as `memory/document` and as the Drive file it is) → double compiles, duplicate `-2`/`-3` wiki pages.
+- **Built:**
+  1. Graph extraction split by decision shape (`src/lib/server/brain/graph/extract.ts`): per part, Jev `brain.graph_worth_reading` (yes/no) first — chatter never reaches an LLM; then the LLM only copies names out (`{"names":[…]}`, no kinds, no verbs); Jev `brain.entity_kind` (kinds + `none`) per name and `brain.entity_relation` (verbs + `none`) per ordered pair, batched (decideMany). New kinds in `graph/decision-kinds.ts` + the catalog, shadow and acted on like `brain.entity_same` (the graph serves no turn yet).
+  2. Retries only for transient failures (`intake/pass.ts isTransientFailure`: provider 5xx/408, timeout, by type). Anything else ends the item's attempts at once (`BrainProcessResult.retry`, `markProcessed` sets attempts to the max); it waits for its next version or brain.intake_retry.
+  3. Settle window (`BRAIN_SETTLE_MS` = 5 min, `claimItemsFor`): a changed item is compiled once it went 5 min unchanged; deletions at once; brain.intake_retry back-dates so the next pass takes it.
+  4. Memory reports no documents any more; Drive's reconcile reports each once with its real audience. `drizzle/0267_brain_memory_documents_once.sql` withdraws the existing `memory/document` items once (both compilers forget them; Drive's copy stays). The memory backfill now only withdraws.
+  5. Wiki write prompt: `title` required (never null) for a new page and in file mode; `index_line` ≤ 300 chars (schema still 400).
+- **Decisions (owner may veto):** names-call budget 16384 → 8192 (a runaway costs it once, not 5×); relations among the first 8 entities of a part (≤56 Jev questions, 7 calls); a Jev "no answer" is not retried (cheap to requeue by hand, expensive to repeat after the paid names call); no `reasoning_effort` sent — Opper's support for it is unconfirmed (no doc, no live check), and an unknown parameter could break every call. Memory's own thought enrichment (also task `brain.entity_extraction`, ~50 calls/week) left as is.
+- **Expected:** most messages cost one Jev call (~$0.00004) instead of a ~$0.005 reasoning call; no 5× repeats; documents compiled once per edit burst and once instead of twice → the brain's weekly cost down ~10× on this week's mix. Verify on ee-one's AI usage after the next release.
+- **Not removed:** every report still reaches the brain (Drive covers Memory documents).
+- **Open:** `brain.wiki_contradicts` gets no answer from Jev for some long documents (3 items today) — likely the batch's state size; not investigated. Assistant turn cost (~55k prompt tokens per call) runs in a separate session.
+- **Tests:** specs updated (extract, intake store pg, pass, wiki worker, memory brain-report), not run (owner 2026-12-09: tests at release only).
+
 ## 2026-12-10 — Email › Marketing mail › Emails: Owlery's visual email builder (branch `t3/owl-visual-email-builder`, not merged)
 
 - **Asked for:** port Owlery's current visual builder (OwlStudio + the "Owl HTML" library) so the owner builds marketing emails visually (P-6 had left "Owlery's visual block builder" not done).

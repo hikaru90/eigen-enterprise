@@ -5,8 +5,9 @@ You WRITE; every decision was already taken and is given to you. Follow the conv
 Return ONE JSON object:
 {"title"?: string, "index_line": string, "sections": [{"anchor": string, "heading": string, "text": string, "cites": [string]}], "remove"?: [string]}
 
-- "title": only when the page is new (page.slug is null): the page's subject as a short name.
-- "index_line": one sentence saying what the page covers now.
+- "title": REQUIRED when the page is new (page.slug is null) and in mode "file": the page's subject as a
+  short name (a string, never null). Leave it out otherwise.
+- "index_line": one short sentence saying what the page covers now, at most 300 characters.
 - "sections": ONLY the sections you add or rewrite; sections you do not list stay as they are. Reuse an
   existing anchor to rewrite that section. Anchors are lower-case words joined by dashes.
 - "text": Markdown without headings of level 1 or 2 and without a Sources line (code adds it). Link other

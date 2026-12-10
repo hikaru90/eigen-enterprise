@@ -25,8 +25,19 @@ import {
  * the kernel writes the intake); the pg specs pass a rolled-back transaction.
  */
 
-/** A failed item is retried by its compiler until it failed this many times; then it waits for a new version. */
+/**
+ * A transiently failed item (BrainProcessResult.retry) is retried by its compiler until it failed
+ * this many times; then it waits for a new version. Any other failure ends the item's attempts at
+ * once: it waits for a new version or brain.intake_retry.
+ */
 export const BRAIN_MAX_ATTEMPTS = 5
+
+/**
+ * A changed item waits this long without a further change before a compiler takes it (deletions go
+ * at once): a document saved every few seconds while someone writes is compiled once, when the
+ * writing settles, not once per save (owner, 2026-12-10: cut the brain's cost 10x).
+ */
+export const BRAIN_SETTLE_MS = 5 * 60 * 1000
 
 type Row = typeof brainItem.$inferSelect
 
@@ -172,8 +183,11 @@ export async function claimItemsFor(
   consumer: BrainConsumer,
   limit: number,
   leaseMs: number = BRAIN_CLAIM_LEASE_MS,
-  /** `onlyKnown`: only items the brain already holds, and deletions (the plan's memory limit is reached). */
-  opts: { onlyKnown?: boolean } = {},
+  /**
+   * `onlyKnown`: only items the brain already holds, and deletions (the plan's memory limit is reached).
+   * `settleMs`: a live item is taken only once it went this long unchanged (BRAIN_SETTLE_MS); 0 in specs.
+   */
+  opts: { onlyKnown?: boolean; settleMs?: number } = {},
 ): Promise<BrainQueueItem[]> {
   const n = Math.max(1, Math.min(limit, 500))
   const s = brainItemConsumerState
@@ -184,6 +198,10 @@ export async function claimItemsFor(
       where c.consumer = ${consumer}
         and (c.status = 'pending' or (c.status = 'failed' and c.attempts < ${BRAIN_MAX_ATTEMPTS}))
         and (c.claimed_until is null or c.claimed_until < clock_timestamp())
+        and (
+          c.updated_at < clock_timestamp() - make_interval(secs => ${(opts.settleMs ?? BRAIN_SETTLE_MS) / 1000})
+          or exists (select 1 from brain_item d where d.id = c.item_id and d.deleted_at is not null)
+        )
         ${opts.onlyKnown ? sql`and (exists (select 1 from brain_content b where b.item_id = c.item_id) or exists (select 1 from brain_item i where i.id = c.item_id and i.deleted_at is not null))` : sql``}
       order by c.updated_at asc, c.item_id asc
       limit ${n}
@@ -269,7 +287,7 @@ export async function markProcessed(
       ...(result.ok
         ? { status: 'processed' as const, processedVersion: version, error: null }
         : { status: 'failed' as const, error: result.error.slice(0, 2000) }),
-      attempts: sql`${brainItemConsumerState.attempts} + 1`,
+      attempts: result.ok || result.retry ? sql`${brainItemConsumerState.attempts} + 1` : BRAIN_MAX_ATTEMPTS,
       updatedAt: sql`now()`,
       claimedUntil: null,
     })
@@ -447,7 +465,8 @@ export async function failedItems(db: AppDatabase, opts: { consumer?: BrainConsu
 export async function requeueFailed(db: AppDatabase, opts: { consumer?: BrainConsumer }): Promise<number> {
   const rows = await db
     .update(brainItemConsumerState)
-    .set({ status: 'pending', attempts: 0, error: null, claimedUntil: null, updatedAt: new Date() })
+    // A retry is not a change: back-dated past the settle window so the next pass takes it.
+    .set({ status: 'pending', attempts: 0, error: null, claimedUntil: null, updatedAt: new Date(Date.now() - BRAIN_SETTLE_MS) })
     .where(and(eq(brainItemConsumerState.status, 'failed'), opts.consumer ? eq(brainItemConsumerState.consumer, opts.consumer) : undefined))
     .returning({ itemId: brainItemConsumerState.itemId })
   return rows.length

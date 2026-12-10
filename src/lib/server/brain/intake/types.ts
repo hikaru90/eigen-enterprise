@@ -84,8 +84,13 @@ export type BrainQueueItem = BrainItem & {
   deleted: boolean
 }
 
-/** What a compiler reports back for one item at one version. */
-export type BrainProcessResult = { ok: true } | { ok: false; error: string }
+/**
+ * What a compiler reports back for one item at one version. A failure says whether trying the same
+ * version again can succeed (`retry`): only a transient transport failure can (a provider 5xx, a
+ * timeout); a model answer that failed validation, a reply that ran out of budget or any other
+ * error fails the same way again and would only be paid for again (owner, 2026-12-10: "limit retries").
+ */
+export type BrainProcessResult = { ok: true } | { ok: false; error: string; retry: boolean }
 
 /**
  * Why a compiler pass stopped before its items ran out: the AI budget cap was reached (the payer's

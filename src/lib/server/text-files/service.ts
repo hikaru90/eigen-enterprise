@@ -17,8 +17,6 @@ import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { MemoryReadOnlyError } from '$lib/server/memory/memory-read-only'
 import { buildLexicalTsQuery } from '$lib/server/retrieval/lexical'
 import type { DriveFilesPort, DriveGrantEntry } from '$lib/ports/drive'
-import type { BrainItemReport } from '$lib/server/brain/intake/types'
-import type * as MemoryBrainReport from '../../../../modules/memory/brain-report'
 
 /**
  * Memory's documents are Drive files (wish f3fc516e, drizzle/0191): each one a
@@ -28,6 +26,10 @@ import type * as MemoryBrainReport from '../../../../modules/memory/brain-report
  * shared/private switch, the lexical text it searches) under the same RLS as
  * the old text_file table, so a private document stays its owner's alone in
  * the brain — no admin or owner override. The text itself is read from Drive.
+ *
+ * The company brain takes a document in as the Drive file it is (modules/drive/brain-report.ts, with
+ * its audience from the Drive grants); Memory reports no document of its own. It did until
+ * 2026-12-10, and every document then reached the brain twice (cost, duplicate wiki pages).
  *
  * The function names and record shapes stay those of the text-file API, so
  * the memory.*text_file* tools, the brain and the routes keep working; `id`
@@ -178,14 +180,6 @@ function idCondition(id: string): SQL {
  * The document's text as the reader may read it in Drive; null when Drive no
  * longer shows it to them (trashed, deleted or unshared there).
  */
-/**
- * Tells the company brain what happened to a document (modules/memory/brain-report.ts, plan/phase-brain-wiki.md
- * W1): company documents are reported, a private or deleted one as a delete. Loaded on first use.
- */
-async function reportDocument(report: (m: typeof MemoryBrainReport) => BrainItemReport | BrainItemReport[]): Promise<void> {
-  const m = await import('../../../../modules/memory/brain-report')
-  await m.reportMemoryToBrain(report(m))
-}
 
 /** A document's text as its owner reads it (null = gone from Drive); the brain's backfill reads it here. */
 export function readMemoryDocumentBody(ownerId: string, fileId: string): Promise<string | null> {
@@ -290,9 +284,6 @@ export async function createTextFile(
       ...(input.at ?? {}),
     })
     .returning(INDEX_COLUMNS)
-  await reportDocument((m) =>
-    m.memoryDocumentReport({ driveFileId: row.id, ownerId: userId, title, body, visibility, updatedAt: row.updatedAt }),
-  )
   return toRecord(userId, row, body)
 }
 
@@ -315,16 +306,6 @@ async function saveDocument(
     })
     .where(and(eq(memoryDocument.driveFileId, current.id), eq(memoryDocument.userId, userId)))
     .returning(INDEX_COLUMNS)
-  await reportDocument((m) =>
-    m.memoryDocumentReport({
-      driveFileId: row.id,
-      ownerId: userId,
-      title: row.title,
-      body: next.body,
-      visibility: row.visibility,
-      updatedAt: row.updatedAt,
-    }),
-  )
   return toRecord(userId, row, next.body)
 }
 
@@ -391,14 +372,13 @@ export async function deleteTextFile(userId: string, fileId: string): Promise<bo
   try {
     await (await drive()).moveToTrash(asUser(userId), 'file', existing.id)
   } catch (err) {
-    // Already trashed or deleted in Drive: the brain still forgets it.
+    // Already trashed or deleted in Drive: nothing left to trash.
     if ((err as { code?: string }).code !== 'not_found') throw err
   }
   const deleted = await getDb()
     .delete(memoryDocument)
     .where(and(eq(memoryDocument.driveFileId, existing.id), eq(memoryDocument.userId, userId)))
     .returning({ id: memoryDocument.driveFileId })
-  if (deleted.length > 0) await reportDocument((m) => m.memoryDocumentDeleted(existing.id))
   return deleted.length > 0
 }
 
@@ -422,17 +402,6 @@ export async function setTextFileVisibility(
     .set({ visibility })
     .where(and(eq(memoryDocument.driveFileId, existing.id), eq(memoryDocument.userId, userId)))
     .returning({ id: memoryDocument.driveFileId, visibility: memoryDocument.visibility })
-  // The switch does not touch updated_at, so it is versioned by the clock: shared → reported with its
-  // text, made private → reported as a delete (the brain forgets it).
-  const body = row.visibility === 'company' ? await readBody(userId, existing.id) : ''
-  await reportDocument((m) =>
-    body === null
-      ? m.memoryDocumentDeleted(existing.id)
-      : m.memoryDocumentReport(
-          { driveFileId: existing.id, ownerId: userId, title: existing.title, body, visibility: row.visibility, updatedAt: existing.updatedAt },
-          Date.now(),
-        ),
-  )
   return { textFileId: row.id, visibility: row.visibility }
 }
 
@@ -717,9 +686,6 @@ export async function reindexMemoryDocument(fileId: string, ownerId: string): Pr
       .update(memoryDocument)
       .set({ lexicalText: computeLexicalText(`${row.title} ${body}`), updatedAt })
       .where(and(eq(memoryDocument.driveFileId, fileId), eq(memoryDocument.userId, ownerId)))
-    await reportDocument((m) =>
-      m.memoryDocumentReport({ driveFileId: fileId, ownerId, title: row.title, body, visibility: row.visibility, updatedAt }),
-    )
   })
 }
 
