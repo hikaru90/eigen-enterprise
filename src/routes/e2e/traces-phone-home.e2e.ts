@@ -13,8 +13,8 @@ import { completeProfileViaApi, profileNames, registerUser } from './test-helper
  *
  * Instance-global state: the traces settings row is reset to a fresh install's (on, notice
  * unseen), the export cursors are placed at the start (no backfill of other specs' rows), the
- * Contribute identity is reset (the harness's hub is new each run), and the owner role is
- * borrowed and given back.
+ * Contribute identity is reset (the harness's hub is new each run), the owner role is borrowed
+ * and given back, and the co-worker the journey creates is removed again.
  */
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim()
@@ -42,6 +42,10 @@ const sql = (): postgres.Sql => (_sql ??= postgres(DATABASE_URL!, { prepare: fal
 const stamp = Date.now()
 let previousOwner: string | null = null
 let ourOwner: string | null = null
+/** Our owner's page, kept for the afterAll's removal of the co-worker. */
+let ownerPage: Page | null = null
+/** The co-worker this journey created, until it is removed again. */
+let coworkerId: string | null = null
 
 const resetTraces = async () => {
   await sql()`insert into trace_share_settings (id, salt) values (1, ${`e2e-${stamp}`}) on conflict (id) do nothing`
@@ -63,10 +67,24 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  await resetTraces()
-  if (ourOwner) await sql()`update "user" set role = 'member' where id = ${ourOwner}`
-  if (previousOwner) await sql()`update "user" set role = 'owner' where id = ${previousOwner}`
-  await _sql?.end()
+  try {
+    // The co-worker reports to nobody, so the co-worker service answers for it with the owner
+    // (accountableHumansIn → ownerOf), looked up among production accounts only. The shard's own
+    // owner, given the role back below, is a harness account (global-setup.ts): a co-worker left
+    // behind makes every later coworkers.list on this shard fail with no_owner, and with it
+    // GET /api/dashboard (the whole dashboard). Removed the way an owner removes one, while our
+    // owner still holds the role.
+    if (coworkerId) {
+      if (!ownerPage) throw new Error(`co-worker ${coworkerId} was created, but the owner's page is gone`)
+      await action(ownerPage, '/coworkers?/remove', { user_id: coworkerId })
+      coworkerId = null
+    }
+  } finally {
+    await resetTraces()
+    if (ourOwner) await sql()`update "user" set role = 'member' where id = ${ourOwner}`
+    if (previousOwner) await sql()`update "user" set role = 'owner' where id = ${previousOwner}`
+    await _sql?.end()
+  }
 })
 
 async function signInOwner(browser: Browser): Promise<Page> {
@@ -85,6 +103,7 @@ async function signInOwner(browser: Browser): Promise<Page> {
     data: { provider: 'endpoint', baseUrl: GATEWAY_BASE_URL, apiKey: `e2e-key-${stamp}`, modelChat: 'mock-chat-model', modelEmbedding: 'mock-embed-model' },
   })
   expect(saved.status(), await saved.text()).toBe(200)
+  ownerPage = page
   return page
 }
 
@@ -152,6 +171,7 @@ test('Traces phone-home: the owner’s notice, a run with a name and an email se
     })
     const [cw] = await sql()<{ id: string }[]>`select id from "user" where name = ${cwName}`
     expect(cw, 'the co-worker was created').toBeTruthy()
+    coworkerId = cw!.id
     const channel = await owner.request.post('/api/messages/channels', { data: { name: `signals-${stamp}`, private: true, userIds: [cw!.id] } })
     expect(channel.status(), await channel.text()).toBe(200)
     const conversationId = ((await channel.json()) as { conversation: { id: string } }).conversation.id
