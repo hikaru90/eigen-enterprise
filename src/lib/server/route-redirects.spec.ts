@@ -31,8 +31,8 @@ describe('routeRedirectFor: every old URL keeps its target, status and query', (
     ['/m/email/contacts/abc?tab=pending', 308, '/m/email/marketing/lists/abc?tab=pending'],
     ['/m/email/flows', 308, '/m/email/marketing/flows'],
     ['/m/email/flows/f1', 308, '/m/email/marketing/flows/f1'],
-    ['/m/email/marketing', 307, '/m/email/marketing/lists'],
-    ['/m/email/marketing?x=1', 307, '/m/email/marketing/lists?x=1'],
+    ['/m/email/marketing', 307, '/m/email/marketing/emails'],
+    ['/m/email/marketing?x=1', 307, '/m/email/marketing/emails?x=1'],
   ] as const)('%s → %i %s', (path, status, location) => {
     expect(at(path)).toEqual({ status, location })
   })
@@ -42,6 +42,7 @@ describe('routeRedirectFor: every old URL keeps its target, status and query', (
     '/m/memory/tasks/x',
     '/m/email/domains/d1',
     '/m/email/marketing/lists',
+    '/m/email/marketing/emails',
     '/m/email',
     '/m/email/companyx',
     '/settings/coworkersx',
@@ -69,7 +70,7 @@ describe('handleRouteRedirects', () => {
       throw new Error('no redirect')
     } catch (e) {
       expect(isRedirect(e)).toBe(true)
-      expect(e).toMatchObject({ status: 307, location: '/m/email/marketing/lists?x=1' })
+      expect(e).toMatchObject({ status: 307, location: '/m/email/marketing/emails?x=1' })
     }
     expect(resolved).toBe(false)
   })
