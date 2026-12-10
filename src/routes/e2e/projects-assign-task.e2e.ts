@@ -61,7 +61,9 @@ test.describe('Projects: unassigned task assignment @qa', () => {
 
     await test.step('Assign → pick the project in the dialog', async () => {
       await row.getByRole('button', { name: 'Assign' }).click()
-      const dialog = page.getByRole('dialog')
+      // By name: the todos' toolbar keeps its collapsed "Search tasks…" control (a non-modal
+      // role="dialog") on the page the whole time; the modal Assign dialog is the one to drive.
+      const dialog = page.getByRole('dialog', { name: 'Assign to project' })
       await expect(dialog).toBeVisible()
       // Choosing a project files the task at once and closes the dialog.
       await dialog.getByRole('button', { name: new RegExp(TEST_PROJECT) }).click()

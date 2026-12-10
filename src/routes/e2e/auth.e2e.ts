@@ -1,5 +1,5 @@
 import { expect, test } from './e2e-test'
-import { assertRedirectsToLogin, loginUser, registerUser, signOut } from './test-helpers'
+import { assertRedirectsToLogin, loginUser, openEmailCodeSignIn, registerUser, signOut } from './test-helpers'
 
 test.describe('Auth redirects (AC-019)', () => {
   const PROTECTED_ROUTES = ['/m/memory/capture', '/assistant/activity', '/settings', '/settings/llm', '/m/memory/notes']
@@ -32,18 +32,18 @@ test.describe('Registration and login flow', () => {
 })
 
 test.describe('Passwordless email codes', () => {
-  test('login has no password: email first, then a code', async ({ page }) => {
-    await page.goto('/login')
+  test('login has no password: passkey first, the email code behind the backup link, then a code', async ({
+    page,
+  }) => {
+    await openEmailCodeSignIn(page)
     await expect(page.locator('#password')).toHaveCount(0)
-    await page.getByTestId('email-code-fallback').click()
     await page.locator('#email').fill(`code-${Date.now()}@test.eigen`)
     await page.getByRole('button', { name: 'Send code' }).click()
     await expect(page.getByTestId('auth-code-step')).toBeVisible()
   })
 
   test('a wrong code keeps you on the code step and says why', async ({ page }) => {
-    await page.goto('/login')
-    await page.getByTestId('email-code-fallback').click()
+    await openEmailCodeSignIn(page)
     await page.locator('#email').fill(`wrong-${Date.now()}@test.eigen`)
     await page.getByRole('button', { name: 'Send code' }).click()
     await page.getByTestId('auth-code-step').waitFor()

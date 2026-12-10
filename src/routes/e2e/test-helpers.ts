@@ -222,12 +222,27 @@ export async function enterEmailedCode(page: Page, email: string): Promise<void>
 }
 
 /**
- * Login an existing user via the login form.
+ * The login page leads with the passkey; the emailed code is the backup behind a link
+ * (src/routes/login/+page.svelte). Loads /login hydrated (the link is a client-side toggle: a
+ * click on the server-rendered markup does nothing and the form never opens), checks the
+ * passkey-first shape, then opens the email code form through the backup link.
+ */
+export async function openEmailCodeSignIn(page: Page): Promise<void> {
+  await gotoHydrated(page, '/login')
+  await expect(page).toHaveURL(/\/login/)
+  await expect(page.getByTestId('passkey-sign-in')).toBeVisible()
+  await expect(page.getByTestId('email-code-form')).toHaveCount(0)
+  await expect(page.locator('#email')).toHaveCount(0)
+  await page.getByTestId('email-code-fallback').click()
+  await expect(page.getByTestId('email-code-form')).toBeVisible()
+  await expect(page.getByTestId('email-code-fallback')).toHaveCount(0)
+}
+
+/**
+ * Login an existing user via the login form (passkey first → the email code backup).
  */
 export async function loginUser(page: Page, email: string): Promise<void> {
-  await page.goto('/login')
-  await page.waitForURL(/\/login/, { timeout: 15_000 })
-  await page.getByTestId('email-code-fallback').click()
+  await openEmailCodeSignIn(page)
   await page.locator('#email').fill(email)
   await page.getByRole('button', { name: 'Send code' }).click()
   await enterEmailedCode(page, email)

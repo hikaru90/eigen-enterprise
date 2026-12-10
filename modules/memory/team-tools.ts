@@ -65,7 +65,17 @@ async function liveServices(): Promise<TeamServices> {
       })),
     closureDays: (since) => closures.closureDays(getDb(), { since }),
     closureCounts: (since) => closures.closureCounts(getDb(), { since }),
-    companyProjects: (viewerId, who) => live.loadCompanyProjects(viewerId, who === undefined ? {} : { who }),
+    companyProjects: async (viewerId, who) => {
+      // The Roadmap is created lazily in the company owner's Memory (roadmap_ensure_project, drizzle/0120),
+      // which also adopts the legacy roadmap rows. It leads every view, so it must exist before the read —
+      // the removed pinned card ensured it the same way (defaultRoadmapStore().list()).
+      const { defaultRoadmapStore } = await import('../orchestrator/roadmap/store')
+      const roadmapId = await defaultRoadmapStore().projectId()
+      const { projects } = await live.loadCompanyProjects(viewerId, who === undefined ? {} : { who })
+      // roadmap_ensure_project is per user: a Roadmap system project left in a former owner's Memory is
+      // not the company's Roadmap (its link lands on the same board), so only the owner's one is listed.
+      return { projects: projects.filter((p) => !p.roadmap || p.id === roadmapId) }
+    },
     nextActions: (viewerId, memberId) => focus.memberNextActionsCounted(viewerId, memberId, 3),
   }
 }

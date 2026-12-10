@@ -1,6 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { registerUser } from './test-helpers'
+import {
+  expectBrandFontLoaded,
+  expectSelfHostedFamilies,
+  recordGoogleFontRequests,
+} from './brand-fonts'
 
 /**
  * Cohesion C3 (brand-wide): the style the owner chooses in /brand re-skins the
@@ -128,6 +133,7 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   context,
 }) => {
   test.setTimeout(300_000)
+  const googleFontRequests = recordGoogleFontRequests(context)
   await page.setViewportSize({ width: 1280, height: 800 })
   await newOwner(context, page)
 
@@ -157,7 +163,8 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   expect(night.look.badgeImage).toMatch(/^radial-gradient\(/)
   await page.emulateMedia({ colorScheme: 'light' })
   expect(before.heading).toMatch(/^Inter,/)
-  await expect(page.locator('link[data-brand-font]')).toHaveCount(0)
+  // No active set: no brand @font-face at all.
+  await expect(page.locator('style[data-brand-fonts]')).toHaveCount(0)
 
   // ---- Editorial plum: plum chrome, Playfair headings, Source Serif body ----
   await choose(page, 'editorial-classic-plum')
@@ -168,14 +175,10 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   expect(plum.look.badgeRadius).toBe('1.6px') // --radius 0.125rem × 0.8 (rounded-md)
   expect(plum.look.bodyFont).toMatch(/^"Source Serif 4"/)
   expect(plum.heading).toMatch(/^"Playfair Display"/)
-  await expect(page.locator('link[data-brand-font="Playfair Display"]')).toHaveCount(1)
-  await expect(page.locator('link[data-brand-font="Source Serif 4"]')).toHaveCount(1)
-  // The web font actually arrives (Google Fonts reachable from the test box).
-  const playfairLoaded = await page.evaluate(async () => {
-    await document.fonts.load('32px "Playfair Display"')
-    return document.fonts.check('32px "Playfair Display"')
-  })
-  expect(playfairLoaded).toBe(true)
+  // The set's three families, self-hosted by the box (downloaded server-side, served from
+  // /fonts/brand/…), and the web font actually arrives in the browser from there.
+  await expectSelfHostedFamilies(page, ['Playfair Display', 'Source Serif 4', 'IBM Plex Mono'])
+  await expectBrandFontLoaded(page, 'Playfair Display')
 
   await page.setViewportSize({ width: 1280, height: 2400 })
   await page.goto('/brand/system')
@@ -197,7 +200,11 @@ test('the chosen style re-skins the whole shell, and a second choice changes it 
   expect(red.look.badgeRadius).toBe('0px')
   expect(red.look.bodyFont).toMatch(/^"?Inter"?,/)
   expect(red.heading).toMatch(/^"?Inter"?,/)
+  // The fonts follow: plum's faces are gone, red's own families are self-hosted instead.
+  await expectSelfHostedFamilies(page, ['Inter', 'JetBrains Mono'])
   await page.setViewportSize({ width: 1280, height: 2400 })
   await page.goto('/brand/system')
   await page.screenshot({ path: `${SHOTS}/2-red-brand-system.png` })
+  // The browser never contacted Google Fonts (owner, 2026-12-09).
+  expect(googleFontRequests).toEqual([])
 })

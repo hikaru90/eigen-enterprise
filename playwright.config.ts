@@ -48,7 +48,13 @@ type Shard = {
   mockGitHubCodeloadPort: number
   livekitPort: number
   databaseUrl: string | undefined
-  dirs: { agentState: string; drive: string; companyData: string; companyKeys: string }
+  dirs: {
+    agentState: string
+    drive: string
+    companyData: string
+    companyKeys: string
+    brandFonts: string
+  }
 }
 
 function shard(index: number): Shard {
@@ -99,6 +105,7 @@ function shard(index: number): Shard {
       drive: dir('ee-drive', 'DRIVE_STORAGE_DIR'),
       companyData: dir('ee-company-data', 'COMPANY_DATA_DIR'),
       companyKeys: dir('ee-company-keys', 'COMPANY_KEYS_DIR'),
+      brandFonts: dir('ee-brand-fonts', 'BRAND_FONT_DIR'),
     },
   }
 }
@@ -244,6 +251,10 @@ function shardServers(sh: Shard) {
         COMPANY_DATA_DIR: sh.dirs.companyData,
         // Contribute sharing: the install's sealed signing key lives beside the company root key.
         COMPANY_KEYS_DIR: sh.dirs.companyKeys,
+        // Brand fonts (font-cache.ts): the box's own copy of the active set's families, downloaded
+        // server-side from Google Fonts on first need into a throwaway dir per shard, so every run
+        // exercises the real download (the test box needs internet, as the Google <link>s did).
+        BRAND_FONT_DIR: sh.dirs.brandFonts,
         // ...and it sends to the shard's mock central board (never the real one).
         CONTRIBUTE_HUB_URL: mockHubUrl,
         // The repos plugin's fine-grained-token client reads the shard's mock GitHub.

@@ -85,8 +85,9 @@ test('every navigation entry and settings section renders inside the one shell',
     ['website', /\/m\/website$/, / · Website · eigenEnterprise$/],
     // Email opens your inbox (58201e6c); Memory lands on What the brain knows (wish f3fc516e).
     ['email', /\/m\/email\/inbox$/, /^Inbox · Email · eigenEnterprise$/],
-    // Brand left the sidebar (95027aca: Settings links it); Memory is Projects and lands on Tasks (b3333130).
-    ['memory', /\/m\/memory\/tasks$/, /^Tasks · Projects · eigenEnterprise$/],
+    // Brand left the sidebar (95027aca: Settings links it); Memory is Projects and lands on the
+    // Projects page (Projects GTD S2: the Tasks tab is gone, its todos are a section of Projects).
+    ['memory', /\/m\/memory\/projects$/, /^Projects · Projects · eigenEnterprise$/],
     ['settings', /\/settings$/, /^Account · Settings · eigenEnterprise$/],
   ]
   await page.goto('/settings')
@@ -122,7 +123,7 @@ test('every navigation entry and settings section renders inside the one shell',
   expect(panelBox.width).toBeGreaterThanOrEqual(320)
   await page.screenshot({ path: `${SHOTS}/assistant-panel.png` })
   await sidebar(page).getByTestId('shell-nav-memory').click()
-  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
+  await expect(page).toHaveURL(/\/m\/memory\/projects$/)
   await expect(panel.getByText('What can you do?')).toBeVisible()
   await page.getByTestId('assistant-close').click()
   await expect(panel).toHaveCount(0)
@@ -181,7 +182,6 @@ test('every navigation entry and settings section renders inside the one shell',
   // Kept pages that wait for C3 still render in the shell.
   // The assistant's linkable pages belong to no nav entry: the top bar is their way in.
   const kept: Array<[string, string | null]> = [
-    ['/m/memory/tasks', 'memory'],
     ['/m/memory/projects', 'memory'],
     // The company brain is a Company tab (wish b3200002): its pages mark Company, not Projects.
     ['/m/memory/capture', 'company'],
@@ -195,6 +195,20 @@ test('every navigation entry and settings section renders inside the one shell',
     await page.goto(path, { waitUntil: 'commit' })
     await expectInShell(page, current, / · eigenEnterprise$/)
     await page.screenshot({ path: `${SHOTS}/kept${path.replaceAll('/', '-')}.png` })
+  }
+
+  // Moved URLs redirect (src/lib/server/route-redirects.ts) and land inside the shell: /m/memory is
+  // Projects, and the removed Tasks tab answers 308 to Projects' todos, keeping its query (Projects GTD S2).
+  const redirects: Array<[string, number, RegExp]> = [
+    ['/m/memory', 307, /\/m\/memory\/projects$/],
+    ['/m/memory/tasks?segment=overdue', 308, /\/m\/memory\/projects\?segment=overdue#todos$/],
+  ]
+  for (const [path, status, to] of redirects) {
+    const res = await page.goto(path, { waitUntil: 'commit' })
+    const first = await res?.request().redirectedFrom()?.response()
+    expect(first?.status(), path).toBe(status)
+    await expect(page).toHaveURL(to)
+    await expectInShell(page, 'memory', /^Projects · Projects · eigenEnterprise$/)
   }
 
   // Removed URLs 404 inside the shell, with the way back to the dashboard.
@@ -244,7 +258,7 @@ test('every navigation entry and settings section renders inside the one shell',
   await expect(page.getByTestId('shell-drawer').getByTestId('shell-nav-memory')).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/phone-drawer.png` })
   await page.getByTestId('shell-drawer').getByTestId('shell-nav-memory').click()
-  await expect(page).toHaveURL(/\/m\/memory\/tasks$/)
+  await expect(page).toHaveURL(/\/m\/memory\/projects$/)
   await page.screenshot({ path: `${SHOTS}/phone-memory.png` })
   // Phone: the top bar keeps the assistant; asking opens it as a right-anchored
   // sheet (Contribute 5dd81a8a) — most of the screen, the page peeking on the left.

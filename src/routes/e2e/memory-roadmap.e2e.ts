@@ -3,12 +3,14 @@ import postgres from 'postgres'
 import { registerUser, waitForHydration } from './test-helpers'
 
 /**
- * P-4: the Roadmap is a Memory project. Memory → Projects pins the company's
- * Roadmap first; it opens as a board (planned · in progress · shipped) of the
- * project's tasks. The migrated roadmap is there (the legacy rows moved into
- * the owner's Memory). An admin adds an item, starts it, ships it and edits
- * it; a member sees the same board read-only. Screenshots go to
- * MEMORY_ROADMAP_SHOTS (default test-results/memory-roadmap).
+ * P-4: the Roadmap is a Memory project. Memory → Projects lists the company's
+ * Roadmap first, flagged with its Roadmap badge (Projects GTD S2: the pinned
+ * card is gone, the Roadmap leads the company projects); it opens as a board
+ * (planned · in progress · shipped) of the project's tasks. The migrated
+ * roadmap is there (the legacy rows moved into the owner's Memory). An admin
+ * adds an item, starts it, ships it and edits it; a member sees the same board
+ * read-only. Screenshots go to MEMORY_ROADMAP_SHOTS (default
+ * test-results/memory-roadmap).
  */
 
 const DATABASE_URL = process.env.DATABASE_URL?.trim()
@@ -28,6 +30,17 @@ test.afterAll(async () => {
     await sql()`update "user" set role = 'member' where email = ${email} and role = 'admin'`
   await _sql?.end()
 })
+
+/**
+ * The Roadmap's row in Company projects (list view): the one row whose label is "Roadmap" — it
+ * carries the label and the Roadmap badge, both the exact text "Roadmap".
+ */
+function roadmapRow(page: Page) {
+  return page
+    .getByTestId('projects-list')
+    .getByTestId('project-row')
+    .filter({ has: page.getByText('Roadmap', { exact: true }) })
+}
 
 /** A signed-in person past the first-run flows; `admin` promotes a member to admin. */
 async function signIn(browser: Browser, role: 'admin' | 'member'): Promise<Page> {
@@ -51,22 +64,25 @@ async function signIn(browser: Browser, role: 'admin' | 'member'): Promise<Page>
   return page
 }
 
-test('Memory → Projects → Roadmap: pinned, migrated, add · start · ship · edit; members read', async ({
+test('Memory → Projects → Roadmap: listed first, migrated, add · start · ship · edit; members read', async ({
   browser,
 }) => {
   test.setTimeout(180_000)
   const admin = await signIn(browser, 'admin')
 
-  await test.step('Projects pins the Roadmap first', async () => {
+  await test.step('Projects lists the Roadmap first, flagged', async () => {
     await admin.goto('/m/memory/projects')
     await expect(admin.getByTestId('memory-tab-projects')).toHaveAttribute('aria-current', 'page')
-    const pinned = admin.getByTestId('project-card-roadmap')
-    await expect(pinned).toBeVisible()
-    await expect(pinned).toContainText('Roadmap')
-    await expect(pinned).toContainText('System project')
-    await expect(pinned).toContainText(/\d+ shipped/)
-    await admin.screenshot({ path: `${SHOTS}/1-projects-pinned.png`, fullPage: true })
-    await pinned.click()
+    const row = roadmapRow(admin)
+    // Exactly one: the company's Roadmap (the owner's system project), whoever looks.
+    await expect(row).toHaveCount(1)
+    // Flagged: the label and the Roadmap badge.
+    await expect(row.getByText('Roadmap', { exact: true })).toHaveCount(2)
+    // First: no project is listed before it in its GTD group.
+    await expect(row.locator('xpath=preceding-sibling::li')).toHaveCount(0)
+    await admin.screenshot({ path: `${SHOTS}/1-projects-roadmap-first.png`, fullPage: true })
+    // Its link is the project's entity id; the Roadmap system project redirects to its board.
+    await row.getByRole('link').click()
     await expect(admin).toHaveURL(/\/m\/memory\/projects\/roadmap$/)
   })
 
@@ -150,7 +166,8 @@ test('Memory → Projects → Roadmap: pinned, migrated, add · start · ship ·
   await test.step('a member reads the same board, without edit controls', async () => {
     const member = await signIn(browser, 'member')
     await member.goto('/m/memory/projects')
-    await member.getByTestId('project-card-roadmap').click()
+    await expect(roadmapRow(member)).toHaveCount(1)
+    await roadmapRow(member).getByRole('link').click()
     await expect(member).toHaveURL(/\/m\/memory\/projects\/roadmap$/)
     await expect(member.getByTestId('roadmap-shipped').getByText(`${itemTitle} v2`)).toBeVisible()
     await expect(member.getByTestId('roadmap-read-only')).toBeVisible()

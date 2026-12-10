@@ -2,6 +2,11 @@ import path from 'node:path'
 import { expect, test, type Page } from './e2e-test'
 import postgres from 'postgres'
 import { registerUser } from './test-helpers'
+import {
+  expectBrandFontLoaded,
+  expectSelfHostedFamilies,
+  recordGoogleFontRequests,
+} from './brand-fonts'
 
 /**
  * B4 — the design-system view (/brand/system). Seeds an ACTIVE visual set with
@@ -133,6 +138,9 @@ test('a member sees every component in the active style, light and dark', async 
     VALUES ('active', 'E2E Flamingo', ${sql().json(LIGHT)}, ${sql().json(DARK)})
     RETURNING id`
   seededId = row.id
+  // The first load starts three server-side downloads; the reloads wait for them.
+  test.setTimeout(120_000)
+  const googleFontRequests = recordGoogleFontRequests(context)
 
   await registerUser(context, page) // a plain member — no admin promotion
   // Tall viewport: the shell scrolls its own content column, so a fullPage
@@ -142,10 +150,9 @@ test('a member sees every component in the active style, light and dark', async 
   await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
   await expect(page.getByText('E2E Flamingo').first()).toBeVisible()
 
-  // The Google Fonts links for the three font roles.
-  for (const family of ['Playfair+Display', 'Space+Grotesk', 'JetBrains+Mono']) {
-    await expect(page.locator(`link[href*="family=${family}"]`)).toHaveCount(1)
-  }
+  // The three font roles' families, self-hosted by the box (@font-face over /fonts/brand/…).
+  await expectSelfHostedFamilies(page, ['Playfair Display', 'Space Grotesk', 'JetBrains Mono'])
+  await expect(page.locator('body')).toHaveAttribute('data-eigen-hydrated', 'true')
 
   const scope = page.getByTestId('system-scope')
   const primary = '[data-testid="system-scope"] button[data-variant="default"]'
@@ -189,9 +196,7 @@ test('a member sees every component in the active style, light and dark', async 
     ),
   ).toBe('#ff0080')
 
-  await page.evaluate(() => document.fonts.ready)
-  const fontsLoaded = await page.evaluate(() => document.fonts.check('32px "Playfair Display"'))
-  console.info(`[brand-system] Playfair Display loaded from Google Fonts: ${fontsLoaded}`)
+  await expectBrandFontLoaded(page, 'Playfair Display')
   await page.screenshot({ path: `${SHOTS}/light.png`, fullPage: true })
 
   // ---- dark (page-scoped) ----
@@ -207,4 +212,6 @@ test('a member sees every component in the active style, light and dark', async 
   // The page header outside the scope stays on the app theme (switch is page-scoped).
   expect(await computed(page, 'main h1, h1', 'color')).not.toBe('rgb(245, 240, 255)')
   await page.screenshot({ path: `${SHOTS}/dark.png`, fullPage: true })
+  // The browser never contacted Google Fonts (owner, 2026-12-09).
+  expect(googleFontRequests).toEqual([])
 })

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from './e2e-test'
 import postgres from 'postgres'
-import { registerUser, signOut } from './test-helpers'
+import { openEmailCodeSignIn, registerUser, signOut } from './test-helpers'
 
 /**
  * E1: the running app on the fake mail transport (playwright.config sets
@@ -74,7 +74,7 @@ test.describe('mail on the fake transport', () => {
 
     // Sign-in code through the same transport: sign in with the code from the captured mail.
     await signOut(page)
-    await page.getByTestId('email-code-fallback').click()
+    await openEmailCodeSignIn(page)
     await page.locator('#email').fill(email)
     await page.getByRole('button', { name: 'Send code' }).click()
     await page.getByTestId('auth-code-step').waitFor({ state: 'visible', timeout: 15_000 })
