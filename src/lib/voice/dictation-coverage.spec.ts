@@ -23,6 +23,7 @@ const NO_DICTATION: Record<string, string> = {
   'modules/calendar/ui/public-booking.svelte': 'a guest’s name and email address on the public booking page (no signed-in speech-to-text)',
   'src/lib/components/event-form/guest-picker.svelte': 'the guests field (shared by the call and calendar forms) filters members to pick as chips or takes an email address (search-as-filter)',
   'src/lib/components/email/owl-studio/owl-studio.svelte': 'CSS property values, HTML attribute names/values, raw HTML and a layer rename in the visual builder: code and short labels; the email copy is edited in the canvas',
+  'src/routes/(nucleus)/m/email/marketing/design/+page.svelte': 'a saved section’s raw HTML: code (its name and description are shared Inputs with dictation)',
   'src/lib/components/email/owl-studio/search-combobox.svelte': 'a search box that filters a picker list (search-as-filter)',
   'src/routes/(nucleus)/settings/sign-in-apps/+page.svelte': 'OAuth client IDs and a tenant ID: credentials and identifiers, never spoken',
   'modules/calls/ui/agenda-field.svelte': 'agenda rows: a short item title and its minutes, edited row by row; the call notes (shared Textarea) take dictation',
