@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — One-click Connect: makers' Google/Microsoft app through a sign-in relay (R1 + R2 on main, not released)
+
+- **Owner asked for:** Connect like Notion (click → Google sign-in → Allow), no Google Cloud for customers; secure; EU. Plan: `plan/phase-connect-relay.md` (approved).
+- **Built:** R1 relay = core hub module `connect-hub` on the makers' instance (start / callback / redeem / refresh / offer, signed by the install identity, stores no tokens beyond a sealed 2-minute handoff). R2 instance side = relay client, `via` on grants/states, relay callback route, Settings → Sign-in apps shows "Using eigenEnterprise's sign-in". Migrations renumbered at merge to 0268 / 0269 (another session took 0267). Contract lock regenerated: 0 changes after merge.
+- **Decisions (owner may veto):** own app wins when set, relay otherwise (shown, never silent); an own app in conflict does not fall over to the relay; grants never switch ways (switching = connect again).
+- **Not run:** no tests/check/lint (build rule).
+- **Needs the owner (R3):** register eigenEnterprise's Google app (consent screen, domain, privacy policy, scopes, redirect URIs `<hub>/api/hub/connect/google/callback`) and Microsoft app; paste them in the makers' instance Settings → Sign-in apps; switch `connect-hub` on there; submit Google verification (until then ≤100 test users, "unverified app" screen).
+- **Next:** release; R3; R4 (Bing via OAuth, Gmail decision).
+
 ## 2026-12-10 — Memory › Wiki: the company wiki gets a screen (on main, not released)
 
 - **Asked for (owner):** the LLM-compiled company wiki had no screen; the owner uses only the UI and wants to see it.

@@ -1,6 +1,6 @@
 # One-click Connect: eigenEnterprise's own Google / Microsoft app through a sign-in relay
 
-**Status:** APPROVED by the owner 2026-12-10 ("write the plan, start on it"). R1 + R2 in progress.
+**Status:** APPROVED by the owner 2026-12-10 ("write the plan, start on it"). R1 + R2 built on `main` (not released, not run). R3 waits for the owner (Google / Microsoft app registration). R4 later.
 
 **Owner's words (2026-12-10):** "when you click on connect the calendar [in Notion], it just takes you to the login page of Google … people won't go into the Google Cloud … There has to be a more user-friendly way to connect the search console and also connect the calendar … and also connect the email module." Then: "How do we make that data secure? Is it even possible to make it EU routing only or EU servers only?"
 
@@ -47,8 +47,8 @@ The relay's own client id/secret are the makers' instance's resolved Google / Mi
 
 ## 5. Steps
 
-- **R1 relay (hub side):** `connect-hub` core module (internal, off by default; on only on the makers' instance), tables `connect_hub_state`, `connect_hub_handoff` (`drizzle/0266_connect_hub.sql`), the five routes, scope allowlist, sweeper, tools `connect_hub.status` (admin: providers offered, redirect URIs to register, counts of starts/redeems/refreshes per day — no tokens) .
-- **R2 instance side:** §4 (`drizzle/0267_oauth_grant_via.sql`), relay client over the install identity, the relay callback route, Settings → Sign-in apps mode display, SEO + Calendar pages need no change beyond the messages already pointing at Settings.
+- **R1 relay (hub side):** `connect-hub` core module (internal, off by default; on only on the makers' instance), tables `connect_hub_state`, `connect_hub_handoff` (`drizzle/0268_connect_hub.sql`), the five routes, scope allowlist, sweeper, tools `connect_hub.status` (admin: providers offered, redirect URIs to register, counts of starts/redeems/refreshes per day — no tokens) .
+- **R2 instance side:** §4 (`drizzle/0269_oauth_grant_via.sql`), relay client over the install identity, the relay callback route, Settings → Sign-in apps mode display, SEO + Calendar pages need no change beyond the messages already pointing at Settings.
 - **R3 owner steps (only the owner can do them):** a Google Cloud project "eigenEnterprise" under the makers' account; consent screen with the eigenEnterprise domain verified in Search Console, privacy policy + homepage on that domain; scopes `openid email calendar.events webmasters.readonly`; Web client with the relay callback URIs; paste it in the makers' instance Settings → Sign-in apps; switch `connect-hub` on. Submit for verification (sensitive scopes: demo video per scope, a few weeks). Until verified: up to 100 test users, Google shows an "unverified app" screen; fine for Kindred. Microsoft: multi-tenant app registration, publisher verification (Microsoft partner id), redirect URIs, `offline_access User.Read Calendars.ReadWrite`.
 - **R4 later:** Bing Webmaster through the relay (Bing's own OAuth) instead of the pasted key; Gmail inbox connect only after an owner decision on Google's restricted-scope yearly security assessment (CASA); Outlook mail via Microsoft Graph has no such assessment.
 
@@ -58,3 +58,8 @@ The relay's own client id/secret are the makers' instance's resolved Google / Mi
 - **C2** The relay is a hub module on the makers' instance (like contribute-hub), not eigenEnterprise Cloud.
 - **C3** Own app wins when set; otherwise the relay. Shown in Settings, never silent.
 - **C4** Pass-through refresh (relay holds the secret, instance holds the tokens), no token storage on the relay beyond the 2-minute sealed handoff.
+
+## 7. As built (2026-12-10, R1 + R2 on `main`, nothing run yet)
+
+- **Relay:** core module `connect-hub` (off by default), tables `connect_hub_state`, `connect_hub_handoff`, `connect_hub_daily` (`drizzle/0268_connect_hub.sql`; all excluded from the company export), routes under `src/routes/api/hub/connect/`, sweeper `src/lib/server/job-queue/connect-hub-tick.ts`, tool `connect_hub.status`. PKCE verifier and handoff payload sealed (`relaySeal`, bound to row + install). Additions to §3: `refresh` takes optional `scopes`; `returnTo` may carry its own query (path is checked); 503 `not_offered` when the makers' app is not set, 502 `upstream` for other provider refusals; identity scopes always added at start; every failed redeem (wrong install, used, expired) answers the same 404 and a wrong-install try does not burn the handoff.
+- **Instance:** `src/lib/server/oauth/relay.ts` + `relay-live.ts` (signed over the Contribute install identity), `oauth_grants.via` + `oauth_states.via` (`drizzle/0269_oauth_grant_via.sql`), route `/api/oauth/[provider]/relay`, offer cached 5 minutes (failures never cached). An own app in conflict does not fall over to the relay: unavailable, the conflict is the reason. `providers().configured` now means "people can connect" (own or relay), so Calendar and SEO light up Connect without changes. Settings → Sign-in apps shows the way in use; the own-app form sits under "Use your own app instead".
