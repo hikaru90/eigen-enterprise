@@ -8,8 +8,8 @@ import { readOwlDoc } from '../templates/owl/doc-schema'
 import { serializeOwlDoc } from '../templates/owl/studio'
 import type { OwlAi } from './ai'
 import type { InferDeps } from './infer'
+import { MAX_MAIL_ASSET_BYTES } from './limits'
 import type { MailDesignService } from './service'
-import { MAX_MAIL_ASSET_BYTES } from './service'
 
 /**
  * The registry's hands on Marketing mail's design and the builder's AI (UI parity: every button

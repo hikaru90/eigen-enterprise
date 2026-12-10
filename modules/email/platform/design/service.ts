@@ -13,6 +13,7 @@ import { slotsFromFragment } from '../templates/owl/slots'
 import { keyOwlSectionRoot, reapplySavedSection, savedSectionProblem } from '../templates/owl/section-library'
 import { serializeOwlDoc } from '../templates/owl/studio'
 import { mailAssetIdsIn, mailAssetPath, mailAssetUrl, relativizeMailAssetUrls } from './asset-urls'
+import { MAX_MAIL_ASSET_BYTES } from './limits'
 import type { MailAssetRow, MailDesignStore, MailSectionRow } from './store'
 
 /**
@@ -29,8 +30,7 @@ export class MailDesignError extends Error {
   }
 }
 
-/** The largest file an email may link to: mail clients download every image on open. */
-export const MAX_MAIL_ASSET_BYTES = 5 * 1024 * 1024
+export { MAX_MAIL_ASSET_BYTES }
 
 /** What each kind accepts (sniffed from the bytes, never the declared type). SVG is refused: most mail clients don't show it, and served from the app's origin it could carry script. */
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const

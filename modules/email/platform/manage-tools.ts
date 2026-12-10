@@ -209,7 +209,7 @@ export function createEmailManageTools(deps: EmailManageToolDeps = {}): ToolDesc
     write({
       name: 'email.template_create',
       summary:
-        'Create a mail template (optional description: what it is for, the builder AI's default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
+        'Create a mail template (optional description: what it is for, the builder AI’s default brief; optional tags): MJML inside a layout (layoutId) or standalone, or format "owl" — an email for the visual builder (Email › Marketing mail › Emails), started from the base layout with a heading, a paragraph, a button and the unsubscribe footer, in the brand; owl takes no layout. Edit it with email.template_update.',
       activity: (input: z.infer<typeof templateCreate>) => `Created the mail template ${input.name}`,
       inputSchema: templateCreate,
       handler: async (ctx, input) => {

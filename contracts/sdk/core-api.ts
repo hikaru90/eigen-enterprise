@@ -3555,6 +3555,37 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.asset_delete": {
+    input: {
+      "force"?: boolean
+      "id": string
+    }
+    output: unknown
+  }
+  "email.asset_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.asset_update": {
+    input: {
+      "file"?: {
+        "dataB64": string
+        "filename": string
+      }
+      "id": string
+      "name"?: string
+    }
+    output: unknown
+  }
+  "email.asset_upload": {
+    input: {
+      "dataB64": string
+      "filename": string
+      "kind": "image" | "logo" | "font"
+      "name"?: string
+    }
+    output: unknown
+  }
   "email.contact_add": {
     input: {
       "email": string
@@ -3571,6 +3602,34 @@ export type CoreApiTools = {
   "email.contact_remove": {
     input: {
       "id": string
+    }
+    output: unknown
+  }
+  "email.design_accept": {
+    input: {
+      "notes": boolean
+      "tokens": Array<"primary" | "primaryForeground" | "background" | "surface" | "foreground" | "muted" | "mutedForeground" | "border" | "font" | "headingFont" | "radius">
+    }
+    output: unknown
+  }
+  "email.design_get": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.design_infer": {
+    input: {
+      "url": string
+    }
+    output: unknown
+  }
+  "email.design_proposal_dismiss": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.design_update": {
+    input: {
+      "notes"?: string
+      "tokens"?: Record<string, string | null>
     }
     output: unknown
   }
@@ -3991,6 +4050,40 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.section_ai_edit": {
+    input: {
+      "id": string
+      "instruction": string
+      "reapply"?: boolean
+    }
+    output: unknown
+  }
+  "email.section_delete": {
+    input: {
+      "id": string
+    }
+    output: unknown
+  }
+  "email.section_list": {
+    input: Record<string, never>
+    output: unknown
+  }
+  "email.section_reapply": {
+    input: {
+      "id": string
+      "templateIds"?: Array<string>
+    }
+    output: unknown
+  }
+  "email.section_save": {
+    input: {
+      "description"?: string | null
+      "html"?: string
+      "id"?: string
+      "name": string
+    }
+    output: unknown
+  }
   "email.send_mail": {
     input: {
       "from"?: string
@@ -4060,17 +4153,52 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.template_ai_compose": {
+    input: {
+      "description": string
+      "id"?: string
+      "name"?: string
+    }
+    output: unknown
+  }
+  "email.template_ai_copy": {
+    input: {
+      "id": string
+      "prompt"?: string
+      "sectionId"?: string
+    }
+    output: unknown
+  }
+  "email.template_ai_edit": {
+    input: {
+      "id": string
+      "instruction": string
+      "owlId"?: string
+      "scope"?: "element" | "section"
+      "sectionId"?: string
+    }
+    output: unknown
+  }
   "email.template_create": {
     input: {
+      "description"?: string | null
       "format"?: "mjml" | "html" | "owl"
       "layoutId"?: string
       "name": string
+      "tags"?: Array<string>
     }
     output: unknown
   }
   "email.template_delete": {
     input: {
       "id": string
+    }
+    output: unknown
+  }
+  "email.template_export": {
+    input: {
+      "id": string
+      "variables"?: Record<string, string>
     }
     output: unknown
   }
@@ -4091,6 +4219,16 @@ export type CoreApiTools = {
     }
     output: unknown
   }
+  "email.template_render": {
+    input: {
+      "allowMissing"?: boolean
+      "body": string
+      "format": "owl" | "mjml" | "html"
+      "subject"?: string
+      "variables"?: Record<string, string>
+    }
+    output: unknown
+  }
   "email.template_sections": {
     input: Record<string, never>
     output: unknown
@@ -4098,25 +4236,37 @@ export type CoreApiTools = {
   "email.template_send_test": {
     input: {
       "body": string
+      "description"?: string | null
       "format": "mjml" | "html" | "owl"
       "id": string
       "layoutId"?: string
       "name": string
       "sampleVariables"?: Record<string, string>
       "subject": string
+      "tags"?: Array<string>
       "textBody"?: string
+    }
+    output: unknown
+  }
+  "email.template_set_meta": {
+    input: {
+      "description"?: string | null
+      "id": string
+      "tags"?: Array<string>
     }
     output: unknown
   }
   "email.template_update": {
     input: {
       "body": string
+      "description"?: string | null
       "format": "mjml" | "html" | "owl"
       "id": string
       "layoutId"?: string
       "name": string
       "sampleVariables"?: Record<string, string>
       "subject": string
+      "tags"?: Array<string>
       "textBody"?: string
     }
     output: unknown
@@ -7793,9 +7943,18 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "drive.upload",
   "drive.view_image",
   "drive.write_text",
+  "email.asset_delete",
+  "email.asset_list",
+  "email.asset_update",
+  "email.asset_upload",
   "email.contact_add",
   "email.contact_lists",
   "email.contact_remove",
+  "email.design_accept",
+  "email.design_get",
+  "email.design_infer",
+  "email.design_proposal_dismiss",
+  "email.design_update",
   "email.domain_add",
   "email.domain_delete",
   "email.domain_list",
@@ -7851,6 +8010,11 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.reputation_check",
   "email.reputation_get",
   "email.reputation_resume",
+  "email.section_ai_edit",
+  "email.section_delete",
+  "email.section_list",
+  "email.section_reapply",
+  "email.section_save",
   "email.send_mail",
   "email.send_template",
   "email.sender_add",
@@ -7862,13 +8026,19 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "email.suppression_add",
   "email.suppression_list",
   "email.suppression_remove",
+  "email.template_ai_compose",
+  "email.template_ai_copy",
+  "email.template_ai_edit",
   "email.template_create",
   "email.template_delete",
+  "email.template_export",
   "email.template_get",
   "email.template_list",
   "email.template_preview",
+  "email.template_render",
   "email.template_sections",
   "email.template_send_test",
+  "email.template_set_meta",
   "email.template_update",
   "github.app_create",
   "github.app_deploy",
