@@ -1218,6 +1218,7 @@
 </div>
 
 {#if aiTarget && aiEndpoint}
+  {#key aiTarget}
   <OwlAiDialog
     target={aiTarget}
     endpoint={aiEndpoint}
@@ -1228,6 +1229,7 @@
     onapply={applyAi}
     onclose={() => (aiTarget = null)}
   />
+  {/key}
 {/if}
 
 {#if saveTarget}

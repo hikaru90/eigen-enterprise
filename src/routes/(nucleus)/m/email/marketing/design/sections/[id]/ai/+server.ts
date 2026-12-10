@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit'
 import { z } from 'zod'
 import { liveOwlAi } from '../../../../../../../../../../modules/email/platform/design/ai-live'
 import { mailDesign } from '../../../../../../../../../../modules/email/platform/design/live'
+import { MailDesignError } from '../../../../../../../../../../modules/email/platform/design/service'
 import { aiStreamResponse } from '../../../../../../../../../../modules/email/platform/design/sse'
 import { requireAdmin } from '../../../../../access.server'
 
@@ -16,7 +17,12 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
   const me = await requireAdmin(locals)
   const parsed = z.object({ instruction: z.string().trim().min(1).max(4000) }).strict().safeParse(await request.json().catch(() => null))
   if (!parsed.success) error(400, 'Say what to change.')
-  const section = await mailDesign().getSection(params.id)
+  const section = await mailDesign()
+    .getSection(params.id)
+    .catch((err: unknown) => {
+      if (err instanceof MailDesignError) error(404, err.message)
+      throw err
+    })
   return aiStreamResponse(request.signal, async (emit, signal) => {
     const html = await liveOwlAi().editSection(
       { html: section.html, name: section.name, description: section.description, instruction: parsed.data.instruction },
