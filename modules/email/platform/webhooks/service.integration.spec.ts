@@ -12,7 +12,7 @@ import { DbWebhookStore, WEBHOOK_DISPATCH_JOB } from './store'
 const hasDb = Boolean(process.env.DATABASE_URL)
 
 /**
- * Webhooks and analytics on the test database (migrations 0271 + 0272): the triggers write the outbox only
+ * Webhooks and analytics on the test database (migrations 0274 + 0275): the triggers write the outbox only
  * while an endpoint is active, the drain turns it into calls and mail_jobs, a job delivers; the analytics SQL
  * counts the first entry of each status per message, by kind and sender. Runs when DATABASE_URL is set.
  */

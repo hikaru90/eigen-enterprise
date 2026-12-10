@@ -1840,42 +1840,63 @@
       "idx": 270,
       "version": "7",
       "when": 1795200000270,
-      "tag": "0270_mail_design",
+      "tag": "0270_call_waiting_alerts_setting",
       "breakpoints": true
     },
     {
       "idx": 271,
       "version": "7",
       "when": 1795200000271,
-      "tag": "0271_mail_webhooks",
+      "tag": "0271_call_recap",
       "breakpoints": true
     },
     {
       "idx": 272,
       "version": "7",
       "when": 1795200000272,
-      "tag": "0272_mail_queue_state",
+      "tag": "0272_call_agenda",
       "breakpoints": true
     },
     {
       "idx": 273,
       "version": "7",
       "when": 1795200000273,
-      "tag": "0273_api_key_mail_domain",
+      "tag": "0273_mail_design",
       "breakpoints": true
     },
     {
       "idx": 274,
       "version": "7",
       "when": 1795200000274,
-      "tag": "0274_mail_campaigns",
+      "tag": "0274_mail_webhooks",
       "breakpoints": true
     },
     {
       "idx": 275,
       "version": "7",
       "when": 1795200000275,
-      "tag": "0275_mail_flows_graph_contacts_api",
+      "tag": "0275_mail_queue_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1795200000276,
+      "tag": "0276_api_key_mail_domain",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1795200000277,
+      "tag": "0277_mail_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1795200000278,
+      "tag": "0278_mail_flows_graph_contacts_api",
       "breakpoints": true
     }
   ]

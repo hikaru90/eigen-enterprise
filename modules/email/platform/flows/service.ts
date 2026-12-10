@@ -825,7 +825,7 @@ export class AudienceService {
   // ─── flows ─────────────────────────────────────────────────────────────────
 
   private parseGraph(row: FlowRow): FlowGraph {
-    // A flow an older release created after migration 0275 (a rollback) has steps only:
+    // A flow an older release created after migration 0278 (a rollback) has steps only:
     // the same carry-over the migration did for the flows before it.
     if (row.graph === null) return chainGraph(flowSteps.parse(row.steps))
     const parsed = flowGraph.safeParse(row.graph)
@@ -977,7 +977,7 @@ export class AudienceService {
 
   /**
    * The node an enrollment is at. One an older release started after migration
-   * 0275 (a rollback) has only its step index: the node of that step, as the
+   * 0278 (a rollback) has only its step index: the node of that step, as the
    * migration carried over the enrollments before it.
    */
   private nodeOf(e: EnrollmentRow, flow: FlowRow, graph: FlowGraph): string {

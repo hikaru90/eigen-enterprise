@@ -9,7 +9,7 @@
 -- mail_campaign_recipients one row per address the send reaches (fixed when the send starts, unique
 --                          per campaign: nobody gets it twice) with its log row and the first time
 --                          it was sent, delivered, opened, clicked, bounced, complained, unsubscribed.
--- The campaign API's Idempotency-Key replays use mail_api_idempotency (0275), shared with API v1.
+-- The campaign API's Idempotency-Key replays use mail_api_idempotency (0278), shared with API v1.
 
 CREATE TABLE IF NOT EXISTS "mail_campaigns" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

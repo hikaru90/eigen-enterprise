@@ -10,7 +10,7 @@ import { slotsFromFragment } from './slots'
 import { OWL_BASE_LAYOUT } from './starters'
 import { OWL } from './format'
 import { gradientPinColor, normalizeHexColor, parseStyleDecls } from './style'
-import { newSectionId, parseOwlDoc, type OwlDoc, type OwlSection } from './studio'
+import { newSectionId, type OwlDoc, type OwlSection } from './studio'
 import type { OwlIssue, OwlSlot } from './format'
 import { renderOwlDocHtml } from './render-doc'
 

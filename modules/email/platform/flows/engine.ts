@@ -11,7 +11,7 @@ import { z } from 'zod'
  * at most one (checked on save), so what the canvas shows is what runs.
  *
  * Flows saved before the graph (an ordered step list) are carried over by
- * migration 0275 as a chain; `chainGraph` / `chainSteps` convert between the
+ * migration 0278 as a chain; `chainGraph` / `chainSteps` convert between the
  * two so the tools still take a step list and an older release keeps reading
  * `steps` after a rollback.
  */

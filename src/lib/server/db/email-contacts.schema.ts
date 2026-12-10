@@ -15,7 +15,7 @@ export const mailContactLists = pgTable('mail_contact_lists', {
   doubleOptIn: boolean('double_opt_in').notNull().default(false),
   /** The public sign-up page /mail/subscribe/<list id> accepts new contacts. */
   publicSignup: boolean('public_signup').notNull().default(false),
-  /** Owlery's book emoji, shown next to the name (migration 0275). */
+  /** Owlery's book emoji, shown next to the name (migration 0278). */
   emoji: text('emoji'),
   /**
    * The custom fields its contacts carry (Owlery's book "variables"): property
@@ -55,7 +55,7 @@ export const mailContacts = pgTable(
     /** Secret for the unsubscribe and confirm links (random, unguessable). */
     token: text('token').notNull().unique(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
-    /** When the confirmation mail last went out; its link works for 7 days (null = before 0275). */
+    /** When the confirmation mail last went out; its link works for 7 days (null = before 0278). */
     confirmationSentAt: timestamp('confirmation_sent_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -77,7 +77,7 @@ export const mailFlows = pgTable('mail_flows', {
    * for an older release after a rollback; [] when the graph branches off a chain.
    */
   steps: jsonb('steps').$type<unknown[]>().notNull().default([]),
-  /** Owlery's node graph { nodes, edges } (flows/engine.ts FlowGraph; migration 0275). */
+  /** Owlery's node graph { nodes, edges } (flows/engine.ts FlowGraph; migration 0278). */
   graph: jsonb('graph').$type<unknown>(),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -97,7 +97,7 @@ export const mailFlowEnrollments = pgTable(
     status: text('status').$type<'active' | 'completed' | 'exited'>().notNull().default('active'),
     /** The position in `steps` (kept for an older release; flows/engine.ts chainIndex). */
     stepIndex: integer('step_index').notNull().default(0),
-    /** The graph node the contact is at (migration 0275). */
+    /** The graph node the contact is at (migration 0278). */
     currentNodeId: text('current_node_id'),
     waitUntil: timestamp('wait_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

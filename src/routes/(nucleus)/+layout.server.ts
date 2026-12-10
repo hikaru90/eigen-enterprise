@@ -9,6 +9,7 @@ import { userCapabilities } from '$lib/server/auth/require-capability'
 import { appKernel } from '$lib/server/boot'
 import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { companyIdentity } from '$lib/server/overview/sources'
+import { loadCallWaitingAlertsEnabled } from '$lib/server/settings/notification-settings'
 import { buildShellNav, type ShellData } from '$lib/shell/nav'
 import { ASSISTANT_MODULE_ID } from '../../../modules/assistant/manifest'
 
@@ -39,7 +40,7 @@ async function messagesUnread(userId: string): Promise<UnreadSeed> {
   return (await getPort<MessagesChat>('messages.chat')).unreadSeed(userId)
 }
 
-export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed }> => {
+export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData | null; liveFeeds?: LiveFeeds; messagesUnread?: UnreadSeed; callWaitingAlerts?: boolean }> => {
   const { locals } = event
   if (!locals.user) return { shell: null }
   // A page of a switched-off plugin (the plugin gate, src/hooks.server.ts): one
@@ -52,9 +53,12 @@ export const load: LayoutServerLoad = async (event): Promise<{ shell: ShellData 
     kernel.activations.list(),
   ])
   const messagesOn = activations.get('messages') === true
+  const callsOn = activations.get('calls') === true
   return {
     ...(messagesOn ? { messagesUnread: await messagesUnread(locals.user.id) } : {}),
-    liveFeeds: { calls: activations.get('calls') === true, presence: activations.get('messages') === true },
+    // Wish round 12-10: the "people are waiting in your call" card + jingle (Settings → Notifications).
+    callWaitingAlerts: callsOn && (await loadCallWaitingAlertsEnabled(locals.user.id)),
+    liveFeeds: { calls: callsOn, presence: activations.get('messages') === true },
     shell: {
       companyName: identity.name,
       companyLogo: identity.logo?.url ?? null,

@@ -1,7 +1,7 @@
 import { integer, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
- * Marketing mail's design (migration 0270, Owlery's design system inside ee): the public files
+ * Marketing mail's design (migration 0273, Owlery's design system inside ee): the public files
  * emails link to, the sections a company saved from the builder, and the email design values on
  * top of the Brand. Company-level tables (single tenant, no RLS). Consumed only by
  * modules/email/platform/design/store.ts.

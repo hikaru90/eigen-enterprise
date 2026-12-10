@@ -9,7 +9,7 @@ import {
 } from '$lib/server/db/email-design.schema'
 
 /**
- * Postgres persistence for marketing mail's design (migration 0270): the asset rows (the bytes
+ * Postgres persistence for marketing mail's design (migration 0273): the asset rows (the bytes
  * live in Drive storage's mail-assets area), the saved sections and the one design row.
  */
 

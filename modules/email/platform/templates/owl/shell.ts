@@ -2,7 +2,7 @@
  * Compose: splice section fragments into a shell document and fill the
  * preheader. Deterministic — identical inputs produce identical output.
  */
-import { parseDocument, serialize, spliceAtComment, walkElements, type Document } from './parser'
+import { parseDocument, serialize, spliceAtComment, type Document } from './parser'
 import { healDocument } from './heal'
 import { normalizeDocument } from './normalize'
 import { OWL, OWL_FILLER, type OwlIssue } from './format'

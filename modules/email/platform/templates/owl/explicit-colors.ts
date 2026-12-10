@@ -75,8 +75,8 @@ function fillMissing(
   const existingBg = declOf(el, 'background-color')
   const existingColor = declOf(el, 'color')
 
-  let nextBg = inheritedBg
-  let nextColor = inheritedColor
+  let nextBg: string
+  let nextColor: string
 
   if (isNoOp(existingBg)) {
     fills.push(['background-color', inheritedBg])

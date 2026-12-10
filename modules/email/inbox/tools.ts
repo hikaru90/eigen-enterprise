@@ -10,7 +10,7 @@ import { EMAIL_MODULE_ID } from '../manifest'
 import { sendDraft } from './draft-send'
 import { createDraft, deleteDraft, getDraft, listDrafts, updateDraft } from './drafts'
 import { InboxError } from './errors'
-import { RECIPIENT_LIMIT_MAX, suggestRecipients, type VisibleContacts } from './recipients'
+import { RECIPIENT_LIMIT_MAX, companyRecipients, suggestRecipients, type VisibleContacts } from './recipients'
 import { sendMail } from './send'
 import {
   addAlias,
@@ -176,6 +176,10 @@ const suggestInput = z
   .object({
     query: z.string().max(200).describe('what is typed so far: part of a name or address'),
     limit: z.number().int().min(1).max(RECIPIENT_LIMIT_MAX).optional(),
+    company: z
+      .boolean()
+      .optional()
+      .describe('true: also return `company`, every person in the company (not AI co-workers) — "send to the whole company"'),
   })
   .strict()
 const cancelInput = z.object({ id: z.uuid().describe('the scheduled mail (email.log_list)') }).strict()
@@ -350,15 +354,17 @@ export function createInboxTools(opts: InboxToolDeps = {}): ToolDescriptor[] {
     }),
     read(
       'email.recipient_suggest',
-      'Addresses to write to, for the compose form\'s To / Cc / Bcc: company members, the contacts you may see, and the people your mailboxes mailed with, whose name or address contains the query (best matches first). Each with name, address and source (member, contact, history).',
+      'Addresses to write to, for the compose form\'s To / Cc / Bcc: company members, the contacts you may see, and the people your mailboxes mailed with, whose name or address contains the query (best matches first). Each with name, address and source (member, contact, history). With company: true also `company`: every person in the company with name and address (whole-company send).',
       suggestInput,
-      async (ctx, input: z.infer<typeof suggestInput>) => ({
-        suggestions: await suggestRecipients(await inbox(), actor(ctx), input, contacts(ctx)),
-      }),
+      async (ctx, input: z.infer<typeof suggestInput>) => {
+        const deps = await inbox()
+        const suggestions = await suggestRecipients(deps, actor(ctx), input, contacts(ctx))
+        return input.company ? { suggestions, company: await companyRecipients(deps, actor(ctx)) } : { suggestions }
+      },
     ),
     read(
       'email.mailbox_admin',
-      'Setup › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
+      'Mailbox › Mailboxes (owner/admin): every mailbox with holder (owner or group) and counts (no mail content), members with their mailbox, groups, the verified domains to create addresses on, and each domain’s catch-all.',
       empty,
       async (ctx) => mailboxAdmin(await inbox(), actor(ctx)),
       ADMIN_ROLES,

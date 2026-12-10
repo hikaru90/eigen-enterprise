@@ -156,4 +156,43 @@ describe('incoming-call-toast.svelte', () => {
     expect(classes).toEqual(expect.arrayContaining(['fixed', 'right-0', 'bottom-0', 'z-[70]', 'items-end']))
     expect(classes.filter((c) => /(^|:)(top-|inset-)/.test(c))).toEqual([]) // never moved to the top on phones
   })
+
+  describe('people waiting in a scheduled call (wish round 12-10)', () => {
+    const person = (userId: string, name: string, inRoom: boolean) =>
+      ({ userId, name, guest: userId.startsWith('guest:'), response: 'none', joinedAt: inRoom ? new Date().toISOString() : null, leftAt: null, inRoom, transcribing: true }) as CallDto['participants'][number]
+    const meeting = (inside: boolean) =>
+      ringing({ id: 'm1', contextKind: 'meeting', title: 'Weekly', state: inside ? 'active' : 'scheduled', scheduledEnd: new Date(Date.now() + 3_600_000).toISOString(), participants: [person('guest:g1', 'Kim Kunde', inside), person('me', 'Me', false)] } as Partial<CallDto>)
+
+    function waitingSetup(quiet = false) {
+      const live = new LiveCalls()
+      const jingle = vi.fn()
+      const tab = fakeTab()
+      const open = vi.fn<OpenWindow>(() => tab as CallTabWindow)
+      render(IncomingCallToast, { live, client: { decline: vi.fn() }, open, ringer: { start: vi.fn(), stop: vi.fn() }, me: 'me', jingle, quiet: () => quiet })
+      return { live, jingle, open }
+    }
+
+    it('a card with who is in and Join, and one jingle — once per call', async () => {
+      const { live, jingle, open } = waitingSetup()
+      live.apply('call.state', meeting(false))
+      expect(jingle).not.toHaveBeenCalled()
+      live.apply('call.state', meeting(true))
+      await expect.element(page.getByTestId('waiting-call-who')).toHaveTextContent('Kim Kunde')
+      live.apply('call.state', meeting(true))
+      expect(jingle).toHaveBeenCalledTimes(1)
+      await page.getByTestId('waiting-call-join').click()
+      expect(open).toHaveBeenCalledExactlyOnceWith('', 'ee-call-m1')
+      await expect.element(page.getByTestId('waiting-call')).not.toBeInTheDocument()
+      live.apply('call.state', meeting(true))
+      expect(jingle).toHaveBeenCalledTimes(1)
+      expect(page.getByTestId('waiting-call').elements()).toHaveLength(0)
+    })
+
+    it('Do not disturb: the card without the jingle', async () => {
+      const { live, jingle } = waitingSetup(true)
+      live.apply('call.state', meeting(true))
+      await expect.element(page.getByTestId('waiting-call')).toBeInTheDocument()
+      expect(jingle).not.toHaveBeenCalled()
+    })
+  })
 })

@@ -11,7 +11,15 @@
   import { m } from '$lib/paraglide/messages.js'
   import { currentAreaTab } from '$lib/shell/area-nav'
   import { appHref } from '$lib/shell/href'
-  import { EMAIL_SETUP_TABS, emailMarketingTabs, emailTabs } from './tabs'
+  import MailModeSwitch from '$lib/components/email/mail-mode-switch.svelte'
+  import {
+    EMAIL_MODE_COOKIE,
+    EMAIL_SETUP_TABS,
+    emailMarketingTabs,
+    emailModeOfTab,
+    emailModeTabs,
+    emailTabs,
+  } from './tabs'
 
   /**
    * The Email area: one header with status, the three kinds of mail first (personal, transactional, marketing —
@@ -19,8 +27,14 @@
    * setup sections behind the Setup tab.
    */
   let { data, children }: { data: LayoutData; children: Snippet } = $props()
-  const tabs = $derived(emailTabs(data.email))
-  const current = $derived(currentAreaTab(tabs, page.url.pathname))
+  const allTabs = $derived(emailTabs(data.email))
+  const current = $derived(currentAreaTab(allTabs, page.url.pathname))
+  // Mailbox | Studio (wish round 12-10): the header shows the tabs of the mode the page belongs to; members who
+  // can see no Studio page get no switch.
+  const mode = $derived(emailModeOfTab(current) ?? 'mailbox')
+  const studioTabs = $derived(emailModeTabs(data.email, 'studio'))
+  const tabs = $derived(emailModeTabs(data.email, mode))
+  const modeHrefs = $derived({ mailbox: '/m/email/inbox', studio: studioTabs[0]?.href ?? '/m/email/inbox' })
   const kind = $derived(mailKindOfTab(current))
   /** The second row of sections under Marketing mail or Setup, with its test id prefix. */
   const sections = $derived<{ tabs: readonly AreaTab[]; label: string; id: string } | null>(
@@ -63,6 +77,9 @@
     tabTestId={(id) => `email-tab-${id}`}
   >
     {#snippet actions()}
+      {#if studioTabs.length > 0}
+        <MailModeSwitch {mode} hrefs={modeHrefs} cookie={EMAIL_MODE_COOKIE} />
+      {/if}
       <MailKindsInfo current={kind} />
     {/snippet}
     {#snippet info()}

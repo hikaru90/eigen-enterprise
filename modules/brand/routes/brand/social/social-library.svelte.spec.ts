@@ -94,6 +94,20 @@ describe('brand social: library', () => {
     await expect.element(page.getByTestId('social-card')).toHaveTextContent('Facebook')
   })
 
+  it('a video post shows its first frame with a play badge in the small view', async () => {
+    setup({
+      posts: [
+        post({ title: 'Clip', source: 'upload', format: null, graphic: null, media: [{ id: 'v1', postId: 'x', position: 0, name: 'clip.mp4', mime: 'video/mp4', size: 3, sha256: 'd'.repeat(64) }] }),
+      ],
+    })
+    await expect.element(page.getByTestId('social-video-thumb')).toBeVisible()
+    const video = document.querySelector('[data-testid="social-video-thumb"] video') as HTMLVideoElement
+    expect(video.getAttribute('src')).toMatch(/v1.*#t=0\.1$/)
+    expect(video.getAttribute('preload')).toBe('metadata')
+    expect(video.muted).toBe(true)
+    expect(document.querySelector('[data-testid="social-video-thumb"] svg')).not.toBeNull()
+  })
+
   it('opens a post: edits caption and status, saves through the api', async () => {
     const p = post()
     const api = fakeApi()

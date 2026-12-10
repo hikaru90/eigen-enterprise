@@ -317,7 +317,7 @@ describe('compose-form.svelte (S5)', () => {
       ...props,
     })
     await expect.element(page.getByTestId('compose-from')).toHaveTextContent('Ana Lind <ana@example.com>')
-    await expect.element(page.getByLabelText('To', { exact: true })).toHaveValue('mara@sender.example')
+    await expect.element(page.getByTestId('compose-to-chip')).toHaveTextContent('mara@sender.example')
     await expect.element(page.getByLabelText('Subject', { exact: true })).toHaveValue('Re: Hi')
     await expect.element(page.getByLabelText('Message')).toHaveFocus()
     const form = page.getByTestId('compose').element().querySelector('form')!
@@ -347,7 +347,7 @@ describe('compose-form.svelte (S5)', () => {
     await expect.element(win).toHaveAttribute('data-size', 'minimised')
     await expect.element(page.getByLabelText('To', { exact: true })).not.toBeVisible()
     await page.getByRole('button', { name: 'Restore' }).click()
-    await expect.element(page.getByLabelText('To', { exact: true })).toHaveValue('kept@x.co')
+    await expect.element(page.getByTestId('compose-to-chip')).toHaveTextContent('kept@x.co')
     await expect.element(page.getByRole('link', { name: 'Close' })).toHaveAttribute('href', '/m/email/inbox')
   })
 

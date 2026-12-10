@@ -26,7 +26,7 @@ case "${1:-}" in
     # VM on restart, hence on every install.
     docker run --rm --privileged --net=host --platform "linux/${EE_BOX_ARCH:-arm64}" --entrypoint sh ee-box -c \
       'set -e; for k in rmem_max wmem_max; do f=/proc/sys/net/core/$k; [ "$(cat $f)" -ge 5000000 ] || echo 5000000 > $f; echo "→ host net.core.$k = $(cat $f)"; done'
-    docker exec "$NAME" sh /release/install.sh --from /release --console-host "${2:-os.ee.test}" --node-ip 127.0.0.1 --contribute-hub off ;;
+    docker exec "$NAME" sh /release/install.sh --from /release --console-host "${2:-os.ee.test}" --node-ip 127.0.0.1 --contribute-hub off --connect-relay off ;;
   module-check)
     # The module workload checks (plan/phase-upgrades-u2.md §9 Stream B) on systemd, in a
     # THROWAWAY box of its own (never the install box above, never a real server): ee's

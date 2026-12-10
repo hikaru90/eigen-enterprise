@@ -184,7 +184,6 @@ describe('declaring and starting', () => {
     )
     expect((await client.providers())[0]).toMatchObject({ configured: false, source: null })
   })
-  })
 })
 
 describe('the callback', () => {

@@ -3,7 +3,7 @@ import { mailContactLists, mailContacts } from './email-contacts.schema'
 import { mailMessages, mailTemplates } from './email.schema'
 
 /**
- * Campaigns (migration 0274; Owlery's campaign service): one email sent once to everyone subscribed on
+ * Campaigns (migration 0277; Owlery's campaign service): one email sent once to everyone subscribed on
  * one or more lists, now or at a set time, in rate-limited batches through the one send path.
  * Consumed only by modules/email/platform/campaigns.
  */

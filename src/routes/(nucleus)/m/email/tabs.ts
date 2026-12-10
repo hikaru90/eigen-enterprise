@@ -2,7 +2,8 @@ import type { AreaTab } from '$lib/shell/area-nav'
 
 /**
  * The setup sections: SES account (with its domains), senders, mailboxes (receiving addresses), templates, layouts,
- * logs (with the queue that sends), suppression, reputation, the API, webhooks. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
+ * logs (with the queue that sends), suppression, reputation, the API, webhooks. Mailboxes (the receiving addresses, hello@ and personal ones) moved to the
+ * Mailbox mode on 2026-12-10 (wish round 12-10, "Postfach | Studio"); its URL stays /m/email/mailboxes. Domains were their own tab until 2026-11-14 (owner: "shouldn't that be inside of account?"):
  * they are listed and added under Account now; a domain's DNS page stays at /m/email/domains/<id>. Flows moved to
  * Marketing mail on 2026-11-16 (Contribute d7080d17). Templates and layouts stay here: both transactional and
  * marketing mail use them.
@@ -10,7 +11,6 @@ import type { AreaTab } from '$lib/shell/area-nav'
 export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
   { id: 'account', label: 'Account', href: '/m/email/setup', match: ['/m/email/domains'] },
   { id: 'senders', label: 'Senders', href: '/m/email/senders' },
-  { id: 'mailboxes', label: 'Mailboxes', href: '/m/email/mailboxes' },
   { id: 'templates', label: 'Templates', href: '/m/email/templates' },
   { id: 'layouts', label: 'Layouts', href: '/m/email/layouts' },
   { id: 'logs', label: 'Logs', href: '/m/email/logs' },
@@ -67,6 +67,7 @@ export const EMAIL_TABS: readonly AreaTab[] = [
     match: ['/m/email/marketing'],
   },
   { id: 'people', label: 'Contacts', href: '/m/email/people' },
+  { id: 'mailboxes', label: 'Mailboxes', href: '/m/email/mailboxes' },
   {
     id: 'setup',
     label: 'Setup',
@@ -83,4 +84,43 @@ export function emailTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
 /** Marketing mail's sections for this person: what the flows and campaigns sent and its numbers are for the owner and admins only, like transactional mail. */
 export function emailMarketingTabs(viewer: { isAdmin: boolean }): readonly AreaTab[] {
   return viewer.isAdmin ? EMAIL_MARKETING_TABS : EMAIL_MARKETING_TABS.filter((t) => t.id !== 'sent' && t.id !== 'overview')
+}
+
+/**
+ * The two modes of the Email area (wish round 12-10, owner: "a toggle between personal mail and mail studio"):
+ * - mailbox ("Postfach"): a person's own mail — the inbox (personal and owned shared addresses), Contacts, Mailboxes.
+ * - studio: everything the company sends — transactional mail and its log, marketing mail (Owlery's builder,
+ *   campaigns, design, lists, flows, sent, overview) and how sending is set up (account, domains, senders,
+ *   templates, layouts, logs, suppression, reputation, API, webhooks).
+ * No URL moved; the mode is read from the tab the path belongs to.
+ */
+export type EmailMode = 'mailbox' | 'studio'
+export const EMAIL_MODES: readonly EmailMode[] = ['mailbox', 'studio']
+
+const MODE_OF_TAB: Record<string, EmailMode> = {
+  inbox: 'mailbox',
+  people: 'mailbox',
+  mailboxes: 'mailbox',
+  transactional: 'studio',
+  marketing: 'studio',
+  setup: 'studio',
+}
+
+/** The mode a tab of the Email area belongs to (null for no tab). */
+export function emailModeOfTab(tabId: string | null): EmailMode | null {
+  return tabId ? (MODE_OF_TAB[tabId] ?? null) : null
+}
+
+/** The tabs of one mode, as this person sees them. */
+export function emailModeTabs(viewer: { isAdmin: boolean }, mode: EmailMode): readonly AreaTab[] {
+  return emailTabs(viewer).filter((t) => MODE_OF_TAB[t.id] === mode)
+}
+
+/** The cookie remembering a person's last mode — a UI convenience only: /m/email opens it. */
+export const EMAIL_MODE_COOKIE = 'ee_email_mode'
+
+/** Where /m/email opens: Studio only when the person last chose it and may see Studio pages; else the Mailbox. */
+export function emailLanding(viewer: { isAdmin: boolean }, remembered: string | undefined): string {
+  const studio = emailModeTabs(viewer, 'studio')
+  return remembered === 'studio' && studio.length > 0 ? studio[0].href : '/m/email/inbox'
 }

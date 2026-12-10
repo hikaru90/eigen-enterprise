@@ -16,7 +16,7 @@ import {
   type WebhookCallStatus,
 } from '$lib/server/db/email.schema'
 
-/** Persistence of outbound webhooks (tables of migration 0271) and the rows their events point at. */
+/** Persistence of outbound webhooks (tables of migration 0274) and the rows their events point at. */
 
 export type WebhookEndpointRow = typeof mailWebhookEndpoints.$inferSelect
 export type NewWebhookEndpoint = typeof mailWebhookEndpoints.$inferInsert

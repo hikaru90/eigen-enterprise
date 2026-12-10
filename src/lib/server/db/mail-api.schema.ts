@@ -27,7 +27,7 @@ export const mailApiSend = pgTable(
 )
 
 /**
- * Idempotency-Key of every mail API (Owlery's idempotency-service, migration 0275): API v1,
+ * Idempotency-Key of every mail API (Owlery's idempotency-service, migration 0278): API v1,
  * /api/mail/send and /api/mail/campaigns (src/lib/server/mail/api-v1/idempotency.ts). The first
  * answer per (key, Idempotency-Key) is replayed for 24 hours; the same key with another body is a
  * 409, one still running a 409 too.

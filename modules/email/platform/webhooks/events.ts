@@ -7,7 +7,7 @@ import { MESSAGE_STATUSES, type MessageStatus } from '../status'
  * Where each comes from:
  * - `email.*`: one per status of the sent-mail log (status.ts) — every entry on a message's timeline, written
  *   by the send path and by SES delivery events alike, reaches the outbox through a database trigger
- *   (migration 0271), so no code path can forget to emit.
+ *   (migration 0274), so no code path can forget to emit.
  * - `contact.*`: people on the company's lists (mail_contacts), by trigger as well.
  * - `domain.*`: sender domains (mail_domains), by trigger as well.
  * - `kernel`: an event another module emits on the kernel event bus (src/lib/kernel/event-catalog.ts), read

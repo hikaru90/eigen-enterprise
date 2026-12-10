@@ -687,6 +687,7 @@ export const userPreference = pgTable(
     taskEmailsEnabled: boolean('task_emails_enabled').notNull().default(true),
     /** App-wide toasts when a colleague closes a task (0260). */
     taskClosureToastsEnabled: boolean('task_closure_toasts_enabled').notNull().default(true),
+    callWaitingAlertsEnabled: boolean('call_waiting_alerts_enabled').notNull().default(true),
     /** YYYY-MM-DD in preferred timezone — last daily summary push sent. */
     lastDailySummaryLocalDate: text('last_daily_summary_local_date'),
     /** Set when the most recent dispatch attempt failed; cleared on successful delivery. */
@@ -946,11 +947,11 @@ export const userApiKey = pgTable(
     isActive: boolean('is_active').notNull().default(true),
     /** Owner ticked "Can send mail": the key may call POST /api/mail/send (migration 0096). */
     mailSend: boolean('mail_send').notNull().default(false),
-    /** Owner/admin ticked "Can manage mail": API v1 contact books, contacts and domains (migration 0275). */
+    /** Owner/admin ticked "Can manage mail": API v1 contact books, contacts and domains (migration 0278). */
     mailManage: boolean('mail_manage').notNull().default(false),
     /** "MCP access": the key may call /api/mcp. Off for mail-only keys such as an app's (migration 0098). */
     mcp: boolean('mcp').notNull().default(true),
-    /** A mail key limited to one sender domain (migration 0273): From and analytics only on it; null = any. */
+    /** A mail key limited to one sender domain (migration 0276): From and analytics only on it; null = any. */
     mailDomain: text('mail_domain'),
     lastUsedAt: timestamp('last_used_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),

@@ -15,8 +15,11 @@
    * co-workers' results, and the Messages that @mentioned me — with the unread count. A client of
    * notifications.inbox / notifications.mark_read (GET / POST /api/notifications).
    * It reloads on every navigation and when the tab comes back into view, so a
-   * new question shows up without checking Memory › Questions.
+   * new question shows up without checking Memory › Questions. While the tab is
+   * in view it also reloads every REFRESH_MS: a question asked of me while I sit
+   * on one page (Messages) reaches the bell without navigating.
    */
+  const REFRESH_MS = 30_000
   type Item = {
     key: string
     kind: string
@@ -75,7 +78,13 @@
   onMount(() => {
     void load()
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void load()
+    }, REFRESH_MS)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   })
   afterNavigate(() => void load())
 

@@ -77,7 +77,7 @@ export const mailMessages = pgTable('mail_messages', {
   templateId: uuid('template_id'),
   contactId: uuid('contact_id'),
   flowId: uuid('flow_id'),
-  /** The campaign that sent it (migration 0274; mail_campaigns, ON DELETE SET NULL). */
+  /** The campaign that sent it (migration 0277; mail_campaigns, ON DELETE SET NULL). */
   campaignId: uuid('campaign_id'),
   scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
   /**
@@ -169,9 +169,9 @@ export const mailTemplates = pgTable('mail_templates', {
   layoutId: uuid('layout_id').references(() => mailLayouts.id, { onDelete: 'restrict' }),
   /** Example values for the preview and the test send. */
   sampleVariables: jsonb('sample_variables').$type<Record<string, string>>().notNull().default({}),
-  /** What the email is for, in the person's words (Owlery's template prompt; the AI's default brief). Migration 0270. */
+  /** What the email is for, in the person's words (Owlery's template prompt; the AI's default brief). Migration 0273. */
   description: text('description'),
-  /** Tags to group and filter emails (lower case, unique, at most 20 of 40 characters). Migration 0270. */
+  /** Tags to group and filter emails (lower case, unique, at most 20 of 40 characters). Migration 0273. */
   tags: jsonb('tags').$type<string[]>().notNull().default([]),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -245,7 +245,7 @@ export const mailReputationResets = pgTable('mail_reputation_resets', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-// ─── outbound webhooks (migration 0271, Owlery's webhook-service) ───────────
+// ─── outbound webhooks (migration 0274, Owlery's webhook-service) ───────────
 
 export const WEBHOOK_ENDPOINT_STATUSES = ['active', 'paused', 'auto_disabled'] as const
 export type WebhookEndpointStatus = (typeof WEBHOOK_ENDPOINT_STATUSES)[number]
@@ -304,7 +304,7 @@ export const mailWebhookCalls = pgTable(
 export const WEBHOOK_OUTBOX_KINDS = ['message_event', 'contact', 'domain'] as const
 export type WebhookOutboxKind = (typeof WEBHOOK_OUTBOX_KINDS)[number]
 
-/** What happened, written by database triggers (migration 0271) while an endpoint is active; drained by the email tick. */
+/** What happened, written by database triggers (migration 0274) while an endpoint is active; drained by the email tick. */
 export const mailWebhookOutbox = pgTable('mail_webhook_outbox', {
   id: uuid('id').primaryKey().defaultRandom(),
   kind: text('kind').$type<WebhookOutboxKind>().notNull(),
@@ -324,7 +324,7 @@ export const mailWebhookBusCursor = pgTable('mail_webhook_bus_cursor', {
   lastId: uuid('last_id'),
 })
 
-/** The email job queue's state (migration 0272): the last tick (heartbeat) and an admin's pause. One row, id 'mail'. */
+/** The email job queue's state (migration 0275): the last tick (heartbeat) and an admin's pause. One row, id 'mail'. */
 export const mailQueueState = pgTable('mail_queue_state', {
   id: text('id').primaryKey(),
   paused: boolean('paused').notNull().default(false),

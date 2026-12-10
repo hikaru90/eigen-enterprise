@@ -88,7 +88,7 @@ export type OAuthAppsAdminDeps = {
   env: Env
   /** This instance's public origin (the callback URLs are built on it). */
   origin: () => string
-  /** The makers' sign-in relay at CONTRIBUTE_HUB_URL (null: no hub configured). */
+  /** The makers' sign-in relay at CONNECT_RELAY_URL (null: no relay configured). */
   relay: () => RelayClient | null
   now?: () => Date
 }

@@ -547,6 +547,7 @@
   // ─── sections ───────────────────────────────────────────────────────────────
 
   function nextFreeIds(): { reserved: Set<string>; max: number } {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local id scan, never rendered
     const reserved = new Set<string>()
     for (const html of [currentDoc.shell, ...currentDoc.sections.map((s) => s.html)]) {
       for (const match of html.matchAll(new RegExp(`${OWL.id}="(w\\d+)"`, 'g'))) reserved.add(match[1]!)

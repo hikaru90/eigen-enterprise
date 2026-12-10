@@ -14,6 +14,7 @@ import { mustRun, type System } from './system.ts'
 import { z } from 'zod'
 import { releaseSourceSchema } from './release-source.ts'
 import { OFFICIAL_CONTRIBUTE_HUB } from './contribute-hub.ts'
+import { OFFICIAL_CONNECT_RELAY } from './connect-relay.ts'
 import { DEFAULT_MODULE_HUB, moduleHubSchema } from './hub-key.ts'
 
 function assertHostPorts(workloads: Workload[], settings: Settings): void {
@@ -75,6 +76,12 @@ export const settingsSchema = z
      * get the official board on their next upgrade.
      */
     contributeHub: z.union([z.literal('off'), z.url()]).default(OFFICIAL_CONTRIBUTE_HUB),
+    /**
+     * The sign-in relay for one-click Google / Microsoft Connect, or `off`
+     * (connect-relay.ts). Missing on companies from before it existed: they
+     * get the official neutral relay (https://connect.eigenenterprise.app).
+     */
+    connectRelay: z.union([z.literal('off'), z.url()]).default(OFFICIAL_CONNECT_RELAY),
     /** Managed mode (fleet/agent.ts): the hosting control plane this box polls; null = self-hosted. */
     managed: managedSchema.nullable().default(null),
     /** Managed box paused by the control plane: every public host answers 503 (caddy.ts). */
@@ -104,9 +111,12 @@ export type Settings = z.infer<typeof settingsSchema>
  * not honour it anyway.
  */
 export function settingsOnDisk(settings: Settings): Partial<Settings> {
-  const { moduleHub, ...rest } = settings
-  const isDefault = moduleHub.origin === DEFAULT_MODULE_HUB.origin && moduleHub.publicKeys.length === 0
-  return isDefault ? rest : settings
+  const { moduleHub, connectRelay, ...rest } = settings
+  const out: Partial<Settings> = { ...rest }
+  const isDefaultHub = moduleHub.origin === DEFAULT_MODULE_HUB.origin && moduleHub.publicKeys.length === 0
+  if (!isDefaultHub) out.moduleHub = moduleHub
+  if (connectRelay !== OFFICIAL_CONNECT_RELAY) out.connectRelay = connectRelay
+  return out
 }
 
 export type DesiredState = {

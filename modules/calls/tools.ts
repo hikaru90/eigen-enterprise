@@ -2,6 +2,7 @@ import type { Actor, CallDto, CallsService, ScheduleResult } from './service'
 import { z } from 'zod'
 import { actsAsMember } from '$lib/kernel/principals'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { MAX_AGENDA_POINTS, MAX_AGENDA_TITLE, MAX_PLANNED_MINUTES } from './agenda'
 import { MAX_CHAT_BODY } from './chat'
 import { CallsError } from './errors'
 import { CALLS_MODULE_ID } from './manifest'
@@ -41,6 +42,28 @@ const timeZone = z
   .string()
   .min(1)
   .describe('the host’s IANA time zone: the invitation shows times in it')
+const agendaPoint = z
+  .object({
+    id: z.string().min(1).optional().describe('an existing point’s id (keeps its time and tick); leave out for a new point'),
+    title: z.string().min(1).max(MAX_AGENDA_TITLE),
+    planned_minutes: z.number().int().min(1).max(MAX_PLANNED_MINUTES).optional().describe('the time planned for it'),
+  })
+  .strict()
+const agendaList = z.array(agendaPoint).max(MAX_AGENDA_POINTS)
+const toAgenda = (points: z.infer<typeof agendaList>) =>
+  points.map((p) => ({ id: p.id, title: p.title, plannedMinutes: p.planned_minutes ?? null }))
+const agendaSetInput = z
+  .object({ call_id: z.string().min(1), agenda: agendaList.describe('the whole agenda in order (add, rename, reorder, remove in one)') })
+  .strict()
+const agendaNextInput = z
+  .object({
+    call_id: z.string().min(1),
+    point_id: z.string().min(1).optional().describe('the point to start; leave out for the next one in order'),
+  })
+  .strict()
+const agendaTickInput = z
+  .object({ call_id: z.string().min(1), point_id: z.string().min(1), done: z.boolean() })
+  .strict()
 const scheduleInput = z
   .object({
     user_ids: z
@@ -50,6 +73,7 @@ const scheduleInput = z
       .describe('colleagues to invite (member ids)'),
     guests: emails.optional(),
     title: z.string().max(200).optional(),
+    notes: z.string().max(5000).optional().describe('notes for the meeting: they go on its calendar event'),
     starts_at: z
       .string()
       .datetime({ offset: true })
@@ -66,6 +90,7 @@ const scheduleInput = z
       .optional()
       .describe('call now with nobody invited yet (instant call on our own server): invite people afterwards with calls.invite_guests'),
     time_zone: timeZone,
+    agenda: agendaList.optional().describe('the meeting’s agenda points in order (title, planned_minutes)'),
   })
   .strict()
 const inviteInput = z
@@ -216,11 +241,13 @@ export function createCallsTools(opts: CallsToolDeps): ToolDescriptor[] {
           userIds: i.user_ids,
           guests: i.guests,
           title: i.title ?? null,
+          notes: i.notes ?? null,
           startsAt: i.starts_at ? new Date(i.starts_at) : null,
           durationMinutes: i.duration_minutes ?? null,
           externalUrl: i.external_url ?? null,
           inviteLater: i.invite_later,
           timeZone: i.time_zone,
+          agenda: i.agenda ? toAgenda(i.agenda) : undefined,
         })
       },
     },
@@ -326,7 +353,7 @@ export function createCallsTools(opts: CallsToolDeps): ToolDescriptor[] {
       name: 'calls.brain_recap',
       module: CALLS_MODULE_ID,
       summary:
-        'After a call: a recap (the call’s summary) of what the Company Brain heard, for whoever switched it on — written now, kept for you (calls.list summaries), posted nowhere. ' +
+        'After a call, for whoever switched the Company Brain on: writes the call’s recap (what happened, takeaways, to-dos) from its whole transcript — the one shared recap of the call that every company member reads (calls.recap_get; a DM call’s: its participants only). ' +
         'To import it into the brain: first list what you would save — notes (memory.capture_thought), tasks (memory.create_task, or tasks.assign for a colleague) and their project (memory.create_project for a new one) — and save only after the person says OK.',
       auditClass: 'read',
       inputSchema: callInput,
@@ -338,12 +365,77 @@ export function createCallsTools(opts: CallsToolDeps): ToolDescriptor[] {
       name: 'calls.transcript_summary',
       module: CALLS_MODULE_ID,
       summary:
-        'After a call you were in that has a transcript: a summary of its whole transcript (everything said, and its chat) — for people of the company who were in it and did not switch the Company Brain on (they use calls.brain_recap). Written now, kept for you (calls.list summaries), posted nowhere.',
+        'After a call you were in that has a transcript: writes (or rewrites) the call’s recap from its whole transcript and chat — what happened, takeaways, to-dos. One shared recap per call, read by every company member (calls.recap_get, calls.list summaries); a DM call’s stays with its participants.',
       auditClass: 'read',
       inputSchema: callInput,
       permission: { roles: ['admin', 'member', 'agent'] },
       handler: async (ctx, input) =>
         (await service()).transcriptSummary(personOf(ctx), callInput.parse(input).call_id),
+    },
+    {
+      name: 'calls.recap_get',
+      module: CALLS_MODULE_ID,
+      summary:
+        'Read a call’s shared recap (what happened, takeaways, to-dos): every company member may read it; a DM call’s only its participants. `recap` null: none written yet (calls.transcript_summary writes it).',
+      auditClass: 'read',
+      inputSchema: callInput,
+      permission: { roles: ['admin', 'member', 'agent'] },
+      handler: async (ctx, input) =>
+        (await service()).callRecap(personOf(ctx), callInput.parse(input).call_id),
+    },
+    {
+      name: 'calls.agenda_read',
+      module: CALLS_MODULE_ID,
+      summary:
+        'Read a call’s agenda (during or after it): its points in order (planned minutes, done or not, ticked by whom or by the transcript) and the segments — each point that ran with its start, end and seconds spent, in the order they ran.',
+      auditClass: 'read',
+      inputSchema: callInput,
+      permission: { roles: ['admin', 'member', 'agent'] },
+      handler: async (ctx, input) => (await service()).agenda(personOf(ctx), callInput.parse(input).call_id),
+    },
+    {
+      name: 'calls.agenda_set',
+      module: CALLS_MODULE_ID,
+      summary:
+        'Set the agenda of a call that is not over (booked or running): the whole list in order — add, rename, reorder or remove points; a point passed with its id keeps its time and tick. Everyone in the call sees it.',
+      auditClass: 'mutate',
+      activity: (input: z.infer<typeof agendaSetInput>) =>
+        `Set the agenda of call ${input.call_id} (${input.agenda.length} points)`,
+      inputSchema: agendaSetInput,
+      permission: { roles: ['admin', 'member', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = agendaSetInput.parse(input)
+        return { call: await (await service()).setAgenda(personOf(ctx), i.call_id, toAgenda(i.agenda)) }
+      },
+    },
+    {
+      name: 'calls.agenda_next',
+      module: CALLS_MODULE_ID,
+      summary:
+        'In a live call you are in: the time cut — the running agenda point ends now and the next one (or point_id) starts its stopwatch. Everyone in the call sees it; the time per point is kept.',
+      auditClass: 'mutate',
+      activity: (input: z.infer<typeof agendaNextInput>) => `Started the next agenda point in call ${input.call_id}`,
+      inputSchema: agendaNextInput,
+      permission: { roles: ['admin', 'member', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = agendaNextInput.parse(input)
+        return { call: await (await service()).agendaNext(personOf(ctx), i.call_id, i.point_id) }
+      },
+    },
+    {
+      name: 'calls.agenda_tick',
+      module: CALLS_MODULE_ID,
+      summary:
+        'Tick an agenda point of a call that is not over done, or untick it (done: false) — an unticked point is never ticked again from the transcript.',
+      auditClass: 'mutate',
+      activity: (input: z.infer<typeof agendaTickInput>) =>
+        `${input.done ? 'Ticked' : 'Unticked'} an agenda point in call ${input.call_id}`,
+      inputSchema: agendaTickInput,
+      permission: { roles: ['admin', 'member', 'agent'] },
+      handler: async (ctx, input) => {
+        const i = agendaTickInput.parse(input)
+        return { call: await (await service()).agendaTick(personOf(ctx), i.call_id, i.point_id, i.done) }
+      },
     },
     {
       name: 'calls.chat_post',

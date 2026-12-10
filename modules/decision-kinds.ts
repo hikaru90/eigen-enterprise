@@ -5,6 +5,7 @@ import { decisionKindCatalog } from '$lib/server/decisions/kind'
 import { memoryThoughtCategory } from '$lib/server/ontology/thought-category-kind'
 import { BRAND_DECISION_KINDS } from './brand/decision-kinds'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
+import { CALLS_DECISION_KINDS } from './calls/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { EMAIL_DECISION_KINDS } from './email/decision-kinds'
@@ -22,4 +23,4 @@ import { websitePageAudience } from './website/decision-kinds'
  * catalog fails at load when two kinds share an id. decisions.kinds reads it; a question in
  * Needs you is answered from its kind's closed set.
  */
-export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])
+export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS, ...CALLS_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])

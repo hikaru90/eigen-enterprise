@@ -523,6 +523,9 @@ export const UI_PARITY: Record<string, UiParity> = {
   // ─── Calls ────────────────────────────────────────────────────────────────
   '/api/calls POST': tool('calls.start'),
   '/api/calls/[id]/accept POST': human(CALL_PRESENCE),
+  '/api/calls/[id]/agenda PUT': tool('calls.agenda_set'),
+  '/api/calls/[id]/agenda/next POST': tool('calls.agenda_next'),
+  '/api/calls/[id]/agenda/tick POST': tool('calls.agenda_tick'),
   '/api/calls/[id]/brain POST': tool('calls.brain_set'),
   '/api/calls/[id]/brain/answers/[answerId]/share POST': tool('calls.brain_share_answer'),
   '/api/calls/[id]/brain/ask POST': transport(CHAT),
@@ -538,6 +541,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/api/calls/[id]/transcript DELETE': tool('calls.transcript_delete'),
   '/api/calls/[id]/transcript POST': transport(SPEECH),
   '/api/calls/[id]/transcription POST': human(CALL_CONSENT),
+  '/api/calls/guest/[token]/agenda/next POST': human(CALL_GUEST),
+  '/api/calls/guest/[token]/agenda/tick POST': human(CALL_GUEST),
   '/api/calls/guest/[token]/call-transcription POST': human(CALL_GUEST),
   '/api/calls/guest/[token]/chat POST': human(CALL_GUEST),
   '/api/calls/guest/[token]/chat/images POST': human(CALL_GUEST),

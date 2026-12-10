@@ -14,6 +14,7 @@ import type {
   BrainAnswerDto,
   CallTokenDto,
   CallCalendarPlacement,
+  CallAgendaPointDto,
 } from '$lib/calls/wire'
 import {
   brainListening,
@@ -41,6 +42,20 @@ import {
   type ChatImageUpload,
   type ChatMessage,
 } from './chat'
+import {
+  AGENDA_BY_DECISION,
+  AGENDA_CHECK_CHARS,
+  AGENDA_CHECK_GAP_MS,
+  agendaSegments,
+  nextPoint,
+  parseAgenda,
+  pointsToCheck,
+  setAgenda,
+  tickPoint,
+  type AgendaPoint,
+  type AgendaSegment,
+} from './agenda'
+import type { AgendaPointDoneInput } from './decision-kinds'
 import { CallsError } from './errors'
 import {
   guestJoinUrl,
@@ -69,6 +84,7 @@ import {
   inRoom,
   isLive,
   isRinging,
+  waitingFor,
   isWindowed,
   joined,
   left,
@@ -106,6 +122,8 @@ import { MAX_CHUNK_BYTES, MAX_CHUNK_MS, MAX_SEGMENT_TEXT, mergeTurns, type Trans
 
 export const MAX_MEETING_INVITEES = 50
 export const MAX_TITLE = 200
+/** A meeting's notes (kept on its calendar event, whose own limit this is). */
+export const MAX_NOTES = 5000
 export const LIST_LIMIT = 50
 
 export type Actor = { kind: 'user'; userId: string } | { kind: 'agent'; id: string }
@@ -148,6 +166,11 @@ export type CallsDeps = {
   calendar: CallsCalendar
   /** Wish bfee466e: rings people outside the app (an OS notification with Join) and stops it again. */
   ring: CallRingNotice
+  /**
+   * Wish round 12-10: Jev's calls.agenda_point_done over one transcript stretch,
+   * one answer per point, in order (decideMany in the live wiring).
+   */
+  agendaJudge: CallAgendaJudge
   now?: () => Date
   newId?: () => string
 }
@@ -161,6 +184,8 @@ export type CallsDeps = {
 export type CallRingNotice = {
   ringing(input: { call: CallDto; userIds: string[] }): Promise<void>
   stopped(input: { callId: string; userIds: string[] }): Promise<void>
+  /** Wish round 12-10: people are in a scheduled call these invitees have not joined (once per call per person). */
+  waiting(input: { call: CallDto; userIds: string[] }): Promise<void>
 }
 
 /**
@@ -169,6 +194,9 @@ export type CallRingNotice = {
  * CallsError('unavailable') when the server has no speech-to-text set up.
  */
 export type CallSpeech = (input: { userId: string; audio: { bytes: Uint8Array; format: string } }) => Promise<string>
+
+/** Is each agenda point done by what was said? One answer per item, in order. */
+export type CallAgendaJudge = (input: { requestedBy: string; items: AgendaPointDoneInput[] }) => Promise<('done' | 'not_done')[]>
 
 /** One recorded chunk of a person's own microphone, as uploaded (never stored). */
 // The wire formats (what the browser reads): the core's, $lib/calls/wire.
@@ -212,6 +240,8 @@ export type CallCalendarEvent = {
   timeZone: string
   /** The colleagues invited: guests of the event, so it is in their calendars too. */
   memberIds: string[]
+  /** What the host wrote for the meeting: the event's notes. */
+  notes: string | null
 }
 
 /** Calendar as Calls reaches it: 'off' when Calendar is not running on this server; a refusal throws. */
@@ -232,6 +262,8 @@ export type ScheduleInput = {
   /** Guests' email addresses (people outside the company). */
   guests?: unknown
   title?: string | null
+  /** Notes for the meeting (round 12-10): they go on its calendar event. */
+  notes?: string | null
   /** null / absent: now. */
   startsAt?: Date | null
   /** Default DEFAULT_DURATION_MINUTES. */
@@ -248,6 +280,8 @@ export type ScheduleInput = {
   timeZone: unknown
   /** Booked for a calendar event (Calendar's Add call): the event already carries it, so it is not placed again. */
   fromCalendarEvent?: boolean
+  /** The agenda (wish round 12-10): [{ title, plannedMinutes? }] in order; absent: none. */
+  agenda?: unknown
 }
 
 /** What a LiveKit webhook means for a call (webhook.ts maps the signed event to this). */
@@ -364,6 +398,26 @@ export function createCallsService(d: CallsDeps) {
             return { id: g.id, email: g.email, name: g.displayName, revoked: g.revokedAt !== null, joined: !!p?.joinedAt, inRoom: !!p && inRoom(p) }
           }),
       brain: brainDto(rec, people, opts),
+      agenda: call.agenda.map((p) => agendaPointDto(p, rec, people)),
+    }
+  }
+
+  function participantName(rec: CallRecord, people: Map<string, CallPerson>, id: string): string {
+    const g = rec.guests.find((x) => guestIdentity(x.id) === id)
+    return g ? (g.displayName ?? 'Guest') : (displayName(people.get(id)) ?? 'Former member')
+  }
+
+  function agendaPointDto(p: AgendaPoint, rec: CallRecord, people: Map<string, CallPerson>): CallAgendaPointDto {
+    const byTranscript = p.doneBy === AGENDA_BY_DECISION
+    return {
+      id: p.id,
+      title: p.title,
+      plannedMinutes: p.plannedMinutes,
+      startedAt: p.startedAt,
+      endedAt: p.endedAt,
+      doneAt: p.doneAt,
+      doneByName: p.doneBy === null || byTranscript ? null : participantName(rec, people, p.doneBy),
+      doneByTranscript: byTranscript,
     }
   }
 
@@ -429,6 +483,30 @@ export function createCallsService(d: CallsDeps) {
   }
 
   /** Every line of a call's chat (paged through the store). */
+  const joinedIt = (rec: CallRecord, userId: string) => rec.participants.some((p) => p.userId === userId && p.joinedAt !== null)
+
+  /** The call's recap from its whole transcript + chat, stored as the call's one shared recap. */
+  async function writeCallRecap(userId: string, rec: CallRecord): Promise<string> {
+    const id = rec.call.id
+    const view = dto(rec, await peopleById())
+    const said = heardTranscriptText(mergeTurns(heardTurns(await d.transcripts.list(id)), chatTurns(await allChat(id))), new Date(view.answeredAt ?? view.startedAt))
+    if (said.trim() === '') throw new CallsError('conflict', 'No transcript for this call')
+    const recap = (await d.brain.recap({ userId, callTitle: rec.call.title, people: peopleInCall(view), heard: said, whole: true })).trim()
+    if (recap === '') throw new Error(`calls: the model gave an empty call recap (${id})`)
+    await d.brainAnswers.saveCallRecap(id, userId, recap, now())
+    return recap
+  }
+
+  /** Who reads a call's shared recap: every company member; a DM call's, only its participants. */
+  async function recapReadable(userId: string, id: string): Promise<CallRecord> {
+    const rec = await d.store.get(id)
+    if (!rec) throw new CallsError('not_found', 'call not found')
+    if (rec.call.contextKind === 'dm' && !(rec.participants.some((p) => p.userId === userId) && (await eligible(userId, rec)))) {
+      throw new CallsError('not_found', 'call not found')
+    }
+    return rec
+  }
+
   async function allChat(callId: string): Promise<ChatMessage[]> {
     const out: ChatMessage[] = []
     for (;;) {
@@ -587,11 +665,34 @@ export function createCallsService(d: CallsDeps) {
     }
   }
 
+  /** Who was already alerted that a call waits for them (call id → user ids; this process). */
+  const alerted = new Map<string, Set<string>>()
+
+  /** "People are waiting for you" for invitees who newly are (once per call per person). Logged, never thrown. */
+  async function noticeWaiting(after: CallRecord): Promise<void> {
+    const callId = after.call.id
+    if (!isLive(after.call.state)) {
+      alerted.delete(callId)
+      return
+    }
+    try {
+      const done = alerted.get(callId) ?? new Set<string>()
+      const fresh = waitingFor(after, now()).filter((u) => !done.has(u))
+      if (fresh.length === 0) return
+      for (const u of fresh) done.add(u)
+      alerted.set(callId, done)
+      await d.ring.waiting({ call: dto(after, await peopleById()), userIds: fresh })
+    } catch (err) {
+      console.error(`[calls] waiting notice for call ${callId} failed`, err)
+    }
+  }
+
   async function mutate(id: string, change: (rec: CallRecord) => CallRecord): Promise<CallRecord> {
     const out = await d.store.mutate(id, change)
     if (!out) throw new CallsError('not_found', 'call not found')
     if (!sameRecord(out.before, out.after)) {
       await noticeRing(out.before, out.after)
+      await noticeWaiting(out.after)
       await afterChange(out.before, out.after)
     }
     return out.after
@@ -600,7 +701,9 @@ export function createCallsService(d: CallsDeps) {
   /** Stores an elapsed ring (or meeting) window, then the call as the person may see it. */
   async function visible(userId: string, id: string): Promise<CallRecord> {
     const rec = await d.store.get(id)
-    if (!rec || !(await eligible(userId, rec))) throw new CallsError('not_found', 'call not found')
+    if (!rec || !(await eligible(userId, rec) || (!isLive(rec.call.state) && joinedIt(rec, userId) && (await d.directory.role(userId))))) {
+      throw new CallsError('not_found', 'call not found')
+    }
     return isLive(rec.call.state) && current(rec) !== rec ? mutate(id, (r) => current(r)) : rec
   }
 
@@ -751,7 +854,63 @@ export function createCallsService(d: CallsDeps) {
       endedAt,
       text: text.slice(0, MAX_SEGMENT_TEXT),
     })
+    // Fire-and-log: ticking the agenda from the transcript never fails the chunk itself.
+    if (pointsToCheck(rec.call.agenda).length > 0) {
+      checkAgenda(rec.call.id).catch((err) => console.error('[calls] checking the agenda against the transcript failed', { callId: rec.call.id, err }))
+    }
     return { segment: segmentDto(segment) }
+  }
+
+  /** When each call's agenda was last checked against its transcript (this process). */
+  const agendaChecked = new Map<string, number>()
+  /** Agenda checks running now (one per call at a time). */
+  const agendaChecking = new Set<string>()
+
+  /**
+   * Wish round 12-10: after new speech, Jev reads what was said (and written in
+   * the chat) since the earliest open point started and decides per open point
+   * whether it is done; "done" ticks it (agenda.ts tickPoint: never a point a
+   * person reopened). At most once per AGENDA_CHECK_GAP_MS per call.
+   */
+  async function checkAgenda(callId: string): Promise<void> {
+    const t = now().getTime()
+    if (agendaChecking.has(callId) || t - (agendaChecked.get(callId) ?? 0) < AGENDA_CHECK_GAP_MS) return
+    agendaChecking.add(callId)
+    agendaChecked.set(callId, t)
+    try {
+      const rec = await d.store.get(callId)
+      if (!rec || !isLive(rec.call.state)) return
+      const open = pointsToCheck(rec.call.agenda)
+      if (open.length === 0) return
+      const since = Math.min(...open.map((p) => Date.parse(p.startedAt!)))
+      const said = (await d.transcripts.list(callId)).filter((x) => x.endedAt.getTime() >= since)
+      const written = chatTurns(await d.chat.list(callId)).filter((x) => x.startedAt.getTime() >= since)
+      const lines = [
+        ...said.map((x) => ({ at: x.startedAt.getTime(), line: `${x.speakerName}: ${x.text}` })),
+        ...written.map((x) => ({ at: x.startedAt.getTime(), line: `${x.speakerName} (chat): ${x.text}` })),
+      ]
+        .sort((a, b) => a.at - b.at)
+        .map((x) => x.line)
+      if (lines.length === 0) return
+      const transcript = lines.join('\n').slice(-AGENDA_CHECK_CHARS)
+      const titles = rec.call.agenda.map((p) => p.title)
+      const items = open.map((p) => ({ callId, pointId: p.id, point: p.title, agenda: titles, transcript }))
+      const answers = await d.agendaJudge({ requestedBy: rec.call.startedBy, items })
+      if (answers.length !== items.length) throw new Error(`calls: the agenda judge answered ${answers.length} of ${items.length} points`)
+      const done = open.filter((_p, n) => answers[n] === 'done')
+      if (done.length === 0) return
+      await mutate(callId, (r) =>
+        done.reduce((acc, p) => (acc.call.agenda.some((x) => x.id === p.id) ? tickPoint(acc, p.id, true, AGENDA_BY_DECISION, now()) : acc), r),
+      )
+    } finally {
+      agendaChecking.delete(callId)
+    }
+  }
+
+  /** The agenda's actions, a member's or a guest's: only while the call is not over. */
+  async function agendaAct(rec: CallRecord, change: (r: CallRecord) => CallRecord, forGuest: boolean): Promise<CallDto> {
+    if (!isLive(rec.call.state)) throw new CallsError('conflict', 'this call is over')
+    return dto(await mutate(rec.call.id, change), await peopleById(), { forGuest })
   }
 
   async function act(userId: string, id: string, transition: (rec: CallRecord, userId: string, at: Date) => CallRecord) {
@@ -888,7 +1047,9 @@ export function createCallsService(d: CallsDeps) {
       const people = await peopleById()
       if (actor.kind === 'agent') return (await d.store.listStartedBy(actor.id, n)).map((r) => dto(r, people))
       const out: CallDto[] = []
-      for (const r of await d.store.listForUser(actor.userId, n)) if (await eligible(actor.userId, r)) out.push(dto(r, people))
+      // History is the calls I was in: one I joined stays mine even when the conversation's access
+      // changed since (round 12-10 — calls with outside people dropped out of the list).
+      for (const r of await d.store.listForUser(actor.userId, n)) if ((await d.directory.role(actor.userId)) && (joinedIt(r, actor.userId) || (await eligible(actor.userId, r)))) out.push(dto(r, people))
       return out
     },
 
@@ -940,6 +1101,8 @@ export function createCallsService(d: CallsDeps) {
       }
       const typed = (input.title ?? '').trim()
       if (typed.length > MAX_TITLE) throw new CallsError('invalid', `a meeting title is at most ${MAX_TITLE} characters`)
+      const notes = (input.notes ?? '').trim()
+      if (notes.length > MAX_NOTES) throw new CallsError('invalid', `meeting notes are at most ${MAX_NOTES} characters`)
       const names = [...invitees.map((u) => displayName(people.get(u))!), ...emails]
       const title = typed || (alone ? 'Call' : `Meeting with ${names.join(', ')}`.slice(0, MAX_TITLE))
       const id = newId()
@@ -956,8 +1119,10 @@ export function createCallsService(d: CallsDeps) {
         window,
         externalUrl,
       })
-      const { guests, links } = inviteInto(base, host, emails)
-      const rec = addGuests(base, guests, now())
+      const agendaIn = input.agenda === undefined || input.agenda === null ? [] : parseAgenda(input.agenda)
+      const withAgenda = setAgenda(base, agendaIn, newId)
+      const { guests, links } = inviteInto(withAgenda, host, emails)
+      const rec = addGuests(withAgenda, guests, now())
       const res = await d.store.insert(rec)
       if (!res.ok) throw new Error(`calls: a meeting insert was refused as a context clash (${id})`)
       await noticeRing(null, rec)
@@ -971,6 +1136,7 @@ export function createCallsService(d: CallsDeps) {
             endsAt: window.end,
             timeZone,
             memberIds: invitees,
+            notes: notes || null,
           })
       return { call: dto(rec, people), ...sent, ...(calendar ? { calendar } : {}) }
     },
@@ -1294,6 +1460,51 @@ export function createCallsService(d: CallsDeps) {
     },
 
     /**
+     * The call's agenda and the time spent per point (wish round 12-10):
+     * whoever may see the call — during it and after (the recap, the agent).
+     */
+    async agenda(userId: string, id: string): Promise<{ agenda: CallAgendaPointDto[]; segments: AgendaSegment[] }> {
+      const rec = await visible(userId, id)
+      return { agenda: dto(rec, await peopleById()).agenda, segments: agendaSegments(rec.call.agenda, now()) }
+    },
+
+    /** Replace the agenda (add, rename, reorder, remove); a known point keeps its time cuts and tick. */
+    async setAgenda(userId: string, id: string, raw: unknown): Promise<CallDto> {
+      const points = parseAgenda(raw)
+      return agendaAct(await visible(userId, id), (r) => setAgenda(r, points, newId), false)
+    },
+
+    /** The time cut: the running point ends now and the next (or `pointId`) starts — anyone in the call. */
+    async agendaNext(userId: string, id: string, pointId?: unknown): Promise<CallDto> {
+      if (pointId !== undefined && pointId !== null && typeof pointId !== 'string') throw new CallsError('invalid', 'point_id is text')
+      const rec = await visible(userId, id)
+      inTheCall(rec, userId)
+      return agendaAct(rec, (r) => nextPoint(r, now(), (pointId ?? undefined) as string | undefined), false)
+    },
+
+    /** Tick a point done or untick it (a person's word: the transcript never ticks it again). */
+    async agendaTick(userId: string, id: string, pointId: unknown, done: unknown): Promise<CallDto> {
+      if (typeof pointId !== 'string' || typeof done !== 'boolean') throw new CallsError('invalid', 'point_id is text and done is true or false')
+      return agendaAct(await visible(userId, id), (r) => tickPoint(r, pointId, done, userId, now()), false)
+    },
+
+    /** A guest in the call: the time cut. */
+    async guestAgendaNext(token: string, pointId?: unknown): Promise<CallDto> {
+      if (pointId !== undefined && pointId !== null && typeof pointId !== 'string') throw new CallsError('invalid', 'point_id is text')
+      const { rec, guest } = await usableGuest(token)
+      inTheCall(rec, guestIdentity(guest.id))
+      return agendaAct(rec, (r) => nextPoint(r, now(), (pointId ?? undefined) as string | undefined), true)
+    },
+
+    /** A guest in the call: tick or untick a point. */
+    async guestAgendaTick(token: string, pointId: unknown, done: unknown): Promise<CallDto> {
+      if (typeof pointId !== 'string' || typeof done !== 'boolean') throw new CallsError('invalid', 'point_id is text and done is true or false')
+      const { rec, guest } = await usableGuest(token)
+      inTheCall(rec, guestIdentity(guest.id))
+      return agendaAct(rec, (r) => tickPoint(r, pointId, done, guestIdentity(guest.id), now()), true)
+    },
+
+    /**
      * Someone in the call asks the Brain (the only way it ever answers): from
      * what it heard while listening and the asker's own Memory, run as the
      * asker. The answer is theirs alone until they share it.
@@ -1342,61 +1553,56 @@ export function createCallsService(d: CallsDeps) {
     },
 
     /**
-     * After the call: a recap of what the Brain heard — generated now, on this
-     * request, for someone who switched it on; shown to them, posted nowhere.
+     * After the call, for whoever switched the Company Brain on: the call's shared recap
+     * (round 12-10 — one recap per call for the whole company, written from its whole
+     * transcript; see transcriptSummary). Kept as its own tool so the Brain's switcher keeps their button.
      */
     async brainRecap(userId: string, id: string): Promise<{ recap: string }> {
       await brainMember(userId)
       const rec = await visible(userId, id)
       if (isLive(rec.call.state)) throw new CallsError('conflict', 'the recap is there once the call is over')
       if (!brainTurnedOnBy(rec).includes(userId)) throw new CallsError('forbidden', 'the recap is offered to whoever switched the Company Brain on')
-      const view = dto(rec, await peopleById())
-      const heard = await heardText(rec, view)
-      if (heard === '') throw new CallsError('conflict', 'the Company Brain heard nothing in this call')
-      const recap = (await d.brain.recap({ userId, callTitle: rec.call.title, people: peopleInCall(view), heard })).trim()
-      if (recap === '') throw new Error(`calls: the Company Brain gave an empty recap (${id})`)
-      await d.brainAnswers.saveRecap(id, userId, recap, now())
-      return { recap }
+      return { recap: await writeCallRecap(userId, rec) }
     },
 
     /**
-     * The summary of an ended call's whole transcript (wish 8dc2591e): for a
-     * member who was in the call (the transcript's own read rule) and did not
-     * switch the Brain on (they get the Brain recap). Written on this request,
-     * kept for them (the same per-person slot as the recap), posted nowhere.
+     * The call's shared recap (round 12-10, owner: "a visible artifact for all team members"):
+     * written now from the ended call's whole transcript and chat by a member who was in it,
+     * kept as the ONE recap of the call (a newer one replaces it) — every company member reads
+     * it (calls.recap_get); a DM call's stays with its participants.
      */
     async transcriptSummary(userId: string, id: string): Promise<{ summary: string }> {
       await brainMember(userId)
       const rec = await visible(userId, id)
       const p = rec.participants.find((x) => x.userId === userId)
-      if (!p || p.joinedAt === null) throw new CallsError('forbidden', 'only people who were in the call can read its transcript')
+      if (!p || p.joinedAt === null) throw new CallsError('forbidden', 'only people who were in the call can write its recap')
       if (isLive(rec.call.state)) throw new CallsError('conflict', 'the summary is there once the call is over')
-      if (brainTurnedOnBy(rec).includes(userId)) throw new CallsError('conflict', 'you switched the Company Brain on in this call: make its recap (calls.brain_recap)')
-      const view = dto(rec, await peopleById())
-      const said = heardTranscriptText(mergeTurns(heardTurns(await d.transcripts.list(id)), chatTurns(await allChat(id))), new Date(view.answeredAt ?? view.startedAt))
-      if (said.trim() === '') throw new CallsError('conflict', 'No transcript for this call')
-      const summary = (await d.brain.recap({ userId, callTitle: rec.call.title, people: peopleInCall(view), heard: said, whole: true })).trim()
-      if (summary === '') throw new Error(`calls: the model gave an empty call summary (${id})`)
-      await d.brainAnswers.saveRecap(id, userId, summary, now())
-      return { summary }
+      return { summary: await writeCallRecap(userId, rec) }
     },
 
     /**
-     * My /calls rows' summary (wish 397dfda6): per call I may recap (over, and I
-     * switched the Company Brain on in it) the recap I already made, or null —
-     * then the row offers "Make summary". Calls I may not recap are absent.
+     * Read a call's shared recap (calls.recap_get): any company member; a DM call's only
+     * for its participants. `recap` null: none written yet.
+     */
+    async callRecap(userId: string, id: string): Promise<{ callId: string; title: string; recap: string | null }> {
+      await brainMember(userId)
+      const rec = await recapReadable(userId, id)
+      const kept = await d.brainAnswers.callRecaps([id])
+      return { callId: id, title: rec.call.title, recap: kept.get(id) ?? null }
+    },
+
+    /**
+     * My /calls rows' recap: per ended call its shared recap, or null where it has a
+     * transcript (or chat) and I was in it — then the row offers "Make summary". Others are absent.
      */
     async recapsForList(userId: string, calls: CallDto[]): Promise<Record<string, string | null>> {
-      // The Brain recap for whoever switched it on; for everyone else who was in it, the summary of
-      // its transcript (wish 8dc2591e) — offered only where there is one.
       const ended = calls.filter((c) => !isLive(c.state))
-      const joined = ended.filter((c) => !c.brain.turnedOnBy.includes(userId) && c.participants.some((p) => p.userId === userId && p.joinedAt !== null))
-      const ids = joined.map((c) => c.id)
-      const [said, written] = await Promise.all([d.transcripts.countByCall(ids), d.chat.countByCall(ids)])
+      const ids = ended.map((c) => c.id)
+      const [said, written, kept] = await Promise.all([d.transcripts.countByCall(ids), d.chat.countByCall(ids), d.brainAnswers.callRecaps(ids)])
+      const wasIn = (c: CallDto) => c.participants.some((p) => p.userId === userId && p.joinedAt !== null)
       const offered = ended
-        .filter((c) => c.brain.turnedOnBy.includes(userId) || (said.get(c.id) ?? 0) + (written.get(c.id) ?? 0) > 0)
+        .filter((c) => kept.has(c.id) || (wasIn(c) && (said.get(c.id) ?? 0) + (written.get(c.id) ?? 0) > 0))
         .map((c) => c.id)
-      const kept = await d.brainAnswers.recapsFor(userId, offered)
       return Object.fromEntries(offered.map((id) => [id, kept.get(id) ?? null]))
     },
 
@@ -1457,6 +1663,7 @@ export function createCallsService(d: CallsDeps) {
       }
       const out = await d.store.mutate(rec.call.id, change)
       if (!out || sameRecord(out.before, out.after)) return { applied: false }
+      await noticeWaiting(out.after)
       await afterChange(out.before, out.after)
       return { applied: true }
     },

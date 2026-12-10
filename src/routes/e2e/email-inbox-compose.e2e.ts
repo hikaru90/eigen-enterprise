@@ -69,7 +69,7 @@ test('reply threads and stays out of the company log; new mail to two; forward w
   await waitForHydration(page)
   await page.getByTestId('inbox-reply').click()
   await expect(page.getByTestId('compose')).toHaveAttribute('data-mode', 'reply')
-  await expect(page.getByTestId('compose-to')).toHaveValue(`Mara Voss <${mara}>`)
+  await expect(page.getByTestId('compose-to-chip')).toHaveText('Mara Voss')
   await expect(page.getByTestId('compose-subject')).toHaveValue(`Re: Numbers ${stamp}`)
   await expect(page.getByTestId('compose-from')).toContainText(seeded.address)
   await expect(page.getByTestId('compose-body')).toBeFocused()

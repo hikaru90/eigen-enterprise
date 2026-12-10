@@ -3,6 +3,7 @@
 #
 #   curl -fsSL <base>/install.sh | sh -s -- --from <base> --node-ip <public IP> [--console-host os.example.com] [--acme-email you@example.com]
 #   [--contribute-hub https://<central board> | off]   (default: the official board, kept on upgrades)
+#   [--connect-relay https://<sign-in relay> | off]    (default: https://connect.eigenenterprise.app, kept on upgrades)
 #   sh install.sh --from /root/release --node-ip <public IP>   (files copied to the box beforehand)
 #
 # <base> holds: SHA256SUMS + SHA256SUMS.sig (Ed25519-signed by the release key, checked
@@ -36,7 +37,7 @@ PASS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --from) FROM="$2"; shift 2 ;;
-    --console-host|--acme-email|--node-ip|--contribute-hub|--rtc-ports|--trusted-proxy|--claim-hash) PASS="$PASS $1 $2"; shift 2 ;;
+    --console-host|--acme-email|--node-ip|--contribute-hub|--connect-relay|--rtc-ports|--trusted-proxy|--claim-hash) PASS="$PASS $1 $2"; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done

@@ -42,7 +42,7 @@ describe('flow graph (Owlery flow-service / flow-engine)', () => {
     expect(entryNodeId(graph)).toBe('s1')
   })
 
-  it('a step list becomes a chain and back, node ids kept (migration 0275 carry-over)', () => {
+  it('a step list becomes a chain and back, node ids kept (migration 0278 carry-over)', () => {
     expect(flowGraph.parse(graph)).toEqual(graph)
     expect(pathFromTrigger(graph).map((n) => n.id)).toEqual(['s1', 'w1', 's2', END_NODE_ID])
     expect(chainSteps(graph)).toEqual(steps)
