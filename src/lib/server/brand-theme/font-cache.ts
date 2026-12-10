@@ -79,20 +79,27 @@ export function createBrandFontCache(deps: { dir: () => string; fetch?: FontFetc
     }
   }
 
-  async function stylesheet(family: string): Promise<string> {
+  async function stylesheet(family: string): Promise<{ css: string; contentType: string | null }> {
     const name = encodeURIComponent(family).replace(/%20/g, '+')
     // Static families without the full weight range 400 the ranged request: then take the default face.
     for (const q of [`family=${name}:wght@${WEIGHTS}`, `family=${name}`]) {
       const res = await doFetch(`${CSS2}?${q}&display=swap`, { headers: { 'user-agent': UA } })
-      if (res.ok) return res.text()
+      if (res.ok) return { css: await res.text(), contentType: res.headers.get('content-type') }
       if (res.status !== 400) throw new Error(`[brand-fonts] ${family}: stylesheet HTTP ${res.status}`)
     }
     throw new Error(`[brand-fonts] ${family}: not a Google Fonts family`)
   }
 
   async function download(family: string, slug: string): Promise<BrandFontFace[]> {
-    const remote = parseFontFaceCss(await stylesheet(family))
-    if (remote.length === 0) throw new Error(`[brand-fonts] ${family}: stylesheet lists no woff2 faces`)
+    const sheet = await stylesheet(family)
+    const remote = parseFontFaceCss(sheet.css)
+    if (remote.length === 0) {
+      // Say what came back (a release gate once got this for two families at once, unexplained).
+      const head = sheet.css.slice(0, 160).replace(/\s+/g, ' ')
+      throw new Error(
+        `[brand-fonts] ${family}: stylesheet lists no woff2 faces (${sheet.contentType ?? 'no content-type'}, ${sheet.css.length} chars: ${JSON.stringify(head)})`,
+      )
+    }
     const dir = deps.dir()
     const tmp = join(dir, `.${slug}.${process.pid}.${now()}`)
     await mkdir(tmp, { recursive: true })
