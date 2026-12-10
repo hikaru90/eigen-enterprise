@@ -1,6 +1,6 @@
 # Search data: a Search Console module and a DataForSEO module
 
-**Status:** Search Console module BUILT on branch `t3/search-console-module` (2026-12-09, not merged, not released; as built: §2.1). DataForSEO: PROPOSED, nothing built. The shape may still change (owner: "it's subject for change").
+**Status:** SEO module (Search Console + Bing, §2.2) on `main`, not released. Search Console module BUILT on branch `t3/search-console-module` (2026-12-09, not merged, not released; as built: §2.1). DataForSEO: PROPOSED, nothing built. The shape may still change (owner: "it's subject for change").
 
 **Owner's words (2026-12-09):** "we kind of need a little database for SEO and for GEO … which subpages we have, which queries are being searched on Google, what we rank on, what the click-through rate is, total impressions … average position." DataForSEO "should be its own distinct module in the app store or the modules hub". "We wouldn't resell anything, the people would have to include their own account."
 
@@ -40,6 +40,19 @@ The Website module stays as it is. Both modules read our pages through the Websi
 - **Sync runs only in the background.** `search_console.sync_now` records a request on the property and returns (`queued`, or `running` when one is under way). The module's own tick (official.ts `start()`, every minute, outside any request; the same pattern as recap and repos, no new mechanism) runs every due property: never synced (a property just added starts its 16-month backfill), asked for, or no sync yet on Google's current day (daily; a failed sync is tried again the next day or at once with sync_now). `beginSync` is one UPDATE, so both blue/green slots never sync the same property at once.
 - **Page** `/m/search-console`: Connect, the signed-in account with Disconnect, the properties to add, the property's stored days, last sync and status with Sync now, and the last 28 days' top queries and top pages (clicks, impressions, CTR, position). A client of the tools only (run through the kernel registry as the signed-in member); plain markup, waiting for the owner's look review before component tests.
 - **Not built:** linking URLs to the Website module's pages (`page.website_page_id` stays empty), removing a property, choosing country/device on the page (the tool takes them), sitemaps.
+
+### 2.2 Bing as a second engine: the module becomes "SEO" (2026-12-10, on `main`, not released)
+
+Owner (2026-12-10): "i want a seo module where i see the google search console results and the bing search results too." The Search Console module grows a second source instead of a new module; its id stays `search-console` (schema, tools, URL unchanged), its display name is now **SEO**, version 0.2.0.
+
+- **Bing sign-in = API key**, not OAuth: an admin creates a key in Bing Webmaster Tools → Settings → API access and pastes it on the page (`search_console.bing_connect` checks it with `GetUserSites` first; a refused key is stored nowhere). One key per company.
+- **Key storage:** new host surface `ctx.secrets` (`src/lib/module-host/secrets.ts`): `sealer(moduleId)` → `seal/open`, AES-256-GCM from `TENANT_MASTER_KEY` (own purpose label), bound to module id + secret name; the host stores nothing, the module keeps the sealed string in its own `bing_connection` table.
+- **Tables:** `migrations/0002_bing.sql`: `property.engine` ('google' | 'bing'), unique index (engine, site_url), `bing_connection`. Bing rows live in the same `daily_page` / `daily_query` tables, each on the day Bing dates it (Bing reports in coarser periods, ~weekly, and keeps about 6 months; never split into days). Position = `AvgImpressionPosition` (Google's position is impression-weighted too).
+- **Sync:** same background tick; Bing = `GetPageStats` for page totals, then `GetPageQueryStats` per page (`GetQueryStats` has no page, so it is in the client but unused).
+- **Tools:** new admin `search_console.bing_connect {apiKey}`, `.bing_sites`, `.bing_disconnect` (keeps the numbers). `add_property` takes `engine` (absent = google, the only engine before). `top_queries`, `top_pages`, `page_report`, `changes`, `sync_now` take optional `engine`; outputs carry it; ambiguous siteUrl/engine is refused naming the choices. `status` gains `bing` and `engine` per property.
+- **Page** `/m/search-console`, titled SEO: switch Google | Bing | Both (`?engine=`). Bing: paste key / who connected + Disconnect, verified sites to add, properties with Sync now, top queries + pages. Both: a Google and a Bing property on the same host side by side (queries and pages: clicks, impressions, position per engine, dash where one engine has no row, never summed). Words in en + de messages. Waits for the owner's look.
+- **Known limit (expand/contract):** the old `UNIQUE (site_url)` stays, because 0.1.0 inserts with `ON CONFLICT (site_url)` and may still run against this schema (blue/green, rollback). So one exact site URL can be on one engine only; Google's usual `sc-domain:` property and Bing's `https://…/` differ, so Both works for the common case. Lifting it is a later `-- ee:contract` migration dropping `property_site_url_key`.
+- **Unverified against the real API:** how `GetPageQueryStats` wants its `page` parameter (the client follows Microsoft's JSON sample: a quoted string), Bing's error body and status codes, the `/Date(ms-0700)/` day reading. First real connect on Kindred's site settles these.
 
 ## 3. DataForSEO module
 

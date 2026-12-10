@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — SEO module: Google Search Console + Bing in one page (on main, not released)
+
+- **Owner asked for:** one SEO module showing Google Search Console and Bing results.
+- **Built** (`plan/phase-seo-modules.md` §2.2): the `search-console` module (id unchanged) is now displayed as **SEO**, v0.2.0. Bing Webmaster Tools as a second engine: API-key connect (`search_console.bing_connect` / `.bing_sites` / `.bing_disconnect`), `engine` on properties and every read tool, Bing sync in the same background tick, migration `0002_bing.sql`. Page: Google | Bing | Both switch; Both lines up the same site's queries and pages per engine, never summed. Words in en + de. Commits f732680e, 7e6e4aa7, 14e70669.
+- **Decisions (owner may veto):** Bing via pasted API key, not a second OAuth app registration; new host surface `ctx.secrets` (sealed with the tenant master key, module keeps the sealed value in its own table) for module-held credentials; the old `UNIQUE (site_url)` stays until a later contract migration, so one exact URL sits on one engine only (sc-domain vs https differ, so the common case works).
+- **Not run:** no tests/check/lint (build rule); specs written for the Bing client, Bing sync, secrets, store contract and tools; the release gate runs them. Bing API details unverified against the real service (page parameter form, error shapes).
+- **Not on any instance:** ee-one and os.cerberusblue.com do not list the module at all yet (they predate v0.5.75). Google also still needs the generic OAuth client with `webmasters.readonly` (`plan/calendar-oauth-setup.md`).
+- **Next:** owner looks at the page; next v* tag; switch the module on, connect Google + Bing for Kindred's site.
+
 ## 2026-12-10 — Calls: crisper video (uncommitted)
 
 Owner: calls work but the picture is "not crisp enough"; do resolution, bitrate and codec (low-effort subagent).
