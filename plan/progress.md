@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-10 — Wiki: additions are not disputes; one *Disputed:* line; contradicts fits one Jev request (branch, not merged)
+
+- **Seen (ee-one):** the `company` overview's Customers section carried five "*Disputed.*" paragraphs — every plan/note that added a direction (lead-gen personas, event learnings, a defence prospect) was judged `disputes` against "target group: 2–5-person teams", and the writer appended a paragraph per source. 3 items failed on `brain.wiki_contradicts: Jev gave no answer.`
+- **Built:** `brain.wiki_contradicts` (`src/lib/server/brain/wiki/decision-kinds.ts`) instructions + criteria: `consistent` explicitly covers a source that adds/extends/proposes/plans/explores/reports a new direction without stating the old claim no longer holds; `supersedes` = a stated fact that changed (or a `brain.correction`); `disputes` only for incompatible facts about the same thing at the same time (not plan vs. plan, not idea vs. decision). Writer (`write-system.ts`): supersedes rewrites the fact, old one only as a short *superseded* clause; disputes = ONE "*Disputed:* A vs. B" line per point, updated in place, never a paragraph per source; the page reads as the current picture.
+- **No-answer cause:** size, not content. The kind's batch sent the item text (up to 8,000 chars) as state plus up to 8 questions per request each carrying a whole section text uncapped — and the overview's sections grew with every Disputed paragraph (a feedback loop). The resulting request outran `decisionTimeoutMs` (15 s + 3 s/question, 36 s for 8); a timeout is not retried, `askJevChunk` turns it into `ok:false` for the whole chunk and `wiki/live.ts choiceOf` reports only "Jev gave no answer" (the real error sits in the decision log's `jevError`). Not confirmed live (decisions.log not permitted for this principal) — inferred from the code path.
+- **Decisions:** cap by size for this kind only: item text 4,000 chars in the state (`WIKI_CONTRADICTS_STATE_CHARS`), each section 1,500 chars in its question (`WIKI_CONTRADICTS_SECTION_CHARS`); `MAX_QUESTIONS_PER_REQUEST` (shared, decide.ts) left at 8. Still fail loud on no answer (no default to `consistent`). Existing Disputed paragraphs on ee-one are not cleaned automatically; the next ingest touching the section, or `brain.wiki_rebuild`, rewrites it. `schema-default.ts` conventions line on superseded/disputed left as is (out of scope; consistent with the new rule).
+- **Open:** `choiceOf` in `wiki/live.ts` could carry `jevError` into the thrown message so the failure names its cause.
+- **Tests:** new `decision-kinds.spec.ts` (caps, closed set), not run (owner: tests at release only).
+
 ## 2026-12-10 — Brain cost: Jev decides, the LLM only copies names; no paid retries (on main, not released)
 
 - **Asked for (owner):** the company brain cost ~$11 in a week on one.eigenenterprise.app ($7 graph entities, $3.30 wiki pages), $2 today; "use decision models where you can and as little LLM as possible … reduce the cost by 10x".

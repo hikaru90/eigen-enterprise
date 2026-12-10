@@ -19,12 +19,24 @@ import { WIKI_NEW_PAGE_KINDS, type WikiNewPageKind, type WikiPageKind } from './
 
 export const WIKI_STATE_CHARS = 8_000
 
-const itemState = (item: BrainQueueItem) =>
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n…(truncated)` : text)
+
+const itemState = (item: BrainQueueItem, max = WIKI_STATE_CHARS) =>
   JSON.stringify({
     source: `${item.sourceModule}.${item.sourceKind}`,
     title: item.title,
-    text: item.text.length > WIKI_STATE_CHARS ? `${item.text.slice(0, WIKI_STATE_CHARS)}\n…(truncated)` : item.text,
+    text: clip(item.text, max),
   })
+
+/**
+ * `brain.wiki_contradicts` sends up to MAX_QUESTIONS_PER_REQUEST sections per Jev request, each
+ * with its whole text, next to the item. Uncapped, a long document plus 8 long sections (the
+ * company overview's grew with every *Disputed.* paragraph) outgrew the request's timeout and Jev
+ * gave no answer (2026-12-10). Both are capped by size, never by content: the item at
+ * WIKI_CONTRADICTS_STATE_CHARS, each section at WIKI_CONTRADICTS_SECTION_CHARS.
+ */
+export const WIKI_CONTRADICTS_STATE_CHARS = 4_000
+export const WIKI_CONTRADICTS_SECTION_CHARS = 1_500
 
 const itemLog = (item: BrainQueueItem) => ({ item: item.id, source: `${item.sourceModule}/${item.sourceKind}/${item.sourceId}`, version: item.version })
 
@@ -107,19 +119,22 @@ export const brainWikiContradicts = defineDecisionKind<WikiClaimInput, WikiContr
   module: 'brain',
   title: 'Does this company source contradict a claim on a wiki page?',
   instructions:
-    'A source shared with the whole company has come in (or, in the nightly lint, a source cited on a linked page that is newer than the section). Below is one section of a company wiki page. Does the source contradict what the section claims? A source from "brain.correction" is a colleague telling the brain what is true now: where it conflicts with the section, it supersedes it.',
+    'A source shared with the whole company has come in (or, in the nightly lint, a source cited on a linked page that is newer than the section). Below is one section of a company wiki page. Does the source state that something the section claims is no longer true, or state the opposite as a fact? Adding to a claim is not contradicting it: a plan, idea, proposal, experiment, learning or new prospect that widens or explores beyond what the section says leaves the section true. A source from "brain.correction" is a colleague telling the brain what is true now: where it conflicts with the section, it supersedes it.',
   choices: ['consistent', 'supersedes', 'disputes'],
   criteria: {
-    consistent: 'The source agrees with the section, adds to it, or says nothing that conflicts with it.',
-    supersedes: 'The source states a newer fact that replaces what the section claims (a changed price, date, owner, status or decision).',
-    disputes: 'The source conflicts with the section and it is not clear which is current; both versions should stand, marked as disputed.',
+    consistent:
+      'The section stays true next to the source: the source agrees, adds, extends, proposes, plans, explores or reports a learning or a new direction (e.g. a further customer group, persona, sector or prospect) without stating that the section’s claim no longer holds — or it says nothing about the section at all.',
+    supersedes:
+      'The source states as a fact that what the section claims has changed (a changed price, date, owner, status, target or decision), or it is a "brain.correction" that conflicts with the section: the newer fact replaces the old one.',
+    disputes:
+      'Only when the source and the section state incompatible facts about the same thing at the same time, as facts (not a plan against a plan, not an idea against a decision), and the source does not say which is current.',
   },
   status: 'shadow',
   lowConfidence: 0,
   state: (i) => i.item.text + i.slug + i.anchor,
   batch: {
-    state: (i) => itemState(i.item),
-    question: (i) => `Section "${i.heading}" of [[${i.slug}]]:\n${i.text}`,
+    state: (i) => itemState(i.item, WIKI_CONTRADICTS_STATE_CHARS),
+    question: (i) => `Section "${i.heading}" of [[${i.slug}]]:\n${clip(i.text, WIKI_CONTRADICTS_SECTION_CHARS)}`,
   },
   logInput: (i) => ({ ...itemLog(i.item), page: i.slug, section: i.anchor }),
 })
