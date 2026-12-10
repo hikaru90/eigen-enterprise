@@ -64,6 +64,8 @@ function checkDescription(d: string | null | undefined): string | null {
 export type TemplateSendInput = Omit<SendMailInput, 'subject' | 'html' | 'text' | 'templateId'> & {
   templateId: string
   variables: Record<string, string>
+  /** Replaces the template's subject (a flow's send node, a list's confirmation mail); {{ variables }} work. */
+  subject?: string
 }
 
 export type TemplateServiceDeps = {
@@ -75,6 +77,8 @@ export type TemplateServiceDeps = {
    * (/api/mail/assets/…) are made absolute under it, since mail clients have no page origin.
    */
   origin?: () => string
+  /** The names of the contact lists whose confirmation mail is this template (deleting it is refused then). */
+  confirmationOf?: (templateId: string) => Promise<string[]>
 }
 
 function checkFormat(format: string): TemplateFormat {
@@ -235,6 +239,10 @@ export class TemplateService {
   }
 
   async deleteTemplate(id: string): Promise<void> {
+    const lists = (await this.deps.confirmationOf?.(id)) ?? []
+    if (lists.length > 0) {
+      throw new TemplateError(`Still the confirmation mail of ${lists.map((n) => `“${n}”`).join(', ')}: choose another one under the list’s Confirmation mail first.`)
+    }
     await this.deps.store.deleteTemplate(id)
   }
 
@@ -297,8 +305,9 @@ export class TemplateService {
   }
 
   /** Renders a saved template for sending; refuses missing variables and MJML problems (TemplateRenderError). */
-  async render(templateId: string, variables: Record<string, string>): Promise<RenderOutput> {
-    const t = await this.getTemplate(templateId)
+  async render(templateId: string, variables: Record<string, string>, opts: { subject?: string } = {}): Promise<RenderOutput> {
+    const saved = await this.getTemplate(templateId)
+    const t = opts.subject?.trim() ? { ...saved, subject: opts.subject.trim() } : saved
     const layout = t.layoutId ? await this.getLayout(t.layoutId) : null
     const out = await renderTemplate({ template: t, layout, variables, brand: await this.deps.brand() })
     return this.absolute({ subject: out.subject, html: out.html, text: out.text })
@@ -337,9 +346,39 @@ export class TemplateService {
 
   /** Send by template id: rendered here, delivered (and logged) by the one send path. */
   async send(input: TemplateSendInput): Promise<SendMailResult> {
-    const { templateId, variables, ...rest } = input
-    const r = await this.render(templateId, variables)
+    const { templateId, variables, subject, ...rest } = input
+    const r = await this.render(templateId, variables, subject ? { subject } : {})
     return this.deps.owlery.send({ ...rest, source: rest.source ?? 'template', templateId, subject: r.subject, html: r.html, text: r.text })
+  }
+
+  /**
+   * A list's confirmation mail as a builder (owl) email: the new-email starter
+   * in the brand, its button leading to {{ confirm_url }} (Owlery's default
+   * double-opt-in content: a line, a Confirm button, why they get it).
+   */
+  async createConfirmationTemplate(name: string, createdBy: string): Promise<TemplateRow> {
+    const { newOwlDoc } = await import('./owl/library')
+    const doc = newOwlDoc((await this.deps.brand()).tokens)
+    const edit = (key: string, from: string, to: string) => {
+      const section = doc.sections.find((x) => x.key === key)
+      if (!section || !section.html.includes(from)) throw new Error(`The owl starter section "${key}" no longer contains ${JSON.stringify(from)}; update createConfirmationTemplate`)
+      section.html = section.html.replace(from, to)
+    }
+    edit('heading', '>Hello friend<', '>Please confirm your subscription<')
+    edit('text', '>Write a short, benefit-focused paragraph here. Keep it to one to three sentences.<', '>Hello {{ firstName | "there" }}, thank you for signing up. Please confirm that you want to receive emails from us.<')
+    edit('cta-button', 'href="https://example.com"', 'href="{{ confirm_url }}"')
+    edit('cta-button', '>Get started<', '>Confirm<')
+    edit('footer-legal', '>You are receiving this email because you signed up for updates.<', '>You are receiving this email because you opted in via our site. If it was not you, ignore it — you will not hear from us again.<')
+    return this.deps.store.insertTemplate({
+      name: name.trim() || 'Confirmation',
+      subject: 'Please confirm your subscription',
+      format: 'owl',
+      body: serializeOwlDoc(doc),
+      textBody: null,
+      layoutId: null,
+      sampleVariables: { ...OWL_SAMPLE_VARIABLES, confirm_url: 'https://example.com/confirm' },
+      createdBy,
+    })
   }
 
   /** The editor's "Send me a test": the saved template with its sample values. */

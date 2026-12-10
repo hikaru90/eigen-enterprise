@@ -19,6 +19,7 @@ export const load: PageServerLoad = async (event) => {
       keyPrefix: userApiKey.keyPrefix,
       isActive: userApiKey.isActive,
       mailSend: userApiKey.mailSend,
+      mailManage: userApiKey.mailManage,
       mcp: userApiKey.mcp,
       mailDomain: userApiKey.mailDomain,
       lastUsedAt: userApiKey.lastUsedAt,

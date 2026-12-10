@@ -468,6 +468,7 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   mail_flow_enrollments: full,
   mail_flow_log: full,
   mail_api_send: full,
+  mail_api_idempotency: excluded('API v1 Idempotency-Key replays (kept 24 hours)'),
   mail_jobs: excluded('mail send queue (in-flight jobs)'),
   mail_fake_sent: excluded('the test mail transport (no real mail)'),
   mail_fake_identities: excluded('the test mail transport (no real mail)'),

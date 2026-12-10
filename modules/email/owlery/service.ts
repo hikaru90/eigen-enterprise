@@ -376,14 +376,37 @@ export class OwleryService implements CompanyMail {
     if (held) throw new ReputationHoldError(held)
 
     const scheduled = input.scheduledAt && input.scheduledAt.getTime() > (this.deps.now?.() ?? Date.now())
-    const suppressed = await this.deps.log.isSuppressed(input.to)
+    // Several To / Cc / Bcc (API v1): suppressed addresses are left out (Owlery's
+    // sendEmail); with no To left the mail is not sent at all.
+    const multi = Boolean(input.moreTo?.length || input.cc?.length || input.bcc?.length)
+    let recipients: { to: string[]; cc: string[]; bcc: string[] } | null = null
+    const leftOut: string[] = []
+    if (multi) {
+      const keep = async (list: string[]) => {
+        const out: string[] = []
+        for (const r of list.map((a) => a.trim().toLowerCase())) {
+          if (out.includes(r)) continue
+          if (await this.deps.log.isSuppressed(r)) leftOut.push(r)
+          else out.push(r)
+        }
+        return out
+      }
+      recipients = { to: await keep([input.to, ...(input.moreTo ?? [])]), cc: await keep(input.cc ?? []), bcc: await keep(input.bcc ?? []) }
+    }
+    const suppressed = recipients ? recipients.to.length === 0 : await this.deps.log.isSuppressed(input.to)
+    if (input.inReplyTo && !(await this.deps.log.getMessage(input.inReplyTo))) {
+      throw new MailSetupError('"inReplyTo" names a mail that is not in the sent-mail log.')
+    }
     // A scheduled send must keep its body until the job sends it; system mail never schedules.
     const contentStored = source !== 'system' || Boolean(scheduled)
     const row = await this.deps.log.insertMessage({
       source,
       status: suppressed ? 'suppressed' : scheduled ? 'scheduled' : 'queued',
       fromAddress,
-      toAddress: input.to,
+      toAddress: recipients?.to[0] ?? input.to,
+      recipients,
+      attachments: input.attachments && input.attachments.length > 0 ? input.attachments : null,
+      inReplyTo: input.inReplyTo ?? null,
       replyTo: input.replyTo ?? null,
       subject: input.subject,
       html: contentStored ? input.html : null,
@@ -400,9 +423,12 @@ export class OwleryService implements CompanyMail {
     })
 
     if (suppressed) {
-      await this.deps.log.addEvent(row.id, 'suppressed', { reason: 'The recipient is on the suppression list.' })
+      await this.deps.log.addEvent(row.id, 'suppressed', {
+        reason: recipients ? 'Every To recipient is on the suppression list.' : 'The recipient is on the suppression list.',
+      })
       return { id: row.id, status: 'suppressed', messageId: null }
     }
+    if (leftOut.length > 0) await this.deps.log.addEvent(row.id, 'suppressed', { reason: 'Left out: on the suppression list.', recipients: leftOut })
     if (scheduled) {
       await this.deps.log.addEvent(row.id, 'scheduled', { at: input.scheduledAt!.toISOString() })
       await this.deps.log.enqueueJob(SEND_SCHEDULED_JOB, { messageId: row.id }, input.scheduledAt!, `send:${row.id}`)
@@ -524,6 +550,39 @@ export class OwleryService implements CompanyMail {
     const eventsWired = s.eventsStatus === 'ready' || s.eventsStatus === 'waiting'
     const configurationSet = eventsWired ? ((body.tracking ? s.trackingConfigSet : s.configSet) ?? undefined) : undefined
     try {
+      if (row.recipients || row.attachments || row.inReplyTo) {
+        const recipients = row.recipients ?? { to: [row.toAddress], cc: [], bcc: [] }
+        const parent = row.inReplyTo ? await this.deps.log.getMessage(row.inReplyTo) : null
+        const raw = await buildApiMime({
+          from: body.from,
+          recipients,
+          replyTo: row.replyTo,
+          subject: row.subject,
+          html: body.html,
+          text: body.text,
+          headers: row.headers ?? [],
+          attachments: row.attachments ?? [],
+          inReplyTo: parent?.sesMessageId ? sesMessageIdHeader(parent.sesMessageId, s.region) : null,
+        })
+        const { messageId } = await this.client(s).sendRaw({
+          from: body.from,
+          recipients,
+          raw,
+          ...(configurationSet ? { configurationSet } : {}),
+          ...(s.tenant ? { tenantName: s.tenant } : {}),
+          ...pinnedIdentity(s, row.fromAddress),
+          tags: { [LOG_ID_TAG]: row.id },
+        })
+        if (!messageId) throw new Error('Amazon SES accepted the mail but returned no message id')
+        // The attachments were only kept for the send; the log keeps their names.
+        await this.deps.log.updateMessage(row.id, {
+          status: 'sent',
+          sesMessageId: messageId,
+          ...(row.attachments ? { attachments: row.attachments.map((a) => ({ ...a, content: '' })) } : {}),
+        })
+        await this.deps.log.addEvent(row.id, 'sent', null)
+        return messageId
+      }
       const { messageId } = await this.client(s).send({
         from: body.from,
         to: row.toAddress,
@@ -724,4 +783,41 @@ export function owleryService(): OwleryService {
     })
   }
   return host.__eeOwleryService
+}
+
+/**
+ * The RFC 5322 Message-ID Amazon SES gives a mail it sent: the SES message id
+ * at email.amazonses.com (us-east-1) or <region>.amazonses.com.
+ */
+export function sesMessageIdHeader(sesMessageId: string, region: string): string {
+  return `<${sesMessageId}@${region === 'us-east-1' ? 'email' : region}.amazonses.com>`
+}
+
+/** The raw MIME of an API v1 mail (nodemailer's MailComposer). No Bcc header: Bcc lives in the SES envelope only. */
+export async function buildApiMime(m: {
+  from: string
+  recipients: { to: string[]; cc: string[]; bcc: string[] }
+  replyTo: string | null
+  subject: string
+  html: string
+  text: string
+  headers: { name: string; value: string }[]
+  attachments: { filename: string; contentType?: string; content: string }[]
+  inReplyTo: string | null
+}): Promise<Buffer> {
+  const { default: MailComposer } = await import('nodemailer/lib/mail-composer')
+  const composer = new MailComposer({
+    from: m.from,
+    ...(m.recipients.to.length > 0 ? { to: m.recipients.to } : {}),
+    ...(m.recipients.cc.length > 0 ? { cc: m.recipients.cc } : {}),
+    ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+    subject: m.subject,
+    text: m.text,
+    html: m.html,
+    ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: [m.inReplyTo] } : {}),
+    ...(m.headers.length > 0 ? { headers: m.headers.map((h) => ({ key: h.name, value: h.value })) } : {}),
+    // Without a contentType, MailComposer takes it from the filename's extension.
+    attachments: m.attachments.map((a) => ({ filename: a.filename, ...(a.contentType ? { contentType: a.contentType } : {}), content: Buffer.from(a.content, 'base64') })),
+  })
+  return composer.compile().build()
 }

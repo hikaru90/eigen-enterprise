@@ -112,6 +112,7 @@
           keyPrefix: result.prefix,
           isActive: true as const,
           mailSend: result.mailSend,
+          mailManage: result.mailManage,
           mcp: result.mcp,
           mailDomain: result.mailDomain ?? null,
           lastUsedAt: null,
@@ -132,7 +133,7 @@
     setTimeout(() => (copied = false), 2000)
   }
 
-  async function setScope(id: string, patch: { mailSend?: boolean; mcp?: boolean; mailDomain?: string | null }) {
+  async function setScope(id: string, patch: { mailSend?: boolean; mailManage?: boolean; mcp?: boolean; mailDomain?: string | null }) {
     error = null
     const res = await fetch(`${base}/api/keys/${id}`, {
       method: 'PATCH',
@@ -294,6 +295,14 @@
                   onchange={(e) => void setScope(key.id, { mailSend: e.currentTarget.checked })}
                 />
                 {m.settings_apikeys_can_send_mail()}
+              </label>
+              <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs" title={m.settings_apikeys_can_manage_mail_hint()}>
+                <input
+                  type="checkbox"
+                  checked={key.mailManage}
+                  onchange={(e) => void setScope(key.id, { mailManage: e.currentTarget.checked })}
+                />
+                {m.settings_apikeys_can_manage_mail()}
               </label>
               {#if key.mailSend && data.mailDomains.length > 0}
                 <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">

@@ -5,6 +5,7 @@ import { EMAIL_MODULE_ID } from '../manifest'
 import type { MailAnalyticsService } from './analytics/service'
 import { createEmailAnalyticsTools } from './analytics/tools'
 import { createEmailCampaignTools } from './campaigns/tools'
+import { createEmailAudienceTools } from './audience-tools'
 import { createEmailManageTools } from './manage-tools'
 import { createMailDesignTools } from './design/tools'
 import { reputationOut } from './reputation-service'
@@ -56,6 +57,12 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       email: z.email(),
       firstName: z.string().max(200).optional(),
       lastName: z.string().max(200).optional(),
+      /** The list's custom fields (and any other property), usable as {{ name }} in mail. */
+      properties: z.record(z.string().max(64), z.union([z.string().max(10_000), z.number(), z.boolean()])).optional(),
+      /** false: store them unsubscribed (no mail). */
+      subscribed: z.boolean().optional(),
+      /** They already confirmed with you (your own double opt-in): no confirmation mail, subscribed at once. */
+      emailConfirmed: z.boolean().optional(),
     })
     .strict()
   const suppressionList = z
@@ -328,7 +335,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     {
       name: 'email.contact_lists',
       module: EMAIL_MODULE_ID,
-      summary: 'The contact lists (id, name, double opt-in, how many are subscribed / waiting to confirm / unsubscribed).',
+      summary: 'The contact lists (id, name, emoji, custom fields, double opt-in, how many are subscribed / waiting to confirm / unsubscribed). One list in full: email.list_get.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -336,6 +343,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
         (await (await platform()).audience.listLists()).map((l) => ({
           id: l.id,
           name: l.name,
+          emoji: l.emoji,
+          fields: l.fields,
           doubleOptIn: l.doubleOptIn,
           subscribed: l.subscribed,
           pending: l.pending,
@@ -346,7 +355,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       name: 'email.contact_add',
       module: EMAIL_MODULE_ID,
       summary:
-        'Add a person to a contact list. On a double-opt-in list they get a confirmation mail first; otherwise they are subscribed and the list’s running flows start for them.',
+        'Add a person to a contact list (with properties). On a double-opt-in list they get a confirmation mail first (unless emailConfirmed: they already confirmed with you); otherwise they are subscribed and the list’s running flows start for them. An address already on the list is updated, never re-subscribed once unsubscribed.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: (input: z.infer<typeof contactAdd>) => `Added ${input.email} to a contact list`,
@@ -358,14 +367,24 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           email: p.email,
           firstName: p.firstName ?? null,
           lastName: p.lastName ?? null,
+          ...(p.properties ? { properties: Object.fromEntries(Object.entries(p.properties).map(([k, v]) => [k, String(v)])) } : {}),
+          ...(p.subscribed !== undefined ? { subscribed: p.subscribed } : {}),
+          ...(p.emailConfirmed !== undefined ? { emailConfirmed: p.emailConfirmed } : {}),
         })
-        return { email: out.contact.email, status: out.contact.status, created: out.created }
+        return {
+          id: out.contact.id,
+          email: out.contact.email,
+          status: out.contact.status,
+          created: out.created,
+          confirmationSent: out.doiSent,
+          ...(out.doiError ? { confirmationError: out.doiError } : {}),
+        }
       },
     },
     {
       name: 'email.flow_list',
       module: EMAIL_MODULE_ID,
-      summary: 'The email flows (automations): status, the list that starts them, step count, people in progress and done.',
+      summary: 'The email flows (automations): status, the list that starts them, how many send and wait steps, people in progress and done. The graph: email.flow_get.',
       auditClass: 'read',
       inputSchema: z.object({}).strict(),
       permission: ROLES,
@@ -375,7 +394,7 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           name: f.name,
           status: f.status,
           triggerListId: f.triggerListId,
-          steps: Array.isArray(f.steps) ? f.steps.length : 0,
+          steps: f.nodes,
           inProgress: f.active,
           completed: f.completed,
         })),
@@ -496,5 +515,6 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     ...createEmailWebhookTools(deps.webhooks ? { webhooks: deps.webhooks } : {}),
     ...createEmailAnalyticsTools(deps.analytics ? { analytics: deps.analytics } : {}),
     ...createEmailCampaignTools(platform),
+    ...createEmailAudienceTools(deps.platform ? { platform: deps.platform } : {}),
   ]
 }

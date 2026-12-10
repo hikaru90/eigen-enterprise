@@ -47,6 +47,23 @@
     ],
     ['idempotencyKey', optional, m.email_api_field_idempotency_key],
   ]
+  /** Owlery's API v1: [method, path, what, scope]. */
+  const V1: [string, string, () => string, 'send' | 'manage'][] = [
+    ['POST', '/emails', m.email_api_v1_send, 'send'],
+    ['POST', '/emails/batch', m.email_api_v1_batch, 'send'],
+    ['GET', '/emails', m.email_api_v1_list, 'send'],
+    ['GET', '/emails/:id', m.email_api_v1_get, 'send'],
+    ['PATCH', '/emails/:id', m.email_api_v1_reschedule, 'send'],
+    ['POST', '/emails/:id/cancel', m.email_api_v1_cancel, 'send'],
+    ['GET · POST', '/contactBooks', m.email_api_v1_books, 'manage'],
+    ['GET · PATCH · DELETE', '/contactBooks/:id', m.email_api_v1_book, 'manage'],
+    ['GET · POST', '/contactBooks/:id/contacts', m.email_api_v1_contacts, 'manage'],
+    ['GET · PATCH · PUT · DELETE', '/contactBooks/:id/contacts/:contactId', m.email_api_v1_contact, 'manage'],
+    ['POST · DELETE', '/contactBooks/:id/contacts/bulk', m.email_api_v1_bulk, 'manage'],
+    ['GET · POST', '/domains', m.email_api_v1_domains, 'manage'],
+    ['GET · DELETE', '/domains/:id', m.email_api_v1_domain, 'manage'],
+    ['POST', '/domains/:id/verify', m.email_api_v1_verify, 'manage'],
+  ]
   const ANSWERS: [string, () => string][] = [
     [
       '200',
@@ -151,6 +168,31 @@
         </div>
       {/each}
     </dl>
+    <section aria-labelledby="v1-heading" class="mt-8" data-testid="api-v1">
+      <h3 id="v1-heading" class="text-sm font-medium">{m.email_api_v1_title()}</h3>
+      <p class="mt-1 text-sm text-muted-foreground">{m.email_api_v1_intro({ shape: '{ error: { message, code } }' })}</p>
+      <p class="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+        <code class="font-mono">{data.v1Base}</code>
+        <CopyButton value={data.v1Base} label={m.email_api_copy_endpoint()} />
+      </p>
+      <div class="mt-3 overflow-x-auto rounded-lg border border-border">
+        <table class="w-full text-left text-sm">
+          <tbody class="divide-y divide-border">
+            {#each V1 as [method, path, what, scope] (path + method)}
+              <tr>
+                <td class="px-4 py-2 font-mono text-xs whitespace-nowrap text-muted-foreground">{method}</td>
+                <td class="px-4 py-2 font-mono text-xs whitespace-nowrap">{path}</td>
+                <td class="px-4 py-2 text-muted-foreground">{what()}</td>
+                <td class="px-4 py-2 text-xs whitespace-nowrap text-muted-foreground"
+                  >{scope === 'send' ? m.settings_apikeys_can_send_mail() : m.settings_apikeys_can_manage_mail()}</td
+                >
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-2 text-xs text-muted-foreground">{m.email_api_v1_idempotency({ header: 'Idempotency-Key' })}</p>
+    </section>
     <p class="mt-4 text-sm text-muted-foreground">
       {m.email_api_agent_before()} <code class="font-mono">{data.howtoUrl}</code> {m.email_api_agent_after()}
     </p>

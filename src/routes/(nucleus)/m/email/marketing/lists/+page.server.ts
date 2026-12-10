@@ -11,6 +11,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     lists: lists.map((l) => ({
       id: l.id,
       name: l.name,
+      emoji: l.emoji,
       doubleOptIn: l.doubleOptIn,
       subscribed: l.subscribed,
       pending: l.pending,
@@ -25,7 +26,7 @@ export const actions: Actions = {
     const form = await request.formData()
     const out = await act('create', 'Creating a contact list', async () => {
       const l = await emailPlatform().audience.createList(
-        { name: field(form, 'name'), doubleOptIn: field(form, 'doubleOptIn') === 'on' },
+        { name: field(form, 'name'), doubleOptIn: field(form, 'doubleOptIn') === 'on', emoji: field(form, 'emoji') || null },
         me.userId,
       )
       return { id: l.id }

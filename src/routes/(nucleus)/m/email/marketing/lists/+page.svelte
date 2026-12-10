@@ -36,6 +36,10 @@
     use:enhance
     data-testid="list-create"
   >
+    <div class="grid w-16 gap-1.5">
+      <Label for="list-emoji">{m.email_list_emoji()}</Label>
+      <Input id="list-emoji" name="emoji" maxlength={16} />
+    </div>
     <div class="grid min-w-56 flex-1 gap-1.5">
       <Label for="list-name">{m.email_lists_new()}</Label>
       <Input id="list-name" name="name" required placeholder={m.email_lists_name_placeholder()} />
@@ -59,7 +63,7 @@
           href={resolve(`/m/email/marketing/lists/${l.id}`)}
           data-testid={`list-row-${l.name}`}
         >
-          <span class="min-w-0 flex-1 truncate text-sm font-medium">{l.name}</span>
+          <span class="min-w-0 flex-1 truncate text-sm font-medium">{l.emoji ? `${l.emoji} ` : ''}{l.name}</span>
           <span class="text-xs text-muted-foreground">
             {m.email_lists_subscribed({ count: l.subscribed })}{l.pending
               ? ` · ${m.email_lists_pending({ count: l.pending })}`

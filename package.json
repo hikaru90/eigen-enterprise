@@ -151,6 +151,7 @@
     "@napi-rs/canvas": "1.1.1",
     "@scure/base": "2.4.0",
     "@xmldom/xmldom": "^0.9.12",
+    "@xyflow/svelte": "1.6.2",
     "age-encryption": "0.3.1",
     "bowser": "^2.14.1",
     "culori": "^4.0.2",

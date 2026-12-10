@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
       name: f.name,
       status: f.status,
       trigger: f.triggerListId ? (listName.get(f.triggerListId) ?? null) : null,
-      steps: Array.isArray(f.steps) ? f.steps.length : 0,
+      steps: f.nodes,
       active: f.active,
       completed: f.completed,
     })),

@@ -55,6 +55,9 @@ export const MAIL_SOURCES = ['system', 'agent', 'api', 'test', 'template', 'flow
 export type MailSource = (typeof MAIL_SOURCES)[number]
 
 /** One row per mail the company sends: the sent-mail log. */
+export type MessageRecipients = { to: string[]; cc: string[]; bcc: string[] }
+export type MessageAttachment = { filename: string; contentType?: string; content: string }
+
 export const mailMessages = pgTable('mail_messages', {
   id: uuid('id').primaryKey().defaultRandom(),
   sesMessageId: text('ses_message_id').unique(),
@@ -77,6 +80,15 @@ export const mailMessages = pgTable('mail_messages', {
   /** The campaign that sent it (migration 0274; mail_campaigns, ON DELETE SET NULL). */
   campaignId: uuid('campaign_id'),
   scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
+  /**
+   * API v1 (Owlery's /api/v1/emails): every To, Cc and Bcc when the mail has more
+   * than the one to_address (to_address is then the first To). Null = to_address alone.
+   */
+  recipients: jsonb('recipients').$type<MessageRecipients>(),
+  /** Attachments, base64, kept until the mail went out (scheduled sends need them). */
+  attachments: jsonb('attachments').$type<MessageAttachment[]>(),
+  /** The logged mail this one answers (In-Reply-To / References from its SES message id). */
+  inReplyTo: uuid('in_reply_to'),
   error: text('error'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

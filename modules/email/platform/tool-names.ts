@@ -28,6 +28,11 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.campaign_list',
   'email.campaign_get',
   'email.campaign_recipients',
+  // Owlery's contact books, contacts and flow canvas (audience-tools.ts).
+  'email.flow_get',
+  'email.list_get',
+  'email.contact_search',
+  'email.contact_get',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */
@@ -77,7 +82,14 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   // Mail everyone on the campaign's lists (external, like starting a flow).
   'email.campaign_schedule',
   'email.campaign_resume',
-  // Destructive: removes a domain, a layout, a template, an asset, a saved section, a flow, a list, a person on a list, a sender, a campaign.
+  'email.list_duplicate',
+  'email.list_set_confirmation',
+  'email.list_confirmation_template_create',
+  'email.contact_update',
+  'email.contact_resend_confirmation',
+  'email.contacts_bulk_add',
+  'email.log_reschedule',
+  // Destructive: removes a domain, a layout, a template, an asset, a saved section, a flow, a list, a person on a list, a sender, a campaign, people on a list.
   'email.domain_delete',
   'email.layout_delete',
   'email.template_delete',
@@ -90,6 +102,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   ...EMAIL_WEBHOOK_WRITE_TOOLS,
   ...EMAIL_ANALYTICS_WRITE_TOOLS,
   'email.campaign_delete',
+  'email.contacts_bulk_remove',
 ] as const
 
 /** The write tools that remove something (approvalRisk 'destructive'). */
@@ -105,4 +118,5 @@ export const EMAIL_PLATFORM_DESTRUCTIVE_TOOLS = [
   'email.sender_remove',
   ...EMAIL_WEBHOOK_DESTRUCTIVE_TOOLS,
   'email.campaign_delete',
+  'email.contacts_bulk_remove',
 ] as const satisfies readonly (typeof EMAIL_PLATFORM_WRITE_TOOLS)[number][]
