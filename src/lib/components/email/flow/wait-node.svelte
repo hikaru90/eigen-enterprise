@@ -14,7 +14,7 @@
   data-testid="flow-node-wait"
 >
   <Handle type="target" position={Position.Top} />
-  <p class="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+  <p class="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
     <Clock class="size-3.5 text-amber-600 dark:text-amber-400" />{m.email_flow_wait()}
   </p>
   <p class="mt-0.5 text-sm font-medium">{d.amount ?? 1} {UNIT[d.unit ?? 'hours']()}</p>

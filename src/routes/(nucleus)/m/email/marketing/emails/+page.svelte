@@ -115,7 +115,7 @@
           </form>
         {:else}
           <span class="flex flex-wrap items-center gap-1">
-            {#each e.tags as tag (tag)}<span class="rounded-full border border-border px-2 py-0.5 text-[0.7rem] text-muted-foreground">{tag}</span>{/each}
+            {#each e.tags as tag (tag)}<span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{tag}</span>{/each}
             {#if data.email.isAdmin}
               <button type="button" class="text-xs text-muted-foreground underline-offset-4 hover:underline" onclick={() => (editing = e.id)}>{m.email_template_edit_tags()}</button>
             {/if}

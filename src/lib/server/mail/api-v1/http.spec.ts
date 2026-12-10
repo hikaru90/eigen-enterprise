@@ -22,7 +22,7 @@ describe('v1 API: who may call (eigenEnterprise API keys, Owlery FULL vs SENDING
 
   it('mail needs "Can send mail"', async () => {
     await expect(requireV1Key(deps({ mailSend: false, mailManage: true }, true), withKey, { manage: false })).rejects.toMatchObject({ status: 403 })
-    await expect(requireV1Key(deps(send, false), withKey, { manage: false })).resolves.toEqual({ id: 'k', name: 'app', userId: 'u1', isAdmin: false })
+    await expect(requireV1Key(deps(send, false), withKey, { manage: false })).resolves.toEqual({ id: 'k', name: 'app', userId: 'u1', isAdmin: false, mailDomain: null })
   })
 
   it('contact books, contacts and domains need "Can manage mail" on a key of the owner or an admin; an app sending key never reaches them', async () => {

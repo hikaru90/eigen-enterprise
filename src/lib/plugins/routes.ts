@@ -82,7 +82,8 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
   },
   email: {
     page: '/m/email',
-    api: ['/api/mail'],
+    // /api/v1: the Owlery-compatible mail API (emails, campaigns, contact books, domains, analytics; API keys).
+    api: ['/api/mail', '/api/v1'],
     webhooks: {
       '/api/mail/ses-events': {
         caller: 'Amazon SNS (SES delivery events)',

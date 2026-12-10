@@ -119,6 +119,7 @@ describe('POST /api/keys', () => {
       keyPrefix: 'eigen_raw_...',
       keyHash: 'hash-abc',
       mailSend: false,
+      mailManage: false,
       mcp: true,
       mailDomain: null,
     })
@@ -128,6 +129,7 @@ describe('POST /api/keys', () => {
       name: 'Laptop',
       id: 'key-1',
       mailSend: false,
+      mailManage: false,
       mcp: true,
       mailDomain: null,
     })
