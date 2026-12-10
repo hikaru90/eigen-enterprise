@@ -10,6 +10,7 @@ import { claimFromHash, newClaim } from './claim.ts'
 import { CompanyRepo, ipv4CidrSchema, type DesiredState, type Settings } from './company-repo.ts'
 import { assertContainerHostReady, detectContainer } from './container.ts'
 import { contributeHubEnv, resolveContributeHub, type ContributeHub } from './contribute-hub.ts'
+import { connectRelayEnv, resolveConnectRelay, type ConnectRelay } from './connect-relay.ts'
 import { withCallsHost } from './domains.ts'
 import { moduleHubEnv, resolveModuleHub } from './hub-key.ts'
 import { LIVEKIT_SECRETS, LIVEKIT_WORKLOAD, generateLivekitKeys, livekitWorkload } from './livekit.ts'
@@ -49,6 +50,8 @@ export type BootstrapOptions = {
   claimHash?: string
   /** The module hub (hub-key.ts): `--module-hub <origin>` / `--module-hub-key <spki>`; when omitted, the company's. */
   moduleHub?: { origin?: string; keys?: string[] }
+  /** The sign-in relay (connect-relay.ts): `--connect-relay <origin|off>`; when omitted, the company's. */
+  connectRelay?: ConnectRelay
 }
 
 /**
@@ -489,12 +492,13 @@ async function seedCompany(
       { consoleHost, explicitHost: opts.consoleHost !== undefined, ...(opts.acmeEmail ? { acmeEmail: opts.acmeEmail } : {}) },
     )
     const contributeHub = resolveContributeHub(opts.contributeHub, s.settings.contributeHub)
+    const connectRelay = resolveConnectRelay(opts.connectRelay, s.settings.connectRelay)
     const moduleHub = resolveModuleHub(opts.moduleHub ?? {}, s.settings.moduleHub)
     const os = workloadSchema.parse({
       name: 'os',
       tier: 'system',
       source: { kind: 'release', tarball, sha256 },
-      env: moduleHubEnv(contributeHubEnv({
+      env: connectRelayEnv(moduleHubEnv(contributeHubEnv({
         ...(existing?.env ?? {}),
         ORIGIN: routing.origin,
         AGE_GRAPH_NAME: 'eigen_graph',
@@ -510,7 +514,7 @@ async function seedCompany(
         BODY_SIZE_LIMIT: OS_BODY_SIZE_LIMIT,
         // The app refuses to embed without it; without it no thought is ever indexed.
         EMBEDDING_COMPRESS_INTENSITY: OS_EMBEDDING_COMPRESS_INTENSITY,
-      }, contributeHub), moduleHub),
+      }, contributeHub), moduleHub), connectRelay),
       secrets: resolveOsSecrets([...OS_SECRETS, ...CLAIM_SECRETS], existing?.secrets ?? null, secrets.all()['os'] ?? {}),
       resources: { memoryMb: 2048, cpuPercent: 200 },
     })
@@ -522,6 +526,7 @@ async function seedCompany(
           ...s.settings,
           ...routing.settings,
           contributeHub,
+          connectRelay,
           moduleHub,
           trustedProxy: net.trustedProxy,
           releaseSource: opts.releaseSource ?? s.settings.releaseSource,

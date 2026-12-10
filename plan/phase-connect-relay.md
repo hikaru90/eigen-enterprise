@@ -58,6 +58,7 @@ The relay's own client id/secret are the makers' instance's resolved Google / Mi
 - **C2** The relay is a hub module on the makers' instance (like contribute-hub), not eigenEnterprise Cloud.
 - **C3** Own app wins when set; otherwise the relay. Shown in Settings, never silent.
 - **C4** Pass-through refresh (relay holds the secret, instance holds the tokens), no token storage on the relay beyond the 2-minute sealed handoff.
+- **C5** Dedicated neutral relay URL `https://connect.eigenenterprise.app` via `CONNECT_RELAY_URL` (`ee` flag `--connect-relay <origin|off>`), decoupled from `CONTRIBUTE_HUB_URL` (owner, 2026-12-10: `os.cerberusblue.com` is a company instance and must not be the relay/hub; all company traffic relays through `connect.eigenenterprise.app`). Installs register their Ed25519 key directly at `<CONNECT_RELAY_URL>/api/hub/register`, and `/api/hub/register` answers whenever either `contribute-hub` or `connect-hub` is active so the relay can run standalone.
 
 ## 7. As built (2026-12-10, R1 + R2 on `main`, nothing run yet)
 

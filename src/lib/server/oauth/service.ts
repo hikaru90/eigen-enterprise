@@ -136,7 +136,7 @@ export type HostOAuthDeps = {
   origin: string
   /** Whether a module is switched on (a switched-off module's sign-in does not finish). */
   isActive: (moduleId: string) => Promise<boolean>
-  /** The makers' sign-in relay at CONTRIBUTE_HUB_URL (null: no hub configured). */
+  /** The makers' sign-in relay at CONNECT_RELAY_URL (null: no relay configured). */
   relay: RelayClient | null
   now?: () => Date
   newId?: () => string
@@ -187,7 +187,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
   }
 
   function relayOf(d: HostOAuthDeps, provider: OAuthProviderId): RelayClient {
-    if (!d.relay) throw new OAuthError('not_configured', `This ${PROVIDER_LABEL[provider]} account was connected through eigenEnterprise’s sign-in, but no makers’ hub is configured on this server (CONTRIBUTE_HUB_URL) any more: set it again, or connect the account again with your own app.`)
+    if (!d.relay) throw new OAuthError('not_configured', `This ${PROVIDER_LABEL[provider]} account was connected through eigenEnterprise’s sign-in, but no sign-in relay is configured on this server (CONNECT_RELAY_URL) any more: set it again, or connect the account again with your own app.`)
     return d.relay
   }
 

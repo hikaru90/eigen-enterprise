@@ -12,6 +12,8 @@ export type ExtendedPrivateEnv = typeof kitEnv & {
   CONSOLIDATION_CRON_TZ?: string
   /** The central Contribute board's origin (plan/contribute-phone-home.md §5); unset = not configured, nothing shared. */
   CONTRIBUTE_HUB_URL?: string
+  /** The sign-in relay's origin (plan/phase-connect-relay.md, rendered by ee); unset = no relay configured. */
+  CONNECT_RELAY_URL?: string
   DB_POOL_MAX?: string
   EE_CLAIM_TOKEN_HASH?: string
   EE_STATE_DIR?: string

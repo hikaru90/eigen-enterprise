@@ -29,6 +29,7 @@ import type { UpgradeOutcome } from './upgrade.ts'
 import { holdWatchdog, WATCHDOG_TICK_MS } from './watchdog.ts'
 import { volumeCommand } from './volume/command.ts'
 import { parseContributeHubFlag } from './contribute-hub.ts'
+import { parseConnectRelayFlag } from './connect-relay.ts'
 import { parseModuleHubFlag, parseModuleHubKeyFlags } from './hub-key.ts'
 
 const USAGE = `ee — the company's init (plan/phase-substrate.md)
@@ -141,6 +142,7 @@ async function main(argv: string[]): Promise<void> {
           'acme-email': { type: 'string' },
           'node-ip': { type: 'string' },
           'contribute-hub': { type: 'string' },
+          'connect-relay': { type: 'string' },
           'rtc-ports': { type: 'string' },
           'trusted-proxy': { type: 'string' },
           'claim-hash': { type: 'string' },
@@ -162,6 +164,7 @@ async function main(argv: string[]): Promise<void> {
         throw new Error(`--console-host "${values['console-host']}" is not a valid host name (e.g. os.example.com)`)
       }
       const contributeHub = values['contribute-hub'] === undefined ? undefined : parseContributeHubFlag(values['contribute-hub'])
+      const connectRelay = values['connect-relay'] === undefined ? undefined : parseConnectRelayFlag(values['connect-relay'])
       const rtcPorts = values['rtc-ports'] === undefined ? undefined : parseRtcPortsFlag(values['rtc-ports'])
       const trustedProxy = values['trusted-proxy'] === undefined ? undefined : parseTrustedProxyFlag(values['trusted-proxy'])
       if (values['claim-hash'] !== undefined && !CLAIM_HASH.test(values['claim-hash'])) {
@@ -180,6 +183,7 @@ async function main(argv: string[]): Promise<void> {
         ...(values['acme-email'] ? { acmeEmail: values['acme-email'] } : {}),
         ...(values['node-ip'] ? { nodeIp: values['node-ip'] } : {}),
         ...(contributeHub ? { contributeHub } : {}),
+        ...(connectRelay ? { connectRelay } : {}),
         ...(rtcPorts ? { rtcPorts } : {}),
         ...(trustedProxy ? { trustedProxy } : {}),
         ...(values['claim-hash'] !== undefined ? { claimHash: values['claim-hash'] } : {}),

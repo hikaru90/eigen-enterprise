@@ -4,7 +4,7 @@ import { OAUTH_PROVIDERS, PROVIDER_LABEL, type OAuthProviderId } from './provide
 
 /**
  * The instance's client of the makers' sign-in relay (plan/phase-connect-relay.md §3, §4): when a
- * company has no Google / Microsoft app of its own, the relay at CONTRIBUTE_HUB_URL runs the
+ * company has no Google / Microsoft app of its own, the relay at CONNECT_RELAY_URL runs the
  * provider sign-in with the makers' app and hands the tokens to this install. Every call is signed
  * with the install's one identity (port contribute.install-identity); tokens are handed to the
  * caller and never logged or put into an error message.
@@ -68,7 +68,7 @@ export async function signInWay(
   return a.ok ? { via: 'relay', relayReason: null } : { via: null, relayReason: a.reason }
 }
 
-export const RELAY_NOT_CONFIGURED = 'No makers’ hub is configured on this server (CONTRIBUTE_HUB_URL is not set), so eigenEnterprise’s sign-in is not available.'
+export const RELAY_NOT_CONFIGURED = 'No sign-in relay is configured on this server (CONNECT_RELAY_URL is not set), so eigenEnterprise’s sign-in is not available.'
 
 const when = z.union([z.string().min(1), z.number()]).transform((v, ctx) => {
   const d = new Date(v)
