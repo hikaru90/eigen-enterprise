@@ -1,7 +1,7 @@
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
-import { rowsFromDbExecute } from '$lib/server/db/execute-rows'
 import { ontologyEntityKind, thought, thoughtEntity } from '$lib/server/db/schema'
+import { ensureRoadmapProject, RoadmapOwnerMissingError, roadmapOwnerId } from '$lib/server/memory/company-roadmap'
 import { computeLexicalText } from '$lib/server/memory/lexical-text'
 import { roadmapItemFromTask, taskStateForStatus, type RoadmapTaskRow } from './task-mapping'
 
@@ -121,11 +121,7 @@ export type RoadmapMemoryAccess = {
   withUserDb<T>(userId: string, fn: (db: AppDatabase) => Promise<T>): Promise<T>
 }
 
-export class RoadmapOwnerMissingError extends Error {
-  constructor() {
-    super("The roadmap lives in the company owner's Memory, and this company has no owner yet.")
-  }
-}
+export { ensureRoadmapProject, RoadmapOwnerMissingError }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -149,20 +145,6 @@ type TaskSelectRow = Omit<RoadmapTaskRow, 'title' | 'detail'> & {
   normalizedTextEncrypted: string | null
   metadata: Record<string, unknown>
   metadataEncrypted: string | null
-}
-
-/**
- * The Roadmap system project's id in this user's Memory, created (and, for
- * the company owner, the legacy extension_roadmap_items rows adopted) by the
- * idempotent roadmap_ensure_project() from drizzle/0120.
- */
-export async function ensureRoadmapProject(db: AppDatabase, userId: string): Promise<string> {
-  const rows = rowsFromDbExecute<{ id: string | null }>(
-    await db.execute(sql`select roadmap_ensure_project(${userId}) as id`),
-  )
-  const id = rows[0]?.id
-  if (!id) throw new Error(`roadmap_ensure_project returned no project for ${userId}`)
-  return id
 }
 
 /**
@@ -390,19 +372,6 @@ async function readTask(
   }
 }
 
-/** The company owner's user id (exactly one: unique index on user.role). */
-async function companyOwnerId(): Promise<string> {
-  const { authDb } = await import('$lib/server/db/auth-db')
-  const { user } = await import('$lib/server/db/auth.schema')
-  const [row] = await authDb
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.role, 'owner'))
-    .limit(1)
-  if (!row) throw new RoadmapOwnerMissingError()
-  return row.id
-}
-
 /**
  * Production store: the Roadmap project in the company owner's Memory, every
  * operation on a connection scoped (RLS) to the owner — members read the
@@ -411,7 +380,7 @@ async function companyOwnerId(): Promise<string> {
  */
 export function defaultRoadmapStore(): MemoryRoadmapStore {
   return new MemoryRoadmapStore({
-    ownerId: companyOwnerId,
+    ownerId: roadmapOwnerId,
     withUserDb: async (userId, fn) => {
       const { withDbUser } = await import('$lib/server/db')
       return withDbUser(userId, fn)

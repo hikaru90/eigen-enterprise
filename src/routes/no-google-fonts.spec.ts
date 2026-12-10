@@ -13,6 +13,8 @@ const ALLOWED = new Set([
   'src/lib/server/brand-theme/font-cache.ts',
   // The build-time picker preview screenshots (scripts, not a person's browser).
   'modules/brand/taxonomy/preview/render.ts',
+  // The e2e helper that records browser requests to Google Fonts to assert there are none (test code, never shipped).
+  'src/routes/e2e/brand-fonts.ts',
 ])
 
 function walk(dir: string, out: string[] = []): string[] {
