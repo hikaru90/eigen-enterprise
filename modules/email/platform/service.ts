@@ -28,6 +28,10 @@ import { normalizeEmail } from './suppression'
 import { emailBrandFromCssVars, withEmailDesign, type EmailBrand } from './templates/brand'
 import { TemplateService } from './templates/service'
 import { applyIdentityCheck, dueForCheck } from './verification'
+import { mailAnalytics } from './analytics/service'
+import { webhookSealKey } from './webhooks/secret'
+import { WebhookService } from './webhooks/service'
+import { DbWebhookStore, WEBHOOK_DISPATCH_JOB } from './webhooks/store'
 
 /**
  * The email platform (plan/phase-polish-1.md P-6): sender domains, senders,
@@ -107,6 +111,8 @@ export type DomainReceivingResult = {
 export class EmailPlatform {
   /** Extra job kinds (stage 3 flows) register here. */
   private readonly handlers = new Map<string, JobHandler>()
+  /** Extra work on every tick before the job queue runs (outbound webhooks drain their outbox here). */
+  private readonly tickSteps: { name: string; run: () => Promise<unknown> }[] = []
   /** Called after every applied SES event (stage 3: contacts unsubscribe on hard bounce/complaint). */
   private readonly eventListeners: ((e: ParsedSesEvent, message: MessageRow) => Promise<void>)[] = []
 
@@ -148,6 +154,18 @@ export class EmailPlatform {
 
   registerJob(kind: string, handler: JobHandler): void {
     this.handlers.set(kind, handler)
+  }
+
+  /** Asked before the job queue runs: an admin paused it (analytics/service.ts, Owlery's worker control). */
+  private jobsPaused: (() => Promise<boolean>) | null = null
+
+  pauseJobsWhen(paused: () => Promise<boolean>): void {
+    this.jobsPaused = paused
+  }
+
+  /** A step of the module's background tick, run before the job queue (its failure is logged, never stops the tick). */
+  registerTickStep(name: string, run: () => Promise<unknown>): void {
+    this.tickSteps.push({ name, run })
   }
 
   onSesEvent(listener: (e: ParsedSesEvent, message: MessageRow) => Promise<void>): void {
@@ -606,6 +624,28 @@ export class EmailPlatform {
     return this.deps.store.addSuppression(address, 'MANUAL', `human:${by}`)
   }
 
+  /**
+   * Many addresses on the list at once (a pasted list or a file, Owlery's addMultipleSuppressions): every
+   * line must be a plain address, or nothing is added and the bad lines are named.
+   */
+  async suppressMany(emails: readonly string[], by: string): Promise<{ added: number; alreadyListed: number }> {
+    const addresses = [...new Set(emails.map(normalizeEmail).filter((e) => e.length > 0))]
+    if (addresses.length === 0) throw new EmailPlatformError('Enter at least one address.')
+    if (addresses.length > 10_000) throw new EmailPlatformError('At most 10,000 addresses at once.')
+    const bad = addresses.filter((a) => !ADDRESS.test(a))
+    if (bad.length > 0) {
+      throw new EmailPlatformError(`These are not plain email addresses: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ` and ${bad.length - 5} more` : ''}.`)
+    }
+    const added = await this.deps.store.addSuppressions(addresses, 'MANUAL', `human:${by}`)
+    return { added, alreadyListed: addresses.length - added }
+  }
+
+  /** Which of these addresses the company never mails (Owlery's checkMultipleEmails). */
+  async checkSuppressed(emails: readonly string[]): Promise<Record<string, boolean>> {
+    const listed = await this.deps.store.suppressedAmong([...emails])
+    return Object.fromEntries(emails.map((e) => [e, listed.has(normalizeEmail(e))]))
+  }
+
   /** Removes it here and from Amazon's own account-level list (both, or a plain error). */
   async unsuppress(email: string): Promise<void> {
     const address = normalizeEmail(email)
@@ -771,7 +811,15 @@ export class EmailPlatform {
       // The hourly record is not worth blocking the jobs for; the next tick tries again.
       console.error('[email] reputation check failed', { error: err instanceof Error ? err.message : String(err) })
     }
-    const jobs = await this.runJobs()
+    for (const step of this.tickSteps) {
+      try {
+        await step.run()
+      } catch (err) {
+        console.error(`[email] ${step.name} failed`, { error: err instanceof Error ? err.message : String(err) })
+      }
+    }
+    // A paused queue runs nothing: due jobs wait (and stay due) until an admin resumes it.
+    const jobs = this.jobsPaused && (await this.jobsPaused()) ? { done: 0, failed: 0 } : await this.runJobs()
     return { domains, jobs, reputationChecked }
   }
 }
@@ -808,7 +856,27 @@ export async function liveBaseBrand(): Promise<EmailBrand> {
   return emailBrandFromCssVars(cssVars, await foundingCompanyName())
 }
 
-const host = globalThis as { __eeEmailPlatform?: EmailPlatform }
+const host = globalThis as { __eeEmailPlatform?: EmailPlatform; __eeMailWebhooks?: WebhookService }
+
+/** The process-wide outbound webhook service over the Postgres store (sealing key from TENANT_MASTER_KEY). */
+export function mailWebhooks(): WebhookService {
+  if (!host.__eeMailWebhooks) {
+    host.__eeMailWebhooks = new WebhookService({
+      store: new DbWebhookStore(async () => {
+        const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
+        return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
+      }),
+      key: () => {
+        const master = env.TENANT_MASTER_KEY
+        if (!master) throw new Error('TENANT_MASTER_KEY is required to seal and unseal webhook signing secrets')
+        return webhookSealKey(master)
+      },
+      senderDomains: async () => (await defaultEmailStore().listDomains()).map((d) => d.name),
+      fetch,
+    })
+  }
+  return host.__eeMailWebhooks
+}
 
 /** The process-wide email platform over the Owlery service and the Postgres store. */
 export function emailPlatform(): EmailPlatform {
@@ -839,6 +907,14 @@ export function emailPlatform(): EmailPlatform {
         return withEmailDesign(base, design?.tokens ?? {})
       },
     })
+    // Outbound webhooks (Owlery's webhook-service): deliveries are mail_jobs; the outbox drains on every tick.
+    const webhooks = mailWebhooks()
+    platform.registerJob(WEBHOOK_DISPATCH_JOB, (job) => webhooks.processCall(job))
+    platform.registerTickStep('webhooks', () => webhooks.tick())
+    // The queue's heartbeat and an admin's pause (Owlery's worker status and control).
+    const analytics = mailAnalytics()
+    platform.registerTickStep('queue heartbeat', () => analytics.beat(process.pid))
+    platform.pauseJobsWhen(() => analytics.isPaused())
     host.__eeEmailPlatform = platform
   }
   return host.__eeEmailPlatform

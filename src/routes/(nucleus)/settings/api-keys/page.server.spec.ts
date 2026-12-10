@@ -5,6 +5,9 @@ const { getDbMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('$lib/server/db', () => ({ getDb: getDbMock }))
+vi.mock('../../../../../modules/email/platform/service', () => ({
+  emailPlatform: () => ({ store: { listDomains: async () => [{ name: 'kindred.com' }] } }),
+}))
 
 import { load } from './+page.server'
 
@@ -40,5 +43,7 @@ describe('api-keys page server load', () => {
 
     expect(result.user).toEqual(user)
     expect(result.keys).toEqual([])
+    // The sender domains a mail key can be limited to (Owlery's domain-scoped keys).
+    expect(result.mailDomains).toEqual(['kindred.com'])
   })
 })

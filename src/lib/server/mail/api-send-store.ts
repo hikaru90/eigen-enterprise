@@ -23,6 +23,14 @@ export function dbMailSendStore(): MailSendStore {
         .limit(1)
       return row?.mailSend === true
     },
+    async mailDomain(keyId) {
+      const [row] = await getDb()
+        .select({ mailDomain: userApiKey.mailDomain })
+        .from(userApiKey)
+        .where(and(eq(userApiKey.id, keyId), eq(userApiKey.isActive, true)))
+        .limit(1)
+      return row?.mailDomain ?? null
+    },
     async claim({ keyId, idempotencyKey, bodyHash, to }) {
       const db = getDb()
       await db

@@ -27,6 +27,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'Suppression',
       'Reputation',
       'API',
+      'Webhooks',
     ])
   })
   it('Marketing mail holds the builder emails, the lists, the flows on them and what they sent', () => {
@@ -41,6 +42,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       },
       { id: 'flows', label: 'Flows', href: '/m/email/marketing/flows' },
       { id: 'sent', label: 'Sent', href: '/m/email/marketing/sent' },
+      { id: 'overview', label: 'Overview', href: '/m/email/marketing/overview' },
     ])
     expect(EMAIL_TABS.find((t) => t.id === 'marketing')).toEqual({
       id: 'marketing',
@@ -55,6 +57,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'lists',
       'flows',
       'sent',
+      'overview',
     ])
     expect(emailMarketingTabs({ isAdmin: false }).map((t) => t.id)).toEqual(['emails', 'lists', 'flows'])
   })

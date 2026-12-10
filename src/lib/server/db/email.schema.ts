@@ -1,4 +1,4 @@
-import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 /**
  * The email platform (plan/phase-polish-1.md P-6; migration 0114 upward): the
@@ -229,4 +229,94 @@ export const mailReputationResets = pgTable('mail_reputation_resets', {
   bounceRate: doublePrecision('bounce_rate'),
   complaintRate: doublePrecision('complaint_rate'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+// ─── outbound webhooks (migration 0271, Owlery's webhook-service) ───────────
+
+export const WEBHOOK_ENDPOINT_STATUSES = ['active', 'paused', 'auto_disabled'] as const
+export type WebhookEndpointStatus = (typeof WEBHOOK_ENDPOINT_STATUSES)[number]
+
+export const WEBHOOK_CALL_STATUSES = ['pending', 'in_progress', 'delivered', 'failed', 'discarded'] as const
+export type WebhookCallStatus = (typeof WEBHOOK_CALL_STATUSES)[number]
+
+/** An address the company's own systems registered to hear about mail; the signing secret is sealed. */
+export const mailWebhookEndpoints = pgTable('mail_webhook_endpoints', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  url: text('url').notNull(),
+  description: text('description'),
+  /** Webhook event types (modules/email/platform/webhooks/events.ts); empty = every event. */
+  eventTypes: jsonb('event_types').$type<string[]>().notNull().default([]),
+  /** Sender domains (names) whose events it gets (Owlery's domainIds); empty = every domain. Events without a domain (contacts, the bus) go to all. */
+  domains: jsonb('domains').$type<string[]>().notNull().default([]),
+  /** whsec_… sealed with a key derived from TENANT_MASTER_KEY (webhooks/secret.ts). */
+  sealedSecret: text('sealed_secret').notNull(),
+  status: text('status').$type<WebhookEndpointStatus>().notNull().default('active'),
+  /** Calls that failed for good in a row; WEBHOOK_AUTO_DISABLE_THRESHOLD switches the endpoint off. */
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+  lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+  lastFailureAt: timestamp('last_failure_at', { withTimezone: true }),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** One delivery of one event to one endpoint: the delivery log. */
+export const mailWebhookCalls = pgTable(
+  'mail_webhook_calls',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    endpointId: uuid('endpoint_id')
+      .notNull()
+      .references(() => mailWebhookEndpoints.id, { onDelete: 'cascade' }),
+    /** The event's id: the same on every endpoint that got it (receivers dedupe on it). */
+    eventId: uuid('event_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').$type<unknown>().notNull(),
+    status: text('status').$type<WebhookCallStatus>().notNull().default('pending'),
+    attempt: integer('attempt').notNull().default(0),
+    lastError: text('last_error'),
+    responseStatus: integer('response_status'),
+    responseTimeMs: integer('response_time_ms'),
+    responseText: text('response_text'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('mail_webhook_calls_endpoint_idx').on(t.endpointId, t.createdAt),
+    uniqueIndex('mail_webhook_calls_event_idx').on(t.endpointId, t.eventId),
+  ],
+)
+
+export const WEBHOOK_OUTBOX_KINDS = ['message_event', 'contact', 'domain'] as const
+export type WebhookOutboxKind = (typeof WEBHOOK_OUTBOX_KINDS)[number]
+
+/** What happened, written by database triggers (migration 0271) while an endpoint is active; drained by the email tick. */
+export const mailWebhookOutbox = pgTable('mail_webhook_outbox', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').$type<WebhookOutboxKind>().notNull(),
+  op: text('op').$type<'INSERT' | 'UPDATE' | 'DELETE'>().notNull(),
+  refId: uuid('ref_id').notNull(),
+  oldStatus: text('old_status'),
+  /** The deleted row (contacts without their token, domains without their key); null otherwise. */
+  snapshot: jsonb('snapshot').$type<Record<string, unknown>>(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/** How far the webhooks have read the kernel event bus (one row, id 'kernel'). */
+export const mailWebhookBusCursor = pgTable('mail_webhook_bus_cursor', {
+  id: text('id').primaryKey(),
+  startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+  lastTs: timestamp('last_ts', { withTimezone: true }),
+  lastId: uuid('last_id'),
+})
+
+/** The email job queue's state (migration 0272): the last tick (heartbeat) and an admin's pause. One row, id 'mail'. */
+export const mailQueueState = pgTable('mail_queue_state', {
+  id: text('id').primaryKey(),
+  paused: boolean('paused').notNull().default(false),
+  pausedBy: text('paused_by'),
+  pausedAt: timestamp('paused_at', { withTimezone: true }),
+  lastTickAt: timestamp('last_tick_at', { withTimezone: true }),
+  lastTickPid: integer('last_tick_pid'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })

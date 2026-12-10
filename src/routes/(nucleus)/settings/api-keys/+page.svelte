@@ -21,6 +21,8 @@
   let keyName = $state('')
   let keyMailSend = $state(false)
   let keyMcp = $state(true)
+  /** The one sender domain a mail key is limited to ('' = any; Owlery's domain-scoped keys). */
+  let keyMailDomain = $state('')
   let generating = $state(false)
   let generatedKey = $state<string | null>(null)
   let copied = $state(false)
@@ -58,6 +60,7 @@
   function openDialog() {
     keyName = ''
     keyMailSend = false
+    keyMailDomain = ''
     generatedKey = null
     error = null
     copied = false
@@ -88,7 +91,12 @@
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, mailSend: keyMailSend, mcp: keyMcp }),
+        body: JSON.stringify({
+          name: trimmed,
+          mailSend: keyMailSend,
+          mcp: keyMcp,
+          ...(keyMailSend && keyMailDomain ? { mailDomain: keyMailDomain } : {}),
+        }),
       })
       if (!res.ok) {
         const text = await res.text().catch(() => m.settings_apikeys_unknown_error())
@@ -105,6 +113,7 @@
           isActive: true as const,
           mailSend: result.mailSend,
           mcp: result.mcp,
+          mailDomain: result.mailDomain ?? null,
           lastUsedAt: null,
           createdAt: new Date(),
         },
@@ -123,7 +132,7 @@
     setTimeout(() => (copied = false), 2000)
   }
 
-  async function setScope(id: string, patch: { mailSend?: boolean; mcp?: boolean }) {
+  async function setScope(id: string, patch: { mailSend?: boolean; mcp?: boolean; mailDomain?: string | null }) {
     error = null
     const res = await fetch(`${base}/api/keys/${id}`, {
       method: 'PATCH',
@@ -286,6 +295,20 @@
                 />
                 {m.settings_apikeys_can_send_mail()}
               </label>
+              {#if key.mailSend && data.mailDomains.length > 0}
+                <label class="ml-2 flex shrink-0 items-center gap-1.5 text-xs">
+                  <span class="sr-only">{m.settings_apikeys_mail_domain()}</span>
+                  <select
+                    class="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs"
+                    value={key.mailDomain ?? ''}
+                    onchange={(e) => void setScope(key.id, { mailDomain: e.currentTarget.value || null })}
+                    data-testid={`apikey-domain-${key.id}`}
+                  >
+                    <option value="">{m.settings_apikeys_any_domain()}</option>
+                    {#each data.mailDomains as d (d)}<option value={d}>{m.settings_apikeys_only_domain({ domain: d })}</option>{/each}
+                  </select>
+                </label>
+              {/if}
               <button
                 type="button"
                 class="ml-2 shrink-0 rounded-sm p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950"
@@ -340,6 +363,15 @@
           <input type="checkbox" bind:checked={keyMailSend} disabled={generating} />
           {m.settings_apikeys_mail_access()}
         </label>
+        {#if keyMailSend && data.mailDomains.length > 0}
+          <label class="flex items-center gap-1.5 pt-1 text-xs">
+            {m.settings_apikeys_mail_domain()}
+            <select class="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs" bind:value={keyMailDomain} disabled={generating}>
+              <option value="">{m.settings_apikeys_any_domain()}</option>
+              {#each data.mailDomains as d (d)}<option value={d}>{d}</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if error}
           <ErrorNotice
             class="text-xs"

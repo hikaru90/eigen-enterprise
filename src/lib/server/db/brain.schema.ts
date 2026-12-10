@@ -948,6 +948,8 @@ export const userApiKey = pgTable(
     mailSend: boolean('mail_send').notNull().default(false),
     /** "MCP access": the key may call /api/mcp. Off for mail-only keys such as an app's (migration 0098). */
     mcp: boolean('mcp').notNull().default(true),
+    /** A mail key limited to one sender domain (migration 0273): From and analytics only on it; null = any. */
+    mailDomain: text('mail_domain'),
     lastUsedAt: timestamp('last_used_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at')

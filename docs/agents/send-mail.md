@@ -19,7 +19,7 @@ The rest of this page is for everything else: curl, scripts, agents elsewhere.
 - The key looks like `eigen_<hex>` and is shown once. Keep it in a secret
   (e.g. `EIGEN_API_KEY`); never put it in a prompt, a log or a repo.
 - Only API keys work here. A browser session cookie gets `401`. And a key works
-  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html` and `/api/mcp`; everywhere else it is ignored.
+  only on `/api/mail/send`, `/api/mail/subscribe`, `/api/mail/to-html`, `/api/mail/analytics/*` and `/api/mcp`; everywhere else it is ignored.
 - A key cannot grant itself (or another key) "Can send mail"; only the signed-in owner can.
 
 ## Send
@@ -74,6 +74,34 @@ cannot fill a private list. On a double-opt-in list the person gets the confirma
 - `400` a bad body or an address the list refuses (`message` says why), `401` no key, `403` the key may not send mail, `404` no list with public sign-up has this id, `429` more than 300 sign-ups per key per hour (`Retry-After`).
 
 Limit each visitor in the app itself; the key's limit is shared by everyone who uses the form.
+
+## Read the numbers (analytics)
+
+The same key (one with **Can send mail**) reads the mail analytics, counts only:
+
+```bash
+curl -sS "https://<console-host>/api/mail/analytics/email-time-series?days=30&kind=transactional" \
+  -H "Authorization: Bearer $EIGEN_API_KEY"
+curl -sS "https://<console-host>/api/mail/analytics/reputation-metrics?kind=all" \
+  -H "Authorization: Bearer $EIGEN_API_KEY"
+```
+
+- Query: `days` = `7` | `30` (default) | `90`; `kind` = `all` (default) | `transactional` | `marketing`;
+  `sender` = one from-address; `domain` = a sender domain. Unknown parameters get `400`.
+- `email-time-series` → `{ days, result: [{ date, sent, delivered, opened, clicked, bounced, complained }], totalCounts }`
+  (one point per UTC day, zeros included).
+- `reputation-metrics` → `{ delivered, hardBounced, complained, bounceRate, complaintRate }` (all time, rates in
+  percent of delivered mail).
+
+## Hear what happened (webhooks)
+
+The owner registers an https endpoint under **Email › Setup › Webhooks** and picks events (`email.sent`,
+`email.delivered`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `contact.unsubscribed`,
+`domain.verified` …). Each event arrives as a `POST` with JSON
+`{ id, type, version, createdAt, data, callId, attempt }` and the headers `X-Eigen-Event`, `X-Eigen-Event-Id`,
+`X-Eigen-Timestamp` and `X-Eigen-Signature: v1=<hex>` — the HMAC-SHA256 of `<timestamp>.<raw body>` with the
+endpoint's signing secret (`whsec_…`, shown on the webhook's page). Check it, answer `2xx` within 10 seconds,
+and dedupe on `id`: a failed delivery is retried up to 6 times with growing pauses.
 
 ## Amazon SES sandbox
 

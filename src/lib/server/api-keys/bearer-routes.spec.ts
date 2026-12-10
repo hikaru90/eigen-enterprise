@@ -3,7 +3,7 @@ import { API_KEY_ROUTES, isApiKeyRoute, parseBearerApiKey } from './bearer-route
 
 describe('isApiKeyRoute', () => {
   it('accepts exactly the routes built for API keys', () => {
-    expect(API_KEY_ROUTES).toEqual(['/api/mcp', '/api/mail/send', '/api/mail/subscribe', '/api/mail/to-html'])
+    expect(API_KEY_ROUTES).toEqual(['/api/mcp', '/api/mail/send', '/api/mail/subscribe', '/api/mail/to-html', '/api/mail/analytics'])
     for (const route of API_KEY_ROUTES) expect(isApiKeyRoute(route)).toBe(true)
   })
 
