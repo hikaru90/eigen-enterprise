@@ -4,9 +4,34 @@ import {
   EMAIL_MARKETING_TABS,
   EMAIL_SETUP_TABS,
   EMAIL_TABS,
+  emailLanding,
   emailMarketingTabs,
+  emailModeOfTab,
+  emailModeTabs,
   emailTabs,
 } from './tabs'
+
+describe('Mailbox | Studio (wish round 12-10)', () => {
+  it('Mailbox holds the inbox, Contacts and Mailboxes; Studio everything the company sends', () => {
+    expect(emailModeTabs({ isAdmin: true }, 'mailbox').map((t) => t.id)).toEqual(['inbox', 'people', 'mailboxes'])
+    expect(emailModeTabs({ isAdmin: true }, 'studio').map((t) => t.id)).toEqual([
+      'transactional',
+      'marketing',
+      'setup',
+    ])
+    expect(emailModeTabs({ isAdmin: false }, 'studio').map((t) => t.id)).toEqual(['marketing', 'setup'])
+  })
+  it('every tab belongs to exactly one mode — nothing disappeared', () => {
+    for (const t of EMAIL_TABS) expect(emailModeOfTab(t.id)).not.toBeNull()
+    expect(emailModeOfTab(null)).toBeNull()
+  })
+  it('/m/email opens Studio only when it was the last choice', () => {
+    expect(emailLanding({ isAdmin: true }, 'studio')).toBe('/m/email/transactional')
+    expect(emailLanding({ isAdmin: false }, 'studio')).toBe('/m/email/marketing/emails')
+    expect(emailLanding({ isAdmin: true }, undefined)).toBe('/m/email/inbox')
+    expect(emailLanding({ isAdmin: true }, 'bogus')).toBe('/m/email/inbox')
+  })
+})
 
 describe('Email area tabs (the three kinds of mail first, setup behind one tab)', () => {
   it('names the three kinds of mail — personal, transactional, marketing — then Contacts and Setup', () => {
@@ -15,12 +40,12 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'Transactional mail',
       'Marketing mail',
       'Contacts',
+      'Mailboxes',
       'Setup',
     ])
     expect(EMAIL_SETUP_TABS.map((t) => t.label)).toEqual([
       'Account',
       'Senders',
-      'Mailboxes',
       'Templates',
       'Layouts',
       'Logs',
@@ -82,12 +107,14 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'transactional',
       'marketing',
       'people',
+      'mailboxes',
       'setup',
     ])
     expect(emailTabs({ isAdmin: false }).map((t) => t.id)).toEqual([
       'inbox',
       'marketing',
       'people',
+      'mailboxes',
       'setup',
     ])
   })
@@ -112,7 +139,7 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
     ['/m/email/setup', 'setup'],
     ['/m/email/domains/1', 'setup'],
     ['/m/email/senders', 'setup'],
-    ['/m/email/mailboxes', 'setup'],
+    ['/m/email/mailboxes', 'mailboxes'],
     ['/m/email/templates/1', 'setup'],
     ['/m/email/layouts', 'setup'],
     ['/m/email/logs/1', 'setup'],
@@ -127,7 +154,6 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
     ['/m/email/domains/1', 'account'],
     ['/m/email/domains', 'account'],
     ['/m/email/logs/1', 'logs'],
-    ['/m/email/mailboxes', 'mailboxes'],
     ['/m/email/api', 'api'],
   ] as const)('setup section %s → %s', (path, id) => {
     expect(currentAreaTab(EMAIL_SETUP_TABS, path)).toBe(id)

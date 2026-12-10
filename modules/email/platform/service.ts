@@ -438,7 +438,7 @@ export class EmailPlatform {
     const mailboxes = await this.deps.store.mailboxesOnDomain(id)
     if (mailboxes > 0) {
       throw new EmailPlatformError(
-        `${mailboxes} ${mailboxes === 1 ? 'mailbox still uses' : 'mailboxes still use'} ${d.name} — remove or move ${mailboxes === 1 ? 'it' : 'them'} first (Setup › Mailboxes).`,
+        `${mailboxes} ${mailboxes === 1 ? 'mailbox still uses' : 'mailboxes still use'} ${d.name} — remove or move ${mailboxes === 1 ? 'it' : 'them'} first (Mailbox › Mailboxes).`,
       )
     }
     const { ses, settings } = await this.deps.owlery.ses()
