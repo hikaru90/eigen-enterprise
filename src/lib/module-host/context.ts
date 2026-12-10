@@ -3,6 +3,7 @@ import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
+import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
 /**
  * The kernel an official module is loaded into (as core module wiring sees it): what the loader
@@ -18,7 +19,9 @@ export type OfficialToolContext = Pick<
  * (plan/phase-module-releases.md §11; contract `OfficialModuleContext`): the kernel plus `ports`,
  * whose `get` resolves at call time, `oauth`, the host OAuth service
  * (plan/phase-seo-modules.md S5): `ctx.oauth.client(moduleId, { providers: { google: { scopes } } })`
- * declares what the module needs and returns its client (sign-in, access tokens, disconnect), plus
+ * declares what the module needs and returns its client (sign-in, access tokens, disconnect),
+ * `secrets`: `await ctx.secrets.sealer(moduleId)` seals a secret the module was given (an API key)
+ * for its own table and opens it again (secrets.ts; never stored in plaintext), plus
  * `db()`: the module's own connection, its login role on its own schema mod_<id>
  * (plan/phase-module-tables.md). Call it where the query runs; it throws in a process that runs
  * modules from source without a database (the CLI, specs).
@@ -26,6 +29,7 @@ export type OfficialToolContext = Pick<
 export type OfficialModuleContext = OfficialToolContext & {
   ports: PortAccess
   oauth: Pick<HostOAuth, 'client'>
+  secrets: ModuleSecrets
   db: () => postgres.Sql
 }
 
@@ -42,5 +46,6 @@ export function officialModuleContext(
     approvals: kernel.approvals,
     ports: portAccess(kernel.activations),
     oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
+    secrets: hostModuleSecrets,
   }
 }

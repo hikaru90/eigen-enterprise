@@ -15,7 +15,7 @@ const BLURBS: Record<string, string> = {
   drive: 'Folders and files for the whole company: upload, share with people, preview documents and tables.',
   assistant: 'Ask your company brain from every page, in the top bar and the side panel, and find your conversations.',
   recap: 'A short daily summary of what happened, sent to you.',
-  'search-console': 'Your numbers from Google search: clicks, impressions, CTR and position per page and query.',
+  'search-console': 'Your numbers from Google and Bing search: clicks, impressions, CTR and position per page and query.',
   'chat-gateway': 'Talk to the agent from your messaging apps.',
 }
 

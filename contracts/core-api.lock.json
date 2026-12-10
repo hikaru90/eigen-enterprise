@@ -35262,16 +35262,25 @@
         "properties": {
           "country": {
             "default": false,
-            "description": "Also store the query rows per country (more rows).",
+            "description": "Google only: also store the query rows per country (more rows).",
             "type": "boolean"
           },
           "device": {
             "default": false,
-            "description": "Also store the query rows per device (more rows).",
+            "description": "Google only: also store the query rows per device (more rows).",
             "type": "boolean"
           },
+          "engine": {
+            "default": "google",
+            "description": "google (default: the only engine before Bing came, so callers that name none mean Google) or bing.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "siteUrl": {
-            "description": "The property exactly as search_console.sites lists it (sc-domain:example.com or https://example.com/).",
+            "description": "The property exactly as search_console.sites (Google: sc-domain:example.com or https://example.com/) or search_console.bing_sites lists it.",
             "minLength": 1,
             "type": "string"
           }
@@ -35286,6 +35295,13 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "queryDimensions": {
             "additionalProperties": false,
             "properties": {
@@ -35311,9 +35327,167 @@
           }
         },
         "required": [
+          "engine",
           "queryDimensions",
           "siteUrl",
           "sync"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "external"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "description": "The API key from Bing Webmaster Tools → Settings → API access.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiKey"
+        ],
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.bing_connect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "const": true,
+            "type": "boolean"
+          },
+          "sites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "added": {
+                  "type": "boolean"
+                },
+                "siteUrl": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "added",
+                "siteUrl",
+                "verified"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connected",
+          "sites"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.bing_disconnect",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "disconnected": {
+            "type": "boolean"
+          },
+          "properties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "disconnected",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "search-console",
+      "name": "search_console.bing_sites",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "added": {
+                  "type": "boolean"
+                },
+                "siteUrl": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "added",
+                "siteUrl",
+                "verified"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sites"
         ],
         "type": "object"
       },
@@ -35384,6 +35558,14 @@
             "minimum": 1,
             "type": "integer"
           },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "limit": {
             "default": 20,
             "maximum": 500,
@@ -35439,6 +35621,13 @@
             "enum": [
               "query",
               "page"
+            ],
+            "type": "string"
+          },
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
             ],
             "type": "string"
           },
@@ -35634,6 +35823,7 @@
           "after",
           "before",
           "by",
+          "engine",
           "fell",
           "rose",
           "siteUrl"
@@ -35739,13 +35929,21 @@
             "minimum": 1,
             "type": "integer"
           },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "from": {
             "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "type": "string"
           },
           "page": {
-            "description": "The page URL as Google reports it (https://example.com/path).",
+            "description": "The page URL as Google (or Bing) reports it (https://example.com/path).",
             "minLength": 1,
             "type": "string"
           },
@@ -35815,6 +36013,13 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
           },
           "page": {
             "type": "string"
@@ -35909,6 +36114,7 @@
         "required": [
           "clicksNotInQueries",
           "days",
+          "engine",
           "page",
           "queries",
           "range",
@@ -36000,6 +36206,32 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bing": {
+            "additionalProperties": false,
+            "properties": {
+              "connected": {
+                "type": "boolean"
+              },
+              "connectedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "connectedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "connected",
+              "connectedAt",
+              "connectedBy"
+            ],
+            "type": "object"
+          },
           "google": {
             "additionalProperties": false,
             "properties": {
@@ -36031,6 +36263,13 @@
                 },
                 "connected": {
                   "type": "boolean"
+                },
+                "engine": {
+                  "enum": [
+                    "google",
+                    "bing"
+                  ],
+                  "type": "string"
                 },
                 "lastSync": {
                   "anyOf": [
@@ -36115,6 +36354,7 @@
               "required": [
                 "account",
                 "connected",
+                "engine",
                 "lastSync",
                 "pages",
                 "queryDimensions",
@@ -36155,6 +36395,7 @@
           }
         },
         "required": [
+          "bing",
           "google",
           "properties",
           "you"
@@ -36178,8 +36419,16 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "engine": {
+            "description": "Sync only this engine’s properties (google or bing).",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "siteUrl": {
-            "description": "Sync only this property (default: every connected one).",
+            "description": "Sync only this property (default: every added one).",
             "minLength": 1,
             "type": "string"
           }
@@ -36195,6 +36444,13 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "engine": {
+                  "enum": [
+                    "google",
+                    "bing"
+                  ],
+                  "type": "string"
+                },
                 "siteUrl": {
                   "type": "string"
                 },
@@ -36207,6 +36463,7 @@
                 }
               },
               "required": [
+                "engine",
                 "siteUrl",
                 "status"
               ],
@@ -36244,6 +36501,14 @@
             "minimum": 1,
             "type": "integer"
           },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "from": {
             "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
@@ -36273,6 +36538,13 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "pages": {
             "items": {
               "additionalProperties": false,
@@ -36331,6 +36603,7 @@
           }
         },
         "required": [
+          "engine",
           "pages",
           "range",
           "siteUrl"
@@ -36360,6 +36633,14 @@
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
+          },
+          "engine": {
+            "description": "google or bing. Needed only when the siteUrl (or no siteUrl) leaves more than one property.",
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
           },
           "from": {
             "description": "First day (YYYY-MM-DD). With `to`; otherwise the last `days` days.",
@@ -36395,6 +36676,13 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "engine": {
+            "enum": [
+              "google",
+              "bing"
+            ],
+            "type": "string"
+          },
           "page": {
             "type": [
               "string",
@@ -36459,6 +36747,7 @@
           }
         },
         "required": [
+          "engine",
           "page",
           "queries",
           "range",
