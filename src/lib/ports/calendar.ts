@@ -53,6 +53,8 @@ export type CalendarCallEvent = {
   timeZone: string
   /** The colleagues invited to the call (guests of the event). */
   memberIds: string[]
+  /** What the host wrote for the meeting (the event's notes); null without. */
+  notes?: string | null
 }
 
 export type CalendarCallEvents = {
