@@ -29,8 +29,9 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
       'API',
     ])
   })
-  it('Marketing mail holds the lists, the flows on them and what they sent', () => {
+  it('Marketing mail holds the builder emails, the lists, the flows on them and what they sent', () => {
     expect(EMAIL_MARKETING_TABS).toEqual([
+      { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
       {
         id: 'lists',
         label: 'Lists',
@@ -43,17 +44,18 @@ describe('Email area tabs (the three kinds of mail first, setup behind one tab)'
     expect(EMAIL_TABS.find((t) => t.id === 'marketing')).toEqual({
       id: 'marketing',
       label: 'Marketing mail',
-      href: '/m/email/marketing/lists',
+      href: '/m/email/marketing/emails',
       match: ['/m/email/marketing'],
     })
   })
-  it('what the flows sent is for the owner and admins only; every member sees the lists and flows', () => {
+  it('what the flows sent is for the owner and admins only; every member sees the emails, lists and flows', () => {
     expect(emailMarketingTabs({ isAdmin: true }).map((t) => t.id)).toEqual([
+      'emails',
       'lists',
       'flows',
       'sent',
     ])
-    expect(emailMarketingTabs({ isAdmin: false }).map((t) => t.id)).toEqual(['lists', 'flows'])
+    expect(emailMarketingTabs({ isAdmin: false }).map((t) => t.id)).toEqual(['emails', 'lists', 'flows'])
   })
   it('domains live under Account (no Domains tab since 2026-11-14)', () => {
     expect(EMAIL_SETUP_TABS[0]).toEqual({

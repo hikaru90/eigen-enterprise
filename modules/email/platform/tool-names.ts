@@ -7,6 +7,8 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.suppression_list',
   'email.template_list',
   'email.template_get',
+  'email.template_sections',
+  'email.template_preview',
   'email.contact_lists',
   'email.flow_list',
   'email.list_contacts',

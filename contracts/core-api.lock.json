@@ -24467,6 +24467,14 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "format": {
+            "enum": [
+              "mjml",
+              "html",
+              "owl"
+            ],
+            "type": "string"
+          },
           "layoutId": {
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -24580,6 +24588,68 @@
     {
       "approval": {
         "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.template_preview",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "email",
+      "name": "email.template_sections",
+      "output": null,
+      "permission": {
+        "roles": [
+          "admin",
+          "agent"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
         "gated": true,
         "risk": "internal"
       },
@@ -24593,7 +24663,8 @@
           "format": {
             "enum": [
               "mjml",
-              "html"
+              "html",
+              "owl"
             ],
             "type": "string"
           },
@@ -24664,7 +24735,8 @@
           "format": {
             "enum": [
               "mjml",
-              "html"
+              "html",
+              "owl"
             ],
             "type": "string"
           },

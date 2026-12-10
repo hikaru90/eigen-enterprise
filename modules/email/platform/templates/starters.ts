@@ -1,4 +1,4 @@
-import type { TemplateFormat } from '$lib/server/db/email.schema'
+import type { LayoutFormat } from '$lib/server/db/email.schema'
 
 /**
  * Starting points for a new layout or template (Owlery's starters, as MJML
@@ -6,7 +6,7 @@ import type { TemplateFormat } from '$lib/server/db/email.schema'
  * company name carries a fallback so a company not named yet can still send.
  */
 
-export const STARTER_LAYOUT: { name: string; format: TemplateFormat; body: string } = {
+export const STARTER_LAYOUT: { name: string; format: LayoutFormat; body: string } = {
   name: 'Brand',
   format: 'mjml',
   body: `<mjml>
@@ -37,7 +37,7 @@ export const STARTER_LAYOUT: { name: string; format: TemplateFormat; body: strin
 </mjml>`,
 }
 
-export const STARTER_TEMPLATE: { name: string; subject: string; format: TemplateFormat; body: string; sampleVariables: Record<string, string> } = {
+export const STARTER_TEMPLATE: { name: string; subject: string; format: LayoutFormat; body: string; sampleVariables: Record<string, string> } = {
   name: 'Welcome',
   subject: 'Welcome, {{ firstName | "there" }}!',
   format: 'mjml',
@@ -52,7 +52,7 @@ export const STARTER_TEMPLATE: { name: string; subject: string; format: Template
 }
 
 /** A bare body for a template without a layout (a full MJML document). */
-export function standaloneStarter(format: TemplateFormat): string {
+export function standaloneStarter(format: LayoutFormat): string {
   return format === 'mjml'
     ? `<mjml>
   <mj-body>

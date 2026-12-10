@@ -69,7 +69,7 @@
       <li>
         <a
           class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/50 sm:px-5"
-          href={resolve(`/m/email/templates/${t.id}`)}
+          href={resolve(t.format === 'owl' ? `/m/email/marketing/emails/${t.id}` : `/m/email/templates/${t.id}`)}
           data-testid={`template-row-${t.name}`}
         >
           <span class="min-w-0 flex-1">
@@ -77,7 +77,7 @@
             <span class="block truncate text-xs text-muted-foreground">{t.subject}</span>
           </span>
           <span class="text-xs text-muted-foreground"
-            >{t.format.toUpperCase()}{t.layout ? ` · ${m.email_templates_in_layout({ layout: t.layout })}` : ''} · {m.email_edited({
+            >{t.format === 'owl' ? m.email_owl_format() : t.format.toUpperCase()}{t.layout ? ` · ${m.email_templates_in_layout({ layout: t.layout })}` : ''} · {m.email_edited({
               date: when(t.updatedAt),
             })}</span
           >

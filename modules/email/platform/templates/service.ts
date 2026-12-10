@@ -1,16 +1,20 @@
 import type { OwleryService } from '../../owlery/service'
 import type { EmailStore, LayoutRow, TemplateRow } from '../store'
 import type { EmailBrand } from './brand'
-import { TEMPLATE_FORMATS, type TemplateFormat } from '$lib/server/db/email.schema'
+import { LAYOUT_FORMATS, TEMPLATE_FORMATS, type LayoutFormat, type TemplateFormat } from '$lib/server/db/email.schema'
 import type { SendMailInput, SendMailResult } from '$lib/server/mail/company-mail'
 import { renderTemplate, TemplateRenderError, type RenderOutput } from './render'
 import { STARTER_LAYOUT, STARTER_TEMPLATE, standaloneStarter } from './starters'
 import { hasOneContentSlot, templateVariables } from './variables'
+import { readOwlDoc } from './owl/doc-schema'
+import { owlDocTexts, serializeOwlDoc } from './owl/studio'
 
 /**
  * Templates and layouts (plan/phase-polish-1.md P-6, E-P2): CRUD, preview,
  * test send, and the send-by-template path every caller (API, assistant,
- * flows) uses — rendered here, delivered through OwleryService.send.
+ * flows) uses — rendered here, delivered through OwleryService.send. A
+ * template is MJML, HTML, or `owl`: an email built in the visual builder
+ * (Email › Marketing mail › Emails), its body the builder's JSON document.
  */
 
 export class TemplateError extends Error {
@@ -23,7 +27,7 @@ export class TemplateError extends Error {
 export type TemplateDraft = {
   name: string
   subject: string
-  /** mjml | html — checked here, so form and JSON input pass through as text. */
+  /** mjml | html | owl — checked here, so form and JSON input pass through as text. */
   format: string
   body: string
   textBody: string | null
@@ -43,9 +47,17 @@ export type TemplateServiceDeps = {
 }
 
 function checkFormat(format: string): TemplateFormat {
-  if (!(TEMPLATE_FORMATS as readonly string[]).includes(format)) throw new TemplateError('The format is MJML or HTML.')
+  if (!(TEMPLATE_FORMATS as readonly string[]).includes(format)) throw new TemplateError('The format is MJML, HTML or owl (the email builder).')
   return format as TemplateFormat
 }
+
+function checkLayoutFormat(format: string): LayoutFormat {
+  if (!(LAYOUT_FORMATS as readonly string[]).includes(format)) throw new TemplateError('A layout is written in MJML or HTML.')
+  return format as LayoutFormat
+}
+
+/** Sample values every new builder email starts with: a name and the unsubscribe link its footer needs. */
+const OWL_SAMPLE_VARIABLES: Record<string, string> = { firstName: 'Ada', unsubscribe_url: 'https://example.com/unsubscribe' }
 
 export class TemplateService {
   constructor(private readonly deps: TemplateServiceDeps) {}
@@ -77,7 +89,7 @@ export class TemplateService {
   }
 
   async updateLayout(id: string, patch: { name: string; format: string; body: string }): Promise<LayoutRow> {
-    const format = checkFormat(patch.format)
+    const format = checkLayoutFormat(patch.format)
     if (!patch.name.trim()) throw new TemplateError('Give the layout a name.')
     if (!hasOneContentSlot(patch.body)) throw new TemplateError('A layout needs exactly one {{ content }} placeholder: that is where each template goes.')
     const users = (await this.deps.store.templatesUsingLayout(id)).filter((t) => t.format !== format)
@@ -105,10 +117,31 @@ export class TemplateService {
     return t
   }
 
-  /** A new template from the Welcome starter, inside the given layout (or standalone). */
-  async createTemplate(input: { name: string; layoutId: string | null }, createdBy: string): Promise<TemplateRow> {
+  /**
+   * A new template from the Welcome starter, inside the given layout (or standalone), or —
+   * format `owl` — a builder email: the base layout with a heading, a paragraph, a button
+   * and the footer, in the brand.
+   */
+  async createTemplate(input: { name: string; layoutId: string | null; format?: string }, createdBy: string): Promise<TemplateRow> {
+    if (input.format !== undefined && checkFormat(input.format) === 'owl') {
+      if (input.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
+      const { newOwlDoc } = await import('./owl/library')
+      return this.deps.store.insertTemplate({
+        name: input.name.trim() || 'Newsletter',
+        subject: 'News from {{ brand.companyName | "us" }}',
+        format: 'owl',
+        body: serializeOwlDoc(newOwlDoc((await this.deps.brand()).tokens)),
+        textBody: null,
+        layoutId: null,
+        sampleVariables: OWL_SAMPLE_VARIABLES,
+        createdBy,
+      })
+    }
     const layout = input.layoutId ? await this.getLayout(input.layoutId) : null
-    const format = layout?.format ?? STARTER_TEMPLATE.format
+    if (layout && input.format !== undefined && input.format !== layout.format) {
+      throw new TemplateError(`The layout “${layout.name}” is ${layout.format.toUpperCase()}; a template inside it is ${layout.format.toUpperCase()} too.`)
+    }
+    const format = layout?.format ?? (input.format === undefined ? STARTER_TEMPLATE.format : checkLayoutFormat(input.format))
     return this.deps.store.insertTemplate({
       name: input.name.trim() || STARTER_TEMPLATE.name,
       subject: STARTER_TEMPLATE.subject,
@@ -126,6 +159,12 @@ export class TemplateService {
     if (!d.name.trim()) throw new TemplateError('Give the template a name.')
     if (!d.subject.trim()) throw new TemplateError('The subject is required.')
     if (!d.body.trim()) throw new TemplateError('The body is empty.')
+    if (format === 'owl') {
+      if (d.layoutId) throw new TemplateError('An email built in the builder carries its own frame; it takes no layout.')
+      const read = readOwlDoc(d.body)
+      if (!read.ok) throw new TemplateError(`The email builder document is broken: ${read.reason}`)
+      return { format, layout: null }
+    }
     const layout = d.layoutId ? await this.getLayout(d.layoutId) : null
     if (layout && layout.format !== format) throw new TemplateError(`The layout “${layout.name}” is ${layout.format.toUpperCase()}; write the template in ${layout.format.toUpperCase()} too.`)
     return { format, layout }
@@ -150,8 +189,26 @@ export class TemplateService {
 
   /** The variables a template expects (for the editor, the API page and the assistant). */
   async variablesOf(t: TemplateRow): Promise<{ name: string; required: boolean }[]> {
+    if (t.format === 'owl') {
+      const read = readOwlDoc(t.body)
+      if (!read.ok) throw new TemplateError(`The email builder document of “${t.name}” is broken: ${read.reason}`)
+      return templateVariables(t.subject, t.textBody ?? '', ...owlDocTexts(read.doc))
+    }
     const layout = t.layoutId ? await this.deps.store.getLayout(t.layoutId) : null
     return templateVariables(t.subject, t.body, t.textBody ?? '', layout?.body ?? '')
+  }
+
+  /** The builder's section library (and the base layout new emails sit in), in the brand. */
+  async owlLibrary() {
+    const { owlLibrary } = await import('./owl/library')
+    return owlLibrary((await this.deps.brand()).tokens)
+  }
+
+  /** A saved template rendered for reading (missing variables and problems shown, not thrown); sample values unless given. */
+  async previewSaved(templateId: string, variables?: Record<string, string>) {
+    const t = await this.getTemplate(templateId)
+    const layout = t.layoutId ? await this.getLayout(t.layoutId) : null
+    return renderTemplate({ template: t, layout, variables: variables ?? t.sampleVariables, brand: await this.deps.brand() }, { allowMissing: true })
   }
 
   /** Renders an unsaved draft for the live preview: missing variables and MJML problems are shown, not thrown. */
@@ -165,7 +222,7 @@ export class TemplateService {
 
   /** Renders a layout around a stand-in block, for the layout editor's preview. */
   async previewLayout(format: string, body: string) {
-    const f = checkFormat(format)
+    const f = checkLayoutFormat(format)
     if (!hasOneContentSlot(body)) throw new TemplateError('A layout needs exactly one {{ content }} placeholder: that is where each template goes.')
     const sample =
       f === 'mjml'

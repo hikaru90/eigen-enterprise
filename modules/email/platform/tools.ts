@@ -36,6 +36,9 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
       from: z.email().optional(),
     })
     .strict()
+  const templatePreview = z
+    .object({ id: z.uuid(), variables: z.record(z.string(), z.string()).optional() })
+    .strict()
   const contactAdd = z
     .object({
       listId: z.uuid(),
@@ -209,7 +212,8 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
     {
       name: 'email.template_get',
       module: EMAIL_MODULE_ID,
-      summary: "One template's source (subject, MJML/HTML body, layout) and the variables it expects.",
+      summary:
+        "One template's source (subject, MJML/HTML body, layout) and the variables it expects. A builder email (format owl) also comes back as \"doc\": its shell, sections (id, key, label, html), preheader and slot values (keyed by element data-owl-id or slot name).",
       auditClass: 'read',
       inputSchema: byId,
       permission: ROLES,
@@ -222,8 +226,49 @@ export function createEmailPlatformTools(deps: EmailPlatformToolDeps = {}): Tool
           subject: r.subject,
           format: r.format,
           body: r.body,
+          ...(r.format === 'owl' ? { doc: JSON.parse(r.body) as unknown } : {}),
           layoutId: r.layoutId,
           variables: await t.variablesOf(r),
+        }
+      },
+    },
+    {
+      name: 'email.template_sections',
+      module: EMAIL_MODULE_ID,
+      summary:
+        'The visual email builder\'s library, in the company brand: the base layout (the shell an owl email sits in, with its <!--owl:sections--> anchor) and every section (key, name, description, html). Sections declare content slots (data-owl-slot, type text|url|image|color|boolean; text slots take Markdown, image slots a public https URL). Put sections into an owl template\'s doc and save it with email.template_update.',
+      auditClass: 'read',
+      inputSchema: z.object({}).strict(),
+      permission: ROLES,
+      handler: async () => {
+        const lib = await (await platform()).templates.owlLibrary()
+        const out = (c: { key: string; name: string; description: string; html: string }) => ({
+          key: c.key,
+          name: c.name,
+          description: c.description,
+          html: c.html,
+        })
+        return { shell: out(lib.shell), sections: lib.sections.map(out) }
+      },
+    },
+    {
+      name: 'email.template_preview',
+      module: EMAIL_MODULE_ID,
+      summary:
+        'Render a saved template the way the editor previews it (nothing is sent): subject, html, plain text, the variables still missing, MJML problems, and for a builder email (owl) the compiler issues (lint, e.g. a missing unsubscribe link). Uses the template\'s sample values unless "variables" are given.',
+      auditClass: 'read',
+      inputSchema: templatePreview,
+      permission: ROLES,
+      handler: async (_ctx, input) => {
+        const p = templatePreview.parse(input)
+        const out = await (await platform()).templates.previewSaved(p.id, p.variables)
+        return {
+          subject: out.subject,
+          html: out.html,
+          text: out.text,
+          missing: out.missing,
+          problems: out.problems,
+          ...(out.owl ? { issues: out.owl.issues } : {}),
         }
       },
     },

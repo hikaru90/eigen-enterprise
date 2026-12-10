@@ -915,6 +915,8 @@ const MEMBER_LOSES_VIA_BRAIN = [
   'email.template_delete',
   'email.template_get',
   'email.template_list',
+  'email.template_preview',
+  'email.template_sections',
   'email.template_send_test',
   'email.template_update',
   'github.app_create',

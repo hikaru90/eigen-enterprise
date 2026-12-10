@@ -144,3 +144,41 @@ describe('renderTemplate', () => {
     expect(htmlToText('<p>One</p><p>Two <a href="https://x.co">link</a></p><br>&amp;')).toBe('One\nTwo link (https://x.co)\n\n&')
   })
 })
+
+describe('renderTemplate: owl (the visual builder)', () => {
+  const owlBody = async () => {
+    const { newOwlDoc } = await import('./owl/library')
+    const { serializeOwlDoc } = await import('./owl/studio')
+    return serializeOwlDoc(newOwlDoc(brand.tokens))
+  }
+
+  it('renders the doc with the brand, fills the variables and derives the text part', async () => {
+    const out = await renderTemplate({
+      template: { subject: 'News for {{ firstName }}', format: 'owl', body: await owlBody(), textBody: null },
+      layout: null,
+      variables: { firstName: 'Ada', unsubscribe_url: 'https://os.test/u/t' },
+      brand,
+    })
+    expect(out.subject).toBe('News for Ada')
+    expect(out.html).toContain('href="https://os.test/u/t"')
+    expect(out.html).toContain('Kindred')
+    expect(out.text).toContain('Unsubscribe (https://os.test/u/t)')
+    expect(out.owl?.issues.some((i) => i.severity === 'error')).toBe(false)
+  })
+
+  it('refuses a send with a missing variable, names it, and previews it instead', async () => {
+    const template = { subject: 'Hi', format: 'owl' as const, body: await owlBody(), textBody: null }
+    await expect(renderTemplate({ template, layout: null, variables: {}, brand })).rejects.toMatchObject({ missing: ['unsubscribe_url'] })
+    const preview = await renderTemplate({ template, layout: null, variables: {}, brand }, { allowMissing: true })
+    expect(preview.missing).toEqual(['unsubscribe_url'])
+    expect(preview.html).toContain('{{ unsubscribe_url }}')
+  })
+
+  it('takes no layout and refuses a broken doc with the reason', async () => {
+    const template = { subject: 'Hi', format: 'owl' as const, body: await owlBody(), textBody: null }
+    await expect(renderTemplate({ template, layout: STARTER_LAYOUT, variables: {}, brand })).rejects.toThrow(TemplateRenderError)
+    await expect(
+      renderTemplate({ template: { ...template, body: '{"owl":"v1"}' }, layout: null, variables: {}, brand }),
+    ).rejects.toThrow(/cannot be read/)
+  })
+})

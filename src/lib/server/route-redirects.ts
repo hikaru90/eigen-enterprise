@@ -43,7 +43,8 @@ export const ROUTE_REDIRECTS: readonly RouteRedirect[] = [
     kind: 'exact',
     path: '/m/email/marketing',
     status: 307,
-    to: (url) => `/m/email/marketing/lists${url.search}`,
+    // Marketing mail opens on its first section, the builder emails (2026-12-10).
+    to: (url) => `/m/email/marketing/emails${url.search}`,
   },
 ]
 

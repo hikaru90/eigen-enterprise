@@ -1,0 +1,182 @@
+<script lang="ts">
+  import type { PageProps } from './$types'
+  import { untrack } from 'svelte'
+  import { enhance } from '$app/forms'
+  import { resolve } from '$app/paths'
+  import ErrorNotice from '$lib/components/error-notice.svelte'
+  import OwlStudio, { type OwlStudioPreview } from '$lib/components/email/owl-studio/owl-studio.svelte'
+  import { Button } from '$lib/components/ui/button'
+  import { Input } from '$lib/components/ui/input'
+  import { Label } from '$lib/components/ui/label'
+  import { shownErrorOf, type ShownError } from '$lib/errors/agent-report'
+  import { docTitle } from '$lib/shell/title'
+  import { owlDocTexts, serializeOwlDoc, type OwlDoc } from '../../../../../../../../modules/email/platform/templates/owl/studio'
+  import { templateVariables } from '../../../../../../../../modules/email/platform/templates/variables'
+  import { m } from '$lib/paraglide/messages.js'
+
+  /**
+   * Marketing mail › Emails › one email in the visual builder. The page owns what is saved
+   * beside the doc (name, subject, test values) and the compile (the preview API, nothing
+   * saved); the builder (OwlStudio) owns the doc and reports every change.
+   */
+  let { data, form }: PageProps = $props()
+  const initial = untrack(() => data.template)
+  let name = $state(initial.name)
+  let subject = $state(initial.subject)
+  let doc = $state<OwlDoc>(initial.doc)
+  let sample = $state<Record<string, string>>({ ...initial.sampleVariables })
+  let studio = $state<{ recompile: () => Promise<void> } | null>(null)
+
+  const variables = $derived(templateVariables(subject, ...owlDocTexts(doc)))
+  /** Only the values of variables the email uses are kept. */
+  const sampleValues = $derived(
+    Object.fromEntries(
+      variables.filter((v) => sample[v.name] !== undefined && sample[v.name] !== '').map((v) => [v.name, sample[v.name]!]),
+    ),
+  )
+  const docJson = $derived(serializeOwlDoc(doc))
+
+  let previewSubject = $state('')
+  let previewMissing = $state<string[]>([])
+  let previewFailure = $state<ShownError | null>(null)
+  let busy = $state<string | null>(null)
+
+  /** The builder's compile: the preview API renders the unsaved doc with the test values. */
+  async function compile(next: OwlDoc): Promise<{ ok: true; preview: OwlStudioPreview } | { ok: false; error: string }> {
+    const res = await fetch('/api/mail/templates/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        template: { name, subject: subject || ' ', format: 'owl', body: serializeOwlDoc(next), textBody: null, layoutId: null },
+        variables: sampleValues,
+      }),
+    })
+    const out = (await res.json().catch(() => null)) as
+      | { subject?: string; html?: string; missing?: string[]; owl?: Omit<OwlStudioPreview, 'html'> }
+      | null
+    const failure = shownErrorOf(out)
+    if (!res.ok || !out || failure || typeof out.html !== 'string' || !out.owl) {
+      previewFailure = failure ?? { error: m.email_preview_failed({ status: res.status }), agent: null }
+      return { ok: false, error: previewFailure.error }
+    }
+    previewFailure = null
+    previewSubject = out.subject ?? ''
+    previewMissing = out.missing ?? []
+    return { ok: true, preview: { html: out.html, ...out.owl } }
+  }
+
+  /** Subject and test values are outside the doc: their edits re-render the preview here. */
+  let timer: ReturnType<typeof setTimeout> | null = null
+  function edited() {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => void studio?.recompile(), 400)
+  }
+
+  const feedback = (action: string) =>
+    form && form.action === action ? (form as { ok?: boolean; error?: string; sentTo?: string; status?: string }) : null
+  const enhanced = (action: string) => () => {
+    busy = action
+    return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
+      await update({ reset: false })
+      busy = null
+    }
+  }
+</script>
+
+<svelte:head><title>{docTitle(name || m.email_owl_emails_title(), m.wish_area_email())}</title></svelte:head>
+
+<div class="mt-2">
+  <a class="text-[13px] text-muted-foreground hover:text-foreground" href={resolve('/m/email/marketing/emails')}
+    >{m.email_owl_back()}</a
+  >
+</div>
+
+<form method="POST" action="?/save" class="mt-3" use:enhance={enhanced('save')} data-testid="owl-email-editor">
+  <input type="hidden" name="body" value={docJson} />
+  <input type="hidden" name="sampleVariables" value={JSON.stringify(sampleValues)} />
+  <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] lg:items-end">
+    <div class="grid gap-1.5">
+      <Label for="owl-name">{m.coworkers_field_name()}</Label>
+      <Input id="owl-name" name="name" bind:value={name} required />
+    </div>
+    <div class="grid gap-1.5">
+      <Label for="owl-subject">{m.email_subject()}</Label>
+      <Input id="owl-subject" name="subject" bind:value={subject} oninput={edited} required data-testid="owl-subject" />
+    </div>
+    {#if data.email.isAdmin}
+      <div class="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={busy === 'save'} data-testid="owl-save">{m.graph_save()}</Button>
+        <Button type="submit" formaction="?/test" variant="outline" disabled={busy === 'test'} data-testid="owl-test"
+          >{m.email_template_save_test()}</Button
+        >
+        <Button
+          type="submit"
+          formaction="?/delete"
+          variant="ghost"
+          class="text-destructive"
+          onclick={(e) => {
+            if (!confirm(m.email_template_delete_confirm({ name }))) e.preventDefault()
+          }}>{m.graph_delete()}</Button
+        >
+      </div>
+    {/if}
+  </div>
+
+  <div class="mt-2 min-h-5 text-sm">
+    {#if feedback('save')?.ok}<p role="status" data-testid="owl-saved">{m.email_saved()}</p>{/if}
+    {#if feedback('test')?.ok}
+      <p role="status" data-testid="owl-test-sent">
+        {feedback('test')?.status === 'suppressed'
+          ? m.email_template_test_suppressed({ to: feedback('test')?.sentTo ?? '' })
+          : m.email_setup_sent_to({ to: feedback('test')?.sentTo ?? '' })}
+      </p>
+    {/if}
+    {#each ['save', 'test'] as a (a)}
+      {@const shown = shownErrorOf(feedback(a))}
+      {#if shown}<ErrorNotice {...shown} />{/if}
+    {/each}
+  </div>
+</form>
+
+<details class="mt-3 rounded-lg border border-border px-4 py-3" data-testid="owl-test-values">
+  <summary class="cursor-pointer text-sm font-medium">{m.email_owl_test_values()}</summary>
+  {#if variables.length === 0}
+    <p class="mt-2 text-sm text-muted-foreground">{m.email_template_no_variables()}</p>
+  {:else}
+    <p class="mt-1 text-xs text-muted-foreground">{m.email_owl_test_values_hint()}</p>
+    <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {#each variables as v (v.name)}
+        <label class="grid gap-1 text-xs">
+          <span><code class="font-mono">{v.name}</code> {v.required ? '' : m.email_template_optional()}</span>
+          <Input bind:value={sample[v.name]} oninput={edited} data-testid={`owl-var-${v.name}`} />
+        </label>
+      {/each}
+    </div>
+  {/if}
+</details>
+
+<div class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+  <p class="min-w-0 truncate" data-testid="owl-preview-subject">
+    <span class="text-muted-foreground">{m.email_template_subject_colon()}</span>
+    {previewSubject}
+  </p>
+  {#if previewMissing.length > 0}
+    <p class="text-xs text-muted-foreground" data-testid="owl-preview-missing">
+      {m.email_needs_value({ names: previewMissing.join(', ') })}
+    </p>
+  {/if}
+</div>
+{#if previewFailure}
+  <ErrorNotice {...previewFailure} attempted={m.email_template_preview_attempted()} class="mt-2" />
+{/if}
+
+<div class="mt-3">
+  <OwlStudio
+    bind:this={studio}
+    doc={initial.doc}
+    library={data.library}
+    brandTokens={data.brandTokens}
+    {compile}
+    onchange={(next) => (doc = next)}
+  />
+</div>

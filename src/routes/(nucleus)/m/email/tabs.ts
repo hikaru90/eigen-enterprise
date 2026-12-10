@@ -21,10 +21,12 @@ export const EMAIL_SETUP_TABS: readonly AreaTab[] = [
 ]
 
 /**
- * Marketing mail's sections (2026-11-16, Contribute d7080d17): the lists people opted into (was the Lists tab at
+ * Marketing mail's sections (2026-11-16, Contribute d7080d17): the emails built in the visual builder (Owlery's
+ * builder, 2026-12-10, first: what marketing mail is made of), the lists people opted into (was the Lists tab at
  * /m/email/contacts), the flows that mail them (was Setup › Flows at /m/email/flows) and what those flows sent.
  */
 export const EMAIL_MARKETING_TABS: readonly AreaTab[] = [
+  { id: 'emails', label: 'Emails', href: '/m/email/marketing/emails' },
   {
     id: 'lists',
     label: 'Lists',
@@ -52,7 +54,7 @@ export const EMAIL_TABS: readonly AreaTab[] = [
   {
     id: 'marketing',
     label: 'Marketing mail',
-    href: '/m/email/marketing/lists',
+    href: '/m/email/marketing/emails',
     match: ['/m/email/marketing'],
   },
   { id: 'people', label: 'Contacts', href: '/m/email/people' },

@@ -5,12 +5,14 @@ import { emailPlatform } from '../../../../../../../modules/email/platform/servi
 import { TemplateError } from '../../../../../../../modules/email/platform/templates/service'
 import { act, field, requireAdmin, requireMember } from '../../access.server'
 
-/** The template editor: source, layout, sample values, live preview, test send. */
+/** The template editor (MJML / HTML): source, layout, sample values, live preview, test send. */
 export const load: PageServerLoad = async ({ locals, params, url }) => {
   await requireMember(locals)
   const t = emailPlatform().templates
   const template = await emailPlatform().store.getTemplate(params.id)
   if (!template) error(404, 'No such template')
+  // An email built in the visual builder opens in the builder (Marketing mail › Emails).
+  if (template.format === 'owl') redirect(307, `/m/email/marketing/emails/${template.id}`)
   const layouts = await t.listLayouts()
   return {
     template: {

@@ -121,14 +121,22 @@ export const mailJobs = pgTable('mail_jobs', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const TEMPLATE_FORMATS = ['mjml', 'html'] as const
+/** What a layout is written in (migration 0115). */
+export const LAYOUT_FORMATS = ['mjml', 'html'] as const
+export type LayoutFormat = (typeof LAYOUT_FORMATS)[number]
+/**
+ * What a template is written in: a layout format, or `owl` — an email built in the visual
+ * builder, its body the builder's JSON document (shell + sections; migration 0266). An owl
+ * template carries its own frame and never uses a layout.
+ */
+export const TEMPLATE_FORMATS = [...LAYOUT_FORMATS, 'owl'] as const
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number]
 
 /** A reusable wrapper (header, footer, styles from the Brand) with one {{content}} slot (migration 0115). */
 export const mailLayouts = pgTable('mail_layouts', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
-  format: text('format').$type<TemplateFormat>().notNull(),
+  format: text('format').$type<LayoutFormat>().notNull(),
   body: text('body').notNull(),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
