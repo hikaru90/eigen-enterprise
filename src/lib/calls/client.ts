@@ -38,6 +38,8 @@ export type ScheduleCall = {
   guests: string[]
   userIds: string[]
   title: string | null
+  /** Notes for the meeting (they go on its calendar event). */
+  notes?: string | null
   /** ISO time; null = now. */
   startsAt: string | null
   durationMinutes: number
