@@ -10,11 +10,12 @@ import type { AppDatabase } from '$lib/server/db/context'
 import * as schema from '$lib/server/db/schema'
 import { appDbRole } from '$lib/server/db/tenant-session'
 import { compileItem, syncPeoplePages, type WikiCompileDeps, type WikiJev, type WikiWriteRequest } from './compile'
-import { parsePage } from './markdown'
+import { parsePage, renderPage } from './markdown'
 import { buildPeoplePages, type WikiOrgPerson } from './people'
 import { wikiHistory, wikiIndex, wikiLog, wikiRead } from './read'
 import { hintEntityResolver } from './resolver'
-import { livePages, rebuildWiki, sealPlainWiki } from './store'
+import { liveAliases, livePages, rebuildWiki, sealPlainWiki, writePage } from './store'
+import { MERGE_DUPLICATES_MARK, mergeDuplicatesOnce } from './tick'
 
 /**
  * The wiki compiler on the test database (plan/phase-brain-wiki.md W3), with Jev and the model
@@ -293,6 +294,79 @@ describe.skipIf(!url)('company wiki compiler (Postgres)', () => {
       expect((await wikiHistory(tx, 'person/anna-berg'))!.map((x) => x.version)).toEqual([2, 1])
       const revs = await tx.select().from(brainWikiRevision).where(dsql`${brainWikiRevision.cause} = 'profile' and ${brainWikiRevision.costUsd} is not null`)
       expect(revs).toEqual([])
+    })
+  })
+
+  it('a new version of the same item updates the page it created (bound to the item), never opens a -2 page', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain(fixture.map((i) => ({ op: 'upsert' as const, item: i })), tx)
+      const f = fakes()
+      await compileAll(tx, f)
+      const pricing = (await livePages(tx)).find((p) => p.slug === 'outcome/pricing-decision')!
+      expect(pricing.entityKey).toMatch(/^outcome:item:[0-9a-f-]{36}$/)
+      await reportToBrain([{ op: 'upsert', item: { ...fixture[2]!, version: 11, text: 'We decided to charge 32 EUR per seat from January.' } }], tx)
+      await compileAll(tx, f)
+      const outcomes = (await livePages(tx)).filter((p) => p.kind === 'outcome')
+      expect(outcomes.map((p) => p.slug)).toEqual(['outcome/pricing-decision'])
+      expect(outcomes[0]!.entityKey).toBe(pricing.entityKey)
+      expect(outcomes[0]!.version).toBeGreaterThan(pricing.version)
+    })
+  })
+
+  it('a page of the kind that already cites the item (written before item keys) is updated, not duplicated', async () => {
+    await inRolledBackTx(async (tx) => {
+      await reportToBrain(fixture.map((i) => ({ op: 'upsert' as const, item: i })), tx)
+      const f = fakes()
+      await compileAll(tx, f)
+      await tx.update(brainWikiPage).set({ entityKey: null }).where(eq(brainWikiPage.slug, 'outcome/pricing-decision'))
+      await reportToBrain([{ op: 'upsert', item: { ...fixture[2]!, version: 11 } }], tx)
+      await compileAll(tx, f)
+      expect((await livePages(tx)).filter((p) => p.kind === 'outcome').map((p) => p.slug)).toEqual(['outcome/pricing-decision'])
+    })
+  })
+
+  it('merging duplicates once: -N pages of one base citing a common item fold into the one with most sources; their slugs alias it', async () => {
+    await inRolledBackTx(async (tx) => {
+      await tx.execute(dsql`delete from brain_wiki_alias`)
+      await tx.execute(dsql`delete from brain_wiki_lint_mark where mark = ${MERGE_DUPLICATES_MARK}`)
+      await reportToBrain(fixture.map((i) => ({ op: 'upsert' as const, item: i })), tx)
+      const f = fakes()
+      await compileAll(tx, f)
+      const pages = await livePages(tx)
+      const cite = (slug: string) => parsePage(pages.find((p) => p.slug === slug)!.body).sections[0]!.cites[0]!
+      const pricingId = cite('outcome/pricing-decision')
+      const acmeId = cite('stakeholder/acme-partnership')
+      const dup = (slug: string, cites: string[]) =>
+        writePage(tx, {
+          slug,
+          kind: 'outcome',
+          title: 'Pricing decision',
+          indexLine: 'Pricing decision.',
+          body: renderPage('Pricing decision', cites.map((c, n) => ({ anchor: `s${n}`, heading: `S${n}`, text: 'Pricing.', cites: [c] }))),
+          entityKey: null,
+          cause: 'ingest',
+          item: null,
+          runId: crypto.randomUUID(),
+          costUsd: null,
+        })
+      await dup('outcome/pricing-decision-2', [pricingId, acmeId]) // most sources: kept
+      await dup('outcome/pricing-decision-3', [pricingId])
+      await dup('outcome/pricing-decision-4', [acmeId]) // overlaps -2 only: same page by chain
+      await dup('outcome/pricing-decision-5', [cite('project/website-relaunch')]) // no common item: stays
+
+      await mergeDuplicatesOnce(tx)
+      const live = (await livePages(tx)).filter((p) => p.kind === 'outcome').map((p) => p.slug)
+      expect(live).toEqual(['outcome/pricing-decision-2', 'outcome/pricing-decision-5'])
+      const aliases = await liveAliases(tx)
+      expect(aliases.get('outcome/pricing-decision')).toBe('outcome/pricing-decision-2')
+      expect(aliases.get('outcome/pricing-decision-3')).toBe('outcome/pricing-decision-2')
+      expect(aliases.get('outcome/pricing-decision-4')).toBe('outcome/pricing-decision-2')
+      expect((await wikiHistory(tx, 'outcome/pricing-decision-3'))![0]).toMatchObject({ cause: 'lint', deleted: true })
+
+      // Once: a later duplicate is left to ingest (which no longer makes them).
+      await dup('outcome/pricing-decision-6', [pricingId])
+      await mergeDuplicatesOnce(tx)
+      expect((await livePages(tx)).some((p) => p.slug === 'outcome/pricing-decision-6')).toBe(true)
     })
   })
 

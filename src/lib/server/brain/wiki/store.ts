@@ -583,3 +583,54 @@ export async function revertPage(db: AppDatabase, slug: string, version: number,
     return stored
   })
 }
+
+// ─── duplicate pages (2026-12-10) ────────────────────────────────────────────
+
+/** The base slug a `freeSlug` suffix (`-2`, `-3`, …) was added to; the slug itself when it has none. */
+export function slugBase(slug: string): string {
+  return slug.replace(/-[0-9]+$/, '')
+}
+
+/**
+ * Merges pages the same source item opened twice (before ingest reused the item's page): live pages
+ * of one kind whose slugs share a base up to a `-N` suffix AND that cite at least one common item
+ * are one page. Structure only — no text is compared. Per group the page with the most sources is
+ * kept (ties: the newest); the others are deleted through deletePage (revision + log stay) and their
+ * slugs become aliases of the kept page, so `[[links]]` keep resolving. Returns removed → kept slug.
+ */
+export async function mergeDuplicatePages(db: AppDatabase, runId: string): Promise<Map<string, string>> {
+  const pages = await livePages(db)
+  const byBase = new Map<string, StoredPage[]>()
+  for (const p of pages) byBase.set(slugBase(p.slug), [...(byBase.get(slugBase(p.slug)) ?? []), p])
+  const groups = [...byBase.values()].filter((g) => g.length > 1)
+  const merged = new Map<string, string>()
+  if (groups.length === 0) return merged
+  const rows = await db
+    .select({ pageId: brainWikiCitation.pageId, itemId: brainWikiCitation.brainItemId })
+    .from(brainWikiCitation)
+    .where(inArray(brainWikiCitation.pageId, groups.flat().map((p) => p.id)))
+  const cites = new Map<string, Set<string>>()
+  for (const r of rows) cites.set(r.pageId, (cites.get(r.pageId) ?? new Set<string>()).add(r.itemId))
+  const overlap = (a: StoredPage, b: StoredPage) => a.kind === b.kind && [...(cites.get(a.id) ?? [])].some((i) => cites.get(b.id)?.has(i))
+
+  for (const group of groups) {
+    // Connected components under "cite a common item" (base ~ -2 ~ -3 is one page).
+    const left = [...group]
+    while (left.length) {
+      const comp = [left.shift()!]
+      for (let n = 0; n < comp.length; n += 1) {
+        for (let m = left.length - 1; m >= 0; m -= 1) if (overlap(comp[n]!, left[m]!)) comp.push(...left.splice(m, 1))
+      }
+      if (comp.length < 2) continue
+      comp.sort((a, b) => b.sourceCount - a.sourceCount || b.updatedAt.getTime() - a.updatedAt.getTime() || a.slug.localeCompare(b.slug))
+      const [keep, ...drop] = comp
+      for (const d of drop) {
+        await deletePage(db, d, { cause: 'lint', item: null, runId, costUsd: null })
+        await addAlias(db, d.slug, keep!.slug)
+        await appendLog(db, 'lint', `merge ${d.slug}`, `duplicate of [[${keep!.slug}]] (same source items)`)
+        merged.set(d.slug, keep!.slug)
+      }
+    }
+  }
+  return merged
+}
