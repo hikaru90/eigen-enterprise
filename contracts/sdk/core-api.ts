@@ -6051,15 +6051,47 @@ export type CoreApiTools = {
     input: {
       "country"?: boolean
       "device"?: boolean
+      "engine"?: "google" | "bing"
       "siteUrl": string
     }
     output: {
+      "engine": "google" | "bing"
       "queryDimensions": {
         "country": boolean
         "device": boolean
       }
       "siteUrl": string
       "sync": "queued"
+    }
+  }
+  "search_console.bing_connect": {
+    input: {
+      "apiKey": string
+    }
+    output: {
+      "connected": true
+      "sites": Array<{
+        "added": boolean
+        "siteUrl": string
+        "verified": boolean
+      }>
+    }
+  }
+  "search_console.bing_disconnect": {
+    input: Record<string, never>
+    output: {
+      "disconnected": boolean
+      "properties": Array<string>
+    }
+  }
+  "search_console.bing_sites": {
+    input: Record<string, never>
+    output: {
+      "sites": Array<{
+        "added": boolean
+        "siteUrl": string
+        "verified": boolean
+      }>
     }
   }
   "search_console.changes": {
@@ -6074,6 +6106,7 @@ export type CoreApiTools = {
       }
       "by"?: "query" | "page"
       "days"?: number
+      "engine"?: "google" | "bing"
       "limit"?: number
       "siteUrl"?: string
     }
@@ -6087,6 +6120,7 @@ export type CoreApiTools = {
         "to": string
       }
       "by": "query" | "page"
+      "engine": "google" | "bing"
       "fell": Array<{
         "after": {
           "clicks": number
@@ -6143,6 +6177,7 @@ export type CoreApiTools = {
   "search_console.page_report": {
     input: {
       "days"?: number
+      "engine"?: "google" | "bing"
       "from"?: string
       "page": string
       "queryLimit"?: number
@@ -6158,6 +6193,7 @@ export type CoreApiTools = {
         "impressions": number
         "position": number | null
       }>
+      "engine": "google" | "bing"
       "page": string
       "queries": Array<{
         "clicks": number
@@ -6193,6 +6229,11 @@ export type CoreApiTools = {
   "search_console.status": {
     input: Record<string, never>
     output: {
+      "bing": {
+        "connected": boolean
+        "connectedAt": string | null
+        "connectedBy": string | null
+      }
       "google": {
         "configured": boolean
         "missing": Array<string>
@@ -6200,6 +6241,7 @@ export type CoreApiTools = {
       "properties": Array<{
         "account": string | null
         "connected": boolean
+        "engine": "google" | "bing"
         "lastSync": ({
           "error": string | null
           "finishedAt": string | null
@@ -6224,10 +6266,12 @@ export type CoreApiTools = {
   }
   "search_console.sync_now": {
     input: {
+      "engine"?: "google" | "bing"
       "siteUrl"?: string
     }
     output: {
       "results": Array<{
+        "engine": "google" | "bing"
         "siteUrl": string
         "status": "queued" | "running"
       }>
@@ -6236,12 +6280,14 @@ export type CoreApiTools = {
   "search_console.top_pages": {
     input: {
       "days"?: number
+      "engine"?: "google" | "bing"
       "from"?: string
       "limit"?: number
       "siteUrl"?: string
       "to"?: string
     }
     output: {
+      "engine": "google" | "bing"
       "pages": Array<{
         "clicks": number
         "ctr": number | null
@@ -6259,6 +6305,7 @@ export type CoreApiTools = {
   "search_console.top_queries": {
     input: {
       "days"?: number
+      "engine"?: "google" | "bing"
       "from"?: string
       "limit"?: number
       "page"?: string
@@ -6266,6 +6313,7 @@ export type CoreApiTools = {
       "to"?: string
     }
     output: {
+      "engine": "google" | "bing"
       "page": string | null
       "queries": Array<{
         "clicks": number
@@ -7965,6 +8013,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "roadmap.update_item",
   "search.quick",
   "search_console.add_property",
+  "search_console.bing_connect",
+  "search_console.bing_disconnect",
+  "search_console.bing_sites",
   "search_console.changes",
   "search_console.connect",
   "search_console.disconnect",
