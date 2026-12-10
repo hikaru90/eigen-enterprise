@@ -27,6 +27,7 @@ vi.mock('$app/navigation', () => ({
   invalidate: invalidateMock,
   invalidateAll: invalidateAllMock,
   afterNavigate: vi.fn(),
+  beforeNavigate: vi.fn(),
 }))
 vi.mock('$app/paths', () => ({ base: '', resolve: (path: string) => path }))
 vi.mock('$lib/drive/api', async (importOriginal) => {
