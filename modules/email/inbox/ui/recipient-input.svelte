@@ -1,14 +1,28 @@
 <script lang="ts">
-  import { Input } from '$lib/components/ui/input'
+  import X from '@lucide/svelte/icons/x'
+  import Users from '@lucide/svelte/icons/users'
   import { m } from '$lib/paraglide/messages.js'
-  import { applySuggestion, currentToken, type Suggestion } from './recipient-field'
+  import {
+    formatPerson,
+    isBareAddress,
+    isValidEntry,
+    joinRecipients,
+    nameOf,
+    addressOf,
+    splitRecipients,
+    type Person,
+    type Suggestion,
+  } from './recipient-field'
 
   /**
-   * A To / Cc / Bcc field with address autocomplete (wish: "autocomplete for
-   * the email addresses"). The field stays one comma-separated text input (it
-   * posts as before); typing asks `suggest` (the registry read
-   * email.recipient_suggest) for the part after the last comma. ↑/↓ move,
-   * Enter or Tab take the highlighted address, Esc closes, a click takes one.
+   * A To / Cc / Bcc field as chips (wish 12-10: "how do I enter several
+   * addresses?"). Each recipient is a chip with a remove ×; Enter, Tab, comma,
+   * semicolon or space (after a full address) or a pasted list turns what is
+   * typed into chips; a malformed address is a red chip. Typing asks `suggest`
+   * (the registry read email.recipient_suggest) — colleagues first — and the
+   * list also offers "Whole company" (↓ in an empty field shows it too), which expands into one chip per person
+   * from `company` (the same read with company: true), so you see who gets it.
+   * The field posts as before: one comma-separated value in a hidden input.
    */
   let {
     id,
@@ -16,6 +30,7 @@
     value = $bindable(''),
     ref = $bindable(null),
     suggest,
+    company,
     onpick,
     testid,
   }: {
@@ -24,13 +39,20 @@
     value?: string
     ref?: HTMLInputElement | null
     suggest: (query: string) => Promise<Suggestion[]>
-    /** A suggestion was taken (the field changed without an input event). */
+    /** Every person in the company, for "Whole company"; absent hides that entry. */
+    company?: () => Promise<Person[]>
+    /** The recipients changed without an input event (a chip added or removed). */
     onpick?: () => void
     testid: string
   } = $props()
 
   const DEBOUNCE_MS = 120
-  let items = $state<Suggestion[]>([])
+  // The field starts from the bound value once; afterwards the chips are the truth.
+  // svelte-ignore state_referenced_locally
+  let chips = $state<string[]>(splitRecipients(value))
+  let typing = $state('')
+  type Option = { kind: 'person'; s: Suggestion } | { kind: 'company' }
+  let items = $state<Option[]>([])
   let active = $state(-1)
   let timer: ReturnType<typeof setTimeout> | null = null
   let asked = 0
@@ -43,73 +65,179 @@
     history: m.email_inbox_recipient_history,
   }
 
+  function sync() {
+    value = joinRecipients(chips, typing)
+  }
+
+  function addEntries(entries: string[]) {
+    const have = new Set(chips.map((c) => addressOf(c).toLowerCase()))
+    const fresh: string[] = []
+    for (const e of entries) {
+      const key = addressOf(e).toLowerCase()
+      if (have.has(key)) continue
+      have.add(key)
+      fresh.push(e)
+    }
+    if (fresh.length === 0) return
+    chips = [...chips, ...fresh]
+    onpick?.()
+  }
+
+  /** Turns what is typed into chips; returns whether anything was there. */
+  function commitTyping(): boolean {
+    const parts = splitRecipients(typing)
+    typing = ''
+    addEntries(parts)
+    sync()
+    return parts.length > 0
+  }
+
+  function remove(i: number) {
+    chips = chips.filter((_, j) => j !== i)
+    sync()
+    onpick?.()
+    ref?.focus()
+  }
+
   function close() {
     items = []
     active = -1
     asked++
   }
 
-  function onInput() {
+  function withCompany(people: Suggestion[]): Option[] {
+    const opts: Option[] = people.map((s) => ({ kind: 'person', s }))
+    return company ? [...opts, { kind: 'company' }] : opts
+  }
+
+  function ask(query: string) {
     if (timer) clearTimeout(timer)
-    const query = currentToken(value)
+    const ticket = ++asked
     if (query === '') {
-      close()
+      // Nothing typed: offer "Whole company" without highlighting it, so Enter never picks it by accident.
+      items = withCompany([])
+      active = -1
       return
     }
-    const ticket = ++asked
     timer = setTimeout(async () => {
       const found = await suggest(query)
       if (ticket !== asked) return
-      items = found
-      active = found.length > 0 ? 0 : -1
+      items = withCompany(found)
+      active = items.length > 0 ? 0 : -1
     }, DEBOUNCE_MS)
   }
 
-  function pick(s: Suggestion) {
-    value = applySuggestion(value, s)
+  function onInput() {
+    // A separator typed or pasted: everything before the last one becomes chips.
+    const parts = splitRecipients(`${typing}\u0000`)
+    if (parts.length > 1) {
+      const last = parts.pop()!.replace('\u0000', '')
+      typing = last
+      addEntries(parts)
+    }
+    sync()
+    ask(typing.trim())
+  }
+
+  async function pick(o: Option) {
+    if (o.kind === 'person') addEntries([formatPerson(o.s)])
+    else if (company) addEntries((await company()).map(formatPerson))
+    typing = ''
+    sync()
     close()
-    onpick?.()
     ref?.focus()
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (!open) return
-    if (e.key === 'ArrowDown') {
+    if (!open && e.key === 'ArrowDown' && typing.trim() === '' && company) {
+      // ↓ in an empty field offers "Whole company".
+      e.preventDefault()
+      ask('')
+    } else if (open && e.key === 'ArrowDown') {
       e.preventDefault()
       active = (active + 1) % items.length
-    } else if (e.key === 'ArrowUp') {
+    } else if (open && e.key === 'ArrowUp') {
       e.preventDefault()
       active = (active - 1 + items.length) % items.length
-    } else if ((e.key === 'Enter' || e.key === 'Tab') && active >= 0) {
+    } else if ((e.key === 'Enter' || e.key === 'Tab') && open && active >= 0 && typing.trim() !== '') {
       e.preventDefault()
-      pick(items[active]!)
-    } else if (e.key === 'Escape') {
+      void pick(items[active]!)
+    } else if (e.key === 'Enter' && open && active >= 0 && items[active]!.kind === 'company') {
+      e.preventDefault()
+      void pick(items[active]!)
+    } else if (e.key === 'Escape' && open) {
       e.preventDefault()
       e.stopPropagation()
       close()
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      // Enter must not send the form; Tab still moves on once the chip is made.
+      if (typing.trim() === '') return
+      if (e.key === 'Enter') e.preventDefault()
+      commitTyping()
+      close()
+    } else if (e.key === ' ' && isBareAddress(typing)) {
+      e.preventDefault()
+      commitTyping()
+      close()
+    } else if (e.key === 'Backspace' && typing === '' && chips.length > 0) {
+      e.preventDefault()
+      remove(chips.length - 1)
     }
+  }
+
+  function onBlur() {
+    close()
+    if (typing.trim() !== '') commitTyping()
   }
 </script>
 
 <div class="relative min-w-0 flex-1">
-  <Input
-    dictation={false}
-    {id}
-    {name}
-    bind:ref
-    bind:value
-    autocomplete="off"
-    class="h-8"
-    role="combobox"
-    aria-autocomplete="list"
-    aria-expanded={open}
-    aria-controls={listId}
-    aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
-    oninput={onInput}
-    onkeydown={onKeydown}
-    onblur={close}
-    data-testid={testid}
-  />
+  <div
+    class="flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 text-sm focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+    data-testid="{testid}-chips"
+  >
+    {#each chips as chip, i (chip)}
+      {@const valid = isValidEntry(chip)}
+      {@const label = nameOf(chip) ?? addressOf(chip)}
+      <span
+        class="inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs {valid
+          ? 'bg-muted text-foreground'
+          : 'bg-destructive/15 text-destructive ring-1 ring-destructive/40'}"
+        title={valid ? addressOf(chip) : `${addressOf(chip)} — ${m.email_inbox_recipient_invalid()}`}
+        data-testid="{testid}-chip"
+        data-invalid={valid ? undefined : 'true'}
+      >
+        <span class="truncate">{label}</span>
+        <button
+          type="button"
+          class="grid size-4 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
+          aria-label={m.email_inbox_recipient_remove({ address: addressOf(chip) })}
+          onclick={() => remove(i)}
+        >
+          <X class="size-3" aria-hidden="true" />
+        </button>
+      </span>
+    {/each}
+    <input
+      {id}
+      bind:this={ref}
+      bind:value={typing}
+      type="text"
+      autocomplete="off"
+      placeholder={chips.length === 0 ? m.email_inbox_recipient_placeholder() : ''}
+      class="h-6 min-w-[8rem] flex-1 bg-transparent px-1 outline-none placeholder:text-muted-foreground"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={open}
+      aria-controls={listId}
+      aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+      oninput={onInput}
+      onkeydown={onKeydown}
+      onblur={onBlur}
+      data-testid={testid}
+    />
+  </div>
+  <input type="hidden" {name} {value} />
   {#if open}
     <ul
       id={listId}
@@ -118,26 +246,34 @@
       class="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg"
       data-testid="{testid}-suggestions"
     >
-      {#each items as s, i (s.address)}
+      {#each items as o, i (o.kind === 'person' ? o.s.address : '*company')}
         <li
           id="{listId}-{i}"
           role="option"
           aria-selected={i === active}
           class="flex cursor-pointer items-baseline gap-2 px-3 py-1.5 text-sm {i === active
             ? 'bg-accent text-accent-foreground'
-            : ''}"
+            : ''} {o.kind === 'company' && i > 0 ? 'border-t border-border' : ''}"
           onmousedown={(e) => {
             // Runs before the input loses focus, which would close the list.
             e.preventDefault()
-            pick(s)
+            void pick(o)
           }}
           onmouseenter={() => (active = i)}
+          data-testid={o.kind === 'company' ? `${testid}-company` : undefined}
         >
-          <span class="min-w-0 truncate">
-            {#if s.name}<span class="font-medium">{s.name}</span>
-              <span class="text-muted-foreground">{s.address}</span>{:else}{s.address}{/if}
-          </span>
-          <span class="ml-auto shrink-0 text-xs text-muted-foreground">{SOURCES[s.source]()}</span>
+          {#if o.kind === 'person'}
+            <span class="min-w-0 truncate">
+              {#if o.s.name}<span class="font-medium">{o.s.name}</span>
+                <span class="text-muted-foreground">{o.s.address}</span>{:else}{o.s.address}{/if}
+            </span>
+            <span class="ml-auto shrink-0 text-xs text-muted-foreground">{SOURCES[o.s.source]()}</span>
+          {:else}
+            <span class="inline-flex min-w-0 items-center gap-2 font-medium"
+              ><Users class="size-3.5 self-center" aria-hidden="true" />{m.email_inbox_recipient_company()}</span
+            >
+            <span class="ml-auto shrink-0 text-xs text-muted-foreground">{m.email_inbox_recipient_company_hint()}</span>
+          {/if}
         </li>
       {/each}
     </ul>

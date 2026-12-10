@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ComposeDraft, SavedDraft } from '../send'
   import type { DraftSaveError, DraftSaveResult, DraftSaverStatus } from './draft-saver'
-  import type { Suggestion } from './recipient-field'
+  import type { Person, Suggestion } from './recipient-field'
   import type { SubmitFunction } from '@sveltejs/kit'
   import Maximize2 from '@lucide/svelte/icons/maximize-2'
   import Minimize2 from '@lucide/svelte/icons/minimize-2'
@@ -43,6 +43,7 @@
     error = null,
     agent = null,
     suggest = suggestFromServer,
+    company = companyFromServer,
   }: {
     draft: ComposeDraft
     submit: SubmitFunction
@@ -61,12 +62,20 @@
     agent?: AgentReport | null
     /** Address autocomplete (the registry read email.recipient_suggest, via the page's GET). */
     suggest?: (query: string) => Promise<Suggestion[]>
+    /** Every person in the company for "Whole company" (the same read with company: true). */
+    company?: () => Promise<Person[]>
   } = $props()
 
   async function suggestFromServer(query: string): Promise<Suggestion[]> {
     const res = await fetch(`/m/email/inbox/recipients?q=${encodeURIComponent(query)}`)
     if (!res.ok) throw new Error(`Address suggestions failed (${res.status}).`)
     return ((await res.json()) as { suggestions: Suggestion[] }).suggestions
+  }
+
+  async function companyFromServer(): Promise<Person[]> {
+    const res = await fetch('/m/email/inbox/recipients?company=1')
+    if (!res.ok) throw new Error(`The company's addresses failed to load (${res.status}).`)
+    return ((await res.json()) as { company: Person[] }).company
   }
 
   const TITLES: Record<ComposeDraft['mode'], () => string> = {
@@ -431,12 +440,12 @@
 
     <div class={fieldClass}>
       <label for="compose-to" class={labelClass}>{m.email_inbox_compose_to()}</label>
-      <RecipientInput id="compose-to" name="to" bind:ref={toInput} bind:value={to} {suggest} onpick={() => saver.edited()} testid="compose-to" />
+      <RecipientInput id="compose-to" name="to" bind:ref={toInput} bind:value={to} {suggest} {company} onpick={() => saver.edited()} testid="compose-to" />
     </div>
     <div class={fieldClass}>
       <label for="compose-cc" class={labelClass}>{m.email_inbox_compose_cc()}</label>
       <div class="flex min-w-0 items-center gap-2">
-        <RecipientInput id="compose-cc" name="cc" bind:value={cc} {suggest} onpick={() => saver.edited()} testid="compose-cc" />
+        <RecipientInput id="compose-cc" name="cc" bind:value={cc} {suggest} {company} onpick={() => saver.edited()} testid="compose-cc" />
         {#if !showBcc}
           <Button
             type="button"
@@ -459,6 +468,7 @@
           bind:ref={bccInput}
           bind:value={bcc}
           {suggest}
+          {company}
           onpick={() => saver.edited()}
           testid="compose-bcc"
         />

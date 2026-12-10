@@ -3,6 +3,7 @@
   import type { SubmitFunction } from '@sveltejs/kit'
   import Check from '@lucide/svelte/icons/check'
   import { enhance } from '$app/forms'
+  import BrainNote from '$lib/components/brain-note.svelte'
   import { Button } from '$lib/components/ui/button'
   import { m } from '$lib/paraglide/messages.js'
 
@@ -10,10 +11,13 @@
   let { notes, submit, busy = false }: { notes: MailNotes; submit: SubmitFunction; busy?: boolean } = $props()
 </script>
 
-<section class="border-b border-border bg-muted/30 px-4 py-3" aria-label={m.email_notes_label()} data-testid="mail-notes">
-  <h4 class="text-xs font-medium text-muted-foreground">
-    {notes.todos.length > 0 ? m.email_notes_todos() : m.email_notes_summary()} · {m.email_notes_by_ai()}
-  </h4>
+<!-- The brain wrote this: the company brain's yellow note (wish 12-10). -->
+<BrainNote
+  class="border-b border-border"
+  heading="{notes.todos.length > 0 ? m.email_notes_todos() : m.email_notes_summary()} · {m.email_notes_by_ai()}"
+  label={m.email_notes_label()}
+  testid="mail-notes"
+>
   {#if notes.todos.length > 0}
     <ul class="mt-1.5 flex flex-col gap-1.5">
       {#each notes.todos as todo (todo.id)}
@@ -39,4 +43,4 @@
   {:else if notes.summary}
     <p class="mt-1 text-sm">{notes.summary}</p>
   {/if}
-</section>
+</BrainNote>

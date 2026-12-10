@@ -82,9 +82,36 @@ export async function suggestRecipients(
   return [...byAddress.values()]
     .map((c) => ({ c, r: rank(c) }))
     .filter((x) => x.r >= 0)
-    .sort((a, b) => a.r - b.r || b.c.mailed - a.c.mailed || a.c.order - b.c.order)
+    .sort(
+      (a, b) =>
+        a.r - b.r ||
+        // Colleagues first among equally good matches.
+        Number(b.c.source === 'member') - Number(a.c.source === 'member') ||
+        b.c.mailed - a.c.mailed ||
+        a.c.order - b.c.order,
+    )
     .slice(0, limit)
     .map(({ c }) => ({ name: c.name, address: c.address, source: c.source }))
+}
+
+/**
+ * "Send to the whole company": every person in the company (members, not AI
+ * co-workers), each with name and address, for the compose form to expand into
+ * one chip per person. Only a company member may list them.
+ */
+export async function companyRecipients(deps: InboxDeps, userId: string): Promise<{ name: string | null; address: string }[]> {
+  if ((await deps.roleOf(userId)) === null) return []
+  const seen = new Set<string>()
+  const out: { name: string | null; address: string }[] = []
+  for (const mbr of await deps.members()) {
+    if (mbr.kind === 'coworker') continue
+    const address = mbr.email.trim()
+    const key = address.toLowerCase()
+    if (!address.includes('@') || seen.has(key)) continue
+    seen.add(key)
+    out.push({ name: mbr.name?.trim() || null, address })
+  }
+  return out
 }
 
 /** Who the caller's mailboxes wrote to (Sent) and heard from (Inbox), newest mail first. */

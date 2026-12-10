@@ -20,5 +20,9 @@ describe('mail-notes.svelte', () => {
     render(MailNotes, { submit: () => undefined, notes: { summary: 'Mara says thanks.', todos: [] } })
     await expect.element(page.getByTestId('mail-notes')).toHaveTextContent('Summary · by the AI')
     await expect.element(page.getByText('Mara says thanks.')).toBeVisible()
+    // Marked as the company brain's work: the yellow brain note with the brain icon.
+    const note = page.getByTestId('mail-notes').element()
+    expect(note.classList.contains('brain-note')).toBe(true)
+    expect(note.querySelector('.mark-yellow .lucide-brain')).not.toBeNull()
   })
 })
