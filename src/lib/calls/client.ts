@@ -45,6 +45,8 @@ export type ScheduleCall = {
   /** Call now with nobody invited yet: people are invited from inside the call. */
   inviteLater?: boolean
   timeZone: string
+  /** The agenda (wish round 12-10); empty: none. */
+  agenda?: AgendaPointInput[]
 }
 export type StartCall =
   | { contextKind: 'dm' | 'channel'; contextId: string }
@@ -225,6 +227,39 @@ const at = (id: string) => `/api/calls/${encodeURIComponent(id)}`
 
 const call = async (path: string, init?: RequestInit) =>
   (await request<{ call: CallDto }>(path, init)).call
+
+/** One agenda point as typed (the New call dialog, the agenda editor): an id keeps an existing point. */
+export type AgendaPointInput = { id?: string; title: string; plannedMinutes: number | null }
+
+/**
+ * A call's agenda (wish round 12-10), a member's or a guest's side: the time
+ * cut and the tick (anyone in the call); editing the list is a member's
+ * (`set`, null for a guest). Each returns the call as it is now.
+ */
+export type AgendaClient = {
+  next(id: string, pointId?: string): Promise<CallDto>
+  tick(id: string, pointId: string, done: boolean): Promise<CallDto>
+  set: ((id: string, agenda: AgendaPointInput[]) => Promise<CallDto>) | null
+}
+
+/** A member's agenda: /api/calls/[id]/agenda (calls.agenda_set / agenda_next / agenda_tick). */
+export function agendaClient(): AgendaClient {
+  return {
+    next: (id, pointId) => call(`${at(id)}/agenda/next`, { method: 'POST', body: JSON.stringify({ pointId }) }),
+    tick: (id, pointId, done) => call(`${at(id)}/agenda/tick`, { method: 'POST', body: JSON.stringify({ pointId, done }) }),
+    set: (id, agenda) => call(`${at(id)}/agenda`, { method: 'PUT', body: JSON.stringify({ agenda }) }),
+  }
+}
+
+/** A guest's agenda: their link is the proof; a guest does not edit the list. */
+export function guestAgendaClient(linkToken: string): AgendaClient {
+  const base = `/api/calls/guest/${encodeURIComponent(linkToken)}/agenda`
+  return {
+    next: (_id, pointId) => call(`${base}/next`, { method: 'POST', body: JSON.stringify({ pointId }) }),
+    tick: (_id, pointId, done) => call(`${base}/tick`, { method: 'POST', body: JSON.stringify({ pointId, done }) }),
+    set: null,
+  }
+}
 
 export function callsClient(): CallsClient {
   return {

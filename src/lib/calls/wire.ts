@@ -132,6 +132,23 @@ export type CallDto = {
   guests: CallGuestDto[]
   /** The Company Brain (off unless someone in the call switched it on). */
   brain: CallBrainDto
+  /** The call's agenda (wish round 12-10): its points in order, the running one with its time cut. */
+  agenda: CallAgendaPointDto[]
+}
+
+/** One agenda point as everyone in the call sees it (modules/calls/agenda.ts). */
+export type CallAgendaPointDto = {
+  id: string
+  title: string
+  plannedMinutes: number | null
+  /** When it was started (the time cut into it); null: not yet. */
+  startedAt: string | null
+  /** When it was cut off; null while running or not yet started. */
+  endedAt: string | null
+  doneAt: string | null
+  /** Who ticked it: a person's name, or null when the transcript did (doneByTranscript). */
+  doneByName: string | null
+  doneByTranscript: boolean
 }
 
 /** A Brain answer its asker shared with the call. */

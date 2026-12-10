@@ -4,6 +4,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   primaryKey,
   pgTable,
   text,
@@ -44,6 +45,8 @@ export const calls = pgTable('call', {
   externalUrl: text('external_url'),
   /** The call-wide transcription switch (0207): null = on; else who turned it off. */
   transcriptionOffBy: text('transcription_off_by'),
+  /** The call's agenda (0269, modules/calls/agenda.ts): ordered points, their time cuts and ticks. */
+  agenda: jsonb('agenda').default([]).notNull(),
 })
 
 export const callGuests = pgTable('call_guest', {
