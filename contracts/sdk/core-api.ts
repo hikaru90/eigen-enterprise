@@ -6832,6 +6832,60 @@ export type CoreApiTools = {
       "spentUsd": number
     }
   }
+  "settings.oauth_app_clear": {
+    input: {
+      "provider": "google" | "microsoft"
+    }
+    output: {
+      "cleared": boolean
+    }
+  }
+  "settings.oauth_app_set": {
+    input: {
+      "clientId": string
+      "clientSecret": string
+      "provider": "google" | "microsoft"
+      "tenant"?: string
+    }
+    output: {
+      "clientId": string | null
+      "configured": boolean
+      "conflict": string | null
+      "hasSecret": boolean
+      "label": string
+      "missing": Array<string>
+      "provider": "google" | "microsoft"
+      "redirectUris": Array<string>
+      "scopes": Array<{
+        "scope": string
+        "usedBy": string
+      }>
+      "source": ("settings" | "server") | null
+      "tenant": string | null
+    }
+  }
+  "settings.oauth_apps_get": {
+    input: Record<string, never>
+    output: {
+      "origin": string
+      "providers": Array<{
+        "clientId": string | null
+        "configured": boolean
+        "conflict": string | null
+        "hasSecret": boolean
+        "label": string
+        "missing": Array<string>
+        "provider": "google" | "microsoft"
+        "redirectUris": Array<string>
+        "scopes": Array<{
+          "scope": string
+          "usedBy": string
+        }>
+        "source": ("settings" | "server") | null
+        "tenant": string | null
+      }>
+    }
+  }
   "settings.plan_get": {
     input: Record<string, never>
     output: {
@@ -8040,6 +8094,9 @@ export const CORE_API_TOOL_NAMES: readonly CoreApiToolName[] = [
   "settings.member_ai_cap_get",
   "settings.member_ai_cap_set",
   "settings.my_ai_usage",
+  "settings.oauth_app_clear",
+  "settings.oauth_app_set",
+  "settings.oauth_apps_get",
   "settings.plan_get",
   "settings.plan_upgrade",
   "settings.update",

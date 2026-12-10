@@ -27,3 +27,25 @@ export function grantSeal(masterKey: string | undefined): GrantSeal {
     open: (sealed, id, column) => decryptEnvelope(sealed, key, aad(id, column)),
   }
 }
+
+/**
+ * Sealing for the client secret an admin pastes in Settings → Sign-in apps (table oauth_app): the
+ * same envelope with its own purpose-derived key; the AAD binds it to its provider's row.
+ */
+const APP_PURPOSE = 'host-oauth-app-client-secret'
+
+export type AppSeal = {
+  seal(secret: string, provider: string): string
+  open(sealed: string, provider: string): string
+}
+
+export function appSeal(masterKey: string | undefined): AppSeal {
+  const k = masterKey?.trim()
+  if (!k) throw new Error('TENANT_MASTER_KEY is required to store a sign-in app’s client secret')
+  const key = createHash('sha256').update(`${APP_PURPOSE}:${k}`, 'utf8').digest()
+  const aad = (provider: string) => `oauth_app:${provider}:client_secret`
+  return {
+    seal: (secret, provider) => encryptEnvelope(secret, key, aad(provider)),
+    open: (sealed, provider) => decryptEnvelope(sealed, key, aad(provider)),
+  }
+}

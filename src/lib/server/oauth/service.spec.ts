@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { OAuthError } from './errors'
 import { pkceChallenge } from './protocol'
-import { resolveClientSettings } from './providers'
+import { resolveClientSettings, type ClientValues } from './providers'
 import { grantSeal } from './seal'
 import { createHostOAuth, type HostOAuthDeps } from './service'
 import { memoryOAuthStore } from './store'
@@ -38,7 +38,9 @@ const ENV = {
 const NOW = new Date('2026-12-04T12:00:00Z')
 const GSC = 'https://www.googleapis.com/auth/webmasters.readonly'
 
-function setup(opts: { env?: Record<string, string | undefined>; handlers?: Handler[]; active?: (id: string) => boolean } = {}) {
+function setup(
+  opts: { env?: Record<string, string | undefined>; apps?: Partial<Record<'google' | 'microsoft', ClientValues>>; handlers?: Handler[]; active?: (id: string) => boolean } = {},
+) {
   const store = memoryOAuthStore()
   const { f, calls } = fakeFetch(opts.handlers ?? [])
   let clock = NOW
@@ -48,6 +50,7 @@ function setup(opts: { env?: Record<string, string | undefined>; handlers?: Hand
     seal: grantSeal('master-key-for-tests'),
     fetch: f,
     env: opts.env ?? ENV,
+    apps: { read: async (p) => opts.apps?.[p] ?? null },
     origin: 'https://os.example.com',
     isActive: async (id) => (opts.active ? opts.active(id) : true),
     now: () => clock,
@@ -73,22 +76,49 @@ async function connect(host: ReturnType<typeof setup>['host'], moduleId = 'searc
 
 describe('client settings', () => {
   it('reads the generic names; a missing one is named', () => {
-    expect(resolveClientSettings('google', ENV)).toMatchObject({ configured: true, usesFormerNames: false })
-    expect(resolveClientSettings('google', { GOOGLE_OAUTH_CLIENT_ID: 'gid' })).toMatchObject({ configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'] })
+    expect(resolveClientSettings('google', ENV, null)).toMatchObject({ configured: true, usesFormerNames: false })
+    expect(resolveClientSettings('google', { GOOGLE_OAUTH_CLIENT_ID: 'gid' }, null)).toMatchObject({ configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'] })
   })
 
   it('accepts the former calendar names only when no generic name is set, and says so', () => {
     const former = { GOOGLE_CALENDAR_CLIENT_ID: 'gid', GOOGLE_CALENDAR_CLIENT_SECRET: 'gs' }
-    const r = resolveClientSettings('google', former)
+    const r = resolveClientSettings('google', former, null)
     expect(r).toMatchObject({ configured: true, usesFormerNames: true, values: { clientId: 'gid', clientSecret: 'gs' } })
   })
 
   it('refuses a half rename and conflicting values instead of guessing', () => {
-    const half = resolveClientSettings('google', { GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_CALENDAR_CLIENT_ID: 'gid', GOOGLE_CALENDAR_CLIENT_SECRET: 'gs' })
+    const half = resolveClientSettings('google', { GOOGLE_OAUTH_CLIENT_ID: 'gid', GOOGLE_CALENDAR_CLIENT_ID: 'gid', GOOGLE_CALENDAR_CLIENT_SECRET: 'gs' }, null)
     expect(half).toMatchObject({ configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'] })
-    const conflict = resolveClientSettings('google', { ...ENV, GOOGLE_CALENDAR_CLIENT_ID: 'other' })
+    const conflict = resolveClientSettings('google', { ...ENV, GOOGLE_CALENDAR_CLIENT_ID: 'other' }, null)
     expect(conflict.configured).toBe(false)
     expect(conflict.conflict).toMatch(/GOOGLE_OAUTH_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_ID differ/)
+  })
+})
+
+describe('client settings: Settings → Sign-in apps next to the server env', () => {
+  const stored: ClientValues = { clientId: 'gid', clientSecret: 'gsecret', tenant: null }
+
+  it('only the server: the env, source server; nothing: source null', () => {
+    expect(resolveClientSettings('google', ENV, null)).toMatchObject({ configured: true, source: 'server' })
+    expect(resolveClientSettings('google', {}, null)).toMatchObject({ configured: false, source: null, missing: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET'] })
+  })
+
+  it('only Settings: the stored app, source settings', () => {
+    expect(resolveClientSettings('google', {}, stored)).toMatchObject({ configured: true, source: 'settings', values: stored })
+  })
+
+  it('both with equal values: fine', () => {
+    expect(resolveClientSettings('google', ENV, stored)).toMatchObject({ configured: true, conflict: null, values: stored })
+  })
+
+  it('both with different values (or the server half set): a conflict naming the provider', () => {
+    for (const env of [{ ...ENV, GOOGLE_OAUTH_CLIENT_SECRET: 'other' }, { GOOGLE_OAUTH_CLIENT_ID: 'gid' }]) {
+      const r = resolveClientSettings('google', env, stored)
+      expect(r).toMatchObject({ configured: false, source: null, values: null })
+      expect(r.conflict).toBe('Google sign-in is set on the server and in Settings with different values; remove one')
+    }
+    const ms = resolveClientSettings('microsoft', ENV, { clientId: 'mid', clientSecret: 'msecret', tenant: 'my-directory' })
+    expect(ms.conflict).toMatch(/^Microsoft sign-in is set on the server and in Settings/)
   })
 })
 
@@ -131,10 +161,27 @@ describe('declaring and starting', () => {
     const err = await client.start({ ownerId: 'ana', provider: 'google', returnTo: '/x' }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(OAuthError)
     expect((err as OAuthError).code).toBe('not_configured')
-    expect((err as Error).message).toMatch(/Google sign-in is not configured: set GOOGLE_OAUTH_CLIENT_SECRET/)
+    expect((err as Error).message).toBe('Google sign-in is not set up yet: an admin adds it in Settings → Sign-in apps.')
     expect(await client.providers()).toEqual([
-      { provider: 'google', label: 'Google', configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'], usesFormerNames: false, conflict: null },
+      { provider: 'google', label: 'Google', configured: false, missing: ['GOOGLE_OAUTH_CLIENT_SECRET'], usesFormerNames: false, conflict: null, source: null },
     ])
+  })
+
+  it('signs in with the app stored in Settings when the server has none', async () => {
+    const { host } = setup({ env: {}, apps: { google: { clientId: 'stored-id', clientSecret: 'stored-secret', tenant: null } } })
+    const { client, u } = await connect(host)
+    expect(u.searchParams.get('client_id')).toBe('stored-id')
+    expect((await client.providers())[0]).toMatchObject({ configured: true, source: 'settings', conflict: null })
+  })
+
+  it('server and Settings with different values: refused naming the provider, neither is used', async () => {
+    const { host } = setup({ apps: { google: { clientId: 'other-id', clientSecret: 'gsecret', tenant: null } } })
+    const client = host.client('search-console', { providers: { google: { scopes: [GSC] } } })
+    await expect(client.start({ ownerId: 'ana', provider: 'google', returnTo: '/x' })).rejects.toThrow(
+      'Google sign-in is set on the server and in Settings with different values; remove one.',
+    )
+    expect((await client.providers())[0]).toMatchObject({ configured: false, source: null })
+  })
   })
 })
 

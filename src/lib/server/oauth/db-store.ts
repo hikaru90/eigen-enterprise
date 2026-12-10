@@ -1,7 +1,8 @@
+import type { OAuthAppRow, OAuthAppStore } from './apps'
 import type { GrantRow, OAuthStore, StateRow } from './store'
 import { and, eq, lt } from 'drizzle-orm'
 import type { AppDatabase } from '$lib/server/db/context'
-import { oauthGrants, oauthStates } from '$lib/server/db/oauth.schema'
+import { oauthApp, oauthGrants, oauthStates } from '$lib/server/db/oauth.schema'
 
 /** OAuthStore over Postgres (migration 0255; company-level tables, no RLS: the service decides). */
 
@@ -42,6 +43,24 @@ export function dbOAuthStore(db: AppDatabase): OAuthStore {
     async takeState(state, now) {
       const [r] = await db.delete(oauthStates).where(eq(oauthStates.state, state)).returning()
       return r && r.expiresAt > now ? (r as StateRow) : null
+    },
+  }
+}
+
+/** OAuthAppStore over Postgres (Settings → Sign-in apps, migration 0265). */
+export function dbOAuthAppStore(db: AppDatabase): OAuthAppStore {
+  return {
+    async get(provider) {
+      const [r] = await db.select().from(oauthApp).where(eq(oauthApp.provider, provider)).limit(1)
+      return (r as OAuthAppRow | undefined) ?? null
+    },
+    async put(row) {
+      const { provider: _p, ...replace } = row
+      await db.insert(oauthApp).values(row).onConflictDoUpdate({ target: oauthApp.provider, set: replace })
+    },
+    async remove(provider) {
+      const out = await db.delete(oauthApp).where(eq(oauthApp.provider, provider)).returning({ provider: oauthApp.provider })
+      return out.length > 0
     },
   }
 }

@@ -512,6 +512,8 @@ export const COMPANY_EXPORT_RULES: Record<string, TableRule> = {
   calendar_oauth_states: excluded('OAuth connects in flight (ten minutes)'),
   oauth_grants: fullWith('refresh_token_sealed', 'access_token_sealed'),
   oauth_states: excluded('OAuth sign-ins in flight (ten minutes)'),
+  // Settings → Sign-in apps (0265): the company's OAuth client per provider; its secret is sealed.
+  oauth_app: fullWith('client_secret_sealed'),
   calendar_sync_outbox: excluded('calendar changes waiting to be pushed to Google / Microsoft'),
 
   // --- Calls (a DM call is its participants’; a brain answer is the asker’s until shared) -

@@ -593,6 +593,8 @@ export const UI_PARITY: Record<string, UiParity> = {
   '/(nucleus)/settings/security ?/accept': tool('security.accept'),
   '/(nucleus)/settings/security ?/check': tool('security.check_now'),
   '/(nucleus)/settings/security ?/undoAccept': tool('security.undo_accept'),
+  '/(nucleus)/settings/sign-in-apps ?/clear': tool('settings.oauth_app_clear'),
+  '/(nucleus)/settings/sign-in-apps ?/save': tool('settings.oauth_app_set'),
   '/(nucleus)/settings/updates ?/update': tool('kernel.release_install'),
   '/api/approvals/[id] POST': tool('kernel.approvals_decide'),
   '/api/approvals/mode PUT': human(APPROVAL_MODE),

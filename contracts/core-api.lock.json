@@ -39917,6 +39917,329 @@
       "approval": {
         "always": false,
         "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.oauth_app_clear",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "cleared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cleared"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": "internal"
+      },
+      "auditClass": "mutate",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "clientSecret": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          },
+          "tenant": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "clientSecret",
+          "provider"
+        ],
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.oauth_app_set",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "clientId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "conflict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "provider": {
+            "enum": [
+              "google",
+              "microsoft"
+            ],
+            "type": "string"
+          },
+          "redirectUris": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scopes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "scope": {
+                  "type": "string"
+                },
+                "usedBy": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scope",
+                "usedBy"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "settings",
+                  "server"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tenant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "clientId",
+          "configured",
+          "conflict",
+          "hasSecret",
+          "label",
+          "missing",
+          "provider",
+          "redirectUris",
+          "scopes",
+          "source",
+          "tenant"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
+        "risk": null
+      },
+      "auditClass": "read",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "module": "kernel",
+      "name": "settings.oauth_apps_get",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "origin": {
+            "type": "string"
+          },
+          "providers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "configured": {
+                  "type": "boolean"
+                },
+                "conflict": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasSecret": {
+                  "type": "boolean"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "missing": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "provider": {
+                  "enum": [
+                    "google",
+                    "microsoft"
+                  ],
+                  "type": "string"
+                },
+                "redirectUris": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "scopes": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "scope": {
+                        "type": "string"
+                      },
+                      "usedBy": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "scope",
+                      "usedBy"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "settings",
+                        "server"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tenant": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "clientId",
+                "configured",
+                "conflict",
+                "hasSecret",
+                "label",
+                "missing",
+                "provider",
+                "redirectUris",
+                "scopes",
+                "source",
+                "tenant"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "origin",
+          "providers"
+        ],
+        "type": "object"
+      },
+      "permission": {
+        "roles": [
+          "admin"
+        ]
+      }
+    },
+    {
+      "approval": {
+        "always": false,
+        "gated": false,
         "risk": null
       },
       "auditClass": "read",

@@ -1,3 +1,4 @@
+import type { OAuthApps } from './apps'
 import type { GrantSeal } from './seal'
 import type { GrantRow, OAuthStore } from './store'
 import { randomUUID } from 'node:crypto'
@@ -65,6 +66,8 @@ export type OAuthProviderStatus = {
   missing: string[]
   usesFormerNames: boolean
   conflict: string | null
+  /** Where the client comes from: Settings → Sign-in apps or the server env (null: not set up, or conflicting). */
+  source: 'settings' | 'server' | null
 }
 
 export type ImportGrantInput = {
@@ -116,6 +119,8 @@ export type HostOAuthDeps = {
   seal: GrantSeal
   fetch: Fetch
   env: Env
+  /** The apps admins stored in Settings → Sign-in apps (the second source next to env). */
+  apps: OAuthApps
   /** The console origin the callback URLs are built on. */
   origin: string
   /** Whether a module is switched on (a switched-off module's sign-in does not finish). */
@@ -159,6 +164,9 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
   const nowOf = (d: HostOAuthDeps) => (d.now ? d.now() : new Date())
   const idOf = (d: HostOAuthDeps) => (d.newId ? d.newId() : randomUUID())
 
+  const settingsOf = async (d: HostOAuthDeps, provider: OAuthProviderId) => resolveClientSettings(provider, d.env, await d.apps.read(provider))
+  const configOf = async (d: HostOAuthDeps, provider: OAuthProviderId) => clientConfig(provider, await settingsOf(d, provider))
+
   function declared(moduleId: string, provider: OAuthProviderId): OAuthProviderDeclaration {
     const decl = declarations.get(moduleId)?.providers[provider]
     if (!decl) throw new OAuthError('invalid', `Module ${moduleId} did not declare ${provider} sign-in`)
@@ -174,7 +182,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       return d.seal.open(g.accessTokenSealed, g.id, 'access')
     }
     const refresh = d.seal.open(g.refreshTokenSealed, g.id, 'refresh')
-    const t = await refreshAccess(clientConfig(provider, d.env), refresh, g.scopes, d.fetch, at)
+    const t = await refreshAccess(await configOf(d, provider), refresh, g.scopes, d.fetch, at)
     await d.store.updateGrantTokens(g.id, {
       accessTokenSealed: d.seal.seal(t.accessToken, g.id, 'access'),
       accessExpiresAt: t.expiresAt,
@@ -193,10 +201,12 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
         moduleId,
         async providers() {
           const d = await depsOf()
-          return providersOf().map((p) => {
-            const s = resolveClientSettings(p, d.env)
-            return { provider: p, label: PROVIDER_LABEL[p], configured: s.configured, missing: s.missing, usesFormerNames: s.usesFormerNames, conflict: s.conflict }
-          })
+          return Promise.all(
+            providersOf().map(async (p) => {
+              const s = await settingsOf(d, p)
+              return { provider: p, label: PROVIDER_LABEL[p], configured: s.configured, missing: s.missing, usesFormerNames: s.usesFormerNames, conflict: s.conflict, source: s.source }
+            }),
+          )
         },
         async start(input) {
           const provider = parseProvider(input.provider)
@@ -204,7 +214,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
           checkReturnTo(input.returnTo)
           if (!input.ownerId) throw new OAuthError('invalid', 'A sign-in needs the person it is for')
           const d = await depsOf()
-          const cfg = clientConfig(provider, d.env)
+          const cfg = await configOf(d, provider)
           if (!d.origin.trim()) throw new Error('oauth: the console origin (ORIGIN) is not set, so there is no callback URL')
           const redirectUri = new URL(decl.callbackPath ?? genericCallbackPath(provider), d.origin).href
           const scopes = [...new Set([...identityScopes(provider), ...decl.scopes])]
@@ -264,7 +274,7 @@ export function createHostOAuth(depsOf: () => Promise<HostOAuthDeps>): HostOAuth
       if (!declaration || !(await d.isActive(st.moduleId))) {
         throw new OAuthError('unavailable', `Module ${st.moduleId} is not running, so its sign-in can't finish: switch it on and start connecting again.`)
       }
-      const cfg = clientConfig(provider, d.env)
+      const cfg = await configOf(d, provider)
       const tokens = await exchangeCode(cfg, { code: input.code, verifier: st.codeVerifier, redirectUri: st.redirectUri, scopes: st.scopes }, d.fetch, at)
       const email = await accountEmail(provider, tokens, d.fetch)
       const existing = await d.store.grant(st.moduleId, st.ownerId, provider)

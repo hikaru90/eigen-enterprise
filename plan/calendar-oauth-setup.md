@@ -14,8 +14,14 @@ Console host below: `os.cerberusblue.com`. Use your console host if it differs.
 | `/api/oauth/google/callback`, `/api/oauth/microsoft/callback` | every module (the generic callback) |
 | `/api/calendar/oauth/google/callback`, `/api/calendar/oauth/microsoft/callback` | Calendar (kept from K5/K6, so existing setups keep working) |
 
-**Settings.** The host reads these from the os workload's env at use time (`ee secret set os <NAME>`
-declares and sets one; the workload gets it on its next deploy):
+**Where the client goes.** An admin pastes each provider's client in **Settings → Sign-in apps**
+(tool `settings.oauth_app_set`; `settings.oauth_apps_get` shows per provider whether it is set up, the
+exact redirect URIs on this instance's origin and the scopes to allow; `settings.oauth_app_clear`
+removes it). The client secret is sealed with a key derived from `TENANT_MASTER_KEY` and never shown
+again. Setting and removing are human-only.
+
+**Server alternative.** The host also reads these from the os workload's env at use time
+(`ee secret set os <NAME>` declares and sets one; the workload gets it on its next deploy):
 
 | Setting | Provider |
 |---|---|
@@ -29,9 +35,14 @@ names to the same values, then remove the former ones. A generic name set next t
 different value is refused ("… differ"), never guessed; setting only some generic names switches that
 provider to the generic names (the rest are reported missing).
 
-Until a provider's settings are all set, Connect for it fails loud with "<Provider> sign-in is not
-configured: set <the missing names>", and Calendar's settings show the same (`calendar.connections_list`
-→ `providers`). Tokens are sealed with a key derived from `TENANT_MASTER_KEY` (already set on every install).
+**Both sources, no silent precedence:** only Settings → used; only the server env → used (boxes set
+up before Settings → Sign-in apps keep working); both with equal values → fine; both with different
+values → refused, "<Provider> sign-in is set on the server and in Settings with different values;
+remove one" (clear it in Settings, or remove the env secret).
+
+Until a provider is set up, Connect for it fails loud with "<Provider> sign-in is not set up yet: an
+admin adds it in Settings → Sign-in apps.", and Calendar's settings show it (`calendar.connections_list`
+→ `providers`, with the env names still unset in `missing`). Tokens are sealed with a key derived from `TENANT_MASTER_KEY` (already set on every install).
 
 ## Google (Google Calendar API)
 
@@ -45,13 +56,10 @@ configured: set <the missing names>", and Calendar's settings show the same (`ca
    - Application type: **Web application**, name "eigenEnterprise".
    - **Authorized redirect URIs:** `https://os.cerberusblue.com/api/oauth/google/callback` and `https://os.cerberusblue.com/api/calendar/oauth/google/callback`
    - Create → copy **Client ID** and **Client secret**.
-5. On the server:
-   ```bash
-   printf '%s' '<client id>' | ee secret set os GOOGLE_OAUTH_CLIENT_ID
-   ```
-   ```bash
-   printf '%s' '<client secret>' | ee secret set os GOOGLE_OAUTH_CLIENT_SECRET
-   ```
+5. In eigenEnterprise: **Settings → Sign-in apps → Google** → paste the **Client ID** and **Client secret** → Save.
+   (Server alternative, instead of Settings, never both with different values:
+   `printf '%s' '<client id>' | ee secret set os GOOGLE_OAUTH_CLIENT_ID` and
+   `printf '%s' '<client secret>' | ee secret set os GOOGLE_OAUTH_CLIENT_SECRET`.)
 
 Note: this is a separate client from signing in to eigenEnterprise with Google (`GOOGLE_CLIENT_ID`), so that sign-in keeps its narrow scopes.
 
@@ -64,17 +72,12 @@ Note: this is a separate client from signing in to eigenEnterprise with Google (
    - Register → copy **Application (client) ID** and **Directory (tenant) ID**.
 2. **API permissions → Add a permission → Microsoft Graph → Delegated permissions:** `Calendars.ReadWrite`, `offline_access`, `User.Read` → Add. In a work tenant, **Grant admin consent** if your admin requires it.
 3. **Certificates & secrets → Client secrets → New client secret** (24 months) → copy the **Value** right away (it's shown once). Put a reminder in your calendar to renew it before it expires.
-4. On the server:
-   ```bash
-   printf '%s' '<application id>' | ee secret set os MICROSOFT_OAUTH_CLIENT_ID
-   ```
-   ```bash
-   printf '%s' '<secret value>' | ee secret set os MICROSOFT_OAUTH_CLIENT_SECRET
-   ```
-   ```bash
-   printf '%s' 'common' | ee secret set os MICROSOFT_OAUTH_TENANT
-   ```
-   (`common` for "any directory + personal accounts"; your tenant id for "this directory only".)
+4. In eigenEnterprise: **Settings → Sign-in apps → Microsoft** → paste the **Application (client) ID**,
+   the secret **Value** and the tenant → Save. Tenant: `common` for "any directory + personal accounts";
+   your tenant id for "this directory only".
+   (Server alternative, instead of Settings, never both with different values: `ee secret set os` for
+   `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET` and `MICROSOFT_OAUTH_TENANT`, each as
+   `printf '%s' '<value>' | ee secret set os <NAME>`.)
 
 ## Push notifications from the providers (v2, not built)
 

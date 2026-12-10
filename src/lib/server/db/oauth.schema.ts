@@ -36,3 +36,18 @@ export const oauthStates = pgTable('oauth_states', {
   returnTo: text('return_to').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 })
+
+/**
+ * The company's OAuth client per provider as an admin pasted it in Settings → Sign-in apps
+ * (migration 0265). The secret is sealed (src/lib/server/oauth/seal.ts appSeal); the env
+ * (`ee secret set os`) is the server-side alternative, see src/lib/server/oauth/providers.ts.
+ */
+export const oauthApp = pgTable('oauth_app', {
+  provider: text('provider', { enum: ['google', 'microsoft'] }).primaryKey(),
+  clientId: text('client_id').notNull(),
+  clientSecretSealed: text('client_secret_sealed').notNull(),
+  /** Microsoft only: `common` or the directory (tenant) id. */
+  tenant: text('tenant'),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+})
