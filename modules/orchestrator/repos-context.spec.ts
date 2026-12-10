@@ -87,6 +87,20 @@ describe('orchestrator turns carry the block (through the port, never an import 
     expect(fx.inputs[0]!.ownerText).toBe('what is happening on the shop?')
   })
 
+  it('sends the block once per conversation and again only when it changed (assistant cost ÷10)', async () => {
+    let repos = [repo({ fullName: 'kindred/shop' })]
+    const fx = fixture(async () => repos)
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'one', undefined, AS_OWNER)
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'two', undefined, AS_OWNER)
+    // Another conversation gets its own copy.
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's2', 'three', undefined, AS_OWNER)
+    repos = [repo({ fullName: 'kindred/shop' }), repo({ fullName: 'kindred/app' })]
+    await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'four', undefined, AS_OWNER)
+    expect(fx.inputs.map((i) => i.input.startsWith('[connected GitHub repos]\n'))).toEqual([true, false, true, true])
+    expect(fx.inputs[1]).toEqual({ input: 'two' })
+    expect(fx.inputs[3]!.input).toContain('kindred/app')
+  })
+
   it('plugin off or nothing synced (the port answers []) → the turn is untouched', async () => {
     const fx = fixture(async () => [])
     await fx.runtime.dispatch(ORCHESTRATOR_AGENT_ID, 's1', 'hello', undefined, AS_OWNER)

@@ -1623,6 +1623,35 @@ describe('eigenInference on Opper (PLATFORM_LLM_PROVIDER=opper)', () => {
     expect(sent(fetchMock).model).toBe('alibaba:eu/qwen3.8-flash')
   })
 
+  it('keeps a conversation on one Opper upstream: prompt_cache_key + X-Session-Affinity from the caller session, none without one', async () => {
+    const fetchMock = vi.fn(async () => json({ usage: { cost: 0.001 }, choices: [] }))
+    vi.stubGlobal('fetch', fetchMock)
+    await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }], aiSessionId: 'conv-7' })
+    await llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }] })
+    expect(sent(fetchMock, 0).prompt_cache_key).toBe('conv-7')
+    expect((fetchMockInit(fetchMock, 0)?.headers as Record<string, string>)['X-Session-Affinity']).toBe('conv-7')
+    expect(sent(fetchMock, 1)).not.toHaveProperty('prompt_cache_key')
+    expect(fetchMockInit(fetchMock, 1)?.headers as Record<string, string>).not.toHaveProperty('X-Session-Affinity')
+  })
+
+  it('does not send a request again that failed with a non-transient 4xx', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: 'bad request' }), { status: 400 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }] }),
+    ).rejects.toThrow(/LLM HTTP 400/)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('still retries a rate limit (429) up to three attempts', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: 'slow down' }), { status: 429 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      llmChatCompletion({ userId: 'u1', task: 'assistant.turn', messages: [{ role: 'user', content: 'hi' }] }),
+    ).rejects.toThrow(/LLM HTTP 429/)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
   it('describes the chat model as Opper routes it', async () => {
     await expect(describeChatModel('u1')).resolves.toMatchObject({ provider: 'platform', model: 'mistral/deepseek-v4-1-flash-1017', gatewayHost: 'api.opper.ai' })
   })

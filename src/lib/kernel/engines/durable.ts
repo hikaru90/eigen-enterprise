@@ -295,6 +295,90 @@ async function kernelToolOutcome(
   }
 }
 
+/** At most this many tool calls run in one turn (one dispatch); a runaway loop stops there. */
+export const MAX_TOOL_CALLS_PER_TURN = 40
+
+/**
+ * Per-dispatch bookkeeping of the tool calls of one turn (owner, 2026-12-10: limit retries, track
+ * errors). Keys are structure only — the tool name and its arguments as canonical JSON — never
+ * the meaning of anything.
+ */
+type TurnToolLedger = {
+  calls: number
+  /**
+   * tool + canonical args → the error the call returned, since the turn's last successful call. A
+   * success clears it: it may have changed what the failed call depends on (the self-repair flow —
+   * kernel.module_activate, then the same call again — must still work).
+   */
+  failed: Map<string, { code: string; message: string }>
+}
+
+/** JSON with object keys sorted, so the same arguments in another key order are the same call. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value ?? null)
+}
+
+function isToolError(outcome: unknown): outcome is { status: 'error'; code: string; message: string } {
+  return (
+    !!outcome &&
+    typeof outcome === 'object' &&
+    (outcome as { status?: unknown }).status === 'error' &&
+    typeof (outcome as { code?: unknown }).code === 'string'
+  )
+}
+
+/**
+ * The turn's guard in front of every tool execution: the same call (tool + arguments) that
+ * already failed — with no successful call since — is not run again; the model gets the earlier error back with the
+ * instruction to change something — and past MAX_TOOL_CALLS_PER_TURN nothing more runs. Both
+ * answers are structured tool errors (the model explains or changes course); each failure is
+ * logged with its tool and code (metadata only, never arguments or results).
+ */
+async function guardedToolCall(
+  ledger: TurnToolLedger,
+  agentId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+  run: () => Promise<unknown>,
+): Promise<unknown> {
+  const key = `${toolName}\u0000${canonicalJson(args)}`
+  const earlier = ledger.failed.get(key)
+  if (earlier) {
+    console.warn('[durable] repeated failing tool call refused', { agent: agentId, tool: toolName, code: earlier.code })
+    return {
+      status: 'error',
+      tool: toolName,
+      code: 'repeated_failed_call',
+      message: `This exact call already failed in this turn (${earlier.code}: ${earlier.message}). It was not run again. Change the arguments, use another tool, or tell the person what is missing.`,
+    }
+  }
+  if (ledger.calls >= MAX_TOOL_CALLS_PER_TURN) {
+    console.warn('[durable] tool call budget of the turn used up', { agent: agentId, tool: toolName, calls: ledger.calls })
+    return {
+      status: 'error',
+      tool: toolName,
+      code: 'turn_tool_budget_used',
+      message: `This turn already ran ${MAX_TOOL_CALLS_PER_TURN} tool calls; no more run in it. Answer with what you have and say what is still open.`,
+    }
+  }
+  ledger.calls++
+  const outcome = await run()
+  if (isToolError(outcome)) {
+    ledger.failed.set(key, { code: outcome.code, message: outcome.message })
+    console.warn('[durable] tool call failed', { agent: agentId, tool: toolName, code: outcome.code })
+  } else {
+    ledger.failed.clear()
+  }
+  return outcome
+}
+
 /**
  * One tool's bridge execute, shown on the surface as a step (proposal 6b91931f): a
  * `tool.preview` before it runs and a `tool.finished` after, both with secret-free
@@ -303,6 +387,7 @@ async function kernelToolOutcome(
 function bridgeExecute(
   toolName: string,
   ctx: EngineContext,
+  ledger: TurnToolLedger,
 ): (args: Record<string, unknown>) => Promise<unknown> {
   return async (args) => {
     const stepId = randomUUID()
@@ -313,10 +398,12 @@ function bridgeExecute(
       tool: target.tool,
       inputSummary: summarizeToolInput(target.input),
     })
-    const outcome = await kernelToolOutcome(
-      toolName,
-      () => ctx.executeTool(toolName, args),
-      (approvalId, tool) => emitSurfaceEvent(ctx, { type: 'approval.required', tool, approvalId }),
+    const outcome = await guardedToolCall(ledger, ctx.agent.id, toolName, args, () =>
+      kernelToolOutcome(
+        toolName,
+        () => ctx.executeTool(toolName, args),
+        (approvalId, tool) => emitSurfaceEvent(ctx, { type: 'approval.required', tool, approvalId }),
+      ),
     )
     const result = summarizeToolResult(outcome)
     const artifact = result.failed ? null : artifactOfToolOutcome(target.tool, outcome)
@@ -395,12 +482,18 @@ export class DurableLoopEngine implements LoopEngine {
 
   /** The person's conversation for (agent, session), configured with this dispatch's tool bridge. */
   private openConversation(sessionId: string, ctx: EngineContext): Promise<DurableEngineConversation> {
-    const tools: DurableBridgeToolSpec[] = ctx.listTools().map((listing: EngineToolListing) => ({
-      name: listing.name,
-      description: listing.summary,
-      parametersJsonSchema: listing.inputJsonSchema as Record<string, unknown>,
-      execute: bridgeExecute(listing.name, ctx),
-    }))
+    // One ledger per dispatch (one turn): the repeat and budget guards count this turn's calls only.
+    const ledger: TurnToolLedger = { calls: 0, failed: new Map() }
+    // Sorted by name: the tool list is part of every request's cached prefix, so its order must
+    // not depend on the order modules happened to register in (a reorder re-sends every tool).
+    const tools: DurableBridgeToolSpec[] = [...ctx.listTools()]
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .map((listing: EngineToolListing) => ({
+        name: listing.name,
+        description: listing.summary,
+        parametersJsonSchema: listing.inputJsonSchema as Record<string, unknown>,
+        execute: bridgeExecute(listing.name, ctx, ledger),
+      }))
     return this.harness.conversation({
       conversationKey: durableConversationKey(ctx.agent.id, sessionId),
       agentId: ctx.agent.id,

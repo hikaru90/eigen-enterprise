@@ -188,3 +188,18 @@ export class LlmTimeoutError extends Error {
 export function isLlmTimeoutError(e: unknown): boolean {
   return inCauseChain(e, LlmTimeoutError)
 }
+
+/**
+ * Whether a failed gateway attempt may succeed when sent again unchanged (owner, 2026-12-10:
+ * limit retries, no blind repeats). By status code, never by message text: a timeout, a dropped
+ * connection, 408/409/425/429 and 5xx are transient; any other 4xx (bad request, auth, payment,
+ * unknown model, prompt too long) fails the same way every time, so it is not sent again. A reply
+ * the provider cut short below our budget is a provider glitch and is retried.
+ */
+export function isTransientLlmFailure(err: unknown): boolean {
+  if (err instanceof LlmHttpError) {
+    return err.status === 408 || err.status === 409 || err.status === 425 || err.status === 429 || err.status >= 500
+  }
+  if (err instanceof LlmNotConfiguredError) return false
+  return true
+}

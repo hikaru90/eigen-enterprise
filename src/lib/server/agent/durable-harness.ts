@@ -64,6 +64,36 @@ import {
 /** Tools of one installed kernel bridge extension (replaced in place per dispatch). */
 const KERNEL_TOOL_EXTENSION = 'ee-kernel-tools'
 
+/**
+ * Cost settings of every durable conversation (owner, 2026-12-10: assistant cost ÷10).
+ *
+ * - Compaction: pi-durable's defaults compact in the background only above ~80k tokens (128k
+ *   window − 16k reserve − 32k background margin), so a chat's context saw-toothed between ~20k
+ *   and ~80k and every model call re-sent ~50k tokens. Background compaction now starts at ~48k
+ *   (112k blocking − 64k) and keeps ~16k of recent turns verbatim; the window and the reserve stay.
+ * - Retry: off. The gateway already retries transient failures (llm-client, up to 3 attempts);
+ *   a durable retry on top repeated the same failing request up to 4 × 3 times.
+ */
+export const DURABLE_COST_SETTINGS = {
+  compaction: { backgroundTokens: 64_000, keepRecentTokens: 16_000 },
+  retry: { enabled: false },
+} as const
+
+/**
+ * A tool result the model sees is at most this many characters (~6k tokens). It stays in the
+ * conversation until compaction, so one large read (a long document, a web page, a big list) was
+ * re-sent on every later model call. A longer result is cut, and the cut is said in the result
+ * itself — the model asks for less (a narrower query, a page or range, a limit) when it needs more.
+ */
+export const MAX_TOOL_RESULT_CHARS = 24_000
+
+/** The model-visible text of a tool result: its JSON, cut at MAX_TOOL_RESULT_CHARS with the cut stated. */
+export function toolResultText(result: unknown): string {
+  const text = JSON.stringify(result ?? null)
+  if (text.length <= MAX_TOOL_RESULT_CHARS) return text
+  return `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n[result cut: the first ${MAX_TOOL_RESULT_CHARS} of ${text.length} characters are shown. To see more, call the tool again asking for less — a narrower query, one page or range, or a limit.]`
+}
+
 const LOCK_POLL_MS = 100
 /**
  * Long enough to outlast a blue-green handover: the old slot holds the lock
@@ -326,6 +356,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
     {
       models,
       registry,
+      settings: DURABLE_COST_SETTINGS,
       onReport:
         deps.onReport ??
         ((error: unknown) => {
@@ -398,7 +429,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
             tool: spec.name,
             args: args as Record<string, unknown>,
           })
-          return { output: [{ type: 'text', text: JSON.stringify(result ?? null) }] }
+          return { output: [{ type: 'text', text: toolResultText(result) }] }
         }
         const bridge = activeBridges.get(conversationId)
         const own = bridge?.get(spec.name)
@@ -410,7 +441,7 @@ async function openLocked(deps: DurableHarnessDeps, stateDir: string): Promise<D
           )
         }
         const result = await own.execute(args as Record<string, unknown>)
-        return { output: [{ type: 'text', text: JSON.stringify(result ?? null) }] }
+        return { output: [{ type: 'text', text: toolResultText(result) }] }
       },
     })
   }
