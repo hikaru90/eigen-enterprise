@@ -23,6 +23,7 @@ import {
   chainIndex,
   chainSteps,
   defaultFlowGraph,
+  END_NODE_ID,
   entryNodeId,
   flowGraph,
   flowSteps,
@@ -702,11 +703,9 @@ export class AudienceService {
   async bulkRemoveContacts(listId: string, by: { ids: string[] } | { emails: string[] }): Promise<number> {
     await this.getList(listId)
     const db = await this.db()
-    const match =
-      'ids' in by
-        ? inArray(mailContacts.id, by.ids.filter((id) => UUID.test(id)))
-        : inArray(mailContacts.email, by.emails.map(normalizeEmail))
-    if (('ids' in by ? by.ids : by.emails).length === 0) return 0
+    const values = 'ids' in by ? by.ids.filter((id) => UUID.test(id)) : by.emails.map(normalizeEmail)
+    if (values.length === 0) return 0
+    const match = 'ids' in by ? inArray(mailContacts.id, values) : inArray(mailContacts.email, values)
     const rows = await db
       .delete(mailContacts)
       .where(and(eq(mailContacts.listId, listId), match))
@@ -826,6 +825,9 @@ export class AudienceService {
   // ─── flows ─────────────────────────────────────────────────────────────────
 
   private parseGraph(row: FlowRow): FlowGraph {
+    // A flow an older release created after migration 0270 (a rollback) has steps only:
+    // the same carry-over the migration did for the flows before it.
+    if (row.graph === null) return chainGraph(flowSteps.parse(row.steps))
     const parsed = flowGraph.safeParse(row.graph)
     if (!parsed.success) throw new Error(`mail_flows ${row.id}: stored graph is invalid: ${parsed.error.message}`)
     return parsed.data
@@ -963,8 +965,25 @@ export class AudienceService {
   }
 
   /** Moves an enrollment to a node (stepIndex follows for an older release). */
-  private moveTo(e: EnrollmentRow, graph: FlowGraph, nodeId: string | null): Promise<EnrollmentRow> {
+  private moveTo(e: EnrollmentRow, graph: FlowGraph, nodeId: string): Promise<EnrollmentRow> {
     return this.setEnrollment(e.id, { currentNodeId: nodeId, stepIndex: chainIndex(graph, nodeId), waitUntil: null })
+  }
+
+  /** Done: the path ended (an end node, or a step that leads nowhere). */
+  private async complete(e: EnrollmentRow, graph: FlowGraph, nodeId: string | null): Promise<void> {
+    e = await this.setEnrollment(e.id, { status: 'completed', waitUntil: null, stepIndex: chainIndex(graph, null) })
+    await this.log(e, 'completed', nodeId)
+  }
+
+  /**
+   * The node an enrollment is at. One an older release started after migration
+   * 0270 (a rollback) has only its step index: the node of that step, as the
+   * migration carried over the enrollments before it.
+   */
+  private nodeOf(e: EnrollmentRow, flow: FlowRow, graph: FlowGraph): string {
+    if (e.currentNodeId !== null) return e.currentNodeId
+    const steps = flowSteps.safeParse(flow.steps)
+    return (steps.success ? steps.data[e.stepIndex]?.id : undefined) ?? (chainSteps(graph)?.[e.stepIndex]?.id ?? END_NODE_ID)
   }
 
   /** A newly subscribed contact enters every active flow its list triggers (once per flow). */
@@ -981,13 +1000,15 @@ export class AudienceService {
       const first = entryNodeId(graph)
       const [e] = await db
         .insert(mailFlowEnrollments)
-        .values({ id: randomUUID(), flowId: flow.id, contactId: contact.id, currentNodeId: first, stepIndex: chainIndex(graph, first) })
+        .values({ id: randomUUID(), flowId: flow.id, contactId: contact.id, currentNodeId: first ?? END_NODE_ID, stepIndex: chainIndex(graph, first) })
         .onConflictDoNothing()
         .returning()
       if (!e) continue
       await this.log(e, 'entered', null, { email: contact.email })
-      await this.deps.enqueue(FLOW_STEP_JOB, { enrollmentId: e.id }, this.now(), `flow:${e.id}:start`)
       n += 1
+      // A trigger that leads nowhere: the person is done at once (Owlery's enrollContact).
+      if (first === null) await this.complete(e, graph, null)
+      else await this.deps.enqueue(FLOW_STEP_JOB, { enrollmentId: e.id }, this.now(), `flow:${e.id}:start`)
     }
     return n
   }
@@ -1008,11 +1029,10 @@ export class AudienceService {
     for (let guard = 0; guard < 200; guard++) {
       const contact = await this.getContact(e.contactId)
       if (!contact) return
-      const action = nextAction(graph, { nodeId: e.currentNodeId, waitUntil: e.waitUntil }, contact, this.now())
+      const action = nextAction(graph, { nodeId: this.nodeOf(e, flow, graph), waitUntil: e.waitUntil }, contact, this.now())
       switch (action.type) {
         case 'complete':
-          e = await this.setEnrollment(e.id, { status: 'completed', waitUntil: null, stepIndex: chainIndex(graph, null) })
-          await this.log(e, 'completed', action.nodeId)
+          await this.complete(e, graph, action.nodeId)
           return
         case 'exit':
           await this.setEnrollment(e.id, { status: 'exited' })
@@ -1027,6 +1047,10 @@ export class AudienceService {
           await this.deps.enqueue(FLOW_STEP_JOB, { enrollmentId: e.id }, action.until, waitKey(e.id, e.currentNodeId ?? 'none', action.until))
           return
         case 'advance':
+          if (action.to === null) {
+            await this.complete(e, graph, action.from.id)
+            return
+          }
           e = await this.moveTo(e, graph, action.to)
           continue
         case 'send': {
@@ -1052,6 +1076,10 @@ export class AudienceService {
             }
             await this.log(e, 'error', node.id, { message: err instanceof Error ? err.message : String(err), retrying: true })
             throw err
+          }
+          if (action.next === null) {
+            await this.complete(e, graph, node.id)
+            return
           }
           e = await this.moveTo(e, graph, action.next)
           continue
