@@ -9,7 +9,7 @@ import { CALLS_NOTIFY_CHANNEL, dbCallsStore } from './db-store'
 import { CallsError } from './errors'
 import { CallsHub } from './hub'
 import { liveRoomControl, livekitConfig } from './livekit'
-import { createCallsService, type CallRingNotice, type CallsCalendar, type CallSpeech, type CallsService } from './service'
+import { createCallsService, type CallAgendaJudge, type CallRingNotice, type CallsCalendar, type CallSpeech, type CallsService } from './service'
 import { RING_TIMEOUT_MS } from './state'
 import { dbTranscriptStore } from './transcript-db-store'
 
@@ -87,6 +87,25 @@ const liveRing: CallRingNotice = {
       await pushToPerson(u, { clear: ringTag(callId) })
     })
   },
+  /**
+   * Wish round 12-10: people are in a scheduled call these invitees are not in. Skipped for whoever
+   * switched the alert off (notifications.settings_set callWaitingAlertsEnabled) or is on Do not disturb;
+   * the in-app jingle decides the same in the browser.
+   */
+  async waiting({ call, userIds }) {
+    const [{ pushToPerson }, { memberUiLocale }, { waitingNotification }, { loadCallWaitingAlertsEnabled }, { presence }] = await Promise.all([
+      import('$lib/server/push/person'),
+      import('$lib/server/members/language-db'),
+      import('./ring-push'),
+      import('$lib/server/settings/notification-settings'),
+      import('$lib/server/presence'),
+    ])
+    const tracker = await presence()
+    await eachPerson(userIds, async (u) => {
+      if (!(await loadCallWaitingAlertsEnabled(u)) || tracker.get(u).doNotDisturb) return
+      await pushToPerson(u, waitingNotification(call, u, await memberUiLocale(u)))
+    })
+  },
 }
 
 async function eachPerson(userIds: string[], send: (userId: string) => Promise<void>): Promise<void> {
@@ -133,6 +152,17 @@ export function calendarOverPort(get: <T>(name: string) => Promise<T>): CallsCal
   }
 }
 
+/** Wish round 12-10: Jev decides per open agenda point (enforced, no current judge). */
+const liveAgendaJudge: CallAgendaJudge = async ({ requestedBy, items }) => {
+  const { decideMany } = await import('$lib/server/decisions/decide')
+  const { callsAgendaPointDone } = await import('./decision-kinds')
+  const results = await decideMany(callsAgendaPointDone, items.map((input) => ({ input })), { requestedBy, judge: { none: true } })
+  return results.map((r) => {
+    if (r.outcome !== 'decided') throw new Error(`calls.agenda_point_done: expected a decision, got ${r.outcome}`)
+    return r.choice
+  })
+}
+
 const liveCallBrain: CallBrain = {
   answer: (input) => brainCall(() => liveBrain.answer(input)),
   recap: (input) => brainCall(() => liveBrain.recap(input)),
@@ -172,6 +202,7 @@ export function callsService(ports: CallsPorts): Promise<CallsService> {
       origin: () => normalizeAuthOrigin(env.ORIGIN),
       companyName: () => foundingCompanyName(),
       ring: liveRing,
+      agendaJudge: liveAgendaJudge,
     })
     const sweep = setInterval(() => {
       service.expireRinging().catch((err) => console.error('[calls] ring-timeout sweep failed', err))

@@ -15,6 +15,7 @@
   import { ASSISTANT_PREFILL, mediaUrl, socialApi, type SocialApi } from './social-api'
   import SocialGraphicView from './social-graphic.svelte'
   import { renderPdfFirstPage, renderPdfPages, type PdfPages, type PdfThumbnail } from './social-pdf'
+  import Play from '@lucide/svelte/icons/play'
   import SocialPdfThumb from './social-pdf-thumb.svelte'
   import SocialPostEditor from './social-post-editor.svelte'
   import SocialUploadDialog from './social-upload-dialog.svelte'
@@ -210,7 +211,21 @@
                     />
                   </div>
                 {:else if post.media[0]?.mime.startsWith('video/')}
-                  <span class="text-xs text-muted-foreground">{m.brand_social_video()}</span>
+                  <!-- The video's own first frame as the poster (#t=0.1, metadata only): works for every post, no thumbnail stored. -->
+                  <div class="relative size-full" data-testid="social-video-thumb">
+                    <video
+                      class="pointer-events-none size-full object-cover"
+                      src="{mediaUrl(post.media[0].id)}#t=0.1"
+                      preload="metadata"
+                      muted
+                      playsinline
+                      aria-label={m.brand_social_video()}
+                    ></video>
+                    <span
+                      class="pointer-events-none absolute inset-0 m-auto flex size-9 items-center justify-center rounded-full bg-black/55 text-white"
+                      aria-hidden="true"><Play class="size-4 translate-x-px fill-current" /></span
+                    >
+                  </div>
                 {:else if post.media[0]?.mime === 'application/pdf'}
                   <SocialPdfThumb url={mediaUrl(post.media[0].id)} render={pdfThumb} />
                 {:else if post.media[0]}

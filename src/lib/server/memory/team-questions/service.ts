@@ -111,6 +111,8 @@ export class TeamQuestionError extends Error {
 }
 
 export const QUESTIONS_URL = '/m/memory/questions'
+/** Where a notification about one question opens: the person's open questions, scrolled to that one. */
+export const questionHref = (id: string) => `${QUESTIONS_URL}?for=me#question-${id}`
 export const FORMER_MEMBER = 'A former member'
 /** The asker shown for a question the company brain asked (the UI translates it via askedByBrain). */
 export const COMPANY_BRAIN = 'The company brain'
@@ -271,11 +273,12 @@ async function audienceIds(d: TeamQuestionDeps, q: TeamQuestion, groups: Questio
     q.audienceKind === 'company'
       ? (await d.directory.list()).map((p) => p.id)
       : [...groups.filter((g) => q.audienceGroupIds.includes(g.id)).flatMap((g) => g.memberIds), ...q.audienceUserIds]
-  return [...new Set(ids)].filter((id) => id !== q.authorId)
+  // The company brain runs under the owner's id: a brain question put to the owner still reaches them.
+  return [...new Set(ids)].filter((id) => q.createdVia === 'system' || id !== q.authorId)
 }
 
 async function notifyAudience(d: TeamQuestionDeps, q: TeamQuestion, groups: QuestionGroup[], authorName: string): Promise<void> {
-  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: QUESTIONS_URL, tag: `question-${q.id}` }
+  const n: QuestionNotification = { title: `${q.createdVia === 'system' ? COMPANY_BRAIN : authorName} asks`, body: q.text, url: questionHref(q.id), tag: `question-${q.id}` }
   for (const userId of await audienceIds(d, q, groups)) {
     try {
       await d.notify(userId, n)

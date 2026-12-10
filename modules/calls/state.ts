@@ -1,3 +1,4 @@
+import type { AgendaPoint } from './agenda'
 import type { CallContextKind, CallRecord, CallState, Guest, Participant } from './store'
 import { CallsError } from './errors'
 
@@ -59,6 +60,8 @@ export type NewCallInput = {
   window?: { start: Date; end: Date } | null
   /** Another provider's call link (windowed meetings only). */
   externalUrl?: string | null
+  /** The agenda set when booking (./agenda.ts). */
+  agenda?: AgendaPoint[]
 }
 
 export function newCall(i: NewCallInput): CallRecord {
@@ -91,6 +94,7 @@ export function newCall(i: NewCallInput): CallRecord {
       scheduledEnd: window?.end ?? null,
       externalUrl: i.externalUrl ?? null,
       transcriptionOffBy: null,
+      agenda: i.agenda ?? [],
     },
     participants: [...(i.startedByParticipant ? [row(i.startedBy, 'accepted')] : []), ...invitees.map((u) => row(u, 'none'))],
     guests: [],
@@ -176,6 +180,21 @@ export function isRinging(rec: CallRecord, userId: string, now: Date): boolean {
   if (now.getTime() >= ringUntil(rec).getTime()) return false
   const p = rec.participants.find((x) => x.userId === userId)
   return !!p && p.response === 'none' && !inRoom(p)
+}
+
+/**
+ * Wish round 12-10: members of a scheduled (windowed) meeting who are waited for — somebody else
+ * (a colleague or a guest) is in the room, they never joined, did not decline and are not being
+ * rung right now. Guests are never alerted (they have no devices here).
+ */
+export function waitingFor(rec: CallRecord, now: Date): string[] {
+  if (!isWindowed(rec) || !isLive(rec.call.state)) return []
+  const inside = rec.participants.filter(inRoom)
+  if (inside.length === 0) return []
+  return rec.participants
+    .filter((p) => !p.userId.includes(':') && p.joinedAt === null && p.response !== 'declined')
+    .filter((p) => inside.some((x) => x.userId !== p.userId) && !isRinging(rec, p.userId, now))
+    .map((p) => p.userId)
 }
 
 const participant = (rec: CallRecord, userId: string) => rec.participants.find((p) => p.userId === userId)
@@ -328,6 +347,7 @@ export function sameRecord(a: CallRecord, b: CallRecord): boolean {
     time(ca.scheduledEnd) !== time(cb.scheduledEnd) ||
     ca.externalUrl !== cb.externalUrl ||
     ca.transcriptionOffBy !== cb.transcriptionOffBy ||
+    JSON.stringify(ca.agenda) !== JSON.stringify(cb.agenda) ||
     a.participants.length !== b.participants.length ||
     a.guests.length !== b.guests.length ||
     a.brainListens.length !== b.brainListens.length ||

@@ -213,12 +213,6 @@ function serializeShellDocument(doc: Document, original: string): string {
   return original.trim().toLowerCase().startsWith('<!doctype') ? `<!DOCTYPE html>\n${html}` : html
 }
 
-function collectOwlIds(html: string): Set<string> {
-  const ids = new Set<string>()
-  for (const m of html.matchAll(new RegExp(`${OWL.id}="(w\\d+)"`, 'g'))) ids.add(m[1]!)
-  return ids
-}
-
 /** Reassign shell ids that collide with section ids — keeps section ids stable for the inspector. */
 function remintConflictingShellIds(shellHtml: string, reserved: Set<string>): string {
   const doc = parseShellDocument(shellHtml)
@@ -472,10 +466,6 @@ export function applyEditableHtmlPatch(
   patch: InspectorPatch,
 ): string | null {
   return applyInspectorPatch(html, owlId, patch) ?? applyShellInspectorPatch(html, owlId, patch)
-}
-
-function extractFromEditableHtml(html: string, owlId: string): InspectorSnapshot | null {
-  return extractInspector(html, owlId) ?? extractShellInspector(html, owlId)
 }
 
 function applyInspectorPatchToElement(

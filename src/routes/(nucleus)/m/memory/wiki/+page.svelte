@@ -35,6 +35,7 @@
   const kindLabel = (kind: string) => KIND_LABELS[kind]?.() ?? kind
 
   function pageHref(slug: string, extra: Record<string, string> = {}) {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- builds one href string, never rendered as state
     const params = new URLSearchParams({ page: slug, ...extra })
     if (data.query) params.set('q', data.query)
     return `${base}?${params.toString()}`
@@ -46,6 +47,7 @@
 
   /** Each cited source once, numbered in order of first citation across the page's sections. */
   const sourceNumbers = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- built inside the derived, never mutated after
     const out = new Map<string, { n: number; ref: string }>()
     for (const s of data.page?.sections ?? []) for (const c of s.sources) if (!out.has(c.itemId)) out.set(c.itemId, { n: out.size + 1, ref: c.ref })
     return out

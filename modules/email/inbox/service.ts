@@ -33,7 +33,15 @@ import {
  * Anything a person may not read answers `not_found`, as if it didn't exist.
  */
 
-export type InboxMember = { id: string; name: string; email: string; firstName: string | null; lastName: string | null }
+export type InboxMember = {
+  id: string
+  name: string
+  email: string
+  firstName: string | null
+  lastName: string | null
+  /** A person or an AI co-worker; absent counts as a person. */
+  kind?: 'human' | 'coworker'
+}
 export type InboxGroup = { id: string; name: string; memberIds: string[] }
 export type InboxDomain = { id: string; name: string }
 export type InboxAudit = (event: { type: CoreEventType; principalId: string; payload: Record<string, unknown> }) => Promise<void>

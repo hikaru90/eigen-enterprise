@@ -43,6 +43,7 @@ const settingsSchema = z.object({
   dailySummaryTimeLocal: z.string(),
   taskEmailsEnabled: z.boolean(),
   taskClosureToastsEnabled: z.boolean(),
+  callWaitingAlertsEnabled: z.boolean(),
 })
 export type NotificationSettings = z.infer<typeof settingsSchema>
 
@@ -55,6 +56,10 @@ const settingsSetInput = z
     dailySummaryTimeLocal: z.string().regex(/^\d{1,2}:\d{2}$/),
     taskEmailsEnabled: z.boolean().optional().describe('Mails about tasks given to you and tasks you gave out that were completed. Left out: unchanged.'),
     taskClosureToastsEnabled: z.boolean().optional().describe('A toast in the app when a colleague closes a task (with an Applaud button). Left out: unchanged.'),
+    callWaitingAlertsEnabled: z
+      .boolean()
+      .optional()
+      .describe('A short jingle in the app and a notification on your devices when people or guests are already in a scheduled call you are invited to and you are not (once per call). Left out: unchanged.'),
   })
   .strict()
 
@@ -163,7 +168,7 @@ export function createNotificationTools(deps: { port: NotificationsPort }): Tool
       name: 'notifications.settings_set',
       module: 'kernel',
       summary:
-        'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled / taskClosureToastsEnabled left out stay as they are): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
+        'Save your own notification settings (all fields, as notifications.settings_get returns them; taskEmailsEnabled / taskClosureToastsEnabled / callWaitingAlertsEnabled left out stay as they are): the same save as Settings → Notifications. The time zone snaps to the nearest offered offset; the reminder lead is at least 1 minute.',
       auditClass: 'mutate',
       approvalRisk: 'internal',
       activity: () => 'Changed my notification settings',

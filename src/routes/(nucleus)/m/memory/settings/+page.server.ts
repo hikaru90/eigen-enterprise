@@ -88,6 +88,7 @@ export const actions: Actions = {
         dailySummaryTimeLocal: String(form.get('dailySummaryTimeLocal') ?? ''),
         taskEmailsEnabled: form.get('taskEmailsEnabled') === 'on',
         taskClosureToastsEnabled: form.get('taskClosureToastsEnabled') === 'on',
+        callWaitingAlertsEnabled: form.get('callWaitingAlertsEnabled') === 'on',
       })
     } catch (e) {
       return fail(

@@ -23,7 +23,7 @@ async function members(): Promise<InboxMember[]> {
   const { user } = await import('$lib/server/db/auth.schema')
   // Harness accounts exist for automated verification only (as in the members store).
   return authDb
-    .select({ id: user.id, name: user.name, email: user.email, firstName: user.firstName, lastName: user.lastName })
+    .select({ id: user.id, name: user.name, email: user.email, firstName: user.firstName, lastName: user.lastName, kind: user.kind })
     .from(user)
     .where(eq(user.accountKind, 'production'))
     .orderBy(asc(user.createdAt))

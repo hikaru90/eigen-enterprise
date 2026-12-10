@@ -1,6 +1,7 @@
 import type { InboxDeps, InboxSourceItem } from './inbox'
 import { doneKey } from '$lib/dashboard/needs-you-done'
 import type { MessagesChat } from '$lib/ports/messages'
+import { questionHref } from '$lib/server/memory/team-questions/service'
 
 /**
  * The inbox's sources (see inbox.ts), mapped structurally: which source an item
@@ -28,7 +29,6 @@ export type InboxSourceData = {
 }
 
 const REMINDERS_HREF = '/m/memory/reminders'
-const QUESTIONS_HREF = '/m/memory/questions'
 const TASKS_HREF = '/m/memory/projects#assigned'
 const ASSIGNER_NEWS: Record<string, string> = { completed: 'completed your task', commented: 'commented on your task' }
 
@@ -38,7 +38,7 @@ export function inboxItemsFrom(data: InboxSourceData): InboxSourceItem[] {
     kind: 'question' as const,
     title: `${q.author.name} asks`,
     detail: q.text,
-    href: QUESTIONS_HREF,
+    href: questionHref(q.id),
     at: q.createdAt,
   }))
   const given = data.tasks.assignedToMe.map((t) => {

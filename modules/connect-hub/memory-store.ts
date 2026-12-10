@@ -35,8 +35,16 @@ export function memoryConnectHubStore(): ConnectHubStore & {
     async sweep(now) {
       let s = 0
       let h = 0
-      for (const [id, r] of states) if (r.expiresAt.getTime() <= now.getTime()) (states.delete(id), s++)
-      for (const [id, r] of handoffs) if (r.expiresAt.getTime() <= now.getTime()) (handoffs.delete(id), h++)
+      for (const [id, r] of states)
+        if (r.expiresAt.getTime() <= now.getTime()) {
+          states.delete(id)
+          s++
+        }
+      for (const [id, r] of handoffs)
+        if (r.expiresAt.getTime() <= now.getTime()) {
+          handoffs.delete(id)
+          h++
+        }
       return { states: s, handoffs: h }
     },
     async count(day, kind) {

@@ -1,3 +1,4 @@
+import type { AgendaPointDoneInput } from './decision-kinds'
 import type { BrainAskInput, BrainRecapInput } from './brain'
 import type { CallContext, CallContextPort, CallEnded, CallLogPort, ConversationKind } from './context-port'
 import { MemoryBrainAnswerStore } from './brain'
@@ -110,7 +111,10 @@ export function fixture(opts: { env?: Record<string, string | undefined> } = {})
     refuse: null as string | null,
   }
   /** Ring notices (wish bfee466e): who was told a call rings / stopped ringing for them. */
+  /** The agenda judge (Jev in the live wiring): every batch asked; titles answered "done". */
+  const agenda = { asked: [] as AgendaPointDoneInput[][], done: new Set<string>() }
   const rings: Array<{ kind: 'ringing' | 'stopped'; callId: string; userIds: string[] }> = []
+  const waits: Array<{ callId: string; userIds: string[] }> = []
   const env = opts.env ?? TEST_LIVEKIT_ENV
   const deps: CallsDeps = {
     store,
@@ -156,11 +160,18 @@ export function fixture(opts: { env?: Record<string, string | undefined> } = {})
       async stopped({ callId, userIds }) {
         rings.push({ kind: 'stopped', callId, userIds })
       },
+      async waiting({ call, userIds }) {
+        waits.push({ callId: call.id, userIds })
+      },
+    },
+    agendaJudge: async ({ items }) => {
+      agenda.asked.push(items)
+      return items.map((i) => (agenda.done.has(i.point) ? 'done' : 'not_done'))
     },
     now: clock.now,
     newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
   }
   const service = createCallsService(deps)
   const user = (userId: string) => ({ kind: 'user' as const, userId })
-  return { store, directory, contexts, closed, removed, mail, logged, clock, deps, service, user, speech, transcripts, brain, brainAnswers, chat, calendar, rings }
+  return { store, directory, contexts, closed, removed, mail, logged, clock, deps, service, user, speech, transcripts, brain, brainAnswers, chat, calendar, rings, waits, agenda }
 }

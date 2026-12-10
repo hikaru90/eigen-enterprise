@@ -64,7 +64,7 @@ function pinsOf(el: Element): Array<[prop: string, value: string]> {
   return out
 }
 
-export function applyLightOverride(doc: Document, ctx: OwlCompileContext): OwlIssue[] {
+export function applyLightOverride(doc: Document, _ctx: OwlCompileContext): OwlIssue[] {
   // Clear stale compiler classes/attributes so a recompile is a fixed point.
   for (const el of walkElements(doc)) {
     removeClassesByPrefix(el, `${OWL_CLASS.lightOverride}-`)

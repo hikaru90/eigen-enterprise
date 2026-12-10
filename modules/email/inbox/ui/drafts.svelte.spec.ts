@@ -50,7 +50,7 @@ describe('compose-form.svelte drafts', () => {
 
   it('opens a saved draft with Bcc and files; a file can be taken off', async () => {
     const { save } = setup({ bcc: 'b@x.co', saved: saved({ attachments: [{ id: 'a1', filename: 'note.txt', sizeBytes: 5 }] }) })
-    await expect.element(page.getByLabelText('Bcc', { exact: true })).toHaveValue('b@x.co')
+    await expect.element(page.getByTestId('compose-bcc-chip')).toHaveTextContent('b@x.co')
     await page.getByRole('button', { name: 'Remove note.txt' }).click()
     await vi.waitFor(() => expect(save).toHaveBeenCalled(), 5000)
     expect(save.mock.calls[0]![0].getAll('removeAttachment')).toEqual(['a1'])

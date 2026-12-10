@@ -23,6 +23,8 @@ export type NotificationSettingsInput = {
   taskEmailsEnabled?: boolean
   /** Toasts when a colleague closes a task. Left out: unchanged. */
   taskClosureToastsEnabled?: boolean
+  /** A jingle + notification when people are already in a scheduled call I am invited to and I am not. Left out: unchanged. */
+  callWaitingAlertsEnabled?: boolean
 }
 
 export type NotificationSettingsStored = Required<NotificationSettingsInput>
@@ -62,6 +64,7 @@ export function parseNotificationSettingsBody(body: unknown): NotificationSettin
     dailySummaryTimeLocal: formatMinutesLocal(dailySummaryMinutesLocal),
     ...(typeof o.taskEmailsEnabled === 'boolean' ? { taskEmailsEnabled: o.taskEmailsEnabled } : {}),
     ...(typeof o.taskClosureToastsEnabled === 'boolean' ? { taskClosureToastsEnabled: o.taskClosureToastsEnabled } : {}),
+    ...(typeof o.callWaitingAlertsEnabled === 'boolean' ? { callWaitingAlertsEnabled: o.callWaitingAlertsEnabled } : {}),
   }
 }
 
@@ -83,6 +86,7 @@ export async function saveNotificationSettings(
       eventReminderLeadMinutes: userPreference.eventReminderLeadMinutes,
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
       taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
+      callWaitingAlertsEnabled: userPreference.callWaitingAlertsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -90,6 +94,7 @@ export async function saveNotificationSettings(
 
   const taskEmailsEnabled = input.taskEmailsEnabled ?? existing?.taskEmailsEnabled ?? true
   const taskClosureToastsEnabled = input.taskClosureToastsEnabled ?? existing?.taskClosureToastsEnabled ?? true
+  const callWaitingAlertsEnabled = input.callWaitingAlertsEnabled ?? existing?.callWaitingAlertsEnabled ?? true
 
   await getDb()
     .insert(userPreference)
@@ -103,6 +108,7 @@ export async function saveNotificationSettings(
       dailySummaryMinutesLocal,
       taskEmailsEnabled,
       taskClosureToastsEnabled,
+      callWaitingAlertsEnabled,
     })
     .onConflictDoUpdate({
       target: userPreference.userId,
@@ -115,6 +121,7 @@ export async function saveNotificationSettings(
         dailySummaryMinutesLocal,
         taskEmailsEnabled,
         taskClosureToastsEnabled,
+        callWaitingAlertsEnabled,
         updatedAt: new Date(),
       },
     })
@@ -137,6 +144,7 @@ export async function saveNotificationSettings(
     ...input,
     taskEmailsEnabled,
     taskClosureToastsEnabled,
+    callWaitingAlertsEnabled,
     message: `Notification settings saved.${syncMessage}`,
   }
 }
@@ -156,6 +164,7 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
       dailySummaryMinutesLocal: userPreference.dailySummaryMinutesLocal,
       taskEmailsEnabled: userPreference.taskEmailsEnabled,
       taskClosureToastsEnabled: userPreference.taskClosureToastsEnabled,
+      callWaitingAlertsEnabled: userPreference.callWaitingAlertsEnabled,
     })
     .from(userPreference)
     .where(eq(userPreference.userId, userId))
@@ -170,5 +179,16 @@ export async function loadNotificationSettings(userId: string): Promise<Notifica
     dailySummaryTimeLocal: formatMinutesLocal(row?.dailySummaryMinutesLocal ?? 480),
     taskEmailsEnabled: row?.taskEmailsEnabled ?? true,
     taskClosureToastsEnabled: row?.taskClosureToastsEnabled ?? true,
+    callWaitingAlertsEnabled: row?.callWaitingAlertsEnabled ?? true,
   }
+}
+
+/** Whether the person wants the "people are waiting in your call" alert (default on). */
+export async function loadCallWaitingAlertsEnabled(userId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ on: userPreference.callWaitingAlertsEnabled })
+    .from(userPreference)
+    .where(eq(userPreference.userId, userId))
+    .limit(1)
+  return row?.on ?? true
 }

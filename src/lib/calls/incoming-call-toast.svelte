@@ -10,7 +10,8 @@
   import { m } from '$lib/paraglide/messages.js'
   import { openCallTab, type OpenWindow } from './call-tab'
   import { shownProblemOf, type CallDto, type CallsClient } from './client'
-  import { webAudioRinger, type Ringer } from './ringtone'
+  import { webAudioJingle, webAudioRinger, type Jingle, type Ringer } from './ringtone'
+  import { inTheRoom, waitingForMe } from './waiting'
 
   /**
    * "Ring everywhere" (plan/video-calls.md owner decision 5): mounted once in
@@ -34,6 +35,9 @@
     inCall = null,
     ringer = webAudioRinger(),
     open,
+    me = null,
+    quiet = () => false,
+    jingle = webAudioJingle(),
   }: {
     live: LiveCalls
     client: Pick<CallsClient, 'decline'>
@@ -42,7 +46,41 @@
     ringer?: Ringer
     /** window.open (a spec's fake in component specs). */
     open?: OpenWindow
+    /** My user id: who "waiting for me" is about (wish round 12-10); null: no waiting cards. */
+    me?: string | null
+    /** Do not disturb is on: the card shows, the jingle does not. */
+    quiet?: () => boolean
+    jingle?: Jingle
   } = $props()
+
+  /**
+   * Wish round 12-10: a scheduled call I am invited to has people in it and I am not — a card with
+   * Join and one short jingle, once per call (this page's memory; the push to my devices is once per
+   * call on the server). Switched off in Settings → Notifications (me = null): no card, no jingle.
+   */
+  let waiting = $state<CallDto[]>([])
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, never rendered
+  const alerted = new Set<string>()
+
+  function syncWaiting() {
+    if (me === null) return
+    const now = live.calls.filter((c) => waitingForMe(c, me) && c.id !== inCall && !live.ringing.some((r) => r.id === c.id))
+    const fresh = now.filter((c) => !alerted.has(c.id))
+    for (const c of fresh) alerted.add(c.id)
+    const shown = new Set(waiting.map((c) => c.id))
+    waiting = now.filter((c) => shown.has(c.id) || fresh.some((f) => f.id === c.id))
+    if (fresh.length > 0 && !quiet()) jingle()
+  }
+
+  function joinWaiting(c: CallDto) {
+    try {
+      openCallTab(c.id, open)
+    } catch (err) {
+      fail(c, err)
+      return
+    }
+    waiting = waiting.filter((w) => w.id !== c.id)
+  }
 
   let busy = $state<Record<string, 'decline'>>({})
   /** A refused decline or a blocked tab stays visible until dismissed, even after the call stops ringing. */
@@ -56,9 +94,13 @@
   }
 
   let unsubscribe = () => {}
-  onMount(() => {
-    unsubscribe = live.subscribe(syncRingtone)
+  const onLive = () => {
     syncRingtone()
+    syncWaiting()
+  }
+  onMount(() => {
+    unsubscribe = live.subscribe(onLive)
+    onLive()
   })
   onDestroy(() => {
     unsubscribe()
@@ -112,7 +154,7 @@
   }
 </script>
 
-{#if ringing.length > 0 || failed.length > 0}
+{#if ringing.length > 0 || failed.length > 0 || waiting.length > 0}
   <div
     class="pointer-events-none fixed right-0 bottom-0 z-[70] flex w-full max-w-sm flex-col items-end gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5"
     data-testid="incoming-calls"
@@ -163,6 +205,38 @@
             onclick={() => accept(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</button
           >
         </div>
+      </div>
+    {/each}
+    {#each waiting as c (c.id)}
+      <div
+        class="pointer-events-auto w-full rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg"
+        role="alert"
+        data-testid="waiting-call"
+        data-call-id={c.id}
+      >
+        <div class="flex items-start gap-3">
+          <Phone class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold">{c.title}</p>
+            <p class="truncate text-xs text-muted-foreground" data-testid="waiting-call-who">
+              {m.calls_waiting_who({ names: inTheRoom(c, me ?? '') })}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            aria-label={m.calls_ring_dismiss()}
+            data-testid="waiting-call-dismiss"
+            onclick={() => (waiting = waiting.filter((w) => w.id !== c.id))}><X class="size-4" /></button
+          >
+        </div>
+        <button
+          type="button"
+          class="mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-success text-sm font-medium text-background hover:bg-success/90 disabled:opacity-60"
+          disabled={blocked(c)}
+          data-testid="waiting-call-join"
+          onclick={() => joinWaiting(c)}><Phone class="size-4" aria-hidden="true" />{m.calls_ring_join()}</button
+        >
       </div>
     {/each}
     {#each failed as f (f.call.id)}

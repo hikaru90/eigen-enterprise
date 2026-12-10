@@ -71,7 +71,7 @@ describe('team questions: a push to the people asked', () => {
     }
     const q = await askQuestion(deps, person('ony'), { text: 'Who has the van key?', tags: [], audience: { kind: 'company' } })
     expect(sent.map((s) => s.userId).sort()).toEqual(['alex', 'kim', 'sam'])
-    expect(sent[0]).toMatchObject({ title: 'Ony asks', body: 'Who has the van key?', url: '/m/memory/questions', tag: `question-${q.id}` })
+    expect(sent[0]).toMatchObject({ title: 'Ony asks', body: 'Who has the van key?', url: `/m/memory/questions?for=me#question-${q.id}`, tag: `question-${q.id}` })
   })
 
   it('a chosen question notifies the chosen groups and people once each, never the asker', async () => {
@@ -321,6 +321,22 @@ describe('deleteQuestion (wish 58fe92b1)', () => {
     deps.notify = async (_u, n) => void titles.push(n.title)
     await askQuestion(deps, system('ony'), { text: 'Who owns X?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
     expect(titles).toEqual(['The company brain asks'])
+  })
+
+  it('a brain question put to the owner it runs as still notifies the owner', async () => {
+    const { deps } = setup()
+    const to: string[] = []
+    deps.notify = async (u) => void to.push(u)
+    await askQuestion(deps, system('ony'), { text: 'Who owns Z?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['ony'] } })
+    expect(to).toEqual(['ony'])
+  })
+
+  it('a colleague asking one member notifies that member, linked to the question', async () => {
+    const { deps } = setup()
+    const sent: Array<{ userId: string; url: string }> = []
+    deps.notify = async (userId, n) => void sent.push({ userId, url: n.url })
+    const q = await askQuestion(deps, person('ony'), { text: 'Van key?', tags: [], audience: { kind: 'chosen', groupIds: [], userIds: ['alex'] } })
+    expect(sent).toEqual([{ userId: 'alex', url: `/m/memory/questions?for=me#question-${q.id}` }])
   })
 
   it('deleting a question already gone is not found', async () => {
