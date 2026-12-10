@@ -111,7 +111,8 @@
       "audioCaptureOf",
       "readMedia",
       "saveMedia",
-      "videoCaptureOf"
+      "videoCaptureOf",
+      "videoEncodingOf"
     ],
     "$lib/contribute/contract": [
       "HUB_CONTRIBUTION_KEYS",
