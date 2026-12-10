@@ -43,7 +43,9 @@ describe('email platform tools', () => {
       expect(tool(name).auditClass).toBe(sends ? 'external' : 'mutate')
       const removes = (EMAIL_PLATFORM_DESTRUCTIVE_TOOLS as readonly string[]).includes(name)
       // Starting a flow mails the people on its list, so it is external like a send.
-      const mailsPeople = sends || name === 'email.flow_set_status'
+      // Resending a confirmation and a bulk add (double-opt-in lists) mail people too.
+      const mailsPeople =
+        sends || name === 'email.flow_set_status' || name === 'email.contact_resend_confirmation' || name === 'email.contacts_bulk_add'
       expect(tool(name).approvalRisk).toBe(mailsPeople ? 'external' : removes ? 'destructive' : 'internal')
       expect(typeof tool(name).activity).toBe('function')
     }

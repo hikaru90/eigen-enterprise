@@ -13,6 +13,11 @@ export const EMAIL_PLATFORM_READ_TOOLS = [
   'email.flow_list',
   'email.list_contacts',
   'email.reputation_get',
+  // Owlery's contact books, contacts and flow canvas (audience-tools.ts).
+  'email.flow_get',
+  'email.list_get',
+  'email.contact_search',
+  'email.contact_get',
 ] as const
 
 /** Every one of these waits on the approval gate (modules/index APPROVAL_REQUIRED_TOOLS). */
@@ -42,6 +47,13 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.setup_receiving',
   'email.reputation_check',
   'email.reputation_resume',
+  'email.list_duplicate',
+  'email.list_set_confirmation',
+  'email.list_confirmation_template_create',
+  'email.contact_update',
+  'email.contact_resend_confirmation',
+  'email.contacts_bulk_add',
+  'email.log_reschedule',
   // Destructive: removes a domain, a layout, a template, a flow, a list, a person on a list, a sender.
   'email.domain_delete',
   'email.layout_delete',
@@ -50,6 +62,7 @@ export const EMAIL_PLATFORM_WRITE_TOOLS = [
   'email.list_delete',
   'email.contact_remove',
   'email.sender_remove',
+  'email.contacts_bulk_remove',
 ] as const
 
 /** The write tools that remove something (approvalRisk 'destructive'). */
@@ -61,4 +74,5 @@ export const EMAIL_PLATFORM_DESTRUCTIVE_TOOLS = [
   'email.list_delete',
   'email.contact_remove',
   'email.sender_remove',
+  'email.contacts_bulk_remove',
 ] as const satisfies readonly (typeof EMAIL_PLATFORM_WRITE_TOOLS)[number][]

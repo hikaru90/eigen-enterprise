@@ -134,6 +134,24 @@ describe('email manage tools: the same service calls the Email pages make', () =
     ])
   })
 
+  it('flows: a canvas graph saves as it is; graph and steps together are refused', async () => {
+    const { calls, run } = setup()
+    const graph = {
+      nodes: [
+        { id: 'trigger', type: 'trigger', position: { x: 0, y: 0 }, data: {} },
+        { id: 'w', type: 'wait', position: { x: 0, y: 140 }, data: { amount: 1, unit: 'hours' } },
+        { id: 'end', type: 'end', position: { x: 0, y: 280 }, data: {} },
+      ],
+      edges: [
+        { id: 'e1', source: 'trigger', target: 'w' },
+        { id: 'e2', source: 'w', target: 'end' },
+      ],
+    }
+    await run('email.flow_update', { id: ID, name: 'Canvas', graph })
+    expect(calls).toEqual([['updateFlow', ID, { name: 'Canvas', triggerListId: null, graph }]])
+    await expect(run('email.flow_update', { id: ID, name: 'Both', graph, steps: [] })).rejects.toThrow()
+  })
+
   it('lists: create, settings, import CSV text, people, remove one, delete', async () => {
     const { calls, run } = setup()
     await run('email.list_create', { name: 'News', doubleOptIn: true })
@@ -145,8 +163,9 @@ describe('email manage tools: the same service calls the Email pages make', () =
     await run('email.contact_remove', { id: ID })
     await run('email.list_delete', { id: ID })
     expect(calls).toEqual([
-      ['createList', { name: 'News', doubleOptIn: true }, 'user-1'],
-      ['updateList', ID, { name: 'News', description: null, doubleOptIn: false, publicSignup: true }],
+      ['createList', { name: 'News', doubleOptIn: true, emoji: null, fields: [] }, 'user-1'],
+      // Only the settings given change (Owlery's partial book update).
+      ['updateList', ID, { name: 'News', doubleOptIn: false, publicSignup: true }],
       ['importContacts', ID, 'email\na@x.co'],
       ['removeContact', ID],
       ['deleteList', ID],

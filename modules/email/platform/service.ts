@@ -18,7 +18,7 @@ import {
   type DnsStatus,
   type MxRecord,
 } from './dns'
-import { AudienceService, FLOW_STEP_JOB } from './flows/service'
+import { AudienceService, CONTACT_BULK_JOB, FLOW_STEP_JOB } from './flows/service'
 import { ReputationService } from './reputation-service'
 import { isRepeatableEngagement, parseSesEvent, type ParsedSesEvent } from './ses-events'
 import { isSnsUrl, type SnsMessage } from './sns-signature'
@@ -125,10 +125,12 @@ export class EmailPlatform {
       templates: this.templates,
       enqueue: (kind, payload, runAt, dedupeKey) => deps.store.enqueueJob(kind, payload, runAt, dedupeKey),
       origin: deps.origin,
+      isSender: async (address) => (await deps.store.getSenderByAddress(address)) !== null,
       ...(deps.now ? { now: deps.now } : {}),
     })
     this.reputation = new ReputationService({ store: deps.store, owlery: deps.owlery, ...(deps.now ? { now: deps.now } : {}) })
     this.handlers.set(FLOW_STEP_JOB, (job) => this.audience.runJob(job))
+    this.handlers.set(CONTACT_BULK_JOB, (job) => this.audience.runBulkJob(job))
     // A hard bounce or a spam complaint also unsubscribes the address from every list.
     this.eventListeners.push(async (e) => {
       for (const s of e.suppress) {
@@ -617,6 +619,20 @@ export class EmailPlatform {
       throw new EmailPlatformError(`Amazon still blocks ${address}: ${describeSesError(err)}`)
     }
     await this.deps.store.removeSuppression(address)
+  }
+
+  /** Moves a scheduled send to another time (Owlery's updateEmail; API v1 PATCH /emails/:id). */
+  async rescheduleScheduled(messageId: string, at: Date): Promise<void> {
+    const m = await this.deps.store.getMessage(messageId)
+    if (!m) throw new EmailPlatformError('That mail does not exist (any more).')
+    if (m.status !== 'scheduled') throw new EmailPlatformError('Only a scheduled mail can be moved; this one was already handled.')
+    if (Number.isNaN(at.getTime())) throw new EmailPlatformError('That is not a time.')
+    if (at.getTime() - this.now().getTime() > 30 * 24 * 60 * 60 * 1000) throw new EmailPlatformError('A mail can be scheduled at most 30 days ahead.')
+    await this.deps.store.cancelJobs(`send:${m.id}`)
+    await this.deps.store.updateMessage(m.id, { scheduledAt: at })
+    await this.deps.store.addEvent(m.id, 'scheduled', { at: at.toISOString(), moved: true })
+    // The dedupe key is unique among pending jobs only, so the cancelled one leaves it free (cancelScheduled finds this one).
+    await this.deps.store.enqueueJob(SEND_SCHEDULED_JOB, { messageId: m.id }, at, `send:${m.id}`)
   }
 
   /** Cancels a scheduled send before its job runs. */

@@ -29,7 +29,21 @@ export type SendMailInput = {
   headers?: { name: string; value: string }[]
   /** Send later: the log holds it as "scheduled" and the background job sends it. */
   scheduledAt?: Date
+  /**
+   * API v1 (Owlery's /api/v1/emails): more To recipients after `to`, Cc, Bcc
+   * (one mail, everyone in its headers but Bcc), attachments, and the logged
+   * mail this one answers. Any of them makes the mail go out as raw MIME.
+   */
+  moreTo?: string[]
+  cc?: string[]
+  bcc?: string[]
+  attachments?: SendMailAttachment[]
+  /** A sent-mail log id (mail_messages); In-Reply-To / References point at its Message-ID. */
+  inReplyTo?: string
 }
+
+/** One attachment; content as base64. */
+export type SendMailAttachment = { filename: string; contentType: string; content: string }
 
 /**
  * The log row id and what happened: sent now, held as scheduled, or not sent
