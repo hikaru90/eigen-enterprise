@@ -2,7 +2,7 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
-## 2026-12-10 — Memory › Wiki: the company wiki gets a screen (branch, not merged)
+## 2026-12-10 — Memory › Wiki: the company wiki gets a screen (on main, not released)
 
 - **Asked for (owner):** the LLM-compiled company wiki had no screen; the owner uses only the UI and wants to see it.
 - **Built:** `src/routes/(nucleus)/m/memory/wiki/` — a "Wiki" tab among the Company brain's pages (`BRAIN_LINKS`, between Intake and Overview). Left: the index by kind (`brain.wiki_index`, company overview first) and a search box (`brain.wiki_search`, `?q=`). Right: the page (`brain.wiki_read`, `?page=<slug>`, default the first index entry = company) rendered with the chat Markdown renderer; `[[slug]]` / `[[slug|text]]` become links to `?page=`, `[^itemId]` become numbered links to the source's `ref`; below it per section its sources (title → `ref`, module/kind). Last update, version and source count in the header; "History" (`?history=1`, `brain.wiki_history`) lists revisions with their bodies. "Correct this page" opens an inline form → `?/correct` → `brain.wiki_correct` (mapped in `ui-parity.ts`). Strings en + de (`brain_wiki_*`, `brain_link_wiki`).
