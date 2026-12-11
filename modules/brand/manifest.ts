@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 /**
  * Brand is a system module (C3): the company's look, always on. An official module since
@@ -68,7 +68,7 @@ export const BRAND_WRITE_TOOLS = ['brand.social_post_delete'] as const
  * (phase-2d M4) is pure math over the static corpus; activation (M5/V9) is the
  * approval-gated go-live that applies the visual set globally.
  */
-export const brandManifest: ModuleManifest = {
+export const brandManifest: OfficialModuleManifestFull = {
   id: BRAND_MODULE_ID,
   name: 'Brand',
   version: '0.5.0',

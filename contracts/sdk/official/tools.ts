@@ -94,3 +94,14 @@ export function toolErrorCode(err: unknown): string | null {
 export function toolErrorDetails(err: unknown): Record<string, unknown> | undefined {
   return toolErrorCode(err) === null ? undefined : (err as Error & { details?: Record<string, unknown> }).details
 }
+
+// ── appended (brand on the SDK): a decision only a person's own click takes ────────────────────
+
+/** Refusal codes for a call that only a person's own click may make (the brain or an agent asked). */
+export const HUMAN_TOOL_ERROR_CODES = ['human_decision_required'] as const
+export type HumanToolErrorCode = (typeof HUMAN_TOOL_ERROR_CODES)[number]
+
+/** The error to throw when a decision needs a person's own click: the kernel's `human_decision_required` (403). */
+export function humanDecisionRequired(message: string, details?: Record<string, unknown>): Error {
+  return officialHost().toolError('human_decision_required' satisfies HumanToolErrorCode, message, details)
+}

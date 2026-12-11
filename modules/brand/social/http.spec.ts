@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
 import { parseUploadForm, socialJson } from './http'
 import { SocialPostError } from './types'
 

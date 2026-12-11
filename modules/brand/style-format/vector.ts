@@ -1,6 +1,6 @@
 import type { BrandCorpusItem } from './corpus'
 import { converter, parse } from 'culori'
-import { classifyFontFamily, FONT_CLASS_DISTANCE, type FontClass } from '$lib/brand-theme/fonts'
+import { classifyFontFamily, FONT_CLASS_DISTANCE, type FontClass } from 'eigen-sdk/official/brand-theme'
 
 /**
  * Deterministic style similarity (phase-2d V6). Vectors are computed from

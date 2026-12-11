@@ -1,5 +1,6 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
+import type * as BrandThemeSdk from '../../../contracts/sdk/official/brand-theme'
 import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
@@ -11,7 +12,9 @@ import {
   officialDecisions,
   officialSdkAudit,
   officialSdkAuth,
+  officialSdkBrandFonts,
   officialSdkCompany,
+  officialSdkCompanyLogo,
   officialSdkDirectory,
   officialSdkGitHub,
   officialSdkHosting,
@@ -110,6 +113,11 @@ export type OfficialModuleContext = OfficialToolContext &
     // ── co-workers on the SDK ──
     /** The core's agent runtime and the turn-side services (contracts/sdk/official/agent-runtime.ts). */
     agentRuntime: Sdk.ModuleAgentRuntimeService
+    // ── brand on the SDK ──
+    /** The company logo's bytes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkCompanyLogo). */
+    companyLogo: Sdk.ModuleCompanyLogo
+    /** The box's own copies of a style's fonts (contracts/sdk/official/brand-theme.ts). */
+    brandFonts: BrandThemeSdk.ModuleBrandFonts
     db: () => postgres.Sql
   }
 
@@ -157,5 +165,8 @@ export function officialModuleContext(
     oauthKept: officialSdkOAuthKept,
     // co-workers on the SDK
     agentRuntime: officialSdkAgentRuntime,
+    // brand on the SDK
+    companyLogo: officialSdkCompanyLogo,
+    brandFonts: officialSdkBrandFonts,
   }
 }

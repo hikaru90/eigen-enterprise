@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
 
 /**
  * The export endpoint over the real export path: the active style and the

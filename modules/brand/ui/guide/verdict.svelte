@@ -1,6 +1,6 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * What the decision model says about one text: a sentence a person can act on, never a score.

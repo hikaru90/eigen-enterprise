@@ -5,7 +5,7 @@
  * Shared by the server (validation) and the upload form (accept list, limits),
  * so it imports nothing from node.
  */
-import { detectSignatureMime } from '$lib/files/signature'
+import { detectSignatureMime } from 'eigen-sdk/official'
 
 export const GUIDE_MIMES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'] as const
 export type GuideMime = (typeof GUIDE_MIMES)[number]

@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { InMemoryApprovalStore } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { expandSeeds } from '../style-format/expand'
 import { validSeeds } from '../style-format/seeds.spec'
 import { BrowserUnavailableError } from './capture-errors'
 import { GuideUploadError } from './guide'
 import { InMemoryBrandExtractionStore } from './store'
 import { createBrandExtractTools, type BrandExtractToolDeps } from './tools'
+
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 const humanAdmin: ToolContext = {
   principal: { id: 'owner-1', kind: 'human', roles: ['admin'] },
@@ -55,13 +55,8 @@ function fakePropose() {
 
 function wiredRegistry(deps: BrandExtractToolDeps = {}) {
   const store = deps.store ?? new InMemoryBrandExtractionStore()
-  const activations = new InMemoryActivationStore()
-  const registry = new KernelRegistry({
-    eventSink: new InMemoryEventSink(),
-    activationStore: activations,
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
+  const activations = new TestActivations()
+  const registry = new TestToolRegistry({ activations })
   for (const descriptor of createBrandExtractTools({ store, ...deps }))
     registry.register(descriptor)
   return { store, registry, activations }

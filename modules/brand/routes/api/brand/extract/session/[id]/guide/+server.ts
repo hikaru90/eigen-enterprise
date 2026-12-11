@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../../../../auth'
 import { defaultBrandExtractionStore } from '../../../../../../../extract/store'
 
 const sessionIdSchema = z.string().uuid()

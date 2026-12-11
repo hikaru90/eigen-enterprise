@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import { m } from '../../../ui/m'
   import { GUIDE_ACCEPT, GUIDE_LIMITS_TEXT } from '../../../extract/guide'
 
   /**

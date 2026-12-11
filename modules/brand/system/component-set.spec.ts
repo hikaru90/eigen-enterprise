@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { brandFontFamilies, primaryFamily, withFontFallback } from '$lib/brand-theme/font-stack'
+import { brandFontFamilies, primaryFamily, withFontFallback } from 'eigen-sdk/official/brand-theme'
 import { REQUIRED_VISUAL_ROLES } from '../store'
 import {
   BUTTON_VARIANTS,

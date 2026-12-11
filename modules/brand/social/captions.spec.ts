@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
+import { TestLlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
+import type { ChatMessage } from 'eigen-sdk/official'
 import { InMemoryBrandStore } from '../store'
 import { NETWORK_CAPTION_LIMITS, NO_PROVIDER_MESSAGE, suggestCaptions, type CaptionChat } from './captions'
 import { InMemorySocialPostStore } from './store'
@@ -53,7 +52,7 @@ describe('suggestCaptions', () => {
   it('asks the gateway once for three captions per network, in the active brand voice', async () => {
     const { posts, brand, post } = await setup()
     await activeVoice(brand)
-    const calls: Array<{ messages: ChatMessage[]; task: AiTaskId; responseFormat?: string; userId: string }> = []
+    const calls: Array<{ messages: ChatMessage[]; task: string; responseFormat?: string; userId: string }> = []
     const chat: CaptionChat = async (input) => {
       calls.push(input)
       return reply({ captions: { instagram: three('IG'), x: three('X') } })
@@ -116,7 +115,7 @@ describe('suggestCaptions', () => {
   it('no AI provider is a plain unavailable error', async () => {
     const { posts, brand, post } = await setup()
     const chat: CaptionChat = async () => {
-      throw new LlmNotConfiguredError('no provider')
+      throw new TestLlmNotConfiguredError('no provider')
     }
     await expect(suggestCaptions({ posts, brand, chat }, { postId: post.id, userId: 'ana' })).rejects.toMatchObject({
       code: 'unavailable',

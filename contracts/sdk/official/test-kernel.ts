@@ -346,3 +346,74 @@ export class TestTeamQuestionError extends Error {
     this.name = TEAM_QUESTION_ERROR_NAME
   }
 }
+// ── appended (brand on the SDK) ────────────────────────────────────────────────────────────────
+
+/** What the gateway throws when the provider did not answer in time (recognised by `isLlmTimeout`). */
+export class TestLlmTimeoutError extends Error {
+  readonly timeoutMs: number
+  constructor(timeoutMs: number, what = 'LLM request') {
+    super(`${what} timed out after ${timeoutMs}ms`)
+    this.name = 'LlmTimeoutError'
+    this.timeoutMs = timeoutMs
+  }
+}
+
+// An import in the appended part (append-only file); ES imports are hoisted.
+import type { ToolDescriptor as SdkToolDescriptor } from './tools'
+
+/**
+ * A registry for a module's tool specs (brand on the SDK): what the core's KernelRegistry checks before
+ * and after a handler, in its order and with its refusal codes — the module switched on
+ * (`module_inactive`), a role the tool allows (`permission_denied`), the approval gate for the tools
+ * `gated` names (`approval_required`; every other call passes, as with an auto-approving policy),
+ * the input against its schema (`invalid_input`, details `{ tool, issues }`), and the output contract.
+ * No audit, events or VCS: a spec that needs those runs in the core.
+ */
+/** Which modules are switched on, for a TestToolRegistry (off until set, as the kernel's store). */
+export class TestActivations {
+  private readonly on = new Set<string>()
+  async set(moduleId: string, active: boolean): Promise<void> {
+    if (active) this.on.add(moduleId)
+    else this.on.delete(moduleId)
+  }
+  async get(moduleId: string): Promise<boolean> {
+    return this.on.has(moduleId)
+  }
+}
+
+export class TestToolRegistry {
+  private readonly tools = new Map<string, SdkToolDescriptor>()
+  /** Each successful non-read call's activity sentence, in order (what the kernel's audit event carries). */
+  readonly activities: string[] = []
+  readonly activations: TestActivations
+  constructor(private readonly opts: { gated?: ReadonlySet<string>; activations?: TestActivations } = {}) {
+    this.activations = opts.activations ?? new TestActivations()
+  }
+
+  register(descriptor: SdkToolDescriptor): void {
+    if (this.tools.has(descriptor.name)) throw new Error(`tool ${descriptor.name} is registered twice`)
+    this.tools.set(descriptor.name, descriptor)
+  }
+
+  async execute(name: string, input: unknown, ctx: ToolContext): Promise<unknown> {
+    const d = this.tools.get(name)
+    if (!d) throw new TestToolError('unknown_tool', `unknown tool: ${name}`)
+    if (!(await this.activations.get(d.module))) throw new TestToolError('module_inactive', `module ${d.module} is not active (tool ${name})`, { module: d.module })
+    if (!d.permission.roles.some((r) => ctx.principal.roles.includes(r)))
+      throw new TestToolError('permission_denied', `principal ${ctx.principal.id} lacks a role for ${name}`)
+    if (d.auditClass !== 'read' && this.opts.gated?.has(name)) throw new TestToolError('approval_required', `tool ${name} requires approval`)
+    const parsed = d.inputSchema.safeParse(input)
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+      throw new TestToolError('invalid_input', `invalid input for tool ${name}: ${issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`, { tool: name, issues })
+    }
+    let out = await d.handler(ctx, parsed.data)
+    if (d.outputSchema) {
+      const checked = d.outputSchema.safeParse(out)
+      if (!checked.success) throw new TestToolError('invalid_output', `invalid output for tool ${name}: ${checked.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`)
+      out = checked.data
+    }
+    if (d.auditClass !== 'read' && d.activity) this.activities.push(d.activity(parsed.data, out))
+    return out
+  }
+}

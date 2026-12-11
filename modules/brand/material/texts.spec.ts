@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
+import { TestLlmHttpError, TestLlmNotConfiguredError } from 'eigen-sdk/official/test-kernel'
+import type { ChatMessage } from 'eigen-sdk/official'
 import { InMemoryBrandStore } from '../store'
 import { MATERIAL_NO_PROVIDER_MESSAGE, suggestMaterialTexts, type MaterialChat } from './texts'
 import { MATERIAL_COPY_LIMITS } from './types'
@@ -35,7 +34,7 @@ describe('suggestMaterialTexts', () => {
   it('asks the gateway once for three headline / text / button variants, in the active brand voice', async () => {
     const brand = new InMemoryBrandStore()
     await activeVoice(brand)
-    const calls: Array<{ messages: ChatMessage[]; task: AiTaskId; responseFormat?: string; userId: string }> = []
+    const calls: Array<{ messages: ChatMessage[]; task: string; responseFormat?: string; userId: string }> = []
     const chat: MaterialChat = async (input) => {
       calls.push(input)
       return reply({ variants: pieces })
@@ -102,14 +101,14 @@ describe('suggestMaterialTexts', () => {
   it('no AI provider is a plain unavailable error; a provider refusal is upstream', async () => {
     const brand = new InMemoryBrandStore()
     const none: MaterialChat = async () => {
-      throw new LlmNotConfiguredError('no provider')
+      throw new TestLlmNotConfiguredError('no provider')
     }
     await expect(suggestMaterialTexts({ brand, chat: none }, { formatId: 'flyer-a5', userId: 'ana' })).rejects.toMatchObject({
       code: 'unavailable',
       message: MATERIAL_NO_PROVIDER_MESSAGE,
     })
     const refused: MaterialChat = async () => {
-      throw new LlmHttpError(429, 'slow down')
+      throw new TestLlmHttpError(429, 'slow down')
     }
     await expect(suggestMaterialTexts({ brand, chat: refused }, { formatId: 'flyer-a5', userId: 'ana' })).rejects.toMatchObject({ code: 'upstream' })
   })

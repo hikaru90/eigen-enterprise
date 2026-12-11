@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GuideState } from '../../../guide/guide-state.svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { listOf } from '../../../guide/progress'
   import type { Field, Step } from '../../../guide/steps'
   import CircleWord from '../circle-word.svelte'

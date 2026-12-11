@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { BRAND_TOOL_NAMES, brandManifest } from './manifest'
 import { InMemoryBrandStore } from './store'
 import { createBrandTools } from './tools'
+
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
 
 const humanAdmin: ToolContext = {
   principal: { id: 'owner-1', kind: 'human', roles: ['admin'] },
@@ -30,13 +30,8 @@ function validContext() {
 
 function wiredRegistry() {
   const store = new InMemoryBrandStore()
-  const activations = new InMemoryActivationStore()
-  const registry = new KernelRegistry({
-    eventSink: new InMemoryEventSink(),
-    activationStore: activations,
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
+  const activations = new TestActivations()
+  const registry = new TestToolRegistry({ activations })
   for (const descriptor of createBrandTools({ store })) registry.register(descriptor)
   return { store, registry, activations }
 }

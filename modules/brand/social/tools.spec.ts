@@ -1,19 +1,18 @@
 import type { CaptionChat } from './captions'
 import { describe, expect, it } from 'vitest'
-import { InMemoryApprovalStore } from '$lib/kernel/approvals'
-import { InMemoryEventSink } from '$lib/kernel/events'
-import { InMemoryActivationStore } from '$lib/kernel/modules'
-import { delegatedPrincipal } from '$lib/kernel/principals'
-import { KernelRegistry } from '$lib/kernel/registry'
-import type { ToolContext } from '$lib/kernel/types'
+import { bindTestHost, TestActivations, testBrainPrincipal, TestToolRegistry } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { InMemoryBrandStore } from '../store'
 import { InMemorySocialPostStore } from './store'
 import { createSocialMediaService, type SocialBlobStore } from './media'
 import { createBrandSocialTools } from './tools'
 
+// toolError / humanDecisionRequired throw the SDK host's refusal: the test host's (code on the error).
+bindTestHost()
+
 /** The company brain acting as Ana (CB3: the principal IS the person). */
 const agentCtx: ToolContext = {
-  principal: delegatedPrincipal({ id: 'ana', roles: ['admin', 'member'] }, 'orchestrator'),
+  principal: testBrainPrincipal({ id: 'ana', roles: ['admin', 'member'] }, 'orchestrator'),
   requestId: 'req-1',
 }
 
@@ -26,17 +25,11 @@ const draft = {
 
 async function wired(chat: CaptionChat = async () => ({ choices: [] })) {
   const posts = new InMemorySocialPostStore()
-  const events = new InMemoryEventSink()
-  const activations = new InMemoryActivationStore()
+  const activations = new TestActivations()
   await activations.set('brand', true)
-  const registry = new KernelRegistry({
-    eventSink: events,
-    activationStore: activations,
-    approvalStore: new InMemoryApprovalStore(),
-    vcsCommitter: null,
-  })
+  const registry = new TestToolRegistry({ activations })
   for (const d of createBrandSocialTools({ posts, brand: new InMemoryBrandStore(), chat })) registry.register(d)
-  return { posts, registry, events }
+  return { posts, registry }
 }
 
 describe('brand social tools', () => {
@@ -67,7 +60,7 @@ describe('brand social tools', () => {
   })
 
   it('the assistant drafts a graphic post, edits it and lists it, through the kernel', async () => {
-    const { posts, registry, events } = await wired()
+    const { posts, registry } = await wired()
     const created = (await registry.execute('brand.social_post_create', draft, agentCtx)) as { id: string; href: string; createdByKind: string }
     // CB3: the actor is the person the brain acts as (provenance via the brain is in the audit event).
     expect(created).toMatchObject({ createdByKind: 'user', href: `/brand/social?post=${created.id}` })
@@ -77,7 +70,7 @@ describe('brand social tools', () => {
     expect(listed.posts.map((p) => p.id)).toEqual([created.id])
     const got = (await registry.execute('brand.social_post_get', { postId: created.id }, agentCtx)) as { title: string }
     expect(got.title).toBe('Launch teaser')
-    const activity = events.events.map((e) => (e.payload as { activity?: string } | null)?.activity).filter(Boolean)
+    const activity = registry.activities
     expect(activity).toContain('Drafted the social post “Launch teaser”')
   })
 

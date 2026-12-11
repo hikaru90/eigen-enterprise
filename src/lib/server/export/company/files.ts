@@ -94,8 +94,14 @@ export async function* companyExportFiles(sql: postgres.Sql): AsyncIterable<Expo
     yield { path: `blobs/drive/${sha256}`, open }
   }
 
+  // Brand's social media table is in mod_brand once the module host adopted it (module-db-adopt.ts),
+  // else still in the company schema: read from the catalog, like the vCard export.
+  const [{ brandAdopted }] = await sql.unsafe<{ brandAdopted: boolean }[]>(
+    `SELECT to_regclass('mod_brand.brand_social_media') IS NOT NULL AS "brandAdopted"`,
+  )
+  const brandSocialMedia = brandAdopted ? 'mod_brand.brand_social_media' : 'brand_social_media'
   const stores: { store: string; query: string }[] = [
-    { store: 'brand-social', query: `SELECT DISTINCT sha256 FROM brand_social_media WHERE sha256 IS NOT NULL ORDER BY 1` },
+    { store: 'brand-social', query: `SELECT DISTINCT sha256 FROM ${brandSocialMedia} WHERE sha256 IS NOT NULL ORDER BY 1` },
     { store: 'profile', query: `SELECT DISTINCT avatar_sha256 AS sha256 FROM "user" WHERE avatar_sha256 IS NOT NULL ORDER BY 1` },
     {
       store: 'company',

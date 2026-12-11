@@ -3,5 +3,5 @@
  * headless-browser lib so route handlers can recognise them (instanceof)
  * without loading Playwright.
  */
-export { BROWSER_UNAVAILABLE_MESSAGE, BrowserUnavailableError } from '$lib/server/browser/errors'
+export { BROWSER_UNAVAILABLE_MESSAGE, BrowserUnavailableError } from 'eigen-sdk/official/browser'
 export { CaptureNavigationError } from './navigation'

@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { isDirectHuman } from '$lib/kernel/principals'
-import type { ToolDescriptor, ToolContext } from '$lib/kernel/types'
+import { isDirectHuman, toolError, type ToolDescriptor, type ToolContext } from 'eigen-sdk/official'
 import { brandCorpus, type CorpusRegistry } from '../corpus/runtime'
 import { createVisualSetInputSchema, defaultBrandStore, type BrandStore, type BrandVisualSet } from '../store'
 import { DARK_PIN_PREFIX, applySeedEdit } from '../style-format/reseed'
@@ -36,7 +34,7 @@ export type BrandSelectionToolDeps = {
 function requireHuman(ctx: ToolContext): void {
   // The person's own click: the brain acting for them (CB3) does not count (G8).
   if (!isDirectHuman(ctx.principal)) {
-    throw new KernelError(
+    throw toolError(
       'permission_denied',
       `brand visual identity mutation requires a human principal (G8); principal ${ctx.principal.id} is ${ctx.principal.kind}${ctx.principal.via ? ` via the ${ctx.principal.via}` : ''}`,
     )

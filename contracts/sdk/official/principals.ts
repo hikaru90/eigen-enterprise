@@ -31,3 +31,11 @@ export function coworkerPrincipal(userId: string, agentId: string): CoworkerPrin
   if (typeof agentId !== 'string' || agentId.trim() === '') throw toolError('invalid_principal', 'a co-worker principal names the agent it runs as')
   return { id: userId, kind: 'coworker', roles: ['member'], agentId }
 }
+
+/**
+ * Appended (brand on the SDK): the call is a person's own click — a human principal, not the company
+ * brain acting for them nor a module (the core's `isDirectHuman`; official-sdk.ts proves they agree).
+ */
+export function isDirectHuman(principal: Pick<ToolPrincipal, 'kind' | 'via'>): boolean {
+  return principal.kind === 'human' && principal.via === undefined
+}

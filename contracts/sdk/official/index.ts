@@ -72,3 +72,7 @@ export * from './questions'
 export * from './jobs'
 // ── co-workers on the SDK (appended): the core's agent runtime (ctx.agentRuntime) ──────────────
 export * from './agent-runtime'
+// Brand on the SDK (appended): a file's format from its magic bytes. The brand theme format and the
+// headless browser are their own entries (`eigen-sdk/official/brand-theme` needs culori,
+// `eigen-sdk/official/browser` loads node:fs).
+export * from './file-signature'

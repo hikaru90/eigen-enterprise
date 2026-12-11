@@ -1,6 +1,6 @@
 import { and, desc, eq, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { DbHandle } from '$lib/kernel/db-stores'
+import { brandDb, type DbHandle } from './context'
 import {
   brandCriteria,
   brandGlossary,
@@ -10,7 +10,7 @@ import {
   brandVisualTokens,
   brandVoiceExamples,
   type BrandGuidelineSetContext,
-} from '$lib/server/db/brand.schema'
+} from './schema'
 import { brandSeedsSchema, type BrandSeeds } from './style-format/seeds'
 
 /**
@@ -1249,16 +1249,11 @@ async function requireDbDraft(
 }
 
 /**
- * Production store handle: lazily resolves the request-scoped DB (when inside
- * a request/ALS context) or the pooled app handle, so importing/wiring never
- * opens a connection (same idiom as defaultWebsiteStore).
+ * Production store handle: the module's own connection (mod_brand, ctx.data.db()), opened when a
+ * query runs, so importing/wiring never opens a connection.
  */
 export function defaultBrandStore(): BrandStore {
-  const db: DbHandle = async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    const scoped = appDbAsyncLocal.getStore()
-    if (scoped) return scoped
-    return createScopedDrizzle(appSql)
-  }
+  // The module's own connection (mod_brand), opened when a query runs.
+  const db: DbHandle = () => brandDb()
   return new DbBrandStore(db)
 }

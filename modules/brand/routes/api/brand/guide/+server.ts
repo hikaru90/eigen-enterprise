@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { guideRoute, parseJsonBody } from '../handler'
 
 /** PATCH: write into the brand guideline, only the given fields. DELETE: start it over (the old one is kept). */

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GuideState } from '../../../guide/guide-state.svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import type { Field, Step } from '../../../guide/steps'
   import RuledLines from '../ruled-lines.svelte'
 

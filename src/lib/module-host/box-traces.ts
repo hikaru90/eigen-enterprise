@@ -84,7 +84,7 @@ async function catalogKind<I, C extends string>(spec: Sdk.DecisionKindSpec<I, C>
   return kind as unknown as import('$lib/server/decisions/kind').DecisionKind<I, C>
 }
 
-function asPick<C extends string>(r: { outcome: string; choice?: unknown; distribution?: Record<string, number> | null }): Sdk.ModuleDecisionPick<C> {
-  if (r.outcome === 'decided') return { outcome: 'decided', choice: r.choice as C, distribution: r.distribution ?? null }
+function asPick<C extends string>(r: { outcome: string; choice?: unknown; distribution?: Record<string, number> | null; confidence?: number | null }): Sdk.ModuleDecisionPick<C> {
+  if (r.outcome === 'decided') return { outcome: 'decided', choice: r.choice as C, distribution: r.distribution ?? null, confidence: r.confidence ?? null }
   return { outcome: r.outcome as 'pending' | 'observed' }
 }

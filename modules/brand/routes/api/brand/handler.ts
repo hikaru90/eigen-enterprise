@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { getUserRole, kernelRolesFor } from '$lib/server/auth/user-role'
-import { appKernel } from '$lib/server/boot'
-import { GENERIC_SENTENCE, errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageHost, pageRefusal, toolErrorCode } from 'eigen-sdk/official'
 import { GuideError } from '../../../guide/types'
 
 const GUIDE_STATUS: Record<GuideError['code'], number> = { invalid: 400, forbidden: 403, not_found: 404, unavailable: 503, upstream: 502 }
@@ -22,8 +19,7 @@ export async function executeBrandTool(
   roles: string[] = ['admin'],
 ): Promise<Response> {
   try {
-    const kernel = await appKernel()
-    const result = await kernel.registry.execute(name, input, {
+    const result = await pageHost().run(name, input, {
       principal: { id: user.id, kind: 'human', roles },
       requestId: randomUUID(),
     })
@@ -41,7 +37,7 @@ export async function executeBrandTool(
       return json(
         {
           message: sentence,
-          ...refusalReport(sentence, {
+          ...pageRefusal(sentence, {
             ...ctx,
             cause: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
           }),
@@ -50,28 +46,24 @@ export async function executeBrandTool(
       )
     }
     if (err instanceof GuideError) {
-      return json({ message: err.message, ...errorReport(err, { ...ctx, plain: () => err.message }) }, { status: GUIDE_STATUS[err.code] })
+      return json({ message: err.message, ...pageHost().errorReport(err, { ...ctx, plain: () => err.message }) }, { status: GUIDE_STATUS[err.code] })
     }
-    if (err instanceof KernelError) {
+    const problem = kernelProblemOf(err)
+    if (problem) {
       // The problem JSON stays (type/title/status/detail); `error` + `agent` are the one error shape.
-      const problem = err.toProblemJson()
       return json(
-        { ...problem, ...errorReport(err, { ...ctx, plain: () => err.message }) },
+        { ...problem, ...pageHost().errorReport(err, { ...ctx, plain: () => (err as Error).message }) },
         { status: problem.status },
       )
     }
     // Anything else is a real failure: still the one error shape, never a raw 500 page.
     console.error(`[brand] ${name} failed`, err)
-    return json(
-      {
-        message: GENERIC_SENTENCE,
-        ...errorReport(err, {
-          ...ctx,
-          nextSteps: [`${name} failed with an error the brand tools do not map; \`agent.cause\` holds it. Find where it is thrown and either fix it or map it to a GuideError with a plain sentence.`],
-        }),
-      },
-      { status: 500 },
-    )
+    // Without `plain`, the report's sentence is the core's generic one (GENERIC_SENTENCE): `message` too.
+    const report = pageHost().errorReport(err, {
+      ...ctx,
+      nextSteps: [`${name} failed with an error the brand tools do not map; \`agent.cause\` holds it. Find where it is thrown and either fix it or map it to a GuideError with a plain sentence.`],
+    })
+    return json({ message: report.error, ...report }, { status: 500 })
   }
 }
 
@@ -86,7 +78,21 @@ export async function parseJsonBody(request: Request): Promise<unknown> {
 /** A brand.guide_* tool as the signed-in person, with the roles they really have. */
 export async function guideRoute(name: string, input: unknown, user: { id: string } | null | undefined): Promise<Response> {
   if (!user) error(401, 'Sign in first.')
-  const role = await getUserRole(user.id)
-  if (!role) error(403, 'You are not a member of this company.')
-  return executeBrandTool(name, input, user, kernelRolesFor(role))
+  const member = await pageHost().member(user.id)
+  if (!member) error(403, 'You are not a member of this company.')
+  return executeBrandTool(name, input, user, member.roles)
+}
+
+/** A problem JSON shape (RFC 9457) as a kernel refusal carries it. */
+export type KernelProblem = { type: string; title: string; status: number; detail: string } & Record<string, unknown>
+
+/**
+ * The problem JSON of a kernel refusal (the host's KernelError, recognised by its name and code, the
+ * SDK's way: its class is not shared with the module bundle); null for any other error.
+ */
+export function kernelProblemOf(err: unknown): KernelProblem | null {
+  if (toolErrorCode(err) === null) return null
+  const toProblemJson = (err as { toProblemJson?: unknown }).toProblemJson
+  if (typeof toProblemJson !== 'function') return null
+  return toProblemJson.call(err) as KernelProblem
 }

@@ -1,7 +1,5 @@
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { isDirectHuman } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { isDirectHuman, toolError, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { defaultBrandStore, type BrandStore, type BrandVisualSet } from '../store'
 import { loadPickerIndex, pickerIndexSourceFromEnv, toVisualSetVars, type PickerTree } from '../taxonomy/load-index'
 
@@ -27,7 +25,7 @@ const pickerChooseInput = z.object({ nodeId: z.string().min(1) })
 
 function requireOwnerHuman(ctx: ToolContext): void {
   if (!isDirectHuman(ctx.principal) || !ctx.principal.roles.includes('owner')) {
-    throw new KernelError(
+    throw toolError(
       'permission_denied',
       `choosing the company style is the owner's own click; principal ${ctx.principal.id} (${ctx.principal.kind}) is not the owner`,
     )
@@ -51,9 +49,9 @@ export function createBrandPickerChooseTool(deps: BrandPickerToolDeps = {}): Too
       requireOwnerHuman(ctx)
       const { nodeId } = pickerChooseInput.parse(input)
       const node = pickerIndex().get(nodeId)
-      if (!node) throw new KernelError('invalid_input', `unknown brand picker node "${nodeId}"`)
+      if (!node) throw toolError('invalid_input', `unknown brand picker node "${nodeId}"`)
       if (node.level !== 'variant') {
-        throw new KernelError('invalid_input', `brand picker node "${nodeId}" is a ${node.level}; only a final-level style can be chosen`)
+        throw toolError('invalid_input', `brand picker node "${nodeId}" is a ${node.level}; only a final-level style can be chosen`)
       }
       const draft = await store.createVisualSet({
         name: node.name,

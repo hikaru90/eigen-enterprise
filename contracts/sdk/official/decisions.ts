@@ -78,7 +78,10 @@ export type DecisionKindSpecFull<I, C extends string> = DecisionKindSpec<I, C> &
 /** Who asks (billed) and whom the decision is about. */
 export type DecisionAbout = { requestedBy: string; subjectUserId: string }
 
-/** A decision with Jev's distribution over the choices (null when no Jev answer stands behind it). */
+/**
+ * A decision with Jev's distribution over the choices and its confidence (both null when no Jev answer
+ * stands behind it; `confidence` appended with brand on the SDK).
+ */
 export type ModuleDecisionPick<C extends string> =
-  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null }
+  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null; confidence: number | null }
   | { outcome: 'pending' | 'observed' }

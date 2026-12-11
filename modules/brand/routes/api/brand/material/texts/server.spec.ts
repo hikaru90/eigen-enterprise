@@ -1,17 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { TestLlmNotConfiguredError, bindTestPageActions, bindTestPageHost, officialTestContext } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
+import { bindBrandContext } from '../../../../../context'
 import { InMemoryBrandStore } from '../../../../../store'
 
 /** The texts endpoint over the real suggest path with a scripted gateway. */
 
 const { gateway, state } = vi.hoisted(() => ({ gateway: vi.fn(), state: { brand: null as unknown } }))
 
-vi.mock('$lib/server/llm/llm-client', () => ({ llmChatCompletion: gateway }))
-vi.mock('$lib/server/llm/company-provider', () => ({ onCompanyProvider: (run: () => unknown) => run() }))
 vi.mock('../../../../../store', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   defaultBrandStore: () => state.brand,
 }))
+
+// The gateway is the module context's ctx.llm (onCompanyProvider runs the call as is in the test kernel).
+bindBrandContext(officialTestContext({ moduleId: 'brand', llm: { chat: (input) => gateway(input) } }))
 
 const { POST } = await import('./+server')
 
@@ -38,7 +44,7 @@ describe('POST /api/brand/material/texts', () => {
   })
 
   it('no AI provider → 503 with the plain sentence and an agent report', async () => {
-    gateway.mockRejectedValueOnce(new LlmNotConfiguredError('none'))
+    gateway.mockRejectedValueOnce(new TestLlmNotConfiguredError('none'))
     const res = await call({ formatId: 'flyer-a5' })
     expect(res.status).toBe(503)
     const body = (await res.json()) as { message: string; agent: { attempted: string } }

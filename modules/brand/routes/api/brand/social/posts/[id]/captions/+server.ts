@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { liveSocial, socialJson } from '../../../../../../../server/social'
 import { personActor, readJson } from '../../../../../../../social/http'
 import { socialNetworkSchema } from '../../../../../../../social/types'

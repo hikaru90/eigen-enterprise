@@ -21,6 +21,23 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 })
 
 /**
+ * Brand's tables, owned by the module (plan/phase-module-repos.md R4; brand on the SDK, 2026-12-11).
+ *
+ * Where they live: core migrations 0076, 0079, 0080, 0081, 0105, 0127, 0153 and 0254 created them in
+ * the company schema before module schemas existed; the host adopts them into mod_brand with their
+ * data when it provisions the module (src/lib/server/module-db-adopt.ts LEGACY_MODULE_TABLES), leaving
+ * a compatibility view in the company schema for a rollback to an older core. The module reaches them
+ * on its own connection (`ctx.data.db()`, search_path mod_brand, so the names here stay unqualified).
+ * No RLS: who may write is decided by the tools (admin / agent), every member reads the guideline.
+ *
+ * No foreign key into the core: the `*_by` columns (created_by, decided_by, …) are attributions, text
+ * ids with no reference to "user", and brand content stays with the company when a member leaves
+ * (nothing cascades from "user", so the module needs no memberRemoved hook). The core reads one thing
+ * here, the active visual set, for the whole-app re-skin (src/lib/server/brand-theme/active-visual-set.ts,
+ * by raw SQL wherever the table is).
+ */
+
+/**
  * Brand kernel tables (phase-2c) — the company's brand as executable context.
  * Ruleset of record: plan/branding-module-rules.md; consumed only by
  * modules/brand stores (same pattern as website.schema.ts). Guideline sets are

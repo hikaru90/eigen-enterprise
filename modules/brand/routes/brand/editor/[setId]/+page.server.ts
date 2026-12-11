@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { error } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { PageServerLoad } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
-import { appKernel } from '$lib/server/boot'
+import { pageHost } from 'eigen-sdk/official'
+import type { PageServerLoad } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../auth'
 
 /**
  * Visual editor surface (phase-2d M6, V8). Owner/admin only: loads one visual
@@ -18,8 +18,7 @@ export const load = (async (event) => {
     // A malformed id names no set: the same plain 404 as an unknown one.
     error(404, 'Visual set not found')
   }
-  const kernel = await appKernel()
-  const set = (await kernel.registry.execute(
+  const set = (await pageHost().run(
     'brand.visual_set_get',
     { setId: setId.data },
     {

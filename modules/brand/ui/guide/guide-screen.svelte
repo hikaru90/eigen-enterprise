@@ -8,10 +8,10 @@
   import EyeOff from '@lucide/svelte/icons/eye-off'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import WandSparkles from '@lucide/svelte/icons/wand-sparkles'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { Button } from '$lib/components/ui/button'
-  import { Textarea } from '$lib/components/ui/textarea'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import { Textarea } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
   import {
     answerReview,
     answerText,

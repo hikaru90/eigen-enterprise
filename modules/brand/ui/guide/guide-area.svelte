@@ -3,7 +3,7 @@
   import { shownPlaceholder } from '../../guide/placeholder'
   import { textOf } from '../../guide/progress'
   import { STEPS, type Field } from '../../guide/steps'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { DictationField } from 'eigen-sdk/official/ui'
 
   /**
    * A text written into the page: no box, it grows with what is written. Its placeholder says what

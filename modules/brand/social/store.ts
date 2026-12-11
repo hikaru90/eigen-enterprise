@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { DbHandle } from '$lib/kernel/db-stores'
-import { brandSocialMedia, brandSocialPosts } from '$lib/server/db/brand.schema'
+import { brandDb, type DbHandle } from '../context'
+import { brandSocialMedia, brandSocialPosts } from '../schema'
 import {
   createGraphicPostInputSchema,
   compareSocialPosts,
@@ -394,13 +394,8 @@ export class DbSocialPostStore implements SocialPostStore {
   }
 }
 
-/** Production handle: the request-scoped DB when inside one, else the pooled app handle (same idiom as defaultBrandStore). */
+/** Production handle: the module's own connection (mod_brand), opened when a query runs (as defaultBrandStore). */
 export function defaultSocialPostStore(): SocialPostStore {
-  const db: DbHandle = async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    const scoped = appDbAsyncLocal.getStore()
-    if (scoped) return scoped
-    return createScopedDrizzle(appSql)
-  }
+  const db: DbHandle = () => brandDb()
   return new DbSocialPostStore(db)
 }

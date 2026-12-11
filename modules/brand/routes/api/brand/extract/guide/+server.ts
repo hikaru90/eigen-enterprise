@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../../auth'
 import { checkGuideUpload, GuideUploadError } from '../../../../../extract/guide'
 import { executeBrandExtractTool, guideUploadErrorResponse } from '../handler'
 

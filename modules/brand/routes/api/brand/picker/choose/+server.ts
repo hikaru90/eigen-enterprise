@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { RequestHandler } from '$lib/module-kit/types'
-import { getUserRole } from '$lib/server/auth/user-role'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { roleOf } from '../../../../../auth'
 import { pickerTree } from '../../../../../server/picker'
 import { executeBrandTool, parseJsonBody } from '../../handler'
 
@@ -17,7 +17,7 @@ const bodySchema = z.object({ nodeId: z.string().min(1) })
 export const POST: RequestHandler = async (event) => {
   const user = event.locals.user
   if (!user) redirect(302, '/login')
-  if ((await getUserRole(user.id)) !== 'owner') error(403, 'Only the owner can choose the company style')
+  if ((await roleOf(user.id)) !== 'owner') error(403, 'Only the owner can choose the company style')
   const body = bodySchema.safeParse(await parseJsonBody(event.request))
   if (!body.success) error(400, 'nodeId is required')
   const node = pickerTree().get(body.data.nodeId)

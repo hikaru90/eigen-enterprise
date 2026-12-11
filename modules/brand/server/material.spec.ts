@@ -1,38 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { bindTestPageHost, bindTestPageActions } from 'eigen-sdk/official/test-kernel'
+
+// The SDK's page host and page actions (the core's in the app): the one error shape.
+bindTestPageHost()
+bindTestPageActions()
 import { MaterialError } from '../material/types'
-import { companyLogoFrom, materialFailure } from './material'
-
-const sha = 'a'.repeat(64)
-
-function storage(logo: { sha256: string; mime: 'image/png' } | null, onDisk = true) {
-  return {
-    store: {
-      get: async () => (logo ? { name: 'Acme', logo, updatedBy: 'ana', updatedAt: new Date() } : null),
-      setName: async () => {},
-      setLogo: async () => ({ previous: null }),
-    },
-    blobs: {
-      put: async () => ({ sha256: sha, size: 1 }),
-      get: async () => new Uint8Array([9]),
-      has: async () => onDisk,
-      remove: async () => {},
-    },
-  }
-}
-
-describe('companyLogoFrom', () => {
-  it('reads the current company logo’s bytes and type', async () => {
-    await expect(companyLogoFrom(storage({ sha256: sha, mime: 'image/png' }) as never)).resolves.toEqual({
-      mime: 'image/png',
-      bytes: new Uint8Array([9]),
-    })
-  })
-
-  it('no logo set → null; a logo missing on disk fails loud', async () => {
-    await expect(companyLogoFrom(storage(null) as never)).resolves.toBeNull()
-    await expect(companyLogoFrom(storage({ sha256: sha, mime: 'image/png' }, false) as never)).rejects.toThrow(/missing on disk/)
-  })
-})
+import { materialFailure } from './material'
 
 describe('materialFailure', () => {
   it('maps the material errors to their status with a plain sentence and an agent report', async () => {

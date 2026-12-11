@@ -100,3 +100,28 @@ export function speechOf(ctx: OfficialModuleContext): ModuleSpeech {
   if (!speech) throw new Error(`module ${ctx.moduleId}: its context has no speech service (the core's module host injects ctx.speech)`)
   return speech
 }
+
+// ── appended (brand on the SDK): files with a message, and a session pin ───────────────────────
+
+/** A file sent with a user message's text (the gateway's ChatAttachment): an image or a PDF, base64. */
+export type ChatAttachment =
+  | { type: 'image'; mime: 'image/png' | 'image/jpeg' | 'image/webp'; base64: string }
+  | { type: 'pdf'; filename: string; base64: string }
+
+/** A message that may carry files (user messages only, as the gateway reads them). */
+export type ChatMessageWithAttachments = ChatMessage & { attachments?: ChatAttachment[] }
+
+/**
+ * A JSON-mode chat input whose messages may carry files, optionally pinned to one provider session
+ * (`aiSessionId`, warm prompt cache on OpenRouter). `ctx.llm.chat` accepts it: the host passes the
+ * whole input through to the gateway (official-sdk.ts proves the gateway takes these fields).
+ */
+export type AttachmentChatInput = Omit<JsonChatInput, 'messages'> & {
+  messages: ChatMessageWithAttachments[]
+  aiSessionId?: string
+}
+
+/** Appended (brand on the SDK): the provider did not answer in time (the gateway's LlmTimeoutError, anywhere in the cause chain). */
+export function isLlmTimeout(err: unknown): boolean {
+  return namedInChain(err, 'LlmTimeoutError') !== null
+}

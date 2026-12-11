@@ -1,9 +1,7 @@
 import type { Locale, Step } from './steps'
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import { extractChatContent, parseLlmJsonPayload, type ChatMessage } from 'eigen-sdk/official'
+import { brandContext } from '../context'
 import { writtenSoFar, type Guide } from './progress'
 import { judgeTexts, type GuideDecide } from './review'
 import { GuideError } from './types'
@@ -17,7 +15,7 @@ import { GuideError } from './types'
 export const SUGGESTIONS = 3
 const ATTEMPTS = 3
 
-export type GuideChat = (input: { userId: string; messages: ChatMessage[]; temperature?: number; task: AiTaskId; responseFormat?: 'json_object' }) => Promise<unknown>
+export type GuideChat = (input: { userId: string; messages: ChatMessage[]; temperature?: number; task: string; responseFormat?: 'json_object' }) => Promise<unknown>
 export type Suggestion = { text: string; verdict: string }
 
 const LANGUAGE: Record<Locale, string> = { en: 'English', de: 'German (address the company’s team as „ihr“ only if you must address anyone; write the sentences in the „wir“ form)' }
@@ -91,7 +89,6 @@ export async function suggestTexts(
 
 /** Live: on the company's AI provider, attributed to whoever asked. */
 export const liveGuideChat: GuideChat = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-  return onCompanyProvider(() => llmChatCompletion(input))
+  const ctx = brandContext()
+  return ctx.llm.onCompanyProvider(() => ctx.llm.chat(input))
 }

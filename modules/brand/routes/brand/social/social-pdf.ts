@@ -1,4 +1,4 @@
-import { openPdf } from '$lib/office/pdf/pdfjs'
+import { openPdf } from './pdfjs'
 
 /**
  * A PDF post's pages as slide images (wish 55fdb281: LinkedIn shows a PDF as a

@@ -2,12 +2,12 @@
   import type { BrandSeeds } from '../../../../style-format/seeds'
   import type { load } from './+page.server'
   import { converter, formatHex, parse } from 'culori'
-  import { resolve } from '$app/paths'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { resolve } from 'eigen-sdk/official/ui'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import type { ShownError } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
+  import { m } from '../../../../ui/m'
+  import { docTitle } from 'eigen-sdk/official/ui'
   import Specimen from '../../../../specimen/Specimen.svelte'
   import {
     SECTION_DRIVERS,

@@ -4,8 +4,8 @@ import type {
   SocialPost,
   UpdatePostInput,
 } from '../../../social/types'
-import { shownErrorOf } from '$lib/errors/agent-report'
-import { m } from '$lib/paraglide/messages.js'
+import { shownErrorOf } from 'eigen-sdk/official/ui'
+import { m } from '../../../ui/m'
 import { BrandRequestError } from '../brand-errors'
 
 /**

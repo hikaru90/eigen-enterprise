@@ -1,5 +1,5 @@
-import type { RequestHandler } from '$lib/module-kit/types'
-import { requireAdmin } from '$lib/server/auth/require-admin'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { requireAdmin } from '../../../../auth'
 import { executeBrandTool, parseJsonBody } from '../handler'
 
 export const GET: RequestHandler = async (event) => {

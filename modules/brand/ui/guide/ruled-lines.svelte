@@ -2,7 +2,7 @@
   import type { GuideState } from '../../guide/guide-state.svelte'
   import X from '@lucide/svelte/icons/x'
   import { tick } from 'svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import { exampleOf, fillPlaceholder } from '../../guide/placeholder'
   import { rawListOf } from '../../guide/progress'
   import type { Field } from '../../guide/steps'

@@ -2,7 +2,7 @@
   import type { GuideState } from '../../../guide/guide-state.svelte'
   import Plus from '@lucide/svelte/icons/plus'
   import X from '@lucide/svelte/icons/x'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { columnExample, fillPlaceholder } from '../../../guide/placeholder'
   import { filledRows, labelsOf, listOf, rowsOf } from '../../../guide/progress'
   import { stepById, type Field, type Row, type Step } from '../../../guide/steps'

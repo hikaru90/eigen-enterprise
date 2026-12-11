@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { MaterialFormat } from './formats'
   import type { Snippet } from 'svelte'
-  import { cn } from '$lib/utils.js'
+  import { cn } from 'eigen-sdk/official/ui'
   import {
     SYSTEM_SCOPE_ATTR,
     systemScopeCss,

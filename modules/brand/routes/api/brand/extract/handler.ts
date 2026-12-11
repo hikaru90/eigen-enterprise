@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { error, json } from '@sveltejs/kit'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { appKernel } from '$lib/server/boot'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageHost, pageRefusal } from 'eigen-sdk/official'
+import { kernelProblemOf } from '../handler'
 import { BrowserUnavailableError, CaptureNavigationError } from '../../../../extract/capture-errors'
 import { GuideUploadError } from '../../../../extract/guide'
 
@@ -19,8 +18,7 @@ export async function executeBrandExtractTool(
   user: { id: string },
 ): Promise<Response> {
   try {
-    const kernel = await appKernel()
-    const result = await kernel.registry.execute(name, input, {
+    const result = await pageHost().run(name, input, {
       principal: { id: user.id, kind: 'human', roles: ['admin'] },
       requestId: randomUUID(),
     })
@@ -38,7 +36,7 @@ export async function executeBrandExtractTool(
       return json(
         {
           message: sentence,
-          ...refusalReport(sentence, {
+          ...pageRefusal(sentence, {
             ...ctx,
             cause: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
           }),
@@ -46,10 +44,10 @@ export async function executeBrandExtractTool(
         { status: 400 },
       )
     }
-    if (err instanceof KernelError) {
-      const problem = err.toProblemJson()
+    const problem = kernelProblemOf(err)
+    if (problem) {
       return json(
-        { ...problem, ...errorReport(err, { ...ctx, plain: () => err.message }) },
+        { ...problem, ...pageHost().errorReport(err, { ...ctx, plain: () => (err as Error).message }) },
         { status: problem.status },
       )
     }
@@ -84,7 +82,7 @@ export function brandExtractErrorResponse(err: unknown, ctx: ExtractCtx): Respon
       {
         message: err.message,
         code: err.code,
-        ...errorReport(err, {
+        ...pageHost().errorReport(err, {
           ...ctx,
           plain: () => err.message,
           nextSteps: [
@@ -100,7 +98,7 @@ export function brandExtractErrorResponse(err: unknown, ctx: ExtractCtx): Respon
       {
         message: err.message,
         code: err.code,
-        ...errorReport(err, {
+        ...pageHost().errorReport(err, {
           ...ctx,
           plain: () => err.message,
           nextSteps: [
@@ -121,7 +119,7 @@ export function guideUploadErrorResponse(err: GuideUploadError, ctx: ExtractCtx)
     {
       message: err.message,
       code: err.code,
-      ...errorReport(err, { ...ctx, plain: () => err.message }),
+      ...pageHost().errorReport(err, { ...ctx, plain: () => err.message }),
     },
     { status: err.status },
   )

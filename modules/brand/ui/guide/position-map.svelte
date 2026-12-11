@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { GuideState } from '../../guide/guide-state.svelte'
   import type { Row } from '../../guide/steps'
-  import { Input } from '$lib/components/ui/input'
-  import { m } from '$lib/paraglide/messages.js'
+  import { Input } from 'eigen-sdk/official/ui'
+  import { m } from '../m'
   import { filledRows, rowsOf } from '../../guide/progress'
 
   /** The 2×2 map of the workbook: the alternatives from "Market" and you, placed by hand. */

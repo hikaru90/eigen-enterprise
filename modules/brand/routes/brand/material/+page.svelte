@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { load } from './+page.server'
-  import { page } from '$app/state'
-  import { Button } from '$lib/components/ui/button'
-  import type { PageProps } from '$lib/module-kit/types'
-  import { m } from '$lib/paraglide/messages.js'
-  import { docTitle } from '$lib/shell/title'
+  import { page } from 'eigen-sdk/official/ui'
+  import { Button } from 'eigen-sdk/official/ui'
+  import type { PageProps } from 'eigen-sdk/official/ui/types'
+  import { m } from '../../../ui/m'
+  import { docTitle } from 'eigen-sdk/official/ui'
   import MaterialWorkbench from './material-workbench.svelte'
 
   /**

@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { GuideState } from '../../../guide/guide-state.svelte'
   import CornerLeftDown from '@lucide/svelte/icons/corner-left-down'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../m'
   import { exampleOf, shownPlaceholder } from '../../../guide/placeholder'
   import { blanksOf, frameOf, joined, labelsOf, listOf, textOf } from '../../../guide/progress'
   import { stepById, type Field, type Frame, type Step } from '../../../guide/steps'
-  import DictationField from '$lib/voice/dictation-field.svelte'
+  import { DictationField } from 'eigen-sdk/official/ui'
 
   /**
    * A statement page (1.4 purpose, 2.2 vision; workbook pages 5 and 7): the sentence frame with its

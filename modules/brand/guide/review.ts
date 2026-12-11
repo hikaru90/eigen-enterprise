@@ -1,4 +1,5 @@
-import type { DecisionKind } from '$lib/server/decisions/kind'
+import { decisionsOf, type DecisionKindSpecFull } from 'eigen-sdk/official'
+import { brandContext } from '../context'
 import {
   brandGuideAnswer,
   brandGuideFit,
@@ -19,8 +20,8 @@ import { FIT_PAIRS, stepById, type Step } from './steps'
  */
 
 export type Pick = { choice: string; confidence: number; distribution: Record<string, number> }
-/** Asks Jev all questions of one kind about one state (live: decideMany, enforced, billed to `requestedBy`). */
-export type GuideDecide = <C extends string>(kind: DecisionKind<GuideQuestion, C>, questions: readonly GuideQuestion[], requestedBy: string) => Promise<Pick[]>
+/** Asks Jev all questions of one kind about one state (live: pickMany, enforced, billed to `requestedBy`). */
+export type GuideDecide = <C extends string>(kind: DecisionKindSpecFull<GuideQuestion, C>, questions: readonly GuideQuestion[], requestedBy: string) => Promise<Pick[]>
 
 const english = (step: Step) => ({
   step: step.title.en,
@@ -148,10 +149,10 @@ export async function suggestScales(decide: GuideDecide, guide: Guide, requested
   return Object.fromEntries(scales.options.map((o, i) => [o.id, picks[i]!.choice.slice(1)]))
 }
 
-/** Live: one decideMany call per kind and state; nobody is asked, the answers are advice on the page. */
+/** Live: one pickMany call per kind and state; nobody is asked, the answers are advice on the page. */
 export const liveGuideDecide: GuideDecide = async (kind, questions, requestedBy) => {
-  const { decideMany } = await import('$lib/server/decisions/decide')
-  const results = await decideMany(kind, questions.map((input) => ({ input })), { requestedBy, judge: { none: true } })
+  // The core's decision service (ctx.decisions), with no current judge, as before.
+  const results = await decisionsOf(brandContext()).pickMany(kind, questions, { requestedBy, subjectUserId: requestedBy })
   return results.map((r) => {
     if (r.outcome !== 'decided' || r.confidence === null || r.distribution === null) throw new Error(`${kind.id}: the decision model gave no answer (${r.outcome}).`)
     return { choice: r.choice, confidence: r.confidence, distribution: r.distribution }
