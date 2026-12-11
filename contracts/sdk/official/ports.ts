@@ -9,3 +9,4 @@
 export type PortAccess = { get: <T = unknown>(name: string) => Promise<T> }
 
 export type { RecapInbox, RecapInboxItem } from './published/recap/ports'
+export type { ContributeInstallIdentity, ContributeInstallKey, InstallTraceHub } from './published/contribute/ports'

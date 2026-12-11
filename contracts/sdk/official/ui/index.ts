@@ -32,3 +32,11 @@ export { getLocale as uiLocale } from '$lib/paraglide/runtime'
 export { enhance } from '$app/forms'
 export { page } from '$app/state'
 export type * from './types'
+// Appended (contribute on the SDK): the popover, Enter-to-send, voice dictation, and the
+// `invalidate` / `resolve` island shims.
+export * as Popover from '$lib/components/ui/popover'
+export { enterSends } from '$lib/components/keys/enter-sends'
+export { default as VoiceDictation } from '$lib/voice/voice-dictation.svelte'
+export { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
+export { invalidate } from '$app/navigation'
+export { resolve } from '$app/paths'

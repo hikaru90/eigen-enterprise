@@ -69,3 +69,24 @@ export function pageHost(): PageHost {
   if (!host) throw new Error(`${PAGE_HOST_FORMAT}: no page host is bound — official module pages run inside the core's module host`)
   return host
 }
+
+/**
+ * Appended (contribute on the SDK): the error shape of a refusal that is not an exception (a form value
+ * the page itself refuses), the core's refusalReport. Bound beside the page host, under its own key,
+ * so a page host bound by an older core still type-checks; unbound = loud failure.
+ */
+export type PageRefusalHost = {
+  refusalReport(error: string, ctx: Omit<PageReportContext, 'plain'> & { cause?: string }): PageErrorReport
+}
+
+const REFUSAL_KEY = Symbol.for(`${PAGE_HOST_FORMAT}#refusal`)
+
+export function bindPageRefusalHost(host: PageRefusalHost): void {
+  ;(globalThis as Record<symbol, unknown>)[REFUSAL_KEY] = host
+}
+
+export function pageRefusalHost(): PageRefusalHost {
+  const host = (globalThis as Record<symbol, unknown>)[REFUSAL_KEY] as PageRefusalHost | undefined
+  if (!host) throw new Error(`${PAGE_HOST_FORMAT}: no refusal host is bound — official module pages run inside the core's module host`)
+  return host
+}

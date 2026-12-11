@@ -1,7 +1,7 @@
 import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
-import { bindPageHost } from '../../../contracts/sdk/official/pages'
+import { bindPageHost, bindPageRefusalHost } from '../../../contracts/sdk/official/pages'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
@@ -11,8 +11,14 @@ import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/typ
 import type { Locale } from '$lib/paraglide/runtime'
 import { isAdminRole, kernelRolesFor } from '$lib/server/auth/roles'
 import type * as GuestAccess from '$lib/server/demo/guest-access'
-import { errorReport } from '$lib/server/errors/report'
+import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { assertOutputScript } from '$lib/server/llm/output-language'
+// contribute on the SDK (ctx.install, officialInstallServices below):
+import { createHash } from 'node:crypto'
+import { APP_VERSION } from '$lib/app-version'
+import { formerMemberLabel } from '$lib/members/former-member'
+import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
+import { env as privateEnv } from '$lib/server/env/private-env'
 import type { OfficialToolContext } from './context'
 import { officialHubServices } from './hub-services'
 
@@ -35,6 +41,8 @@ export function bindCoreOfficialHost(): void {
 export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
   /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
   hub: Sdk.HubServices
+  /** This install and its company (contracts/sdk/official/install.ts, read with installOf(ctx)). */
+  install: Sdk.InstallServices
 }
 
 export function officialSdkServices(
@@ -99,6 +107,7 @@ export function officialSdkServices(
       toPerson: async (personId, payload) => (await import('$lib/server/push/person')).pushToPerson(personId, payload),
     },
     hub: officialHubServices(moduleId),
+    install: officialInstallServices(moduleId, kernel),
   }
 }
 
@@ -221,6 +230,7 @@ export function bindCorePageHost(kernel: Pick<OfficialToolContext, 'registry'>):
     run: (tool, input, call) => kernel.registry.execute(tool, input, call),
     errorReport: (err, ctx) => errorReport(err, ctx),
   })
+  bindPageRefusalHost({ refusalReport: (error, ctx) => refusalReport(error, ctx) })
 }
 
 export type _SdkConformanceWave3b = [
@@ -239,4 +249,60 @@ export type _SdkConformanceWave3b = [
   Assert<import('./secrets').ModuleSecrets extends Sdk.ModuleSecrets ? true : false>,
   Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
   Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
+]
+
+// ── contribute on the SDK (appended): ctx.install ────────────────────────────────────────────
+
+/**
+ * `ctx.install` (contracts/sdk/official/install.ts): this install's version, the makers' hub it is
+ * configured for, its sealed key directory and purpose-bound seals under TENANT_MASTER_KEY (the
+ * master key never leaves the core), the company's name/owner/AI provider and its people's display
+ * names. Every server service is imported when first called; env is read at call time.
+ */
+export function officialInstallServices(
+  moduleId: string,
+  kernel: Pick<OfficialToolContext, 'eventSink'>,
+): Sdk.InstallServices {
+  const env = privateEnv as unknown as Record<string, string | undefined>
+  return {
+    appVersion: APP_VERSION,
+    makersHubUrl: () => env.CONTRIBUTE_HUB_URL,
+    keysDir: async () => (await import('$lib/server/gitstore/keys')).resolveCompanyKeysDir(env),
+    sealer: (purpose) => {
+      const master = env.TENANT_MASTER_KEY?.trim()
+      if (!master) throw new Error(`TENANT_MASTER_KEY is required to seal ${purpose}`)
+      const key = createHash('sha256').update(`${purpose}:${master}`, 'utf8').digest()
+      return {
+        seal: (plaintext, aad) => encryptEnvelope(plaintext, key, aad),
+        open: (sealed, aad) => decryptEnvelope(sealed, key, aad),
+      }
+    },
+    company: {
+      name: async () => (await import('$lib/server/overview/sources')).foundingCompanyName(),
+      ownerId: async () => (await import('$lib/server/llm/company-provider')).companyOwnerId(),
+      providerReady: async () => (await import('$lib/server/llm/provider-ready')).isCompanyProviderReady(),
+    },
+    people: {
+      displayNames: async () => {
+        const [{ dbMemberStore }, { formerMemberNames }] = await Promise.all([
+          import('$lib/server/members/db-store'),
+          import('$lib/server/members/former'),
+        ])
+        const [members, former] = await Promise.all([dbMemberStore.listMembers(), formerMemberNames()])
+        return new Map([...former, ...members.map((x): [string, string] => [x.id, x.name || x.email])])
+      },
+      formerMemberLabel: () => formerMemberLabel(),
+    },
+    activity: {
+      emit: async (type, principalId, payload) => {
+        // emitKernelEvent refuses a type outside the core event catalog.
+        await emitKernelEvent(kernel.eventSink, { type: type as CoreEventType, principalId, source: moduleSource(moduleId), payload })
+      },
+    },
+  }
+}
+
+export type _SdkConformanceContribute = [
+  Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
+  Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
 ]

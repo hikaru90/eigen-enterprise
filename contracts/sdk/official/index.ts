@@ -35,3 +35,5 @@ export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats
 export { STATS_GROUPS } from './published/trace-hub/stats'
 export * from './published/contribute-hub/wire'
 
+// Contribute on the SDK: the install's version, makers' hub, sealed keys, company and display names (ctx.install).
+export * from './install'
