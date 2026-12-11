@@ -8,6 +8,8 @@
   import IncomingCallToast from '$lib/calls/incoming-call-toast.svelte'
   import { LiveCalls, setLiveCalls } from '$lib/calls/live-calls.svelte'
   import AppShell from '$lib/components/app-shell.svelte'
+  import CoworkerProfilePanel from '$lib/coworkers/coworker-profile-panel.svelte'
+  import { COWORKER_PROFILE_EVENT, type CoworkerProfileRequest } from '$lib/coworkers/open-profile'
   import { PresenceHeartbeat } from '$lib/messages/presence'
   import { SelfPresence, setSelfPresence } from '$lib/messages/self-presence.svelte'
   import { MessagesUnread } from '$lib/messages/unread-count.svelte'
@@ -105,8 +107,15 @@
     shellFeeds.sync(withShell)
   })
 
+  // A co-worker's profile panel, opened from anywhere on the page (an island too: $lib/coworkers/open-profile).
+  let profileFor = $state<string | null>(null)
+  const onOpenProfile = (e: Event) => {
+    profileFor = (e as CustomEvent<CoworkerProfileRequest>).detail.coworkerId
+  }
+
   onMount(() => {
     if (!data.user) return
+    window.addEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     callPresence.connect(browserPresenceChannel)
     // Only for plugins that are on: the plugin gate answers 409 otherwise, and
     // a feed would retry forever. A switch takes effect on the next full load.
@@ -138,6 +147,7 @@
     presenceBeat?.stop()
     closureToasts?.stop()
     if (typeof window === 'undefined') return
+    window.removeEventListener(COWORKER_PROFILE_EVENT, onOpenProfile)
     window.removeEventListener('online', resume)
     document.removeEventListener('visibilitychange', onVisible)
   })
@@ -201,5 +211,8 @@
   {/if}
   {#if closureToasts}
     <ClosureToast toasts={closureToasts} />
+  {/if}
+  {#if profileFor}
+    <CoworkerProfilePanel coworkerId={profileFor} onclose={() => (profileFor = null)} />
   {/if}
 </div>

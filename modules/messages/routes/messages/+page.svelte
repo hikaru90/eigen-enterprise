@@ -26,7 +26,7 @@
     Dialog,
     UserAvatar,
     AiMark,
-    CoworkerProfilePanel,
+    openCoworkerProfile,
     type ShownError,
     formerMemberLabel,
     applyPresence,
@@ -174,8 +174,6 @@
   let threadError = $state<PageError | null>(null)
   let threadListEl = $state<HTMLDivElement | null>(null)
   let editingId = $state<string | null>(null)
-  /** The AI co-worker whose profile panel is open (wish 7c6db153). */
-  let profileFor = $state<string | null>(null)
   let pickerFor = $state<string | null>(null)
   let deleteTarget = $state<MessageView | null>(null)
   let deleteError = $state<PageError | null>(null)
@@ -1543,7 +1541,7 @@
                 {mentions}
                 {now}
                 {returnHref}
-                onopenprofile={(id) => (profileFor = id)}
+                onopenprofile={(id) => openCoworkerProfile(id)}
                 highlighted={highlightId === m.id}
                 onquote={() => startQuote(m, 'log')}
                 onopenquote={() => m.replyTo && jumpToQuote(m.replyTo)}
@@ -1834,7 +1832,7 @@
     {mentions}
     {now}
     {returnHref}
-    onopenprofile={(id) => (profileFor = id)}
+    onopenprofile={(id) => openCoworkerProfile(id)}
     highlighted={highlightId === m.id}
     onquote={() => startQuote(m, 'thread')}
     onopenquote={() => m.replyTo && jumpToQuote(m.replyTo)}
@@ -1911,6 +1909,4 @@
   {/snippet}
 </NewDmDialog>
 
-{#if profileFor}
-  <CoworkerProfilePanel coworkerId={profileFor} onclose={() => (profileFor = null)} />
-{/if}
+<!-- A co-worker's profile panel is the core's: the nucleus layout opens it (openCoworkerProfile). -->

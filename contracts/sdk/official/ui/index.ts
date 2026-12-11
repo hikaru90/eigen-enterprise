@@ -150,7 +150,8 @@ export {
   type PresenceView,
 } from '$lib/messages/presence'
 /**
- * A co-worker's profile (the core's co-workers panel: it reads /api/coworkers/<id>/profile on mount).
- * Core UI reached through the kit, like the domain panels: Messages opens it from a co-worker's name.
+ * A co-worker's profile panel (the core's: it reads /api/coworkers/<id>/profile, and its types reach
+ * server code, so it is not in the kit): `openCoworkerProfile(id)` asks the page's nucleus layout to
+ * open it (Messages, from a co-worker's name).
  */
-export { default as CoworkerProfilePanel } from '$lib/coworkers/coworker-profile-panel.svelte'
+export { openCoworkerProfile } from '$lib/coworkers/open-profile'
