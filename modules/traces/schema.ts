@@ -1,6 +1,15 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
-/** Traces phone-home, the box side (migration 0201, plan/traces-phone-home.md T2). */
+/**
+ * Traces phone-home, the box side (plan/traces-phone-home.md T2): the module's own tables
+ * (plan/phase-module-repos.md R4). Core migrations 0201 and 0204 created them in the company schema
+ * before module schemas existed; the host adopts them into mod_traces with their data when it
+ * provisions the module (src/lib/server/module-db-adopt.ts), leaving a compatibility view in the
+ * company schema for a rollback to an older core. The module reaches them on its own connection
+ * (`ctx.data.db()`, search_path mod_traces, so the names here stay unqualified). No foreign key to
+ * the core: trace_share_settings.updated_by is a member id without one (no cascade before either),
+ * and no other table holds anything about a person, so a member's removal deletes nothing here.
+ */
 
 /** The single row (id = 1): on by default (owner, 2026-11-25); `salt` makes export ids and never leaves the box. */
 export const traceShareSettings = pgTable('trace_share_settings', {
@@ -54,6 +63,3 @@ export const traceValueVerdict = pgTable(
   },
   (t) => [primaryKey({ columns: [t.field, t.value], name: 'trace_value_verdict_pk' })],
 )
-
-// The makers' hub tables (hub_trace_batches, hub_trace_spans, hub_trace_daily; migration 0202) are
-// trace-hub's: their definitions ship in modules/trace-hub/schema.ts (plan/phase-module-repos.md R4).

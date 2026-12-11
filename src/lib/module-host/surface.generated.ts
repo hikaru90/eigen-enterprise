@@ -174,7 +174,6 @@ import * as s169 from '$lib/server/db/schema'
 import * as s170 from '$lib/server/db/sheet-live.schema'
 import * as s171 from '$lib/server/db/team.schema'
 import * as s172 from '$lib/server/db/tenant-context'
-import * as s173 from '$lib/server/db/traces.schema'
 import * as s174 from '$lib/server/db/website-services.schema'
 import * as s175 from '$lib/server/db/website.schema'
 import * as s176 from '$lib/server/decisions/decide'
@@ -263,7 +262,6 @@ import * as s258 from '$lib/server/settings/notification-settings'
 import * as s259 from '$lib/server/shutdown'
 import * as s260 from '$lib/server/tasks/closures'
 import * as s261 from '$lib/server/text-files/service'
-import * as s262 from '$lib/server/traces/contribute-hub'
 import * as s263 from '$lib/server/traces/upgrades'
 import * as s264 from '$lib/server/website/owner-run'
 import * as s265 from '$lib/shell/area-nav'
@@ -458,7 +456,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/db/sheet-live.schema': s170,
   '$lib/server/db/team.schema': s171,
   '$lib/server/db/tenant-context': s172,
-  '$lib/server/db/traces.schema': s173,
   '$lib/server/db/website-services.schema': s174,
   '$lib/server/db/website.schema': s175,
   '$lib/server/decisions/decide': s176,
@@ -547,7 +544,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/server/shutdown': s259,
   '$lib/server/tasks/closures': s260,
   '$lib/server/text-files/service': s261,
-  '$lib/server/traces/contribute-hub': s262,
   '$lib/server/traces/upgrades': s263,
   '$lib/server/website/owner-run': s264,
   '$lib/shell/area-nav': s265,
