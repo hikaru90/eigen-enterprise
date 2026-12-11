@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('$env/dynamic/private', () => ({ default: {}, env: {} }))
 const liveRecapDeps = vi.fn(async () => {
   throw new Error('no live deps in this spec')
 })
 vi.mock('./live', () => ({ liveRecapDeps }))
 
+import { officialTestContext } from '../../contracts/sdk/official/test-kernel'
 import recap, { recapTick } from './official'
 
-const ctx = (active: boolean) => ({ activations: { get: async () => active } }) as never
+// The SDK test kernel: no core, no database; every service the test did not give fails loud.
+const ctx = (active: boolean) => officialTestContext({ moduleId: 'recap', active: active ? ['recap'] : [] })
 
 describe('recap as an official module', () => {
   it('gives the registry its four tools and the notification inbox its recap.inbox port; needs no other module', () => {

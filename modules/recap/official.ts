@@ -5,10 +5,10 @@
 // the core's generic module overview; the switch is in Settings → Account). start() arms the tick
 // (every 5 minutes, outside any request, so on the background pool): while recap is on, every member
 // whose local morning it is gets today's recap, once. stop() clears it.
-import type { OfficialModuleContext } from '$lib/module-host/context'
-import type { RecapInbox } from '$lib/ports/recap'
+import { defineOfficialModule, type OfficialModuleContext } from '../../contracts/sdk/official'
 import { recapInbox } from './inbox'
 import { recapManifest } from './manifest'
+import type { RecapInbox } from './published/ports'
 import { runDueRecaps } from './run'
 import { createRecapTools } from './tools'
 import { RECAP_MODULE_ID } from './types'
@@ -30,7 +30,7 @@ export async function recapTick(ctx: OfficialModuleContext): Promise<void> {
   await runDueRecaps(await deps(ctx)())
 }
 
-export default {
+export default defineOfficialModule({
   manifest: recapManifest,
   tools: (ctx: OfficialModuleContext) => createRecapTools(deps(ctx)),
   ports: (ctx: OfficialModuleContext): Record<string, unknown> => {
@@ -47,4 +47,4 @@ export default {
     }, RECAP_TICK_MS)
   },
   stop,
-}
+})

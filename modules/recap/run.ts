@@ -1,6 +1,7 @@
-import { dashboardSectionHref } from '$lib/dashboard/sections'
+import { dashboardSectionHref } from '../../contracts/sdk/official'
 import type { RecapDeps, RecapMember } from './types'
-import { m } from '$lib/paraglide/messages.js'
+import { recapMessages } from './messages'
+import { dashboardSections } from './published/dashboard'
 import { gatherFacts, hasActivity } from './facts'
 import { assertTimeZone, isDue, localClock } from './time'
 import { FIRST_WINDOW_MS } from './types'
@@ -21,7 +22,7 @@ export type RecapOutcome =
   | { status: 'sent'; day: string; text: string; push: 'sent' | 'no_device' | 'failed' }
 
 /** Where a recap's bell item and push open: the dashboard. */
-export const RECAP_HREF = dashboardSectionHref('recap')
+export const RECAP_HREF = dashboardSectionHref(dashboardSections[0].id)
 
 /** Whether the member has the recap on (no choice yet = on). */
 export async function memberEnabled(d: Pick<RecapDeps, 'store'>, memberId: string): Promise<boolean> {
@@ -87,7 +88,7 @@ export async function runRecapFor(d: RecapDeps, member: RecapMember, opts: { for
   let push: 'sent' | 'no_device' | 'failed'
   try {
     const locale = await d.locale(member.id)
-    push = await d.push(member.id, { title: m.recap_push_title({}, { locale }), body: text, url: RECAP_HREF, tag: `recap-${day}` })
+    push = await d.push(member.id, { title: recapMessages.t('recap_push_title', locale), body: text, url: RECAP_HREF, tag: `recap-${day}` })
   } catch (err) {
     console.error('[recap] push failed (the recap is on the bell)', { memberId: member.id, day, message: message(err) })
     push = 'failed'

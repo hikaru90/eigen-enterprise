@@ -1,18 +1,23 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { user } from './auth.schema'
 
 /**
- * The daily recap (migration 0234, wish b91e73fa; modules/recap): a member's recap switch (no row =
- * on), the company time zone for members without their own, and one row per member per local day
- * (the unique key makes a day's recap happen once, also across processes). Company-level tables
- * (no RLS), like notification_reads: the recap only reads and writes the member's own rows.
+ * The daily recap's tables, owned by the module (plan/phase-module-repos.md R4): a member's recap
+ * switch (no row = on), the company time zone for members without their own, and one row per member
+ * per local day (the unique key makes a day's recap happen once, also across processes).
+ * Company-level tables (no RLS), like notification_reads: the recap only reads and writes the
+ * member's own rows.
+ *
+ * Where they live: core migration 0234 created them in the company schema before module schemas
+ * existed, so every install already has them with their data; the module reaches them through the
+ * SDK's `ctx.data.companyTables()`. member_id carries a foreign key to the core's "user" (ON DELETE
+ * CASCADE, from 0234) that this file does not declare: a module never imports a core table. Moving
+ * them into mod_recap is a later contract release (it needs the FK and the member cascade answered).
+ * drizzle.config.ts reads this file too, so drizzle-kit keeps seeing the tables.
  */
 
 export const recapMemberSettings = pgTable('recap_member_settings', {
-  memberId: text('member_id')
-    .primaryKey()
-    .references(() => user.id, { onDelete: 'cascade' }),
+  memberId: text('member_id').primaryKey(),
   enabled: boolean('enabled').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
@@ -35,9 +40,7 @@ export const recapDeliveries = pgTable(
   'recap_deliveries',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    memberId: text('member_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    memberId: text('member_id').notNull(),
     /** YYYY-MM-DD in time_zone: the member's day this recap is for. */
     localDay: text('local_day').notNull(),
     timeZone: text('time_zone').notNull(),

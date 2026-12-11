@@ -1,6 +1,7 @@
 import type { RecapDeps, RecapMember } from './types'
-import { describe, expect, it } from 'vitest'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { ToolContext, ToolDescriptor } from '../../contracts/sdk/official'
+import { bindTestHost } from '../../contracts/sdk/official/test-kernel'
 import { InMemoryRecapStore } from './memory-store'
 import { createRecapTools } from './tools'
 
@@ -33,6 +34,8 @@ function fixture(memberZone: string | null = null) {
 }
 
 describe('recap tools', () => {
+  beforeAll(bindTestHost)
+
   it('are exactly recap.settings_get, recap.settings_set, recap.run_now and recap.latest, for members and admins', () => {
     const { tools } = fixture()
     expect(tools.map((t) => t.name)).toEqual(['recap.settings_get', 'recap.settings_set', 'recap.run_now', 'recap.latest'])
@@ -104,8 +107,8 @@ describe('recap tools', () => {
 
   it('settings_set: the company time zone is an admin’s, an IANA zone, and used for members without their own', async () => {
     const f = fixture(null)
-    await expect(f.run('recap.settings_set', as(ANNA), { companyTimeZone: 'Europe/Berlin' })).rejects.toThrow(/owner or an admin/)
-    await expect(f.run('recap.settings_set', as(BEN), { companyTimeZone: 'Mars/Olympus' })).rejects.toThrow(/time zone/)
+    await expect(f.run('recap.settings_set', as(ANNA), { companyTimeZone: 'Europe/Berlin' })).rejects.toMatchObject({ code: 'permission_denied', message: expect.stringMatching(/owner or an admin/) })
+    await expect(f.run('recap.settings_set', as(BEN), { companyTimeZone: 'Mars/Olympus' })).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/time zone/) })
     await f.run('recap.settings_set', as(BEN), { companyTimeZone: 'Europe/Berlin' })
     expect(await f.run('recap.settings_get', as(ANNA))).toMatchObject({
       timeZone: 'Europe/Berlin',

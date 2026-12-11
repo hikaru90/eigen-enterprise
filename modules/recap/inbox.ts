@@ -1,6 +1,6 @@
 import type { RecapDeps } from './types'
-import { m } from '$lib/paraglide/messages.js'
-import type { RecapInbox } from '$lib/ports/recap'
+import { recapMessages } from './messages'
+import type { RecapInbox } from './published/ports'
 import { RECAP_HREF } from './run'
 import { BELL_DAYS } from './types'
 
@@ -20,7 +20,7 @@ export function recapInbox(d: Pick<RecapDeps, 'store' | 'now' | 'locale'>): Reca
         {
           key: `recap:${recap.id}`,
           kind: 'recap',
-          title: m.recap_push_title({}, { locale }),
+          title: recapMessages.t('recap_push_title', locale),
           detail: recap.body,
           href: RECAP_HREF,
           at: recap.createdAt.toISOString(),

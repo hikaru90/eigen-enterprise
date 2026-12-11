@@ -1,10 +1,12 @@
 import type { ClaimInput, RecapDelivery, RecapStore } from './types'
 import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { recapCompanySettings, recapDeliveries, recapMemberSettings } from '$lib/server/db/recap.schema'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import type * as schema from './schema'
+import { recapCompanySettings, recapDeliveries, recapMemberSettings } from './schema'
 import { MAX_ATTEMPTS } from './types'
 
-/** The recap's tables in Postgres (migration 0234, src/lib/server/db/recap.schema.ts). */
+/** The recap's tables in Postgres (schema.ts; created by core migration 0234). */
+export type RecapDb = PostgresJsDatabase<typeof schema>
 
 type Row = typeof recapDeliveries.$inferSelect
 
@@ -23,7 +25,7 @@ const toDelivery = (r: Row): RecapDelivery => ({
   updatedAt: r.updatedAt,
 })
 
-export function dbRecapStore(db: AppDatabase): RecapStore {
+export function dbRecapStore(db: RecapDb): RecapStore {
   return {
     async memberChoices(ids) {
       if (ids.length === 0) return new Map()
