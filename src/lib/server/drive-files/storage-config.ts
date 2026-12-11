@@ -3,9 +3,12 @@ import { createReadStream } from 'node:fs'
 import { open, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type postgres from 'postgres'
-import { z } from 'zod'
 import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
 import { awsObjectStore, driveObjectNameKey, routedBlobStore, s3BlobStore, type ObjectStore, type S3BlobStore } from './s3-store'
+// The settings' shape and parser, the copy state and the view live in the official-module SDK
+// (contracts/sdk/official/blobs.ts): Drive's storage tools and the core share them.
+import { parseS3Settings, s3SettingsInput, type CopyState, type DriveStorageView, type S3Settings } from '../../../../contracts/sdk/official/blobs'
+export { parseS3Settings, s3SettingsInput, type CopyState, type DriveStorageView, type S3Settings }
 import { blobPath, diskBlobStore, driveBlobKey, isSealed, SEAL_MAGIC, sha256Hex, STAGING_DIR, type BlobStore, type StagingBlobStore } from './storage'
 
 /**
@@ -23,7 +26,6 @@ import { blobPath, diskBlobStore, driveBlobKey, isSealed, SEAL_MAGIC, sha256Hex,
  * never returned by a read, never logged.
  */
 
-export type CopyState = 'idle' | 'running' | 'done' | 'failed'
 
 export type DriveStorageRow = {
   backend: 'local' | 's3'
@@ -57,52 +59,8 @@ export type DriveStorageRepo = {
   saveCopy(p: CopyProgress): Promise<void>
 }
 
-/** The settings a person types (secret null: keep the saved one). */
-export type S3Settings = {
-  bucket: string
-  region: string
-  endpoint: string | null
-  prefix: string
-  pathStyle: boolean
-  accessKeyId: string
-  secretAccessKey: string | null
-}
-
 /** A complete connection, the secret opened (kept in memory only). */
 export type S3Connection = Omit<S3Settings, 'secretAccessKey'> & { secretAccessKey: string }
-
-const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v)
-
-export const s3SettingsInput = z
-  .object({
-    bucket: z.string().trim().min(3).max(255).describe('The bucket name.'),
-    region: z.string().trim().min(1).max(64).describe('The bucket region (e.g. eu-central-1; for Hetzner fsn1, nbg1 or hel1; for R2 "auto").'),
-    endpoint: z
-      .preprocess(blankToNull, z.string().trim().url().refine((u) => u.startsWith('https://'), 'The endpoint must be an https:// URL').nullable())
-      .optional()
-      .describe('The S3 API endpoint for a non-AWS provider (Hetzner, R2, MinIO). Omit for AWS S3.'),
-    prefix: z.string().trim().max(200).optional().describe('A folder inside the bucket for this company (optional).'),
-    path_style: z.boolean().optional().describe('Path-style addressing (MinIO and some providers need it). Default false.'),
-    access_key_id: z.string().trim().min(1).max(256),
-    secret_access_key: z
-      .preprocess(blankToNull, z.string().min(1).max(512).nullable())
-      .optional()
-      .describe('The secret access key. Omit to keep the saved one. Never shown again.'),
-  })
-  .strict()
-
-export function parseS3Settings(input: unknown): S3Settings {
-  const i = s3SettingsInput.parse(input)
-  return {
-    bucket: i.bucket,
-    region: i.region,
-    endpoint: i.endpoint ?? null,
-    prefix: (i.prefix ?? '').replace(/^\/+|\/+$/g, ''),
-    pathStyle: i.path_style ?? false,
-    accessKeyId: i.access_key_id,
-    secretAccessKey: i.secret_access_key ?? null,
-  }
-}
 
 const SECRET_AAD = 'drive_storage|secret_access_key'
 
@@ -149,12 +107,6 @@ export function savedConnection(row: DriveStorageRow | null, env: Record<string,
     accessKeyId: row.accessKeyId,
     secretAccessKey: openS3Secret(env, row.secretSealed),
   }
-}
-
-export type DriveStorageView = {
-  backend: 'local' | 's3'
-  s3: { bucket: string; region: string; endpoint: string | null; prefix: string; pathStyle: boolean; accessKeyId: string; hasSecret: true; updatedBy: string | null; updatedAt: string } | null
-  copy: { state: CopyState; total: number; copied: number; skipped: number; failed: number; error: string | null; startedAt: string | null; finishedAt: string | null }
 }
 
 /** What a read shows: never the secret, sealed or not. */

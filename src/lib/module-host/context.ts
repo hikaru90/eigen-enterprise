@@ -32,6 +32,8 @@ import {
   officialSdkOAuthKept,
   // co-workers on the SDK
   officialSdkAgentRuntime,
+  officialSdkBlobs,
+  officialSdkDocuments,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -110,6 +112,11 @@ export type OfficialModuleContext = OfficialToolContext &
     // ── co-workers on the SDK ──
     /** The core's agent runtime and the turn-side services (contracts/sdk/official/agent-runtime.ts). */
     agentRuntime: Sdk.ModuleAgentRuntimeService
+    // ── drive step 2 ──
+    /** The company's blob store, storage admin and view tokens (contracts/sdk/official/blobs.ts). */
+    blobs: Sdk.ModuleBlobs
+    /** The core's document readers: office text, PDF page images (contracts/sdk/official/documents.ts). */
+    documents: Sdk.ModuleDocuments
     db: () => postgres.Sql
   }
 
@@ -157,5 +164,8 @@ export function officialModuleContext(
     oauthKept: officialSdkOAuthKept,
     // co-workers on the SDK
     agentRuntime: officialSdkAgentRuntime,
+    // drive step 2
+    blobs: officialSdkBlobs,
+    documents: officialSdkDocuments,
   }
 }

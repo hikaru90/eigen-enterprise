@@ -758,3 +758,58 @@ export type _SdkConformanceCoworkers = [
 export type _SdkConformanceCoworkerPrincipal = [
   Assert<Same<ReturnType<typeof Sdk.coworkerPrincipal>, ReturnType<typeof import('$lib/kernel/principals').coworkerPrincipal>>>,
 ]
+
+// ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
+// (Imports of this block sit here, appended; ES imports are hoisted. Stores are built on first use.)
+import { join as joinPath } from 'node:path'
+import * as CoreBlobStorage from '$lib/server/drive-files/storage'
+import * as CoreStorageConfig from '$lib/server/drive-files/storage-config'
+import * as CoreLiveStorage from '$lib/server/drive-files/live-storage'
+import * as CoreViewToken from '$lib/server/drive-files/view-token'
+import * as CoreOfficeKinds from '$lib/office/kinds'
+import * as CoreDriveView from '$lib/server/drive-view'
+
+/**
+ * `ctx.blobs` (contracts/sdk/official/blobs.ts): Drive's store (disk or the company's bucket), side
+ * areas, the startup sealing pass, Settings → Drive storage and the sandboxed-view tokens. The key,
+ * the master key and the S3 secret never leave the core. The live stores are built per call from the
+ * process env, as Drive did itself before (liveDriveBlobStore keeps its own cache).
+ */
+export const officialSdkBlobs: Sdk.ModuleBlobs = {
+  storageDir: () => CoreBlobStorage.resolveDriveStorageDir(process.env),
+  driveStore: () => CoreLiveStorage.liveDriveBlobStore(process.env),
+  areaStore: (area) => CoreLiveStorage.liveAreaBlobStore(area, process.env),
+  diskAreaStore: (area) =>
+    CoreBlobStorage.diskBlobStore(joinPath(CoreBlobStorage.resolveDriveStorageDir(process.env), area), CoreBlobStorage.driveBlobKey(process.env)),
+  sealPlainBlobs: (dir) => CoreBlobStorage.sealPlainBlobs(dir, CoreBlobStorage.driveBlobKey(process.env)),
+  storageAdmin: () => CoreLiveStorage.liveDriveStorageAdmin(process.env),
+  viewTokens: {
+    ttlMs: CoreViewToken.VIEW_TOKEN_TTL_MS,
+    mint: (scope, now) => CoreViewToken.mintViewToken(CoreViewToken.driveViewSecret(), scope, now),
+    read: (token, now) => CoreViewToken.readViewToken(CoreViewToken.driveViewSecret(), token, now),
+    url: (scope, now) => CoreDriveView.driveViewUrl(scope, now),
+    headers: (origin, token) => CoreDriveView.driveViewHeaders(origin, token),
+  },
+}
+
+/** `ctx.documents` (contracts/sdk/official/documents.ts): the core's readers, loaded when first used. */
+export const officialSdkDocuments: Sdk.ModuleDocuments = {
+  extractText: async (kind, bytes) => (await import('$lib/office/text')).extractOfficeText(kind, bytes),
+  pdfPageImages: async (bytes) => (await import('$lib/office/pdf/page-images')).pdfPageImages(bytes),
+}
+
+export type _SdkConformanceDriveStep2 = [
+  // The SDK's store shapes are the core's (the core re-exports them; this pins it stays so).
+  Assert<Same<Sdk.StagingBlobStore, CoreBlobStorage.StagingBlobStore>>,
+  Assert<Same<Sdk.StagedBlob, CoreBlobStorage.StagedBlob>>,
+  Assert<Same<Sdk.S3Settings, CoreStorageConfig.S3Settings>>,
+  Assert<Same<Sdk.DriveStorageView, CoreStorageConfig.DriveStorageView>>,
+  Assert<Same<Sdk.ViewScope, CoreViewToken.ViewScope>>,
+  // The live admin is what the SDK describes.
+  Assert<ReturnType<typeof CoreLiveStorage.liveDriveStorageAdmin> extends Sdk.DriveStorageAdmin ? true : false>,
+  // The readers' signatures are the core's.
+  Assert<Same<Sdk.OfficeKind, CoreOfficeKinds.OfficeKind>>,
+  Assert<Same<Parameters<Sdk.ModuleDocuments['extractText']>, Parameters<typeof import('$lib/office/text').extractOfficeText>>>,
+  Assert<Same<Awaited<ReturnType<Sdk.ModuleDocuments['pdfPageImages']>>, Awaited<ReturnType<typeof import('$lib/office/pdf/page-images').pdfPageImages>>>>,
+  Assert<Same<ReturnType<Sdk.ModuleViewTokens['read']>, ReturnType<typeof CoreViewToken.readViewToken>>>,
+]

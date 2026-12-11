@@ -86,15 +86,9 @@ export function driveBlobStoreVia(sql: postgres.Sql, env: Record<string, string 
   return driveBlobStoreFrom({ repo: pgDriveStorageRepo(() => sql), env, localRoot: resolveDriveStorageDir(env), objectsFor: liveObjectsFor })
 }
 
-export type DriveStorageAdmin = {
-  get(): Promise<DriveStorageView>
-  /** A round trip against typed settings (blank secret: the saved one) or, with none, the saved settings. */
-  test(settings: S3Settings | null): Promise<{ ok: true; bytes: number; bucket: string }>
-  /** Tests, then saves and switches new writes to S3. A failing test saves nothing. */
-  setS3(settings: S3Settings, author: string): Promise<DriveStorageView>
-  /** Starts (or resumes) copying the disk blobs into the bucket; returns at once with the status. */
-  startCopy(): Promise<DriveStorageView>
-}
+// The admin's shape lives in the official-module SDK (contracts/sdk/official/blobs.ts).
+export type { DriveStorageAdmin } from '../../../../contracts/sdk/official/blobs'
+import type { DriveStorageAdmin } from '../../../../contracts/sdk/official/blobs'
 
 export function createDriveStorageAdmin(deps: {
   repo: DriveStorageRepo

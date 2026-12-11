@@ -72,3 +72,6 @@ export * from './questions'
 export * from './jobs'
 // ── co-workers on the SDK (appended): the core's agent runtime (ctx.agentRuntime) ──────────────
 export * from './agent-runtime'
+// ── drive step 2 (appended): the blob store (ctx.blobs) and the core's document readers (ctx.documents) ──
+export * from './blobs'
+export * from './documents'
