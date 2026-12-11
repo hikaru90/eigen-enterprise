@@ -61,7 +61,7 @@ function reachable(start: string[]): Set<string> {
     const name = relative(root, file)
     if (seen.has(name)) continue
     seen.add(name)
-    if (!name.startsWith('modules/')) continue
+    if (!name.startsWith('src/lib/core-modules/email/')) continue
     for (const spec of importsOf(file)) {
       const next = fileOf(spec, file)
       if (next) todo.push(next)

@@ -3,8 +3,8 @@ import { officialManifestsFromSource } from '$lib/module-host/source'
 import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brainWikiGap, brainWikiNewPage, brainWikiSourcePage, brainWikiTouches } from '$lib/server/brain/wiki/decision-kinds'
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
-import { coworkerEventMine } from './coworkers/decision-kinds'
-import { DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
+import { COWORKER_EVENT_MINE_DEF } from './coworkers/decision-kinds'
+import { coworkerEventMine, DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue, websitePageAudience } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -30,6 +30,7 @@ describe('the decision kinds catalog', () => {
 
   it('declares the co-workers’ event_mine kind (C7): yes/no, in shadow with no current judge — log, don’t act', () => {
     expect(DECISION_KINDS.get('coworkers.event_mine')).toBe(coworkerEventMine)
+    expect(coworkerEventMine).toMatchObject({ id: COWORKER_EVENT_MINE_DEF.id, module: 'coworkers' })
     expect(coworkerEventMine.status).toBe('shadow')
     expect(coworkerEventMine.choices).toEqual(['yes', 'no'])
     expect(coworkerEventMine.lowConfidence).toBe(0)

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  * or modules/ may reference them again.
  */
 
-const ROOT = resolve(__dirname, '..', '..')
+const ROOT = resolve(__dirname, '..', '..', '..', '..')
 const SELF = relative(ROOT, __filename)
 
 const REMOVED_NAMES = [

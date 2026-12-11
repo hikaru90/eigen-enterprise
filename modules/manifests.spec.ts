@@ -178,7 +178,7 @@ describe('merged module manifests', () => {
   })
 
   it('the contribute hub is never self-seeded: it stays off (its tools fail closed) until the owner switches it on', async () => {
-    const { kernel: k, activations } = kernel()
+    const { kernel: k, activations } = await bootedKernel()
     await ensureSystemModulesActive(k)
     await ensureSystemModulesActive(k)
     expect(SYSTEM_MODULE_IDS as readonly string[]).not.toContain('contribute-hub')
@@ -316,7 +316,7 @@ describe('merged module manifests', () => {
   })
 
   it('every approval-gated tool is registered (no stale name in APPROVAL_REQUIRED_TOOLS)', async () => {
-    const { kernel: k } = kernel()
+    const { kernel: k } = await bootedKernel()
     const { registerAdminTools } = await import('$lib/kernel/admin-bootstrap')
     await registerAdminTools(k)
     for (const name of APPROVAL_REQUIRED_TOOLS) expect(k.registry.get(name), name).toBeDefined()
