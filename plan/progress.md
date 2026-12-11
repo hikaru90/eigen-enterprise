@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-12 — v0.5.81 released: modules on the official SDK
+
+- **Shipped:** `main` = tag `v0.5.81` = `91c446c7` (pushed over HTTPS). Gate run `20261212T000930-97814`: ci-gate green, upgrade rehearsal from v0.5.80 (all 8 steps), module builds + hello, e2e 80 passed / 6 skipped.
+- **What broke on the way:** every page 500'd (core role lacked USAGE on `mod_brand`, `02ff05eb`); module role connection limit too low for 2 slots (`e08ff1ce`); island client builds bundled an empty client-service registry (`95098f00`); two e2e shards exhausted max_connections 100 (`fe767c67`, decision in the entry below); the rehearsal never ran against v0.5.80. It had picked a stale, unpushed local `v0.5.81` tag, and v0.5.80's source registration can't give modules their database. It now provisions each module's real database for a previous release that has module databases (`91c446c7`).
+- **Prod impact:** the upgrade raises Postgres max_connections 100 → 300 with one Postgres restart (seconds) before the new slot starts (`f4b71b85`).
+- **Open:** a click on an island before it hydrates is lost (brand picker; island host should queue or disable until hydrated). ee's own suite: `modules-units.spec.ts` "one copy of each in dist/ee.mjs" fails and `daemon.spec.ts` has 14 tsc errors, not yet checked against main.
+- **Next:** recap pilot as its own repo (`hikaru90/ee-mod-recap`), then the remaining modules in batches.
+
 ## 2026-12-11 — v0.5.81 gate: connection budget + brand picker e2e
 
 - **Decision (connection budget):** Postgres `max_connections` 300 (ee `conf.d/ee.conf`, compose test DB); the app checks its worst case at boot (2 slots × 56 core + modules × 6 + 20 ops = 252 with 20 modules) and refuses to start when the server cannot hold it. Pools unchanged. Arithmetic: `plan/phase-module-tables.md` §5 "Connection budget". **Existing boxes (2026-12-12):** no manual step — every upgrade (`ee upgrade`, Settings → Updates, `kernel.release_install`, fleet) runs the new release's install.sh, which installs that release's ee and runs its `ee bootstrap` before the new app slot starts; `configurePostgres` rewrites ee.conf (`PG_MAX_CONNECTIONS`, ee/src/bootstrap.ts), restarts Postgres once (also when ee.conf already says 300 but the running server is lower) and fails loud if the running value stays below. ee and app ship in one release, so ee cannot lag the app; no min-ee-version field. The boot refusal names `ee upgrade` as the fix. The upgrade rehearsal does not cover it (compose Postgres, no ee bootstrap, no app boot).
