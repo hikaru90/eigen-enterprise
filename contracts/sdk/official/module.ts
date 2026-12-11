@@ -65,3 +65,16 @@ export function defineOfficialModule<D extends OfficialModuleDefinition>(definit
 }
 
 export type { ModuleMember }
+
+/**
+ * Appended (wave 3b): manifest fields beyond OfficialModuleManifest that official modules declare
+ * (the kernel's ModuleManifest has them; official-sdk.ts proves the full manifest still fits).
+ */
+export type OfficialModuleManifestFull = OfficialModuleManifest & {
+  /** Tool namespaces besides the id (a namespace has no hyphen: `search_console` for `search-console`). */
+  toolNamespaces?: string[]
+  /** No sidebar entry, no Plugins card, no page: a visitor never sees it. */
+  internal?: boolean
+  /** Tools that wait on the company's approval mode. */
+  approvalGated?: string[]
+}

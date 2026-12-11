@@ -1,7 +1,7 @@
 import type { Teammate } from './types'
-import { describe, expect, it } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext } from '$lib/kernel/types'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { TestToolError, bindTestHost } from '../../contracts/sdk/official/test-kernel'
+import type { ToolContext } from '../../contracts/sdk/official'
 import { northwind } from './data/dataset'
 import { AlreadySeededError, seedDemoCompany, seedState, type SeedDeps } from './runner'
 
@@ -31,7 +31,7 @@ function fakeRegistry(
       if (opts.gate?.has(tool) && !approved.has(key)) {
         const id = `appr-${++n}`
         pendingFor.set(id, key)
-        throw new KernelError('approval_required', `tool ${tool} requires approval`, {
+        throw new TestToolError('approval_required', `tool ${tool} requires approval`, {
           approvalId: id,
           tool,
         })
@@ -102,6 +102,8 @@ function deps(registry: SeedDeps['registry']) {
 
 /** The tools in call order with consecutive repeats folded: the seed's phases. */
 const phases = (calls: Call[]) => calls.map((c) => c.tool).filter((t, i, all) => t !== all[i - 1])
+
+beforeEach(() => bindTestHost())
 
 describe('seedDemoCompany', () => {
   it('drives the registry tools in order, each as the right person', async () => {

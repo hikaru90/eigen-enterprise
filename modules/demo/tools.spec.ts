@@ -1,12 +1,11 @@
 import type { DemoPorts } from './tools'
-import { describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext } from '$lib/kernel/types'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  DEFAULT_DEMO_GUEST_EMAIL,
-  memoryDemoGuestStore,
-  type DemoGuestUserRecord,
-} from '$lib/server/demo/guest-access'
+  GUEST_ACCESS_DEFAULT_EMAIL,
+  type GuestAccessView,
+  type ToolContext,
+} from '../../contracts/sdk/official'
+import { bindTestHost, TestToolError } from '../../contracts/sdk/official/test-kernel'
 import { northwind } from './data/dataset'
 import {
   DEMO_GUEST_ACCESS_GET_TOOL,
@@ -59,12 +58,9 @@ const FRESH = { members: [{ id: OWNER_ID, email: 'founder@box.test', role: 'owne
 function ports(): DemoPorts & { added: string[]; audited: unknown[] } {
   const added: string[] = []
   const audited: unknown[] = []
-  const store = memoryDemoGuestStore()
-  const users: DemoGuestUserRecord[] = [
-    { id: OWNER_ID, email: 'founder@box.test', name: 'Owner', role: 'owner', kind: 'human' },
-    { id: ADMIN_ID, email: 'lena.hoffmann@northwind-studio.example', name: 'Lena Hoffmann', role: 'admin', kind: 'human' },
-    { id: 'u-sophie', email: DEFAULT_DEMO_GUEST_EMAIL, name: 'Sophie Wagner', role: 'member', kind: 'human' },
-  ]
+  // Core auth's guest access, faked: who may read and change it (its rules are core's,
+  // src/lib/server/demo/guest-access.spec.ts); the tools only pass the caller through.
+  let view: GuestAccessView = { enabled: false, guest_user_id: null, guest_email: null, guest_name: null, ai_calls_per_ip: 2 }
   return {
     added,
     audited,
@@ -75,14 +71,18 @@ function ports(): DemoPorts & { added: string[]; audited: unknown[] } {
       return { id: `u-${t.handle}`, roles: ['member'] }
     },
     guestAccess: {
-      store,
-      demoModuleActive: async () => true,
-      findUserById: async (id) => users.find((u) => u.id === id) ?? null,
-      findUserByEmail: async (email) =>
-        users.find((u) => u.email.toLowerCase() === email.toLowerCase()) ?? null,
-      audit: vi.fn(async (evt) => {
-        audited.push(evt)
-      }),
+      read: async (actorId) => {
+        if (actorId !== OWNER_ID && actorId !== ADMIN_ID) throw new TestToolError('permission_denied', 'owner or admin')
+        return view
+      },
+      configure: async (actorId, input) => {
+        if (actorId !== OWNER_ID) throw new TestToolError('permission_denied', 'owner only')
+        view = input.enabled
+          ? { enabled: true, guest_user_id: 'u-sophie', guest_email: GUEST_ACCESS_DEFAULT_EMAIL, guest_name: 'Sophie Wagner', ai_calls_per_ip: input.ai_calls_per_ip ?? view.ai_calls_per_ip }
+          : { ...view, enabled: false }
+        audited.push({ actorId, input })
+        return view
+      },
     },
   }
 }
@@ -105,6 +105,8 @@ const as = (id: string, kind: 'human' | 'agent' = 'human'): ToolContext => ({
   requestId: 'r1',
 })
 
+beforeEach(() => bindTestHost())
+
 describe('demo tools', () => {
   it('declares a gated, audited seed and a read-only status in the demo module', () => {
     const { by } = tools()
@@ -123,7 +125,7 @@ describe('demo tools', () => {
     await expect(by[DEMO_SEED_TOOL]!.handler(as(ADMIN_ID), {})).rejects.toMatchObject({
       code: 'permission_denied',
     })
-    await expect(by[DEMO_SEED_TOOL]!.handler(as('u-stranger'), {})).rejects.toBeInstanceOf(KernelError)
+    await expect(by[DEMO_SEED_TOOL]!.handler(as('u-stranger'), {})).rejects.toBeInstanceOf(TestToolError)
     expect(calls).toEqual([])
     expect(p.added).toEqual([])
   })
@@ -203,7 +205,7 @@ describe('demo tools', () => {
     expect(on).toEqual({
       enabled: true,
       guest_user_id: 'u-sophie',
-      guest_email: DEFAULT_DEMO_GUEST_EMAIL,
+      guest_email: GUEST_ACCESS_DEFAULT_EMAIL,
       guest_name: 'Sophie Wagner',
       ai_calls_per_ip: 2,
     })

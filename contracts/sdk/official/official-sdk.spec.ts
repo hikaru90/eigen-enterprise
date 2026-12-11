@@ -18,6 +18,8 @@ const repo = path.join(here, '../../..')
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const abs = path.join(dir, name)
+    // ui/ is the UI kit: re-exports of the core's components by design (its own test below).
+    if (dir === here && name === 'ui') return []
     return statSync(abs).isDirectory() ? files(abs) : /\.ts$/.test(name) && !name.endsWith('.spec.ts') ? [abs] : []
   })
 }
@@ -77,5 +79,19 @@ describe('official-module SDK', () => {
     expect(() => ctx.data.db()).toThrow(/gave no data.db/)
     await expect(ctx.ports.get('y.port')).rejects.toMatchObject({ code: 'port_unavailable' })
     expect(testToolContext({ id: 'u' }).principal).toEqual({ id: 'u', kind: 'human', roles: ['member'] })
+  })
+})
+
+describe('official-module UI kit (ui/)', () => {
+  it('re-exports only core components, the route types, the title, the locale and the island-shimmed $app names', () => {
+    const allowed = (spec: string) =>
+      spec.startsWith('$lib/components/') ||
+      ['$lib/module-kit/types', '$lib/shell/title', '$lib/paraglide/runtime', '$app/forms', '$app/state'].includes(spec) ||
+      spec.startsWith('./')
+    for (const name of readdirSync(path.join(here, 'ui')).filter((n) => n.endsWith('.ts'))) {
+      const source = readFileSync(path.join(here, 'ui', name), 'utf8')
+      for (const [, spec] of source.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g))
+        expect(allowed(spec!), `contracts/sdk/official/ui/${name}: ${spec}`).toBe(true)
+    }
   })
 })

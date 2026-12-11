@@ -4,20 +4,22 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { applyModuleMigrations, readModuleMigrations } from '$lib/module-host/migrations'
 import { dropModuleDb, ModuleDatabases, type ModuleDbInfo } from '$lib/server/module-db'
-import { PgSearchConsoleStore } from './db-store'
-import { describeSearchConsoleStore } from './store-contract'
-import { SEARCH_CONSOLE_MODULE_ID } from './types'
+import { PgSearchConsoleStore } from '../../../modules/search-console/db-store'
+import { describeSearchConsoleStore } from '../../../modules/search-console/store-contract'
+import { SEARCH_CONSOLE_MODULE_ID } from '../../../modules/search-console/types'
 
 /**
  * The Postgres SearchConsoleStore on the test DB (:5433, core migration 0256 applied), AS THE
  * MODULE ROLE on its own schema mod_search_console, after the module's own migrations ran the way
  * the kernel runs them (src/lib/module-host/migrations.ts). Every test starts on empty tables.
- * Needs DATABASE_URL.
+ * Needs DATABASE_URL. It lives in the core (not in modules/search-console, which imports only the
+ * SDK) because it provisions the module's database with the core's own module-db and migration runner.
  */
 
 const url = process.env.DATABASE_URL?.trim()
+const MODULE_DIR = join(import.meta.dirname, '../../../modules/search-console')
 const PASSWORD = 'ab'.repeat(16)
-const journal = JSON.parse(readFileSync(join(import.meta.dirname, 'migrations/meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }
+const journal = JSON.parse(readFileSync(join(MODULE_DIR, 'migrations/meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }
 
 describe.skipIf(!url)('Search Console store (Postgres, module role)', () => {
   let owner: postgres.Sql
@@ -35,7 +37,7 @@ describe.skipIf(!url)('Search Console store (Postgres, module role)', () => {
       sql,
       moduleId: SEARCH_CONSOLE_MODULE_ID,
       schema: info.name,
-      migrations: await readModuleMigrations(import.meta.dirname, journal.entries.map((e) => e.tag)),
+      migrations: await readModuleMigrations(MODULE_DIR, journal.entries.map((e) => e.tag)),
       dir: join('modules', SEARCH_CONSOLE_MODULE_ID, 'migrations'),
       log: () => {},
     })

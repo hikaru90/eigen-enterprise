@@ -65,3 +65,30 @@ export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number]
 export function toolError(code: ToolErrorCode, message: string, details?: Record<string, unknown>): Error {
   return officialHost().toolError(code, message, details)
 }
+
+/**
+ * Appended (wave 3b): refusal codes beyond TOOL_ERROR_CODES, for a tool that names data that is not
+ * there or that is already taken. `toolRefusal` takes either list; `toolError` stays as it was.
+ */
+export const MORE_TOOL_ERROR_CODES = ['data_not_found', 'data_conflict'] as const
+export type AnyToolErrorCode = ToolErrorCode | (typeof MORE_TOOL_ERROR_CODES)[number]
+
+export function toolRefusal(code: AnyToolErrorCode, message: string, details?: Record<string, unknown>): Error {
+  return officialHost().toolError(code, message, details)
+}
+
+/**
+ * The problem code of a refusal (`toolError` / `toolRefusal`, or one a registry call answered with:
+ * the host's KernelError), or null for any other error. The host's class is not shared with a module
+ * bundle, so a refusal is recognised by its name (`KernelError`, also the test kernel's) and code.
+ */
+export function toolErrorCode(err: unknown): string | null {
+  if (!(err instanceof Error) || err.name !== 'KernelError') return null
+  const code = (err as Error & { code?: unknown }).code
+  return typeof code === 'string' ? code : null
+}
+
+/** The structured details of a refusal (see toolErrorCode); undefined for any other error. */
+export function toolErrorDetails(err: unknown): Record<string, unknown> | undefined {
+  return toolErrorCode(err) === null ? undefined : (err as Error & { details?: Record<string, unknown> }).details
+}

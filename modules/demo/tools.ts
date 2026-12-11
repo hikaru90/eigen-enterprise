@@ -1,15 +1,13 @@
 import type { DemoDataset, Teammate } from './types'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { EventSink } from '$lib/kernel/events'
-import type { ToolDescriptor } from '$lib/kernel/types'
 import {
-  configureDemoGuestAccess,
-  DEFAULT_DEMO_GUEST_EMAIL,
-  MAX_DEMO_AI_CALLS_PER_IP,
-  readDemoGuestAccess,
-  type DemoGuestDeps,
-} from '$lib/server/demo/guest-access'
+  GUEST_ACCESS_DEFAULT_AI_CALLS_PER_IP,
+  GUEST_ACCESS_DEFAULT_EMAIL,
+  GUEST_ACCESS_MAX_AI_CALLS_PER_IP,
+  toolError,
+  type ModuleAuth,
+  type ToolDescriptor,
+} from '../../contracts/sdk/official'
 import { northwind } from './data/dataset'
 import {
   DEMO_GUEST_ACCESS_GET_TOOL,
@@ -29,7 +27,7 @@ import { asMembersList, seedDemoCompany, seedState, type PersonPrincipal, type S
  * (APPROVAL_REQUIRED_TOOLS) and is audited like every call.
  */
 
-/** What the tools need from the server (modules/demo/live.ts; tests inject fakes). */
+/** What the tools need from the server (modules/demo/live.ts, through ctx.auth; tests inject fakes). */
 export type DemoPorts = {
   /** The member's company role, or null when there is no such member. */
   roleOf(userId: string): Promise<'owner' | 'admin' | 'member' | null>
@@ -37,15 +35,15 @@ export type DemoPorts = {
   personOf(userId: string): Promise<PersonPrincipal>
   /** Make a teammate a real member: the owner invites, the invite is accepted. */
   addTeammate(owner: PersonPrincipal, t: Teammate): Promise<PersonPrincipal>
-  /** Storage + member lookup + audit for login-free demo guest access. */
-  guestAccess: DemoGuestDeps
+  /** Login-free demo guest access: core auth reads, checks, stores and audits it. */
+  guestAccess: ModuleAuth['guestAccess']
 }
 
 export type DemoToolsOptions = {
   /** The registry the seed drives (the kernel's own; a closure because the registry is built first). */
   registry: () => SeedDeps['registry']
-  eventSink?: EventSink
-  ports?: () => Promise<DemoPorts>
+  /** The server's side (live.ts demoPorts(ctx)). */
+  ports: () => Promise<DemoPorts>
   dataset?: DemoDataset
   now?: () => Date
   log?: (line: string) => void
@@ -61,28 +59,23 @@ const guestAccessSetInput = z
       .email()
       .optional()
       .describe(
-        `Email of the human member account visitors share (defaults to ${DEFAULT_DEMO_GUEST_EMAIL}). Never an owner, admin, or AI co-worker.`,
+        `Email of the human member account visitors share (defaults to ${GUEST_ACCESS_DEFAULT_EMAIL}). Never an owner, admin, or AI co-worker.`,
       ),
     ai_calls_per_ip: z
       .number()
       .int()
       .min(0)
-      .max(MAX_DEMO_AI_CALLS_PER_IP)
+      .max(GUEST_ACCESS_MAX_AI_CALLS_PER_IP)
       .optional()
       .describe(
-        'Maximum AI turns per visitor IP per UTC day (0 disables AI for demo visitors; defaults to 2).',
+        `Maximum AI turns per visitor IP per UTC day (0 disables AI for demo visitors; defaults to ${GUEST_ACCESS_DEFAULT_AI_CALLS_PER_IP}).`,
       ),
   })
   .strict()
 
-async function livePorts(eventSink?: EventSink): Promise<DemoPorts> {
-  const { demoPorts } = await import('./live')
-  return demoPorts(eventSink)
-}
-
 export function createDemoTools(opts: DemoToolsOptions): ToolDescriptor[] {
   const dataset = opts.dataset ?? northwind
-  const ports = opts.ports ?? (() => livePorts(opts.eventSink))
+  const ports = opts.ports
   const now = opts.now ?? (() => new Date())
   const log = opts.log ?? ((line: string) => console.info(`[demo] ${line}`))
   return [
@@ -101,7 +94,7 @@ export function createDemoTools(opts: DemoToolsOptions): ToolDescriptor[] {
         const p = await ports()
         // The owner's own act: their session, their API key, or the brain acting for them.
         if ((await p.roleOf(ctx.principal.id)) !== 'owner') {
-          throw new KernelError(
+          throw toolError(
             'permission_denied',
             `${DEMO_SEED_TOOL} is the owner's: only the person who claimed the company seeds it`,
           )
@@ -147,15 +140,14 @@ export function createDemoTools(opts: DemoToolsOptions): ToolDescriptor[] {
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         noInput.parse(input)
-        const p = await ports()
-        const role = await p.roleOf(ctx.principal.id)
-        return readDemoGuestAccess({ id: ctx.principal.id, role }, p.guestAccess)
+        // Owner or admin (core auth refuses anyone else with permission_denied).
+        return (await ports()).guestAccess.read(ctx.principal.id)
       },
     },
     {
       name: DEMO_GUEST_ACCESS_SET_TOOL,
       module: DEMO_MODULE_ID,
-      summary: `Turn one-click login-free demo access on or off (owner only). When on, visitors click one button on /login and sign in as one shared human member account (default ${DEFAULT_DEMO_GUEST_EMAIL}, never owner/admin), with AI calls capped per visitor IP per UTC day (default 2; 0 disables AI for demo visitors).`,
+      summary: `Turn one-click login-free demo access on or off (owner only). When on, visitors click one button on /login and sign in as one shared human member account (default ${GUEST_ACCESS_DEFAULT_EMAIL}, never owner/admin), with AI calls capped per visitor IP per UTC day (default 2; 0 disables AI for demo visitors).`,
       auditClass: 'mutate',
       approvalRisk: 'public',
       activity: (input: z.infer<typeof guestAccessSetInput>) =>
@@ -166,9 +158,8 @@ export function createDemoTools(opts: DemoToolsOptions): ToolDescriptor[] {
       permission: { roles: ['admin', 'agent'] },
       handler: async (ctx, input) => {
         const parsed = guestAccessSetInput.parse(input)
-        const p = await ports()
-        const role = await p.roleOf(ctx.principal.id)
-        return configureDemoGuestAccess({ id: ctx.principal.id, role }, parsed, p.guestAccess)
+        // The owner only (core auth refuses anyone else with permission_denied).
+        return (await ports()).guestAccess.configure(ctx.principal.id, parsed)
       },
     },
   ]

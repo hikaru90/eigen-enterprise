@@ -1,5 +1,9 @@
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolPrincipal } from '$lib/kernel/types'
+import {
+  toolErrorCode,
+  toolErrorDetails,
+  type ToolContext,
+  type ToolPrincipal,
+} from '../../contracts/sdk/official'
 import { OWNER, type Contact, type DemoDataset, type PersonHandle, type Teammate } from './types'
 import { validateDataset } from './validate'
 
@@ -201,9 +205,7 @@ export async function seedDemoCompany(d: DemoDataset, deps: SeedDeps): Promise<S
       return await deps.registry.execute(tool, input, ctxOf(person(as)))
     } catch (err) {
       const approvalId =
-        err instanceof KernelError && err.code === 'approval_required'
-          ? err.details?.approvalId
-          : undefined
+        toolErrorCode(err) === 'approval_required' ? toolErrorDetails(err)?.approvalId : undefined
       if (typeof approvalId !== 'string') throw err
       await deps.registry.execute(
         'kernel.approvals_decide',

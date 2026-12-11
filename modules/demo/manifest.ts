@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from '../../contracts/sdk/official'
 
 export const DEMO_MODULE_ID = 'demo'
 
@@ -20,7 +20,7 @@ export const DEMO_TOOL_NAMES = [
  * the owner switches it on (kernel.module_activate). Internal: no sidebar
  * entry, no Plugins card, no page — a demo visitor never sees it.
  */
-export const demoManifest: ModuleManifest = {
+export const demoManifest: OfficialModuleManifestFull = {
   id: DEMO_MODULE_ID,
   name: 'Demo company',
   internal: true,
