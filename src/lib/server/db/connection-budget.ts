@@ -83,8 +83,9 @@ export async function assertConnectionBudget(
   if (budget.total > available)
     throw new Error(
       `the database cannot take this eigenEnterprise's worst case ${budget.total} connections (${budget.lines.join('; ')}): ` +
-        `${available} available (max_connections ${max} − ${reserved} reserved). Raise Postgres max_connections ` +
-        `(ee writes it in conf.d/ee.conf) or lower DB_POOL_MAX / DB_BACKGROUND_POOL_MAX / DB_STATEMENT_POOL_MAX.`,
+        `${available} available (max_connections ${max} − ${reserved} reserved). On an ee server this release's installer sets it: ` +
+        `run \`ee upgrade\` (or this release's install.sh) — its \`ee bootstrap\` writes max_connections to conf.d/ee.conf and restarts ` +
+        `Postgres once. Elsewhere raise max_connections or lower DB_POOL_MAX / DB_BACKGROUND_POOL_MAX / DB_STATEMENT_POOL_MAX.`,
     )
   return { ...budget, available }
 }

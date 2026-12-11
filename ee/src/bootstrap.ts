@@ -233,9 +233,17 @@ async function installPackages(sys: System): Promise<void> {
   }
 }
 
-async function configurePostgres(sys: System): Promise<void> {
-  step('configuring Postgres (loopback only, extensions preloaded)')
-  const conf = [
+/**
+ * Postgres max_connections, the one place ee sets it. The app checks its worst case against the running
+ * value at boot (src/lib/server/db/connection-budget.ts: two app slots during a blue/green switch, every
+ * module role at its connection limit, room for backups) and refuses to start below it. Every upgrade runs
+ * the release's own `ee bootstrap` (install.sh) before the new app slot starts, so an existing box reaches
+ * this value there: ee.conf is rewritten and Postgres restarts once.
+ */
+export const PG_MAX_CONNECTIONS = 300
+
+export function postgresConf(): string {
+  return [
     '# Managed by ee. Postgres listens on loopback only — never on a public interface.',
     '# (Loopback, not a unix socket: every client library parses a host:port URL the same way.)',
     "listen_addresses = '127.0.0.1'",
@@ -246,9 +254,41 @@ async function configurePostgres(sys: System): Promise<void> {
     "password_encryption = 'scram-sha-256'",
     '# The app checks its worst case against this at boot (connection-budget.ts): two app slots',
     '# during a blue/green switch, every module role at its connection limit, room for backups.',
-    'max_connections = 300',
+    `max_connections = ${PG_MAX_CONNECTIONS}`,
     '',
   ].join('\n')
+}
+
+/**
+ * Restart when ee.conf changed, and also when the running server is below PG_MAX_CONNECTIONS although
+ * ee.conf already says it (an earlier restart failed or never happened): max_connections needs a restart.
+ * `running` is null when Postgres is not running; a start then reads ee.conf.
+ */
+export function postgresUnitAction(confChanged: boolean, running: number | null): 'restart' | 'start' {
+  if (confChanged) return 'restart'
+  return running !== null && running < PG_MAX_CONNECTIONS ? 'restart' : 'start'
+}
+
+export function assertPostgresMaxConnections(running: number): void {
+  if (running < PG_MAX_CONNECTIONS) {
+    throw new Error(
+      `Postgres max_connections is ${running} after the restart, ee.conf sets ${PG_MAX_CONNECTIONS}: another config file overrides it ` +
+        `(runuser -u postgres -- psql -c "SELECT sourcefile, setting FROM pg_settings WHERE name = 'max_connections'")`,
+    )
+  }
+}
+
+async function runningMaxConnections(sys: System): Promise<number | null> {
+  const r = await sys.run('runuser', ['-u', 'postgres', '--', 'psql', '-qAtc', 'SHOW max_connections'])
+  if (r.code !== 0) return null
+  const n = Number(r.stdout.trim())
+  if (!Number.isInteger(n)) throw new Error(`Postgres answered SHOW max_connections with ${JSON.stringify(r.stdout)}`)
+  return n
+}
+
+async function configurePostgres(sys: System): Promise<void> {
+  step('configuring Postgres (loopback only, extensions preloaded)')
+  const conf = postgresConf()
   const hba = [
     '# Managed by ee.',
     '# TYPE  DATABASE  USER      METHOD',
@@ -261,14 +301,22 @@ async function configurePostgres(sys: System): Promise<void> {
   const confPath = `/etc/postgresql/${PG}/main/conf.d/ee.conf`
   const hbaPath = `/etc/postgresql/${PG}/main/pg_hba.conf`
   const changed = (await sys.readFile(confPath)) !== conf || (await sys.readFile(hbaPath)) !== hba
+  // Read before anything is written: on an upgrade the old app still serves from this server.
+  const running = await runningMaxConnections(sys)
   await sys.writeFile(confPath, conf, 0o644)
   await sys.writeFile(hbaPath, hba, 0o640)
   await mustRun(sys, 'chown', ['postgres:postgres', hbaPath])
   await mustRun(sys, 'systemctl', ['enable', '--quiet', 'postgresql'])
-  if (changed) await mustRun(sys, 'systemctl', ['restart', 'postgresql'])
-  else await mustRun(sys, 'systemctl', ['start', 'postgresql'])
+  const action = postgresUnitAction(changed, running)
+  if (action === 'restart' && running !== null && running < PG_MAX_CONNECTIONS) {
+    step(`restarting Postgres once: max_connections ${running} → ${PG_MAX_CONNECTIONS} (the running app reconnects; the new release starts after this)`)
+  }
+  await mustRun(sys, 'systemctl', [action, 'postgresql'])
   for (let i = 0; i < 30; i++) {
     if ((await sys.run('runuser', ['-u', 'postgres', '--', 'pg_isready', '-q'])).code === 0) {
+      const now = await runningMaxConnections(sys)
+      if (now === null) throw new Error('Postgres is ready but SHOW max_connections failed')
+      assertPostgresMaxConnections(now)
       const off = strayWalArchiverOff(PG)
       await mustRun(sys, 'systemctl', off.mask)
       // Not loaded on a host whose postgresql-common never shipped it: nothing to stop then.

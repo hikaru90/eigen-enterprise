@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   aptInstallArgs,
+  assertPostgresMaxConnections,
+  PG_MAX_CONNECTIONS,
+  postgresConf,
+  postgresUnitAction,
   assertClaimHashAllowed,
   bootstrapRouting,
   caddyUnitAction,
@@ -193,5 +197,27 @@ describe("os's declared secrets on a (re-)run (upgrade)", () => {
   })
   it('a declared name with no value left is dropped: os never runs with a declared secret that has none', () => {
     expect(resolveOsSecrets(base, [...base, 'GONE'], { BETTER_AUTH_SECRET: 'x', EE_CLAIM_TOKEN_HASH: 'h' })).toEqual(base)
+  })
+})
+
+describe('Postgres max_connections on an upgrade (an existing box at 100 reaches PG_MAX_CONNECTIONS before the new slot starts)', () => {
+  it('ee.conf carries the one constant', () => {
+    expect(PG_MAX_CONNECTIONS).toBe(300)
+    expect(postgresConf()).toContain(`max_connections = ${PG_MAX_CONNECTIONS}\n`)
+  })
+  it('a changed ee.conf restarts Postgres', () => {
+    expect(postgresUnitAction(true, 300)).toBe('restart')
+    expect(postgresUnitAction(true, null)).toBe('restart')
+  })
+  it('an unchanged ee.conf over a server still running fewer connections (restart missed or failed earlier) restarts it', () => {
+    expect(postgresUnitAction(false, 100)).toBe('restart')
+  })
+  it('an unchanged ee.conf over a server already at the target, or not running, only starts it', () => {
+    expect(postgresUnitAction(false, 300)).toBe('start')
+    expect(postgresUnitAction(false, null)).toBe('start')
+  })
+  it('the running value is checked after the (re)start: below the target fails loud', () => {
+    expect(() => assertPostgresMaxConnections(100)).toThrow(/max_connections is 100.*300/)
+    expect(() => assertPostgresMaxConnections(300)).not.toThrow()
   })
 })
