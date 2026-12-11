@@ -25,7 +25,7 @@ describe('voiceFailureMessage', () => {
     expect(voiceFailureMessage({ reason: 'request', detail: 'Failed to fetch', retryable: true })).toBe(VOICE_FAILURE_TEXT.transcribe)
   })
 
-  it('a chosen microphone that is gone is named, with where to choose another', () => {
+  it('a chosen microphone that will not open is named, with where to choose another', () => {
     expect(voiceFailureMessage({ reason: 'chosen-microphone', detail: 'USB Headset', retryable: false })).toBe(
       chosenMicrophoneMessage('USB Headset'),
     )

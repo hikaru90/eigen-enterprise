@@ -233,7 +233,7 @@ describe('voice message session', () => {
       expect(session.view().phase).toBe('recording')
     })
 
-    it('the chosen microphone is gone: a failure naming it, never a recording from another mic', async () => {
+    it('the chosen microphone is listed but will not open: a failure naming it, never a recording from another mic', async () => {
       const { session, getUserMedia, events } = setup({
         remembered: { audioinput: 'mic-2' },
         devices: [{ kind: 'audioinput', deviceId: 'mic-2', label: 'USB Headset' }],
@@ -242,7 +242,6 @@ describe('voice message session', () => {
         Object.assign(new Error('x'), { name: 'OverconstrainedError' }),
       )
       await session.start()
-      expect(getUserMedia).toHaveBeenCalledTimes(1)
       expect(session.view().failure).toEqual({
         reason: 'chosen-microphone',
         detail: 'USB Headset',
@@ -254,11 +253,15 @@ describe('voice message session', () => {
       expect(FakeMediaRecorder.instances).toHaveLength(0)
     })
 
-    it('the chosen microphone is gone and no longer listed: the failure carries no name', async () => {
-      const { session, getUserMedia } = setup({ remembered: { audioinput: 'mic-2' } })
+    it('the chosen microphone is no longer listed (stale choice): records from the default and says so', async () => {
+      const { session, getUserMedia } = setup({
+        remembered: { audioinput: 'mic-2' },
+        devices: [{ kind: 'audioinput', deviceId: 'mic-9', label: 'Built-in' }],
+      })
       getUserMedia.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotFoundError' }))
       await session.start()
-      expect(session.view().failure).toEqual({ reason: 'chosen-microphone', retryable: false })
+      expect(getUserMedia).toHaveBeenLastCalledWith({ audio: true })
+      expect(session.view()).toMatchObject({ phase: 'recording', staleMicrophoneCleared: true, failure: null })
     })
 
     it('stops the tracks when the clip was discarded while the permission prompt was open', async () => {

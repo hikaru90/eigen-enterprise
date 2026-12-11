@@ -30,7 +30,7 @@ const domError = (name: string) => Object.assign(new Error(name), { name })
 describe('openMicrophone', () => {
   it('nothing chosen: the browser default microphone', async () => {
     const d = deps()
-    await expect(openMicrophone(d)).resolves.toBe(stream)
+    await expect(openMicrophone(d)).resolves.toEqual({ stream, staleChoiceCleared: false })
     expect(d.getUserMedia).toHaveBeenCalledWith({ audio: true })
   })
 
@@ -48,35 +48,60 @@ describe('openMicrophone', () => {
   })
 
   it.each(['OverconstrainedError', 'NotFoundError'])(
-    'the chosen microphone is gone (%s): an explicit error naming it — never another microphone',
+    'the chosen microphone is no longer listed (%s): a stale choice — cleared, the default records, the caller is told',
     async (name) => {
+      const store = storage({ audioinput: 'mic-2', audiooutput: 'spk-1' })
       const d = deps({
-        storage: storage({ audioinput: 'mic-2' }),
-        getUserMedia: vi.fn(async () => {
-          throw domError(name)
-        }),
-        enumerateDevices: vi.fn(async () => [{ kind: 'audioinput' as const, deviceId: 'mic-2', label: 'USB Headset' }]),
+        storage: store,
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValueOnce(domError(name))
+          .mockResolvedValueOnce(stream),
+        enumerateDevices: vi.fn(async () => [{ kind: 'audioinput' as const, deviceId: 'mic-9', label: 'Built-in' }]),
       })
-      const err = await openMicrophone(d).catch((e: unknown) => e)
-      expect(err).toBeInstanceOf(ChosenMicrophoneUnavailable)
-      expect((err as ChosenMicrophoneUnavailable).label).toBe('USB Headset')
-      expect((err as Error).message).toBe(chosenMicrophoneMessage('USB Headset'))
-      expect((err as Error).message).toContain('USB Headset')
-      expect(d.getUserMedia).toHaveBeenCalledTimes(1)
+      await expect(openMicrophone(d)).resolves.toEqual({ stream, staleChoiceCleared: true })
+      expect(d.getUserMedia).toHaveBeenNthCalledWith(2, { audio: true })
+      expect(store.setItem).toHaveBeenCalledWith(DEVICES_KEY, JSON.stringify({ audiooutput: 'spk-1' }))
     },
   )
 
-  it('the chosen microphone is no longer listed: the error says it is not connected', async () => {
+  it('the chosen microphone is still listed but will not open: an explicit error naming it, nothing recorded', async () => {
+    const stop = vi.fn()
+    const other = { getTracks: () => [{ stop }] } as unknown as MediaStream
+    const store = storage({ audioinput: 'mic-2' })
     const d = deps({
-      storage: storage({ audioinput: 'mic-2' }),
-      getUserMedia: vi.fn(async () => {
-        throw domError('OverconstrainedError')
-      }),
+      storage: store,
+      getUserMedia: vi.fn().mockRejectedValueOnce(domError('OverconstrainedError')).mockResolvedValueOnce(other),
+      enumerateDevices: vi.fn(async () => [{ kind: 'audioinput' as const, deviceId: 'mic-2', label: 'USB Headset' }]),
+    })
+    const err = await openMicrophone(d).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ChosenMicrophoneUnavailable)
+    expect((err as ChosenMicrophoneUnavailable).label).toBe('USB Headset')
+    expect((err as Error).message).toBe(chosenMicrophoneMessage('USB Headset'))
+    expect(stop).toHaveBeenCalled()
+    expect(store.setItem).not.toHaveBeenCalled()
+  })
+
+  it('no devices listed (nothing to judge by): the choice is kept and the error says so', async () => {
+    const store = storage({ audioinput: 'mic-2' })
+    const d = deps({
+      storage: store,
+      getUserMedia: vi.fn().mockRejectedValueOnce(domError('NotFoundError')).mockResolvedValueOnce(stream),
+      enumerateDevices: vi.fn(async () => [{ kind: 'audioinput' as const, deviceId: '', label: '' }]),
     })
     const err = (await openMicrophone(d).catch((e: unknown) => e)) as ChosenMicrophoneUnavailable
     expect(err).toBeInstanceOf(ChosenMicrophoneUnavailable)
     expect(err.label).toBeNull()
-    expect(err.message).toBe(chosenMicrophoneMessage(null))
+    expect(store.setItem).not.toHaveBeenCalled()
+  })
+
+  it('chosen microphone gone and no microphone at all: the browser error as it is', async () => {
+    const none = domError('NotFoundError')
+    const d = deps({
+      storage: storage({ audioinput: 'mic-2' }),
+      getUserMedia: vi.fn().mockRejectedValueOnce(domError('OverconstrainedError')).mockRejectedValueOnce(none),
+    })
+    await expect(openMicrophone(d)).rejects.toBe(none)
   })
 
   it('a denied permission stays what it is (not a chosen-device problem)', async () => {
@@ -107,7 +132,7 @@ describe('chosenMicrophoneMessage', () => {
       'The chosen microphone (USB Headset) is not available. Choose another under Audio devices in the settings menu.',
     )
     expect(chosenMicrophoneMessage(null)).toBe(
-      'The chosen microphone is not connected. Choose another under Audio devices in the settings menu.',
+      'The chosen microphone could not be checked. Choose another under Audio devices in the settings menu.',
     )
   })
 })

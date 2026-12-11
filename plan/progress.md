@@ -9,6 +9,15 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - **Decision:** a section the person hid is shown for that visit only (saved choice untouched); if the recap module is off there is nothing to show and the page stays at the top.
 - **Other kinds checked:** no other notification links to the bare dashboard (tasks, reminders, questions, messages, calendar invites, co-worker notices all have their own pages), so only the recap needed it; the helper is generic for any future dashboard-only notification.
 
+## 2026-12-11 — Voice: a stale chosen microphone no longer blocks dictation (ee-one wish a89212a9; on main, not released)
+
+- **Report:** recording a voice message on /messages failed with "The chosen microphone is not connected. Choose another under Audio devices in the settings menu."
+- **Root cause (confirmed in code):** `openMicrophone` (`src/lib/voice/microphone.ts`) asked getUserMedia for `deviceId: { exact }` of the microphone remembered in localStorage `ee.calls.devices` (shared with Calls and the Audio devices menu). Device ids change across browsers/sessions, permission resets and unplugged headsets; the stale id threw OverconstrainedError/NotFoundError and every voice path (messages, assistant, call chat/brain, contacts — all `voice-dictation.svelte`) failed until the person re-picked a device by hand.
+- **Decision (behaviour):** a chosen microphone no longer listed by `enumerateDevices()` is a stale preference, not a failed choice. On that error the default mic is opened (this also settles permission, so ids/labels are real before judging "gone"); then: not listed → the choice is cleared from Audio devices and the default records, with a visible note in the bar ("Chosen mic not found, using the default", full sentence in title + screen reader) — once, since the choice is gone; still listed but would not open, or nothing listed to judge by → the explicit `chosen-microphone` error as before (default stream stopped, never recorded); no microphone / permission denied → the browser's real error (`microphone` / `permission`). Not a silent fallback: the person is told and the menu shows the default.
+- **Calls:** `#applyRemembered` already skipped an unlisted device silently; now, when real devices are listed and the remembered microphone is not among them, it clears it and shows the same note as the device problem.
+- **Error text:** `chosenMicrophoneMessage(null)` now says "could not be checked" (the not-connected case no longer raises an error).
+- **Specs adjusted** (not run, build rule): `microphone.spec.ts`, `voice-message.spec.ts`, `voice-failure-message.spec.ts`. **Not seen in a browser.**
+
 ## 2026-12-10 — Hide Settings › Sign-in apps on hosted instances (on main, not released)
 
 - **Owner decision:** on hosted (managed) instances, eigenEnterprise Cloud manages sign-in apps (`cloud.eigenenterprise.app/ops/sign-in`); customers must never see a "Sign-in apps" page with hardcoded company redirect URIs. Keep it for self-hosted installs only.

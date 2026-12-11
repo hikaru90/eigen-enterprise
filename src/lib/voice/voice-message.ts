@@ -64,7 +64,7 @@ export type VoiceFailureReason =
   | 'permission'
   /** No usable microphone. */
   | 'microphone'
-  /** The microphone chosen for this browser is gone (`detail`: its name, when still listed). */
+  /** The chosen microphone is still listed but would not open (`detail`: its name). */
   | 'chosen-microphone'
   /** The recorder failed, or produced no audio. */
   | 'recorder'
@@ -106,6 +106,8 @@ export type VoiceMessageView = {
   transcribingElapsedMs: number
   /** Set only in the `failed` phase. */
   failure: VoiceFailure | null
+  /** This recording uses the default microphone because the chosen one was gone (and was cleared). */
+  staleMicrophoneCleared: boolean
 }
 
 /** What the session needs of a WakeLockSentinel. */
@@ -123,7 +125,7 @@ export type VoiceMessageDeps = {
   now: () => number
   /** Where this browser remembers its chosen devices (`null`: none can be chosen). */
   deviceStorage: DeviceStorage | null
-  /** Lists the devices (to name a chosen microphone that failed). */
+  /** Lists the devices (to judge a chosen microphone that failed: gone, or there but not opening). */
   enumerateDevices: () => Promise<DeviceInfo[]>
   /** Keeps the screen on; `null` where the browser has no Screen Wake Lock. */
   requestWakeLock: () => Promise<ScreenWakeLock | null>
@@ -219,6 +221,7 @@ export const IDLE_VOICE_VIEW: VoiceMessageView = {
   levels: SILENT_LEVELS,
   transcribingElapsedMs: 0,
   failure: null,
+  staleMicrophoneCleared: false,
 }
 
 const MIC_DENIED = new Set(['NotAllowedError', 'SecurityError', 'PermissionDeniedError'])
@@ -631,15 +634,17 @@ export function createVoiceMessageSession(options: VoiceMessageOptions): VoiceMe
     const mine = ++epoch
     // VM-3: made and resumed here, synchronously in the tap — before the first await
     openAudioContext()
-    emit({ phase: 'starting', elapsedMs: 0, levels: [...SILENT_LEVELS], failure: null })
+    emit({ phase: 'starting', elapsedMs: 0, levels: [...SILENT_LEVELS], failure: null, staleMicrophoneCleared: false })
 
     let mediaStream: MediaStream
     try {
-      mediaStream = await openMicrophone({
+      const opened = await openMicrophone({
         getUserMedia: deps.getUserMedia,
         enumerateDevices: deps.enumerateDevices,
         storage: deps.deviceStorage,
       })
+      mediaStream = opened.stream
+      if (opened.staleChoiceCleared) emit({ staleMicrophoneCleared: true })
     } catch (err) {
       if (mine !== epoch) return
       if (err instanceof ChosenMicrophoneUnavailable) {
