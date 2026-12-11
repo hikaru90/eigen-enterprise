@@ -2,6 +2,56 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: drive step 2, part 1 (branch `t3/drive-sdk-migration-1`; not merged, not run)
+
+Stopped at a consistent point. Drive is NOT yet SDK-only, so it has no row in `modules/sdk-boundary.spec.ts`.
+
+- **Repos count (`547b00b8`):** `repos.connected` gains a required `enabledCount()`, in `modules/repos/published/ports.ts` and the SDK copy, implemented in `modules/repos/live.ts`. The Drive header (core layout) reads it through the port, not `public.repo_sources`. The `repos_adoption_contract.sql` header and README row now say the view dependency is gone.
+- **SDK (`12e13311`):**
+  - `blobs.ts`: `blobsOf(ctx)` gives `driveStore`, `areaStore`, `diskAreaStore`, `storageDir`, `sealPlainBlobs`, `storageAdmin`, and `viewTokens` (mint, read, url, headers).
+  - The store shapes, `STAGING_DIR`, `sha256Hex`, the S3 settings parser and view, and `ViewScope` moved into the SDK; the core re-exports them.
+  - Test doubles: `diskBlobStore(root)` (plain, not sealed, same on-disk layout) and `testBlobs(root)`.
+  - `documents.ts`: the office format facts moved here (`src/lib/office/kinds.ts` re-exports them), and `documentsOf(ctx)` gives `extractText` and `pdfPageImages`.
+  - Host: `officialSdkBlobs` and `officialSdkDocuments`, with conformance block `_SdkConformanceDriveStep2`. Both have CATALOG rows.
+  - Extended in place: `jobs.ts` `ModuleJobInput.maxAttempts` (Drive's re-index keeps its 5 attempts); `MODULE_JOB_TYPES.drive = ['drive_memory_reindex']`; the UI kit adds `Checkbox`, `afterNavigate`, `beforeNavigate` and the office kinds (pure, from `../documents`).
+- **Moved (`147533d4`):**
+  - `src/lib/drive/*` → `modules/drive/client/`.
+  - The office viewers/editors (141 files: everything in `src/lib/office` outside the readers' import closure, with their specs) → `modules/drive/office/`. 154 files stay core: text extraction, PDF page images, pdfjs, the collab protocol, and everything those import.
+  - Drive publishes `published/ports.ts` (the `drive.files` / `drive.side-files` types; `$lib/ports/drive` re-exports them) and `published/sections.ts` (the core Drive layout reads the SDK copy).
+  - `vite.config.ts` prebundles both office folders. `vitest.browser.config.ts` points at the new spec paths. Five moved `$lib/office` server entries were trimmed by hand from `surface.generated.ts`.
+- **Drive wiring (`c8cfae34`, `f163ba53`, `c17e3e1a`):**
+  - `defineOfficialModule` with a bound `context.ts`.
+  - Stores, side files, scratch dir, sealing, the storage admin and view URLs/headers go through `blobsOf(ctx)`.
+  - Tick, backfill and the re-index job go through `backgroundOf`, `brainIntakeOf` and `jobsOf`; office text goes through `documentsOf` (a `DriveDeps.extractText` seam for specs).
+  - Route types, tool types, kit components, navigation, presence and kinds now come from the SDK, and refusals use `toolError`/`toolErrorCode`.
+  - The sealing/refusal checks of `ports.spec.ts` moved to `src/lib/module-host/official-sdk-blobs.spec.ts`.
+- **Behaviour differences (announced):**
+  1. With repos switched off, the Drive header asks for no count and shows no "Connect GitHub" entry; before, it read the table whatever repos' state. The port answers only while repos is on.
+  2. A refusal from Drive's storage/app/image/artifact tools is the host's KernelError through `toolError`, the same class and code as before.
+- **Blocked (orchestrator decision needed): the office model.** The readers that stay core (text extraction) import the whole pure document model: xlsx workbook/ops/ref/calc…, docx/pptx models, ooxml/package, pdf edit/annotate. That is ~99 files, ~1.5 MB. Drive's moved editors and its sheet/pdf tools import the same model about 500 times. The SDK can't import the core, and Drive can't import `$lib`. **Recommendation:** the pure model moves to an SDK subpath (e.g. `eigen-sdk/official/office`, not in the barrel). The core readers and Drive then import one copy, and only Drive's repo vendors it. Keeping a core copy plus a Drive copy would duplicate 1.5 MB.
+- **Left (precisely):**
+  - The office model, above, plus its test-utils/fixtures in specs.
+  - 27 `$lib/paraglide` imports in the moved editors (their keys move into `modules/drive/messages.ts`).
+  - `$lib/errors/agent-report` (26).
+  - Server deps:
+    - access (`createAccess`, db/memory stores);
+    - `db`, `db/context`, `drive.schema`;
+    - ee client (app preview), `requireHuman`;
+    - roles/capabilities/user-role, `delegatedPrincipal`;
+    - LLM errors/client/vision/embedding/company-provider, llm-json helpers;
+    - decisions kind/decide/live;
+    - brain intake types/reconcile;
+    - members db-store/groups/account-of;
+    - Memory's `text-files/service`;
+    - `errors/report` (app-http still maps `KernelError.toProblemJson()`);
+    - `http/body-deadline`, browser executable, shutdown, boot;
+    - kernel registry/modules/approvals (specs);
+    - `messages/composer` types.
+  - Kit gaps: `alert-dialog`, `app-update`, `side-swipe-action`, `ai-usage/tasks`, `random-uuid`.
+  - **Data adoption not started:** `LEGACY_MODULE_TABLES`, schema + `sheet-live` schema into the module, `memberRemoved`, export rules, `drive_adoption_contract.sql` + README row.
+  - The boundary row.
+- **Vendoring check** (scratch template): 109 SDK + 112 core kit files, under the 128 / 352 KB bound.
+
 ## 2026-12-11 — Module repos: co-workers step 1 merged (`f4b0243f`); data decision (not pushed, not run)
 
 - **Step 1:** co-workers' start/stop, turns and event reactions run through the new `agent-runtime.ts` (`agentRuntimeOf(ctx)`). `coworkerPrincipal` and `invalid_principal` were appended to the SDK. Not yet SDK-only.
