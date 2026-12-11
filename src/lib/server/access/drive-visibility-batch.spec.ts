@@ -1,3 +1,5 @@
+// Moved from modules/drive (drive on the SDK): Drive over the core's REAL access contract, which
+// the module reaches only through ctx.access / ctx.accessResources.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -5,11 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createAccess } from '$lib/server/access'
 import { memoryAccessStore } from '$lib/server/access/memory-store'
 import type { Grant } from '$lib/server/access'
-import { contractDriveAccess, type AccessLevel, type DriveAccessPort } from './access-port'
-import { memoryEditLockStore } from './locks'
-import { createDriveService, MESSAGES_SYSTEM_OWNER, type Actor, type ItemType, type ItemView } from './service'
-import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
-import { memoryDriveStore, type DriveFile, type DriveFolder, type DriveStore } from './store'
+import { contractDriveAccess, type AccessLevel, type DriveAccessPort } from '../../../../modules/drive/access-port'
+import { memoryEditLockStore } from '../../../../modules/drive/locks'
+import { createDriveService, MESSAGES_SYSTEM_OWNER, type Actor, type ItemType, type ItemView } from '../../../../modules/drive/service'
+import { diskBlobStore } from '../../../../contracts/sdk/official/test-kernel'
+import { memoryDriveStore, type DriveFile, type DriveFolder, type DriveStore } from '../../../../modules/drive/store'
 
 /**
  * Drive's listings decide visibility and rights for many items at once (one

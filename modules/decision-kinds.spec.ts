@@ -4,7 +4,7 @@ import { brainWikiContradicts, brainWikiDeservesPage, brainWikiFileWorthy, brain
 import { DECISION_STATUSES } from '$lib/server/db/decisions.schema'
 import { CALENDAR_DECISION_KINDS } from './calendar/decision-kinds'
 import { coworkerEventMine } from './coworkers/decision-kinds'
-import { DECISION_KINDS, tracesTraceValue } from './decision-kinds'
+import { DECISION_KINDS, DRIVE_FOLDER_FIT, tracesTraceValue } from './decision-kinds'
 import { driveFolderFit } from './drive/decision-kinds'
 import { moduleManifests } from './index'
 import { brainMetaLevel } from '../src/lib/core-modules/memory/brain-report'
@@ -47,7 +47,7 @@ describe('the decision kinds catalog', () => {
   })
 
   it('declares Drive’s folder_fit kind: fits | does_not_fit per folder, enforced, a batch kind on its own AI task', () => {
-    expect(DECISION_KINDS.get('drive.folder_fit')).toBe(driveFolderFit)
+    expect(DECISION_KINDS.get('drive.folder_fit')).toBe(DRIVE_FOLDER_FIT)
     expect(driveFolderFit.status).toBe('enforced')
     expect(driveFolderFit.choices).toEqual(['fits', 'does_not_fit'])
     expect(driveFolderFit.batch).toBeDefined()

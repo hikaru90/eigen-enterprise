@@ -1,9 +1,9 @@
-import type { Access, AccessStore } from '$lib/server/access'
-import { subjectKey, type AccessAudit } from '$lib/server/access/service'
+import { accessOf, accessResourcesOf, accessSubjectKey, directoryOf, type ModuleAccess, type ModuleAccessResources } from 'eigen-sdk/official'
+import { driveContext } from './context'
 
 /**
- * Drive's one seam onto the company access contract (src/lib/server/access,
- * plan/phase-workspace.md §2). Drive codes against DriveAccessPort only.
+ * Drive's one seam onto the company access contract (the core's, through ctx.access and
+ * ctx.accessResources; plan/phase-workspace.md §2). Drive codes against DriveAccessPort only.
  *
  * Rules (the contract's): owner and admins always manage, except inside a
  * participant-only folder (a DM's attachments: only its grants reach it); otherwise the
@@ -86,11 +86,12 @@ export function levelCovers(have: AccessLevel, need: AccessLevel): boolean {
 }
 
 export type ContractDeps = {
-  access: Pick<Access, 'canAccess' | 'effectiveLevels' | 'grantedResources' | 'setGrants' | 'initializeGrants' | 'participantOnlyFolders'>
-  store: Pick<AccessStore, 'grantsOn' | 'replaceGrants'>
+  access: Pick<ModuleAccess, 'canAccess' | 'setGrants' | 'initializeGrants'> &
+    Pick<ModuleAccessResources, 'effectiveLevels' | 'grantedResources' | 'participantOnlyFolders'>
+  store: { grantsOn(targets: ReadonlyArray<{ resourceType: ResourceType; resourceId: string }>): Promise<Grant[]> } & Pick<ModuleAccessResources, 'replaceGrants'>
   shareTargets: () => Promise<ShareTargets>
   /** Where systemGrants are recorded (the contract's own audit: kernel_events). */
-  audit: AccessAudit
+  audit: ModuleAccessResources['audit']
 }
 
 const inputs = (grants: Grant[]) => grants.map((g) => ({ subject: g.subject, level: g.level }))
@@ -98,7 +99,7 @@ const inputs = (grants: Grant[]) => grants.map((g) => ({ subject: g.subject, lev
 /** The port over the real access module: Drive passes the folder chain (nearest parent first); the contract decides. */
 export function contractDriveAccess(deps: ContractDeps): DriveAccessPort {
   const direct = (type: 'folder' | 'file', id: string) => deps.store.grantsOn([{ resourceType: type, resourceId: id }])
-  const keys = (gs: Grant[]) => gs.map((g) => ({ subject: subjectKey(g.subject), level: g.level }))
+  const keys = (gs: Grant[]) => gs.map((g) => ({ subject: accessSubjectKey(g.subject), level: g.level }))
   return {
     canAccess: (userId, ref, level) => deps.access.canAccess(userId, ref.resourceType, ref.resourceId, level, { ancestors: ref.folderChain }),
     levels: (userId, refs) => deps.access.effectiveLevels(userId, refs.map((r) => ({ resourceType: r.resourceType, resourceId: r.resourceId, ancestors: r.folderChain }))),
@@ -153,13 +154,12 @@ export function contractDriveAccess(deps: ContractDeps): DriveAccessPort {
 
 let registered = false
 
-/** The live port: the access module (Postgres), members and groups; registers Drive's resolvers once. */
+/** The live port: the core's access contract (ctx.access, ctx.accessResources), members and groups; registers Drive's resolvers once. */
 export async function liveDriveAccess(): Promise<DriveAccessPort> {
-  const accessMod = await import('$lib/server/access')
-  const { dbAccessStore } = await import('$lib/server/access/db-store')
   const { dbDriveStore } = await import('./db-store')
-  const { dbMemberStore } = await import('$lib/server/members/db-store')
-  const { dbGroupStore } = await import('$lib/server/members/groups-db-store')
+  const ctx = driveContext()
+  const access = accessOf(ctx)
+  const resources = accessResourcesOf(ctx)
   const resolvers = {
     folder: async (id: string) => (await dbDriveStore.getFolder(id)) !== null,
     file: async (id: string) => (await dbDriveStore.getFile(id)) !== null,
@@ -170,16 +170,17 @@ export async function liveDriveAccess(): Promise<DriveAccessPort> {
     file: async (ids: readonly string[]) => new Set((await dbDriveStore.getFiles([...ids])).map((f) => f.id)),
   }
   if (!registered) {
-    accessMod.registerResourceResolver('folder', resolvers.folder, many.folder)
-    accessMod.registerResourceResolver('file', resolvers.file, many.file)
+    await access.registerResourceResolver('folder', resolvers.folder, many.folder)
+    await access.registerResourceResolver('file', resolvers.file, many.file)
     registered = true
   }
   return contractDriveAccess({
-    access: accessMod.access,
-    store: dbAccessStore,
-    audit: accessMod.kernelAudit,
+    access: { canAccess: access.canAccess, setGrants: access.setGrants, initializeGrants: access.initializeGrants, ...resources },
+    store: { grantsOn: async (targets) => (await access.grantsOn(targets)) as Grant[], replaceGrants: resources.replaceGrants },
+    audit: resources.audit,
     shareTargets: async () => {
-      const [members, groups] = await Promise.all([dbMemberStore.listMembers(), dbGroupStore.listGroups()])
+      const directory = directoryOf(ctx)
+      const [members, groups] = await Promise.all([directory.members(), directory.groups()])
       return { people: members.map((m) => ({ id: m.id, name: m.name, email: m.email })), groups: groups.map((g) => ({ id: g.id, name: g.name })) }
     },
   })

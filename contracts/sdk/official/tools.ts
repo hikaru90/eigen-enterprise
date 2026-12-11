@@ -94,3 +94,15 @@ export function toolErrorCode(err: unknown): string | null {
 export function toolErrorDetails(err: unknown): Record<string, unknown> | undefined {
   return toolErrorCode(err) === null ? undefined : (err as Error & { details?: Record<string, unknown> }).details
 }
+
+// ── drive on the SDK (appended): a refusal's HTTP status ────────────────────────────────────────
+/**
+ * The HTTP status a refusal answers with (the host's KernelError carries its problem JSON: 403 for
+ * permission_denied, 404 for unknown_tool, … — the core's one table), or null for any other error.
+ * A refusal without a problem status (a stand-in) answers 500, as the core does for an unmapped code.
+ */
+export function toolErrorStatus(err: unknown): number | null {
+  if (toolErrorCode(err) === null) return null
+  const problem = (err as Error & { toProblemJson?: () => { status?: unknown } }).toProblemJson?.()
+  return typeof problem?.status === 'number' ? problem.status : 500
+}

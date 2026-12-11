@@ -2,9 +2,8 @@ import type { DriveService } from './service'
 import { z } from 'zod'
 import { toolError } from 'eigen-sdk/official'
 import type { ToolDescriptor } from 'eigen-sdk/official'
-import { isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatAttachment } from '$lib/server/llm/llm-client'
-import { detectImageMime, isPdfBytes, VisionReadError, type llmLookAt } from '$lib/server/llm/vision'
+import { detectImageMime, isLlmNotConfigured, isPdfBytes, isVisionReadError, visionOf, type ChatAttachment, type ModuleVision } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { DRIVE_MODULE_ID } from './manifest'
 import { actorOf } from './tools'
 
@@ -30,10 +29,13 @@ const viewInput = z
 
 export type DriveImageToolDeps = {
   service: () => Promise<DriveService>
-  lookAt?: () => Promise<typeof llmLookAt>
+  lookAt?: () => Promise<ModuleVision['lookAt']>
 }
 
-const liveLookAt = async () => (await import('$lib/server/llm/vision')).llmLookAt
+const liveLookAt = async (): Promise<ModuleVision['lookAt']> => {
+  const vision = visionOf(driveContext())
+  return (input) => vision.lookAt(input)
+}
 
 export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[] {
   const lookAt = deps.lookAt ?? liveLookAt
@@ -68,8 +70,8 @@ export function createDriveImageTools(deps: DriveImageToolDeps): ToolDescriptor[
           })
           return { file_id: file.id, name: file.name, kind: mime ? 'image' : 'pdf', text: seen.text }
         } catch (err) {
-          if (err instanceof VisionReadError) throw toolError('invalid_input', err.message)
-          if (isLlmNotConfiguredError(err)) throw toolError('not_configured', (err as Error).message)
+          if (isVisionReadError(err)) throw toolError('invalid_input', err.message)
+          if (isLlmNotConfigured(err)) throw toolError('not_configured', (err as Error).message)
           throw err
         }
       },

@@ -1,3 +1,4 @@
+import { accessSubjectKey } from '../../../../contracts/sdk/official/access'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
 import type { MemberRole } from '$lib/server/auth/user-role'
 import {
@@ -54,8 +55,9 @@ export type AccessDeps = {
 const isType = (t: unknown): t is ResourceType => RESOURCE_TYPES.includes(t as ResourceType)
 const isLevel = (l: unknown): l is AccessLevel => ACCESS_LEVELS.includes(l as AccessLevel)
 
+/** The SDK's key (drive on the SDK, contracts/sdk/official/access.ts accessSubjectKey): one rule. */
 export function subjectKey(s: Subject): string {
-  return s.kind === 'user' ? `user:${s.userId}` : s.kind === 'group' ? `group:${s.groupId}` : 'company'
+  return accessSubjectKey(s)
 }
 
 export function createAccess(deps: AccessDeps) {

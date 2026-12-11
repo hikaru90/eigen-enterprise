@@ -1,4 +1,8 @@
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+// Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
+bindTestPageHost()
+bindTestPageActions()
 
 const { holder } = vi.hoisted(() => ({ holder: { drive: null as unknown, readText: vi.fn() } }))
 vi.mock('../../../../seam', async (importOriginal) => {

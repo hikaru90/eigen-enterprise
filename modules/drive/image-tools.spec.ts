@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { llmNotConfiguredError } from 'eigen-sdk/official'
 import { createDriveImageTools } from './image-tools'
 import { memoryEditLockStore } from './locks'
 import { memoryDriveAccess } from './memory-access'
@@ -62,7 +62,7 @@ describe('drive.view_image', () => {
   })
 
   it('says when no AI provider can look', async () => {
-    const { drive, tool } = await setup(vi.fn(async () => Promise.reject(new LlmNotConfiguredError('No AI provider.'))))
+    const { drive, tool } = await setup(vi.fn(async () => Promise.reject(llmNotConfiguredError('No AI provider.'))))
     const file = await drive.upload({ kind: 'user', userId: 'cw' }, null, { name: 'x.png', bytes: PNG, mime: 'image/png' }, 'fail')
     await expect(tool.handler(coworker('cw'), { file_id: file.id })).rejects.toMatchObject({ code: 'not_configured' })
   })

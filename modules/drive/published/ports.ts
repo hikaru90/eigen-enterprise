@@ -116,3 +116,27 @@ export type DriveFilesPort = {
   /** `err`'s Drive error code, or null when `err` is not a Drive refusal. */
   errorCode(err: unknown): DriveErrorCode | null
 }
+
+// ── drive on the SDK (appended): the wire formats of Drive's composer endpoints ─────────────────
+/**
+ * A Drive folder the Messages composer offers for attachments: the wire format of
+ * /api/messages/drive-folders (Drive's endpoint, read by Messages' composer).
+ */
+export type DriveFolderOption = {
+  id: string
+  name: string
+  pathLabel: string
+  href: string
+}
+
+/**
+ * A Drive file the composer offers to share as a link (Contribute 80e2808a): the wire format of
+ * /api/messages/drive-files (Drive's endpoint, read by Messages' composer).
+ */
+export type DriveFileOption = {
+  id: string
+  name: string
+  mime: string
+  pathLabel: string
+  href: string
+}

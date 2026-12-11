@@ -122,3 +122,60 @@ export function registrarOf(ctx: OfficialModuleContext): ModuleRegistrar {
     throw new Error(`module ${ctx.moduleId}: its context has no registrar service (the core's module host injects ctx.registrar)`)
   return registrar
 }
+
+// ── drive on the SDK (appended): app previews on ee (plan/phase-drive-app-preview.md) ───────────
+export type PreviewState = 'installing' | 'starting' | 'running' | 'failed' | 'stopped'
+
+/** One app preview as ee has it (the core's ee client `PreviewView`). */
+export type PreviewView = {
+  /** pv + 12 hex: sha256 of the Drive folder id (the kernel computes it, ee validates it). */
+  id: string
+  /** For "Another app is running: <name>". */
+  folderName: string
+  state: PreviewState
+  /** <id>.preview.<console host> */
+  host: string
+  /** https://<host>/ */
+  url: string
+  /** null until ee has read package.json. */
+  script: 'dev' | 'start' | null
+  startedAt: string
+  lastSeenAt: string
+  /** Why it failed or stopped (e.g. "idle for 30 minutes", "add a lockfile …"). */
+  error: string | null
+  /** The last 200 lines: install + dev server output. */
+  log: string[]
+}
+
+/** ee's problem type when another preview is active (409, with `running`). */
+export const PREVIEW_BUSY = 'urn:ee:preview_busy'
+
+/** Which ee failure an error of the previews service is: no ee, another preview busy, or ee's own refusal. */
+export type PreviewFailure =
+  | { kind: 'unavailable' }
+  | { kind: 'busy'; running: PreviewView }
+  | { kind: 'server'; status: number; message: string }
+  | null
+
+/** ee's app previews (the core's ee client; the box's control socket, made at the first call). */
+export type ModulePreviews = {
+  startPreview(i: { id: string; tarball: string; sha256: string; folderName: string; author: string }): Promise<{ preview: PreviewView }>
+  previews(): Promise<{ previews: PreviewView[] }>
+  /** One preview; a `server` failure with status 404 when ee doesn't know the id. */
+  preview(id: string): Promise<{ preview: PreviewView }>
+  /** Someone has the preview open: resets its idle clock. */
+  previewSeen(id: string): Promise<{ preview: PreviewView }>
+  /** Stops the preview and removes its files (state `stopped`). */
+  stopPreview(id: string, i: { author: string }): Promise<{ preview: PreviewView }>
+  failureOf(err: unknown): PreviewFailure
+}
+
+/** What the host adds to a module's context for app previews. */
+export type WithPreviews = { previews: ModulePreviews }
+
+/** The app previews of this module's context; throws when the host injected none. */
+export function previewsOf(ctx: OfficialModuleContext): ModulePreviews {
+  const previews = (ctx as OfficialModuleContext & Partial<WithPreviews>).previews
+  if (!previews) throw new Error(`module ${ctx.moduleId}: its context has no app previews (the core's module host injects ctx.previews)`)
+  return previews
+}

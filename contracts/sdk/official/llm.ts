@@ -100,3 +100,65 @@ export function speechOf(ctx: OfficialModuleContext): ModuleSpeech {
   if (!speech) throw new Error(`module ${ctx.moduleId}: its context has no speech service (the core's module host injects ctx.speech)`)
   return speech
 }
+
+// ── drive on the SDK (appended): looking at images and PDFs, and embeddings ────────────────────
+/** An image type a vision model reads. */
+export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp'
+
+/** An image or a PDF handed to a model inline (the gateway's ChatAttachment). */
+export type ChatAttachment = { type: 'image'; mime: ImageMime; base64: string } | { type: 'pdf'; filename: string; base64: string }
+
+/** An image's type from its format signature (never its name): PNG, JPEG or WebP, else null. */
+export function detectImageMime(bytes: Uint8Array): ImageMime | null {
+  const at = (i: number) => bytes[i]
+  if (bytes.length >= 8 && at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return 'image/png'
+  if (bytes.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'image/jpeg'
+  if (
+    bytes.length >= 12 &&
+    String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
+    String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP'
+  )
+    return 'image/webp'
+  return null
+}
+
+/** True when the bytes start with a PDF signature. */
+export function isPdfBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 5 && String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-'
+}
+
+/** The vision model could not read the file (the host's VisionReadError, by name): its message is for the person. */
+export function isVisionReadError(err: unknown): err is Error {
+  return err instanceof Error && err.name === 'VisionReadError'
+}
+
+export type ModuleVision = {
+  /**
+   * The core's `llmLookAt`: the file goes to a model of the company's pool that reads images
+   * (the chat model itself when it does), through the gateway, its cost on `userId` under `task`.
+   */
+  lookAt(input: { userId: string; task: string; name: string; attachment: ChatAttachment; question?: string }): Promise<{ text: string; model: string | null }>
+}
+
+export type ModuleEmbeddings = {
+  /** The gateway's embeddings of `inputs` (one vector each, in order), billed to `userId` under `task`. Run it inside `onCompanyProvider` for the company's provider. */
+  embed(userId: string, inputs: string[], task: string): Promise<number[][]>
+}
+
+/** What the host adds to a module's context for vision and embeddings. */
+export type WithVision = { vision: ModuleVision }
+export type WithEmbeddings = { embeddings: ModuleEmbeddings }
+
+/** The vision service of this module's context; throws when the host injected none. */
+export function visionOf(ctx: import('./module').OfficialModuleContext): ModuleVision {
+  const vision = (ctx as import('./module').OfficialModuleContext & Partial<WithVision>).vision
+  if (!vision) throw new Error(`module ${ctx.moduleId}: its context has no vision service (the core's module host injects ctx.vision)`)
+  return vision
+}
+
+/** The embeddings service of this module's context; throws when the host injected none. */
+export function embeddingsOf(ctx: import('./module').OfficialModuleContext): ModuleEmbeddings {
+  const embeddings = (ctx as import('./module').OfficialModuleContext & Partial<WithEmbeddings>).embeddings
+  if (!embeddings) throw new Error(`module ${ctx.moduleId}: its context has no embeddings service (the core's module host injects ctx.embeddings)`)
+  return embeddings
+}

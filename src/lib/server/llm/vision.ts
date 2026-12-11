@@ -13,26 +13,8 @@ import type { SlotTarget } from './slots'
  * HTTP error (LlmHttpError), never a silent text-only call.
  */
 
-export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp'
-
-/** An image's type from its format signature (never its name): PNG, JPEG or WebP, else null. */
-export function detectImageMime(bytes: Uint8Array): ImageMime | null {
-  const at = (i: number) => bytes[i]
-  if (bytes.length >= 8 && at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return 'image/png'
-  if (bytes.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'image/jpeg'
-  if (
-    bytes.length >= 12 &&
-    String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF' &&
-    String.fromCharCode(...bytes.subarray(8, 12)) === 'WEBP'
-  )
-    return 'image/webp'
-  return null
-}
-
-/** True when the bytes start with a PDF signature. */
-export function isPdfBytes(bytes: Uint8Array): boolean {
-  return bytes.length >= 5 && String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-'
-}
+// The pure format checks are the SDK's (drive on the SDK); the core re-exports them.
+export { detectImageMime, isPdfBytes, type ImageMime } from '../../../../contracts/sdk/official/llm'
 
 export type VisionDeps = {
   resolveChat: (userId: string) => Promise<SlotTarget>

@@ -1,15 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import type { PreviewView } from '$lib/server/ee/client'
+import type { MemberRole, OfficialModuleContext, PreviewView } from 'eigen-sdk/official'
+import { bindTestPageActions, bindTestPageHost, officialTestContext } from 'eigen-sdk/official/test-kernel'
 import { AppBusyError, NO_EE_MESSAGE } from './app-preview'
+import { bindDriveContext } from './context'
 import { DriveError } from './service'
 
 const { execute, roleMock } = vi.hoisted(() => ({
   execute: vi.fn(),
-  roleMock: vi.fn(async (): Promise<string | null> => 'admin'),
+  roleMock: vi.fn(async (): Promise<MemberRole | null> => 'admin'),
 }))
-vi.mock('$lib/server/boot', () => ({ appKernel: async () => ({ registry: { execute } }) }))
-vi.mock('$lib/server/auth/user-role', () => ({ getUserRole: roleMock }))
+// The registry runs through the page host; the company role comes from ctx.auth.
+bindTestPageHost({ run: (tool, input, call) => execute(tool, input, call) })
+bindTestPageActions()
+bindDriveContext({ ...officialTestContext({ moduleId: 'drive' }), auth: { roleOf: roleMock } } as unknown as OfficialModuleContext)
+
+/** A registry refusal as the host throws it (its KernelError: name, code, problem status). */
+function kernelRefusal(code: string, message: string, status: number): Error {
+  return Object.assign(new Error(message), { name: 'KernelError', code, toProblemJson: () => ({ status }) })
+}
 
 const { driveAppTool } = await import('./app-http')
 
@@ -84,7 +92,7 @@ describe('driveAppTool: the folder page’s app controls go through the registry
 
   it('a kernel refusal keeps its status, with a plain sentence for permission', async () => {
     execute.mockRejectedValueOnce(
-      new KernelError('permission_denied', 'principal u1 lacks role admin for drive.app_run'),
+      kernelRefusal('permission_denied', 'principal u1 lacks role admin for drive.app_run', 403),
     )
     const res = await driveAppTool(signedIn(), 'drive.app_run', { folder_id: 'f1' })
     expect(res.status).toBe(403)

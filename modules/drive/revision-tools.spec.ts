@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from 'eigen-sdk/official'
-import { LlmNotConfiguredError } from '$lib/server/llm/errors'
+import { llmNotConfiguredError } from 'eigen-sdk/official'
 import type { SuggestChat } from './archive-suggest'
 import { memoryEditLockStore } from './locks'
 import { DRIVE_REVISION_TOOL_NAMES, DRIVE_TOOL_NAMES, DRIVE_WRITE_TOOLS } from './manifest'
@@ -79,7 +79,7 @@ describe('drive revision tools', () => {
 
   it('asks no model when nothing changed, and fails loud without an AI provider', async () => {
     const chat = vi.fn<SuggestChat>(async () => {
-      throw new LlmNotConfiguredError('none')
+      throw llmNotConfiguredError('none')
     })
     const { run, doc, v1, v2 } = await setup(chat)
     expect(await run('drive.summarize_revision_diff', { file_id: doc.id, from_revision_id: v2 })).toMatchObject({ summary: null, unchanged: true })

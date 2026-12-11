@@ -1,3 +1,4 @@
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,9 @@ import { memoryDriveAccess } from '../../../../../../memory-access'
 import { createDriveService } from '../../../../../../service'
 import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { memoryDriveStore } from '../../../../../../store'
+// Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
+bindTestPageHost()
+bindTestPageActions()
 
 const state = vi.hoisted(() => ({ live: null as SheetLive | null }))
 

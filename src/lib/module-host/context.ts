@@ -34,6 +34,12 @@ import {
   officialSdkAgentRuntime,
   officialSdkBlobs,
   officialSdkDocuments,
+  // drive step 4
+  officialSdkAccessResources,
+  officialSdkDecisionLabels,
+  officialSdkEmbeddings,
+  officialSdkPreviews,
+  officialSdkVision,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -117,6 +123,17 @@ export type OfficialModuleContext = OfficialToolContext &
     blobs: Sdk.ModuleBlobs
     /** The core's document readers: office text, PDF page images (contracts/sdk/official/documents.ts). */
     documents: Sdk.ModuleDocuments
+    // ── drive step 4 ──
+    /** Decision ids, Jev's confidence and labels (contracts/sdk/official/decisions.ts). */
+    decisionLabels: Sdk.ModuleDecisionLabels
+    /** Looking at images and PDFs through a vision model (contracts/sdk/official/llm.ts). */
+    vision: Sdk.ModuleVision
+    /** The gateway's embeddings (contracts/sdk/official/llm.ts). */
+    embeddings: Sdk.ModuleEmbeddings
+    /** ee's app previews (contracts/sdk/official/hosting.ts). */
+    previews: Sdk.ModulePreviews
+    /** The access contract's listings and the system writer's grants (contracts/sdk/official/access.ts). */
+    accessResources: Sdk.ModuleAccessResources
     db: () => postgres.Sql
   }
 
@@ -167,5 +184,11 @@ export function officialModuleContext(
     // drive step 2
     blobs: officialSdkBlobs,
     documents: officialSdkDocuments,
+    // drive step 4
+    decisionLabels: officialSdkDecisionLabels,
+    vision: officialSdkVision,
+    embeddings: officialSdkEmbeddings,
+    previews: officialSdkPreviews(),
+    accessResources: officialSdkAccessResources,
   }
 }

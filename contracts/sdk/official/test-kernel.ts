@@ -506,3 +506,70 @@ export function testBlobs(root: string, o: { storageAdmin?: ModuleBlobs['storage
     viewTokens,
   }
 }
+
+// ── drive on the SDK (appended): ee app previews over a fake transport, and D11's human rule ────
+import { PREVIEW_BUSY, type ModuleHosting, type ModulePreviews, type PreviewFailure, type PreviewView } from './hosting'
+import { toolError as hostToolError } from './tools'
+
+/** One fake ee answer (the core's EeTransport): what the control socket would answer. */
+export type EePreviewTransport = (method: string, path: string, body?: unknown) => Promise<{ status: number; data: unknown }>
+
+const EE_UNAVAILABLE = 'TestEeUnavailable'
+const EE_REFUSED = 'TestEeRefused'
+
+/** What a transport throws when there is no ee (the core's SubstrateUnavailableError). */
+export function eeUnavailableError(detail: string): Error {
+  const err = new Error(`this eigenEnterprise is not running under ee (${detail})`)
+  err.name = EE_UNAVAILABLE
+  return err
+}
+
+/**
+ * ee's previews over a fake transport, parsed as the core's ee client parses them: a 4xx/5xx is ee's
+ * refusal (`server`, its detail), PREVIEW_BUSY with the running preview is `busy`, a transport
+ * that throws `eeUnavailableError` is `unavailable`.
+ */
+export function eePreviewDouble(transport: EePreviewTransport): ModulePreviews {
+  const refused = (status: number, message: string, running?: PreviewView) =>
+    Object.assign(new Error(message), { name: EE_REFUSED, status, running })
+  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
+    const { status, data } = await transport(method, path, body)
+    if (status >= 400) {
+      const problem = data as { detail?: string; type?: string; running?: PreviewView } | null
+      if (problem?.type === PREVIEW_BUSY) {
+        if (!problem.running) throw refused(status, `ee answered ${PREVIEW_BUSY} without the running preview`)
+        throw refused(status, problem.detail ?? `another preview is running: ${problem.running.folderName}`, problem.running)
+      }
+      throw refused(status, problem?.detail ?? `HTTP ${status}`)
+    }
+    return data as T
+  }
+  return {
+    startPreview: (i) => call('POST', '/v1/previews', i),
+    previews: () => call('GET', '/v1/previews'),
+    preview: (id) => call('GET', `/v1/previews/${encodeURIComponent(id)}`),
+    previewSeen: (id) => call('POST', `/v1/previews/${encodeURIComponent(id)}/seen`, {}),
+    stopPreview: (id, i) => call('DELETE', `/v1/previews/${encodeURIComponent(id)}`, i),
+    failureOf: (err): PreviewFailure => {
+      if (!(err instanceof Error)) return null
+      if (err.name === EE_UNAVAILABLE) return { kind: 'unavailable' }
+      if (err.name !== EE_REFUSED) return null
+      const e = err as Error & { status: number; running?: PreviewView }
+      return e.running ? { kind: 'busy', running: e.running } : { kind: 'server', status: e.status, message: e.message }
+    },
+  }
+}
+
+/**
+ * D11's rule as the host's `requireHuman` keeps it: the person at their own keyboard (a human
+ * principal, not the brain acting for them) gets `human:<id>`; anyone else `permission_denied`.
+ */
+export function testRequireHuman(): Pick<ModuleHosting, 'requireHuman'> {
+  return {
+    requireHuman: (ctx, tool, where = 'Settings → Hosting') => {
+      if (ctx.principal.kind !== 'human' || ctx.principal.via !== undefined)
+        throw hostToolError('permission_denied', `${tool} changes this server; only a human can do that (ask the owner to do it in ${where})`)
+      return `human:${ctx.principal.id}`
+    },
+  }
+}

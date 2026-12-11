@@ -83,11 +83,11 @@ export {
   REQUEST_BODY_IDLE_TIMEOUT_MS,
   RequestBodyStalledError,
   requestBodyStalledResponse,
-} from '$lib/server/http/body-deadline'
+} from 'eigen-sdk/official'
 
 import { json, type RequestEvent } from '@sveltejs/kit'
 import type { PageErrorReport as ErrorReport } from 'eigen-sdk/official'
-import { errorReport } from '$lib/server/errors/report'
+import { pageHost } from 'eigen-sdk/official'
 import { DRIVE_STATUS, driveErrorBody } from './http'
 import { DriveError as DriveFailure } from './index'
 
@@ -126,7 +126,7 @@ export function driveErrorReport(
   err: DriveFailure,
   ctx: { attempted: string; tool?: string; input?: unknown },
 ): ErrorReport & Record<string, unknown> {
-  const report = errorReport(err, {
+  const report = pageHost().errorReport(err, {
     ...ctx,
     plain: () => err.message,
     nextSteps: DRIVE_STEPS[err.code],

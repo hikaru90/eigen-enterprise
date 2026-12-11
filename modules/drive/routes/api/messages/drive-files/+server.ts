@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit'
-import type { DriveFileOption } from '$lib/messages/composer'
+import type { DriveFileOption } from 'eigen-sdk/official'
 import type { RequestHandler } from 'eigen-sdk/official/ui/types'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageActions, pageHost } from 'eigen-sdk/official'
 import { driveJson, driveService, type Actor } from '../../../../seam'
 
 const ATTEMPTED = 'Listing Drive files to share (/api/messages/drive-files)'
@@ -24,7 +24,7 @@ const option = (f: Listed, pathLabel: string): DriveFileOption => ({
  */
 export const GET: RequestHandler = async (event) => {
   if (!event.locals.user) {
-    return json(refusalReport('sign in first', { attempted: ATTEMPTED }), { status: 401 })
+    return json(pageActions().refusalReport('sign in first', { attempted: ATTEMPTED }), { status: 401 })
   }
   const actor: Actor = { kind: 'user', userId: event.locals.user.id }
   const q = event.url.searchParams.get('q')?.trim() ?? ''
@@ -53,6 +53,6 @@ export const GET: RequestHandler = async (event) => {
     })
   } catch (err) {
     console.error('[messages] drive-files failed', err)
-    return json(errorReport(err, { attempted: ATTEMPTED, plain: (e) => (e instanceof Error ? e.message : String(e)) }), { status: 500 })
+    return json(pageHost().errorReport(err, { attempted: ATTEMPTED, plain: (e) => (e instanceof Error ? e.message : String(e)) }), { status: 500 })
   }
 }

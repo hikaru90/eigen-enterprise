@@ -1,15 +1,17 @@
+// Moved from modules/drive (drive on the SDK): Drive over the core's REAL access contract, which
+// the module reaches only through ctx.access / ctx.accessResources.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAccess } from '$lib/server/access'
 import { memoryAccessStore } from '$lib/server/access/memory-store'
-import { contractDriveAccess } from './access-port'
-import { memoryEditLockStore } from './locks'
-import { createDriveService, type Actor } from './service'
-import { createDriveSourceWriter } from './source-writer'
-import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
-import { memoryDriveStore } from './store'
+import { contractDriveAccess } from '../../../../modules/drive/access-port'
+import { memoryEditLockStore } from '../../../../modules/drive/locks'
+import { createDriveService, type Actor } from '../../../../modules/drive/service'
+import { createDriveSourceWriter } from '../../../../modules/drive/source-writer'
+import { diskBlobStore } from '../../../../contracts/sdk/official/test-kernel'
+import { memoryDriveStore } from '../../../../modules/drive/store'
 
 /** Drive through the REAL access contract (createAccess + its memory store): chain inheritance, groups, audit, resolvers. */
 

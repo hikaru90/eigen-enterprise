@@ -1,6 +1,5 @@
-import type { BrainAudience, BrainItem } from '$lib/server/brain/intake/types'
-import type { DesiredSource, ReconcileResult } from '$lib/server/brain/intake/reconcile'
-import type { AppDatabase } from '$lib/server/db/context'
+import { accessOf, brainIntakeOf, directoryOf, type BrainAudience, type BrainItem, type DesiredSource, type ReconcileResult } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import type { Grant } from './access-port'
 import { isHtmlFile, isTextFile, officeKind } from './preview'
 import type { DriveFile, DriveFolder } from './store'
@@ -82,10 +81,8 @@ export type DriveBrainDeps = {
     sourceKind: string
     desired: DesiredSource[]
     build: (source: DesiredSource, version: number) => Promise<BrainItem | null>
-    db?: AppDatabase
   }) => Promise<ReconcileResult>
   log: (message: string, fields: Record<string, unknown>) => void
-  db?: AppDatabase
 }
 
 const GRANT_CHUNK = 1_000
@@ -148,7 +145,6 @@ export async function reconcileDriveBrain(deps: DriveBrainDeps): Promise<Reconci
     sourceModule: MODULE,
     sourceKind: KIND,
     desired,
-    db: deps.db,
     build: async (source, version) => {
       const file = byId.get(source.sourceId)!
       const mark = `${file.id}@${file.updatedAt.getTime()}`
@@ -184,22 +180,18 @@ export async function reconcileDriveBrain(deps: DriveBrainDeps): Promise<Reconci
 
 /** The live deps: Drive's store and service (read as the system), the access contract's grants, the groups. */
 export async function liveDriveBrainDeps(): Promise<DriveBrainDeps> {
-  const [{ dbDriveStore }, { driveService }, { dbAccessStore }, { dbGroupStore }, { reconcileSources }] = await Promise.all([
-    import('./db-store'),
-    import('./index'),
-    import('$lib/server/access/db-store'),
-    import('$lib/server/members/groups-db-store'),
-    import('$lib/server/brain/intake/reconcile'),
-  ])
+  const [{ dbDriveStore }, { driveService }] = await Promise.all([import('./db-store'), import('./index')])
+  const ctx = driveContext()
+  const intake = brainIntakeOf(ctx)
   const service = await driveService()
   // The id is service.ts BRAIN_SYSTEM_READER: the one agent besides Messages that reads DM attachments (for their participants).
   const system = { kind: 'agent', id: 'brain' } as const
   return {
     listAll: () => dbDriveStore.findByName(''),
-    grantsOn: async (resources) => (await dbAccessStore.grantsOn(resources)) as Grant[],
-    groups: () => dbGroupStore.listGroups(),
+    grantsOn: async (resources) => (await accessOf(ctx).grantsOn(resources)) as Grant[],
+    groups: () => directoryOf(ctx).groups(),
     readText: async (fileId) => (await service.readText(system, fileId, { maxBytes: DRIVE_BRAIN_MAX_TEXT_BYTES })).content,
-    reconcile: reconcileSources,
+    reconcile: (args) => intake.reconcile(args),
     log: (message, fields) => console.error(message, fields),
   }
 }

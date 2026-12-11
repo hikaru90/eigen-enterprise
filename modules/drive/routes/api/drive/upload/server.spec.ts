@@ -1,3 +1,4 @@
+import { bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 import { readdirSync, statSync } from 'node:fs'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,6 +8,9 @@ import { diskBlobStore } from 'eigen-sdk/official/test-kernel'
 import { sha256Hex, type StagedBlob, type StagingBlobStore } from 'eigen-sdk/official'
 import { DriveError, UploadConflictError } from '../../../../seam'
 import { createUploadSlots, type UploadSlots } from '../../../../upload-stream'
+// Error reports and refusals are the page host's (seam.ts): the test kernel's stand-ins.
+bindTestPageHost()
+bindTestPageActions()
 
 const { holder } = vi.hoisted(() => ({ holder: { drive: null as unknown, slots: null as unknown } }))
 vi.mock('../../../../seam', async (importOriginal) => {

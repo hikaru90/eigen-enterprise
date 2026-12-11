@@ -82,3 +82,32 @@ export type DecisionAbout = { requestedBy: string; subjectUserId: string }
 export type ModuleDecisionPick<C extends string> =
   | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null }
   | { outcome: 'pending' | 'observed' }
+
+// ── drive on the SDK (appended): the decision id and Jev's confidence of a pick, and labels ──────
+/**
+ * A pick with its logged decision's id and Jev's confidence in the used choice (null when the answer
+ * came from a person or the current judge) — what a module needs to label the decision later.
+ */
+export type ModuleDecisionPickLogged<C extends string> =
+  | { outcome: 'decided'; choice: C; distribution: Record<string, number> | null; decisionId: string; confidence: number | null }
+  | { outcome: 'pending' | 'observed'; decisionId: string }
+
+export type ModuleDecisionLabels = {
+  /** As `pickMany`, each result with its decision id and Jev's confidence. */
+  pickManyLogged<I, C extends string>(kind: DecisionKindSpecFull<I, C>, inputs: readonly I[], opts: DecisionAbout): Promise<ModuleDecisionPickLogged<C>[]>
+  /**
+   * Labels a logged decision with the right answer, as the person `userId` (the core's
+   * decisions port: a choice of the kind's set, a later label replaces an earlier one).
+   */
+  label(userId: string, decisionId: string, choice: string): Promise<void>
+}
+
+/** What the host adds to a module's context for decision labels. */
+export type WithDecisionLabels = { decisionLabels: ModuleDecisionLabels }
+
+/** The decision labels of this module's context; throws when the host injected none. */
+export function decisionLabelsOf(ctx: import('./module').OfficialModuleContext): ModuleDecisionLabels {
+  const labels = (ctx as import('./module').OfficialModuleContext & Partial<WithDecisionLabels>).decisionLabels
+  if (!labels) throw new Error(`module ${ctx.moduleId}: its context has no decision labels (the core's module host injects ctx.decisionLabels)`)
+  return labels
+}

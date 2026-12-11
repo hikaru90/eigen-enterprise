@@ -1,11 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { json, type RequestEvent } from '@sveltejs/kit'
-import { KernelError } from '$lib/kernel/errors'
-import { isAdminRole } from '$lib/server/auth/roles'
-import { getUserRole } from '$lib/server/auth/user-role'
-import { appKernel } from '$lib/server/boot'
+import { authOf, isAdminRole, pageActions, pageHost, toolErrorCode, toolErrorStatus } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { driveErrorReport } from './seam'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { DRIVE_STATUS } from './http'
 import { DriveError } from './service'
 
@@ -33,7 +30,7 @@ export async function driveAppTool(
   if (!user)
     return json(
       {
-        ...refusalReport('Sign in to use Drive.', {
+        ...pageActions().refusalReport('Sign in to use Drive.', {
           attempted,
           tool,
           input,
@@ -43,11 +40,10 @@ export async function driveAppTool(
       },
       { status: 401 },
     )
-  const roles = isAdminRole(await getUserRole(user.id)) ? ['admin'] : ['member']
+  const roles = isAdminRole(await authOf(driveContext()).roleOf(user.id)) ? ['admin'] : ['member']
   try {
-    const kernel = await appKernel()
     return json(
-      await kernel.registry.execute(tool, input, {
+      await pageHost().run(tool, input, {
         principal: { id: user.id, kind: 'human', roles },
         requestId: randomUUID(),
       }),
@@ -57,14 +53,15 @@ export async function driveAppTool(
       return json(driveErrorReport(err, { attempted, tool, input }), {
         status: DRIVE_STATUS[err.code],
       })
-    if (err instanceof KernelError) {
-      const status = err.toProblemJson().status
+    const code = toolErrorCode(err)
+    if (code !== null) {
+      const status = toolErrorStatus(err)!
       const plain = () =>
-        err.code === 'permission_denied'
+        code === 'permission_denied'
           ? 'Only an owner or admin can run or stop apps in Drive.'
-          : err.message
+          : (err as Error).message
       return json(
-        { ...errorReport(err, { attempted, tool, input, plain }), code: err.code },
+        { ...pageHost().errorReport(err, { attempted, tool, input, plain }), code },
         { status },
       )
     }

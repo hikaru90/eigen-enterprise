@@ -822,3 +822,93 @@ export type _SdkConformanceDriveStep2 = [
   Assert<Same<Awaited<ReturnType<Sdk.ModuleDocuments['pdfPageImages']>>, Awaited<ReturnType<typeof import('../../../contracts/sdk/official/office/pdf/page-images').pdfPageImages>>>>,
   Assert<Same<ReturnType<Sdk.ModuleViewTokens['read']>, ReturnType<typeof CoreViewToken.readViewToken>>>,
 ]
+
+// ── drive step 4 (drive on the SDK, appended): decision labels, vision, embeddings, app previews,
+// access listings. Each is imported when first called (no database at module load).
+import type * as CoreVision from '$lib/server/llm/vision'
+import type * as CoreEeClient from '$lib/server/ee/client'
+
+/** `ctx.decisionLabels` (contracts/sdk/official/decisions.ts): picks with their decision id and Jev's confidence; labels. */
+export const officialSdkDecisionLabels: Sdk.ModuleDecisionLabels = {
+  pickManyLogged: async <I, C extends string>(spec: Sdk.DecisionKindSpecFull<I, C>, inputs: readonly I[], opts: Sdk.DecisionAbout) => {
+    const [{ DECISION_KINDS }, { decideMany }] = await Promise.all([
+      import('../../../modules/decision-kinds'),
+      import('$lib/server/decisions/decide'),
+    ])
+    const kind = DECISION_KINDS.get(spec.id)
+    if (!kind || kind.module !== spec.module)
+      throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
+    const results = await decideMany(
+      kind as unknown as import('$lib/server/decisions/kind').DecisionKind<I, C>,
+      inputs.map((input) => ({ input, subjectUserId: opts.subjectUserId })),
+      { requestedBy: opts.requestedBy, judge: { none: true } },
+    )
+    return results.map((r): Sdk.ModuleDecisionPickLogged<C> =>
+      r.outcome === 'decided'
+        ? { outcome: 'decided', choice: r.choice as C, distribution: r.distribution ?? null, decisionId: r.decisionId, confidence: r.confidence ?? null }
+        : { outcome: r.outcome, decisionId: r.decisionId },
+    )
+  },
+  label: async (userId, decisionId, choice) => {
+    const { liveDecisionsPort } = await import('$lib/server/decisions/live')
+    await liveDecisionsPort.label(userId, decisionId, choice)
+  },
+}
+
+/** `ctx.vision` (contracts/sdk/official/llm.ts): the core's llmLookAt (a vision model of the pool, through the gateway). */
+export const officialSdkVision: Sdk.ModuleVision = {
+  lookAt: async (input) =>
+    (await import('$lib/server/llm/vision')).llmLookAt(input as Parameters<typeof CoreVision.llmLookAt>[0]),
+}
+
+/** `ctx.embeddings` (contracts/sdk/official/llm.ts): the gateway's embeddings, billed under the caller's task. */
+export const officialSdkEmbeddings: Sdk.ModuleEmbeddings = {
+  embed: async (userId, inputs, task) =>
+    (await import('$lib/server/llm/embedding')).createThoughtEmbeddings(
+      userId,
+      inputs,
+      task as Parameters<typeof import('$lib/server/llm/embedding').createThoughtEmbeddings>[2],
+    ),
+}
+
+/**
+ * `ctx.previews` (contracts/sdk/official/hosting.ts): ee's app previews over the box's control socket
+ * (made at the first call); `failureOf` classifies the ee client's own error classes. A spec gives a fake.
+ */
+export function officialSdkPreviews(ee?: Pick<CoreEeClient.EeClient, 'startPreview' | 'previews' | 'preview' | 'previewSeen' | 'stopPreview'>): Sdk.ModulePreviews {
+  let made = ee ?? null
+  const client = () => (made ??= new EeClient())
+  return {
+    startPreview: (i) => client().startPreview(i),
+    previews: () => client().previews(),
+    preview: (id) => client().preview(id),
+    previewSeen: (id) => client().previewSeen(id),
+    stopPreview: (id, i) => client().stopPreview(id, i),
+    failureOf: (err) => {
+      if (err instanceof SubstrateUnavailableError) return { kind: 'unavailable' }
+      if (err instanceof PreviewBusyError) return { kind: 'busy', running: err.running }
+      if (err instanceof SubstrateError) return { kind: 'server', status: err.status, message: err.message }
+      return null
+    },
+  }
+}
+import { PreviewBusyError } from '$lib/server/ee/client'
+
+/** `ctx.accessResources` (contracts/sdk/official/access.ts): the contract's listings, the store's replace and its audit. */
+export const officialSdkAccessResources: Sdk.ModuleAccessResources = {
+  effectiveLevels: async (userId, refs) => (await import('$lib/server/access')).access.effectiveLevels(userId, refs),
+  grantedResources: async (userId, types) => (await import('$lib/server/access')).access.grantedResources(userId, types),
+  participantOnlyFolders: async (ids) => (await import('$lib/server/access')).access.participantOnlyFolders(ids),
+  replaceGrants: async (type, id, grants, grantedBy) =>
+    (await import('$lib/server/access/db-store')).dbAccessStore.replaceGrants(type, id, grants, grantedBy),
+  audit: async (event) => (await import('$lib/server/access')).kernelAudit(event),
+}
+
+export type _SdkConformanceDriveStep4 = [
+  Assert<Equal<Sdk.PreviewView, CoreEeClient.PreviewView>>,
+  Assert<Equal<typeof Sdk.PREVIEW_BUSY, typeof CoreEeClient.PREVIEW_BUSY>>,
+  Assert<Equal<Sdk.ChatAttachment, import('$lib/server/llm/llm-client').ChatAttachment>>,
+  Assert<Equal<Sdk.ImageMime, CoreVision.ImageMime>>,
+  Assert<Equal<Awaited<ReturnType<Sdk.ModuleVision['lookAt']>>, Awaited<ReturnType<typeof CoreVision.llmLookAt>>>>,
+  Assert<Equal<Sdk.MemberRole, import('$lib/server/auth/roles').MemberRole>>,
+]

@@ -91,3 +91,5 @@ export type {
 // ── drive step 3 (appended): UUIDs (the office model's annotate needs them; the core re-exports) ──
 // The office model itself is the subpath eigen-sdk/official/office/..., never re-exported here.
 export * from './random-uuid'
+// ── drive step 4 (appended): the wire formats of Drive's composer endpoints (published types) ──
+export type { DriveFileOption, DriveFolderOption } from './published/drive/ports'

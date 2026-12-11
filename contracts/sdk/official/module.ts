@@ -78,3 +78,10 @@ export type OfficialModuleManifestFull = OfficialModuleManifest & {
   /** Tools that wait on the company's approval mode. */
   approvalGated?: string[]
 }
+
+// ── drive on the SDK (appended): what a module reports to the company brain ────────────────────
+/**
+ * A manifest that reports to the company brain (plan/phase-brain-wiki.md W1): the source kinds of
+ * the items it sends through `brainIntakeOf(ctx)` (the kernel's ModuleManifest `brain`).
+ */
+export type OfficialModuleManifestBrain = OfficialModuleManifestFull & { brain?: { kinds: string[] } }
