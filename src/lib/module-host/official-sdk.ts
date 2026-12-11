@@ -225,6 +225,7 @@ export type _SdkConformanceWave3b = [
   Assert<Equal<typeof Sdk.GUEST_ACCESS_DEFAULT_AI_CALLS_PER_IP, typeof GuestAccess.DEFAULT_DEMO_AI_CALLS_PER_IP>>,
   Assert<Equal<typeof Sdk.GUEST_ACCESS_MAX_AI_CALLS_PER_IP, typeof GuestAccess.MAX_DEMO_AI_CALLS_PER_IP>>,
   Assert<Sdk.AnyToolErrorCode extends KernelErrorCode ? true : false>,
+  Assert<Sdk.OfficialModuleManifestFull extends ModuleManifest ? true : false>,
   Assert<Equal<Sdk.OAuthErrorCode, import('$lib/server/oauth').OAuthError['code']>>,
   Assert<Equal<Sdk.OAuthGrant, import('$lib/server/oauth').OAuthGrant>>,
   Assert<Equal<Sdk.OAuthProviderStatus, import('$lib/server/oauth/service').OAuthProviderStatus>>,

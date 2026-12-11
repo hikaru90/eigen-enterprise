@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
  * path) and never another module. Specs included: its tests run against the SDK test kernel.
  * One row per extracted module; the next extraction adds its id here.
  */
-const SDK_ONLY_MODULES = ['recap'] as const
+const SDK_ONLY_MODULES = ['recap', 'demo'] as const
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SDK_DIR = 'contracts/sdk/official'

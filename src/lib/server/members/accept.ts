@@ -58,7 +58,7 @@ export type CreateInvitedAccountDeps = Pick<AcceptDeps, 'store' | 'now'> & {
 
 /**
  * Accept an invite on the server where no person is at a browser (the demo
- * seed, modules/demo): the same refusals as joinWithInvite and the same
+ * seed through ctx.auth.addMember, src/lib/module-host/official-sdk.ts): the same refusals as joinWithInvite and the same
  * invite scope, but nobody is signed in — a sign-in would hand the new
  * session cookie to whatever request is running (the owner's own), and there
  * is no browser to keep it. The person signs in later with a code like anyone.
