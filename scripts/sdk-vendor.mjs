@@ -47,10 +47,15 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * PageHeader (area tabs, capabilities), voice dictation (microphone, clips) and sortable tables: 64 files /
  * ~204 KB then, with headroom for small growth. Raised again the same day to 96 / 288 KB when contribute
  * added the popover and Enter-to-send (74 files / ~209 KB): waves 5 (calendar, calls, messages, brand,
- * website, drive) will add more kit pieces. Raise again only deliberately, with the reason here.
+ * website, drive) will add more kit pieces. Raised a third time the same day to 128 / 352 KB for wave 5's
+ * messages/calls groundwork: dialogs, avatar, public frame, PWA badge + notifications banner (push client),
+ * event-form sections + guest picker, presence keepers (their bridges' sources), the voice extension
+ * (voice messages, clip speech, microphone, dictation field) — 108 files / ~301 KB then; the rest is
+ * headroom for the calendar/brand/website kit pieces landing in parallel. Raise again only deliberately,
+ * with the reason here.
  */
-export const MAX_FILES = 96
-export const MAX_BYTES = 288_000
+export const MAX_FILES = 128
+export const MAX_BYTES = 352_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
