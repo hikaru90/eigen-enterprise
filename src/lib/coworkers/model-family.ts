@@ -6,4 +6,4 @@ export {
   modelName,
   shownModel,
   type ChatModelOption,
-} from '../../../contracts/sdk/official/published/coworkers/model-family'
+} from 'eigen-sdk/official/published/coworkers/model-family'

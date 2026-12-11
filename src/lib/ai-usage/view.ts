@@ -1,24 +1,11 @@
 import type { AiBilling } from './billing'
 import type { AiAmounts, AiUsageOverview, AiUsageProductId } from './overview'
-import { formatAiEur } from './billing'
 import { usageProductLabel, USAGE_PRODUCT_IDS } from './overview'
-import { formatAiUsd } from './usage'
+import { AI_USAGE_PERIODS, shownAmount, type AiUsagePeriod } from './period'
+
+export { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from './period'
 
 /** Pure view state of Settings → AI usage: the period switch and the daily bars. */
-
-export const AI_USAGE_PERIODS = [
-  { id: '7', label: 'Last 7 days', days: 7 },
-  { id: '30', label: 'Last 30 days', days: 30 },
-  { id: '90', label: 'Last 90 days', days: 90 },
-  { id: 'all', label: 'All time', days: null },
-] as const
-export type AiUsagePeriod = (typeof AI_USAGE_PERIODS)[number]['id']
-
-/** The pill's text: the period it spans (Contribute f3d03bd0), and on the hosted plan that it is the invoiced window (Contribute cfc2df03). */
-export function periodLabel(period: AiUsagePeriod, billing: AiBilling | null): string {
-  const label = AI_USAGE_PERIODS.find((p) => p.id === period)!.label
-  return billing === null ? label : `${label} (invoiced)`
-}
 
 /** The period the page's address names (30 days when it names none); null: not a period. */
 export function periodOf(raw: string | null): AiUsagePeriod | null {
@@ -42,24 +29,10 @@ export function periodRange(period: AiUsagePeriod, now: Date): { from?: string; 
   return { from: shiftDay(to, 1 - days), to }
 }
 
-/**
- * The amount the page shows: on the hosted plan with eigenInference (billing set) the € the
- * company is invoiced, otherwise the USD the gateway logged.
- */
-export function shownAmount(amounts: AiAmounts, billing: AiBilling | null): number {
-  if (billing === null) return amounts.costUsd
-  if (amounts.invoicedEur === undefined) throw new Error('The AI usage overview names a billing but an amount has no invoiced EUR.')
-  return amounts.invoicedEur
-}
-
 /** Billing set: the provider-reported USD the € is invoiced from (shown beside it). */
 export function providerUsdOf(amounts: AiAmounts): number {
   if (amounts.providerUsd === undefined) throw new Error('The AI usage overview names a billing but an amount has no provider USD.')
   return amounts.providerUsd
-}
-
-export function formatShown(amount: number, billing: AiBilling | null): string {
-  return billing === null ? formatAiUsd(amount) : formatAiEur(amount)
 }
 
 /** One day of the chart, in the page's amount (shownAmount). */

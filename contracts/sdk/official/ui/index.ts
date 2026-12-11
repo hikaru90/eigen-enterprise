@@ -126,3 +126,17 @@ export { dictateInto, inputTakesDictation, spliceTranscript, type DictationTarge
 export { swipe } from '$lib/gestures/swipe-action'
 export type { Swipe } from '$lib/gestures/swipe'
 export { goto } from '$app/navigation'
+// Appended (co-workers on the SDK): the Company header; the org chart (core: Settings → Org chart shows
+// it too; it posts ?/setPosition to the page that places it) with its action feedback; the @handle chip
+// (shell-wide); the avatar crop; the AI usage period line; a weekly rhythm in words.
+export { default as CompanyHeader } from '$lib/components/page/company-header.svelte'
+export { default as OrgDiagram } from '$lib/coworkers/org-diagram.svelte'
+export { default as ActionFeedback } from '$lib/coworkers/action-feedback.svelte'
+export { feedbackFor, type ActionFeedback as ActionFeedbackView } from '$lib/coworkers/action-result'
+export { default as MentionHandle } from '$lib/coworkers/mention-handle.svelte'
+export { initialCrop, sourceRect } from '$lib/profile/crop'
+export { AVATAR_SIZE } from '$lib/profile/profile'
+export { formatTokens } from '$lib/ai-usage/format'
+export { AI_USAGE_PERIODS, formatShown, periodLabel, shownAmount, type AiUsagePeriod } from '$lib/ai-usage/period'
+export type { AiBilling } from '$lib/ai-usage/billing'
+export { rhythmLine, WEEKDAY_LABELS } from '$lib/memory/rhythm-line'

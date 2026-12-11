@@ -1,6 +1,7 @@
 import { m } from '$lib/paraglide/messages.js'
 import { getLocale } from '$lib/paraglide/runtime'
 import type { ReminderView } from '$lib/server/memory/reminders/service'
+export { rhythmLine, WEEKDAY_LABELS } from './rhythm-line'
 
 /**
  * How a reminder reads in Memory › Reminders and under the dashboard's Needs
@@ -8,30 +9,6 @@ import type { ReminderView } from '$lib/server/memory/reminders/service'
  * reminder's own time zone — the zone its time of day is in. Words are
  * messages (en + de); each label is read in the person's language when used.
  */
-
-export const WEEKDAY_LABELS = {
-  get MO() {
-    return m.reminders_weekday_mo()
-  },
-  get TU() {
-    return m.reminders_weekday_tu()
-  },
-  get WE() {
-    return m.reminders_weekday_we()
-  },
-  get TH() {
-    return m.reminders_weekday_th()
-  },
-  get FR() {
-    return m.reminders_weekday_fr()
-  },
-  get SA() {
-    return m.reminders_weekday_sa()
-  },
-  get SU() {
-    return m.reminders_weekday_su()
-  },
-}
 
 const formats = new Map<string, Intl.DateTimeFormat>()
 function at(iso: string, timeZone: string): string {
@@ -44,17 +21,6 @@ function at(iso: string, timeZone: string): string {
   }
   const p = Object.fromEntries(f.formatToParts(new Date(iso)).map((x) => [x.type, x.value]))
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`
-}
-
-/** "Mon, Thu · 09:00 · Europe/Berlin". */
-export function rhythmLine(r: Pick<ReminderView, 'weekdays' | 'time' | 'timeZone'>): string {
-  const days =
-    r.weekdays.length === 7
-      ? m.reminders_every_day()
-      : r.weekdays.join() === 'MO,TU,WE,TH,FR'
-        ? m.reminders_weekdays()
-        : r.weekdays.map((d) => WEEKDAY_LABELS[d]).join(', ')
-  return `${days} · ${r.time} · ${r.timeZone}`
 }
 
 /** "Next Mon 23 Nov, 09:00", or "Paused". */
