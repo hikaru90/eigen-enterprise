@@ -23,6 +23,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
   - Regenerate the host surface (`surface.generated.ts` hand-trimmed: `$lib/calls/call-state`, `media-settings`, `server/db/calls.schema`), `contracts/host-surface.lock.json` and the paraglide output.
   - Messages has not published `messages.call-contexts` / `messages.call-log` types; once it does, calls can read them instead of its own copies.
   - Not run (owner rule): tests, check, lint.
+- **Verified:** vendoring into a scratch template succeeds: 108 SDK files + 111 core files of the UI kit (bound 128 files / 352 KB). The core's re-exports of calls' published files name the SDK by its specifier (`eigen-sdk/official/published/calls/*`), as the vendor check requires.
 
 ## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
 
