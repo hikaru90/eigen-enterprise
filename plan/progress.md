@@ -6792,3 +6792,4 @@ was an LLM promise with no execution behind it.
   then gate green incl. unit); components green; check 0 errors; lint 0 errors; migrations clean;
   CI gate green for 8311395b; pushed.
 - Not yet released: ships with the next release run.
+- 2026-12-11 — **OAuth scope check** (8f906cb3, Cloud 9a00044): relay sign-in on ee-one worked but Search Console failed 'insufficient authentication scopes' — Google's consent screen lets a permission be unticked and both the relay hand-over and the instance claimed every requested scope. Cloud now hands over the granted `scope`; instance own + relay paths refuse a sign-in missing a module scope (names the feature, keeps no grant); SC API ACCESS_TOKEN_SCOPE_INSUFFICIENT says connect again and tick every box. Rides the next release tag; Cloud needs a Coolify redeploy. connect.eigenenterprise.app live with LE cert.
