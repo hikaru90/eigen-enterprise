@@ -59,6 +59,8 @@ export default defineConfig({
   resolve: {
     alias: {
       $lib: path.resolve(root, 'src/lib'),
+      // The SDK's one specifier (svelte.config.js kit.alias; no sveltekit() plugin here, so it is repeated).
+      'eigen-sdk': path.resolve(root, 'contracts/sdk'),
       // SvelteKit virtual modules (no sveltekit() plugin in this lean browser config).
       '$app/paths': path.resolve(root, 'src/lib/vitest-stubs/app-paths.ts'),
       '$app/forms': path.resolve(root, 'src/lib/vitest-stubs/app-forms.ts'),
