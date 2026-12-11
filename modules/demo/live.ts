@@ -1,5 +1,5 @@
 import type { DemoPorts } from './tools'
-import { authOf, type OfficialModuleContext } from '../../contracts/sdk/official'
+import { authOf, type OfficialModuleContext } from 'eigen-sdk/official'
 
 /**
  * The demo's server side, all through core auth (ctx.auth, contracts/sdk/official/auth.ts; the

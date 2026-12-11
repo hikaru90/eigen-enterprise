@@ -3,7 +3,7 @@ import {
   toolErrorDetails,
   type ToolContext,
   type ToolPrincipal,
-} from '../../contracts/sdk/official'
+} from 'eigen-sdk/official'
 import { OWNER, type Contact, type DemoDataset, type PersonHandle, type Teammate } from './types'
 import { validateDataset } from './validate'
 

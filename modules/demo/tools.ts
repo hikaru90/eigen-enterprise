@@ -7,7 +7,7 @@ import {
   toolError,
   type ModuleAuth,
   type ToolDescriptor,
-} from '../../contracts/sdk/official'
+} from 'eigen-sdk/official'
 import { northwind } from './data/dataset'
 import {
   DEMO_GUEST_ACCESS_GET_TOOL,

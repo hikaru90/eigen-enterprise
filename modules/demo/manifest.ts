@@ -1,4 +1,4 @@
-import type { OfficialModuleManifestFull } from '../../contracts/sdk/official'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const DEMO_MODULE_ID = 'demo'
 

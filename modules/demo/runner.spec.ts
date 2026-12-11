@@ -1,7 +1,7 @@
 import type { Teammate } from './types'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { TestToolError, bindTestHost } from '../../contracts/sdk/official/test-kernel'
-import type { ToolContext } from '../../contracts/sdk/official'
+import { TestToolError, bindTestHost } from 'eigen-sdk/official/test-kernel'
+import type { ToolContext } from 'eigen-sdk/official'
 import { northwind } from './data/dataset'
 import { AlreadySeededError, seedDemoCompany, seedState, type SeedDeps } from './runner'
 

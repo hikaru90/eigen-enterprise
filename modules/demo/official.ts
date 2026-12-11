@@ -3,7 +3,7 @@
 // endpoints. Its tables (demo guest access) stay core auth's (ctx.auth.guestAccess). It is NOT a system
 // module: off on every company until the owner switches it on. Its approval gate (seed, guest access) is
 // on the manifest. It imports only the SDK (plan/phase-module-repos.md R1).
-import { defineOfficialModule, type OfficialModuleContext } from '../../contracts/sdk/official'
+import { defineOfficialModule, type OfficialModuleContext } from 'eigen-sdk/official'
 import { demoPorts } from './live'
 import { demoManifest } from './manifest'
 import { createDemoTools } from './tools'

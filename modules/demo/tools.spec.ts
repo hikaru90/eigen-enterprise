@@ -4,8 +4,8 @@ import {
   GUEST_ACCESS_DEFAULT_EMAIL,
   type GuestAccessView,
   type ToolContext,
-} from '../../contracts/sdk/official'
-import { bindTestHost, TestToolError } from '../../contracts/sdk/official/test-kernel'
+} from 'eigen-sdk/official'
+import { bindTestHost, TestToolError } from 'eigen-sdk/official/test-kernel'
 import { northwind } from './data/dataset'
 import {
   DEMO_GUEST_ACCESS_GET_TOOL,
