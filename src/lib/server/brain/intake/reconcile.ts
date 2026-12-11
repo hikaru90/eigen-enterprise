@@ -1,6 +1,5 @@
 import type { AppDatabase } from '$lib/server/db/context'
-import type { BrainSourceState } from './store'
-import type { BrainAudience, BrainItem, BrainItemReport } from './types'
+import type { BrainItem, BrainItemReport } from './types'
 
 /**
  * Reconciling one module kind into the intake (plan/phase-brain-wiki.md W1), for sources whose
@@ -16,44 +15,9 @@ import type { BrainAudience, BrainItem, BrainItemReport } from './types'
  * Versions therefore stay monotonic even though an audience change has no timestamp of its own.
  */
 
-export type DesiredSource = {
-  sourceId: string
-  /** When its content last changed (ms), e.g. updated_at or edited_at. */
-  contentVersion: number
-  audience: BrainAudience
-  ownerUserId: string | null
-}
-
-export type ReconcilePlan = {
-  upserts: Array<{ source: DesiredSource; version: number }>
-  deletes: Array<{ sourceId: string; version: number }>
-}
-
-/** An audience in one canonical form (members sorted and unique), for comparing. */
-export function canonicalAudience(a: BrainAudience): BrainAudience {
-  return a.kind === 'members' ? { kind: 'members', userIds: [...new Set(a.userIds)].sort() } : { kind: a.kind }
-}
-
-const sameAudience = (a: BrainAudience, b: BrainAudience) =>
-  JSON.stringify(canonicalAudience(a)) === JSON.stringify(canonicalAudience(b))
-
-export function planReconcile(stored: ReadonlyMap<string, BrainSourceState>, desired: readonly DesiredSource[]): ReconcilePlan {
-  const plan: ReconcilePlan = { upserts: [], deletes: [] }
-  const wanted = new Set<string>()
-  for (const source of desired) {
-    wanted.add(source.sourceId)
-    const held = stored.get(source.sourceId)
-    if (!held) plan.upserts.push({ source, version: source.contentVersion })
-    else if (held.deleted) plan.upserts.push({ source, version: Math.max(source.contentVersion, held.version + 1) })
-    else if (source.contentVersion > held.version) plan.upserts.push({ source, version: source.contentVersion })
-    else if (!sameAudience(held.audience, source.audience) || held.ownerUserId !== source.ownerUserId)
-      plan.upserts.push({ source, version: held.version + 1 })
-  }
-  for (const [sourceId, held] of stored) {
-    if (!held.deleted && !wanted.has(sourceId)) plan.deletes.push({ sourceId, version: held.version + 1 })
-  }
-  return plan
-}
+// The planner is pure and lives in the official-module SDK (one source for the core and modules' specs).
+import { canonicalAudience, planReconcile, type DesiredSource, type ReconcilePlan } from '../../../../../contracts/sdk/official/brain-intake'
+export { canonicalAudience, planReconcile, type DesiredSource, type ReconcilePlan }
 
 export type ReconcileDeps = {
   sourceModule: string

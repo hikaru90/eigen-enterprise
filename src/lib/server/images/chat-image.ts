@@ -10,21 +10,14 @@ import sharp from 'sharp'
  */
 export const CHAT_IMAGE_MAX_EDGE = 2560
 export const CHAT_IMAGE_QUALITY = 90
-/** The largest image accepted in a chat, before compression. */
-export const MAX_CHAT_IMAGE_UPLOAD_BYTES = 25 * 1024 * 1024
-
-const COMPRESSIBLE = /^image\/(png|jpe?g|webp|avif)$/i
-
-export type ChatImageFile = { name: string; mime: string | null; bytes: Uint8Array }
-
-export function isCompressibleChatImage(mime: string | null): boolean {
-  return mime !== null && COMPRESSIBLE.test(mime)
-}
-
-export function chatImageTooLargeMessage(name: string, size: number): string {
-  const mb = (n: number) => `${Math.round((n / 1024 / 1024) * 10) / 10} MB`
-  return `“${name}” is ${mb(size)}; an image in a chat can be at most ${mb(MAX_CHAT_IMAGE_UPLOAD_BYTES)}.`
-}
+// The limit, the type and the pure checks are the official-module SDK's (one source for the core and modules).
+import {
+  chatImageTooLargeMessage,
+  isCompressibleChatImage,
+  MAX_CHAT_IMAGE_UPLOAD_BYTES,
+  type ChatImageFile,
+} from '../../../../contracts/sdk/official/chat-image'
+export { chatImageTooLargeMessage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES, type ChatImageFile }
 
 function webpName(name: string): string {
   const dot = name.lastIndexOf('.')

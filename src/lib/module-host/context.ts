@@ -20,6 +20,14 @@ import {
   officialSdkRegistrar,
   type OfficialSdkServices,
   officialSdkTime,
+  // wave 5 groundwork (messages/calls on the SDK)
+  officialSdkAccess,
+  officialSdkBrainIntake,
+  officialSdkChatImages,
+  officialSdkEmbeds,
+  officialSdkHttp,
+  officialSdkPresence,
+  officialSdkSpeech,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -76,6 +84,21 @@ export type OfficialModuleContext = OfficialToolContext &
     traces: Sdk.BoxTraceServices
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
     decisions: Sdk.ModuleDecisions
+    // ── wave 5 groundwork (messages/calls on the SDK) ──
+    /** Presence: the process's tracker, "Share where I am", the where parser (contracts/sdk/official/presence.ts). */
+    presence: Sdk.ModulePresence
+    /** The core's chat-image compression (contracts/sdk/official/chat-image.ts). */
+    chatImages: Sdk.ModuleChatImages
+    /** The company brain's intake: backfill, reconcile, report parser (contracts/sdk/official/brain-intake.ts). */
+    brainIntake: Sdk.HostBrainIntake
+    /** The access contract (contracts/sdk/official/access.ts). */
+    access: Sdk.ModuleAccess
+    /** Request bodies with the idle deadline (contracts/sdk/official/routes.ts). */
+    http: Sdk.ModuleHttp
+    /** Another module's embed for a page's load (contracts/sdk/official/routes.ts). */
+    embeds: Sdk.ModuleEmbeds
+    /** Speech to text through the gateway (contracts/sdk/official/llm.ts). */
+    speech: Sdk.ModuleSpeech
     db: () => postgres.Sql
   }
 
@@ -111,5 +134,13 @@ export function officialModuleContext(
     time: officialSdkTime,
     traces: officialBoxTraces(),
     decisions: officialDecisions(),
+    // wave 5 groundwork (messages/calls on the SDK)
+    presence: officialSdkPresence,
+    chatImages: officialSdkChatImages,
+    brainIntake: officialSdkBrainIntake,
+    access: officialSdkAccess,
+    http: officialSdkHttp,
+    embeds: officialSdkEmbeds,
+    speech: officialSdkSpeech,
   }
 }

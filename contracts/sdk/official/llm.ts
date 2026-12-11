@@ -56,3 +56,47 @@ export function llmHttpStatus(err: unknown): number | null {
   const status = (err as Error & { status?: unknown }).status
   return typeof status === 'number' ? status : null
 }
+
+// ── wave 5 groundwork (messages/calls on the SDK, appended): speech to text ─────────────────────
+import type { OfficialModuleContext } from './module'
+
+/**
+ * Speech to text through the core's gateway (the company's STT slot; $lib/server/llm/stt-client,
+ * audio-upload, stt-audio): reading a voice upload from a request (the raw audio body with its MIME
+ * type, or the legacy multipart form; a wrong one is a 400 from the core), the gateway's audio
+ * format for a MIME type, the size limits, and the transcription itself (cost-tracked like `chat`).
+ * The browser half (recorder, clip speech check, microphone, dictation) is the UI kit's voice part.
+ * The host injects `ctx.speech`; `speechOf(ctx)` reads it and fails loud without one.
+ */
+export type SpeechAudioUpload = { bytes: Uint8Array; mimeType: string; language?: string }
+
+export type SpeechAudio = {
+  bytes: Uint8Array
+  /** The gateway's format (`formatFromMime`). */
+  format: string
+  /** ISO-639-1, only when a person chose it — never a default. */
+  language?: string
+  /** Spelling/vocabulary context; never forces a language. */
+  prompt?: string
+}
+
+export type ModuleSpeech = {
+  /** The voice upload of a request, at most `maxBytes`; a missing, empty, too large or unsupported one is a 400. */
+  readAudioUpload(request: Request, maxBytes: number): Promise<SpeechAudioUpload>
+  /** The gateway's audio format for a MIME type, null when unsupported. */
+  formatFromMime(mime: string): string | null
+  /** The core's limits: any upload, one voice message's length and size. */
+  limits: { maxAudioBytes: number; clipMaxSeconds: number; clipMaxAudioBytes: number }
+  /** The transcript ('' = no speech). `task` is a task of the core's AI usage registry. */
+  transcribe(input: { userId: string; audio: SpeechAudio; task: string; contentOrigin?: 'memory' }): Promise<string>
+}
+
+/** What the host adds to a module's context for this service. */
+export type WithSpeech = { speech: ModuleSpeech }
+
+/** The speech service of this module's context; throws when the host injected none. */
+export function speechOf(ctx: OfficialModuleContext): ModuleSpeech {
+  const speech = (ctx as OfficialModuleContext & Partial<WithSpeech>).speech
+  if (!speech) throw new Error(`module ${ctx.moduleId}: its context has no speech service (the core's module host injects ctx.speech)`)
+  return speech
+}

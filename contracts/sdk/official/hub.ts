@@ -35,3 +35,13 @@ export function hubServices(ctx: OfficialModuleContext): HubServices {
   if (!hub) throw new Error(`module ${ctx.moduleId}: the host gives no hub services (contracts/sdk/official/hub.ts)`)
   return hub
 }
+
+// ── wave 5 groundwork (messages/calls on the SDK, appended): background for every module ─────────
+/**
+ * Any official module's job-queue tick (Messages' brain reconcile, Contribute's sharing pass), not
+ * only the hub modules': the same `ModuleBackground` the host already puts on every context (under
+ * `hub`), read by its own name. One tick per module; `provideTick` returns the undo for `stop()`.
+ */
+export function backgroundOf(ctx: OfficialModuleContext): ModuleBackground {
+  return hubServices(ctx).background
+}

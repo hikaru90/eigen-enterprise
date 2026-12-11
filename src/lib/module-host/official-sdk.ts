@@ -522,3 +522,112 @@ export type _SdkConformanceContribute = [
   Assert<Equal<Sdk.InstallTraceHub, import('$lib/traces/transport').TraceHub>>,
   Assert<Equal<NonNullable<Sdk.JsonChatInput['responseFormat']>, NonNullable<Parameters<typeof import('$lib/server/llm/llm-client').llmChatCompletion>[0]['responseFormat']>>>,
 ]
+
+// ── wave 5 groundwork (appended): presence, chat images, brain intake, access, http, embeds, speech ──
+// (Imports of this block sit here, appended; ES imports are hoisted. Each is pure or a registry
+// without a database; every database-backed service is imported when first called.)
+import type * as CoreAccessTypes from '$lib/server/access/types'
+import { AccessError } from '$lib/server/access/types'
+import { provideBrainBackfill, type BrainBackfill as CoreBrainBackfill } from '$lib/server/brain/intake/backfill'
+import type { ReconcileDeps as CoreReconcileDeps } from '$lib/server/brain/intake/reconcile'
+import type { BrainSourceState as CoreBrainSourceState } from '$lib/server/brain/intake/store'
+import { parseBrainItemReport, type BrainAudience as CoreBrainAudience, type BrainItem as CoreBrainItem, type BrainItemReport as CoreBrainItemReport } from '$lib/server/brain/intake/types'
+import { readBodyWithIdleDeadline, RequestBodyStalledError, requestBodyStalledResponse } from '$lib/server/http/body-deadline'
+import { STT_CLIP_MAX_AUDIO_BYTES, STT_CLIP_MAX_SECONDS, STT_MAX_AUDIO_BYTES, sttFormatFromMime } from '$lib/server/llm/stt-audio'
+import type { TeamQuestionError } from '$lib/server/memory/team-questions/service'
+import type { ShareWhereStore as CoreShareWhereStore } from '$lib/server/presence/share-where'
+import { parseWhereReport, type WhereItem as CoreWhereItem, type WhereReport as CoreWhereReport, type WhereView as CoreWhereView } from '$lib/presence/where'
+import type { CoworkersPresencePort as CoreCoworkersPresencePort, PresenceBoard as CorePresenceBoard } from '$lib/ports/coworkers'
+import type { CoworkerPresenceStatus as CoreCoworkerPresenceStatus } from '$lib/ports/messages'
+import type * as PublishedCoworkers from '../../../contracts/sdk/official/published/coworkers/ports'
+import type { EmbedPayload } from './embed'
+
+/** `ctx.presence` (contracts/sdk/official/presence.ts): the process's tracker, the stored switches, the where parser. */
+export const officialSdkPresence: Sdk.ModulePresence = {
+  tracker: async () => (await import('$lib/server/presence')).presence(),
+  shareWhere: async () => (await import('$lib/server/presence')).shareWhereStore(),
+  parseWhere: (value) => parseWhereReport(value),
+}
+
+/** `ctx.chatImages` (contracts/sdk/official/chat-image.ts): the core's compression (sharp), imported when first called. */
+export const officialSdkChatImages: Sdk.ModuleChatImages = {
+  compress: async (file) => (await import('$lib/server/images/chat-image')).compressChatImage(file),
+}
+
+/** `ctx.brainIntake` (contracts/sdk/official/brain-intake.ts): the backfill registry, the live reconcile, the report parser. */
+export const officialSdkBrainIntake: Sdk.HostBrainIntake = {
+  provideBackfill: (moduleId, backfill) => provideBrainBackfill(moduleId, backfill),
+  reconcile: async (deps) => (await import('$lib/server/brain/intake/reconcile')).reconcileSources(deps),
+  parseReport: (report) => parseBrainItemReport(report),
+}
+
+/**
+ * `ctx.access` (contracts/sdk/official/access.ts): the core's access contract over its Postgres store
+ * and kernel audit ($lib/server/access), imported when first called; `grantsOn` is the store's
+ * company-level read (what the brain reconcile reads, no actor).
+ */
+export const officialSdkAccess: Sdk.ModuleAccess = {
+  canAccess: async (u, t, id, level, chain) => (await import('$lib/server/access')).access.canAccess(u, t, id, level, chain),
+  canAccessMany: async (u, t, ids, level) => (await import('$lib/server/access')).access.canAccessMany(u, t, ids, level),
+  listGrants: async (a, t, id, chain) => (await import('$lib/server/access')).access.listGrants(a, t, id, chain),
+  setGrants: async (a, t, id, grants, chain) => (await import('$lib/server/access')).access.setGrants(a, t, id, grants, chain),
+  initializeGrants: async (c, t, id, grants, chain) => (await import('$lib/server/access')).access.initializeGrants(c, t, id, grants, chain),
+  grantsOn: async (targets) => (await import('$lib/server/access/db-store')).dbAccessStore.grantsOn(targets),
+  registerResourceResolver: async (t, resolve, resolveMany) =>
+    (await import('$lib/server/access')).registerResourceResolver(t, resolve, resolveMany),
+  errorCode: (err) => (err instanceof AccessError ? err.code : null),
+}
+
+/** `ctx.http` (contracts/sdk/official/routes.ts): request bodies with the core's idle deadline. */
+export const officialSdkHttp: Sdk.ModuleHttp = {
+  readBodyWithIdleDeadline: (request, read, opts) => readBodyWithIdleDeadline(request, read, opts),
+  isStalled: (err) => err instanceof RequestBodyStalledError,
+  stalledResponse: () => requestBodyStalledResponse(),
+}
+
+/** `ctx.embeds` (contracts/sdk/official/routes.ts): another module's embed for this page's load ($lib/module-host/embed). */
+export const officialSdkEmbeds: Sdk.ModuleEmbeds = {
+  // The endpoint host passes SvelteKit's whole event; the SDK types only the part a module reads.
+  load: async (event, fullName) =>
+    (await import('./embed')).loadEmbed(event as unknown as Parameters<typeof import('./embed').loadEmbed>[0], fullName),
+}
+
+/** `ctx.speech` (contracts/sdk/official/llm.ts): the core's STT through the gateway, the upload reader and limits. */
+export const officialSdkSpeech: Sdk.ModuleSpeech = {
+  readAudioUpload: async (request, maxBytes) =>
+    (await import('$lib/server/llm/audio-upload')).readAudioUpload(request, maxBytes, sttFormatFromMime),
+  formatFromMime: (mime) => sttFormatFromMime(mime),
+  limits: { maxAudioBytes: STT_MAX_AUDIO_BYTES, clipMaxSeconds: STT_CLIP_MAX_SECONDS, clipMaxAudioBytes: STT_CLIP_MAX_AUDIO_BYTES },
+  transcribe: async (input) =>
+    (await import('$lib/server/llm/stt-client')).transcribeAudio(
+      input as Parameters<typeof import('$lib/server/llm/stt-client').transcribeAudio>[0],
+    ),
+}
+
+/** Both directions assignable (structural sameness where one side is a Pick or an inline copy). */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+
+export type _SdkConformanceWave5 = [
+  Assert<Same<Sdk.WhereItem, CoreWhereItem>>,
+  Assert<Same<Sdk.WhereReport, CoreWhereReport>>,
+  Assert<Same<Sdk.WhereView, CoreWhereView>>,
+  Assert<Same<Sdk.ShareWhereStore, CoreShareWhereStore>>,
+  Assert<Same<Sdk.BrainAudience, CoreBrainAudience>>,
+  Assert<Same<Sdk.BrainItem, CoreBrainItem>>,
+  Assert<Same<Sdk.BrainItemReport, CoreBrainItemReport>>,
+  Assert<Same<Sdk.BrainSourceState, CoreBrainSourceState>>,
+  Assert<Same<Sdk.BrainBackfill, CoreBrainBackfill>>,
+  // What a module asks reconcile for is the core's deps without the database handle.
+  Assert<Same<Sdk.BrainReconcileDeps, Omit<CoreReconcileDeps, 'db'>>>,
+  Assert<Same<Sdk.AccessResourceType, CoreAccessTypes.ResourceType>>,
+  Assert<Same<Sdk.AccessLevel, CoreAccessTypes.AccessLevel>>,
+  Assert<Same<Sdk.AccessSubject, CoreAccessTypes.Subject>>,
+  Assert<Same<Sdk.AccessGrant, CoreAccessTypes.Grant>>,
+  Assert<Same<Sdk.AccessErrorCode, CoreAccessTypes.AccessError['code']>>,
+  Assert<Same<Sdk.TeamQuestionErrorCode, TeamQuestionError['code']>>,
+  Assert<EmbedPayload extends Sdk.ModuleEmbedPayload ? true : false>,
+  // Co-workers' published presence port is the core's.
+  Assert<Same<PublishedCoworkers.CoworkerPresenceStatus, CoreCoworkerPresenceStatus>>,
+  Assert<Same<PublishedCoworkers.PresenceBoard, CorePresenceBoard>>,
+  Assert<Same<PublishedCoworkers.CoworkersPresencePort, CoreCoworkersPresencePort>>,
+]

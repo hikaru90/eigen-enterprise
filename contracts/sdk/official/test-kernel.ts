@@ -151,3 +151,169 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
 }
 /** TEST ONLY: the module hub's test receipt key and origin (a byte copy of contracts/fixtures/module-hub-test-key.ts). */
 export * from './u2/module-hub-test-key'
+
+// ── wave 5 groundwork (messages/calls on the SDK, appended): intake, access, questions ──────────
+// Imports of the appended part (append-only file); ES imports are hoisted.
+import {
+  canonicalAudience,
+  planReconcile,
+  type BrainItem,
+  type BrainItemReport,
+  type BrainReconcileDeps,
+  type BrainSourceState,
+  type ReconcileResult,
+} from './brain-intake'
+import type {
+  AccessGrant,
+  AccessGrantInput,
+  AccessLevel,
+  AccessResourceType,
+  ModuleAccess,
+} from './access'
+import { TEAM_QUESTION_ERROR_NAME, type TeamQuestionErrorCode } from './questions'
+
+/**
+ * An in-memory brain intake for reporter specs (moved here from the core's
+ * src/lib/server/brain/intake/test-intake.ts, which re-exports it): `reconcile` plans like the live
+ * one (planReconcile) and applies the reports to `items`, so a spec can run a reporter's reconcile
+ * twice and see the diff; `sent` holds every report.
+ */
+export function memoryBrainIntake() {
+  const items = new Map<string, { version: number; deleted: boolean; item: BrainItem | null }>()
+  const sent: BrainItemReport[] = []
+  const reconcile = async (deps: BrainReconcileDeps): Promise<ReconcileResult> => {
+    const prefix = `${deps.sourceModule}/${deps.sourceKind}/`
+    const stored = new Map<string, BrainSourceState>()
+    for (const [k, v] of items)
+      if (k.startsWith(prefix))
+        stored.set(k.slice(prefix.length), {
+          version: v.version,
+          deleted: v.deleted,
+          audience: v.item ? canonicalAudience(v.item.audience) : { kind: 'owner' },
+          ownerUserId: v.item?.ownerUserId ?? null,
+        })
+    const plan = planReconcile(stored, deps.desired)
+    if (deps.prepare && plan.upserts.length > 0) await deps.prepare(plan.upserts.map((u) => u.source))
+    const result: ReconcileResult = { upserts: 0, deletes: 0, unreadable: 0 }
+    const del = (sourceId: string, version: number) => {
+      sent.push({ op: 'delete', key: { sourceModule: deps.sourceModule, sourceKind: deps.sourceKind, sourceId }, version })
+      items.set(prefix + sourceId, { version, deleted: true, item: null })
+      result.deletes++
+    }
+    for (const { source, version } of plan.upserts) {
+      const item = await deps.build(source, version)
+      if (item) {
+        sent.push({ op: 'upsert', item })
+        items.set(prefix + source.sourceId, { version, deleted: false, item })
+        result.upserts++
+      } else {
+        result.unreadable++
+        const held = stored.get(source.sourceId)
+        if (held && !held.deleted) del(source.sourceId, held.version + 1)
+      }
+    }
+    for (const d of plan.deletes) del(d.sourceId, d.version)
+    return result
+  }
+  return { items, sent, reconcile }
+}
+
+/** What `memoryAccess` refuses with: the core's AccessError shape (name, code). */
+export class TestAccessError extends Error {
+  constructor(
+    readonly code: 'forbidden' | 'invalid_grant' | 'unknown_resource_type' | 'invalid_chain',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'AccessError'
+  }
+}
+
+const RANK: Record<AccessLevel, number> = { view: 1, edit: 2, manage: 3 }
+
+/**
+ * An in-memory double of `ctx.access` for module specs (flat resources: no folder chains, no
+ * participant-only folders): owner/admin manage everything of a registered type; anyone else holds
+ * the strongest grant to them, a group of theirs or the company; listGrants needs view, setGrants
+ * manage, initializeGrants refuses once a resource has grants; a resource exists when its type's
+ * resolver says so. `audit` collects every grant change. The production rules are the core's.
+ */
+export function memoryAccess(init: {
+  users: Record<string, 'owner' | 'admin' | 'member'>
+  groups?: Record<string, string[]>
+  grants?: AccessGrant[]
+}): ModuleAccess & { grants: AccessGrant[]; audit: Array<{ type: 'access.grants_set'; principalId: string; resourceType: AccessResourceType; resourceId: string }> } {
+  const resolvers = new Map<AccessResourceType, (id: string) => Promise<boolean>>()
+  const groups = init.groups ?? {}
+  const s = {
+    grants: [...(init.grants ?? [])],
+    audit: [] as Array<{ type: 'access.grants_set'; principalId: string; resourceType: AccessResourceType; resourceId: string }>,
+  }
+  const exists = async (t: AccessResourceType, id: string) => (await resolvers.get(t)?.(id)) ?? false
+  const level = async (userId: string, t: AccessResourceType, id: string): Promise<AccessLevel | null> => {
+    const role = init.users[userId]
+    if (!role || !(await exists(t, id))) return null
+    if (role === 'owner' || role === 'admin') return 'manage'
+    const mine = Object.entries(groups).filter(([, members]) => members.includes(userId)).map(([g]) => g)
+    let best: AccessLevel | null = null
+    for (const g of s.grants) {
+      if (g.resourceType !== t || g.resourceId !== id) continue
+      const held =
+        g.subject.kind === 'company' ||
+        (g.subject.kind === 'user' && g.subject.userId === userId) ||
+        (g.subject.kind === 'group' && mine.includes(g.subject.groupId))
+      if (held && (best === null || RANK[g.level] > RANK[best])) best = g.level
+    }
+    return best
+  }
+  const can = async (u: string, t: AccessResourceType, id: string, wanted: AccessLevel) => {
+    const have = await level(u, t, id)
+    return have !== null && RANK[have] >= RANK[wanted]
+  }
+  const replace = (actorId: string, t: AccessResourceType, id: string, grants: readonly AccessGrantInput[]) => {
+    const next = grants.map((g) => ({ resourceType: t, resourceId: id, subject: g.subject, level: g.level }))
+    s.grants = [...s.grants.filter((g) => !(g.resourceType === t && g.resourceId === id)), ...next]
+    s.audit.push({ type: 'access.grants_set', principalId: actorId, resourceType: t, resourceId: id })
+    return next
+  }
+  return Object.assign(s, {
+    canAccess: (u: string, t: AccessResourceType, id: string, wanted: AccessLevel) => can(u, t, id, wanted),
+    canAccessMany: async (u: string, t: AccessResourceType, ids: readonly string[], wanted: AccessLevel) => {
+      const out = new Set<string>()
+      for (const id of ids) if (await can(u, t, id, wanted)) out.add(id)
+      return out
+    },
+    listGrants: async (a: string, t: AccessResourceType, id: string) => {
+      if (!(await can(a, t, id, 'view'))) throw new TestAccessError('forbidden', "You don't have access to this.")
+      return s.grants.filter((g) => g.resourceType === t && g.resourceId === id)
+    },
+    setGrants: async (a: string, t: AccessResourceType, id: string, grants: readonly AccessGrantInput[]) => {
+      if (!(await can(a, t, id, 'manage'))) throw new TestAccessError('forbidden', 'Only people who manage this can change who has access.')
+      return replace(a, t, id, grants)
+    },
+    initializeGrants: async (c: string, t: AccessResourceType, id: string, grants: readonly AccessGrantInput[]) => {
+      if (!init.users[c]) throw new TestAccessError('forbidden', 'Unknown creator.')
+      if (!(await exists(t, id))) throw new TestAccessError('forbidden', 'No such resource.')
+      if (s.grants.some((g) => g.resourceType === t && g.resourceId === id))
+        throw new TestAccessError('forbidden', 'This already has grants; only people who manage it can change them.')
+      return replace(c, t, id, grants)
+    },
+    grantsOn: async (targets: ReadonlyArray<{ resourceType: AccessResourceType; resourceId: string }>) =>
+      s.grants.filter((g) => targets.some((t) => t.resourceType === g.resourceType && t.resourceId === g.resourceId)),
+    registerResourceResolver: async (t: AccessResourceType, resolve: (id: string) => Promise<boolean>) => {
+      resolvers.set(t, resolve)
+    },
+    errorCode: (err: unknown) => (err instanceof TestAccessError ? err.code : null),
+  })
+}
+
+/** A team-question refusal as the core's questions.* tools throw it (name and code): `teamQuestionErrorCode` reads it. */
+export class TestTeamQuestionError extends Error {
+  constructor(
+    readonly code: TeamQuestionErrorCode,
+    message: string,
+  ) {
+    super(message)
+    this.name = TEAM_QUESTION_ERROR_NAME
+  }
+}

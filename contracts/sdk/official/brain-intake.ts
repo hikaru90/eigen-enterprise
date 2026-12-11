@@ -1,0 +1,140 @@
+import type { OfficialModuleContext } from './module'
+
+/**
+ * The company brain's intake for official modules (plan/phase-brain-wiki.md W1): a module reports
+ * what it shares to the brain by reconciling one kind at a time, and provides a backfill the admin
+ * can run (brain.intake_backfill).
+ *
+ *  - The item shapes are the core's ($lib/server/brain/intake/types; the host checks they are equal).
+ *  - Planning a reconcile (`planReconcile`, `canonicalAudience`) is pure and lives here
+ *    (src/lib/server/brain/intake/reconcile.ts re-exports it); sending the reports is the core's:
+ *    `brainIntakeOf(ctx).reconcile`.
+ *  - A spec uses `memoryBrainIntake()` from test-kernel (the same planner, applied in memory).
+ *
+ * The host injects `ctx.brainIntake`; `brainIntakeOf(ctx)` binds it to the module and fails loud
+ * without one.
+ */
+
+export type BrainAudience = { kind: 'company' } | { kind: 'members'; userIds: string[] } | { kind: 'owner' }
+
+/** Structured hints from the module about what the item is about (never parsed from its text). */
+export type BrainEntityHints = {
+  projectId?: string
+  userIds?: string[]
+  wikiSlug?: string
+}
+
+export type BrainItem = {
+  sourceModule: string
+  sourceKind: string
+  sourceId: string
+  /** Monotonic per source item: same = no-op, lower = ignored. */
+  version: number
+  ownerUserId: string | null
+  audience: BrainAudience
+  title: string
+  text: string
+  occurredAt: Date
+  /** Where a citation points: an app path or a URL. */
+  ref: string
+  entityHints?: BrainEntityHints
+}
+
+export type BrainItemKey = Pick<BrainItem, 'sourceModule' | 'sourceKind' | 'sourceId'>
+
+export type BrainItemReport = { op: 'upsert'; item: BrainItem } | { op: 'delete'; key: BrainItemKey; version: number }
+
+/** What the intake holds of one source item. */
+export type BrainSourceState = { version: number; deleted: boolean; audience: BrainAudience; ownerUserId: string | null }
+
+export type DesiredSource = {
+  sourceId: string
+  /** When its content last changed (ms), e.g. updated_at or edited_at. */
+  contentVersion: number
+  audience: BrainAudience
+  ownerUserId: string | null
+}
+
+export type ReconcilePlan = {
+  upserts: Array<{ source: DesiredSource; version: number }>
+  deletes: Array<{ sourceId: string; version: number }>
+}
+
+/** An audience in one canonical form (members sorted and unique), for comparing. */
+export function canonicalAudience(a: BrainAudience): BrainAudience {
+  return a.kind === 'members' ? { kind: 'members', userIds: [...new Set(a.userIds)].sort() } : { kind: a.kind }
+}
+
+const sameAudience = (a: BrainAudience, b: BrainAudience) =>
+  JSON.stringify(canonicalAudience(a)) === JSON.stringify(canonicalAudience(b))
+
+/**
+ * What to report: new or revived → upsert; content changed → upsert at the content version; only the
+ * audience or owner changed → upsert at stored + 1; gone → delete at stored + 1 (versions stay monotonic).
+ */
+export function planReconcile(stored: ReadonlyMap<string, BrainSourceState>, desired: readonly DesiredSource[]): ReconcilePlan {
+  const plan: ReconcilePlan = { upserts: [], deletes: [] }
+  const wanted = new Set<string>()
+  for (const source of desired) {
+    wanted.add(source.sourceId)
+    const held = stored.get(source.sourceId)
+    if (!held) plan.upserts.push({ source, version: source.contentVersion })
+    else if (held.deleted) plan.upserts.push({ source, version: Math.max(source.contentVersion, held.version + 1) })
+    else if (source.contentVersion > held.version) plan.upserts.push({ source, version: source.contentVersion })
+    else if (!sameAudience(held.audience, source.audience) || held.ownerUserId !== source.ownerUserId)
+      plan.upserts.push({ source, version: held.version + 1 })
+  }
+  for (const [sourceId, held] of stored) {
+    if (!held.deleted && !wanted.has(sourceId)) plan.deletes.push({ sourceId, version: held.version + 1 })
+  }
+  return plan
+}
+
+/** One kind's reconcile, as a module asks for it (the core's ReconcileDeps without its database handle). */
+export type BrainReconcileDeps = {
+  sourceModule: string
+  sourceKind: string
+  desired: readonly DesiredSource[]
+  /** The full item for a planned upsert at `version`; null = it cannot be read after all. */
+  build: (source: DesiredSource, version: number) => Promise<BrainItem | null>
+  /** Called once with every planned upsert before any build. */
+  prepare?: (sources: DesiredSource[]) => Promise<void>
+  /** Reports per call into the intake. */
+  batch?: number
+}
+
+export type ReconcileResult = { upserts: number; deletes: number; unreadable: number }
+
+/** A module's brain backfill: counts of what it reported, by kind. */
+export type BrainBackfill = () => Promise<Record<string, number>>
+
+/** What the host gives (module-scoped calls take the module id). */
+export type HostBrainIntake = {
+  /** Provides the module's backfill (brain.intake_backfill runs it); returns the undo. */
+  provideBackfill(moduleId: string, backfill: BrainBackfill): () => void
+  /** Plans and sends one kind's reports to the live intake (admin pool); returns how many of each it sent. */
+  reconcile(deps: BrainReconcileDeps): Promise<ReconcileResult>
+  /** Validates a report as the intake would ($lib/server/brain/intake/types parseBrainItemReport); throws on a wrong shape. */
+  parseReport(report: unknown): BrainItemReport
+}
+
+/** The intake as one module sees it. */
+export type ModuleBrainIntake = {
+  provideBackfill(backfill: BrainBackfill): () => void
+  reconcile(deps: BrainReconcileDeps): Promise<ReconcileResult>
+  parseReport(report: unknown): BrainItemReport
+}
+
+/** What the host adds to a module's context for this service. */
+export type WithBrainIntake = { brainIntake: HostBrainIntake }
+
+/** The brain intake of this module's context; throws when the host injected none. */
+export function brainIntakeOf(ctx: OfficialModuleContext): ModuleBrainIntake {
+  const intake = (ctx as OfficialModuleContext & Partial<WithBrainIntake>).brainIntake
+  if (!intake) throw new Error(`module ${ctx.moduleId}: its context has no brain intake (the core's module host injects ctx.brainIntake)`)
+  return {
+    provideBackfill: (backfill) => intake.provideBackfill(ctx.moduleId, backfill),
+    reconcile: (deps) => intake.reconcile(deps),
+    parseReport: (report) => intake.parseReport(report),
+  }
+}

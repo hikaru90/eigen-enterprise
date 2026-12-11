@@ -58,3 +58,13 @@ export * from './box-traces'
 export * from './decisions'
 // Contribute on the SDK: the install's version, makers' hub, sealed keys, company and display names (ctx.install).
 export * from './install'
+// ── wave 5 groundwork (messages/calls on the SDK, appended) ────────────────────────────────────
+// Presence (tracker + ctx.presence), chat images (ctx.chatImages), the brain intake
+// (ctx.brainIntake), the access contract (ctx.access), team-question refusals; routes.ts, hub.ts,
+// llm.ts and drive-source.ts grew in place (CSRF rule, ctx.http, ctx.embeds, backgroundOf,
+// ctx.speech, Drive's upload limits).
+export * from './presence'
+export * from './chat-image'
+export * from './brain-intake'
+export * from './access'
+export * from './questions'
