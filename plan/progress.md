@@ -2,6 +2,15 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: co-workers step 1 merged (`f4b0243f`); data decision (not pushed, not run)
+
+- **Step 1:** co-workers' start/stop, turns and event reactions run through the new `agent-runtime.ts` (`agentRuntimeOf(ctx)`). `coworkerPrincipal` and `invalid_principal` were appended to the SDK. Not yet SDK-only.
+- **Decision (orchestrator, owner may veto):**
+  - `coworker_profile`, `org_position` and `org_position_report` stay **core**. A co-worker is a principal, a `user` row plus its profile. The core joins the profile (members, account-of, patterns), and the org chart seats people as well as co-workers.
+  - Co-workers creates, updates and removes its co-workers through a host identity service on `agentRuntimeOf(ctx)` that writes `user` and profile in one transaction, as today.
+  - The module's own tables (rhythms, runs, subscriptions, notices …) are adopted.
+- **Next:** step 2 runs on this basis.
+
 ## 2026-12-11 — Module repos: co-workers on the SDK, part 1 (branch `t3/coworkers-sdk-adoption`; not merged, not run)
 
 Shipped (stopped at a consistent point; the module is NOT yet SDK-only, so it has no row in `modules/sdk-boundary.spec.ts`):
