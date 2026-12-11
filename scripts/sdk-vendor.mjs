@@ -45,10 +45,12 @@ const SERVER_ONLY = (p) => p.split('/').includes('server') || /\.server\.[a-z]+$
  * The kit's reach, bounded so a stray import can't drag half the core into every module repo. Raised
  * from 40 / 160 KB (2026-12-11) once the kit held the domain panels (DNS records via email/platform/dns),
  * PageHeader (area tabs, capabilities), voice dictation (microphone, clips) and sortable tables: 64 files /
- * ~204 KB then, with headroom for small growth. Raise again only deliberately, with the reason here.
+ * ~204 KB then, with headroom for small growth. Raised again the same day to 96 / 288 KB when contribute
+ * added the popover and Enter-to-send (74 files / ~209 KB): waves 5 (calendar, calls, messages, brand,
+ * website, drive) will add more kit pieces. Raise again only deliberately, with the reason here.
  */
-export const MAX_FILES = 72
-export const MAX_BYTES = 224_000
+export const MAX_FILES = 96
+export const MAX_BYTES = 288_000
 const PARAGLIDE = '$lib/paraglide/'
 /**
  * SvelteKit's generated route types. A module repo has no route manifest, so a type-only import of it
