@@ -9,7 +9,7 @@
   import type { DriveItem } from '$lib/drive/api'
   import { BULK_LABEL, confirmDeleteText, type BulkRequest } from '$lib/drive/bulk'
   import type { BulkAction, HeaderState } from '$lib/drive/selection'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import MoveDialog from './move-dialog.svelte'
   import ShareManyDialog from './share-many-dialog.svelte'
 

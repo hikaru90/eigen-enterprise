@@ -11,7 +11,7 @@
   import { getCompanyPresence } from '$lib/presence/company-presence.svelte'
   import { declarePresenceFocus } from '$lib/presence/focus.svelte'
   import { docTitle } from '$lib/shell/title'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../../../m'
 
   let { data }: PageProps<typeof load> = $props()
   /**

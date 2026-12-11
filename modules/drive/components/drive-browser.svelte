@@ -56,7 +56,7 @@
   import { collectDropped, droppedSources, entriesFromPicked, planUpload, type UploadPlan } from '$lib/drive/upload'
   import { NO_UPLOADS, type UploadManager, type UploadSnapshot } from '$lib/drive/upload-manager'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
   import PresenceStack from '$lib/presence/presence-stack.svelte'
   import { nextSort, sortRows, type SortState } from '$lib/table/sort'

@@ -7,7 +7,7 @@
   import { driveApi, type Crumb, type DriveItem } from '$lib/drive/api'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * On an opened file or folder: says when it is archived (or sits inside an

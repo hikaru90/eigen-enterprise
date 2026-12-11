@@ -3,7 +3,7 @@
   import type { load } from './+page.server'
   import ArchivedView from '../../../components/archived-view.svelte'
   import { docTitle } from '$lib/shell/title'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../../../m'
 
   let { data }: PageProps<typeof load> = $props()
 </script>

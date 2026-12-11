@@ -25,7 +25,7 @@
     width,
     type Grid,
   } from '$lib/drive/csv-grid'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * The CSV grid editor (W-1): row 1 is the header row. Edit cells in place;

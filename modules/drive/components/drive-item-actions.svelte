@@ -10,7 +10,7 @@
   import TrashIcon from '@lucide/svelte/icons/trash'
   import XIcon from '@lucide/svelte/icons/x'
   import { driveApi, type DriveItem, type Unarchived } from '$lib/drive/api'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
   import MoveDialog from './move-dialog.svelte'
   import NameDialog from './name-dialog.svelte'
   import ShareDialog from './share-dialog.svelte'

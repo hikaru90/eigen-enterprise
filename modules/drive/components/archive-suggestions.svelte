@@ -8,7 +8,7 @@
   import { shortWhen } from '$lib/drive/display'
   import { driveShownError } from '$lib/drive/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * "Suggest what to archive": the person picks how long a file must have

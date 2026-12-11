@@ -7,7 +7,7 @@
   import XIcon from '@lucide/svelte/icons/x'
   import type { UploadManager, UploadSnapshot } from '$lib/drive/upload-manager'
   import { batchNote, jobStatusText } from '$lib/drive/upload-notes'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from '../m'
 
   /**
    * The uploads, in a small panel at the bottom corner that never covers the
