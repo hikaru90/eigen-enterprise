@@ -8468,7 +8468,6 @@
       "messages"
     ],
     "$lib/server/db/module-hub.schema": ["hubModuleRuns", "hubModuleVersions", "hubModules"],
-    "$lib/server/db/repos.schema": ["repoSourceFiles", "repoSourceTokens", "repoSources"],
     "$lib/server/db/schema": [
       "BRAIN_CONSUMER_STATUSES",
       "BRAIN_DEDUPE_STATUSES",
@@ -8774,7 +8773,6 @@
     "$lib/server/env/private-env": ["env"],
     "$lib/server/errors/report": ["GENERIC_SENTENCE", "errorReport", "refusalReport"],
     "$lib/server/github/api": ["GitHubApi", "GitHubApiError"],
-    "$lib/server/github/git": ["gitBlobSha", "verifyGitBlobSha"],
     "$lib/server/github/plain-errors": [
       "CLASSIC_TOKEN_REFUSED",
       "GitHubUserError",
@@ -8783,13 +8781,6 @@
       "plainGitHubApiMessage",
       "plainGitHubTokenMessage",
       "plainMessage"
-    ],
-    "$lib/server/github/tar": ["TarError", "readTarGz"],
-    "$lib/server/github/token": [
-      "createGitHubTokenClient",
-      "isGitHubTokenError",
-      "sweepTarballs",
-      "tokenRequest"
     ],
     "$lib/server/gitstore/keys": [
       "CompanyKeyError",
@@ -9062,7 +9053,6 @@
       "hostOAuth"
     ],
     "$lib/server/oauth/callback": ["oauthCallbackLocation", "oauthRelayLocation"],
-    "$lib/server/observability/redact-for-log": ["redactForLog"],
     "$lib/server/onboarding/assisted": [
       "onboardingFactsFor",
       "skipWebsiteFounding",
