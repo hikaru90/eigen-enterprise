@@ -17,4 +17,4 @@ export {
   type Shows,
   type ShowsTarget,
   type Tone,
-} from '../../../contracts/sdk/official/published/domains/domains'
+} from 'eigen-sdk/official/published/domains/domains'

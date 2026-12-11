@@ -9,4 +9,4 @@ export {
   hostnameSchema,
   isHostname,
   registrableDomainOf,
-} from '../../../contracts/sdk/official/hostname'
+} from 'eigen-sdk/official/hostname'

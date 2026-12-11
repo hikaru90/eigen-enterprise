@@ -1,4 +1,4 @@
-import { PUBLISHED_SHELL } from '../../../contracts/sdk/official/published'
+import { PUBLISHED_SHELL } from 'eigen-sdk/official/published'
 
 /**
  * Owner-facing one-line blurbs for the module cards and pages (C3b). The

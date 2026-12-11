@@ -18,8 +18,8 @@ import Sunrise from '@lucide/svelte/icons/sunrise'
 import UsersRound from '@lucide/svelte/icons/users-round'
 import Video from '@lucide/svelte/icons/video'
 import WandSparkles from '@lucide/svelte/icons/wand-sparkles'
-import { PUBLISHED_SHELL } from '../../../contracts/sdk/official/published'
-import type { ShellIcon } from '../../../contracts/sdk/official/shell'
+import { PUBLISHED_SHELL } from 'eigen-sdk/official/published'
+import type { ShellIcon } from 'eigen-sdk/official/shell'
 
 /** The icon an official module may name in its shell contribution, rendered (every SHELL_ICONS name). */
 const SHELL_ICON_COMPONENTS: Record<ShellIcon, Component> = {

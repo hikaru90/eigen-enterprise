@@ -5,7 +5,7 @@ import {
   STATE_LABEL,
   type BoughtDomain as PublishedBoughtDomain,
   type DomainState,
-} from '../../../contracts/sdk/official/published/domains/domains'
+} from 'eigen-sdk/official/published/domains/domains'
 
 // A bought domain's states, MAIL_READY_STATES and their labels are published by the domains module
 // (modules/domains/published/domains.ts); the control-plane contract uses them as they are.
