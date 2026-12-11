@@ -1,4 +1,4 @@
-import type { HubProposalDto } from './hub-types'
+import type { HubProposalDto } from '../types'
 import { describe, expect, it } from 'vitest'
 import { groupHubProposals } from './hub-board'
 
