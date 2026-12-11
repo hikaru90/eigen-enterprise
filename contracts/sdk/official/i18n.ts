@@ -50,3 +50,16 @@ export function defineMessages<K extends string>(moduleId: string, catalog: Cata
     },
   }
 }
+
+/**
+ * Appended (wave 3b): a module's catalog with the core's `m.key(params)` call shape, for pages:
+ * `const m = messageFns(myMessages, uiLocale)` (uiLocale from the UI kit). The locale is read at
+ * every call, as the core's own messages read it, so a language switch shows at the next render.
+ */
+export type MessageFns<K extends string> = { readonly [P in K]: (params?: Record<string, string | number>) => string }
+
+export function messageFns<K extends string>(messages: Messages<K>, locale: () => Locale): MessageFns<K> {
+  const fns = {} as Record<K, (params?: Record<string, string | number>) => string>
+  for (const key of messages.keys) fns[key] = (params) => messages.t(key, locale(), params)
+  return fns
+}

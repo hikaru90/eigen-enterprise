@@ -68,9 +68,9 @@ export function toolError(code: ToolErrorCode, message: string, details?: Record
 
 /**
  * Appended (wave 3b): refusal codes beyond TOOL_ERROR_CODES, for a tool that names data that is not
- * there. `toolRefusal` takes either list; `toolError` stays as it was.
+ * there or that is already taken. `toolRefusal` takes either list; `toolError` stays as it was.
  */
-export const MORE_TOOL_ERROR_CODES = ['data_not_found'] as const
+export const MORE_TOOL_ERROR_CODES = ['data_not_found', 'data_conflict'] as const
 export type AnyToolErrorCode = ToolErrorCode | (typeof MORE_TOOL_ERROR_CODES)[number]
 
 export function toolRefusal(code: AnyToolErrorCode, message: string, details?: Record<string, unknown>): Error {
