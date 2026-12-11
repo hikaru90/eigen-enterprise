@@ -4,6 +4,7 @@ import type { WiredKernel } from '$lib/kernel/wiring'
 import type { HostOAuth } from '$lib/server/oauth'
 import { hostOAuth } from '$lib/server/oauth/live'
 import { bindCoreOfficialHost, bindCorePageHost, officialSdkAuth, type OfficialSdkServices } from './official-sdk'
+import { bindCorePageActions, officialSdkHosting, officialSdkRegistrar } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
 
@@ -37,6 +38,10 @@ export type OfficialModuleContext = OfficialToolContext &
     secrets: ModuleSecrets
     /** People and sign-in from core auth (contracts/sdk/official/auth.ts; official-sdk.ts officialSdkAuth). */
     auth: Sdk.ModuleAuth
+    /** The company's server: ee and the hostname-target rule (contracts/sdk/official/hosting.ts). */
+    hosting: Sdk.ModuleHosting
+    /** Domains bought through eigenEnterprise (the control plane's domains service). */
+    registrar: Sdk.ModuleRegistrar
     db: () => postgres.Sql
   }
 
@@ -50,6 +55,7 @@ export function officialModuleContext(
   bindPortActivations(kernel.activations)
   bindCoreOfficialHost()
   bindCorePageHost(kernel)
+  bindCorePageActions()
   return {
     registry: kernel.registry,
     modules: kernel.modules,
@@ -60,5 +66,7 @@ export function officialModuleContext(
     oauth: { client: (moduleId, declaration) => hostOAuth().client(moduleId, declaration) },
     secrets: hostModuleSecrets,
     auth: officialSdkAuth(kernel),
+    hosting: officialSdkHosting(),
+    registrar: officialSdkRegistrar(),
   }
 }

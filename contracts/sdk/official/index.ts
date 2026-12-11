@@ -24,3 +24,7 @@ export { bindOfficialHost, officialHost, OFFICIAL_HOST_FORMAT, type OfficialHost
 export * from './auth'
 export * from './oauth'
 export * from './pages'
+// wave 4a (appended): the company's server (ee, the control plane's domains) and port email.mail-domains.
+// The hostname rule needs the npm package tldts, so it is its own entry: `eigen-sdk/official/hostname`.
+export * from './hosting'
+export * from './mail-domains'

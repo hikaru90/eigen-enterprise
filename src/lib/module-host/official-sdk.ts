@@ -2,6 +2,7 @@ import type postgres from 'postgres'
 import type * as Sdk from '../../../contracts/sdk/official'
 import { bindOfficialHost } from '../../../contracts/sdk/official/host'
 import { bindPageHost } from '../../../contracts/sdk/official/pages'
+import { bindPageActions } from '../../../contracts/sdk/official/pages'
 import { moduleSource } from '$lib/kernel/cloudevents'
 import { KernelError, type KernelErrorCode } from '$lib/kernel/errors'
 import type { CoreEventType } from '$lib/kernel/event-catalog'
@@ -12,6 +13,11 @@ import type { Locale } from '$lib/paraglide/runtime'
 import { isAdminRole, kernelRolesFor } from '$lib/server/auth/roles'
 import type * as GuestAccess from '$lib/server/demo/guest-access'
 import { errorReport } from '$lib/server/errors/report'
+import { refusalReport } from '$lib/server/errors/report'
+import { DomainsApiError, domainsClient } from '$lib/server/domains/client'
+import { HostTargetError, httpsOnlyOf, removeTarget, setHttpsOnly, setTarget, showsOf } from '$lib/server/domains/targets'
+import { EeClient, SubstrateError, SubstrateUnavailableError, type EeStatus } from '$lib/server/ee/client'
+import { requireHuman } from '$lib/server/ee/human'
 import { assertOutputScript } from '$lib/server/llm/output-language'
 import type { OfficialToolContext } from './context'
 
@@ -234,4 +240,76 @@ export type _SdkConformanceWave3b = [
   Assert<import('./secrets').ModuleSecrets extends Sdk.ModuleSecrets ? true : false>,
   Assert<Pick<import('$lib/server/oauth').HostOAuth, 'client'> extends Sdk.ModuleOAuth ? true : false>,
   Assert<Equal<Sdk.PageAgentReport, import('$lib/errors/agent-report').AgentReport>>,
+]
+
+// ── wave 4a (appended): the company's server (ee), the control plane's domains, page actions ─────
+
+/** The ee calls the hosting service makes (the domains tools' former DomainsEe). */
+export type HostingEe = Pick<EeClient, 'status' | 'addDomain' | 'removeDomain' | 'retryCertificate' | 'setDomainHttp'>
+
+/**
+ * `ctx.hosting` (contracts/sdk/official/hosting.ts): ee's status and the one hostname-target rule
+ * (src/lib/server/domains/targets.ts, which the website's tools use too), requireHuman (D11) and the
+ * classification of the host's own error classes. `ee` defaults to the box's control socket (made at
+ * the first call); a spec gives a fake. None of these touch a database.
+ */
+export function officialSdkHosting(ee?: HostingEe): Sdk.ModuleHosting {
+  let made: HostingEe | null = ee ?? null
+  const client = (): HostingEe => (made ??= new EeClient())
+  // A status a module reads is the one status() answered (EeStatus): the targets' rules read it as such.
+  const asEe = (status: Sdk.HostingStatus) => status as EeStatus
+  return {
+    status: () => client().status(),
+    showsOf: (status, host) => showsOf(asEe(status), host),
+    httpsOnlyOf: (status, host) => httpsOnlyOf(asEe(status), host),
+    setTarget: (i) => setTarget(client(), i),
+    removeTarget: (i) => removeTarget(client(), i),
+    setHttpsOnly: (i) => setHttpsOnly(client(), i),
+    retryCertificate: (host, author) => client().retryCertificate(host, author),
+    requireHuman: (ctx, tool, where) => requireHuman(ctx as ToolContext, tool, where),
+    targetError: (message, options) => new HostTargetError(message, options),
+    failureOf: (err) => {
+      if (err instanceof SubstrateUnavailableError) return { kind: 'unavailable' }
+      if (err instanceof SubstrateError) return { kind: 'server', status: err.status }
+      if (err instanceof HostTargetError) return { kind: 'target' }
+      if (err instanceof DomainsApiError) return { kind: 'registrar', status: err.status }
+      return null
+    },
+  }
+}
+
+/**
+ * `ctx.registrar` (contracts/sdk/official/hosting.ts): the domains bought through eigenEnterprise
+ * (EE_DOMAINS_*, the control plane's per-box token) and the registrant form's prefill. The env and
+ * the company name are read when first called.
+ */
+export function officialSdkRegistrar(): Sdk.ModuleRegistrar {
+  const config = async () => (await import('$lib/server/domains/env')).domainsFromEnv()
+  return {
+    configured: async () => (await config()) !== null,
+    bought: async () => {
+      const c = await config()
+      return c ? domainsClient(c).list() : []
+    },
+    registrantDefaults: async (person) => (await import('$lib/server/domains/registrant-defaults')).registrantDefaults(person),
+  }
+}
+
+/**
+ * The SDK page actions (contracts/sdk/official/pages.ts, appended): a settings click as the core's
+ * own settings pages run it (ownerRun: the click is the owner's approval), and refusalReport.
+ */
+export function bindCorePageActions(): void {
+  bindPageActions({
+    runAsClick: async (userId, tool, input) => (await import('$lib/server/website/owner-run')).ownerRun({ id: userId }, tool, input),
+    refusalReport: (error, ctx) => refusalReport(error, ctx),
+  })
+}
+
+export type _SdkConformanceWave4a = [
+  // ee's status is what a module is promised (it carries more).
+  Assert<EeStatus extends Sdk.HostingStatus ? true : false>,
+  Assert<Equal<Sdk.RegistrantDefaults, import('$lib/domains/registrant-defaults').RegistrantDefaults>>,
+  Assert<Equal<Sdk.PageErrorReport, import('$lib/errors/agent-report').ErrorReport>>,
+  Assert<Equal<typeof Sdk.EMAIL_MAIL_DOMAINS_PORT, 'email.mail-domains'>>,
 ]
