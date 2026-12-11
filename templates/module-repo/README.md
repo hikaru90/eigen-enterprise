@@ -58,5 +58,5 @@ It replaces `vendor/eigen-sdk/` and rewrites `.sdk-version` and `.sdk-commit`. C
 4. The release notes carry the `modules.lock.json` line. Paste it into the core's lock to ship this
    version in the next core release.
 
-Repo secrets: `EE_RELEASE_SIGNING_KEY` (the release key, never logged) and `EE_CORE_READ_TOKEN` (read-only
-access to `hikaru90/eigen-enterprise` for the build).
+Repo secret: `EE_RELEASE_SIGNING_KEY` (the release key, never logged). The core repo is public, so the build
+checks it out without a token.

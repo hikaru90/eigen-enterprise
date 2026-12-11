@@ -78,11 +78,10 @@ cat <<MSG
 
 Next, by hand:
   cd "$DEST" && npm install && npm run gate          # the module's own gate, no core checkout
-  gh repo create $OWNER/ee-mod-$ID --private
+  gh repo create $OWNER/ee-mod-$ID --public
   git -C "$DEST" remote add origin git@github.com:$OWNER/ee-mod-$ID.git
   git -C "$DEST" push -u origin main
   gh secret set EE_RELEASE_SIGNING_KEY --repo $OWNER/ee-mod-$ID < <release key file>     # never echo it
-  gh secret set EE_CORE_READ_TOKEN --repo $OWNER/ee-mod-$ID                              # read-only token for $OWNER/eigen-enterprise
   git -C "$DEST" tag v$VERSION && git -C "$DEST" push origin v$VERSION                   # release.yml publishes the signed bundle
 
 Then in the core, in one change: remove $SRC/ and pin the release in modules.lock.json

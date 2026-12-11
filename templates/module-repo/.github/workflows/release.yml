@@ -53,8 +53,7 @@ jobs:
           repository: hikaru90/eigen-enterprise
           ref: ${{ steps.tag.outputs.core }}
           path: core
-          # The core repo is private: a read-only token for it (fine-grained PAT, contents: read).
-          token: ${{ secrets.EE_CORE_READ_TOKEN }}
+          # The core repo is public: no token needed.
       - name: Build the module release with the core's build
         working-directory: core
         env:
