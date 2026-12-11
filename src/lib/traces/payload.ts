@@ -1,5 +1,7 @@
 import { createHmac } from 'node:crypto'
-import { z } from 'zod'
+import type { z } from 'zod'
+import { MAX_SPANS_PER_BATCH } from '../../../contracts/sdk/official/published/trace-hub/wire'
+import { traceWire } from '../../../contracts/sdk/official/trace-wire'
 import { COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
 import {
   AUDIT_CLASSES,
@@ -10,8 +12,6 @@ import {
   OPEN_VALUE_SHAPES,
   PROVIDER_KINDS,
   RUN_KINDS,
-  SPAN_KINDS,
-  SPAN_OUTCOMES,
   UPGRADE_STEPS,
   VERSION_SHAPE,
   VIAS,
@@ -30,53 +30,17 @@ import {
  * (null) and listed as withheld, so the company sees it — never sent raw.
  */
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-const id = z.uuid()
-const count = z.number().int().nonnegative()
-const openTool = z.string().regex(OPEN_VALUE_SHAPES.tool)
-const openModel = z.string().regex(OPEN_VALUE_SHAPES.model)
+/** The strict span / batch schemas: trace-hub's published wire with the core's vocabulary (the SDK builds both). */
+const wire = traceWire({ runKinds: RUN_KINDS, errorCodes: ERROR_CODES, logContexts: LOG_CONTEXTS })
 
-export const hubSpanV1 = z
-  .object({
-    trace_id: id,
-    span_id: id,
-    parent_id: id.nullable(),
-    kind: z.enum(SPAN_KINDS),
-    run_kind: z.enum(RUN_KINDS).nullable(),
-    /** A core tool name, a usage_meta-classified module tool, or `other`. */
-    tool: z.union([z.literal('other'), openTool]).nullable(),
-    log_context: z.string().refine((v) => LOG_CONTEXTS.has(v), 'not a log context').nullable(),
-    model: z.union([z.literal('other'), openModel]).nullable(),
-    provider_kind: z.enum(PROVIDER_KINDS).nullable(),
-    tokens_in: count.nullable(),
-    tokens_out: count.nullable(),
-    cost_usd: z.number().nonnegative().max(10_000).nullable(),
-    duration_ms: count.nullable(),
-    attempt: z.number().int().min(1).max(100).nullable(),
-    start_offset_ms: count,
-    outcome: z.enum(SPAN_OUTCOMES),
-    error_code: z.enum(ERROR_CODES).nullable(),
-    audit_class: z.enum(AUDIT_CLASSES).nullable(),
-    via: z.enum(VIAS).nullable(),
-    app_version: z.string().regex(VERSION_SHAPE),
-    ee_version: z.string().regex(VERSION_SHAPE).nullable(),
-    day,
-  })
-  .strict()
+export const hubSpanV1 = wire.span
 export type HubSpanV1 = z.infer<typeof hubSpanV1>
 export const HUB_SPAN_KEYS = Object.keys(hubSpanV1.shape) as (keyof HubSpanV1)[]
 
 /** One send: at most this many spans (the hub refuses more). */
-export const MAX_SPANS_PER_BATCH = 500
+export { MAX_SPANS_PER_BATCH }
 
-export const hubTraceBatchV1 = z
-  .object({
-    v: z.literal(1),
-    /** The local batch id: random, the hub's idempotency key. */
-    batch_id: id,
-    spans: z.array(hubSpanV1).min(1).max(MAX_SPANS_PER_BATCH),
-  })
-  .strict()
+export const hubTraceBatchV1 = wire.batch
 export type HubTraceBatchV1 = z.infer<typeof hubTraceBatchV1>
 
 /** Where a source's reading stands: the last row read (time, id). */

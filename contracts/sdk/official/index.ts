@@ -20,3 +20,13 @@ export * from './i18n'
 export * from './ports'
 export * from './dashboard'
 export { bindOfficialHost, officialHost, OFFICIAL_HOST_FORMAT, type OfficialHost } from './host'
+// Wave 3a (the makers' hub modules): route types, hub services, the trace / contribute wires, the OAuth relay.
+export * from './routes'
+export * from './hub'
+export * from './trace-wire'
+export * from './contribute-wire'
+export * from './oauth-relay'
+export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats'
+export { STATS_GROUPS } from './published/trace-hub/stats'
+export * from './published/contribute-hub/wire'
+

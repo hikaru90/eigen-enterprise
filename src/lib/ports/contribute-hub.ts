@@ -1,14 +1,9 @@
-import type { HubProposalDto } from '$lib/contribute/hub-types'
-import type { ContributionStatus } from '$lib/contribute/types'
-
 /**
- * Ports of the central Contribute board (modules/contribute-hub, a static core module): types only.
+ * Ports of the central Contribute board (modules/contribute-hub, an official module on the SDK): their
+ * types are published by the module (modules/contribute-hub/published/wire.ts, the SDK's byte copy).
  *
  * `contribute-hub.board`: what every install shared, for the "All installs" tab on /contribute and
- * `allInstalls` of contribute.list. The module is off everywhere but the central board's install,
- * so there the port is unavailable (port_unavailable): this install is not the central board.
+ * `allInstalls` of contribute.list. `contribute-hub.install-auth`: the board's check of an install's
+ * signed request (the module hub and the other makers' hubs authenticate with it).
  */
-export type ContributeHubBoard = {
-  /** The shared proposals in these statuses (the same read as contribute_hub.list). */
-  list(statuses: readonly ContributionStatus[]): Promise<HubProposalDto[]>
-}
+export type { ContributeHubBoard, HubInstallAuth, HubInstallAuthResult, HubInstallRequest } from '../../../contracts/sdk/official/published/contribute-hub/wire'

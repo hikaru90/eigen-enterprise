@@ -2,6 +2,7 @@ import { AI_TASKS } from '$lib/ai-usage/tasks'
 import type { KernelErrorCode } from '$lib/kernel/errors'
 import { COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
 import lock from '../../../contracts/core-api.lock.json'
+import { OPEN_VALUE_SHAPES, type OpenField } from '../../../contracts/sdk/official/published/trace-hub/wire'
 
 /**
  * The closed sets of a Tier A span (plan/traces-phone-home.md §2). Every value a span carries is
@@ -9,20 +10,21 @@ import lock from '../../../contracts/core-api.lock.json'
  * (value-kind.ts) classified `usage_meta`. Client-safe: no server imports beyond schema constants.
  */
 
-export const SPAN_KINDS = ['run', 'llm_call', 'tool_call', 'job', 'upgrade', 'module_run'] as const
-export type SpanKind = (typeof SPAN_KINDS)[number]
-
-export const SPAN_OUTCOMES = ['ok', 'error', 'stopped', 'rolled_back'] as const
-export type SpanOutcome = (typeof SPAN_OUTCOMES)[number]
-
-export const AUDIT_CLASSES = ['read', 'mutate', 'external'] as const
-/** How a tool call reached the registry: a person directly, the brain for a person, a company module. */
-export const VIAS = ['person', 'brain', 'module'] as const
-export type Via = (typeof VIAS)[number]
-
-/** activity_call_log.provider values a model call has (activity/gateway-providers.ts). */
-export const PROVIDER_KINDS = ['eurouter', 'openrouter', 'platform', 'llm'] as const
-
+// The wire's own closed sets are published by trace-hub (modules/trace-hub/published/wire.ts); the
+// SDK's byte copy is the one definition both ends use.
+export {
+  AUDIT_CLASSES,
+  OPEN_VALUE_SHAPES,
+  PROVIDER_KINDS,
+  SPAN_KINDS,
+  SPAN_OUTCOMES,
+  VERSION_SHAPE,
+  VIAS,
+  type OpenField,
+  type SpanKind,
+  type SpanOutcome,
+  type Via,
+} from '../../../contracts/sdk/official/published/trace-hub/wire'
 /** The jobs of user_job_queue (brain.schema.ts userJobTypeEnum), mirrored: a spec keeps both equal. */
 export const JOB_TYPES = [
   'overnight_consolidation',
@@ -76,16 +78,5 @@ export const CORE_TOOL_NAMES: ReadonlySet<string> = new Set((lock as { tools: { 
 /** Log contexts: the closed AI task catalog ($lib/ai-usage/tasks), every model call names one. */
 export const LOG_CONTEXTS: ReadonlySet<string> = new Set(Object.keys(AI_TASKS))
 
-/**
- * The shape an open value must have before it is even asked about: a module tool name, a model id.
- * Structure only (no meaning): a value of another shape is withheld, never classified or sent.
- */
-export const OPEN_VALUE_SHAPES = {
-  tool: /^[a-z][a-z0-9_-]{0,60}\.[a-z][a-z0-9_]{0,60}$/,
-  model: /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,119}$/,
-} as const
-export type OpenField = keyof typeof OPEN_VALUE_SHAPES
 export const OPEN_FIELDS = Object.keys(OPEN_VALUE_SHAPES) as OpenField[]
 
-/** A release as ee names it (eigenenterprise-<version>-<sha>), or a bare semver. */
-export const VERSION_SHAPE = /^(eigenenterprise-)?\d+\.\d+\.\d+(-[0-9a-z.]{1,40})?$/
