@@ -30,6 +30,7 @@ import { readOfficialRelease } from './official-modules.mjs'
 import { entryName, scanEmbeds, scanRoutes, underPrefix } from './routes.mjs'
 import {
   CLIENT_BRIDGES,
+  CLIENT_CORE_REDIRECTS,
   CLIENT_SHIMS,
   SERVER_SHIMS,
   REPO,
@@ -339,6 +340,8 @@ function clientImports(seen) {
       if (CLIENT_SHIMS[id]) return path.join(SHIMS, CLIENT_SHIMS[id])
       const bridge = CLIENT_BRIDGES[id] ?? CLIENT_BRIDGES[libSpecifier(id, importer)]
       if (bridge) return path.join(SHIMS, bridge)
+      const redirect = CLIENT_CORE_REDIRECTS[id] ?? CLIENT_CORE_REDIRECTS[libSpecifier(id, importer)]
+      if (redirect) return path.join(SHIMS, redirect)
       if (id.startsWith('$app/') || id.startsWith('$env/')) {
         this.error(
           `"${id}" is not available in a module island (supported: ${Object.keys(CLIENT_SHIMS).join(', ')})`,

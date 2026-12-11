@@ -97,6 +97,15 @@ for (const spec of Object.keys(ISLAND_CLIENT_SERVICES)) {
 export const CLIENT_BRIDGES = Object.fromEntries(
   Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `bridges/${file}`]),
 )
+/**
+ * Core client modules an island's client build must never bundle a second copy of: the registry of
+ * client services lives in the core's bundle, so a bundled copy is an empty registry (a core
+ * component inside an island, such as module-embed-island.svelte, then found no service). Each
+ * resolves to a shim that reaches the core's registry through the page host.
+ */
+export const CLIENT_CORE_REDIRECTS = {
+  '$lib/module-host/client-services': 'client-services.ts',
+}
 export const SERVER_BRIDGES = Object.fromEntries(
   Object.entries(BRIDGE_FILES).map(([spec, file]) => [spec, `server/bridges/${file}`]),
 )
