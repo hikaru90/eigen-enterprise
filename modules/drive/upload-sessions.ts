@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { formatBytes } from '$lib/server/drive-files/limits'
-import { STAGING_DIR, type StagedBlob } from '$lib/server/drive-files/storage'
+import { formatBytes, STAGING_DIR, type StagedBlob } from 'eigen-sdk/official'
 
 /**
  * Big Drive uploads in parts (wish 39774b9d: "files over 500 MB don't upload,

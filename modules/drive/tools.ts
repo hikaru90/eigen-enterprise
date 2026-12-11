@@ -1,5 +1,6 @@
 import type { Actor, DriveService } from './service'
-import type { ViewScope } from '$lib/server/drive-files/view-token'
+import { blobsOf, type ViewScope } from 'eigen-sdk/official'
+import { driveContext } from './context'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { actsAsMember } from '$lib/kernel/principals'
@@ -87,8 +88,7 @@ export type DriveToolDeps = {
 }
 
 async function liveViewUrl(scope: ViewScope): Promise<string> {
-  const { driveViewUrl } = await import('$lib/server/drive-view')
-  return driveViewUrl(scope)
+  return blobsOf(driveContext()).viewTokens.url(scope)
 }
 
 /** Batch size for one archive/unarchive call (one approval). */
@@ -147,8 +147,7 @@ export function actorOf(ctx: ToolContext): Actor {
 const DRIVE_ROLES = ['admin', 'member', 'agent']
 
 async function liveStorageAdmin() {
-  const { liveDriveStorageAdmin } = await import('$lib/server/drive-files/live-storage')
-  return liveDriveStorageAdmin()
+  return blobsOf(driveContext()).storageAdmin()
 }
 
 async function liveService(): Promise<DriveService> {

@@ -1,5 +1,5 @@
 import type { AccessLevel, DriveAccessPort, Grant, GrantSubject } from './access-port'
-import type { StagedBlob, StagingBlobStore } from '$lib/server/drive-files/storage'
+import type { StagedBlob, StagingBlobStore } from 'eigen-sdk/official'
 import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
 import {
@@ -255,9 +255,9 @@ export function presentRevisions(revs: DriveRevision[]): ListedRevision[] {
   })
 }
 
-// The upload limit is core-owned (Messages' composer reads it too): src/lib/server/drive-files/limits.ts.
-export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
-import { formatBytes } from '$lib/server/drive-files/limits'
+// The upload limit is the SDK's (Messages' composer reads it too; core re-exports it): drive-source.ts.
+export { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_UPLOAD_BYTES, formatBytes, resolveMaxFileBytes, resolveMaxUploadBytes } from 'eigen-sdk/official'
+import { formatBytes } from 'eigen-sdk/official'
 
 
 function cleanName(raw: string): string {

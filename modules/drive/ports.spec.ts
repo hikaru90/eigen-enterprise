@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { officialTestContext, testBlobs } from 'eigen-sdk/official/test-kernel'
+import { bindDriveContext } from './context'
 import { driveSideFilesPort } from './ports'
 
+// Sealing at rest and the loud refusal without storage or key are the host's blob store
+// (src/lib/module-host/official-sdk-blobs.spec.ts); here Drive's port over it.
 describe('drive.side-files (the port Drive gives Brand › Social)', () => {
-  it('stores an area next to Drive’s files, sealed, and refuses without storage or key', async () => {
+  it('stores an area next to Drive’s files, one store per area, with Drive’s upload limit', async () => {
     const { mkdtemp, readdir, rm } = await import('node:fs/promises')
     const { tmpdir } = await import('node:os')
     const path = await import('node:path')
     const dir = await mkdtemp(path.join(tmpdir(), 'ee-side-files-'))
     try {
-      const port = driveSideFilesPort({ DRIVE_STORAGE_DIR: dir, TENANT_MASTER_KEY: 'k'.repeat(32), DRIVE_MAX_UPLOAD_BYTES: '4096' })
+      bindDriveContext({ ...officialTestContext({ moduleId: 'drive' }), blobs: testBlobs(dir) } as never)
+      const port = driveSideFilesPort({ DRIVE_MAX_UPLOAD_BYTES: '4096' })
       const store = port.store('brand-social')
       expect(port.store('brand-social')).toBe(store)
       const bytes = new TextEncoder().encode('poster')
@@ -21,8 +26,5 @@ describe('drive.side-files (the port Drive gives Brand › Social)', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
-    expect(() => driveSideFilesPort({}).store('brand-social')).toThrow(/not configured/)
-    expect(() => driveSideFilesPort({}).liveStore('mail-assets')).toThrow(/not configured/)
-    expect(() => driveSideFilesPort({ EE_STATE_DIR: '/var/lib/ee' }).store('brand-social')).toThrow(/TENANT_MASTER_KEY/)
   })
 })

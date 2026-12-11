@@ -11,7 +11,8 @@ import {
   requestActor,
   TEXT_PREVIEW_MAX_BYTES,
 } from '../../../../seam'
-import { driveViewUrl } from '$lib/server/drive-view'
+import { blobsOf } from 'eigen-sdk/official'
+import { driveContext } from '../../../../context'
 
 /** CSV previews show at most this many rows (the full file downloads). */
 const CSV_PREVIEW_ROWS = 500
@@ -46,7 +47,7 @@ export const load = (async (event) => {
     /** The content an HTML page's save starts from (null: not HTML, or too large to edit in place). */
     let htmlSha256: string | null = null
     if (kind === 'html' && actor.kind === 'user') {
-      viewUrl = driveViewUrl({ userId: actor.userId, folderId: info.file.parentId ?? null, fileId: info.file.id, fileName: info.file.name })
+      viewUrl = blobsOf(driveContext()).viewTokens.url({ userId: actor.userId, folderId: info.file.parentId ?? null, fileId: info.file.id, fileName: info.file.name })
     }
     const previewsText = kind === 'markdown' || kind === 'csv' || kind === 'html' || kind === 'text'
     if (previewsText && info.file.size === undefined) throw new Error(`drive file ${info.file.id} has no size, so its text preview can't be capped`)

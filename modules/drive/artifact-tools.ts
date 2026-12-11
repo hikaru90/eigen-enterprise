@@ -1,5 +1,5 @@
 import type { BrowserProbe } from '$lib/server/browser/executable'
-import type { ViewScope } from '$lib/server/drive-files/view-token'
+import type { ViewScope } from 'eigen-sdk/official'
 import { z } from 'zod'
 import { KernelError } from '$lib/kernel/errors'
 import { actsAsMember } from '$lib/kernel/principals'
@@ -35,7 +35,7 @@ import { DriveError, type Actor, type DriveService } from './service'
 
 export type ArtifactToolDeps = {
   service: () => Promise<DriveService>
-  /** Mints the sandboxed view address for a person (src/lib/server/drive-view.ts). */
+  /** Mints the sandboxed view address for a person (the host's view tokens, blobsOf(ctx).viewTokens). */
   viewUrl?: (scope: ViewScope) => Promise<string>
   pdf?: { browser?: BrowserProbe; launch?: PdfBrowserLauncher }
   pptx?: PptxRenderDeps

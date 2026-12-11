@@ -1,11 +1,7 @@
 /** Drive for routes: the live service and the HTTP seam (implementation in modules/drive). */
 export {
   driveService,
-  driveViewSecret,
-  mintViewToken,
-  readViewToken,
   viewMimeFor,
-  VIEW_TOKEN_TTL_MS,
   type ViewScope,
   DriveError,
   UploadConflictError,
@@ -72,7 +68,7 @@ export {
   uploadsBusyResponse,
 } from './upload-stream'
 // A big file goes up in parts, appended to one staged file (wish 39774b9d).
-export { resolveMaxUploadBytes } from '$lib/server/drive-files/limits'
+export { resolveMaxUploadBytes } from 'eigen-sdk/official'
 export {
   liveUploadSessions,
   MAX_UPLOAD_PART_BYTES,

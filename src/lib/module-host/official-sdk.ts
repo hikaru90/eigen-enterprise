@@ -650,6 +650,8 @@ export type _SdkConformanceWave5 = [
 export const MODULE_JOB_TYPES: Readonly<Record<string, readonly import('$lib/server/db/schema').UserJobType[]>> = {
   // modules/calendar/mail-scan.ts: read one received mail for an appointment (drizzle/0140, 0190)
   calendar: ['calendar_mail_proposal'],
+  // modules/drive/memory-reindex.ts: re-index a saved Memory document off the save's response (drive step 2)
+  drive: ['drive_memory_reindex'],
 }
 
 function moduleJobType(moduleId: string, jobType: string): import('$lib/server/db/schema').UserJobType {
@@ -664,7 +666,14 @@ export const officialSdkJobs: Sdk.HostJobs = {
   enqueue: async (moduleId, job) => {
     const jobType = moduleJobType(moduleId, job.jobType)
     const { enqueueUserJob } = await import('$lib/server/job-queue/enqueue')
-    return enqueueUserJob({ userId: job.userId, jobType, runAfter: job.runAfter, dedupeKey: job.dedupeKey, payload: job.payload })
+    return enqueueUserJob({
+      userId: job.userId,
+      jobType,
+      runAfter: job.runAfter,
+      dedupeKey: job.dedupeKey,
+      payload: job.payload,
+      ...(job.maxAttempts !== undefined ? { maxAttempts: job.maxAttempts } : {}),
+    })
   },
   provideHandler: (moduleId, jobType, handler) => provideModuleJobHandler(moduleJobType(moduleId, jobType), handler),
 }

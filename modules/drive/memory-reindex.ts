@@ -5,16 +5,17 @@
  * when Memory knows the file), and the queue runs it after the response —
  * failures are logged by the drain and retried with backoff there.
  */
-import { DRIVE_MEMORY_REINDEX_JOB } from '$lib/server/job-queue/constants'
-import type { EnqueueUserJobInput } from '$lib/server/job-queue/enqueue'
-import type { ModuleJob } from '$lib/server/job-queue/module-jobs'
+import type { ModuleJob, ModuleJobInput } from 'eigen-sdk/official'
+
+/** The queue's job type (the core lists it for Drive: src/lib/module-host/official-sdk.ts MODULE_JOB_TYPES; a value of the queue's job-type enum). */
+export const DRIVE_MEMORY_REINDEX_JOB = 'drive_memory_reindex'
 
 export type SavedContent = { id: string; ownerId: string; sha256: string }
 
 export function createMemoryReindexHook(deps: {
   /** Whether a Memory document is this file (else there is nothing to re-index). */
   linked: (fileId: string, ownerId: string) => Promise<boolean>
-  enqueue: (input: EnqueueUserJobInput) => Promise<unknown>
+  enqueue: (input: ModuleJobInput) => Promise<unknown>
 }): (file: SavedContent) => Promise<void> {
   return async (file) => {
     if (!(await deps.linked(file.id, file.ownerId))) return
