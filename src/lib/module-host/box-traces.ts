@@ -45,7 +45,7 @@ export function officialBoxTraces(): Sdk.BoxTraceServices {
  * `ctx.decisions` (contracts/sdk/official/decisions.ts): a module's Jev decision, on the kind the
  * core's catalog declared from the module's spec (modules/decision-kinds.ts), with no current judge.
  */
-export function officialDecisions(): Sdk.ModuleDecisions {
+export function officialDecisions(): Sdk.ModuleDecisions & Sdk.ModuleBatchDecisions {
   return {
     decide: async <I, C extends string>(spec: Sdk.DecisionKindSpec<I, C>, input: I, opts: { requestedBy: string }) => {
       const [{ DECISION_KINDS }, { decide }] = await Promise.all([
@@ -57,6 +57,22 @@ export function officialDecisions(): Sdk.ModuleDecisions {
         throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
       const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { none: true } })
       return r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }
+    },
+    // Brand on the SDK (appended): a batch kind's inputs in one Jev call each chunk, with Jev's confidence.
+    decideMany: async <I, C extends string>(spec: Sdk.BatchDecisionKindSpec<I, C>, inputs: readonly I[], opts: { requestedBy: string }) => {
+      const [{ DECISION_KINDS }, { decideMany }] = await Promise.all([
+        import('../../../modules/decision-kinds'),
+        import('$lib/server/decisions/decide'),
+      ])
+      const kind = DECISION_KINDS.get(spec.id)
+      if (!kind || kind.module !== spec.module)
+        throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
+      const results = await decideMany(kind, inputs.map((input) => ({ input })), { requestedBy: opts.requestedBy, judge: { none: true } })
+      return results.map((r) =>
+        r.outcome === 'decided'
+          ? { outcome: 'decided' as const, choice: r.choice as C, confidence: r.confidence, distribution: r.distribution }
+          : { outcome: r.outcome },
+      )
     },
   }
 }

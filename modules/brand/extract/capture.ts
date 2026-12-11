@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { requireBrowserExecutable, type BrowserProbe } from '$lib/server/browser/executable'
+import { requireBrowserExecutable, type BrowserProbe } from 'eigen-sdk/official/browser'
 import { normalizeColor, type ElementFacts, type SiteFacts } from './facts-digest'
 import { navigateForCapture } from './navigation'
 import { assertPublicUrl } from './ssrf-guard'
@@ -11,7 +11,7 @@ import { assertPublicUrl } from './ssrf-guard'
  * before anything else happens.
  */
 
-export { defaultBrowserProbe, requireBrowserExecutable, type BrowserProbe } from '$lib/server/browser/executable'
+export { defaultBrowserProbe, requireBrowserExecutable, type BrowserProbe } from 'eigen-sdk/official/browser'
 
 export type CaptureDeps = { browser?: BrowserProbe }
 

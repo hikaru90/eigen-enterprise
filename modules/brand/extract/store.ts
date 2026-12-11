@@ -3,14 +3,14 @@ import type { BrandSeeds } from '../style-format/seeds'
 import type { ProposedCandidate } from './propose'
 import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
-import type { DbHandle } from '$lib/kernel/db-stores'
+import { brandDb, type DbHandle } from '../context'
 import {
   brandCorpusStaging,
   brandExtractionGuides,
   brandExtractionRounds,
   brandExtractionSessions,
   type BrandExtractionVerdict,
-} from '$lib/server/db/brand.schema'
+} from '../schema'
 import { corpusItemSchema } from '../style-format/corpus'
 import { GUIDE_MIMES, type BrandGuideMeta } from './guide'
 
@@ -613,16 +613,8 @@ export class DbBrandExtractionStore implements BrandExtractionStore {
   }
 }
 
-/**
- * Production store handle: lazily resolves the request-scoped DB (when inside
- * a request/ALS context) or the pooled app handle (same idiom as defaultBrandStore).
- */
+/** Production store handle: the module's own connection (mod_brand), opened when a query runs (as defaultBrandStore). */
 export function defaultBrandExtractionStore(): BrandExtractionStore {
-  const db: DbHandle = async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    const scoped = appDbAsyncLocal.getStore()
-    if (scoped) return scoped
-    return createScopedDrizzle(appSql)
-  }
+  const db: DbHandle = () => brandDb()
   return new DbBrandExtractionStore(db)
 }

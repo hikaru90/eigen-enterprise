@@ -151,3 +151,15 @@ export function bindTestPageHost(o: Partial<PageHost> = {}): void {
 }
 /** TEST ONLY: the module hub's test receipt key and origin (a byte copy of contracts/fixtures/module-hub-test-key.ts). */
 export * from './u2/module-hub-test-key'
+
+// ── appended (brand on the SDK) ────────────────────────────────────────────────────────────────
+
+/** What the gateway throws when the provider did not answer in time (recognised by `isLlmTimeout`). */
+export class TestLlmTimeoutError extends Error {
+  readonly timeoutMs: number
+  constructor(timeoutMs: number, what = 'LLM request') {
+    super(`${what} timed out after ${timeoutMs}ms`)
+    this.name = 'LlmTimeoutError'
+    this.timeoutMs = timeoutMs
+  }
+}

@@ -76,3 +76,8 @@ export type AttachmentChatInput = Omit<JsonChatInput, 'messages'> & {
   messages: ChatMessageWithAttachments[]
   aiSessionId?: string
 }
+
+/** Appended (brand on the SDK): the provider did not answer in time (the gateway's LlmTimeoutError, anywhere in the cause chain). */
+export function isLlmTimeout(err: unknown): boolean {
+  return namedInChain(err, 'LlmTimeoutError') !== null
+}

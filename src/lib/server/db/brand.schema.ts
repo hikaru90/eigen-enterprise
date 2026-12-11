@@ -1,3 +1,10 @@
+/**
+ * SUPERSEDED (brand on the SDK, 2026-12-11): the brand module owns these tables now
+ * (modules/brand/schema.ts, adopted into mod_brand by src/lib/server/module-db-adopt.ts). Nothing in the
+ * core or the module imports this file any more; it stays only because the generated host surface
+ * (src/lib/module-host/surface.generated.ts, contracts/host-surface.lock.json) still lists it.
+ * Delete it when the surface is regenerated (with drizzle/next-release/brand_adoption_contract.sql).
+ */
 import { sql } from 'drizzle-orm'
 import {
   bigint,

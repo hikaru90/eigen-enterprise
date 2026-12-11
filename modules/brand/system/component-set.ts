@@ -8,8 +8,7 @@
  * look-alikes, so what the view shows is what the console shows.
  */
 
-import { accessibleTokens, toCssText } from '$lib/brand-theme/emitter'
-import { withFontFallbacks } from '$lib/brand-theme/font-stack'
+import { accessibleTokens, toCssText, withFontFallbacks } from 'eigen-sdk/official/brand-theme'
 
 export type ComponentGroup =
   'actions' | 'forms' | 'surfaces' | 'navigation' | 'data' | 'foundations'

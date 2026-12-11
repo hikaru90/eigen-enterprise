@@ -16,3 +16,11 @@ import type { ToolPrincipal } from './tools'
 export function actsAsMember(principal: Pick<ToolPrincipal, 'kind'>): boolean {
   return principal.kind === 'human' || principal.kind === 'coworker'
 }
+
+/**
+ * Appended (brand on the SDK): the call is a person's own click — a human principal, not the company
+ * brain acting for them nor a module (the core's `isDirectHuman`; official-sdk.ts proves they agree).
+ */
+export function isDirectHuman(principal: Pick<ToolPrincipal, 'kind' | 'via'>): boolean {
+  return principal.kind === 'human' && principal.via === undefined
+}

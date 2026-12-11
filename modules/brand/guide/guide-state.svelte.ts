@@ -1,6 +1,6 @@
 import type { GuideApi, GuideChange, Suggested } from './guide-api'
 import { SvelteSet } from 'svelte/reactivity'
-import type { ShownError } from '$lib/errors/agent-report'
+import type { ShownError } from 'eigen-sdk/official/ui'
 import { brandShownError } from '../routes/brand/brand-errors'
 import { answerReview, has, mergeConfirmed, needsReview, rawListOf, rowsOf, testHolds, textOf, type Guide, type Today } from './progress'
 import { STEPS, stepById, type Answer, type Kind, type Locale, type Step } from './steps'

@@ -51,3 +51,33 @@ export function decisionsOf(ctx: OfficialModuleContext): ModuleDecisions {
   if (!decisions) throw new Error(`module ${ctx.moduleId}: its context has no decision service (the core's module host injects ctx.decisions)`)
   return decisions
 }
+
+// ── appended (brand on the SDK): batched kinds and Jev's confidence ─────────────────────────────
+
+/**
+ * A kind whose questions come in batches: many inputs about one state in ONE Jev call (`batch.state`
+ * is the same for every input of a call, `batch.question` is the input's own part), optionally
+ * counted under its own AI usage task (a task of the core's registry; absent: the shared
+ * `decisions.judge`). The core's catalog makes it a kind with `defineDecisionKind`, as for a spec.
+ */
+export type BatchDecisionKindSpec<I, C extends string> = DecisionKindSpec<I, C> & {
+  task?: string
+  batch: { state: (input: I) => string; question: (input: I) => string }
+}
+
+/** One answer of a batch, in input order: Jev's choice with its confidence and distribution, or none. */
+export type ModuleBatchDecision<C extends string> =
+  | { outcome: 'decided'; choice: C; confidence: number | null; distribution: Record<string, number> | null }
+  | { outcome: 'pending' | 'observed' }
+
+export type ModuleBatchDecisions = {
+  /** All inputs of a batch kind (no current judge), their cost on `requestedBy`; throws for a kind not in the core's catalog. */
+  decideMany<I, C extends string>(kind: BatchDecisionKindSpec<I, C>, inputs: readonly I[], opts: { requestedBy: string }): Promise<ModuleBatchDecision<C>[]>
+}
+
+/** The batch side of this module's decision service (`ctx.decisions`); throws when the host offers none. */
+export function batchDecisionsOf(ctx: OfficialModuleContext): ModuleBatchDecisions {
+  const decisions = (ctx as OfficialModuleContext & { decisions?: Partial<ModuleBatchDecisions> }).decisions
+  if (!decisions?.decideMany) throw new Error(`module ${ctx.moduleId}: its decision service has no decideMany (the core's module host injects ctx.decisions)`)
+  return decisions as ModuleBatchDecisions
+}

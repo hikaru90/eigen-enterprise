@@ -10,7 +10,7 @@ import {
   pairContrast,
   parseColor,
   type ContrastPair,
-} from '$lib/brand-theme/contrast'
+} from 'eigen-sdk/official/brand-theme'
 import { brandCorpus } from '../corpus/runtime'
 import { loadPickerIndex, toVisualSetVars } from '../taxonomy/load-index'
 

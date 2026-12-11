@@ -1,9 +1,7 @@
 import type { GuideStore } from './store'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { isDirectHuman } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { isLlmHttpError, isLlmNotConfiguredError, isLlmTimeoutError } from '$lib/server/llm/errors'
+import { humanDecisionRequired, directoryOf, isDirectHuman, isLlmNotConfigured, isLlmTimeout, llmHttpStatus, toolError, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { brandContext, brandDb } from '../context'
 import { answerReview, answerText, beforeMark, emptyGuide, has, isLocked, isReady, ownMark, statusOf, testHolds, textOf, type Guide, type GuidePerson } from './progress'
 import { liveGuideDecide, reviewStep, suggestScales, suggestValues, type GuideDecide } from './review'
 import { PARTS, STEPS, stepById, type Answer, type Flaw } from './steps'
@@ -27,27 +25,25 @@ export type BrandGuideToolDeps = {
 }
 
 export async function liveDeciders(): Promise<GuidePerson[]> {
-  const { dbMemberStore } = await import('$lib/server/members/db-store')
-  return (await dbMemberStore.listMembers())
-    .filter((p) => p.kind === 'human' && (p.role === 'owner' || p.role === 'admin'))
-    .map((p) => ({ id: p.id, name: p.name.trim() || p.email }))
+  // The owner and the admins (kernel role 'admin'), people only, by name (else email: the directory's rule).
+  const ctx = brandContext()
+  const [members, names] = await Promise.all([ctx.people.members(), directoryOf(ctx).memberNames()])
+  return members.filter((p) => p.roles.includes('admin')).map((p) => ({ id: p.id, name: names.get(p.id)?.trim() || p.name.trim() }))
 }
 
 export async function liveGuideStore(): Promise<GuideStore> {
   const { DbGuideStore } = await import('./store')
-  return new DbGuideStore(async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  })
+  return new DbGuideStore(async () => brandDb())
 }
 
 const NO_PROVIDER = 'The company has no AI set up yet, so the guideline can’t be checked or suggested. The owner sets it up under Settings → AI. You can write and decide without it.'
 
 /** What the AI's side refuses, as a sentence for the person; anything else is a real failure. */
 function aiFailure(err: unknown): unknown {
-  if (isLlmNotConfiguredError(err)) return new GuideError('unavailable', NO_PROVIDER, { cause: err })
-  if (isLlmTimeoutError(err)) return new GuideError('upstream', 'The company’s AI took too long to answer, so the check stopped. Try again in a minute; you can decide without it.', { cause: err })
-  if (isLlmHttpError(err)) return new GuideError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}). Try again later; you can decide without it.`, { cause: err })
+  if (isLlmNotConfigured(err)) return new GuideError('unavailable', NO_PROVIDER, { cause: err })
+  if (isLlmTimeout(err)) return new GuideError('upstream', 'The company’s AI took too long to answer, so the check stopped. Try again in a minute; you can decide without it.', { cause: err })
+  const status = llmHttpStatus(err)
+  if (status !== null) return new GuideError('upstream', `The company’s AI provider refused the request (HTTP ${status}). Try again later; you can decide without it.`, { cause: err })
   return err
 }
 
@@ -80,7 +76,7 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
   }
 
   function requireOwnClick(ctx: ToolContext): void {
-    if (!isDirectHuman(ctx.principal)) throw new KernelError('human_decision_required', 'Deciding on the brand is a person’s own click (Company → Brand). An assistant may write drafts with brand.guide_save.')
+    if (!isDirectHuman(ctx.principal)) throw humanDecisionRequired('Deciding on the brand is a person’s own click (Company → Brand). An assistant may write drafts with brand.guide_save.')
   }
 
   async function requireDecider(ctx: ToolContext, guide: Guide, stepId: string): Promise<void> {
@@ -89,7 +85,7 @@ export function createBrandGuideTools(deps: BrandGuideToolDeps = {}): ToolDescri
     const id = textOf(guide, 'decider')
     if (ctx.principal.id === id) return
     const name = (await deciders()).find((p) => p.id === id)?.name
-    throw new KernelError('permission_denied', name ? `${name} decides on the brand. You can write and suggest; the first step says who decides.` : 'Nobody is named to decide on the brand. Choose someone in the first step.')
+    throw toolError('permission_denied', name ? `${name} decides on the brand. You can write and suggest; the first step says who decides.` : 'Nobody is named to decide on the brand. Choose someone in the first step.')
   }
 
   return [

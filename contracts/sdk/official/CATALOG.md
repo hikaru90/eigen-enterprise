@@ -7,15 +7,15 @@ Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte k
 | Concern | File | Use |
 |---|---|---|
 | Module definition, manifest, context | `module.ts` | `defineOfficialModule`, `OfficialModuleManifest(Full)`, `OfficialModuleContext` |
-| Tools, principals, refusals | `tools.ts`, `principals.ts` | `ToolDescriptor`, `toolError`, `toolRefusal`, `toolErrorCode/Details`, `actsAsMember` |
+| Tools, principals, refusals | `tools.ts`, `principals.ts` | `ToolDescriptor`, `toolError`, `toolRefusal`, `humanDecisionRequired`, `toolErrorCode/Details`, `actsAsMember`, `isDirectHuman` |
 | Events (kernel catalog) | `events.ts`, `audit.ts` | `ctx.events`; with the person who caused it: `auditOf(ctx).emit` |
 | Own data | `data.ts`, `lifecycle.ts` | `ctx.data.db()` (own schema); `companyTables()` is legacy; `lifecycle.memberRemoved` |
 | People, members, groups | `people.ts`, `directory.ts`, `auth.ts` | `ctx.people` (asPerson), `directoryOf(ctx)` (names, former members, groups), `authOf(ctx)` (roles, guest access, add member) |
 | Company facts | `company.ts`, `install.ts` | `companyOf(ctx)` (owner, output language); `companyLogoOf(ctx).current()` (the logo's bytes); `installOf(ctx)` (app version, hub URL, key dir, purpose-bound sealer, company name, AI readiness) |
 | Keys and secrets | `keys.ts`, `oauth.ts` | `keysOf(ctx).legacyKey` / `installOf(ctx).sealer` (only purposes listed in `LEGACY_KEY_PURPOSES`); `secretsOf(ctx)` for new secrets |
 | OAuth | `oauth.ts`, `oauth-relay.ts` | `oauthOf(ctx).client(...)`; relay protocol for connect-hub only |
-| LLM | `llm.ts`, `llm-json.ts` | `ctx.llm.chat`, `JsonChatInput`, `AttachmentChatInput` (files with a message, session pin), `isLlmNotConfigured`, `llmHttpStatus`; JSON parse helpers; test doubles in `test-kernel.ts` |
-| Decisions (Jev) | `decisions.ts` | `decisionsOf(ctx).decide` with a `DecisionKindSpec` |
+| LLM | `llm.ts`, `llm-json.ts` | `ctx.llm.chat`, `JsonChatInput`, `AttachmentChatInput` (files with a message, session pin), `isLlmNotConfigured`, `llmHttpStatus`, `isLlmTimeout`; JSON parse helpers; test doubles in `test-kernel.ts` |
+| Decisions (Jev) | `decisions.ts` | `decisionsOf(ctx).decide` with a `DecisionKindSpec`; `batchDecisionsOf(ctx).decideMany` with a `BatchDecisionKindSpec` (one state, many questions, Jev's confidence) |
 | Language | `i18n.ts`, `output-language.ts`, `time.ts` | `defineMessages` / `messageFns` (module catalog); output-language rule; `timeOf(ctx).zoneOf` |
 | Mail | `mail.ts`, `mail-domains.ts` | `mailOf(ctx).mailWith` (mail a person may read); port `email.mail-domains` types |
 | Push | `push.ts` | `ctx.push` |

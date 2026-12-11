@@ -1,7 +1,6 @@
 import type { SocialMediaService } from './media'
 import { z } from 'zod'
-import { actsAsMember } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import { actsAsMember, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
 import { defaultBrandStore } from '../store'
 import { liveCaptionChat, suggestCaptions, type CaptionChat, type VoiceSource } from './captions'
 import { defaultSocialPostStore, type SocialPostStore } from './store'

@@ -1,5 +1,5 @@
 import type { MaterialFormat } from './formats'
-import { brandFontFamilies } from '$lib/brand-theme/font-stack'
+import { brandFontFamilies } from 'eigen-sdk/official/brand-theme'
 import { SYSTEM_SCOPE_ATTR, systemScopeCss } from '../system/component-set'
 import { MaterialError, type MaterialCopy } from './types'
 

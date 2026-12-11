@@ -1,8 +1,7 @@
 import { json } from '@sveltejs/kit'
 import { z } from 'zod'
-import { getPort } from '$lib/module-host/ports'
-import type { DriveSideFilesPort } from '$lib/ports/drive'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
+import { pageHost, pageRefusal, type DriveSideFilesPort } from 'eigen-sdk/official'
+import { brandContext } from '../context'
 import { liveCaptionChat, suggestCaptions } from '../social/captions'
 import {
   createSocialMediaService,
@@ -23,7 +22,7 @@ import { defaultBrandStore } from '../store'
 
 /** Area `brand-social` of Drive's side files; `port_unavailable` without Drive, loud without storage. */
 export async function socialMediaFiles(
-  port: () => Promise<DriveSideFilesPort> = () => getPort<DriveSideFilesPort>('drive.side-files'),
+  port: () => Promise<DriveSideFilesPort> = () => brandContext().ports.get<DriveSideFilesPort>('drive.side-files'),
 ): Promise<{ blobs: SocialBlobStore; maxUploadBytes: number }> {
   const files = await port()
   return { blobs: files.store('brand-social'), maxUploadBytes: files.maxUploadBytes() }
@@ -63,7 +62,7 @@ export async function socialJson(
   } catch (err) {
     if (err instanceof SocialPostError)
       return json(
-        { message: err.message, ...errorReport(err, { attempted, plain: () => err.message }) },
+        { message: err.message, ...pageHost().errorReport(err, { attempted, plain: () => err.message }) },
         { status: SOCIAL_STATUS[err.code] },
       )
     if (err instanceof z.ZodError) {
@@ -73,7 +72,7 @@ export async function socialJson(
       return json(
         {
           message: sentence,
-          ...refusalReport(sentence, {
+          ...pageRefusal(sentence, {
             attempted,
             cause: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
           }),

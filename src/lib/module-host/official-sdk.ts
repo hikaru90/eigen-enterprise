@@ -563,3 +563,20 @@ export type _SdkConformanceBrand = [
   // Drive's side files are what Drive's port provides (the core's port file re-exports the SDK's types).
   Assert<Equal<Sdk.DriveSideFilesPort, import('$lib/ports/drive').DriveSideFilesPort>>,
 ]
+
+export type _SdkConformanceBrandTools = [
+  // The kernel knows the refusal a person's own click needs, and the SDK's direct-human rule is the kernel's.
+  Assert<Sdk.HumanToolErrorCode extends KernelErrorCode ? true : false>,
+  Assert<ToolPrincipal extends Parameters<typeof Sdk.isDirectHuman>[0] ? true : false>,
+  Assert<Equal<ReturnType<typeof Sdk.isDirectHuman>, ReturnType<typeof import('$lib/kernel/principals').isDirectHuman>>>,
+]
+
+export type _SdkConformanceBrandDecisions = [
+  // A batch spec is a kind the core's catalog can make (its task names a registry task by convention; see modules/decision-kinds.ts).
+  Assert<Omit<Sdk.BatchDecisionKindSpec<{ a: string }, 'x' | 'y'>, 'task'> extends Omit<import('$lib/server/decisions/kind').DecisionKindDef<{ a: string }, 'x' | 'y'>, 'task'> ? true : false>,
+]
+
+export type _SdkConformanceBrandLlm = [
+  // isLlmTimeout recognises the gateway's timeout by its name.
+  Assert<import('$lib/server/llm/errors').LlmTimeoutError extends { name: string; timeoutMs: number } ? true : false>,
+]

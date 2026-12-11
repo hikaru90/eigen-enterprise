@@ -1,6 +1,6 @@
 import type { GuideMime } from './guide'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import type { ChatAttachment, ChatMessage } from '$lib/server/llm/llm-client'
+import type { AttachmentChatInput, ChatAttachment, ChatMessageWithAttachments as ChatMessage } from 'eigen-sdk/official'
+import { brandContext } from '../context'
 import { expandSeeds } from '../style-format/expand'
 import { brandSeedsSchema, SEED_SHAPE_DESCRIPTION, type BrandSeeds } from '../style-format/seeds'
 
@@ -27,7 +27,7 @@ export type ChatCompletionFn = (input: {
   messages: ChatMessage[]
   temperature?: number
   maxTokens?: number
-  task: AiTaskId
+  task: string
   responseFormat?: 'json_object'
   aiSessionId?: string
 }) => Promise<unknown>
@@ -149,9 +149,9 @@ function parseJsonCandidate(content: string): unknown {
 }
 
 async function defaultChatCompletion(input: Parameters<ChatCompletionFn>[0]): Promise<unknown> {
-  // Lazy: keeps the heavy gateway import (and its DB handle) out of unit tests.
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  return llmChatCompletion(input)
+  // The core's gateway (ctx.llm.chat passes the whole input on: attachments, session pin, JSON mode).
+  const chatInput: AttachmentChatInput = input
+  return brandContext().llm.chat(chatInput)
 }
 
 /** One round: the three lenses in parallel, each answer parsed, zod-validated and expanded. */
@@ -159,7 +159,7 @@ async function runLensRound(args: {
   chatCompletion: ChatCompletionFn
   userId: string
   aiSessionId?: string
-  task: AiTaskId
+  task: string
   messagesFor: (lens: string) => ChatMessage[]
 }): Promise<ProposedCandidate[]> {
   const results = await Promise.all(

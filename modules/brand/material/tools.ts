@@ -1,6 +1,6 @@
 import type { VoiceSource } from '../voice'
 import type { MaterialLogo } from './document'
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { defaultBrandStore, type BrandStore } from '../store'
 import { exportMaterial, type MaterialRenderer } from './export'
 import { MATERIAL_FORMAT_IDS, exportOf, formatById, sizeLabel } from './formats'

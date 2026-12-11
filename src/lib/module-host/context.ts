@@ -78,7 +78,7 @@ export type OfficialModuleContext = OfficialToolContext &
     /** The box side of product signals (contracts/sdk/official/box-traces.ts; official-sdk.ts officialBoxTraces). */
     traces: Sdk.BoxTraceServices
     /** A module's Jev decisions (contracts/sdk/official/decisions.ts; official-sdk.ts officialDecisions). */
-    decisions: Sdk.ModuleDecisions
+    decisions: Sdk.ModuleDecisions & Sdk.ModuleBatchDecisions
     /** The company logo's bytes (contracts/sdk/official/company.ts; official-sdk.ts officialSdkCompanyLogo). */
     companyLogo: Sdk.ModuleCompanyLogo
     /** The box's own copies of a style's fonts (contracts/sdk/official/brand-theme.ts). */

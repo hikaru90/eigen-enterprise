@@ -1,4 +1,4 @@
-import { defineDecisionKind } from '$lib/server/decisions/kind'
+import type { BatchDecisionKindSpec } from 'eigen-sdk/official'
 
 /**
  * Brand's decision kinds (plan/phase-company-brain.md §5; plan/phase-brand-process.md §7): every
@@ -12,6 +12,9 @@ import { defineDecisionKind } from '$lib/server/decisions/kind'
  *
  * Every question is asked in a batch about one state. The log keeps ids (step, pair, value), never
  * what the company wrote.
+ *
+ * Plain specs (eigen-sdk/official, BatchDecisionKindSpec): the core's catalog (modules/decision-kinds.ts)
+ * makes them kinds, and the module asks through ctx.decisions (guide/review.ts liveGuideDecide).
  */
 
 export type GuideQuestion = {
@@ -37,7 +40,7 @@ const SETTING = 'A company, large or small and of any trade, is writing its bran
 
 export type GuideAnswerChoice = 'good' | 'generic' | 'vague' | 'several' | 'inward' | 'off_question'
 
-export const brandGuideAnswer = defineDecisionKind<GuideQuestion, GuideAnswerChoice>({
+export const brandGuideAnswer: BatchDecisionKindSpec<GuideQuestion, GuideAnswerChoice> = {
   ...COMMON,
   id: 'brand.guide_answer',
   title: 'Is this answer in the brand guideline good, or what is wrong with it?',
@@ -51,9 +54,9 @@ export const brandGuideAnswer = defineDecisionKind<GuideQuestion, GuideAnswerCho
     inward: 'It praises or describes the company where the step asks about the customer or about what can be seen from outside.',
     off_question: 'It does not answer the question of this step.',
   },
-})
+}
 
-export const brandGuideFit = defineDecisionKind<GuideQuestion, 'fits' | 'conflicts' | 'cannot_tell'>({
+export const brandGuideFit: BatchDecisionKindSpec<GuideQuestion, 'fits' | 'conflicts' | 'cannot_tell'> = {
   ...COMMON,
   id: 'brand.guide_fit',
   title: 'Do these two parts of the brand fit together?',
@@ -64,9 +67,9 @@ export const brandGuideFit = defineDecisionKind<GuideQuestion, 'fits' | 'conflic
     conflicts: 'One part contradicts the other, or does not do for the other what the question asks.',
     cannot_tell: 'Too little is written in one of them to say.',
   },
-})
+}
 
-export const brandGuideHolds = defineDecisionKind<GuideQuestion, 'holds' | 'rewrite'>({
+export const brandGuideHolds: BatchDecisionKindSpec<GuideQuestion, 'holds' | 'rewrite'> = {
   ...COMMON,
   id: 'brand.guide_holds',
   title: 'Does this decided answer still hold after an earlier one changed?',
@@ -76,9 +79,9 @@ export const brandGuideHolds = defineDecisionKind<GuideQuestion, 'holds' | 'rewr
     holds: 'It is still true and still fits the company’s other answers as they are now.',
     rewrite: 'It speaks about something or someone the changed answers no longer say, or contradicts them.',
   },
-})
+}
 
-export const brandGuideToday = defineDecisionKind<GuideQuestion, 'keep' | 'sharpen' | 'replace'>({
+export const brandGuideToday: BatchDecisionKindSpec<GuideQuestion, 'keep' | 'sharpen' | 'replace'> = {
   ...COMMON,
   id: 'brand.guide_today',
   title: 'Should the company keep, sharpen or replace this existing brand text?',
@@ -89,9 +92,9 @@ export const brandGuideToday = defineDecisionKind<GuideQuestion, 'keep' | 'sharp
     sharpen: 'It has a true, own core that is worth keeping but says it too broadly or vaguely.',
     replace: 'It has nothing of this company’s own in it, or it does not answer this step.',
   },
-})
+}
 
-export const brandGuideValue = defineDecisionKind<GuideQuestion, 'shown' | 'not_shown'>({
+export const brandGuideValue: BatchDecisionKindSpec<GuideQuestion, 'shown' | 'not_shown'> = {
   ...COMMON,
   id: 'brand.guide_value',
   title: 'Does what the company wrote about itself show this value?',
@@ -101,10 +104,10 @@ export const brandGuideValue = defineDecisionKind<GuideQuestion, 'shown' | 'not_
     shown: 'Something it does, says or gives up shows this value.',
     not_shown: 'Nothing written points to this value in particular.',
   },
-})
+}
 
 export const GUIDE_SCALE_CHOICES = ['s1', 's2', 's3', 's4', 's5', 's6'] as const
-export const brandGuideScale = defineDecisionKind<GuideQuestion, (typeof GUIDE_SCALE_CHOICES)[number]>({
+export const brandGuideScale: BatchDecisionKindSpec<GuideQuestion, (typeof GUIDE_SCALE_CHOICES)[number]> = {
   ...COMMON,
   id: 'brand.guide_scale',
   title: 'Where does the company’s voice sit on this scale?',
@@ -118,9 +121,9 @@ export const brandGuideScale = defineDecisionKind<GuideQuestion, (typeof GUIDE_S
     s5: 'Clearly the second word.',
     s6: 'Fully the second word of the scale.',
   },
-})
+}
 
-export const brandGuideReader = defineDecisionKind<GuideQuestion, 'both' | 'audience_only' | 'difference_only' | 'neither'>({
+export const brandGuideReader: BatchDecisionKindSpec<GuideQuestion, 'both' | 'audience_only' | 'difference_only' | 'neither'> = {
   ...COMMON,
   id: 'brand.guide_reader',
   title: 'Did this reader understand who the brand is for and what is different?',
@@ -132,6 +135,6 @@ export const brandGuideReader = defineDecisionKind<GuideQuestion, 'both' | 'audi
     difference_only: 'They got what is different, but not who it is for.',
     neither: 'They got neither.',
   },
-})
+}
 
 export const BRAND_DECISION_KINDS = [brandGuideAnswer, brandGuideFit, brandGuideHolds, brandGuideToday, brandGuideValue, brandGuideScale, brandGuideReader] as const

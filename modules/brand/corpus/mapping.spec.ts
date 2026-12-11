@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyFontFamily } from '$lib/brand-theme/fonts'
+import { classifyFontFamily } from 'eigen-sdk/official/brand-theme'
 import {
   BUILD_EPOCH,
   corpusSlug,

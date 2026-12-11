@@ -1,9 +1,6 @@
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import { extractChatContent, isLlmNotConfigured, llmHttpStatus, parseLlmJsonPayload, type ChatMessage } from 'eigen-sdk/official'
+import { brandContext } from '../context'
 import { resolveBrandVoice, type BrandVoice, type VoiceSource } from '../voice'
 import { MATERIAL_FORMAT_IDS, formatById, sizeLabel, type MaterialFormat } from './formats'
 import { MATERIAL_COPY_LIMITS, MaterialError, type MaterialCopy } from './types'
@@ -29,7 +26,7 @@ export type MaterialChat = (input: {
   userId: string
   messages: ChatMessage[]
   temperature?: number
-  task: AiTaskId
+  task: string
   responseFormat?: 'json_object'
 }) => Promise<unknown>
 
@@ -103,9 +100,10 @@ export function parseMaterialTextOutput(response: unknown, format: MaterialForma
 }
 
 function gatewayError(err: unknown): unknown {
-  if (isLlmNotConfiguredError(err)) return new MaterialError('unavailable', MATERIAL_NO_PROVIDER_MESSAGE, { cause: err })
-  if (isLlmHttpError(err)) {
-    return new MaterialError('upstream', `The company’s AI provider refused the request (HTTP ${err.status}); try again later.`, { cause: err })
+  if (isLlmNotConfigured(err)) return new MaterialError('unavailable', MATERIAL_NO_PROVIDER_MESSAGE, { cause: err })
+  const status = llmHttpStatus(err)
+  if (status !== null) {
+    return new MaterialError('upstream', `The company’s AI provider refused the request (HTTP ${status}); try again later.`, { cause: err })
   }
   return err
 }
@@ -138,7 +136,6 @@ export async function suggestMaterialTexts(
 
 /** The live gateway call: on the company's AI provider, attributed to whoever asked. */
 export const liveMaterialChat: MaterialChat = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-  return onCompanyProvider(() => llmChatCompletion(input))
+  const ctx = brandContext()
+  return ctx.llm.onCompanyProvider(() => ctx.llm.chat(input))
 }
