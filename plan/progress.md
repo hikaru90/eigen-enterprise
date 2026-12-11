@@ -2,6 +2,14 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — SEO page shaped like Search Console: numbers first, setup behind a gear (pushed, not run)
+
+- **Owner ask:** the Google sign-in / property setup goes behind settings; the queries and pages take the page; a prominent date picker top right.
+- **Main page `/m/search-console`:** PageHeader with a large date-range button (Last 7 / 28 days, 3 / 6 / 12 / 16 months, or Custom from–to; `components/range-picker.svelte`) and a gear to settings top right; under it Google | Bing | Both, the site (a picker when there are several) and the last sync in one line (a failed sync / removed sign-in links to settings). The body is one card with Queries | Pages tabs: sortable columns, 100 rows (25 shown, "Show all"), page rows link out (`components/metrics-table.svelte`). Empty states point to settings.
+- **Range = URL:** `range=3m` or `from=…&to=…` (`range.ts` + `range.spec.ts`; default 28 days, months are calendar months, 16 months = what Google keeps). The page passes from/to to `search_console.top_queries` / `top_pages`; no new tool (they already took from/to), so the CLI and agent read the same ranges.
+- **Settings `/m/search-console/settings` (moved, nothing removed):** Google connect/disconnect, the property picker, Bing key connect/disconnect, and per followed site its stored days, last sync (with error) and Sync now. Google's sign-in now returns there (`SEARCH_CONSOLE_SETTINGS_PAGE`; that part — `tools.ts`, `types.ts`, `tools.spec.ts` — was swept into `711161ca` by a parallel session, so pushed main sends the sign-in to a page that only exists once this lands). Shared server helpers: `page-server.ts`.
+- **Not run** (tests at release); the look waits on the owner. Possible next: Search Console's totals strip + clicks/impressions chart over the range (needs a site-level series tool first).
+
 ## 2026-12-11 — Module repos: where it stopped (owner: "stop, i have to go")
 
 - **On origin/main:** `ebbb980b`. All 19 official modules are SDK-only, and typecheck and lint are green. Pushed over HTTPS with the gh login, because SSH to GitHub hung.
