@@ -2,6 +2,21 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: repos merged (`5734937f`, not pushed, not run)
+
+- **repos is on the SDK.**
+  - New SDK pieces: `github.ts` (`ctx.github`: token client, tarball reader and sweeper, meant for website too), `keys.ts` (`ctx.keys.legacyKey`, only for purposes the core lists in `LEGACY_KEY_PURPOSES`, so existing sealed tokens open), `company.ts`, `llm-json.ts`, `drive-source.ts`, plus `output-language`/`redact-for-log` moved into the SDK.
+  - 62 keys moved into the module's catalog.
+  - Its tables (`repo_source_tokens`, `repo_sources`, `repo_source_files`) are adopted into `mod_repos`. There's no member hook, because nothing cascades from `user`. `drizzle/next-release/repos_adoption_contract.sql` is prepared.
+- **Fixed at merge: two parallel waves invented the same thing.**
+  - domains added `pageActions()` (`runAsClick` + `refusalReport`); repos added `PageRefusals` on the page host plus `pageRefusal()`.
+  - Kept one mechanism: `pageActions`. `pageRefusal()` stays as the name repos calls and delegates to `pageActions().refusalReport`. `PageRefusals` and `bindCorePageHostWithRefusals` are gone.
+  - `shownErrorOf` stays in `pages.ts` as a pure function (its type is proven equal to the core's `ShownError`).
+  - `context.ts` binds `bindCorePageHost` + `bindCorePageActions`.
+  - `role-aware.spec.ts` and the repos page spec are rebound.
+  - **Lesson for the next waves:** a brief must name the SDK pieces that already exist, and parallel waves should not each invent page/error helpers.
+- **Open before `repos_adoption_contract.sql` ships:** the Drive header's repo count reads `repo_sources` through the compatibility view (it shows even with repos off). It needs a published read first, or dropping the view breaks it.
+
 ## 2026-12-11 — Module repos wave 4a: domains on the SDK (branch `t3/domains-sdk-migration`; not merged, not pushed, not run)
 
 - **Domains imports only the SDK** (`eigen-sdk/official`, `/ui`, `/hostname`); `modules/sdk-boundary.spec.ts` has its row. No behaviour change: the same page, look, seven tools, URLs, hosted-address use and certificate flows.
