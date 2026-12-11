@@ -1,9 +1,6 @@
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { EeClient } from '$lib/server/ee/client'
-import { requireHuman } from '$lib/server/ee/human'
-import { GitHubApi } from '$lib/server/github/api'
+import { toolError, type GitHubAppApi, type ModuleEe, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { liveEe, liveGitHubApi, liveRequireHuman, type RequireHuman } from '../live'
 import { WEBSITE_MODULE_ID } from '../manifest'
 import { defaultGitHubStore, type GitHubStore } from './store'
 
@@ -17,7 +14,12 @@ import { defaultGitHubStore, type GitHubStore } from './store'
  * an app whose owner turned auto-deploy on (that switch IS the standing approval).
  */
 
-export type GitHubToolDeps = { store?: GitHubStore; api?: GitHubApi; ee?: EeClient }
+export type GitHubToolDeps = {
+  store?: GitHubStore
+  api?: Pick<GitHubAppApi, 'installationToken' | 'installationRepos'>
+  ee?: Pick<ModuleEe, 'fetchSource' | 'createApp' | 'deploy'>
+  requireHuman?: RequireHuman
+}
 
 const NAME = z.string().regex(/^[a-z][a-z0-9-]{1,30}$/, 'app name: lowercase letters, digits, dashes (2–31)')
 const REPO = z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'repository as owner/name')
@@ -39,8 +41,9 @@ const mirrorName = (app: string) => `gh-${app}`
 
 export function createGitHubTools(deps: GitHubToolDeps = {}): ToolDescriptor[] {
   const store = deps.store ?? defaultGitHubStore()
-  const api = deps.api ?? new GitHubApi()
-  const ee = deps.ee ?? new EeClient()
+  const api = deps.api ?? liveGitHubApi()
+  const ee = deps.ee ?? liveEe()
+  const requireHuman = deps.requireHuman ?? liveRequireHuman
 
   async function installationToken(): Promise<string> {
     const conn = await store.connection()
@@ -145,7 +148,7 @@ export function createGitHubTools(deps: GitHubToolDeps = {}): ToolDescriptor[] {
       permission: { roles: ['service'] },
       handler: async (ctx: ToolContext, input) => {
         if (ctx.principal.kind !== 'service') {
-          throw new KernelError('permission_denied', 'github.auto_deploy is reserved for the GitHub webhook')
+          throw toolError('permission_denied', 'github.auto_deploy is reserved for the GitHub webhook')
         }
         const i = autoDeployInput.parse(input)
         const targets = (await store.links()).filter(

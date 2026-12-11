@@ -1,12 +1,10 @@
-import type { ErrorReport } from '$lib/errors/agent-report'
-import { KernelError } from '$lib/kernel/errors'
-import { errorReport } from '$lib/server/errors/report'
+import { pageHost, toolErrorCode, toolErrorDetails, type PageErrorReport } from 'eigen-sdk/official'
 import { AppUserError } from './contract'
 
 /**
  * The website/apps pages' error sentences (moved here from the core's owner-run.ts with the module,
  * plan/phase-module-releases.md §10): the owner's plain sentence per failure, and the agent report.
- * The owner's click itself runs through the core's `ownerRun` ($lib/server/website/owner-run).
+ * The owner's click itself runs through the SDK's `pageActions().runAsClick` (live.ts ownerRun).
  */
 
 const APP_NAME = 'Check the app name: lowercase letters, digits and dashes, 2 to 31 long.'
@@ -35,9 +33,10 @@ const FIELD_HINTS: Record<string, Record<string, string>> = {
 }
 
 /** The first rejected field, named — never "some of what was entered" when the field is known. */
-function invalidInputMessage(err: KernelError): string {
-  const tool = err.details?.tool
-  const issues = err.details?.issues
+function invalidInputMessage(err: unknown): string {
+  const details = toolErrorDetails(err)
+  const tool = details?.tool
+  const issues = details?.issues
   const first = Array.isArray(issues) ? (issues[0] as { path?: unknown }) : null
   const key = typeof first?.path === 'string' ? first.path.split('.')[0]! : null
   const hint = typeof tool === 'string' && key ? FIELD_HINTS[tool]?.[key] : undefined
@@ -47,11 +46,10 @@ function invalidInputMessage(err: KernelError): string {
 /** code ↔ harness ↔ user: a plain sentence for the page; details go to the server log. */
 export function plainAppMessage(err: unknown): string {
   if (err instanceof AppUserError) return err.message
-  if (err instanceof KernelError) {
-    if (err.code === 'permission_denied') return 'Only an admin can do this.'
-    if (err.code === 'invalid_input') return invalidInputMessage(err)
-    if (err.code === 'approval_required') return 'This is waiting for your approval in the chat.'
-  }
+  const code = toolErrorCode(err)
+  if (code === 'permission_denied') return 'Only an admin can do this.'
+  if (code === 'invalid_input') return invalidInputMessage(err)
+  if (code === 'approval_required') return 'This is waiting for your approval in the chat.'
   return 'Something went wrong while deploying. Try again; if it keeps happening, ask in the chat.'
 }
 
@@ -62,8 +60,8 @@ export function plainAppMessage(err: unknown): string {
 export function appErrorReport(
   err: unknown,
   ctx: { attempted: string; tool: string; input?: unknown },
-): ErrorReport {
-  return errorReport(err, { ...ctx, plain: plainAppMessage })
+): PageErrorReport {
+  return pageHost().errorReport(err, { ...ctx, plain: plainAppMessage })
 }
 
 export function logAppFailure(tool: string, err: unknown): void {

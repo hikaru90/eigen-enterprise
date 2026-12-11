@@ -1,8 +1,7 @@
 import { and, desc, eq } from 'drizzle-orm'
-import type { DbHandle } from '$lib/kernel/db-stores'
-import type { AppDatabase } from '$lib/server/db/context'
-import { websiteContact, websiteContent } from '$lib/server/db/website.schema'
 import { withBrainReports } from './brain-report'
+import { websiteDb, type WebsiteDb as AppDatabase, type WebsiteDbHandle as DbHandle } from './live'
+import { websiteContact, websiteContent } from './schema'
 
 export type WebsiteContentKind = 'page' | 'doc'
 export type WebsiteVisibility = 'private' | 'public'
@@ -306,17 +305,11 @@ export class DbWebsiteStore implements WebsiteStore {
 }
 
 /**
- * Production store handle: lazily resolves the request-scoped DB (when inside
- * a request/ALS context) or the pooled app handle, so importing/wiring never
- * opens a connection.
+ * Production store handle: the module's own connection (ctx.data.db(), mod_website), resolved
+ * when a query runs, so importing/wiring never opens a connection.
  */
 export function defaultWebsiteStore(): WebsiteStore {
-  const db: DbHandle = async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    const scoped = appDbAsyncLocal.getStore()
-    if (scoped) return scoped
-    return createScopedDrizzle(appSql)
-  }
+  const db: DbHandle = () => websiteDb()
   // Every page write is reported to the company brain (brain-report.ts, plan/phase-brain-wiki.md W1).
   return withBrainReports(new DbWebsiteStore(db))
 }

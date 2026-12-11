@@ -355,6 +355,8 @@ export type ModuleServer = {
   sameShows(a: Shows, b: Shows): boolean
   /** The app's database pools now (request and background). */
   pools(): Promise<ServerPoolStats[]>
+  /** The configured console origin as set (env ORIGIN, read at call time); undefined when unset. */
+  consoleOrigin(): string | undefined
 }
 
 export type WithServer = { server: ModuleServer }

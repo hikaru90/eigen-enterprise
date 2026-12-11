@@ -1,17 +1,18 @@
-import { createHash } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import type { DbHandle } from '$lib/kernel/db-stores'
-import { decryptEnvelope, encryptEnvelope } from '$lib/server/crypto/envelope'
-import type { AppDatabase } from '$lib/server/db/context'
-import { githubAppLinks, githubConnection } from '$lib/server/db/github.schema'
-import { env } from '$lib/server/env/private-env'
-import type { GitHubCredentials } from '$lib/server/github/api'
+import { installOf, type GitHubAppCredentials as GitHubCredentials, type InstallSealer } from 'eigen-sdk/official'
+import { websiteContext } from '../context'
+import { websiteDb, type WebsiteDb as AppDatabase, type WebsiteDbHandle as DbHandle } from '../live'
+import { githubAppLinks, githubConnection } from '../schema'
 
 /**
  * Persistence for the company's GitHub App. Credentials are sealed with a key
  * derived from the instance TENANT_MASTER_KEY (AAD-bound to this purpose) and
- * unsealed only in memory, per use.
+ * unsealed only in memory, per use: ctx.install's purpose-bound sealer for
+ * `github-app-credentials` (the core keeps the master key; the derivation,
+ * sha256(`github-app-credentials:<master key>`), is the one these were sealed with).
  */
+
+export type { GitHubCredentials }
 
 export type GitHubConnection = {
   appId: number
@@ -40,15 +41,10 @@ async function resolveDb(db: DbHandle): Promise<AppDatabase> {
   return typeof db === 'function' ? await db() : db
 }
 
-export function sealKey(masterKey: string): Buffer {
-  if (!masterKey.trim()) throw new Error('TENANT_MASTER_KEY is required to seal GitHub credentials')
-  return createHash('sha256').update(`${AAD}:${masterKey.trim()}`, 'utf8').digest()
-}
-
 export class DbGitHubStore implements GitHubStore {
   constructor(
     private readonly db: DbHandle,
-    private readonly key: () => Buffer,
+    private readonly sealer: () => InstallSealer,
   ) {}
 
   async connection(): Promise<GitHubConnection | null> {
@@ -60,11 +56,11 @@ export class DbGitHubStore implements GitHubStore {
   async credentials(): Promise<GitHubCredentials> {
     const [row] = await (await resolveDb(this.db)).select({ sealed: githubConnection.sealedCredentials }).from(githubConnection).limit(1)
     if (!row) throw new Error('GitHub is not connected — connect it in Settings → Hosting')
-    return JSON.parse(decryptEnvelope(row.sealed, this.key(), AAD)) as GitHubCredentials
+    return JSON.parse(this.sealer().open(row.sealed, AAD)) as GitHubCredentials
   }
 
   async saveConnection(c: Omit<GitHubConnection, 'installationId'>, creds: GitHubCredentials): Promise<void> {
-    const sealedCredentials = encryptEnvelope(JSON.stringify(creds), this.key(), AAD)
+    const sealedCredentials = this.sealer().seal(JSON.stringify(creds), AAD)
     const values = { id: 'github', ...c, sealedCredentials, installationId: null, updatedAt: new Date() }
     await (await resolveDb(this.db))
       .insert(githubConnection)
@@ -101,15 +97,7 @@ export class DbGitHubStore implements GitHubStore {
 }
 
 export function defaultGitHubStore(): GitHubStore {
-  const db: DbHandle = async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  }
-  return new DbGitHubStore(db, () => {
-    const masterKey = env.TENANT_MASTER_KEY
-    if (!masterKey) throw new Error('TENANT_MASTER_KEY is required to seal GitHub credentials')
-    return sealKey(masterKey)
-  })
+  return new DbGitHubStore(() => websiteDb(), () => installOf(websiteContext()).sealer(AAD))
 }
 
 /** In-memory store for tests. */

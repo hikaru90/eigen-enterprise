@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import type { Catalog, EeClient, SourceFile, SourceTree } from '$lib/server/ee/client'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
+import type { ChatMessage, EeCatalog as Catalog, EeSourceFile as SourceFile, EeSourceTree as SourceTree, ModuleEe } from 'eigen-sdk/official'
+import { websiteContext } from '../context'
 import { AppUserError, commandProblem } from './contract'
 
 /**
@@ -170,11 +169,12 @@ export type SuggestChatFn = (input: {
   messages: ChatMessage[]
   temperature?: number
   maxTokens?: number
-  task: AiTaskId
+  /** A task of the core's AI usage registry (the gateway refuses any other). */
+  task: string
   responseFormat?: 'json_object'
 }) => Promise<unknown>
 
-export type SuggestEe = Pick<EeClient, 'sourceTree' | 'sourceFile' | 'catalog'>
+export type SuggestEe = Pick<ModuleEe, 'sourceTree' | 'sourceFile' | 'catalog'>
 
 /** Field values named as the build form names its inputs. */
 export type SuggestedFields = {
@@ -203,9 +203,8 @@ const UNREADABLE =
   "The AI couldn't read the repo well enough to fill this in. Try again, or fill the form in yourself."
 
 async function defaultChat(input: Parameters<SuggestChatFn>[0]): Promise<unknown> {
-  // Lazy: keeps the gateway (and its DB handle) out of unit tests.
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  return llmChatCompletion(input)
+  // The gateway (ctx.llm), read at call time: unit tests give their own chat.
+  return websiteContext().llm.chat(input)
 }
 
 const CUT_OFF =

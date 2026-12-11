@@ -8,9 +8,11 @@ import { z } from 'zod'
  * catalog gap (D16): an eigen change, not a container.
  */
 
-import type { AppContract, Catalog, RepoContract } from '$lib/server/ee/client'
+import type { EeAppContract, EeCatalog, EeRepoContract } from 'eigen-sdk/official'
 
-export type { AppContract, Catalog, RepoContract }
+export type AppContract = EeAppContract
+export type Catalog = EeCatalog
+export type RepoContract = EeRepoContract
 
 /** A plain sentence for the owner (and for the agent to relay); detail stays in `cause`. */
 export class AppUserError extends Error {

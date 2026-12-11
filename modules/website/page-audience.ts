@@ -1,12 +1,16 @@
 import type { WebsiteContentKind, WebsiteVisibility } from './store'
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import { KernelError } from '$lib/kernel/errors'
-import type { DecideOptions, DecisionResult } from '$lib/server/decisions/decide'
-import { isLlmHttpError, isLlmNotConfiguredError } from '$lib/server/llm/errors'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
-import { parseLlmJsonPayload } from '$lib/server/memory/llm-json-content'
-import { extractChatContent } from '$lib/server/ontology/llm-json'
+import {
+  extractChatContent,
+  isLlmNotConfigured,
+  judgedDecisionsOf,
+  llmHttpStatus,
+  parseLlmJsonPayload,
+  toolError,
+  type ChatMessage,
+  type JudgedDecisionResult,
+} from 'eigen-sdk/official'
+import { websiteContext } from './context'
 import { websitePageAudience } from './decision-kinds'
 
 /**
@@ -40,7 +44,8 @@ export type AudienceChat = (input: {
   userId: string
   messages: ChatMessage[]
   temperature?: number
-  task: AiTaskId
+  /** A task of the core's AI usage registry (the gateway refuses any other). */
+  task: string
   responseFormat?: 'json_object'
 }) => Promise<unknown>
 
@@ -105,9 +110,9 @@ export function parseAudienceOutput(response: unknown): PageAudience {
 
 /** A gateway failure as a plain error; anything that isn't one stays a real failure. */
 function gatewayError(err: unknown): unknown {
-  if (isLlmNotConfiguredError(err)) return new KernelError('not_configured', NO_PROVIDER_MESSAGE)
-  if (isLlmHttpError(err)) {
-    const status = (err as { status?: number }).status
+  if (isLlmNotConfigured(err)) return toolError('not_configured', NO_PROVIDER_MESSAGE)
+  const status = llmHttpStatus(err)
+  if (status !== null) {
     return new Error(
       `The company’s AI provider refused the website content check (HTTP ${status}); nothing was changed. Try again later.`,
       { cause: err },
@@ -150,15 +155,14 @@ export function createPageAudienceClassifier(deps: { chat: AudienceChat }): Page
   }
 }
 
-/** decide() for the page-audience kind (live: $lib/server/decisions/decide, loaded on first use). */
+/** decide() for the page-audience kind, with the chat judge as its current judge (live: ctx.decisions). */
 export type AudienceDecide = (
   kind: typeof websitePageAudience,
   input: PageDraft,
-  opts: DecideOptions<PageAudience['audience']>,
-) => Promise<DecisionResult<PageAudience['audience']>>
+  opts: { requestedBy: string; judge: { current: () => Promise<PageAudience['audience']> } },
+) => Promise<JudgedDecisionResult<PageAudience['audience']>>
 
-export const liveAudienceDecide: AudienceDecide = async (kind, input, opts) =>
-  (await import('$lib/server/decisions/decide')).decide(kind, input, opts)
+export const liveAudienceDecide: AudienceDecide = (kind, input, opts) => judgedDecisionsOf(websiteContext())(kind, input, opts)
 
 /**
  * The guard's classifier with the decision kind `website.page_audience` (CB2) around it.
@@ -191,8 +195,7 @@ export function shadowedAudienceClassifier(
 }
 
 /** The live gateway call: on the company's AI provider (the owner's), attributed to whoever asked. */
-export const liveAudienceChat: AudienceChat = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  const { onCompanyProvider } = await import('$lib/server/llm/company-provider')
-  return onCompanyProvider(() => llmChatCompletion(input))
+export const liveAudienceChat: AudienceChat = (input) => {
+  const { llm } = websiteContext()
+  return llm.onCompanyProvider(() => llm.chat(input))
 }

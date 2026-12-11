@@ -1,5 +1,5 @@
-import type { BrainItemReport } from '$lib/server/brain/intake/types'
-import type { AppDatabase } from '$lib/server/db/context'
+import { brainOf, type BrainItemReport, type ModuleBrain } from 'eigen-sdk/official'
+import { websiteContext } from './context'
 import type { WebsitePage, WebsiteStore } from './store'
 
 /**
@@ -34,7 +34,7 @@ export function websitePageReport(page: WebsitePage): BrainItemReport {
 
 export type ReportToBrain = (reports: BrainItemReport | BrainItemReport[]) => Promise<unknown>
 
-const liveReport: ReportToBrain = async (reports) => (await import('$lib/server/brain/intake/port')).reportToBrain(reports)
+const liveReport: ReportToBrain = (reports) => brainOf(websiteContext()).report(reports)
 
 /** The store with every page write reported to the brain after it succeeded. */
 export function withBrainReports(store: WebsiteStore, report: ReportToBrain = liveReport): WebsiteStore {
@@ -69,18 +69,18 @@ export function withBrainReports(store: WebsiteStore, report: ReportToBrain = li
  * Reports every page once (brain.intake_backfill): published ones as upserts, and a delete for every
  * page the intake holds that is no longer published or no longer exists. Returns how many reports it sent.
  */
-export async function backfillWebsite(store: WebsiteStore, db?: AppDatabase): Promise<number> {
-  const { brainIntakeDb, reportToBrain } = await import('$lib/server/brain/intake/port')
-  const { liveSourceVersions } = await import('$lib/server/brain/intake/store')
-  const handle = db ?? (await brainIntakeDb())
+export async function backfillWebsite(
+  store: WebsiteStore,
+  brain: Pick<ModuleBrain, 'report' | 'liveVersions'> = brainOf(websiteContext()),
+): Promise<number> {
   const published = (await store.listPages()).filter((page) => page.visibility === 'public')
   const reports: BrainItemReport[] = published.map(websitePageReport)
   const live = new Set(published.map((page) => `${page.kind}:${page.id}`))
   for (const kind of WEBSITE_BRAIN_KINDS) {
-    for (const [id, version] of await liveSourceVersions(handle, 'website', kind)) {
+    for (const [id, version] of await brain.liveVersions(kind)) {
       if (!live.has(`${kind}:${id}`)) reports.push({ op: 'delete', key: { sourceModule: 'website', sourceKind: kind, sourceId: id }, version: version + 1 })
     }
   }
-  if (reports.length > 0) await reportToBrain(reports, handle)
+  if (reports.length > 0) await brain.report(reports)
   return reports.length
 }

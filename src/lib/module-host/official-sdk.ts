@@ -361,6 +361,8 @@ export const LEGACY_KEY_PURPOSES: Readonly<Record<string, readonly string[]>> = 
   repos: ['repo-source-token'],
   // modules/contribute/share/identity.ts: the install's Ed25519 key, sealed beside the company keys
   contribute: ['contribute-install-key'],
+  // modules/website/github/store.ts: the GitHub App's credentials, sealed in github_connection (drizzle/0085)
+  website: ['github-app-credentials'],
 }
 
 /** `ctx.keys` (contracts/sdk/official/keys.ts): sha256(`<purpose>:<master key>`), the derivation those values were sealed with. */
@@ -559,6 +561,8 @@ export function officialSdkServer(): Sdk.ModuleServer {
       const { requestPoolGate, backgroundPoolGate } = await import('$lib/server/db')
       return [requestPoolGate.stats(), backgroundPoolGate.stats()]
     },
+    // $env/dynamic/private's ORIGIN, as the website read it (the private env is the process env).
+    consoleOrigin: () => (privateEnv as unknown as Record<string, string | undefined>).ORIGIN,
   }
 }
 

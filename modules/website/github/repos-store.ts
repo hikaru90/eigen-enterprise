@@ -1,7 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm'
-import type { DbHandle } from '$lib/kernel/db-stores'
-import type { AppDatabase } from '$lib/server/db/context'
-import { githubConnectedRepos } from '$lib/server/db/github.schema'
+import { websiteDb, type WebsiteDb as AppDatabase, type WebsiteDbHandle as DbHandle } from '../live'
+import { githubConnectedRepos } from '../schema'
 
 /**
  * Connected GitHub repositories: what a later deploy needs (GitHub's repo id,
@@ -165,8 +164,5 @@ export class DbConnectedRepoStore implements ConnectedRepoStore {
 }
 
 export function defaultConnectedRepoStore(): ConnectedRepoStore {
-  return new DbConnectedRepoStore(async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  })
+  return new DbConnectedRepoStore(() => websiteDb())
 }

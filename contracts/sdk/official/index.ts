@@ -61,3 +61,5 @@ export * from './install'
 // Website on the SDK (appended): the company brain's intake (hosting, GitHub App, judged decisions,
 // founding, API keys and the audit trail are appended to their existing files).
 export * from './brain'
+// The domains module's published host-status rules and types (website reads them; plan/domains-one-claim.md).
+export * from './published/domains/domains'

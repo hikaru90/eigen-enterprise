@@ -1,8 +1,15 @@
 import { WEBSITE_MODULE_ID } from './manifest'
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import { isDirectHuman } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
+import {
+  hostReadiness,
+  isDirectHuman,
+  serverOf,
+  toolError,
+  type DomainsList,
+  type ToolContext,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
+import { websiteContext } from './context'
 import {
   createPageAudienceClassifier,
   liveAudienceChat,
@@ -10,8 +17,6 @@ import {
   type PageAudienceClassifier,
   type PageDraft,
 } from './page-audience'
-import { hostReadiness } from '$lib/domains/host-status'
-import type { DomainsList } from '../../contracts/sdk/official/published/domains/domains'
 import { buildSiteInfo, siteOrigin } from './site-info'
 import { liveSiteHost } from './site-url'
 import { defaultWebsiteStore, type WebsitePage, type WebsiteStore } from './store'
@@ -42,8 +47,7 @@ const PUBLIC_ONLY =
   'The website is the company’s public website: only content meant for visitors. Internal documents (pitch decks, project descriptions, funding/investor documents, plans, briefs, meeting notes) never go here, not even as a private page — save them to Drive as Markdown with drive.create_document, or to Memory › Documents with memory.create_text_file. Agent writes are checked and refused when the content is an internal document.'
 
 async function configuredOrigin(): Promise<string> {
-  const { env } = await import('$env/dynamic/private')
-  return siteOrigin(env.ORIGIN)
+  return siteOrigin(serverOf(websiteContext()).consoleOrigin())
 }
 
 /**
@@ -58,21 +62,18 @@ export async function eeSiteHost(
     domainsList?: (ctx: ToolContext) => Promise<DomainsList>
   } = {},
 ): Promise<string | null> {
-  const { EeClient, SubstrateUnavailableError } = await import('$lib/server/ee/client')
-  const status = deps.status ?? (() => new EeClient().status())
+  const status = deps.status ?? (() => serverOf(websiteContext()).ee().status())
   let settings: { publicHost: string | null; consoleHost: string }
   try {
     settings = (await status()).settings
   } catch (err) {
-    if (err instanceof SubstrateUnavailableError) return null
+    if (serverOf(websiteContext()).eeFailureOf(err)?.kind === 'unavailable') return null
     throw err
   }
   const domainsList =
     deps.domainsList ??
-    (async (c: ToolContext) => {
-      const { appKernel } = await import('$lib/server/boot')
-      return (await (await appKernel()).registry.execute('domains.list', {}, c)) as DomainsList
-    })
+    (async (c: ToolContext) =>
+      (await websiteContext().registry.execute('domains.list', {}, { principal: c.principal, requestId: c.requestId })) as DomainsList)
   const list = await domainsList(ctx)
   const server = list.errors.find((e) => e.source === 'server')
   if (server) throw new Error(`reading the company website's addresses failed: ${server.error}`)
@@ -141,7 +142,7 @@ async function requirePublicContent(
   if (isDirectHuman(ctx.principal)) return
   const verdict = await classify({ userId: ctx.principal.id, page })
   if (verdict.audience === 'public_website') return
-  throw new KernelError(
+  throw toolError(
     'invalid_input',
     `Not put on the website: “${page.title}” is an internal document, not public website content (${verdict.reason}). The website is the company’s public site. Save it to Drive as Markdown with drive.create_document, or to Memory › Documents with memory.create_text_file.`,
     { refused: 'internal_document', reason: verdict.reason, saveWith: [...INTERNAL_DOCUMENT_TOOLS] },

@@ -1,7 +1,14 @@
 import { z } from 'zod'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import type { FoundingInterviewAnswers, FoundingRecordResult } from '$lib/server/onboarding/founding'
+import {
+  authOf,
+  companySiteOf,
+  toolError,
+  type FoundingAnswers as FoundingInterviewAnswers,
+  type FoundingResult as FoundingRecordResult,
+  type ToolContext,
+  type ToolDescriptor,
+} from 'eigen-sdk/official'
+import { websiteContext } from './context'
 import { WEBSITE_MODULE_ID } from './manifest'
 
 /**
@@ -23,7 +30,7 @@ export const WEBSITE_SKIP_FOUNDING_TOOL = 'website.skip_founding'
 
 export type FoundingPort = {
   isAdmin(userId: string): Promise<boolean>
-  /** Throws AlreadyFoundedError when the founding pages exist and no journey is open. */
+  /** Refuses (invalid_input) when the founding pages exist and no journey is open. */
   found(principal: ToolContext['principal'], answers: FoundingInterviewAnswers): Promise<FoundingRecordResult>
   /** Records that the company skipped the website step (idempotent: the first skip stays). */
   skip(principalId: string): Promise<void>
@@ -40,31 +47,16 @@ const input = z
   .strict()
 
 async function livePort(): Promise<FoundingPort> {
-  const [{ bootApp }, founding, { isUserAdmin }, { skipWebsiteFounding }] = await Promise.all([
-    import('$lib/server/boot'),
-    import('$lib/server/onboarding/founding'),
-    import('$lib/server/auth/user-role'),
-    import('$lib/server/onboarding/assisted'),
-  ])
+  const ctx = websiteContext()
+  const site = companySiteOf(ctx)
   return {
-    isAdmin: isUserAdmin,
-    skip: skipWebsiteFounding,
-    found: async (principal, answers) => {
-      const boot = await bootApp()
-      try {
-        return await founding.foundCompanyWebsite({
-          registry: boot.kernel.registry,
-          journeys: boot.journeys,
-          eventSink: boot.kernel.eventSink,
-          sessionId: `tool:${principal.id}`,
-          principal,
-          answers,
-        })
-      } catch (err) {
-        if (err instanceof founding.AlreadyFoundedError) throw new KernelError('invalid_input', err.message)
-        throw err
-      }
+    // Owner or admin (the core's isUserAdmin rule).
+    isAdmin: async (userId) => {
+      const role = await authOf(ctx).roleOf(userId)
+      return role === 'owner' || role === 'admin'
     },
+    skip: (principalId) => site.skipFounding(principalId),
+    found: (principal, answers) => site.found(principal, answers),
   }
 }
 
@@ -84,11 +76,11 @@ export function createWebsiteFoundingTools(opts: { port?: () => Promise<Founding
       handler: async (ctx, raw) => {
         const i = input.parse(raw)
         if (ctx.principal.kind !== 'human') {
-          throw new KernelError('no_person', 'The founding interview is a person’s (the owner or an admin); this call runs as no person.')
+          throw toolError('no_person', 'The founding interview is a person’s (the owner or an admin); this call runs as no person.')
         }
         const p = await port()
         if (!(await p.isAdmin(ctx.principal.id))) {
-          throw new KernelError('permission_denied', 'Only the owner or an admin founds the company website.')
+          throw toolError('permission_denied', 'Only the owner or an admin founds the company website.')
         }
         return p.found(ctx.principal, { tone: i.tone, companyName: i.company_name, positioning: i.positioning })
       },
@@ -105,11 +97,11 @@ export function createWebsiteFoundingTools(opts: { port?: () => Promise<Founding
       handler: async (ctx, raw) => {
         skipInput.parse(raw)
         if (ctx.principal.kind !== 'human') {
-          throw new KernelError('no_person', 'Skipping the website step is a person’s (the owner or an admin); this call runs as no person.')
+          throw toolError('no_person', 'Skipping the website step is a person’s (the owner or an admin); this call runs as no person.')
         }
         const p = await port()
         if (!(await p.isAdmin(ctx.principal.id))) {
-          throw new KernelError('permission_denied', 'Only the owner or an admin skips the website step.')
+          throw toolError('permission_denied', 'Only the owner or an admin skips the website step.')
         }
         await p.skip(ctx.principal.id)
         return { skipped: true }

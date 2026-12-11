@@ -1,8 +1,12 @@
 import { z } from 'zod'
-import type { AiTaskId } from '$lib/ai-usage/tasks'
-import type { AppContract, EeDeploy } from '$lib/server/ee/client'
-import { extractBatchChatContent } from '$lib/server/llm/batch-json'
-import type { ChatMessage } from '$lib/server/llm/llm-client'
+import {
+  extractChatContent,
+  stripMarkdownJsonFences,
+  type ChatMessage,
+  type EeAppContract as AppContract,
+  type EeDeploy,
+} from 'eigen-sdk/official'
+import { websiteContext } from '../context'
 import { AppUserError, contractFormSchema } from './contract'
 
 /**
@@ -41,7 +45,8 @@ export type DiagnoseLlm = (input: {
   userId: string
   messages: ChatMessage[]
   responseFormat: 'json_object'
-  task: AiTaskId
+  /** A task of the core's AI usage registry (the gateway refuses any other). */
+  task: string
   temperature: number
   maxTokens: number
 }) => Promise<unknown>
@@ -135,7 +140,7 @@ export async function diagnoseDeploy(
   }
   let parsed: unknown
   try {
-    parsed = JSON.parse(extractBatchChatContent(response, 'app_deploy_diagnose'))
+    parsed = JSON.parse(stripMarkdownJsonFences(extractChatContent(response)))
   } catch (err) {
     throw new AppUserError("The AI's answer couldn't be read. Ask again.", { cause: err })
   }
@@ -157,7 +162,4 @@ export async function diagnoseDeploy(
 }
 
 /** The gateway caller (lazy: keeps the gateway's DB handle out of unit tests). */
-export const gatewayDiagnoseLlm: DiagnoseLlm = async (input) => {
-  const { llmChatCompletion } = await import('$lib/server/llm/llm-client')
-  return llmChatCompletion(input)
-}
+export const gatewayDiagnoseLlm: DiagnoseLlm = (input) => websiteContext().llm.chat(input)

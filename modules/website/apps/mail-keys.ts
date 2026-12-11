@@ -1,3 +1,6 @@
+import { apiKeysOf } from 'eigen-sdk/official'
+import { websiteContext } from '../context'
+
 /** The env name an app reads its sealed mail key from (docs: GET /docs/send-mail.md). */
 export const MAIL_KEY_ENV = 'EE_API_KEY'
 
@@ -11,29 +14,10 @@ export type AppMailKeys = {
   revoke(id: string): Promise<void>
 }
 
-/** Imports the database lazily, like defaultServiceStore: the module loads without DATABASE_URL. */
+/** The core's API keys (ctx.apiKeys), read at call time: the module loads without a database. */
 export function dbAppMailKeys(): AppMailKeys {
   return {
-    async mint({ userId, name }) {
-      const [{ generateApiKey }, { getDb }, { userApiKey }] = await Promise.all([
-        import('$lib/server/api-keys/api-key-utils'),
-        import('$lib/server/db'),
-        import('$lib/server/db/schema'),
-      ])
-      const { raw, prefix, hash } = generateApiKey()
-      const [row] = await getDb()
-        .insert(userApiKey)
-        .values({ userId, name, keyPrefix: prefix, keyHash: hash, mailSend: true, mcp: false })
-        .returning({ id: userApiKey.id })
-      return { id: row.id, raw }
-    },
-    async revoke(id) {
-      const [{ eq }, { getDb }, { userApiKey }] = await Promise.all([
-        import('drizzle-orm'),
-        import('$lib/server/db'),
-        import('$lib/server/db/schema'),
-      ])
-      await getDb().update(userApiKey).set({ isActive: false }).where(eq(userApiKey.id, id))
-    },
+    mint: (input) => apiKeysOf(websiteContext()).mintMailKey(input),
+    revoke: (id) => apiKeysOf(websiteContext()).revoke(id),
   }
 }

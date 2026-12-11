@@ -14,7 +14,7 @@ import { memoryHandoverStatus } from '../src/lib/core-modules/memory/decision-ki
 import { memoryInputRoute } from '../src/lib/core-modules/memory/input-route'
 import { memoryWorthKeeping } from '../src/lib/core-modules/memory/proactive-capture'
 import { TRACE_VALUE_DEF } from './traces/decision-kinds'
-import { websitePageAudience } from './website/decision-kinds'
+import { websitePageAudience as WEBSITE_PAGE_AUDIENCE_DEF } from './website/decision-kinds'
 
 /**
  * Every declared decision kind (plan/phase-company-brain.md §5, CB2). A module declares its
@@ -25,5 +25,7 @@ import { websitePageAudience } from './website/decision-kinds'
  */
 /** traces is on the SDK: it ships its kind as a plain spec (contracts/sdk/official/decisions.ts), made a kind here. */
 export const tracesTraceValue = defineDecisionKind(TRACE_VALUE_DEF)
+/** website is on the SDK too: its page-audience kind is a plain spec, made a kind here. */
+export const websitePageAudience = defineDecisionKind(WEBSITE_PAGE_AUDIENCE_DEF)
 
 export const DECISION_KINDS = decisionKindCatalog([websitePageAudience, coworkerEventMine, memoryHandoverStatus, memoryInputRoute, memoryThoughtCategory, tracesTraceValue, driveFolderFit, memoryWorthKeeping, brainMetaLevel, brainEntitySame, ...GRAPH_EXTRACTION_DECISION_KINDS, brainEntityDuplicate, ...WIKI_DECISION_KINDS, ...CALENDAR_DECISION_KINDS, ...CALLS_DECISION_KINDS, ...EMAIL_DECISION_KINDS, ...BRAND_DECISION_KINDS])

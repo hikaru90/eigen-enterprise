@@ -1,7 +1,6 @@
 import type { WebsiteStore } from './store'
 import { z } from 'zod'
-import { moduleSource } from '$lib/kernel/cloudevents'
-import { emitKernelEvent, type EventSink } from '$lib/kernel/events'
+import type { ModuleEvents } from 'eigen-sdk/official'
 
 /**
  * Contact capture: validate a public form submission, persist it, and emit a
@@ -17,9 +16,8 @@ export const contactInputSchema = z.object({
 
 export type ContactCaptureDeps = {
   store: Pick<WebsiteStore, 'createContact'>
-  eventSink: EventSink
-  /** Optional principal attribution (who processed the submission). */
-  principalId?: string
+  /** The module's events (ctx.events: stamped with the website's source, checked against the kernel catalog). */
+  events: ModuleEvents
 }
 
 export type ContactCaptureResult = {
@@ -46,12 +44,7 @@ export async function handleContactSubmit(
     message: absentWhenBlank(input.message),
   })
 
-  await emitKernelEvent(deps.eventSink, {
-    type: 'website.contact.captured',
-    ...(deps.principalId === undefined ? {} : { principalId: deps.principalId }),
-    source: moduleSource('website'),
-    payload: { contactId: contact.id },
-  })
+  await deps.events.emit('website.contact.captured', { contactId: contact.id })
 
   return { id: contact.id }
 }

@@ -1,9 +1,8 @@
 import type { RepoAuthKind } from '../github/repos-store'
 import type { ContractForm } from './contract'
 import { asc, eq } from 'drizzle-orm'
-import type { DbHandle } from '$lib/kernel/db-stores'
-import type { AppDatabase } from '$lib/server/db/context'
-import { websiteServices } from '$lib/server/db/website-services.schema'
+import { websiteDb, type WebsiteDb as AppDatabase, type WebsiteDbHandle as DbHandle } from '../live'
+import { websiteServices } from '../schema'
 
 /**
  * Services (migration 0095): a connected repo + branch deployed as an ee app.
@@ -242,8 +241,5 @@ export class DbServiceStore implements ServiceStore {
 }
 
 export function defaultServiceStore(): ServiceStore {
-  return new DbServiceStore(async () => {
-    const { appDbAsyncLocal, appSql, createScopedDrizzle } = await import('$lib/server/db')
-    return appDbAsyncLocal.getStore() ?? createScopedDrizzle(appSql)
-  })
+  return new DbServiceStore(() => websiteDb())
 }
