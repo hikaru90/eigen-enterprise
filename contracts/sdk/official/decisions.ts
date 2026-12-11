@@ -29,6 +29,14 @@ export type DecisionKindSpec<I, C extends string> = {
   state: (input: I) => string
   /** What the decision log keeps of the input. Explicit per kind: there is no default. */
   logInput: (input: I) => Record<string, unknown>
+  /**
+   * Several inputs about one state, asked in one call (`decideMany`): the shared state and each
+   * input's question. Without it the kind is decided one input at a time (`decide`).
+   */
+  batch?: {
+    state: (input: I) => string
+    question: (input: I) => string
+  }
 }
 
 /** A decision's outcome as a module sees it: decided with a choice of the set, or not (pending / observed). */
@@ -40,6 +48,12 @@ export type ModuleDecisions = {
    * `requestedBy`. Throws when the core's catalog has no such kind of this module.
    */
   decide<I, C extends string>(kind: DecisionKindSpec<I, C>, input: I, opts: { requestedBy: string }): Promise<ModuleDecisionResult<C>>
+  /**
+   * Several inputs about one state in one Jev call (the kind declares `batch`), each with no current
+   * judge, the cost on `requestedBy`; one result per input, in order. Throws as `decide` does, and
+   * when the kind has no batch or the inputs are about different states.
+   */
+  decideMany<I, C extends string>(kind: DecisionKindSpec<I, C>, inputs: readonly I[], opts: { requestedBy: string }): Promise<ModuleDecisionResult<C>[]>
 }
 
 /** What the host adds to a module's context for this service. */

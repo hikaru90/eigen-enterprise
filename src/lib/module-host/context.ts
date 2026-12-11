@@ -28,6 +28,9 @@ import {
   officialSdkHttp,
   officialSdkPresence,
   officialSdkSpeech,
+  // calls on the SDK
+  officialSdkBrainAnswers,
+  officialSdkNotificationSettings,
 } from './official-sdk'
 import { bindPortActivations, portAccess, type PortAccess } from './ports'
 import { hostModuleSecrets, type ModuleSecrets } from './secrets'
@@ -99,6 +102,11 @@ export type OfficialModuleContext = OfficialToolContext &
     embeds: Sdk.ModuleEmbeds
     /** Speech to text through the gateway (contracts/sdk/official/llm.ts). */
     speech: Sdk.ModuleSpeech
+    // ── calls on the SDK ──
+    /** A person's notification switches (contracts/sdk/official/push.ts). */
+    notificationSettings: Sdk.ModuleNotificationSettings
+    /** A person's own Memory answer (contracts/sdk/official/brain-intake.ts). */
+    brainAnswers: Sdk.ModuleBrainAnswers
     db: () => postgres.Sql
   }
 
@@ -142,5 +150,8 @@ export function officialModuleContext(
     http: officialSdkHttp,
     embeds: officialSdkEmbeds,
     speech: officialSdkSpeech,
+    // calls on the SDK
+    notificationSettings: officialSdkNotificationSettings,
+    brainAnswers: officialSdkBrainAnswers,
   }
 }

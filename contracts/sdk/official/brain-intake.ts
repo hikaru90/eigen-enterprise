@@ -138,3 +138,23 @@ export function brainIntakeOf(ctx: OfficialModuleContext): ModuleBrainIntake {
     parseReport: (report) => intake.parseReport(report),
   }
 }
+
+// ── calls on the SDK (appended): a person's own Memory answer (the assistant's question path) ──────
+/**
+ * `memoryAnswer(personId, question)`: the asker's own knowledge for a question, as text — the
+ * assistant's Memory question path (composeAnswer), which says "not in memory" rather than guess.
+ * It reads what the current row-level scope may read: run it inside `ctx.people.asPerson(personId, …)`.
+ */
+export type ModuleBrainAnswers = {
+  memoryAnswer(personId: string, question: string): Promise<string>
+}
+
+/** What the host adds to a module's context for this service. */
+export type WithBrainAnswers = { brainAnswers: ModuleBrainAnswers }
+
+/** The Memory answer service of this module's context; throws when the host injected none. */
+export function brainAnswersOf(ctx: OfficialModuleContext): ModuleBrainAnswers {
+  const s = (ctx as OfficialModuleContext & Partial<WithBrainAnswers>).brainAnswers
+  if (!s) throw new Error(`module ${ctx.moduleId}: its context has no Memory answers (the core's module host injects ctx.brainAnswers)`)
+  return s
+}

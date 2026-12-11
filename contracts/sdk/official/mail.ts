@@ -33,6 +33,19 @@ export type ModuleMail = {
    * rule lets them), each newest first.
    */
   mailWith(personId: string, addresses: string[], limit: number): Promise<MailWithItem[]>
+  /**
+   * Appended (calls on the SDK): the company's transactional sending (Email's company mail), as a
+   * system send (no body in the mail log). `isConfigured` false: mail is not set up on this server.
+   */
+  company: CompanyMailSender
+}
+
+/** One transactional mail from the company. */
+export type CompanyMailInput = { to: string; subject: string; html: string; text: string; replyTo?: string }
+
+export type CompanyMailSender = {
+  isConfigured(): Promise<boolean>
+  send(input: CompanyMailInput): Promise<unknown>
 }
 
 /** What the host adds to a module's context for this service. */

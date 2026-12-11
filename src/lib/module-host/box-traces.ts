@@ -58,5 +58,17 @@ export function officialDecisions(): Sdk.ModuleDecisions {
       const r = await decide(kind, input, { requestedBy: opts.requestedBy, judge: { none: true } })
       return r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }
     },
+    // Appended (calls on the SDK): Calls' agenda judge asks one transcript stretch for every open point.
+    decideMany: async <I, C extends string>(spec: Sdk.DecisionKindSpec<I, C>, inputs: readonly I[], opts: { requestedBy: string }) => {
+      const [{ DECISION_KINDS }, { decideMany }] = await Promise.all([
+        import('../../../modules/decision-kinds'),
+        import('$lib/server/decisions/decide'),
+      ])
+      const kind = DECISION_KINDS.get(spec.id)
+      if (!kind || kind.module !== spec.module)
+        throw new Error(`Decision kind "${spec.id}" of module ${spec.module} is not in the core's catalog (modules/decision-kinds.ts)`)
+      const results = await decideMany(kind, inputs.map((input) => ({ input })), { requestedBy: opts.requestedBy, judge: { none: true } })
+      return results.map((r) => (r.outcome === 'decided' ? { outcome: 'decided' as const, choice: r.choice as C } : { outcome: r.outcome }))
+    },
   }
 }

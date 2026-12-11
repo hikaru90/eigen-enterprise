@@ -317,3 +317,29 @@ export class TestTeamQuestionError extends Error {
     this.name = TEAM_QUESTION_ERROR_NAME
   }
 }
+
+// ── calls on the SDK (appended): the page actions a route spec runs against ─────────────────────
+import { bindPageActions, type PageActions } from './pages'
+
+/**
+ * Binds the page actions for a spec (pages.ts `pageActions`, `pageRefusal`). `refusalReport` builds
+ * the one error shape as the core does (the sentence, and what the person was doing); `runAsClick`
+ * fails loud unless the spec gives one.
+ */
+export function bindTestPageActions(o: Partial<PageActions> = {}): void {
+  bindPageActions({
+    runAsClick: o.runAsClick ?? missing('pageActions.runAsClick'),
+    refusalReport:
+      o.refusalReport ??
+      ((error, ctx) => ({
+        error,
+        agent: {
+          attempted: ctx.attempted,
+          ...(ctx.tool ? { tool: ctx.tool } : {}),
+          ...(ctx.input !== undefined ? { input: ctx.input } : {}),
+          ...(ctx.cause ? { cause: ctx.cause } : {}),
+          nextSteps: [...(ctx.nextSteps ?? [])],
+        },
+      })),
+  })
+}
