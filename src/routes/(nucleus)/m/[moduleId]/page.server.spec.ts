@@ -18,7 +18,7 @@ vi.mock('$lib/server/boot', async () => {
   return { appKernel: async () => index.bootstrapKernel() }
 })
 vi.mock('../../../../../modules/index', () => ({ bootstrapKernel: () => kernelHolder.kernel }))
-vi.mock('../../../../../modules/orchestrator/brain', () => ({
+vi.mock('../../../../lib/core-modules/orchestrator/brain', () => ({
   WEBSITE_FOUNDING_JOURNEY: { kind: 'website-founding' },
 }))
 vi.mock('$lib/server/db', () => ({

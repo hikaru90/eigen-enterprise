@@ -7,11 +7,11 @@ import { kernelJourneys } from '$lib/server/db/journey.schema'
 import { llmActiveProvider, userPreference } from '$lib/server/db/schema'
 import { websiteContent } from '$lib/server/db/website.schema'
 import { companyMail } from '$lib/server/mail'
-import { WEBSITE_FOUNDING_JOURNEY } from '../../../../modules/orchestrator/brain'
+import { WEBSITE_FOUNDING_JOURNEY } from '../../core-modules/orchestrator/brain'
 import {
   websiteStatusFrom,
   type OnboardingFacts,
-} from '../../../../modules/orchestrator/onboarding-context'
+} from '../../core-modules/orchestrator/onboarding-context'
 
 /**
  * DB-backed assisted-onboarding facts for the conversing human (wired by

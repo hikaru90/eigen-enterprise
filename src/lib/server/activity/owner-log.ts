@@ -8,7 +8,7 @@ import {
 } from '$lib/server/activity/readable-log'
 import { appKernel } from '$lib/server/boot'
 import { getDb } from '$lib/server/db'
-import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
+import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
 export type OwnerLog = {
   log: ActivityLogDay[]

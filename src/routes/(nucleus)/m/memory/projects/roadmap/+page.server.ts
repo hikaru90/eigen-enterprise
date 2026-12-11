@@ -3,7 +3,7 @@ import { fail, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
 import { isUserAdmin } from '$lib/server/auth/user-role'
 import { refusalReport } from '$lib/server/errors/report'
-import { defaultRoadmapStore } from '../../../../../../../modules/orchestrator/roadmap/store'
+import { defaultRoadmapStore } from '../../../../../../lib/core-modules/orchestrator/roadmap/store'
 
 /**
  * Memory → Projects → Roadmap (P-4): the company's system project. Its tasks

@@ -39,8 +39,8 @@ import {
   buildKernel,
   moduleManifests,
 } from './index'
-import { bootstrapOrchestrator } from './orchestrator/bootstrap'
-import { OrchestratorBrain } from './orchestrator/brain'
+import { bootstrapOrchestrator } from '../src/lib/core-modules/orchestrator/bootstrap'
+import { OrchestratorBrain } from '../src/lib/core-modules/orchestrator/brain'
 
 /** Company email lives in the database; in unit tests it is not set up. */
 vi.mock('$lib/server/mail', async () => {

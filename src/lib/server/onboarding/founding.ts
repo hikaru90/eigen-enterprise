@@ -9,7 +9,7 @@ import {
   type JourneyStore,
 } from '$lib/kernel/playbook'
 import type { KernelRegistry } from '$lib/kernel/registry'
-import { executeStepArtifacts, WEBSITE_FOUNDING_JOURNEY } from '../../../../modules/orchestrator/brain'
+import { executeStepArtifacts, WEBSITE_FOUNDING_JOURNEY } from '../../core-modules/orchestrator/brain'
 
 /**
  * Opens the website-founding journey EMPTY — the phase-2e handoff: onboarding

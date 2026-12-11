@@ -22,8 +22,8 @@ import {
   type OrchestratorBoot,
   type OrchestratorGatewayStage,
   type OrchestratorStatus,
-} from '../../../modules/orchestrator/bootstrap'
-import { ORCHESTRATOR_PERSONA_PROMPT } from '../../../modules/orchestrator/brain'
+} from '../core-modules/orchestrator/bootstrap'
+import { ORCHESTRATOR_PERSONA_PROMPT } from '../core-modules/orchestrator/brain'
 import { createEeAgentTool } from '../../cli/brain-tool'
 
 /**

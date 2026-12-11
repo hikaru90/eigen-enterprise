@@ -23,7 +23,7 @@ import {
   type ComposedAnswer,
 } from '$lib/server/qa/compose-answer'
 import { readThoughtIdFromToolArgs } from '$lib/server/validation/mcp-args'
-import { ORCHESTRATOR_PERSONA_PROMPT } from '../../../../modules/orchestrator/brain'
+import { ORCHESTRATOR_PERSONA_PROMPT } from '../../core-modules/orchestrator/brain'
 import { EmptyReplyError } from './empty-reply'
 
 const MAX_ITERATIONS = 8

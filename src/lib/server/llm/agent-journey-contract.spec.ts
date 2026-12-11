@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ORCHESTRATOR_JOURNEY_PROMPT, ORCHESTRATOR_PERSONA_PROMPT } from '../../../../modules/orchestrator/brain'
+import { ORCHESTRATOR_JOURNEY_PROMPT, ORCHESTRATOR_PERSONA_PROMPT } from '../../core-modules/orchestrator/brain'
 import { AGENT_SYSTEM_PROMPT } from './agent-loop'
 
 /**

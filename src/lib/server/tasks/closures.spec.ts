@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { memoryManifest } from '../../../../modules/memory/manifest'
-import { orchestratorManifest } from '../../../../modules/orchestrator/manifest'
+import { orchestratorManifest } from '../../core-modules/orchestrator/manifest'
 
 /**
  * Closure drift guard (plan/phase-projects-gtd.md, Risks): every completion path writes

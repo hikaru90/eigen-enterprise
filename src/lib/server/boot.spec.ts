@@ -1,5 +1,5 @@
 import type { ChatGatewayBoot } from '../../../modules/index'
-import type { OrchestratorBoot, OrchestratorStatus } from '../../../modules/orchestrator/bootstrap'
+import type { OrchestratorBoot, OrchestratorStatus } from '../core-modules/orchestrator/bootstrap'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import type { WiredKernel } from '$lib/kernel/wiring'
@@ -23,7 +23,7 @@ vi.mock('../../../modules/index', () => ({
   startCompanyModules: async () => {},
 }))
 vi.mock('$lib/server/module-hub/publish-port', () => ({ livePublishPort: () => ({}) }))
-vi.mock('../../../modules/orchestrator/bootstrap', () => ({
+vi.mock('../core-modules/orchestrator/bootstrap', () => ({
   bootstrapOrchestrator: mocks.bootstrapOrchestrator,
 }))
 
