@@ -1,11 +1,11 @@
-import { CORE_API_VERSION } from '../../../contracts/core-api-version'
+import { CORE_API_VERSION } from '../../../../../contracts/core-api-version'
 import {
   TEST_ONLY_MODULE_HUB_ORIGIN,
   TEST_ONLY_MODULE_HUB_PRIVATE_KEY_PKCS8,
-} from '../../../contracts/fixtures/module-hub-test-key'
-import { readBundle, sha256Hex } from '../../../contracts/module-bundle'
-import { manifestSha256 } from '../../../contracts/module-manifest'
-import { signReceipt, type ModuleReceiptV1 } from '../../../contracts/module-receipt'
+} from '../../../../../contracts/fixtures/module-hub-test-key'
+import { readBundle, sha256Hex } from '../../../../../contracts/module-bundle'
+import { manifestSha256 } from '../../../../../contracts/module-manifest'
+import { signReceipt, type ModuleReceiptV1 } from '../../../../../contracts/module-receipt'
 import type { HubRunAnswer } from '$lib/module-hub/contract'
 import {
   HUB_UNAVAILABLE_SENTENCE,

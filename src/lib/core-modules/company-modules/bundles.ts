@@ -1,4 +1,4 @@
-import { sha256Hex } from '../../contracts/module-bundle'
+import { sha256Hex } from '../../../../contracts/module-bundle'
 import { KernelError } from '$lib/kernel/errors'
 import type { ModuleBundles, ModuleStore } from '$lib/kernel/module-host/types'
 import { hubKernelError, type PublishPort } from './ports'

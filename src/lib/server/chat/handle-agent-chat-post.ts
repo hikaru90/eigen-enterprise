@@ -78,7 +78,7 @@ function collectErrorMessages(input: unknown): string[] {
 /**
  * THE BOUNDARY (code <-> harness <-> user): the chat entry hands the message
  * to the harness and streams the harness's reply. Application failures inside
- * the turn are the agent's to handle (modules/orchestrator/brain.ts hands them
+ * the turn are the agent's to handle (src/lib/core-modules/orchestrator/brain.ts hands them
  * back as observations). Only a failure of the harness/LLM itself — or of this
  * entry's own bookkeeping — ends the turn without the agent; the user then
  * sees ONE fixed, human message. The real error is logged server-side
@@ -375,7 +375,7 @@ export type HandleAgentChatPostOptions = {
   recordFailure: (record: ChatTurnFailureRecord) => Promise<void>
   /**
    * Proactive memory (wish 128d641d): starts, alongside the reply, the decision whether the
-   * person's typed message holds something worth keeping (modules/memory/proactive-capture.ts);
+   * person's typed message holds something worth keeping (src/lib/core-modules/memory/proactive-capture.ts);
    * settled when the reply is done. Runs for streamed member messages only.
    */
   proactiveMemory: (userId: string, text: string) => TurnProactiveCapture

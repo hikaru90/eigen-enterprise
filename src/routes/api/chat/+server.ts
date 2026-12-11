@@ -11,8 +11,8 @@ import {
   type AgentChatPostBody,
 } from '$lib/server/chat/handle-agent-chat-post'
 import { redactForLog } from '$lib/server/observability/redact-for-log'
-import { liveProactiveCaptureDeps, startProactiveCapture } from '../../../../modules/memory/proactive-capture'
-import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
+import { liveProactiveCaptureDeps, startProactiveCapture } from '../../../lib/core-modules/memory/proactive-capture'
+import { ORCHESTRATOR_AGENT_ID } from '../../../lib/core-modules/orchestrator/brain'
 
 /**
  * The nucleus chatbox (and the side panel / ⌘K, which post here) speaks

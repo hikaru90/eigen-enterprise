@@ -8,7 +8,7 @@ import {
   stripLegacyOnboardingBlocks,
 } from './legacy-onboarding-block'
 
-/** Exactly the shape modules/orchestrator wrote before round 5: block, separator, then the turn input. */
+/** Exactly the shape src/lib/core-modules/orchestrator wrote before round 5: block, separator, then the turn input. */
 const OLD_BLOCK = [
   LEGACY_ONBOARDING_BLOCK_OPEN,
   'The scripted setup is over; you now guide the owner in this chat (assisted onboarding).',

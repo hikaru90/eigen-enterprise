@@ -15,7 +15,7 @@ import {
 } from './brain'
 import { connectedReposBlock } from './repos-context'
 
-/** The repos context block's line naming its tools (modules/orchestrator/repos-context.ts). */
+/** The repos context block's line naming its tools (src/lib/core-modules/orchestrator/repos-context.ts). */
 const connectedReposPromptLine = connectedReposBlock([
   { fullName: 'acme/site', lastPushAt: null, openPulls: 0, summary: null, summaryStale: false, driveFolderId: 'f-1' },
 ])

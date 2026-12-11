@@ -5,7 +5,7 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryJourneyStore } from '$lib/kernel/playbook'
 import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext, ToolDescriptor } from '$lib/kernel/types'
-import { BRAND_TONE_DOCUMENT, WEBSITE_FOUNDING_JOURNEY } from '../../../../modules/orchestrator/brain'
+import { BRAND_TONE_DOCUMENT, WEBSITE_FOUNDING_JOURNEY } from '../../core-modules/orchestrator/brain'
 import { openWebsiteFoundingJourney, recordFoundingInterview } from './founding'
 
 /**

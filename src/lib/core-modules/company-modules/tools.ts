@@ -1,7 +1,7 @@
 import type { CompanyModules } from './service'
 import { z } from 'zod'
 import type { ToolDescriptor } from '$lib/kernel/types'
-import { MODULE_LOG_LINES } from '../../contracts/module-workload'
+import { MODULE_LOG_LINES } from '../../../../contracts/module-workload'
 import { COMPANY_MODULES_MODULE_ID } from './manifest'
 
 /**

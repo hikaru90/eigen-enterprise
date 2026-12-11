@@ -35,7 +35,7 @@ vi.mock('$lib/server/boot', async () => {
   return { appKernel: async () => index.bootstrapKernel() }
 })
 vi.mock('../../../../modules/index', () => ({ bootstrapKernel: () => kernelHolder.kernel }))
-vi.mock('../../../../modules/orchestrator/brain', () => ({
+vi.mock('../../core-modules/orchestrator/brain', () => ({
   WEBSITE_FOUNDING_JOURNEY: { kind: 'website-founding' },
 }))
 vi.mock('$lib/server/db', () => {
@@ -80,7 +80,7 @@ vi.mock('$lib/server/memory/team-questions/service', async (orig) => ({
 const doneKeys = vi.hoisted(() => ({ keys: [] as string[] }))
 vi.mock('$lib/server/dashboard/port', () => ({ getDoneKeys: async () => doneKeys.keys }))
 vi.mock('$lib/server/decisions/live', () => ({ needsYouDecisionQuestions: (userId: string) => decisions.questions(userId) }))
-vi.mock('../../../../modules/company-modules/notices-live', async () => {
+vi.mock('../../core-modules/company-modules/notices-live', async () => {
   const { moduleNotices } = await import('$lib/kernel/module-host/notices')
   return {
     liveModuleNotices: async (viewer: Parameters<typeof moduleNotices>[2]) =>

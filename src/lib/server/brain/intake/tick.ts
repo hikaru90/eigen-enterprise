@@ -2,7 +2,7 @@ import type { BrainMetaLevel, BrainQueueItem } from './types'
 
 /**
  * The brain intake on the global job-queue tick (src/lib/server/job-queue/tick.ts; plan/phase-brain-wiki.md W1):
- * 1. Memory's projects are reconciled into the intake (modules/memory/brain-report.ts: ~30 write
+ * 1. Memory's projects are reconciled into the intake (src/lib/core-modules/memory/brain-report.ts: ~30 write
  *    sites, so a diff by updated_at instead of a report at each);
  * 0. rows stored before the intake sealed at rest are sealed (./seal.ts; a no-op once done);
  * 2. `brain.meta_level` (shadow) runs for company items whose current version has no decision yet;
@@ -18,7 +18,7 @@ export async function tickBrainIntake(): Promise<void> {
     console.error('[brain-intake] sealing plain items failed', { message: err instanceof Error ? err.message : String(err) })
   }
   try {
-    const { reconcileMemoryProjects } = await import('../../../../../modules/memory/brain-report')
+    const { reconcileMemoryProjects } = await import('../../../core-modules/memory/brain-report')
     await reconcileMemoryProjects()
   } catch (err) {
     console.error('[brain-intake] project reconcile failed', { message: err instanceof Error ? err.message : String(err) })
@@ -45,7 +45,7 @@ export async function tickBrainIntake(): Promise<void> {
 export async function liveDecideMetaLevel(item: BrainQueueItem): Promise<BrainMetaLevel | null> {
   const [{ decide }, { brainMetaLevel }, { companyOwnerId, onCompanyProvider }, { withDbUser }] = await Promise.all([
     import('$lib/server/decisions/decide'),
-    import('../../../../../modules/memory/brain-report'),
+    import('../../../core-modules/memory/brain-report'),
     import('$lib/server/llm/company-provider'),
     import('$lib/server/db'),
   ])

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { InMemoryRoadmapStore } from '../../../../../../../modules/orchestrator/roadmap/store'
+import { InMemoryRoadmapStore } from '../../../../../../lib/core-modules/orchestrator/roadmap/store'
 
 const state = vi.hoisted(() => ({ store: null as unknown, admin: true }))
 
-vi.mock('../../../../../../../modules/orchestrator/roadmap/store', async (orig) => {
+vi.mock('../../../../../../lib/core-modules/orchestrator/roadmap/store', async (orig) => {
   const actual =
-    await orig<typeof import('../../../../../../../modules/orchestrator/roadmap/store')>()
+    await orig<typeof import('../../../../../../lib/core-modules/orchestrator/roadmap/store')>()
   return { ...actual, defaultRoadmapStore: () => state.store }
 })
 vi.mock('$lib/server/auth/user-role', () => ({ isUserAdmin: async () => state.admin }))

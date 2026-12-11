@@ -9,7 +9,7 @@ import {
   JourneyAwareAgentRuntime,
   WEBSITE_FOUNDING_JOURNEY,
   orchestratorAgentConfig,
-} from '../../../../modules/orchestrator/brain'
+} from '../../../lib/core-modules/orchestrator/brain'
 
 const { bootAppMock, runtimeDispatchMock, handoffDispatchMock, getDbMock, appSqlMock, createScopedDrizzleMock } =
   vi.hoisted(() => ({

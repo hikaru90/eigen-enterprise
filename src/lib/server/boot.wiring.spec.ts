@@ -9,7 +9,7 @@ import type { PersonRef, PrincipalStore } from '$lib/kernel/principals'
 import { officialSourceIds, registerOfficialModulesFromSource } from '$lib/module-host/source'
 import { COWORKER_DIRECT_TOOLS } from '../../../modules/coworkers/server/direct-tools'
 import { buildKernel } from '../../../modules/index'
-import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../../../modules/orchestrator/brain'
+import { ORCHESTRATOR_AGENT_ID, ORCHESTRATOR_DIRECT_TOOLS } from '../core-modules/orchestrator/brain'
 import { bootApp, PRODUCTION_BRAIN_TURN_CONTEXT } from './boot'
 
 /**

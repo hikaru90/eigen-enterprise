@@ -10,8 +10,8 @@ import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { coworkersDirectory } from '../../../../modules/coworkers/server/ports'
 import { driveFilesPort } from '../../../../modules/drive/ports'
-import { createMemoryTools } from '../../../../modules/memory/tools'
-import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
+import { createMemoryTools } from '../../core-modules/memory/tools'
+import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
 // Memory documents are Drive files (drizzle/0191): the live Drive keeps their bytes here.
 process.env.DRIVE_STORAGE_DIR ??= sharedTestDriveStore()

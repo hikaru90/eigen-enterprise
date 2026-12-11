@@ -3,7 +3,7 @@ import { pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core'
 /**
  * Chat gateway tables (Phase 0) — Telegram allowlist mapping external platform
  * users to kernel principals, and chat↔session mappings for the orchestrator.
- * Not wired into schema.ts; consumed only by modules/chat-gateway stores.
+ * Not wired into schema.ts; consumed only by src/lib/core-modules/chat-gateway stores.
  */
 
 export const kernelGatewayAllowlist = pgTable('kernel_gateway_allowlist', {

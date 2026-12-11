@@ -8,8 +8,8 @@ import { bindPortActivations, clearPorts, providePort } from '$lib/module-host/p
 import { sharedTestDriveStore } from '$lib/server/drive-files/test-store'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import { driveFilesPort } from '../../../../modules/drive/ports'
-import { createMemoryTools } from '../../../../modules/memory/tools'
-import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
+import { createMemoryTools } from '../../core-modules/memory/tools'
+import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
 /**
  * Shared Memory (plan/shared-memory-voice-agent-tools.md §1) on the test

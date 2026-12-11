@@ -6,8 +6,8 @@ import { InMemoryEventSink } from '$lib/kernel/events'
 import { InMemoryActivationStore } from '$lib/kernel/modules'
 import { KernelRegistry } from '$lib/kernel/registry'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
-import { createMemoryTools } from '../../modules/memory/tools'
-import { ORCHESTRATOR_AGENT_ID } from '../../modules/orchestrator/brain'
+import { createMemoryTools } from '../lib/core-modules/memory/tools'
+import { ORCHESTRATOR_AGENT_ID } from '../lib/core-modules/orchestrator/brain'
 import { createEeAgentTool } from './brain-tool'
 
 /**

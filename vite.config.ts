@@ -87,6 +87,8 @@ export default defineConfig({
       include: ['src/**/*.{ts,svelte}'],
       exclude: [
         'src/lib/paraglide/**',
+        // Moved from modules/ (wave 3c), which coverage never counted: keep the baseline as it was.
+        'src/lib/core-modules/**',
         'src/lib/components/ui/**/index.ts',
         'src/lib/components/**/*.svelte',
         'src/app.d.ts',

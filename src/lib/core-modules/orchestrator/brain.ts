@@ -333,7 +333,7 @@ export const ORCHESTRATOR_PERSONA_PROMPT = [
  * permission / approval / audit path). Still filtered per turn by activation ∩ the person's roles
  * (a member is not offered the admin ones). What belongs here: every tool the brain's own prompts
  * tell it to call (persona prompt, tool-error remediation, the connected-repos block) plus a few
- * everyday reads and writes. Keep it small — modules/orchestrator/brain.spec.ts and
+ * everyday reads and writes. Keep it small — src/lib/core-modules/orchestrator/brain.spec.ts and
  * src/lib/server/boot.wiring.spec.ts guard its size and that every name is registered.
  */
 export const ORCHESTRATOR_DIRECT_TOOLS: readonly string[] = [

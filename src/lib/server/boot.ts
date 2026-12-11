@@ -22,8 +22,8 @@ import {
   type OrchestratorBoot,
   type OrchestratorGatewayStage,
   type OrchestratorStatus,
-} from '../../../modules/orchestrator/bootstrap'
-import { ORCHESTRATOR_PERSONA_PROMPT } from '../../../modules/orchestrator/brain'
+} from '../core-modules/orchestrator/bootstrap'
+import { ORCHESTRATOR_PERSONA_PROMPT } from '../core-modules/orchestrator/brain'
 import { createEeAgentTool } from '../../cli/brain-tool'
 
 /**
@@ -79,7 +79,7 @@ export type BrainTurnContext = 'none' | 'wiki'
  * user message and stayed in the conversation, so it was re-sent once per earlier turn on every
  * model call — the largest share of the ~50k tokens per call. Reading the wiki needs no model, so the
  * brain now reads it on demand: brain.wiki_index / brain.wiki_search / brain.wiki_read are pinned
- * direct tools and the persona prompt says to look there first (modules/orchestrator/brain.ts).
+ * direct tools and the persona prompt says to look there first (src/lib/core-modules/orchestrator/brain.ts).
  * Back to the block on every turn is this one line: 'none' → 'wiki'.
  */
 export const PRODUCTION_BRAIN_TURN_CONTEXT: BrainTurnContext = 'none'

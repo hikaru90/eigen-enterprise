@@ -88,7 +88,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
 
     const { messagesDeps, messagesHub } = await import('../../../../modules/messages/live')
     const { createMessagesTools } = await import('../../../../modules/messages/tools')
-    const { createTaskTools } = await import('../../../../modules/memory/task-tools')
+    const { createTaskTools } = await import('../../core-modules/memory/task-tools')
     deps = await messagesDeps()
     registry = new KernelRegistry({ principalScope: livePrincipalScope })
     for (const t of createMessagesTools({ deps: async () => deps, push: () => {} })) registry.register(t)

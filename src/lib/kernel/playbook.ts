@@ -9,7 +9,7 @@ import { kernelJourneys } from '$lib/server/db/journey.schema'
  * The journey primitive (kernel): a declarative, versioned JourneySpec plus
  * its durable state store. The spec describes WHAT a company journey collects
  * and WHICH artifact tools fire when a step completes; the journey driver
- * (the orchestrator's journey-aware runtime in modules/orchestrator/brain.ts)
+ * (the orchestrator's journey-aware runtime in src/lib/core-modules/orchestrator/brain.ts)
  * owns WHEN — it injects the rendered context into the conversation, detects
  * the deterministic step markers, and executes artifact tools through the
  * kernel registry (permissions/approvals/audit apply there, not here).

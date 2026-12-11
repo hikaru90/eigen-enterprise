@@ -1,7 +1,7 @@
 import type { LayoutServerLoad } from './$types'
 import { error, redirect } from '@sveltejs/kit'
 import { appKernel } from '$lib/server/boot'
-import { MEMORY_MODULE_ID } from '../../../../../modules/memory/manifest'
+import { MEMORY_MODULE_ID } from '../../../../lib/core-modules/memory/manifest'
 
 /**
  * The Memory module page (phase-cohesion §3): one page with Tasks, Projects,

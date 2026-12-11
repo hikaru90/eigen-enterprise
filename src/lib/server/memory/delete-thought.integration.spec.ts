@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MemoryRoadmapStore } from '../../../../modules/orchestrator/roadmap/store'
+import { MemoryRoadmapStore } from '../../core-modules/orchestrator/roadmap/store'
 
 /**
  * "Delete" on a thought removes it for good — not an archive — and takes

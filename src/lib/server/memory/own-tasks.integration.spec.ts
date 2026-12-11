@@ -5,8 +5,8 @@ import { KernelRegistry } from '$lib/kernel/registry'
 import type { ToolContext } from '$lib/kernel/types'
 import { livePrincipalScope } from '$lib/server/kernel/principal-scope'
 import type { OwnTaskView } from '$lib/server/memory/own-tasks'
-import { createMemoryTools } from '../../../../modules/memory/tools'
-import { ORCHESTRATOR_AGENT_ID } from '../../../../modules/orchestrator/brain'
+import { createMemoryTools } from '../../core-modules/memory/tools'
+import { ORCHESTRATOR_AGENT_ID } from '../../core-modules/orchestrator/brain'
 
 /**
  * Contribute e9490497 end to end on the test database: the company brain, acting

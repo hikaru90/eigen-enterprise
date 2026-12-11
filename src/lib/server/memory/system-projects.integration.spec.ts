@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MemoryRoadmapStore } from '../../../../modules/orchestrator/roadmap/store'
+import { MemoryRoadmapStore } from '../../core-modules/orchestrator/roadmap/store'
 
 /**
  * The Roadmap is a system project (P-4): it can't be dismissed or deleted by

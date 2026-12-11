@@ -20,7 +20,7 @@ vi.mock('$lib/server/boot', () => ({
   }),
 }))
 
-vi.mock('../../../../../modules/orchestrator/brain', () => ({
+vi.mock('../../../../lib/core-modules/orchestrator/brain', () => ({
   ORCHESTRATOR_AGENT_ID: 'orchestrator',
 }))
 

@@ -5,8 +5,8 @@ import { resolveCompanyIdentity, type CompanyIdentity } from '$lib/server/compan
 import { companyProfileStore } from '$lib/server/company/store'
 import { getDb } from '$lib/server/db'
 import { kernelJourneys } from '$lib/server/db/journey.schema'
-import { WEBSITE_FOUNDING_JOURNEY } from '../../../../modules/orchestrator/brain'
-import { journeyProgressFrom } from '../../../../modules/orchestrator/onboarding-context'
+import { WEBSITE_FOUNDING_JOURNEY } from '../../core-modules/orchestrator/brain'
+import { journeyProgressFrom } from '../../core-modules/orchestrator/onboarding-context'
 import { owleryResultSource, websiteResultSource, type ResultSource } from './overview'
 
 /**

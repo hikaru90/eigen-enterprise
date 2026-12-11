@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { createBundle, forbiddenBundlePath, type BundleFile } from '../../contracts/module-bundle'
-import { MODULE_MANIFEST_FILE, parseModuleManifestYaml, type ModuleManifestV1 } from '../../contracts/module-manifest'
+import { createBundle, forbiddenBundlePath, type BundleFile } from '../../../../contracts/module-bundle'
+import { MODULE_MANIFEST_FILE, parseModuleManifestYaml, type ModuleManifestV1 } from '../../../../contracts/module-manifest'
 import { KernelError } from '$lib/kernel/errors'
 import { spawnGit, type GitAuthor, type GitRunner } from '$lib/server/gitstore/engine'
 

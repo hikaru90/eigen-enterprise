@@ -76,7 +76,7 @@ export async function setUpEvalCompany(
   await registerOfficialModulesFromSource(boot.kernel)
   const { seedCompany } = await import('./fixture/seed')
   const seeded = await seedCompany(f, { anchor: opts.anchor, enrichThoughts: opts.enrichThoughts, registry: boot.kernel.registry })
-  const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')
+  const { ORCHESTRATOR_AGENT_ID } = await import('../../src/lib/core-modules/orchestrator/brain')
   const surfaces = {} as Record<MemberKey, string[]>
   for (const [key, userId] of Object.entries(seeded.member) as Array<[MemberKey, string]>) {
     // Everything the brain reaches for this person: the pinned core plus every tool behind `ee`
@@ -153,7 +153,7 @@ export async function execAsMember(boot: AppBoot, userId: string, tool: string, 
   const { randomUUID } = await import('node:crypto')
   const { withEvalDb } = await import('../harness/eval-context')
   const { delegatedPrincipal } = await import('$lib/kernel/principals')
-  const { ORCHESTRATOR_AGENT_ID } = await import('../../modules/orchestrator/brain')
+  const { ORCHESTRATOR_AGENT_ID } = await import('../../src/lib/core-modules/orchestrator/brain')
   const person = await requirePerson(userId)
   return withEvalDb(userId, () =>
     boot.kernel.registry.execute(tool, input, {

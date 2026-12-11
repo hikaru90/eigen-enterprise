@@ -1,8 +1,8 @@
 import { KernelError } from '$lib/kernel/errors'
 import { APACHE_LICENSE_TEXT, MODULE_SDK_SOURCES } from '$lib/kernel/module-host/sdk-sources'
-import { CORE_API_VERSION } from '../../contracts/core-api-version'
-import { moduleIdSchema, parseModuleManifestYaml } from '../../contracts/module-manifest'
-import { CORE_API_TOOL_NAMES } from '../../contracts/sdk/core-api'
+import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
+import { moduleIdSchema, parseModuleManifestYaml } from '../../../../contracts/module-manifest'
+import { CORE_API_TOOL_NAMES } from '../../../../contracts/sdk/core-api'
 
 /**
  * `modules.scaffold` (plan/phase-upgrades-u2.md §8, §4.7, D9): a new module's

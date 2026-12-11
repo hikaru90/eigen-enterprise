@@ -25,7 +25,7 @@ import { buildOverview, type Overview } from '$lib/server/overview/overview'
 import { humanContext, overviewResultSources } from '$lib/server/overview/sources'
 import { dashboardPatterns } from '$lib/server/patterns/dashboard-read'
 import { updateNotice, type UpdateNotice } from '$lib/server/settings/update-notice'
-import { liveModuleNotices } from '../../../../modules/company-modules/notices-live'
+import { liveModuleNotices } from '../../core-modules/company-modules/notices-live'
 import { coworkerNoticesFor } from './coworker-notices'
 
 /** How many recent agent actions the dashboard shows; Assistant › Activity holds the rest. */

@@ -19,7 +19,7 @@ vi.mock('$lib/server/auth/user-role', () => ({
 }))
 // The registry, reduced to what this page needs: the real reminders.* tools, the person as the writer.
 vi.mock('$lib/server/boot', async () => {
-  const { createReminderTools } = await import('../../../../../../modules/memory/reminder-tools')
+  const { createReminderTools } = await import('../../../../../lib/core-modules/memory/reminder-tools')
   const tools = createReminderTools({
     deps: async () => holder.deps as ReminderDeps,
     writerOf: async (ctx: ToolContext) => ({ kind: 'self', userId: ctx.principal.id }),

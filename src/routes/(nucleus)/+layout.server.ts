@@ -12,7 +12,7 @@ import { speechToTextReadiness } from '$lib/server/llm/speech-readiness'
 import { companyIdentity } from '$lib/server/overview/sources'
 import { loadCallWaitingAlertsEnabled } from '$lib/server/settings/notification-settings'
 import { buildShellNav, type ShellData } from '$lib/shell/nav'
-import { ASSISTANT_MODULE_ID } from '../../../modules/assistant/manifest'
+import { ASSISTANT_MODULE_ID } from '../../lib/core-modules/assistant/manifest'
 
 /**
  * The app shell's data for signed-in pages: the company's name and logo
