@@ -142,6 +142,7 @@
       "modelName",
       "shownModel"
     ],
+    "$lib/coworkers/open-profile": ["COWORKER_PROFILE_EVENT", "openCoworkerProfile"],
     "$lib/domains/contract": [
       "DOMAIN_STATES",
       "MAIL_READY_STATES",
