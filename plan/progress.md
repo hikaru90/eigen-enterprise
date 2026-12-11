@@ -7,7 +7,7 @@ Format: newest entries on top. Every milestone gets: what shipped, commit refs, 
 - Shipped: recap notification deep-link (2552fdd6), hosted Connect through Cloud's relay with no Sign-in apps pointers (6b3ed550), Social sort by planned date + edit files afterwards (3b58af09, 61a2ab4a), stale microphone choice (a89212a9). Workstream entries below.
 - Gate fixes on the way: core-api lock + host surface regenerated, plan/parity-debt.md 571→575 entry points (debt 0). One e2e flake (brand-picker ECONNRESET on a request-context POST) passed on rerun.
 - **OAuth root cause outside the code:** `connect.eigenenterprise.app` fell under the `*.eigenenterprise.app` wildcard (hosting server 159.195.209.90) instead of Cloud (178.104.216.99). The owner added an explicit A record. **Still open (owner):** attach `https://connect.eigenenterprise.app` to the Cloud app in Coolify and redeploy (Traefik answered 503 "no available server" at 10:40). Then register the Google redirect URI `https://connect.eigenenterprise.app/api/hub/connect/google/callback`.
-- Open for Cloud: re-registering an install with a new key answers 409 and the instance can't recover alone (needs an Ops clear).
+- Cloud ad43d1c: Ops → Sign-in apps lists connected installs with Forget / Revoke / Allow again; the 409 names that fix. Also fixed: Cloud answered 500 instead of 403/409 on register (unawaited handleExisting). A box never pairs its id with a new key (a missing key stops it with an identity error), so the instance side needed no change.
 
 ## 2026-12-11 — Daily recap notification lands on the recap section (wish 2552fdd6, on branch, not released)
 
