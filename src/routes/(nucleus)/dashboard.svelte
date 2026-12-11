@@ -224,6 +224,8 @@
 
   const title = $derived(greetingName ? m.dashboard_title_named({ name: greetingName }) : m.dashboard_title())
 
+  /** A section whose read failed (dashboard.inbox `failed`): its card shows the error, the rest still loads. */
+  const failureOf = (id: SectionId) => inbox.failed.find((f) => f.section === id)
   const moduleOn = (id: string) => overview.modules.some((mod) => mod.id === id && mod.active)
   /** Whether a section has a place on this dashboard at all: its module is on (Today: and something is on today). */
   const available = (id: SectionId): boolean => {
@@ -233,11 +235,11 @@
       case 'brain':
         return moduleOn('memory')
       case 'today':
-        return inbox.today !== null && inbox.today.events.length > 0
+        return failureOf(id) !== undefined || (inbox.today !== null && inbox.today.events.length > 0)
       case 'recap':
-        return inbox.recap !== null
+        return failureOf(id) !== undefined || inbox.recap !== null
       default:
-        return inbox[id] !== null
+        return failureOf(id) !== undefined || inbox[id] !== null
     }
   }
   const sectionName: Record<SectionId, () => string> = {
@@ -535,6 +537,12 @@
     {#each shownSections as id (id)}
       {#if id === 'needs_you'}
         {@render frame('needs_you', needsYou, needsYouBody)}
+      {:else if failureOf(id)}
+        {@const failure = failureOf(id)!}
+        {#snippet failedBody()}
+          <ErrorNotice testid="dashboard-section-error-{id}" error={failure.error} agent={failure.agent} />
+        {/snippet}
+        {@render frame(id, null, failedBody)}
       {:else if id === 'messages' && inbox.messages}
         {@const messages = inbox.messages}
         {#snippet messagesBody()}

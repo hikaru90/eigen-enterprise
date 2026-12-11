@@ -6102,6 +6102,7 @@
   "domains_renews": "Verlängert sich am {date}",
   "domains_runs_out": "Läuft am {date} aus (Verlängerung aus)",
   "domains_own_dns": "In deinem eigenen DNS",
+  "domains_hosted_source": "Kostenlose Adresse von eigenEnterprise · DNS-Einträge werden für dich geschrieben",
   "domains_attempted_register_failed": "Die gekaufte Domain {name} registrieren (die Control Plane hat einen Fehlschlag gemeldet)",
   "domains_check_now": "Jetzt prüfen",
   "domains_no_hostnames": "Noch keine Hostnamen nutzen diese Domain.",

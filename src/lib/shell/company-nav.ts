@@ -10,10 +10,16 @@
 import type { Pathname } from '$app/types'
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import { m } from '$lib/paraglide/messages.js'
+import type { Locale } from '$lib/paraglide/runtime'
+
+/** Message options: a locale other than the ambient one (quick search names sections in the caller's). */
+type In = { locale?: Locale }
 
 export type CompanySection = {
   id: string
   name: string
+  /** The name in a given language (search.quick, read on the server in the caller's UI language). */
+  nameIn: (locale: Locale) => string
   href: Pathname
   /** Further path prefixes that belong to this section (its pages that are not below `href`). */
   match?: readonly Pathname[]
@@ -22,36 +28,37 @@ export type CompanySection = {
 /** A section whose name is read in the current locale each time (Paraglide), not frozen at import. */
 const section = (
   id: string,
-  name: () => string,
+  name: (o: In) => string,
   href: Pathname,
   match?: readonly Pathname[],
 ): CompanySection => ({
   id,
   get name() {
-    return name()
+    return name({})
   },
+  nameIn: (locale: Locale) => name({ locale }),
   href,
   ...(match ? { match } : {}),
 })
 
 export const COMPANY_SECTIONS: readonly CompanySection[] = [
   // The company's name and logo (top left of the app) — owner and admins.
-  section('company', () => m.nav_company_profile(), '/settings/company'),
-  section('members', () => m.nav_company_members(), '/settings/members'),
+  section('company', (o) => m.nav_company_profile({}, o), '/settings/company'),
+  section('members', (o) => m.nav_company_members({}, o), '/settings/members'),
   // Who reports to whom, people and AI co-workers (plan/phase-ai-coworkers.md C5) — every member;
   // a seat's profile is below it (/settings/org/[id]).
-  section('org', () => m.nav_company_org(), '/settings/org'),
+  section('org', (o) => m.nav_company_org({}, o), '/settings/org'),
   // AI Co-workers is a Company section, not a sidebar entry of its own (Contribute d432ec2c,
   // 2026-12-03): its page keeps its address (/coworkers) and wears the Company header;
   // /settings/coworkers still redirects there.
-  section('coworkers', () => m.nav_company_coworkers(), '/coworkers'),
+  section('coworkers', (o) => m.nav_company_coworkers({}, o), '/coworkers'),
   // Brand is company identity (Contribute 8a2ddc1d, 2026-12-03): out of Settings, into Company;
   // its pages keep their address (/brand and below).
-  section('brand', () => m.nav_company_brand(), '/brand'),
+  section('brand', (o) => m.nav_company_brand({}, o), '/brand'),
   // The company brain is a Company tab, "Firmengehirn" in German (owner, 2026-12-04): it used to sit
   // under Projects' frame, so the Ask bar's brain icon seemed to land on Projects. Its pages keep their
   // addresses (/m/memory/capture and below, /m/memory/overview, /m/memory/settings) — nothing to redirect.
-  section('brain', () => m.brain_title(), '/m/memory/capture', [
+  section('brain', (o) => m.brain_title({}, o), '/m/memory/capture', [
     '/m/memory/overview',
     '/m/memory/settings',
   ]),

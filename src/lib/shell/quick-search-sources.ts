@@ -1,6 +1,7 @@
 import { canOpen, type Capabilities } from '$lib/access/capabilities'
 import type { QuickSearchEntry } from '$lib/kernel/search-tools'
 import { moduleHref, PLUGIN_ROUTES } from '$lib/plugins/routes'
+import { m } from '$lib/paraglide/messages.js'
 import { locales, type Locale } from '$lib/paraglide/runtime'
 import { COMPANY_SECTIONS } from './company-nav'
 import { moduleName } from './module-name'
@@ -75,13 +76,21 @@ export function buildQuickSearchEntries(input: {
     })
   const moduleIds = new Set(input.manifests.map((m) => m.id))
 
+  // Feature titles in the caller's UI language, like module titles (the nav catalogs' own messages).
+  const inLocale = { locale: input.locale }
+  const companyLabel = m.nav_company({}, inLocale)
+  const settingsLabel = m.nav_settings({}, inLocale)
+  const shellItems = buildShellNav(input.manifests, input.activations, capabilities).items.filter(
+    (item) => !moduleIds.has(item.id) && item.id !== 'company',
+  )
   const features = [
-    // The sidebar's own entries that are not modules (AI Co-workers, Company, Settings).
-    ...buildShellNav(input.manifests, input.activations, capabilities)
-      .items.filter((item) => !moduleIds.has(item.id) && item.id !== 'company')
-      .flatMap((item) => page('feature', item.name, item.href, null)),
-    ...COMPANY_SECTIONS.flatMap((s) => page('feature', s.name, s.href, 'Company')),
-    ...SETTINGS_SECTIONS.flatMap((s) => page('feature', s.name, s.href, 'Settings')),
+    // The sidebar's own entries that are not modules or Company: today only Settings.
+    ...shellItems.flatMap((item) => {
+      if (item.id !== 'settings') throw new Error(`search.quick: no localised title for the shell entry ${item.id}.`)
+      return page('feature', settingsLabel, item.href, null)
+    }),
+    ...COMPANY_SECTIONS.flatMap((s) => page('feature', s.nameIn(input.locale), s.href, companyLabel)),
+    ...SETTINGS_SECTIONS.flatMap((s) => page('feature', s.nameIn(input.locale), s.href, settingsLabel)),
   ]
 
   const people: QuickSearchEntry[] = [
@@ -107,7 +116,7 @@ export function buildQuickSearchEntries(input: {
   const brain: QuickSearchEntry = {
     kind: 'brain',
     id: 'brain',
-    title: 'Company brain',
+    title: m.brain_title({}, inLocale),
     subtitle: null,
     href: COMPANY_BRAIN_HREF,
   }

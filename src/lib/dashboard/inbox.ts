@@ -8,6 +8,21 @@ import { z } from 'zod'
 
 const item = { href: z.string(), at: z.string().nullable() }
 
+/** The inbox sections read through module tools; each loads on its own (one failing never hides the rest). */
+export const INBOX_SECTIONS = ['messages', 'coworkers', 'calls', 'today', 'email', 'drive', 'recap', 'security'] as const
+export type InboxSection = (typeof INBOX_SECTIONS)[number]
+
+/** The one error shape (`$lib/errors/agent-report` ErrorReport) as a schema: the person's sentence + the agent half. */
+const agentReportSchema = z.object({
+  attempted: z.string(),
+  tool: z.string().optional(),
+  input: z.unknown().optional(),
+  code: z.string().optional(),
+  details: z.unknown().optional(),
+  cause: z.string().optional(),
+  nextSteps: z.array(z.string()),
+})
+
 export const inboxSchema = z.object({
   messages: z
     .object({
@@ -74,5 +89,10 @@ export const inboxSchema = z.object({
       href: z.string(),
     })
     .nullable(),
+  /**
+   * Sections whose read failed: shown as an error in that section's card (the section itself is
+   * null), logged on the server. A failure is visible, never an empty section.
+   */
+  failed: z.array(z.object({ section: z.enum(INBOX_SECTIONS), error: z.string(), agent: agentReportSchema })),
 })
 export type Inbox = z.infer<typeof inboxSchema>

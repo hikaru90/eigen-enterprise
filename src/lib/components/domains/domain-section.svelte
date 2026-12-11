@@ -134,7 +134,7 @@
           {/if}
           · <span data-testid="domain-state">{STATE_LABEL[domain.bought.state]}</span>
         {:else if domain.source === 'hosted'}
-          Free address from eigenEnterprise · DNS records written for you
+          {m.domains_hosted_source()}
         {:else}
           {m.domains_own_dns()}
         {/if}

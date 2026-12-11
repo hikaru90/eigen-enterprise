@@ -31,6 +31,7 @@ async function asCompanyOwner<T>(fn: (owner: string) => Promise<T>): Promise<T> 
 function choiceOf<C extends string>(r: DecisionResult<C>, kind: string): C {
   if (r.outcome === 'decided') return r.choice
   if (r.outcome === 'observed' && r.jev) return r.jev.choice
+  if (r.outcome === 'observed' && r.jevError) throw new Error(`${kind}: Jev gave no answer (${r.jevError}).`, { cause: r.jevError })
   throw new Error(`${kind}: Jev gave no answer.`)
 }
 

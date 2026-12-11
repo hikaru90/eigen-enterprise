@@ -22,7 +22,7 @@ function deps(active: string[], answers: Record<string, (input: Record<string, u
 describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
   it('a switched-off module is null and its tools are never run', async () => {
     const d = deps([], {})
-    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null })
+    expect(await buildInbox(d)).toEqual({ messages: null, coworkers: null, calls: null, today: null, email: null, drive: null, recap: null, security: null, failed: [] })
     expect(d.calls).toEqual([])
   })
 
@@ -179,5 +179,24 @@ describe('buildInbox (dashboard.inbox, wish 57d4249f)', () => {
     const d = deps(['recap'], { 'recap.latest': () => latest })
     expect((await buildInbox(d)).recap).toEqual(latest)
     expect(d.calls).toEqual(['recap.latest'])
+  })
+
+  it('a section whose read throws is reported in failed (its card shows the error); the other sections still load', async () => {
+    const latest = { enabled: true, timeZone: null, latest: null, nextAt: null }
+    const d = deps(['drive', 'recap'], {
+      'drive.list': () => {
+        throw new Error('drive store down')
+      },
+      'recap.latest': () => latest,
+    })
+    const inbox = await buildInbox(d)
+    expect(inbox.recap).toEqual(latest)
+    expect(inbox.drive).toBeNull()
+    expect(inbox.failed).toHaveLength(1)
+    expect(inbox.failed[0]).toMatchObject({
+      section: 'drive',
+      error: expect.any(String),
+      agent: expect.objectContaining({ tool: 'dashboard.inbox', cause: expect.stringContaining('drive store down') }),
+    })
   })
 })

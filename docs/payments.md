@@ -84,21 +84,20 @@ Each successful platform call debits only **provider-reported** `usage.cost` (no
 
 The self-hosted service accounts (`SERVICE_API_KEY_EUROUTER` with `LLM_BASE_URL`, `SERVICE_API_KEY_OPENROUTER` with `OPENROUTER_BASE_URL`) were removed in CB1: paste that key under Settings → AI provider → Advanced.
 
-## User BYOK env fallbacks
+## Self-hosted endpoint in the environment
 
-When the owner saved no key under Settings → AI provider → Advanced:
+When the owner saved no endpoint under Settings → AI provider → Advanced, a self-hosted install may set it in the environment instead:
 
-| Variable                                     | Provider                   |
-| -------------------------------------------- | -------------------------- |
-| `LLM_BASE_URL` + `LLM_API_KEY`               | EUrouter                   |
-| `OPENROUTER_BASE_URL` + `OPENROUTER_API_KEY` | OpenRouter (including STT) |
+| Variable                       | Provider                                  |
+| ------------------------------ | ----------------------------------------- |
+| `LLM_BASE_URL` + `LLM_API_KEY` | Own endpoint (any OpenAI-compatible base) |
 
-Saved DB credentials always take priority over env for BYOK.
+Missing either one fails loud with an explicit "not configured" error. Saved DB credentials always take priority. There is no `OPENROUTER_*` environment variable: an OpenRouter key must be connected or saved under Settings → AI provider.
 
 ## Speech-to-text (dictation)
 
 - **eigenInference:** the speech-to-text slot on `PLATFORM_LLM_*`.
-- **Own key:** the owner's saved OpenRouter key (or the `OPENROUTER_*` env fallback only if unset).
+- **Own key:** the owner's saved OpenRouter key (no environment variable).
 
 ## RLS and database roles
 

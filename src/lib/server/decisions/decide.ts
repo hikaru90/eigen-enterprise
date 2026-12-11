@@ -57,7 +57,13 @@ export type DecisionResult<C extends string> =
       jev: JevView<C> | null
     })
   | (Base & { outcome: 'pending'; pending: true; questionId: string })
-  | (Base & { outcome: 'observed'; act: false; jev: JevView<C> | null })
+  | (Base & {
+      outcome: 'observed'
+      act: false
+      jev: JevView<C> | null
+      /** Why Jev gave no answer (the decision log's jevError, e.g. a timeout); set only when jev is null. */
+      jevError?: string
+    })
 
 export type DecideDeps = {
   ask: typeof llmDecide
@@ -233,7 +239,9 @@ async function settle<I, C extends string>(
     if ('none' in judged) {
       if (!jev.ok) console.error(`[decisions] ${kind.id} (shadow): Jev gave no answer`, message(jev.error))
       const decisionId = await deps.store.insert({ ...row, outcome: 'observed' })
-      return { ...base, outcome: 'observed', act: false, jev: jev.ok ? jev.jev : null, decisionId }
+      return jev.ok
+        ? { ...base, outcome: 'observed', act: false, jev: jev.jev, decisionId }
+        : { ...base, outcome: 'observed', act: false, jev: null, jevError: message(jev.error), decisionId }
     }
     assertInSet(kind, judged.choice, 'The current judge')
     if (!jev.ok) console.error(`[decisions] ${kind.id} (shadow): Jev gave no answer; the current judge's stands`, message(jev.error))

@@ -126,4 +126,13 @@ describe('buildQuickSearchEntries', () => {
     expect(build('owner', 'en').find((x) => x.title === 'Messages')?.aliases).toEqual(['Nachrichten'])
     expect(en).toBeUndefined()
   })
+
+  it('a de reader sees pages, Settings and Company sections and the brain in German too', () => {
+    const de = build('owner', 'de')
+    expect(de.find((x) => x.href === '/settings' && x.subtitle === null)?.title).toBe('Einstellungen')
+    expect(de.filter((x) => x.kind === 'feature' && x.href.startsWith('/settings/') && x.href !== '/settings/company' && x.href !== '/settings/members' && x.href !== '/settings/org').every((x) => x.subtitle === 'Einstellungen')).toBe(true)
+    expect(de.find((x) => x.href === '/settings/org')?.subtitle).toBe('Firma')
+    expect(de.find((x) => x.kind === 'brain')?.title).toBe('Firmengehirn')
+  })
 })
+
