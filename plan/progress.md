@@ -2,6 +2,19 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: vendorable UI kit (H1) merged (`0a9fb353`, not pushed, not run)
+
+- **`scripts/sdk-vendor.mjs` (now async) makes the vendored SDK self-contained.**
+  - The UI kit's `$lib` imports are followed and copied to `vendor/eigen-sdk/official/ui/core/<core path>`, rewritten to relative paths.
+  - The island shims (`src/lib/module-kit/shims/*`) are vendored, and the template's tsconfig paths and vitest alias point at them.
+  - Paraglide is generated from `project.inlang` with only the keys the vendored files use (6). This needs the core's `node_modules` plus jsdelivr, as `npm run check` already does.
+  - Bounds: `src/lib/**` without server code, at most 40 files / 160 KB. Each copied file is listed in `core/manifest.json` with its sha256.
+  - The dirty check now also covers `src/lib`, `contracts/official-module.ts`, `project.inlang` and `messages`.
+  - Size: 36 files, ≈260 KB (of which paraglide's runtime is 81 KB).
+- **Template:** svelte-check, plus vitest `unit` (node) and `components` (Chromium) projects.
+- **Re-ran `scripts/module-extract.sh recap`:** it succeeded (18 commits, new vendoring).
+- **Shell contributions (H2) merged before it:** the core API contract was regenerated with 0 changes (762 tools, 96 events), and the host surface regenerated (`a3fb27a5`). `substrate.watchdog_restarted` is filed under website (as before) but emitted by core code. Moving it changes the contract, so it waits for a core-api bump.
+
 ## 2026-12-11 — Module repos: shell contributions (merged on main, not pushed, not run)
 
 - **What:** every official module (release.json) publishes `published/shell.ts` — plugin routes, icon (a lucide name from `SHELL_ICONS`), owner blurb, emitted events — typed by `contracts/sdk/official/shell.ts`, byte-copied to `contracts/sdk/official/published/<id>/`, collected in `PUBLISHED_SHELL`. `plugins/routes.ts`, `shell/module-icon.ts`, `shell/module-copy.ts` and `kernel/event-catalog.ts` keep only core entries and merge the published ones (a duplicate throws). New `src/lib/shell/published-shell.spec.ts` derives the list from `official-modules.mjs`.
