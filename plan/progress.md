@@ -2,6 +2,28 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos wave 5: messages on the SDK (branch `t3/messages-sdk-move`; not merged, not run)
+
+- **messages imports only `eigen-sdk/*`, its own files and npm packages** (specs included; row in `modules/sdk-boundary.spec.ts`). It also uses the published subpaths `eigen-sdk/official/published/{calls,coworkers}/…` (as contribute does).
+- **Context:** `modules/messages/context.ts` (contacts pattern); `official.ts` binds it in `tools`/`ports`/`start`. `live.ts` wires everything through ctx services: own tables on `ctx.data.db()` (LISTEN `ee_messages` there too), directory, auth, audit, access, chat images, embeddings, push, LLM (voice summaries), Drive through port `drive.files`, background tick + brain backfill.
+- **Calls (decision kept):** messages never imports Calls. The header's button is the embed `calls.call-button`, loaded in `+page.server.ts` (`embedsOf(ctx).load`) and placed with the kit's `ModuleEmbed`, props `{ kind, contextId }`, remounted per conversation (`{#key}`). `ModuleEmbed` gained `props` (merged into the embed's `data` once mounted; the server render has none). Call lines use `callLineLabel` from Calls' published format. Live-call state is no longer read by Messages (the embed reads `calls.live`).
+- **Moved / published:**
+  - `$lib/ports/messages` → `modules/messages/published/ports.ts` (+ SDK copy), with the reply-quote types inlined (a published file imports nothing); the core re-exports it.
+  - `$lib/messages/composer` and `resumable-stream` → published (Drive's endpoints and the mail inbox still use them through the core's re-exports).
+  - `quote`, `emoji` (+ specs) → the module. `handles` → the module (co-workers' slug from the published co-workers handle); **the core's `$lib/messages/handles` stays as a copy for the co-workers module's triggers** until co-workers moves (both files say "change both").
+  - `presence.ts` / `presence-dot.svelte` **stay core** (the shell's presence; already vendored via PresenceStack); the kit re-exports them (`PresenceDot`, `presenceLabel`, `applyPresence`, `presenceIn`).
+- **Decision: the co-worker profile panel stays core.** It cannot go through the kit (its types reach `$lib/server/*`) and co-workers provides no embed yet. The nucleus layout renders it on a window event; Messages calls the kit's `openCoworkerProfile(id)` (`$lib/coworkers/open-profile.ts`). Same panel, same place.
+- **SDK extended in place (marked "messages on the SDK"):** `directoryOf(ctx).people()`; `ctx.push.hasDevice/clear` + `badge`; `embeddingsOf(ctx)`; `ctx.ports.onChange`; `backgroundOf(ctx).outsideRequest`; `toolErrorStatus` (host `problemStatus`); `isViaBrain`; the brain report schema + `parseBrainItemReport` and the where parser moved into the SDK (core re-exports); `presenceOf(ctx).closureToasts` (the heartbeat's task-close toasts, `CLOSURE_CURSOR_ERROR`); manifest `brain.kinds`; test kernel `bindTestPageActions`, push doubles, test `problemStatus`. Kit: `ModuleEmbed`, `replaceState`, `formerMemberLabel`, `isSendKey`, presence views, `openCoworkerProfile`. Island payload types moved to `src/lib/module-host/embed-payload.ts` so the kit vendors no host server code. CATALOG.md rows updated.
+- **Data:** messages' 9 tables (0108/0111/0205/0208) adopted into `mod_messages` (`LEGACY_MODULE_TABLES`, `modules/messages/schema.ts`); no FK to `"user"`, so **no memberRemoved hook** (nothing cascaded before either). Export rules unchanged (the plan maps adopted tables). pgvector's type/operator qualified as `public.` in the semantic search (the module role's search_path is `mod_messages` only). `drizzle/next-release/messages_adoption_contract.sql` + README row: **not ready until the core's remaining readers move to Messages' ports** (access store, activity patterns, speech samples, export rules, co-workers' schema FKs); `src/lib/server/db/messages.schema.ts` stays for them (says "change both").
+- **Strings:** `modules/messages/messages.ts` (197 keys); 195 removed from `messages/{en,de}.json`; `coworkers_ai_mark_title`, `coworkers_profile` copied (core still uses them).
+- **Kit vendoring (scratch template):** ✓ 105 SDK files + 118 core files (bound 128 / 352 KB).
+- **Behaviour differences (announced):** with Calls switched off or not loaded, the DM/channel header shows no call button (before: the core component always rendered). Messages' specs now run against the SDK test kernel: `access-port.spec` uses `memoryAccess()` instead of the core's real access service, `depth.spec` a chat-image double instead of sharp (the core's own specs keep covering both).
+- **Open / gaps:**
+  - Nested embed (`ModuleEmbed` inside the messages island) is untested; `calls.call-button` must exist in Calls (the parallel run) and read `data.kind` / `data.contextId`; with Calls loaded but no such embed, the page load throws (loud, by design).
+  - Drive publishes no port types: `modules/messages/drive-port.ts` declares the part of `drive.files` Messages calls.
+  - `src/lib/server/coworkers/turns.integration.spec.ts` now binds messages' context from the host services (not run).
+  - Not run: tests, check, lint (owner rule).
+
 ## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
 
 - **SDK only:** no messages or calls code moved; those are separate runs. Every piece has a row in `contracts/sdk/official/CATALOG.md`; appends are marked "wave 5 groundwork".
