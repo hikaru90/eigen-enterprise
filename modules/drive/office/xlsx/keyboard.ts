@@ -1,5 +1,5 @@
-import type { Range } from '$lib/office/xlsx/ref'
-import type { SheetData } from '$lib/office/xlsx/workbook'
+import type { Range } from 'eigen-sdk/official/office/xlsx/ref'
+import type { SheetData } from 'eigen-sdk/official/office/xlsx/workbook'
 import {
   ctrlARange,
   jumpEdge,

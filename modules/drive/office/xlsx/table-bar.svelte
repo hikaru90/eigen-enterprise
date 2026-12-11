@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { ExcelTable, UpdateTableOp } from '$lib/office/xlsx/tables'
+  import type { ExcelTable, UpdateTableOp } from 'eigen-sdk/official/office/xlsx/tables'
   import TableIcon from '@lucide/svelte/icons/table'
   import { m } from '$lib/paraglide/messages.js'
-  import { rangeName } from '$lib/office/xlsx/ref'
-  import { isBuiltinTableStyle, TABLE_STYLE_PRESETS } from '$lib/office/xlsx/tables'
+  import { rangeName } from 'eigen-sdk/official/office/xlsx/ref'
+  import { isBuiltinTableStyle, TABLE_STYLE_PRESETS } from 'eigen-sdk/official/office/xlsx/tables'
 
   /**
    * Excel's Table Design ribbon for the table the active cell is in: its

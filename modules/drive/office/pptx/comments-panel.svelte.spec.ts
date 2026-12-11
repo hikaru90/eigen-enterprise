@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import CommentsPanel from './comments-panel.svelte'
-import { openDeck } from '$lib/office/pptx/model'
-import { commentedPptx } from '$lib/office/pptx/test-utils/comment-fixtures'
+import { openDeck } from 'eigen-sdk/official/office/pptx/model'
+import { commentedPptx } from 'eigen-sdk/official/office/pptx/test-utils/comment-fixtures'
 
 const slides = openDeck(commentedPptx()).deck.slides
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OpcError } from '$lib/office/ooxml/package'
+import { OpcError } from 'eigen-sdk/official/office/ooxml/package'
 import { openErrorAgentReport } from './open-error'
 
 describe('workbook open failure: agent report', () => {

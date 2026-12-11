@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
-import type { Author, LogBody } from '$lib/office/xlsx/collab/protocol'
+import type { Author, LogBody } from '../../../../contracts/sdk/official/office/xlsx/collab/protocol'
 
 /**
  * Server-authoritative co-editing state for Excel workbooks (migration 0186,

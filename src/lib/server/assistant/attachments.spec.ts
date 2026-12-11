@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildDocx, p, r } from '$lib/office/docx/test-utils/builder'
+import { buildDocx, p, r } from '../../../../contracts/sdk/official/office/docx/test-utils/builder'
 import { ASSISTANT_ATTACHMENT_LIMITS } from '$lib/components/assistant/attachments'
 import { LlmHttpError, LlmNotConfiguredError } from '$lib/server/llm/errors'
 import {

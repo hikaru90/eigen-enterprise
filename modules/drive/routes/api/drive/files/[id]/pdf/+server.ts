@@ -1,12 +1,12 @@
 import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { json } from '@sveltejs/kit'
 import { z } from 'zod'
-import { OpcError } from '$lib/office/ooxml/package'
-import { createSheetEditor } from '$lib/office/xlsx/editor'
-import { PAPER_SIZES } from '$lib/office/xlsx/print'
+import { OpcError } from 'eigen-sdk/official/office/ooxml/package'
+import { createSheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { PAPER_SIZES } from 'eigen-sdk/official/office/xlsx/print'
 import { exportWorkbookPdf, PdfBrowserUnavailableError } from '../../../../../../office/xlsx/print-pdf'
-import { XlsxRefError } from '$lib/office/xlsx/ref'
-import { XlsxError } from '$lib/office/xlsx/workbook'
+import { XlsxRefError } from 'eigen-sdk/official/office/xlsx/ref'
+import { XlsxError } from 'eigen-sdk/official/office/xlsx/workbook'
 import {
   DRIVE_STATUS,
   DriveError,

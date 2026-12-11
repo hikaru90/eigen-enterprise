@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { DriveItem, LockHolder, LockView } from '../../client/api'
-import { readPdfContents } from '$lib/office/pdf/edit'
-import { makeFormPdf, makePdf } from '$lib/office/pdf/fixtures'
+import { readPdfContents } from 'eigen-sdk/official/office/pdf/edit'
+import { makeFormPdf, makePdf } from 'eigen-sdk/official/office/pdf/fixtures'
 import PdfViewer from './pdf-viewer.svelte'
 
 const api = vi.hoisted(() => {

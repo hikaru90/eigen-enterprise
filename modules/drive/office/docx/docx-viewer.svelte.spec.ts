@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import DocxViewer from './docx-viewer.svelte'
-import { buildDocx, inlineImage, p, PNG_1PX, r, sectPr } from '$lib/office/docx/test-utils/builder'
+import { buildDocx, inlineImage, p, PNG_1PX, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
 
 const api = vi.hoisted(() => ({
   readBytes: vi.fn<(id: string) => Promise<Uint8Array>>(),

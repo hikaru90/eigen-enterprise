@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { AnnotationKind } from '$lib/office/pdf/annotate-model'
+  import type { AnnotationKind } from 'eigen-sdk/official/office/pdf/annotate-model'
 
   /** What a pointer on the page does: select/move, or make one kind of annotation. */
   export type EditTool = 'select' | AnnotationKind
@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import type { FieldValue, PdfFormField } from '$lib/office/pdf/forms'
+  import type { FieldValue, PdfFormField } from 'eigen-sdk/official/office/pdf/forms'
   import { onMount } from 'svelte'
   import { Button } from 'eigen-sdk/official/ui'
   import DictationField from '$lib/voice/dictation-field.svelte'
@@ -28,10 +28,10 @@
     type PdfAnnotation,
     type Rect,
     type Rgb,
-  } from '$lib/office/pdf/annotate-model'
+  } from 'eigen-sdk/official/office/pdf/annotate-model'
   import { linesOf, svgOf } from './annotate-svg'
   import { drawEditPage, layOutText } from './edit-page-view'
-  import { type PdfJs, type PdfPage } from '$lib/office/pdf/pdfjs'
+  import { type PdfJs, type PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
 
   /**
    * One page in the PDF editor (Annotate and Fill form, P3): the page drawn

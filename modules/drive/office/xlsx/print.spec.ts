@@ -1,10 +1,10 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it, vi } from 'vitest'
-import { createSheetEditor } from '$lib/office/xlsx/editor'
-import { pageSetupOf, renderWorkbookHtml, viewOptionsOf } from '$lib/office/xlsx/print'
+import { createSheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { pageSetupOf, renderWorkbookHtml, viewOptionsOf } from 'eigen-sdk/official/office/xlsx/print'
 import { exportWorkbookPdf, PdfBrowserUnavailableError } from './print-pdf'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 
 describe('print / page setup & view options', () => {
   it('reads and writes pageSetup, printOptions, margins, Print_Area, Print_Titles and view options in schema order', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGeometry, evalFormula, guideValues, type GeomDef } from '$lib/office/pptx/geometry'
+import { buildGeometry, evalFormula, guideValues, type GeomDef } from 'eigen-sdk/official/office/pptx/geometry'
 import { PRESETS, presetGeometry } from './presets'
 
 const near = (a: number, b: number, eps = 0.01) => Math.abs(a - b) < eps

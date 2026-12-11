@@ -1,7 +1,7 @@
 import { parseA1Ref, stringifyA1Ref, tokenize } from '@borgar/fx/xlsx'
 import { functionSig, functionsStartingWith, type FunctionSig } from './function-catalog'
-import { MAX_COLS, MAX_ROWS, type Range } from '$lib/office/xlsx/ref'
-import { quoteSheet } from '$lib/office/xlsx/shift'
+import { MAX_COLS, MAX_ROWS, type Range } from 'eigen-sdk/official/office/xlsx/ref'
+import { quoteSheet } from 'eigen-sdk/official/office/xlsx/shift'
 
 /**
  * Formula-bar editing ergonomics:

@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import CommentsPanel from './comments-panel.svelte'
 import DocxViewer from './docx-viewer.svelte'
-import { buildDocx, p, r, sectPr } from '$lib/office/docx/test-utils/builder'
+import { buildDocx, p, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
 
 const api = vi.hoisted(() => ({
   readBytes: vi.fn<(id: string) => Promise<Uint8Array>>(),

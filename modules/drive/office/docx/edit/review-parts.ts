@@ -1,4 +1,4 @@
-import type { OpcPackage } from '$lib/office/ooxml/package'
+import type { OpcPackage } from 'eigen-sdk/official/office/ooxml/package'
 import { DOMParser } from '@xmldom/xmldom'
 import {
   CT_COMMENTS,
@@ -12,8 +12,8 @@ import {
   REL_COMMENTS_IDS,
   type CommentData,
   type ParsedComments,
-} from '$lib/office/docx/comments'
-import { attr, children, descendants, isEl, NS, REL } from '$lib/office/docx/xml'
+} from 'eigen-sdk/official/office/docx/comments'
+import { attr, children, descendants, isEl, NS, REL } from 'eigen-sdk/official/office/docx/xml'
 import { setOrdered, setW, writer } from './wml'
 
 /**

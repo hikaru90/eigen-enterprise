@@ -9,7 +9,7 @@
  * variable `--total-scale-factor` on the page slot, so zooming only redraws
  * the canvas.
  */
-import type { PdfJs, PdfPage } from '$lib/office/pdf/pdfjs'
+import type { PdfJs, PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import { canvasPixelRatio, CSS_PER_POINT } from './layout'
 

@@ -4,7 +4,7 @@ import type { DriveFile, DriveFolder, DriveRevision, DriveStore } from './store'
 import { randomUUID } from 'node:crypto'
 import { documentsOf, formatBytes, hasOfficeSignature, OFFICE_LABEL, OFFICE_MIME, OfficeNotSupportedError, READ_ONLY_OFFICE_KINDS, type OfficeKind } from 'eigen-sdk/official'
 import { driveContext } from './context'
-import type { ConversionLoss } from '$lib/office/xlsx/convert'
+import type { ConversionLoss } from 'eigen-sdk/official/office/xlsx/convert'
 import { LEVEL_RANK } from './access-port'
 import { contentDateOf, contentDateReadsBytes } from './content-date'
 import { holderOf, isLive, LOCK_TTL_MS, type EditLockStore, type LockHolder } from './locks'
@@ -1327,8 +1327,8 @@ export function createDriveService(deps: DriveDeps) {
             : `“${file.name}” is not an Excel 97–2003 (.xls) or OpenDocument (.ods) spreadsheet.`,
         )
       const [{ convertToXlsx, xlsxCopyName }, { XlsxError }] = await Promise.all([
-        import('$lib/office/xlsx/convert'),
-        import('$lib/office/xlsx/workbook'),
+        import('eigen-sdk/official/office/xlsx/convert'),
+        import('eigen-sdk/official/office/xlsx/workbook'),
       ])
       let conversion: Awaited<ReturnType<typeof convertToXlsx>>
       try {

@@ -1,6 +1,6 @@
 import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib/dist/pdf-lib.esm.js'
 import { describe, expect, it } from 'vitest'
-import { brokenPdf, encryptedPdf, makePdf, type FixtureOptions, type FixturePage } from '$lib/office/pdf/fixtures'
+import { brokenPdf, encryptedPdf, makePdf, type FixtureOptions, type FixturePage } from 'eigen-sdk/official/office/pdf/fixtures'
 import {
   deletePages,
   extractPages,
@@ -14,7 +14,7 @@ import {
   rotatePages,
   splitPdf,
 } from './organise'
-import { extractText } from '$lib/office/pdf/text'
+import { extractText } from 'eigen-sdk/official/office/pdf/text'
 
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 let pdfjs: Promise<PdfJs> | null = null

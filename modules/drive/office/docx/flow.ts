@@ -1,5 +1,5 @@
-import type { Block, BlockPlaceholder, DocxSettings, Inline, Paragraph, Section, Table } from '$lib/office/docx/model'
-import { formatNumber } from '$lib/office/docx/numbering'
+import type { Block, BlockPlaceholder, DocxSettings, Inline, Paragraph, Section, Table } from 'eigen-sdk/official/office/docx/model'
+import { formatNumber } from 'eigen-sdk/official/office/docx/numbering'
 
 /**
  * The pure part of pagination: a section's blocks as flow items (paragraphs

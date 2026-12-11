@@ -1,10 +1,10 @@
-import type { SheetEditor } from '$lib/office/xlsx/editor'
+import type { SheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
 import {
   BrowserUnavailableError,
   requireBrowserExecutable,
   type BrowserProbe,
 } from '$lib/server/browser/executable'
-import { renderWorkbookHtml, type RenderHtmlOptions } from '$lib/office/xlsx/print'
+import { renderWorkbookHtml, type RenderHtmlOptions } from 'eigen-sdk/official/office/xlsx/print'
 
 /** The browser capability's own error, re-exported so module code and specs need no cross-module import. */
 export { BrowserUnavailableError }

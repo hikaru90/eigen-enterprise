@@ -1,4 +1,4 @@
-import { hasOfficeSignature } from '../kinds'
+import { hasOfficeSignature } from '../../documents'
 import { createCalc, type Calc } from './calc'
 import { readDrawing } from './drawing'
 import { applyOp, lossesOf, prepareSave, type Loss, type OpResult, type SheetOp } from './ops'

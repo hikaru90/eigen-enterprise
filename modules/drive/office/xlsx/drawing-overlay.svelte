@@ -2,9 +2,9 @@
   import type { Snippet } from 'svelte'
   import ChartColumnIcon from '@lucide/svelte/icons/chart-column'
   import { m } from '$lib/paraglide/messages.js'
-  import { buildGeometry } from '$lib/office/pptx/geometry'
+  import { buildGeometry } from 'eigen-sdk/official/office/pptx/geometry'
   import { presetGeometry } from '../pptx/presets'
-  import { anchorBox, type AnchoredObject, type Box, type DrawingObject, type Geometry } from '$lib/office/xlsx/drawing'
+  import { anchorBox, type AnchoredObject, type Box, type DrawingObject, type Geometry } from 'eigen-sdk/official/office/xlsx/drawing'
 
   /**
    * Floating drawing layer over the worksheet cells: renders pictures (with

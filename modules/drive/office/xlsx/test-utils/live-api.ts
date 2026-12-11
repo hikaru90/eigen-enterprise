@@ -1,5 +1,5 @@
 import type { DriveItem } from '../../../client/api'
-import { createCalc } from '$lib/office/xlsx/calc'
+import { createCalc } from 'eigen-sdk/official/office/xlsx/calc'
 import {
   canonical,
   peerColor,
@@ -11,10 +11,10 @@ import {
   type StreamEvent,
   type SubmitRequest,
   type SubmitResponse,
-} from '$lib/office/xlsx/collab/protocol'
+} from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import { applyBody, seedOf } from '../collab/replica'
-import { prepareSave } from '$lib/office/xlsx/ops'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+import { prepareSave } from 'eigen-sdk/official/office/xlsx/ops'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 
 /**
  * Browser-safe in-memory co-editing server harness for `*.svelte.spec.ts`

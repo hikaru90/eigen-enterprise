@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from 'eigen-sdk/official'
-import type { CfRuleInput, CfRuleView, CfStyle } from '$lib/office/xlsx/cond-format'
-import type { SheetOp } from '$lib/office/xlsx/ops'
-import type { SheetAllow } from '$lib/office/xlsx/protection'
+import type { CfRuleInput, CfRuleView, CfStyle } from 'eigen-sdk/official/office/xlsx/cond-format'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
+import type { SheetAllow } from 'eigen-sdk/official/office/xlsx/protection'
 import {
   CF_OPERATORS,
   CF_TYPES,
@@ -12,8 +12,8 @@ import {
   TIME_PERIODS,
   VALIDATION_OPERATORS,
   VALIDATION_TYPES,
-} from '$lib/office/xlsx/rules-choices'
-import type { ValidationRule } from '$lib/office/xlsx/validation'
+} from 'eigen-sdk/official/office/xlsx/rules-choices'
+import type { ValidationRule } from 'eigen-sdk/official/office/xlsx/validation'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {
@@ -38,8 +38,8 @@ import {
 
 const rulesLib = async () => {
   const [condFormat, names] = await Promise.all([
-    import('$lib/office/xlsx/cond-format'),
-    import('$lib/office/xlsx/names'),
+    import('eigen-sdk/official/office/xlsx/cond-format'),
+    import('eigen-sdk/official/office/xlsx/names'),
   ])
   return { condFormat, names }
 }

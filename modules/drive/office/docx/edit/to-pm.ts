@@ -1,11 +1,11 @@
 import type { SourceRegistry } from './registry'
 import type { IndentTwips, MarkData, ParagraphAttrs, RevisionInfo } from './schema'
 import { Mark, type Node as PMNode, type Schema } from 'prosemirror-model'
-import { inlineText, type Block, type DocxDocument, type Inline, type Table, type TableCell } from '$lib/office/docx/model'
-import { parseParagraphProps, parseRunProps } from '$lib/office/docx/properties'
+import { inlineText, type Block, type DocxDocument, type Inline, type Table, type TableCell } from 'eigen-sdk/official/office/docx/model'
+import { parseParagraphProps, parseRunProps } from 'eigen-sdk/official/office/docx/properties'
 import { cellCss } from '../render'
-import { symbolChar } from '$lib/office/docx/symbols'
-import { attr, children, descendants, intOr, isEl, NS, onOff, wa, wc } from '$lib/office/docx/xml'
+import { symbolChar } from 'eigen-sdk/official/office/docx/symbols'
+import { attr, children, descendants, intOr, isEl, NS, onOff, wa, wc } from 'eigen-sdk/official/office/docx/xml'
 
 /**
  * WordprocessingML → ProseMirror. Content is read from the XML itself (the

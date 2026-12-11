@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import { DriveApiError, type DriveItem, type LockHolder, type LockView } from '../../client/api'
-import { openDeck, type Deck, type SpNode } from '$lib/office/pptx/model'
+import { openDeck, type Deck, type SpNode } from 'eigen-sdk/official/office/pptx/model'
 import PptxViewer from './pptx-viewer.svelte'
-import { buildPptx, para, ph, PNG_1PX, sp, xfrm } from '$lib/office/pptx/test-utils/build-pptx'
-import { extractText } from '$lib/office/pptx/text'
+import { buildPptx, para, ph, PNG_1PX, sp, xfrm } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
+import { extractText } from 'eigen-sdk/official/office/pptx/text'
 
 const api = vi.hoisted(() => ({
   readBytes: vi.fn<(id: string) => Promise<Uint8Array>>(),

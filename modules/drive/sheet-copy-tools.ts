@@ -58,7 +58,7 @@ export function createDriveSheetCopyTools({ service }: DriveSheetCopyToolDeps): 
         const i = input.parse(raw)
         const [drive, { CONVERSION_LOSS_TEXT }] = await Promise.all([
           service(),
-          import('$lib/office/xlsx/convert'),
+          import('eigen-sdk/official/office/xlsx/convert'),
         ])
         const out = await drive.makeXlsxCopy(actorOf(ctx), i.file_id, i.folder_id)
         return {

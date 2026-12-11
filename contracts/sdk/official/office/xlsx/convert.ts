@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom'
 import { strFromU8, unzipSync } from 'fflate'
-import { hasOfficeSignature, OFFICE_LABEL } from '../kinds'
+import { hasOfficeSignature, OFFICE_LABEL } from '../../documents'
 import { createSheetEditor } from './editor'
 import { XlsxError } from './workbook'
 

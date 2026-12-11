@@ -1,9 +1,9 @@
 import { DOMParser } from '@xmldom/xmldom'
 import { describe, expect, it } from 'vitest'
-import { openDeck } from '$lib/office/pptx/model'
+import { openDeck } from 'eigen-sdk/official/office/pptx/model'
 import { renderSlideSvg, type RenderOptions } from './render'
 import { resolveSlide } from './resolve'
-import { buildPptx, graphicFrame, para, ph, pic, PNG_1PX, sp, TABLE_URI, xfrm, type DeckSpec } from '$lib/office/pptx/test-utils/build-pptx'
+import { buildPptx, graphicFrame, para, ph, pic, PNG_1PX, sp, TABLE_URI, xfrm, type DeckSpec } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
 
 const opts = (over: Partial<RenderOptions> = {}): RenderOptions => ({ idPrefix: 't', media: (part) => ({ url: `blob:test${part}`, width: 10, height: 10 }), links: true, ...over })
 const render = (spec: DeckSpec, o: Partial<RenderOptions> = {}) => {

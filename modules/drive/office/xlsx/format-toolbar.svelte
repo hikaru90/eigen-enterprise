@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { ClearWhat, MergeMode } from '$lib/office/xlsx/cells-edit'
-  import type { StylePatch } from '$lib/office/xlsx/format-cells'
-  import type { BorderPreset, BorderStyle } from '$lib/office/xlsx/style-choices'
-  import type { CellStyle } from '$lib/office/xlsx/styles'
+  import type { ClearWhat, MergeMode } from 'eigen-sdk/official/office/xlsx/cells-edit'
+  import type { StylePatch } from 'eigen-sdk/official/office/xlsx/format-cells'
+  import type { BorderPreset, BorderStyle } from 'eigen-sdk/official/office/xlsx/style-choices'
+  import type { CellStyle } from 'eigen-sdk/official/office/xlsx/styles'
   import AlignMiddleIcon from '@lucide/svelte/icons/align-vertical-justify-center'
   import AlignBottomIcon from '@lucide/svelte/icons/align-vertical-justify-end'
   import AlignTopIcon from '@lucide/svelte/icons/align-vertical-justify-start'

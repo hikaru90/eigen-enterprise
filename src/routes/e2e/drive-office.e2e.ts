@@ -1,7 +1,7 @@
 import postgres from 'postgres'
-import { buildDocx, p, r, sectPr } from '../../lib/office/docx/test-utils/builder'
-import { makePdf } from '../../lib/office/pdf/fixtures'
-import { buildPptx, para, sp, xfrm } from '../../lib/office/pptx/test-utils/build-pptx'
+import { buildDocx, p, r, sectPr } from '../../../contracts/sdk/official/office/docx/test-utils/builder'
+import { makePdf } from '../../../contracts/sdk/official/office/pdf/fixtures'
+import { buildPptx, para, sp, xfrm } from '../../../contracts/sdk/official/office/pptx/test-utils/build-pptx'
 import { expect, test, type Page } from './e2e-test'
 import { completeProfileViaApi, gotoHydrated, profileNames, registerUser } from './test-helpers'
 

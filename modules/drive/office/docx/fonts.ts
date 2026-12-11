@@ -1,4 +1,4 @@
-import type { FontInfo } from '$lib/office/docx/model'
+import type { FontInfo } from 'eigen-sdk/official/office/docx/model'
 
 /**
  * CSS font stacks for the fonts a document names. The named font comes

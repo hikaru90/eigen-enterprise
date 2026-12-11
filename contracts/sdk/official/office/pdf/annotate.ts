@@ -20,7 +20,7 @@ import {
   PDFString,
   StandardFonts,
 } from 'pdf-lib/dist/pdf-lib.esm.js'
-import { randomUuid } from '$lib/random-uuid'
+import { randomUuid } from '../../random-uuid'
 import {
   ANNOTATION_KINDS,
   appearanceOf,

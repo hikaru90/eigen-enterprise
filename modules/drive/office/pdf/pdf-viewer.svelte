@@ -59,7 +59,7 @@
     type PdfJs,
     type PdfLoadingTask,
     type PdfPage,
-  } from '$lib/office/pdf/pdfjs'
+  } from 'eigen-sdk/official/office/pdf/pdfjs'
 
   /**
    * The Drive's PDF viewer (plan/phase-office-files.md, P1): every page in

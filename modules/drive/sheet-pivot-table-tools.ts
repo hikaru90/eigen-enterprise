@@ -22,8 +22,8 @@ import {
 
 const pivotTableLib = async () => {
   const [tables, pivot] = await Promise.all([
-    import('$lib/office/xlsx/tables'),
-    import('$lib/office/xlsx/pivot'),
+    import('eigen-sdk/official/office/xlsx/tables'),
+    import('eigen-sdk/official/office/xlsx/pivot'),
   ])
   return { tables, pivot }
 }

@@ -1,4 +1,4 @@
-import type { GeomDef, GeomPath, PathCmd, PathFill } from '$lib/office/pptx/geometry'
+import type { GeomDef, GeomPath, PathCmd, PathFill } from 'eigen-sdk/official/office/pptx/geometry'
 
 /**
  * Preset shapes (ECMA-376 Part 1 §20.1.10.56, ST_ShapeType), written for this

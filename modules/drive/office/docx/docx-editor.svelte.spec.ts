@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import DocxViewer from './docx-viewer.svelte'
-import { buildDocx, p, r, sectPr } from '$lib/office/docx/test-utils/builder'
+import { buildDocx, p, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
 
 /** A decodable 1×1 PNG (the insert flow measures the picture with createImageBitmap). */
 const PNG_1PX = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130])

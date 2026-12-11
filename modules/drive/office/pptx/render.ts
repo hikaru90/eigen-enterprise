@@ -1,7 +1,7 @@
-import type { BuiltGeometry, BuiltPath } from '$lib/office/pptx/geometry'
-import type { ImageRef, LineEnd } from '$lib/office/pptx/model'
+import type { BuiltGeometry, BuiltPath } from 'eigen-sdk/official/office/pptx/geometry'
+import type { ImageRef, LineEnd } from 'eigen-sdk/official/office/pptx/model'
 import type { Frame, RCell, RFill, RLine, RNode, RParagraph, RRun, RSlide, RTable, RText } from './resolve'
-import { toCss, type Rgba } from '$lib/office/pptx/color'
+import { toCss, type Rgba } from 'eigen-sdk/official/office/pptx/color'
 
 /**
  * Draws a resolved slide (./resolve.ts) as one SVG document, in CSS pixels

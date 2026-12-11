@@ -1,7 +1,7 @@
-import type { Theme } from '$lib/office/xlsx/chart-color'
-import type { SeriesData } from '$lib/office/xlsx/chart-data'
-import type { AxisModel, ChartModel, LabelOptions, PlotModel } from '$lib/office/xlsx/chart-read'
-import { displayValue, type SheetLocale } from '$lib/office/xlsx/format'
+import type { Theme } from 'eigen-sdk/official/office/xlsx/chart-color'
+import type { SeriesData } from 'eigen-sdk/official/office/xlsx/chart-data'
+import type { AxisModel, ChartModel, LabelOptions, PlotModel } from 'eigen-sdk/official/office/xlsx/chart-read'
+import { displayValue, type SheetLocale } from 'eigen-sdk/official/office/xlsx/format'
 
 /**
  * A chart as marks to draw (rectangles, paths, circles, lines, text) in a

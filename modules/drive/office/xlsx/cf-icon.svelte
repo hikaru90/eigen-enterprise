@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { IconSetName } from '$lib/office/xlsx/rules-choices'
+  import type { IconSetName } from 'eigen-sdk/official/office/xlsx/rules-choices'
 
   let { set, index }: { set: IconSetName; index: number } = $props()
 

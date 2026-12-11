@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CfOp, CfRuleInput, CfRuleView, CfStyle } from '$lib/office/xlsx/cond-format'
+  import type { CfOp, CfRuleInput, CfRuleView, CfStyle } from 'eigen-sdk/official/office/xlsx/cond-format'
   import ArrowDownIcon from '@lucide/svelte/icons/arrow-down'
   import ArrowUpIcon from '@lucide/svelte/icons/arrow-up'
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
@@ -16,7 +16,7 @@
     type CfType,
     type IconSetName,
     type TimePeriod,
-  } from '$lib/office/xlsx/rules-choices'
+  } from 'eigen-sdk/official/office/xlsx/rules-choices'
 
   /**
    * Conditional formatting rules panel: lists the current sheet's rules in

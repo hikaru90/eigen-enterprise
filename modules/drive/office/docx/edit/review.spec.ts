@@ -2,9 +2,9 @@ import type { Node as PMNode } from 'prosemirror-model'
 import { strFromU8, unzipSync } from 'fflate'
 import { EditorState, TextSelection, type Command, type Transaction } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { parseDocx, paragraphText, type Paragraph } from '$lib/office/docx/model'
-import { buildDocx, p, r, sectPr } from '$lib/office/docx/test-utils/builder'
-import { extractText } from '$lib/office/docx/text'
+import { parseDocx, paragraphText, type Paragraph } from 'eigen-sdk/official/office/docx/model'
+import { buildDocx, p, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
+import { extractText } from 'eigen-sdk/official/office/docx/text'
 import {
   addComment,
   decideAll,

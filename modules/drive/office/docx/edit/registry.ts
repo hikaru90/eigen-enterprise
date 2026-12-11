@@ -1,4 +1,4 @@
-import type { ParagraphProps, RunProps } from '$lib/office/docx/properties'
+import type { ParagraphProps, RunProps } from 'eigen-sdk/official/office/docx/properties'
 import type { Mark, Node as PMNode } from 'prosemirror-model'
 
 /**

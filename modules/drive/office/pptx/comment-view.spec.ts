@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { anchorName, markerSpots, openCount } from './comment-view'
-import { openDeck } from '$lib/office/pptx/model'
-import { commentedPptx } from '$lib/office/pptx/test-utils/comment-fixtures'
+import { openDeck } from 'eigen-sdk/official/office/pptx/model'
+import { commentedPptx } from 'eigen-sdk/official/office/pptx/test-utils/comment-fixtures'
 
 describe('comment markers', () => {
   const d = openDeck(commentedPptx()).deck

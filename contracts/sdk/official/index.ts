@@ -88,3 +88,6 @@ export type {
   DriveSideFilesPort,
   DriveSourceRootView,
 } from './published/drive/ports'
+// ── drive step 3 (appended): UUIDs (the office model's annotate needs them; the core re-exports) ──
+// The office model itself is the subpath eigen-sdk/official/office/..., never re-exported here.
+export * from './random-uuid'

@@ -2,8 +2,8 @@ import type { DocxEditSession } from './session'
 import type { Mark, Node as PMNode, ResolvedPos } from 'prosemirror-model'
 import { TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { AddMarkStep, Mapping, RemoveMarkStep, ReplaceStep } from 'prosemirror-transform'
-import { initialsOf, wordDate, type CommentData } from '$lib/office/docx/comments'
-import { wc } from '$lib/office/docx/xml'
+import { initialsOf, wordDate, type CommentData } from 'eigen-sdk/official/office/docx/comments'
+import { wc } from 'eigen-sdk/official/office/docx/xml'
 import {
   FORMAT_MARKS,
   formatMarks,

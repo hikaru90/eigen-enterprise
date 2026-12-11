@@ -3,9 +3,9 @@ import { DOMParser, XMLSerializer, type Node as XmldomNode } from '@xmldom/xmldo
 import { strFromU8, unzipSync } from 'fflate'
 import { EditorState, TextSelection } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { parseDocx, paragraphText } from '$lib/office/docx/model'
-import { buildDocx, inlineImage, p, PNG_1PX, r, sectPr } from '$lib/office/docx/test-utils/builder'
-import { extractText } from '$lib/office/docx/text'
+import { parseDocx, paragraphText } from 'eigen-sdk/official/office/docx/model'
+import { buildDocx, inlineImage, p, PNG_1PX, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
+import { extractText } from 'eigen-sdk/official/office/docx/text'
 import { writeDocument } from './serialize'
 import { openForEditing } from './session'
 

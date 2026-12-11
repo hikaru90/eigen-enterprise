@@ -1,9 +1,9 @@
 import type { Actor, SheetLive } from './service'
 import type { RequestEvent } from '@sveltejs/kit'
 import { z } from 'zod'
-import type { StreamEvent } from '$lib/office/xlsx/collab/protocol'
-import { MAX_BATCH } from '$lib/office/xlsx/collab/protocol'
-import { SHEET_OP_NAMES } from '$lib/office/xlsx/collab/transform'
+import type { StreamEvent } from 'eigen-sdk/official/office/xlsx/collab/protocol'
+import { MAX_BATCH } from 'eigen-sdk/official/office/xlsx/collab/protocol'
+import { SHEET_OP_NAMES } from 'eigen-sdk/official/office/xlsx/collab/transform'
 import { DriveError, driveJson } from '../seam'
 
 const idSchema = z.string().min(1).max(120)

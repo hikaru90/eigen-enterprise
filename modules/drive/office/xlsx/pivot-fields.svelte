@@ -11,8 +11,8 @@
 </script>
 
 <script lang="ts">
-  import type { PivotTableInfo } from '$lib/office/xlsx/pivot'
-  import type { PivotAgg } from '$lib/office/xlsx/pivot-calc'
+  import type { PivotTableInfo } from 'eigen-sdk/official/office/xlsx/pivot'
+  import type { PivotAgg } from 'eigen-sdk/official/office/xlsx/pivot-calc'
   import GripVerticalIcon from '@lucide/svelte/icons/grip-vertical'
   import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw'
   import XIcon from '@lucide/svelte/icons/x'

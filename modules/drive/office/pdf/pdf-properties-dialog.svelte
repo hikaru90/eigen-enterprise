@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PdfProperties, PropertiesPatch } from '$lib/office/pdf/properties'
+  import type { PdfProperties, PropertiesPatch } from 'eigen-sdk/official/office/pdf/properties'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import DictationField from '$lib/voice/dictation-field.svelte'
 

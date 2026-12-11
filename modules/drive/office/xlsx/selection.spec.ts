@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { createSheetEditor } from '$lib/office/xlsx/editor'
+import { createSheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
 import { resolveGridKey } from './keyboard'
 import { ctrlARange, jumpEdge, moveWithinSelection, selectionStats } from './selection'
-import { budgetBook, buildXlsx, num, row } from '$lib/office/xlsx/test-utils/build-xlsx'
+import { budgetBook, buildXlsx, num, row } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
 
 describe('selection stats, Ctrl+Arrow navigation & keyboard parity', () => {
   it('computes Sum, Average and Count without double-counting overlapping multi-range selections', () => {

@@ -1,4 +1,4 @@
-import type { DocxDocument, Section } from '$lib/office/docx/model'
+import type { DocxDocument, Section } from 'eigen-sdk/official/office/docx/model'
 import { flowItems, formatPageNumber, headerFooterFor, type FlowItem } from './flow'
 import { layoutAllTabs, PX_PER_PT, renderBlockPlaceholder, renderFlow, renderParagraph, renderTable, type RenderEnv } from './render'
 

@@ -23,10 +23,10 @@ import type {
   TextBody,
   Theme,
   Xfrm,
-} from '$lib/office/pptx/model'
-import { resolveColor, type ColorContext, type ColorSpec, type Rgba } from '$lib/office/pptx/color'
-import { buildGeometry, GeometryError, type BuiltGeometry, type GeomDef } from '$lib/office/pptx/geometry'
-import { walkShapes } from '$lib/office/pptx/model'
+} from 'eigen-sdk/official/office/pptx/model'
+import { resolveColor, type ColorContext, type ColorSpec, type Rgba } from 'eigen-sdk/official/office/pptx/color'
+import { buildGeometry, GeometryError, type BuiltGeometry, type GeomDef } from 'eigen-sdk/official/office/pptx/geometry'
+import { walkShapes } from 'eigen-sdk/official/office/pptx/model'
 import { presetGeometry } from './presets'
 
 /**

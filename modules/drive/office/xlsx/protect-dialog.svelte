@@ -4,12 +4,12 @@
     ProtectionOp,
     SheetProtection,
     WorkbookProtection,
-  } from '$lib/office/xlsx/protection'
+  } from 'eigen-sdk/official/office/xlsx/protection'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
-  import { SHEET_ALLOW, type SheetAllow } from '$lib/office/xlsx/rules-choices'
+  import { SHEET_ALLOW, type SheetAllow } from 'eigen-sdk/official/office/xlsx/rules-choices'
 
   /**
    * Sheet & workbook protection dialog: protects/unprotects the active sheet

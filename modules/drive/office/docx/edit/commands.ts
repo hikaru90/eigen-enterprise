@@ -3,7 +3,7 @@ import type { Mark, MarkType, Node as PMNode } from 'prosemirror-model'
 import { chainCommands, splitBlockAs, toggleMark } from 'prosemirror-commands'
 import { TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, goToNextCell, isInTable } from 'prosemirror-tables'
-import { wa, wc } from '$lib/office/docx/xml'
+import { wa, wc } from 'eigen-sdk/official/office/docx/xml'
 import { effectiveNumbering, FORMAT_MARKS, resolvedParagraph, type IndentTwips, type ParagraphAttrs } from './schema'
 
 /**

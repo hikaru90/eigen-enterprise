@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HyperlinkOp, HyperlinkView } from '$lib/office/xlsx/hyperlinks'
+  import type { HyperlinkOp, HyperlinkView } from 'eigen-sdk/official/office/xlsx/hyperlinks'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'

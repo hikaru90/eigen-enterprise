@@ -1,4 +1,4 @@
-import type { Paragraph } from '$lib/office/pptx/model'
+import type { Paragraph } from 'eigen-sdk/official/office/pptx/model'
 import type { ParagraphEdit, RunEdit, TextPos } from './ops'
 
 /**

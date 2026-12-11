@@ -1,11 +1,11 @@
-import type { Clip, ClipCell } from '$lib/office/xlsx/clip'
-import type { Range } from '$lib/office/xlsx/ref'
-import type { RichRun } from '$lib/office/xlsx/rich-text'
-import type { BorderEdge, CellBorders, CellStyle, FontStyle } from '$lib/office/xlsx/styles'
+import type { Clip, ClipCell } from 'eigen-sdk/official/office/xlsx/clip'
+import type { Range } from 'eigen-sdk/official/office/xlsx/ref'
+import type { RichRun } from 'eigen-sdk/official/office/xlsx/rich-text'
+import type { BorderEdge, CellBorders, CellStyle, FontStyle } from 'eigen-sdk/official/office/xlsx/styles'
 import { translateFormulaToA1 } from '@borgar/fx'
 import Papa from 'papaparse'
-import { parseInput, type SheetLocale } from '$lib/office/xlsx/format'
-import { isErrorValue, type CellValue } from '$lib/office/xlsx/workbook'
+import { parseInput, type SheetLocale } from 'eigen-sdk/official/office/xlsx/format'
+import { isErrorValue, type CellValue } from 'eigen-sdk/official/office/xlsx/workbook'
 
 /**
  * Clipboard interop with Excel, Google Sheets and Apple Numbers:

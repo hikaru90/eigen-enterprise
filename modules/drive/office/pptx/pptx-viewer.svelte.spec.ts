@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import PptxViewer from './pptx-viewer.svelte'
-import { buildPptx, para, ph, sp, xfrm } from '$lib/office/pptx/test-utils/build-pptx'
+import { buildPptx, para, ph, sp, xfrm } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
 
 const { readBytes } = vi.hoisted(() => ({ readBytes: vi.fn<(id: string) => Promise<Uint8Array>>() }))
 vi.mock('../../client/api', async (importOriginal) => {

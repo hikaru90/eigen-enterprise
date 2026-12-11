@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { DriveItem, LockHolder, LockView } from '../../client/api'
-import { makePdf } from '$lib/office/pdf/fixtures'
+import { makePdf } from 'eigen-sdk/official/office/pdf/fixtures'
 import PdfViewer from './pdf-viewer.svelte'
-import { loadPdfJs } from '$lib/office/pdf/pdfjs'
+import { loadPdfJs } from 'eigen-sdk/official/office/pdf/pdfjs'
 
 const api = vi.hoisted(() => {
   class DriveApiError extends Error {

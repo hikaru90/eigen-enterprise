@@ -85,7 +85,7 @@ function toWireMessage(message: ChatMessage): Record<string, unknown> {
 /** PDFs as page images, for a model that reads images only (model-pool.ts pdfAsPageImages). */
 async function withPdfsAsPageImages(messages: ChatMessage[]): Promise<ChatMessage[]> {
   if (!messages.some((m) => m.attachments?.some((a) => a.type === 'pdf'))) return messages
-  const { pdfPageImages } = await import('$lib/office/pdf/page-images')
+  const { pdfPageImages } = await import('../../../../contracts/sdk/official/office/pdf/page-images')
   return Promise.all(
     messages.map(async (m) => {
       if (!m.attachments) return m

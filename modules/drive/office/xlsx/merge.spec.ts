@@ -1,13 +1,13 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { runClear, runMerge, runShiftDecimals } from '$lib/office/xlsx/cells-edit'
-import { readClip } from '$lib/office/xlsx/clip'
-import { createSheetEditor } from '$lib/office/xlsx/editor'
-import { FORMAT_CHOICES, shiftDecimals } from '$lib/office/xlsx/format'
+import { runClear, runMerge, runShiftDecimals } from 'eigen-sdk/official/office/xlsx/cells-edit'
+import { readClip } from 'eigen-sdk/official/office/xlsx/clip'
+import { createSheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { FORMAT_CHOICES, shiftDecimals } from 'eigen-sdk/official/office/xlsx/format'
 import { mergeLosses } from './merge'
-import { cellKey, requireRange } from '$lib/office/xlsx/ref'
-import { budgetBook, buildXlsx, cse, num, row, str } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+import { cellKey, requireRange } from 'eigen-sdk/official/office/xlsx/ref'
+import { budgetBook, buildXlsx, cse, num, row, str } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 
 describe('merge, clear, format painter, number formats & decimals', () => {
   it('merge & center / merge / merge across / unmerge update XML and report merged_values loss', () => {

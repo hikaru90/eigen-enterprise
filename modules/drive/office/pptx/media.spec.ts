@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readPackage } from '$lib/office/ooxml/package'
+import { readPackage } from 'eigen-sdk/official/office/ooxml/package'
 import { createMediaSource, imageSize } from './media'
-import { buildPptx, PNG_1PX } from '$lib/office/pptx/test-utils/build-pptx'
+import { buildPptx, PNG_1PX } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
 
 describe('image sizes from headers', () => {
   it('reads PNG, GIF, BMP and JPEG sizes', () => {

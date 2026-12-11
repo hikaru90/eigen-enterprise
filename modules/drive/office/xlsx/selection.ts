@@ -1,7 +1,7 @@
-import type { SheetEditor } from '$lib/office/xlsx/editor'
-import type { SheetData } from '$lib/office/xlsx/workbook'
-import { currentRegion } from '$lib/office/xlsx/filter'
-import { cellKey, type Range } from '$lib/office/xlsx/ref'
+import type { SheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import type { SheetData } from 'eigen-sdk/official/office/xlsx/workbook'
+import { currentRegion } from 'eigen-sdk/official/office/xlsx/filter'
+import { cellKey, type Range } from 'eigen-sdk/official/office/xlsx/ref'
 
 /**
  * Grid selection helpers: multi-range selection normalization, deduplicated

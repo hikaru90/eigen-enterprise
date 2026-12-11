@@ -1,4 +1,4 @@
-import type { LogEntry, Peer } from '$lib/office/xlsx/collab/protocol'
+import type { LogEntry, Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 
 /**
  * The op log of co-edited workbooks (migration 0186): one session row per

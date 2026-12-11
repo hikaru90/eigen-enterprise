@@ -1,12 +1,12 @@
 <script lang="ts">
   import { openErrorAgentReport } from './open-error'
   import type { OfficeViewerProps } from '../viewers'
-  import type { ClearWhat, MergeMode } from '$lib/office/xlsx/cells-edit'
-  import type { ChartPlacement } from '$lib/office/xlsx/chart-anchor'
-  import type { ChartPosition } from '$lib/office/xlsx/chart-ops'
-  import type { StylePatch } from '$lib/office/xlsx/format-cells'
-  import type { LinkTarget } from '$lib/office/xlsx/hyperlinks'
-  import type { Violation } from '$lib/office/xlsx/validation'
+  import type { ClearWhat, MergeMode } from 'eigen-sdk/official/office/xlsx/cells-edit'
+  import type { ChartPlacement } from 'eigen-sdk/official/office/xlsx/chart-anchor'
+  import type { ChartPosition } from 'eigen-sdk/official/office/xlsx/chart-ops'
+  import type { StylePatch } from 'eigen-sdk/official/office/xlsx/format-cells'
+  import type { LinkTarget } from 'eigen-sdk/official/office/xlsx/hyperlinks'
+  import type { Violation } from 'eigen-sdk/official/office/xlsx/validation'
   import ArrowDownAZIcon from '@lucide/svelte/icons/arrow-down-a-z'
   import ArrowDownZAIcon from '@lucide/svelte/icons/arrow-down-z-a'
   import ChartColumnIcon from '@lucide/svelte/icons/chart-column'
@@ -45,32 +45,32 @@
   import type { ShownError } from '$lib/errors/agent-report'
   import { m } from '$lib/paraglide/messages.js'
   import { getLocale } from '$lib/paraglide/runtime'
-  import { OpcError } from '$lib/office/ooxml/package'
-  import { readCellImages } from '$lib/office/xlsx/cell-images'
-  import { chartsOn } from '$lib/office/xlsx/chart-anchor'
+  import { OpcError } from 'eigen-sdk/official/office/ooxml/package'
+  import { readCellImages } from 'eigen-sdk/official/office/xlsx/cell-images'
+  import { chartsOn } from 'eigen-sdk/official/office/xlsx/chart-anchor'
   import ChartDialog from './chart-dialog.svelte'
   import ChartView from './chart-view.svelte'
-  import { readClip, type Clip, type PasteMode } from '$lib/office/xlsx/clip'
+  import { readClip, type Clip, type PasteMode } from 'eigen-sdk/official/office/xlsx/clip'
   import { clipFromClipboard, clipToHtml, clipToTsv } from './clip-interop'
   import { createLiveSheet, type LiveSheet } from './collab/client'
-  import { PEER_COLORS, type LogEntry, type Peer } from '$lib/office/xlsx/collab/protocol'
+  import { PEER_COLORS, type LogEntry, type Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
   import CommentPanel from './comment-panel.svelte'
-  import { cfEvaluator, cfRulesOf } from '$lib/office/xlsx/cond-format'
+  import { cfEvaluator, cfRulesOf } from 'eigen-sdk/official/office/xlsx/cond-format'
   import CondFormatPanel from './cond-format-panel.svelte'
-  import { markerAt, readDrawing, sheetGeometry, type Box } from '$lib/office/xlsx/drawing'
-  import { cellOrigin, SHAPE_GEOMETRIES, type ShapeGeometry } from '$lib/office/xlsx/drawing-ops'
+  import { markerAt, readDrawing, sheetGeometry, type Box } from 'eigen-sdk/official/office/xlsx/drawing'
+  import { cellOrigin, SHAPE_GEOMETRIES, type ShapeGeometry } from 'eigen-sdk/official/office/xlsx/drawing-ops'
   import DrawingOverlay from './drawing-overlay.svelte'
-  import { createSheetEditor, workbookNotes, type SheetEditor, type WorkbookNote } from '$lib/office/xlsx/editor'
-  import { fillDownTo, fillShortcutRange } from '$lib/office/xlsx/fill'
+  import { createSheetEditor, workbookNotes, type SheetEditor, type WorkbookNote } from 'eigen-sdk/official/office/xlsx/editor'
+  import { fillDownTo, fillShortcutRange } from 'eigen-sdk/official/office/xlsx/fill'
   import {
     autoFilterOf,
     columnChoices,
     currentRegion,
     sheetFilters,
     type FilterChoice,
-  } from '$lib/office/xlsx/filter'
+  } from 'eigen-sdk/official/office/xlsx/filter'
   import FilterMenu from './filter-menu.svelte'
-  import { findCells, listGoToNames, resolveGoTo, type FindHit } from '$lib/office/xlsx/find'
+  import { findCells, listGoToNames, resolveGoTo, type FindHit } from 'eigen-sdk/official/office/xlsx/find'
   import FindDialog from './find-dialog.svelte'
   import {
     displayValue,
@@ -80,7 +80,7 @@
     parseInput,
     type FormatChoiceId,
     type SheetLocale,
-  } from '$lib/office/xlsx/format'
+  } from 'eigen-sdk/official/office/xlsx/format'
   import FormatToolbar from './format-toolbar.svelte'
   import FormulaAutocomplete from './formula-autocomplete.svelte'
   import {
@@ -94,26 +94,26 @@
     formulaReferences,
     insertReferenceAt,
   } from './formula-edit'
-  import { borderCss, fontFamilyCss, verticalOf } from '$lib/office/xlsx/grid-style'
+  import { borderCss, fontFamilyCss, verticalOf } from 'eigen-sdk/official/office/xlsx/grid-style'
   import HyperlinkDialog from './hyperlink-dialog.svelte'
-  import { hyperlinksOf, linkAt, resolvePlace } from '$lib/office/xlsx/hyperlinks'
+  import { hyperlinksOf, linkAt, resolvePlace } from 'eigen-sdk/official/office/xlsx/hyperlinks'
   import ImagePicker from './image-picker.svelte'
   import NameManagerDialog from './name-manager-dialog.svelte'
-  import { listNames } from '$lib/office/xlsx/names'
-  import { readNotes, type Note } from '$lib/office/xlsx/notes'
-  import { toShownFormula, XlsxLossError, type CellWrite, type Loss, type SheetOp } from '$lib/office/xlsx/ops'
+  import { listNames } from 'eigen-sdk/official/office/xlsx/names'
+  import { readNotes, type Note } from 'eigen-sdk/official/office/xlsx/notes'
+  import { toShownFormula, XlsxLossError, type CellWrite, type Loss, type SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
   import PageSetupDialog from './page-setup-dialog.svelte'
-  import { frozenOf } from '$lib/office/xlsx/panes'
-  import { pivotCellLook, readSheetPivots } from '$lib/office/xlsx/pivot'
+  import { frozenOf } from 'eigen-sdk/official/office/xlsx/panes'
+  import { pivotCellLook, readSheetPivots } from 'eigen-sdk/official/office/xlsx/pivot'
   import PivotFields, { type PivotLayout } from './pivot-fields.svelte'
-  import { pageSetupOf, viewOptionsOf, type PaperSize } from '$lib/office/xlsx/print'
+  import { pageSetupOf, viewOptionsOf, type PaperSize } from 'eigen-sdk/official/office/xlsx/print'
   import ProtectDialog from './protect-dialog.svelte'
   import {
     cellProtectionReader,
     guard,
     sheetProtectionOf,
     workbookProtectionOf,
-  } from '$lib/office/xlsx/protection'
+  } from 'eigen-sdk/official/office/xlsx/protection'
   import {
     cellKey,
     cellName,
@@ -124,7 +124,7 @@
     parseRange,
     rangeName,
     type Range,
-  } from '$lib/office/xlsx/ref'
+  } from 'eigen-sdk/official/office/xlsx/ref'
   import {
     formatRange,
     retext,
@@ -132,21 +132,21 @@
     runsText,
     type RichRun,
     type RunFormat,
-  } from '$lib/office/xlsx/rich-text'
-  import { outlineOf } from '$lib/office/xlsx/rows-cols'
+  } from 'eigen-sdk/official/office/xlsx/rich-text'
+  import { outlineOf } from 'eigen-sdk/official/office/xlsx/rows-cols'
   import { selectionOf, selectionStats, type HeldSelection } from './selection'
   import SheetGrid, { type GridCell, type GridPeer, type Pos } from './sheet-grid.svelte'
-  import { sheetTabColor } from '$lib/office/xlsx/sheet-tabs'
-  import { quoteSheet } from '$lib/office/xlsx/shift'
-  import { guessHeader, type SortKey } from '$lib/office/xlsx/sort'
+  import { sheetTabColor } from 'eigen-sdk/official/office/xlsx/sheet-tabs'
+  import { quoteSheet } from 'eigen-sdk/official/office/xlsx/shift'
+  import { guessHeader, type SortKey } from 'eigen-sdk/official/office/xlsx/sort'
   import SortDialog from './sort-dialog.svelte'
   import TableBar from './table-bar.svelte'
   import TableDialog from './table-dialog.svelte'
-  import { readSheetTables, tableCellLook, type TableCellLook } from '$lib/office/xlsx/tables'
-  import { readThreads, type Member, type Thread } from '$lib/office/xlsx/threads'
-  import { checkWrites, validationReader } from '$lib/office/xlsx/validation'
+  import { readSheetTables, tableCellLook, type TableCellLook } from 'eigen-sdk/official/office/xlsx/tables'
+  import { readThreads, type Member, type Thread } from 'eigen-sdk/official/office/xlsx/threads'
+  import { checkWrites, validationReader } from 'eigen-sdk/official/office/xlsx/validation'
   import ValidationDialog from './validation-dialog.svelte'
-  import { pxToWidth, XlsxError } from '$lib/office/xlsx/workbook'
+  import { pxToWidth, XlsxError } from 'eigen-sdk/official/office/xlsx/workbook'
 
   /**
    * Excel workbooks in the Drive: the sheet as a grid with its tabs, edited in

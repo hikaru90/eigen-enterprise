@@ -1,5 +1,5 @@
-import type { OpcPackage } from '$lib/office/ooxml/package'
-import { readDeck, type Deck } from '$lib/office/pptx/model'
+import type { OpcPackage } from 'eigen-sdk/official/office/ooxml/package'
+import { readDeck, type Deck } from 'eigen-sdk/official/office/pptx/model'
 import { applyOp, type DeckOp, type OpResult } from './ops'
 
 /**

@@ -43,7 +43,7 @@
   } from './edit/commands'
   import { resolvedParagraph, type ParagraphAttrs } from './edit/schema'
   import { HIGHLIGHT } from './render'
-  import { wc } from '$lib/office/docx/xml'
+  import { wc } from 'eigen-sdk/official/office/docx/xml'
 
   /**
    * The Word editor's toolbar: paragraph style (the document's own styles),

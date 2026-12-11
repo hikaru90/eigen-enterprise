@@ -1,8 +1,8 @@
-import type { LogBody, WireImages } from '$lib/office/xlsx/collab/protocol'
-import { withSeed } from '$lib/office/xlsx/ids'
-import { applyOp, type OpResult } from '$lib/office/xlsx/ops'
-import { XlsxError, type Images, type Workbook } from '$lib/office/xlsx/workbook'
-import { fromBase64, fromWireValue, toBase64 } from '$lib/office/xlsx/collab/protocol'
+import type { LogBody, WireImages } from 'eigen-sdk/official/office/xlsx/collab/protocol'
+import { withSeed } from 'eigen-sdk/official/office/xlsx/ids'
+import { applyOp, type OpResult } from 'eigen-sdk/official/office/xlsx/ops'
+import { XlsxError, type Images, type Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
+import { fromBase64, fromWireValue, toBase64 } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 
 /**
  * Applying log entries to a workbook — the same code in every replica (the

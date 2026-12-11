@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { OfficeViewerProps } from '../viewers'
-  import type { ConversionLoss } from '$lib/office/xlsx/convert'
+  import type { ConversionLoss } from 'eigen-sdk/official/office/xlsx/convert'
   import CopyIcon from '@lucide/svelte/icons/copy'
   import LoaderIcon from '@lucide/svelte/icons/loader-circle'
   import { goto, resolve, ErrorNotice, Button } from 'eigen-sdk/official/ui'
@@ -42,7 +42,7 @@
 
   async function converted(): Promise<Uint8Array> {
     const [{ convertToXlsx }, bytes] = await Promise.all([
-      import('$lib/office/xlsx/convert'),
+      import('eigen-sdk/official/office/xlsx/convert'),
       driveApi.readBytes(fileId),
     ])
     const out = await convertToXlsx(format as 'xls' | 'ods', bytes)

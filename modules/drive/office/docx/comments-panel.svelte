@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enterSends } from '$lib/components/keys/enter-sends'
-  import type { CommentData } from '$lib/office/docx/comments'
+  import type { CommentData } from 'eigen-sdk/official/office/docx/comments'
   import CircleCheckIcon from '@lucide/svelte/icons/circle-check'
   import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus'
   import PencilIcon from '@lucide/svelte/icons/pencil'

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FindHit } from '$lib/office/xlsx/find'
+  import type { FindHit } from 'eigen-sdk/official/office/xlsx/find'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'

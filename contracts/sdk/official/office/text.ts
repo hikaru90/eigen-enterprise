@@ -1,4 +1,4 @@
-import type { OfficeKind } from './kinds'
+import type { OfficeKind } from '../documents'
 
 /**
  * An office file's text for agents and the Brain (`drive.read`): structure

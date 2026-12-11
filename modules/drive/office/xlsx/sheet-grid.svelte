@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  import type { CfLook } from '$lib/office/xlsx/cond-format'
-  import type { LinkTarget } from '$lib/office/xlsx/hyperlinks'
-  import type { RichRun } from '$lib/office/xlsx/rich-text'
+  import type { CfLook } from 'eigen-sdk/official/office/xlsx/cond-format'
+  import type { LinkTarget } from 'eigen-sdk/official/office/xlsx/hyperlinks'
+  import type { RichRun } from 'eigen-sdk/official/office/xlsx/rich-text'
 
   export type GridCell = {
     text: string
@@ -42,18 +42,18 @@
 </script>
 
 <script lang="ts">
-  import type { SheetOutline } from '$lib/office/xlsx/rows-cols'
-  import type { SheetData } from '$lib/office/xlsx/workbook'
+  import type { SheetOutline } from 'eigen-sdk/official/office/xlsx/rows-cols'
+  import type { SheetData } from 'eigen-sdk/official/office/xlsx/workbook'
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down'
   import FunnelIcon from '@lucide/svelte/icons/funnel'
   import { onMount, tick, type Snippet } from 'svelte'
   import { m } from '$lib/paraglide/messages.js'
   import CfIcon from './cf-icon.svelte'
   import { cycleAbsoluteAt, type FormulaRefHighlight } from './formula-edit'
-  import { openableUrl } from '$lib/office/xlsx/hyperlinks'
+  import { openableUrl } from 'eigen-sdk/official/office/xlsx/hyperlinks'
   import { resolveGridKey } from './keyboard'
-  import { colName, type Range } from '$lib/office/xlsx/ref'
-  import { runCss } from '$lib/office/xlsx/rich-text'
+  import { colName, type Range } from 'eigen-sdk/official/office/xlsx/ref'
+  import { runCss } from 'eigen-sdk/official/office/xlsx/rich-text'
   import {
     normalizeRange,
     rangeContains,

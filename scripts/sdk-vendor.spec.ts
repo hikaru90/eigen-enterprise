@@ -85,6 +85,45 @@ describe('vendorSdk', () => {
   })
 })
 
+describe('vendorSdk: the office subpath (eigen-sdk/official/office)', () => {
+  beforeEach(() => {
+    write(path.join(source, 'official/office/xlsx/workbook.ts'), 'export const w = 1\n')
+    write(path.join(source, 'official/office/xlsx/workbook.spec.ts'), 'core test\n')
+  })
+
+  it('is not vendored into a module that does not import it', async () => {
+    write(path.join(target, 'index.ts'), "import { x } from 'eigen-sdk/official'\n")
+    const files = await vendorSdk(plain())
+    expect(files.some((f) => f.startsWith('official/office/'))).toBe(false)
+    expect(existsSync(path.join(target, 'vendor/eigen-sdk/official/office'))).toBe(false)
+  })
+
+  it('is vendored (specs excluded) into a module whose code imports it', async () => {
+    write(path.join(target, 'tools.ts'), "import { w } from 'eigen-sdk/official/office/xlsx/workbook'\n")
+    const files = await vendorSdk(plain())
+    expect(files).toContain('official/office/xlsx/workbook.ts')
+    expect(existsSync(path.join(target, 'vendor/eigen-sdk/official/office/xlsx/workbook.spec.ts'))).toBe(false)
+  })
+
+  it('ignores imports inside vendor/ and node_modules/', async () => {
+    write(path.join(target, 'node_modules/x/a.ts'), "import 'eigen-sdk/official/office/xlsx/workbook'\n")
+    await vendorSdk(plain())
+    expect(existsSync(path.join(target, 'vendor/eigen-sdk/official/office'))).toBe(false)
+  })
+
+  it('fails loudly when the module imports it but the SDK has no copy', async () => {
+    rmSync(path.join(source, 'official/office'), { recursive: true })
+    write(path.join(target, 'tools.ts'), "import { w } from 'eigen-sdk/official/office/xlsx/workbook'\n")
+    await expect(vendorSdk(plain())).rejects.toThrow(/imports eigen-sdk\/official\/office, but the SDK source has no official\/office/)
+  })
+
+  it('refuses an SDK file outside the subpath that imports it', async () => {
+    write(path.join(source, 'official/index.ts'), "export * from './office/xlsx/workbook'\n")
+    write(path.join(target, 'tools.ts'), "import 'eigen-sdk/official/office/xlsx/workbook'\n")
+    await expect(vendorSdk(plain())).rejects.toThrow(/only modules may import the office subpath/)
+  })
+})
+
 describe('vendorSdk: the UI kit (a fixture core)', () => {
   const sdk = () => path.join(core, 'contracts/sdk')
   beforeEach(() => {

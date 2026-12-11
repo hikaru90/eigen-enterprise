@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'eigen-sdk/official/ui/types'
-import type { SubmitRequest } from '$lib/office/xlsx/collab/protocol'
+import type { SubmitRequest } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import { driveJson, parseBody, requestActor } from '../../../../../../../seam'
 import { submitSchema } from '../../../../../../../sheet-live/http'
 import { sheetLiveListening } from '../../../../../../../sheet-live/live'

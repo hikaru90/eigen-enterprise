@@ -1,10 +1,10 @@
-import type { SheetOp } from '$lib/office/xlsx/ops'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
 import { describe, expect, it } from 'vitest'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { png } from '$lib/office/xlsx/test-utils/drawing-fixtures'
-import { readThreads } from '$lib/office/xlsx/threads'
-import { openWorkbook, type Workbook } from '$lib/office/xlsx/workbook'
-import { pinChange, unpinned, type ChangeBody } from '$lib/office/xlsx/collab/protocol'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { png } from 'eigen-sdk/official/office/xlsx/test-utils/drawing-fixtures'
+import { readThreads } from 'eigen-sdk/official/office/xlsx/threads'
+import { openWorkbook, type Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
+import { pinChange, unpinned, type ChangeBody } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import { applyBody, restoreParts, seedOf } from './replica'
 
 /**

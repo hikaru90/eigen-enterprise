@@ -1,12 +1,12 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { readPackage, REL_OFFICE_DOCUMENT } from '$lib/office/ooxml/package'
-import { createSheetEditor, workbookNotes } from '$lib/office/xlsx/editor'
+import { readPackage, REL_OFFICE_DOCUMENT } from 'eigen-sdk/official/office/ooxml/package'
+import { createSheetEditor, workbookNotes } from 'eigen-sdk/official/office/xlsx/editor'
 import { NEW_SHEET_NAME, newWorkbookBytes } from './new-workbook'
-import { sheetValues } from '$lib/office/xlsx/read'
-import { cellKey } from '$lib/office/xlsx/ref'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+import { sheetValues } from 'eigen-sdk/official/office/xlsx/read'
+import { cellKey } from 'eigen-sdk/official/office/xlsx/ref'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 
 const CT = {
   main: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml',

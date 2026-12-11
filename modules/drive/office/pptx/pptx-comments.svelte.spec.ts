@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import type { DriveItem, LockView } from '../../client/api'
-import { openDeck, type Deck } from '$lib/office/pptx/model'
+import { openDeck, type Deck } from 'eigen-sdk/official/office/pptx/model'
 import PptxViewer from './pptx-viewer.svelte'
-import { BOB, commentedPptx } from '$lib/office/pptx/test-utils/comment-fixtures'
+import { BOB, commentedPptx } from 'eigen-sdk/official/office/pptx/test-utils/comment-fixtures'
 
 const api = vi.hoisted(() => ({
   readBytes: vi.fn<(id: string) => Promise<Uint8Array>>(),

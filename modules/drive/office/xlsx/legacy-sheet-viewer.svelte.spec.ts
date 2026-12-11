@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import { DriveApiError, type DriveItem } from '../../client/api'
 import LegacySheetViewer from './legacy-sheet-viewer.svelte'
-import { odsBook, xlsBook } from '$lib/office/xlsx/test-utils/legacy-fixtures'
+import { odsBook, xlsBook } from 'eigen-sdk/official/office/xlsx/test-utils/legacy-fixtures'
 
 const { gotoMock, api } = vi.hoisted(() => ({
   gotoMock: vi.fn(),

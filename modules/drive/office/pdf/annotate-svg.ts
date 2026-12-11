@@ -4,7 +4,7 @@
  * written from, drawn in page space (the SVG group carries the page's
  * viewport transform, so y is up as in the PDF).
  */
-import { rgbHex, type Primitive, type Rgb } from '$lib/office/pdf/annotate-model'
+import { rgbHex, type Primitive, type Rgb } from 'eigen-sdk/official/office/pdf/annotate-model'
 
 const f = (n: number) => String(Math.round(n * 100) / 100)
 

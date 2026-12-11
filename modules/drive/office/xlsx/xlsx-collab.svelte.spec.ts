@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { userEvent } from 'vitest/browser'
-import { cellKey } from '$lib/office/xlsx/ref'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
+import { cellKey } from 'eigen-sdk/official/office/xlsx/ref'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
 import { createLiveApiHarness } from './test-utils/live-api'
 import XlsxEditor from './xlsx-editor.svelte'
 

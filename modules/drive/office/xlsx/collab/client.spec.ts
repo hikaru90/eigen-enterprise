@@ -1,8 +1,8 @@
-import type { SheetOp } from '$lib/office/xlsx/ops'
-import type { LogEntry, SubmitRequest, SubmitResponse } from '$lib/office/xlsx/collab/protocol'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
+import type { LogEntry, SubmitRequest, SubmitResponse } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import { describe, expect, it } from 'vitest'
-import { cellKey } from '$lib/office/xlsx/ref'
-import { budgetBook } from '$lib/office/xlsx/test-utils/build-xlsx'
+import { cellKey } from 'eigen-sdk/official/office/xlsx/ref'
+import { budgetBook } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
 import { createLiveSheet } from './client'
 
 const book = budgetBook()

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { LogEntry, Peer } from '$lib/office/xlsx/collab/protocol'
+import type { LogEntry, Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import type { AppDatabase } from '$lib/server/db/context'
 import { makeDbSheetLiveStore, SHEET_LIVE_NOTIFY_CHANNEL } from './db-store'
 

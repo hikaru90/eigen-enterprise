@@ -8,7 +8,7 @@ import type { DriveFile, DriveFolder } from './store'
 /**
  * Drive's reports to the company brain (plan/phase-brain-wiki.md W1): every file whose text can be
  * read — Markdown, CSV, plain text and the office files (PDF, Word, PowerPoint, Excel, through the
- * office parsers, $lib/office/text.ts) — with its real audience, from the access contract's grants
+ * office parsers, eigen-sdk/official/office/text.ts) — with its real audience, from the access contract's grants
  * on the file and every folder above it:
  * - a whole-company grant anywhere on the chain → `company`;
  * - grants to people or groups → `members` (those people, the groups' members and the owner);

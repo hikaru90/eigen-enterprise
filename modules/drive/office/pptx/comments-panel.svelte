@@ -5,14 +5,14 @@
 
 <script lang="ts">
   import { enterSends } from '$lib/components/keys/enter-sends'
-  import type { Slide } from '$lib/office/pptx/model'
+  import type { Slide } from 'eigen-sdk/official/office/pptx/model'
   import MapPinIcon from '@lucide/svelte/icons/map-pin'
   import MessageSquarePlusIcon from '@lucide/svelte/icons/message-square-plus'
   import XIcon from '@lucide/svelte/icons/x'
   import { ErrorNotice, Button } from 'eigen-sdk/official/ui'
   import DictationField from '$lib/voice/dictation-field.svelte'
   import { anchorName } from './comment-view'
-  import { isMember, type CommentPerson, type SlideComment } from '$lib/office/pptx/comments'
+  import { isMember, type CommentPerson, type SlideComment } from 'eigen-sdk/official/office/pptx/comments'
 
   /**
    * The comments panel (S3): the current slide's threads, or every slide's

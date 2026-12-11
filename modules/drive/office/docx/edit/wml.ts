@@ -1,4 +1,4 @@
-import { children, NS } from '$lib/office/docx/xml'
+import { children, NS } from 'eigen-sdk/official/office/docx/xml'
 
 /**
  * Writing WordprocessingML for the editor: elements created with the

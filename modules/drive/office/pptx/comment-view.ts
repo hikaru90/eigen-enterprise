@@ -1,5 +1,5 @@
-import type { SlideComment } from '$lib/office/pptx/comments'
-import type { Deck, Slide } from '$lib/office/pptx/model'
+import type { SlideComment } from 'eigen-sdk/official/office/pptx/comments'
+import type { Deck, Slide } from 'eigen-sdk/official/office/pptx/model'
 import { effectiveXfrm } from './ops'
 
 /**

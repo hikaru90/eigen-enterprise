@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
 import PptxViewer from './pptx-viewer.svelte'
-import { buildPptx, para, ph, sp } from '$lib/office/pptx/test-utils/build-pptx'
+import { buildPptx, para, ph, sp } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
 
 const { readBytes } = vi.hoisted(() => ({
   readBytes: vi.fn<(id: string) => Promise<Uint8Array>>(),

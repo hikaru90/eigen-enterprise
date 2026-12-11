@@ -1,18 +1,18 @@
 <script lang="ts">
-  import type { ChartPlacement } from '$lib/office/xlsx/chart-anchor'
-  import type { ChartKind, Grouping, LegendPos } from '$lib/office/xlsx/chart-read'
-  import type { SeriesDef } from '$lib/office/xlsx/chart-write'
-  import type { SheetOp } from '$lib/office/xlsx/ops'
-  import type { Workbook } from '$lib/office/xlsx/workbook'
+  import type { ChartPlacement } from 'eigen-sdk/official/office/xlsx/chart-anchor'
+  import type { ChartKind, Grouping, LegendPos } from 'eigen-sdk/official/office/xlsx/chart-read'
+  import type { SeriesDef } from 'eigen-sdk/official/office/xlsx/chart-write'
+  import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
+  import type { Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
   import MinusIcon from '@lucide/svelte/icons/minus'
   import PlusIcon from '@lucide/svelte/icons/plus'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
   import DictationField from '$lib/voice/dictation-field.svelte'
-  import { themeOf } from '$lib/office/xlsx/chart-color'
-  import { CHART_KINDS, readChart } from '$lib/office/xlsx/chart-read'
-  import { hasAxes } from '$lib/office/xlsx/chart-write'
+  import { themeOf } from 'eigen-sdk/official/office/xlsx/chart-color'
+  import { CHART_KINDS, readChart } from 'eigen-sdk/official/office/xlsx/chart-read'
+  import { hasAxes } from 'eigen-sdk/official/office/xlsx/chart-write'
 
   /**
    * Insert / Edit Chart dialog: creates a chart from the selection (type,

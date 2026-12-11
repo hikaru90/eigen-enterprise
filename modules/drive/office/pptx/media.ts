@@ -1,4 +1,4 @@
-import type { OpcPackage } from '$lib/office/ooxml/package'
+import type { OpcPackage } from 'eigen-sdk/official/office/ooxml/package'
 import type { MediaSource } from './render'
 
 /**

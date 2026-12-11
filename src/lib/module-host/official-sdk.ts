@@ -803,8 +803,8 @@ export const officialSdkBlobs: Sdk.ModuleBlobs = {
 
 /** `ctx.documents` (contracts/sdk/official/documents.ts): the core's readers, loaded when first used. */
 export const officialSdkDocuments: Sdk.ModuleDocuments = {
-  extractText: async (kind, bytes) => (await import('$lib/office/text')).extractOfficeText(kind, bytes),
-  pdfPageImages: async (bytes) => (await import('$lib/office/pdf/page-images')).pdfPageImages(bytes),
+  extractText: async (kind, bytes) => (await import('../../../contracts/sdk/official/office/text')).extractOfficeText(kind, bytes),
+  pdfPageImages: async (bytes) => (await import('../../../contracts/sdk/official/office/pdf/page-images')).pdfPageImages(bytes),
 }
 
 export type _SdkConformanceDriveStep2 = [
@@ -818,7 +818,7 @@ export type _SdkConformanceDriveStep2 = [
   Assert<ReturnType<typeof CoreLiveStorage.liveDriveStorageAdmin> extends Sdk.DriveStorageAdmin ? true : false>,
   // The readers' signatures are the core's.
   Assert<Same<Sdk.OfficeKind, CoreOfficeKinds.OfficeKind>>,
-  Assert<Same<Parameters<Sdk.ModuleDocuments['extractText']>, Parameters<typeof import('$lib/office/text').extractOfficeText>>>,
-  Assert<Same<Awaited<ReturnType<Sdk.ModuleDocuments['pdfPageImages']>>, Awaited<ReturnType<typeof import('$lib/office/pdf/page-images').pdfPageImages>>>>,
+  Assert<Same<Parameters<Sdk.ModuleDocuments['extractText']>, Parameters<typeof import('../../../contracts/sdk/official/office/text').extractOfficeText>>>,
+  Assert<Same<Awaited<ReturnType<Sdk.ModuleDocuments['pdfPageImages']>>, Awaited<ReturnType<typeof import('../../../contracts/sdk/official/office/pdf/page-images').pdfPageImages>>>>,
   Assert<Same<ReturnType<Sdk.ModuleViewTokens['read']>, ReturnType<typeof CoreViewToken.readViewToken>>>,
 ]

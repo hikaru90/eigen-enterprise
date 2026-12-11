@@ -1,6 +1,6 @@
 import type { SessionRow, SheetLiveStore, SheetLiveTx } from './store'
 import { and, asc, eq, gt, gte, lt, lte, sql } from 'drizzle-orm'
-import type { Peer } from '$lib/office/xlsx/collab/protocol'
+import type { Peer } from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import type { AppDatabase } from '$lib/server/db/context'
 import { sheetLiveEntry, sheetLivePeer, sheetLiveSession } from '$lib/server/db/sheet-live.schema'
 

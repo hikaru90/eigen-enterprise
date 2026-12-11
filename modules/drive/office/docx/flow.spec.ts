@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { flowItems, formatPageNumber, headerFooterFor, splitAtPageBreaks } from './flow'
 import { fontStack } from './fonts'
-import { inlineText, parseDocx, type FontInfo, type Paragraph } from '$lib/office/docx/model'
-import { symbolChar, symbolText } from '$lib/office/docx/symbols'
-import { buildDocx, p, r, sectPr } from '$lib/office/docx/test-utils/builder'
+import { inlineText, parseDocx, type FontInfo, type Paragraph } from 'eigen-sdk/official/office/docx/model'
+import { symbolChar, symbolText } from 'eigen-sdk/official/office/docx/symbols'
+import { buildDocx, p, r, sectPr } from 'eigen-sdk/official/office/docx/test-utils/builder'
 
 const blocks = (body: string) => parseDocx(buildDocx({ body: body + sectPr() })).sections[0]!.blocks
 

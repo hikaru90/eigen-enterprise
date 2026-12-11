@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ColumnFilter, FilterChoice } from '$lib/office/xlsx/filter'
+  import type { ColumnFilter, FilterChoice } from 'eigen-sdk/official/office/xlsx/filter'
   import ArrowDownAZIcon from '@lucide/svelte/icons/arrow-down-a-z'
   import ArrowDownZAIcon from '@lucide/svelte/icons/arrow-down-z-a'
   import { onMount, untrack } from 'svelte'

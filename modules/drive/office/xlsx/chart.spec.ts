@@ -1,14 +1,14 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { allCharts, chartsOn, NS_XDR } from '$lib/office/xlsx/chart-anchor'
-import { autoColor, themeOf } from '$lib/office/xlsx/chart-color'
-import { plotData, resolveRef } from '$lib/office/xlsx/chart-data'
+import { allCharts, chartsOn, NS_XDR } from 'eigen-sdk/official/office/xlsx/chart-anchor'
+import { autoColor, themeOf } from 'eigen-sdk/official/office/xlsx/chart-color'
+import { plotData, resolveRef } from 'eigen-sdk/official/office/xlsx/chart-data'
 import { autoScale, layoutChart, type Mark } from './chart-layout'
-import { describeCharts, seriesFromRange } from '$lib/office/xlsx/chart-ops'
-import { readChart } from '$lib/office/xlsx/chart-read'
-import { CHART_ORDER, plotAreaRank, serOrderOf } from '$lib/office/xlsx/chart-write'
-import { createSheetEditor, type SheetEditor } from '$lib/office/xlsx/editor'
-import { buildXlsx, num, row, str } from '$lib/office/xlsx/test-utils/build-xlsx'
+import { describeCharts, seriesFromRange } from 'eigen-sdk/official/office/xlsx/chart-ops'
+import { readChart } from 'eigen-sdk/official/office/xlsx/chart-read'
+import { CHART_ORDER, plotAreaRank, serOrderOf } from 'eigen-sdk/official/office/xlsx/chart-write'
+import { createSheetEditor, type SheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { buildXlsx, num, row, str } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
 import {
   AXES,
   chartXml,
@@ -18,9 +18,9 @@ import {
   PIE_PLOT,
   salesBook,
   serXml,
-} from '$lib/office/xlsx/test-utils/chart-fixtures'
-import { openWorkbook, type Workbook } from '$lib/office/xlsx/workbook'
-import { kids, NS_CHART } from '$lib/office/xlsx/xml'
+} from 'eigen-sdk/official/office/xlsx/test-utils/chart-fixtures'
+import { openWorkbook, type Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
+import { kids, NS_CHART } from 'eigen-sdk/official/office/xlsx/xml'
 
 const model = (wb: Workbook, part = '/xl/charts/chart1.xml') =>
   readChart(wb.pkg.xml(part), themeOf(wb))

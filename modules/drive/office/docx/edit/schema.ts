@@ -1,12 +1,12 @@
-import type { DocxDocument } from '$lib/office/docx/model'
-import type { Numbering } from '$lib/office/docx/numbering'
+import type { DocxDocument } from 'eigen-sdk/official/office/docx/model'
+import type { Numbering } from 'eigen-sdk/official/office/docx/numbering'
 import type { SourceRegistry } from './registry'
 import { Schema, type DOMOutputSpec, type Mark, type MarkSpec, type Node as PMNode, type NodeSpec } from 'prosemirror-model'
 import { fontStack } from '../fonts'
-import { alignOfJc, mergeRun, type ParagraphProps, type RunProps } from '$lib/office/docx/properties'
+import { alignOfJc, mergeRun, type ParagraphProps, type RunProps } from 'eigen-sdk/official/office/docx/properties'
 import { AUTO_SPACING_PT, borderCss, HIGHLIGHT, paragraphCss, runCss, UNDERLINE } from '../render'
 import { authorColor } from '../review-colors'
-import { paragraphRunBase, resolveParagraphProps } from '$lib/office/docx/styles'
+import { paragraphRunBase, resolveParagraphProps } from 'eigen-sdk/official/office/docx/styles'
 
 /**
  * The ProseMirror schema for the WordprocessingML the editor knows

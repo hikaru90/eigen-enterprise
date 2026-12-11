@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enterSends } from '$lib/components/keys/enter-sends'
-  import type { Note } from '$lib/office/xlsx/notes'
-  import type { Member, Thread } from '$lib/office/xlsx/threads'
+  import type { Note } from 'eigen-sdk/official/office/xlsx/notes'
+  import type { Member, Thread } from 'eigen-sdk/official/office/xlsx/threads'
   import AtSignIcon from '@lucide/svelte/icons/at-sign'
   import CheckIcon from '@lucide/svelte/icons/check'
   import EyeIcon from '@lucide/svelte/icons/eye'

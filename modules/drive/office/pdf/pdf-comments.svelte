@@ -4,7 +4,7 @@
   import Trash2Icon from '@lucide/svelte/icons/trash-2'
   import { Button } from 'eigen-sdk/official/ui'
   import DictationField from '$lib/voice/dictation-field.svelte'
-  import { kindLabel, rgbHex, type PdfAnnotation } from '$lib/office/pdf/annotate-model'
+  import { kindLabel, rgbHex, type PdfAnnotation } from 'eigen-sdk/official/office/pdf/annotate-model'
 
   /**
    * The comments list of the PDF editor (P3): every note and markup with its

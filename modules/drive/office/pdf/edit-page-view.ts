@@ -5,7 +5,7 @@
  * `textHost`, for selecting the text a markup covers. Like ./page-view.ts,
  * the DOM the component does not render lives here.
  */
-import type { PdfJs, PdfPage } from '$lib/office/pdf/pdfjs'
+import type { PdfJs, PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
 import { canvasPixelRatio, CSS_PER_POINT } from './layout'
 
 export async function drawEditPage(

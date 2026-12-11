@@ -209,7 +209,7 @@ export default defineConfig({
       'modules/drive/components/app-preview.svelte.spec.ts',
       // Office viewers (plan/phase-office-files.md): every format's component specs.
       'modules/drive/office/**/*.svelte.spec.ts',
-      'src/lib/office/**/*.svelte.spec.ts',
+      'contracts/sdk/official/office/**/*.svelte.spec.ts',
       // Stale-build reload notice (bug 593f7e08).
       'src/lib/components/app-updated-banner.svelte.spec.ts',
       'modules/drive/routes/drive/file/\\[id\\]/file-page.svelte.spec.ts',

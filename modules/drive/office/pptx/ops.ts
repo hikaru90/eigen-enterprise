@@ -1,6 +1,6 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom'
 import { strToU8 } from 'fflate'
-import { relsPartOf, type OpcPackage } from '$lib/office/ooxml/package'
+import { relsPartOf, type OpcPackage } from 'eigen-sdk/official/office/ooxml/package'
 import {
   CT_MODERN_AUTHORS,
   CT_MODERN_COMMENTS,
@@ -15,11 +15,11 @@ import {
   PROVIDER,
   REL_MODERN_AUTHORS,
   REL_MODERN_COMMENTS,
-} from '$lib/office/pptx/comments'
+} from 'eigen-sdk/official/office/pptx/comments'
 import { imageSize } from './media'
-import { PptxError, presentationPart, readDeck, sourceOf, walkShapes, type Deck, type GroupXfrm, type ShapeNode, type Slide, type Xfrm } from '$lib/office/pptx/model'
+import { PptxError, presentationPart, readDeck, sourceOf, walkShapes, type Deck, type GroupXfrm, type ShapeNode, type Slide, type Xfrm } from 'eigen-sdk/official/office/pptx/model'
 import { findPlaceholder, resolveSlide, type RNode } from './resolve'
-import { a, attr, children, intAttr, isEl, kids, NS, p, REL_TYPE } from '$lib/office/pptx/xml'
+import { a, attr, children, intAttr, isEl, kids, NS, p, REL_TYPE } from 'eigen-sdk/official/office/pptx/xml'
 
 /**
  * Editing a deck (plan/phase-office-files.md, S2) as operations: plain,

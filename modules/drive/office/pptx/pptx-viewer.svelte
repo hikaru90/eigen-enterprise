@@ -1,7 +1,7 @@
 <script lang="ts">
   /* eslint-disable svelte/no-at-html-tags -- slide markup comes from ./render.ts, which escapes every value read from the file and only emits http(s)/mailto links and our own blob: image URLs */
   import type { OfficeViewerProps } from '../viewers'
-  import type { Deck, Slide, SpNode } from '$lib/office/pptx/model'
+  import type { Deck, Slide, SpNode } from 'eigen-sdk/official/office/pptx/model'
   import CheckIcon from '@lucide/svelte/icons/check'
   import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left'
   import ChevronRightIcon from '@lucide/svelte/icons/chevron-right'
@@ -29,7 +29,7 @@
   import { driveShownError } from '../../client/shown-error'
   import type { ShownError } from '$lib/errors/agent-report'
   import { createOfficeEditSession } from '../edit-session'
-  import { readPackage } from '$lib/office/ooxml/package'
+  import { readPackage } from 'eigen-sdk/official/office/ooxml/package'
   import { markerSpots, openCount } from './comment-view'
   import CommentsPanel, { type PendingComment } from './comments-panel.svelte'
   import { frameOf, moveFrame, patchOf } from './edit-geometry'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appearanceOf, quadOf, rectOf, wrapText } from '$lib/office/pdf/annotate-model'
+import { appearanceOf, quadOf, rectOf, wrapText } from 'eigen-sdk/official/office/pdf/annotate-model'
 import { linesOf, svgOf } from './annotate-svg'
 
 const measure = (s: string, size: number) => s.length * size * 0.5

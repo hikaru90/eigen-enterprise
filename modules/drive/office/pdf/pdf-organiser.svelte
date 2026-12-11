@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { PdfPage } from '$lib/office/pdf/pdfjs'
+  import type { PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
   import { ErrorNotice, resolve, Button } from 'eigen-sdk/official/ui'
   import { driveShownError } from '../../client/shown-error'
   import type { AgentReport, ShownError } from '$lib/errors/agent-report'
@@ -38,7 +38,7 @@
   } from './organise-plan'
   import { drawThumbnail } from './page-view'
   import PdfPicker from './pdf-picker.svelte'
-  import { openPdf, type PdfLoadingTask } from '$lib/office/pdf/pdfjs'
+  import { openPdf, type PdfLoadingTask } from 'eigen-sdk/official/office/pdf/pdfjs'
 
   /**
    * Organise pages (plan/phase-office-files.md, P2): the open PDF's pages as

@@ -1,9 +1,9 @@
-import type { Block, DocxDocument, Inline, Paragraph, PlaceholderInline, Table, TableCell } from '$lib/office/docx/model'
-import type { Border, EdgeBorders, ParagraphProps, RunProps } from '$lib/office/docx/properties'
+import type { Block, DocxDocument, Inline, Paragraph, PlaceholderInline, Table, TableCell } from 'eigen-sdk/official/office/docx/model'
+import type { Border, EdgeBorders, ParagraphProps, RunProps } from 'eigen-sdk/official/office/docx/properties'
 import { fontStack } from './fonts'
 import { authorColor } from './review-colors'
-import { symbolChar, symbolText } from '$lib/office/docx/symbols'
-import { descendants, NS, wa, wc } from '$lib/office/docx/xml'
+import { symbolChar, symbolText } from 'eigen-sdk/official/office/docx/symbols'
+import { descendants, NS, wa, wc } from 'eigen-sdk/official/office/docx/xml'
 
 /**
  * Renders the document model to DOM (browser only). Sizes are in points so

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import { makePdf } from '$lib/office/pdf/fixtures'
+import { makePdf } from 'eigen-sdk/official/office/pdf/fixtures'
 import PdfViewer from './pdf-viewer.svelte'
 
 const { readBytes } = vi.hoisted(() => ({

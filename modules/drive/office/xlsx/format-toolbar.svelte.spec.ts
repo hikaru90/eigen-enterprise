@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page, userEvent } from 'vitest/browser'
 import FormatToolbar from './format-toolbar.svelte'
-import { readStyles, type CellStyle } from '$lib/office/xlsx/styles'
+import { readStyles, type CellStyle } from 'eigen-sdk/official/office/xlsx/styles'
 
 const plain = readStyles(null, null).xf(0)
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { PdfContents, PdfEdits } from '$lib/office/pdf/edit'
-  import type { FieldValue } from '$lib/office/pdf/forms'
-  import type { PropertiesPatch } from '$lib/office/pdf/properties'
+  import type { PdfContents, PdfEdits } from 'eigen-sdk/official/office/pdf/edit'
+  import type { FieldValue } from 'eigen-sdk/official/office/pdf/forms'
+  import type { PropertiesPatch } from 'eigen-sdk/official/office/pdf/properties'
   import CircleIcon from '@lucide/svelte/icons/circle'
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert'
   import FileTextIcon from '@lucide/svelte/icons/file-text'
@@ -39,11 +39,11 @@
     type AnnotationEdit,
     type Measure,
     type NewAnnotation,
-  } from '$lib/office/pdf/annotate-model'
+  } from 'eigen-sdk/official/office/pdf/annotate-model'
   import { CSS_PER_POINT } from './layout'
   import PdfComments from './pdf-comments.svelte'
   import PdfEditPage, { type EditTool } from './pdf-edit-page.svelte'
-  import { type PdfJs, type PdfPage } from '$lib/office/pdf/pdfjs'
+  import { type PdfJs, type PdfPage } from 'eigen-sdk/official/office/pdf/pdfjs'
 
   /**
    * Annotate, fill the form, set the properties (plan/phase-office-files.md
@@ -130,7 +130,7 @@
   let notice = $state<ShownError | null>(null)
   let propertiesOpen = $state(false)
   let PropertiesDialog = $state.raw<Component<{
-    properties: import('$lib/office/pdf/properties').PdfProperties
+    properties: import('eigen-sdk/official/office/pdf/properties').PdfProperties
     canStage: boolean
     onapply: (patch: PropertiesPatch) => void
     onclose: () => void
@@ -184,9 +184,9 @@
   async function load() {
     try {
       const [{ readPdfContents }, { PDFDocument }, { helveticaMeasure }] = await Promise.all([
-        import('$lib/office/pdf/edit'),
+        import('eigen-sdk/official/office/pdf/edit'),
         import('pdf-lib/dist/pdf-lib.esm.js'),
-        import('$lib/office/pdf/annotate'),
+        import('eigen-sdk/official/office/pdf/annotate'),
       ])
       const [read, helv] = await Promise.all([
         readPdfContents({ bytes: base.bytes, name }),
@@ -367,7 +367,7 @@
     busy = 'saving'
     notice = null
     try {
-      const { applyPdfEdits } = await import('$lib/office/pdf/edit')
+      const { applyPdfEdits } = await import('eigen-sdk/official/office/pdf/edit')
       const edits: PdfEdits = {
         annotations: staged.edits,
         fields: staged.fields,

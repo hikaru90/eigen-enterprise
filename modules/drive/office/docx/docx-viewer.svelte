@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { OfficeViewerProps } from '../viewers'
-  import type { CommentData } from '$lib/office/docx/comments'
+  import type { CommentData } from 'eigen-sdk/official/office/docx/comments'
   import type { RenderEnv } from './render'
   import type { Node as PMNode } from 'prosemirror-model'
   import type { EditorState } from 'prosemirror-state'
@@ -35,7 +35,7 @@
     setCommentDone,
   } from './edit/review'
   import { IMAGE_TYPES, openForEditing, type DocxEditSession } from './edit/session'
-  import { parseDocx } from '$lib/office/docx/model'
+  import { parseDocx } from 'eigen-sdk/official/office/docx/model'
   import { LayoutAborted, paginate } from './paginate'
   import { PX_PER_PT } from './render'
   import ReviewBar from './review-bar.svelte'

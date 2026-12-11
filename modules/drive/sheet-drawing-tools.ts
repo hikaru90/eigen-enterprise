@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ToolDescriptor } from 'eigen-sdk/official'
-import { SHAPE_GEOMETRIES } from '$lib/office/xlsx/drawing-ops'
-import type { Workbook } from '$lib/office/xlsx/workbook'
+import { SHAPE_GEOMETRIES } from 'eigen-sdk/official/office/xlsx/drawing-ops'
+import type { Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
 import {
@@ -27,8 +27,8 @@ import { actorOf } from './tools'
 
 const drawingLib = async () => {
   const [drawing, drawingOps] = await Promise.all([
-    import('$lib/office/xlsx/drawing'),
-    import('$lib/office/xlsx/drawing-ops'),
+    import('eigen-sdk/official/office/xlsx/drawing'),
+    import('eigen-sdk/official/office/xlsx/drawing-ops'),
   ])
   return { drawing, drawingOps }
 }

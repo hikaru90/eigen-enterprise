@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { foreignClip, readClip } from '$lib/office/xlsx/clip'
+import { foreignClip, readClip } from 'eigen-sdk/official/office/xlsx/clip'
 import { clipFromClipboard, clipFromHtml, clipFromTsv, clipToHtml, clipToTsv } from './clip-interop'
-import { createSheetEditor } from '$lib/office/xlsx/editor'
-import { cellKey, requireRange } from '$lib/office/xlsx/ref'
-import { budgetBook, buildXlsx, fml, num, row, str } from '$lib/office/xlsx/test-utils/build-xlsx'
-import { openWorkbook } from '$lib/office/xlsx/workbook'
+import { createSheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { cellKey, requireRange } from 'eigen-sdk/official/office/xlsx/ref'
+import { budgetBook, buildXlsx, fml, num, row, str } from 'eigen-sdk/official/office/xlsx/test-utils/build-xlsx'
+import { openWorkbook } from 'eigen-sdk/official/office/xlsx/workbook'
 
 const book = () =>
   buildXlsx({

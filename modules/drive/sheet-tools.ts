@@ -1,8 +1,8 @@
 import type { DriveService } from './service'
 import { z } from 'zod'
 import type { ToolContext, ToolDescriptor } from 'eigen-sdk/official'
-import type { SheetEditor } from '$lib/office/xlsx/editor'
-import type { SheetOp } from '$lib/office/xlsx/ops'
+import type { SheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import type { SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
 import type { SheetLive } from './sheet-live/service'
 import { DRIVE_MODULE_ID } from './manifest'
 import { DriveError } from './service'
@@ -150,18 +150,18 @@ const structureInput = z
   .strict()
 
 export type Xlsx = {
-  opc: typeof import('$lib/office/ooxml/package')
-  editor: typeof import('$lib/office/xlsx/editor')
-  ops: typeof import('$lib/office/xlsx/ops')
-  read: typeof import('$lib/office/xlsx/read')
-  ref: typeof import('$lib/office/xlsx/ref')
-  workbook: typeof import('$lib/office/xlsx/workbook')
-  formatCells: typeof import('$lib/office/xlsx/format-cells')
-  hyperlinks: typeof import('$lib/office/xlsx/hyperlinks')
-  protection: typeof import('$lib/office/xlsx/protection')
-  validation: typeof import('$lib/office/xlsx/validation')
-  chartOps: typeof import('$lib/office/xlsx/chart-ops')
-  chartAnchor: typeof import('$lib/office/xlsx/chart-anchor')
+  opc: typeof import('eigen-sdk/official/office/ooxml/package')
+  editor: typeof import('eigen-sdk/official/office/xlsx/editor')
+  ops: typeof import('eigen-sdk/official/office/xlsx/ops')
+  read: typeof import('eigen-sdk/official/office/xlsx/read')
+  ref: typeof import('eigen-sdk/official/office/xlsx/ref')
+  workbook: typeof import('eigen-sdk/official/office/xlsx/workbook')
+  formatCells: typeof import('eigen-sdk/official/office/xlsx/format-cells')
+  hyperlinks: typeof import('eigen-sdk/official/office/xlsx/hyperlinks')
+  protection: typeof import('eigen-sdk/official/office/xlsx/protection')
+  validation: typeof import('eigen-sdk/official/office/xlsx/validation')
+  chartOps: typeof import('eigen-sdk/official/office/xlsx/chart-ops')
+  chartAnchor: typeof import('eigen-sdk/official/office/xlsx/chart-anchor')
 }
 /** The spreadsheet code loads when a workbook is used, not with the registry. */
 export async function xlsx(): Promise<Xlsx> {
@@ -180,18 +180,18 @@ export async function xlsx(): Promise<Xlsx> {
     chartAnchor,
   ] =
     await Promise.all([
-      import('$lib/office/ooxml/package'),
-      import('$lib/office/xlsx/editor'),
-      import('$lib/office/xlsx/ops'),
-      import('$lib/office/xlsx/read'),
-      import('$lib/office/xlsx/ref'),
-      import('$lib/office/xlsx/workbook'),
-      import('$lib/office/xlsx/format-cells'),
-      import('$lib/office/xlsx/hyperlinks'),
-      import('$lib/office/xlsx/protection'),
-      import('$lib/office/xlsx/validation'),
-      import('$lib/office/xlsx/chart-ops'),
-      import('$lib/office/xlsx/chart-anchor'),
+      import('eigen-sdk/official/office/ooxml/package'),
+      import('eigen-sdk/official/office/xlsx/editor'),
+      import('eigen-sdk/official/office/xlsx/ops'),
+      import('eigen-sdk/official/office/xlsx/read'),
+      import('eigen-sdk/official/office/xlsx/ref'),
+      import('eigen-sdk/official/office/xlsx/workbook'),
+      import('eigen-sdk/official/office/xlsx/format-cells'),
+      import('eigen-sdk/official/office/xlsx/hyperlinks'),
+      import('eigen-sdk/official/office/xlsx/protection'),
+      import('eigen-sdk/official/office/xlsx/validation'),
+      import('eigen-sdk/official/office/xlsx/chart-ops'),
+      import('eigen-sdk/official/office/xlsx/chart-anchor'),
     ])
   return {
     opc,

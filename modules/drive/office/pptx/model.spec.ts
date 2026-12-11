@@ -1,9 +1,9 @@
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { OpcError } from '$lib/office/ooxml/package'
-import { openDeck, PptxError, sourceOf, type SpNode } from '$lib/office/pptx/model'
+import { OpcError } from 'eigen-sdk/official/office/ooxml/package'
+import { openDeck, PptxError, sourceOf, type SpNode } from 'eigen-sdk/official/office/pptx/model'
 import { autonumber, resolveSlide, type RNode, type RParagraph, type RText } from './resolve'
-import { buildPptx, graphicFrame, para, ph, pic, PNG_1PX, sp, TABLE_URI, xfrm, type DeckSpec } from '$lib/office/pptx/test-utils/build-pptx'
+import { buildPptx, graphicFrame, para, ph, pic, PNG_1PX, sp, TABLE_URI, xfrm, type DeckSpec } from 'eigen-sdk/official/office/pptx/test-utils/build-pptx'
 
 const deck = (spec: DeckSpec) => openDeck(buildPptx(spec)).deck
 const slide0 = (spec: DeckSpec) => resolveSlide(deck(spec), 0)

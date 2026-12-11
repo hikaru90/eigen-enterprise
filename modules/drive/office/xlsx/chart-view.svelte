@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Calc } from '$lib/office/xlsx/calc'
-  import type { ChartPlacement } from '$lib/office/xlsx/chart-anchor'
-  import type { SheetLocale } from '$lib/office/xlsx/format'
-  import type { Workbook } from '$lib/office/xlsx/workbook'
+  import type { Calc } from 'eigen-sdk/official/office/xlsx/calc'
+  import type { ChartPlacement } from 'eigen-sdk/official/office/xlsx/chart-anchor'
+  import type { SheetLocale } from 'eigen-sdk/official/office/xlsx/format'
+  import type { Workbook } from 'eigen-sdk/official/office/xlsx/workbook'
   import { m } from '$lib/paraglide/messages.js'
-  import { themeOf } from '$lib/office/xlsx/chart-color'
-  import { plotData, type SeriesData } from '$lib/office/xlsx/chart-data'
+  import { themeOf } from 'eigen-sdk/official/office/xlsx/chart-color'
+  import { plotData, type SeriesData } from 'eigen-sdk/official/office/xlsx/chart-data'
   import { layoutChart } from './chart-layout'
-  import { readChart } from '$lib/office/xlsx/chart-read'
+  import { readChart } from 'eigen-sdk/official/office/xlsx/chart-read'
 
   /**
    * Renders one Excel chart (`c:chartSpace`) as inline SVG from the marks of

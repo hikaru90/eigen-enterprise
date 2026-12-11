@@ -1,7 +1,7 @@
-import type { SheetEditor } from '$lib/office/xlsx/editor'
-import { createCalc, type Calc } from '$lib/office/xlsx/calc'
-import { lossesOf, prepareSave, type OpResult, type SheetOp } from '$lib/office/xlsx/ops'
-import { openWorkbook, XlsxError } from '$lib/office/xlsx/workbook'
+import type { SheetEditor } from 'eigen-sdk/official/office/xlsx/editor'
+import { createCalc, type Calc } from 'eigen-sdk/official/office/xlsx/calc'
+import { lossesOf, prepareSave, type OpResult, type SheetOp } from 'eigen-sdk/official/office/xlsx/ops'
+import { openWorkbook, XlsxError } from 'eigen-sdk/official/office/xlsx/workbook'
 import {
   canonical,
   MAX_BATCH,
@@ -12,7 +12,7 @@ import {
   type LogEntry,
   type SubmitRequest,
   type SubmitResponse,
-} from '$lib/office/xlsx/collab/protocol'
+} from 'eigen-sdk/official/office/xlsx/collab/protocol'
 import { applyBody, seedOf, toWire, type Step } from './replica'
 
 /**

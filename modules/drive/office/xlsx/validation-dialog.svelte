@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ValidationOp, ValidationRule, ValidationView } from '$lib/office/xlsx/validation'
+  import type { ValidationOp, ValidationRule, ValidationView } from 'eigen-sdk/official/office/xlsx/validation'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
@@ -11,7 +11,7 @@
     type ErrorStyle,
     type ValidationOperator,
     type ValidationType,
-  } from '$lib/office/xlsx/rules-choices'
+  } from 'eigen-sdk/official/office/xlsx/rules-choices'
 
   /**
    * Data Validation dialog: configures list, numeric, date, time, textLength

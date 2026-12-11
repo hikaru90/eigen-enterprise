@@ -6,7 +6,7 @@ import type {
   PresenceUpdate,
   SubmitRequest,
   SubmitResponse,
-} from '$lib/office/xlsx/collab/protocol'
+} from 'eigen-sdk/official/office/xlsx/collab/protocol'
 
 /** Where an item in the unified Drive overview comes from. */
 export type DriveOrigin = 'mine' | 'shared' | 'messages' | 'source'

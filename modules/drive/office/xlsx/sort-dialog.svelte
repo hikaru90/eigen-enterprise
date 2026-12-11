@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { SortKey } from '$lib/office/xlsx/sort'
+  import type { SortKey } from 'eigen-sdk/official/office/xlsx/sort'
   import MinusIcon from '@lucide/svelte/icons/minus'
   import PlusIcon from '@lucide/svelte/icons/plus'
   import { untrack } from 'svelte'
   import { Button, Dialog } from 'eigen-sdk/official/ui'
   import { m } from '$lib/paraglide/messages.js'
-  import { colName, rangeName, type Range } from '$lib/office/xlsx/ref'
+  import { colName, rangeName, type Range } from 'eigen-sdk/official/office/xlsx/ref'
 
   /**
    * Excel's Sort dialog: the range, whether its first row is a header, and
