@@ -1,7 +1,6 @@
 import type { CoworkerPresencePort, CoworkerPresenceStatus } from './presence'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { WhereReport } from '$lib/presence/where'
-import { PresenceTracker } from '$lib/server/presence/tracker'
+import { PresenceTracker, type WhereReport } from 'eigen-sdk/official'
 import {
   presenceFor,
   presenceStreamFor,

@@ -1,12 +1,10 @@
 import type { AccessLevel, AccessPort, GrantInput } from './access-port'
 import { randomUUID } from 'node:crypto'
-import { mentionHandleOf } from '$lib/coworkers/handle'
-import type { CoreEventType } from '$lib/kernel/event-catalog'
-import { formerMemberLabel } from '$lib/members/former-member'
-import { isSingleEmoji } from '$lib/messages/emoji'
-import { attachmentMarker, quoteSnippet, type ReplyQuote } from '$lib/messages/quote'
-import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from '$lib/ports/messages'
-import { chatImageTooLargeMessage, compressChatImage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES } from '$lib/server/images/chat-image'
+import { mentionHandleOf } from 'eigen-sdk/official/published/coworkers/handle'
+import { isSingleEmoji } from './emoji'
+import { attachmentMarker, quoteSnippet, type ReplyQuote } from './quote'
+import type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, SentBy } from './published/ports'
+import { chatImageTooLargeMessage, isCompressibleChatImage, MAX_CHAT_IMAGE_UPLOAD_BYTES, type ChatImageFile } from 'eigen-sdk/official'
 import { mentionedIds } from './handles'
 import { CALL_OUTCOMES, type Attachment, type CallSummary, type Conversation, type Directory, type Message, type MessagesStore, type Person } from './store'
 import { startVoiceSummary, type VoiceSummaryPort } from './voice-summary'
@@ -19,7 +17,7 @@ import { startVoiceSummary, type VoiceSummaryPort } from './voice-summary'
  * answers "not found" — its existence never leaks.
  */
 
-export type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, ReactionDto, VoiceClipDto } from '$lib/ports/messages'
+export type { AttachmentDto, ConversationSummary, MessageDto, MessagePage, ReactionDto, VoiceClipDto } from './published/ports'
 
 export const MAX_BODY = 8000
 export const MAX_DM_MEMBERS = 8
@@ -39,7 +37,8 @@ export const MAX_VOICE_CLIP_MS = 5 * 60 * 1000 + 10_000
 export const REACTION_EMOJI = ['👍', '❤️', '😂', '🎉', '😮', '😢', '🙏', '👀', '✅', '🔥'] as const
 
 /** Kernel audit for moderation (an owner/admin deleting someone else's message). */
-export type MessagesAudit = (event: { type: CoreEventType; principalId: string; payload: Record<string, unknown> }) => Promise<void>
+/** `type` must be an event of the core's catalog (the host refuses any other). */
+export type MessagesAudit = (event: { type: string; principalId: string; payload: Record<string, unknown> }) => Promise<void>
 
 export type DriveFileInfo = { id: string; name: string; mime: string; size: number; folderId: string | null; ownerId: string }
 
@@ -63,6 +62,12 @@ export type AttachmentPort = {
   read(actorId: string, fileId: string): Promise<{ mime: string; bytes: Uint8Array } | null>
 }
 
+/** Chat images, capped and shrunk before they go to the Drive (the core's compression; wish bda5c6b4). */
+export type ChatImagePort = {
+  /** The normalised image, or the input itself when it is not compressible or would not shrink. */
+  compress(file: ChatImageFile): Promise<ChatImageFile>
+}
+
 /** Embeddings for semantic search, through the LLM gateway (cost counted for `userId`). */
 export type SearchPort = {
   embed(userId: string, texts: string[]): Promise<number[][]>
@@ -76,6 +81,8 @@ export type MessagesDeps = {
   audit?: MessagesAudit
   /** Required for attachments (fails loud without it). */
   drive?: AttachmentPort
+  /** Required for attachments (fails loud without it). */
+  images?: ChatImagePort
   /** Required for search (fails loud without it). */
   search?: SearchPort
   /** Writes the summaries of voice messages (live.ts always wires it; without it none are written). */
@@ -151,17 +158,17 @@ async function visible(d: MessagesDeps, userId: string, id: string, level: Acces
  * The members by id (who may act: `has` is a membership check) plus, for names
  * only, removed members' kept names (Contribute 81f2b4a7).
  */
-export type People = Map<string, Person> & { former: ReadonlyMap<string, string> }
+export type People = Map<string, Person> & { former: ReadonlyMap<string, string>; formerLabel: string }
 
 export async function peopleById(d: MessagesDeps): Promise<People> {
   const [list, former] = await Promise.all([d.directory.listPeople(), d.directory.formerNames()])
-  return Object.assign(new Map(list.map((p) => [p.id, p])), { former })
+  return Object.assign(new Map(list.map((p) => [p.id, p])), { former, formerLabel: d.directory.formerLabel() })
 }
 
 /** A member's name, or a removed member's as "Former member" (no name kept: GDPR, wish f3bd0f54). */
 export const displayName = (people: People, id: string): string => {
   const p = people.get(id)
-  return p ? p.name.trim() || p.email : (people.former.get(id) ?? formerMemberLabel())
+  return p ? p.name.trim() || p.email : (people.former.get(id) ?? people.formerLabel)
 }
 
 /** Raster images the browser shows inline (SVG is never inlined: active content). */
@@ -629,6 +636,11 @@ function requireDrive(d: MessagesDeps): AttachmentPort {
   return d.drive
 }
 
+function requireImages(d: MessagesDeps): ChatImagePort {
+  if (!d.images) throw new Error('messages: attachments need the chat-image port (deps.images), none is wired')
+  return d.images
+}
+
 /** "Messages / #general" (or "Messages / DM · Bea, Carl"): the conversation's Drive folder, created on first use. */
 export async function conversationFolder(d: MessagesDeps, actorId: string, c: Conversation): Promise<string> {
   const existing = await d.store.driveFolder(c.id)
@@ -667,6 +679,7 @@ export async function uploadAttachments(
   if (files.length === 0) throw new MessagesError('invalid', 'choose at least one file')
   if (files.length > MAX_ATTACHMENTS) throw new MessagesError('invalid', `attach at most ${MAX_ATTACHMENTS} files at once`)
   const drive = requireDrive(d)
+  const images = requireImages(d)
   const folderId = await conversationFolder(d, actorId, c)
   const uploaded: UploadedAttachment[] = []
   const errors: string[] = []
@@ -678,7 +691,7 @@ export async function uploadAttachments(
     }
     let f: typeof raw
     try {
-      f = await compressChatImage(raw)
+      f = await images.compress(raw)
     } catch (err) {
       errors.push(`“${raw.name}” is not a readable image (${err instanceof Error ? err.message : String(err)}).`)
       continue

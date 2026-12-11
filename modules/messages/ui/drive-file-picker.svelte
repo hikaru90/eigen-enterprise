@@ -1,9 +1,8 @@
 <script lang="ts">
   import type { DriveFileOption } from './composer'
   import { onDestroy, onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice, type ShownError } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import FileKindIcon from './file-kind-icon.svelte'
   import { MessagesRequestError, shownFailure } from './view'
 

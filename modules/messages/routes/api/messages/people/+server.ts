@@ -1,4 +1,4 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { messagesRoute } from '../../../../http'
 
 /** Pickers: the company's members and (once T1 lands) its groups. */

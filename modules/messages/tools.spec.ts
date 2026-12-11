@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { coworkerPrincipal, delegatedPrincipal } from '$lib/kernel/principals'
-import type { ToolContext } from '$lib/kernel/types'
-import { PresenceTracker } from '$lib/server/presence/tracker'
+import { PresenceTracker, type ToolContext, type ToolPrincipal } from 'eigen-sdk/official'
+import { testBrainPrincipal } from 'eigen-sdk/official/test-kernel'
 import { MESSAGES_TOOL_NAMES, MESSAGES_WRITE_TOOLS } from './manifest'
 import { createChannel, openDm, postMessage } from './service'
 import { addCoworker, depthFixture, fixture } from './test-fixtures'
 import { createMessagesTools, MEMBER_TOOLS } from './tools'
+
+/** An AI co-worker on its own seat (the kernel's coworkerPrincipal shape). */
+const coworkerPrincipal = (userId: string, agentId: string): ToolPrincipal => ({ id: userId, kind: 'coworker', roles: ['member'], agentId })
+/** The brain acting as the person (the kernel's delegatedPrincipal). */
+const delegatedPrincipal = (person: { id: string; roles: string[] }, agentId: string): ToolPrincipal => testBrainPrincipal(person, agentId)
 
 const ctx = (id: string, kind: 'human' | 'agent'): ToolContext => ({
   principal: { id, kind, roles: [kind === 'human' ? 'admin' : 'agent'] },

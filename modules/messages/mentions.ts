@@ -14,8 +14,8 @@ import { canUse, conversationTitle, displayName, peopleById } from './service'
 
 export const MENTIONS_LIMIT = 50
 
-export type { Mention } from '$lib/ports/messages'
-import type { Mention } from '$lib/ports/messages'
+export type { Mention } from './published/ports'
+import type { Mention } from './published/ports'
 
 export async function mentionsOf(d: MessagesDeps, userId: string): Promise<Mention[]> {
   const rows = (await d.store.mentionsOf(userId, MENTIONS_LIMIT)).filter((m) => m.authorId !== userId)

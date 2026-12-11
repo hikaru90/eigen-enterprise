@@ -1,27 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
-import { KernelError } from '$lib/kernel/errors'
-import { TeamQuestionError } from '$lib/server/memory/team-questions/service'
+import { describe, expect, it } from 'vitest'
+import { bindTestHost, bindTestPageActions, bindTestPageHost, TestTeamQuestionError, TestToolError } from 'eigen-sdk/official/test-kernel'
 
-const { calls, holder } = vi.hoisted(() => ({
-  calls: [] as Array<{ userId: string; tool: string; input: unknown }>,
-  holder: { fail: null as Error | null },
-}))
+const calls: Array<{ userId: string; tool: string; input: unknown }> = []
+const holder = { fail: null as Error | null }
 
-vi.mock('$lib/server/auth/user-role', () => ({
-  getUserRole: async () => 'member',
-  kernelRolesFor: () => ['member'],
-}))
-vi.mock('$lib/server/boot', () => ({
-  appKernel: async () => ({
-    registry: {
-      execute: async (tool: string, input: unknown, ctx: { principal: { id: string } }) => {
-        calls.push({ userId: ctx.principal.id, tool, input })
-        if (holder.fail) throw holder.fail
-        return tool === 'questions.list' ? { questions: [{ id: 'q1' }] } : { id: 'q2' }
-      },
-    },
-  }),
-}))
+bindTestHost()
+bindTestPageActions()
+bindTestPageHost({
+  member: async (id) => ({ id, role: 'member', roles: ['member'], admin: false }),
+  run: async (tool, input, call) => {
+    calls.push({ userId: call.principal.id, tool, input })
+    if (holder.fail) throw holder.fail
+    return tool === 'questions.list' ? { questions: [{ id: 'q1' }] } : { id: 'q2' }
+  },
+})
 
 const { GET, POST } = await import('./+server')
 const url = 'https://ee.test/api/messages/questions/alex'
@@ -54,9 +46,9 @@ describe('/api/messages/questions/[personId] (the DM’s questions)', () => {
   it('signed out 401, missing text 400, tool refusals keep their status', async () => {
     expect((await get(null)).status).toBe(401)
     expect((await post({})).status).toBe(400)
-    holder.fail = new TeamQuestionError('forbidden', 'Only members')
+    holder.fail = new TestTeamQuestionError('forbidden', 'Only members')
     expect((await get()).status).toBe(403)
-    holder.fail = new KernelError('invalid_input', 'bad')
+    holder.fail = new TestToolError('invalid_input', 'bad')
     expect((await post({ text: 'x' })).status).toBe(400)
     holder.fail = null
   })

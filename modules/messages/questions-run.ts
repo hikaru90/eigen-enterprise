@@ -1,7 +1,5 @@
 import { json } from '@sveltejs/kit'
-import { KernelError } from '$lib/kernel/errors'
-import { errorReport, refusalReport } from '$lib/server/errors/report'
-import { TeamQuestionError } from '$lib/server/memory/team-questions/service'
+import { pageHost, pageRefusal, teamQuestionErrorCode, toolError, toolErrorStatus, type TeamQuestionErrorCode } from 'eigen-sdk/official'
 
 /**
  * Questions in a DM (wish: "I don't see questions in Messages, for each person"):
@@ -11,18 +9,16 @@ import { TeamQuestionError } from '$lib/server/memory/team-questions/service'
  * (no module import), the same tools the CLI and the assistant use.
  */
 export async function liveRunTool(userId: string, tool: string, input: Record<string, unknown>): Promise<unknown> {
-  const { getUserRole, kernelRolesFor } = await import('$lib/server/auth/user-role')
-  const role = await getUserRole(userId)
-  if (!role) throw new KernelError('permission_denied', 'Only a member of this company asks and answers team questions.')
-  const { appKernel } = await import('$lib/server/boot')
-  const kernel = await appKernel()
-  return kernel.registry.execute(tool, input, {
-    principal: { id: userId, kind: 'human', roles: kernelRolesFor(role) },
+  const host = pageHost()
+  const member = await host.member(userId)
+  if (!member) throw toolError('permission_denied', 'Only a member of this company asks and answers team questions.')
+  return host.run(tool, input, {
+    principal: { id: userId, kind: 'human', roles: member.roles },
     requestId: crypto.randomUUID(),
   })
 }
 
-const QUESTION_STATUS: Record<TeamQuestionError['code'], number> = {
+const QUESTION_STATUS: Record<TeamQuestionErrorCode, number> = {
   invalid: 400,
   not_found: 404,
   forbidden: 403,
@@ -31,9 +27,10 @@ const QUESTION_STATUS: Record<TeamQuestionError['code'], number> = {
 }
 
 function statusOf(err: unknown): number | null {
-  if (err instanceof KernelError) return err.toProblemJson().status
-  if (err instanceof TeamQuestionError) return QUESTION_STATUS[err.code]
-  return null
+  const refused = toolErrorStatus(err)
+  if (refused !== null) return refused
+  const question = teamQuestionErrorCode(err)
+  return question === null ? null : QUESTION_STATUS[question]
 }
 
 /** Signed-in only; runs one questions.* tool and answers its output (or the one error shape with the tool's status). */
@@ -44,13 +41,13 @@ export async function questionsRoute(
   input: () => Promise<Record<string, unknown>>,
   shape: (out: unknown) => unknown = (out) => out,
 ): Promise<Response> {
-  if (!user) return json(refusalReport('sign in first', { attempted }), { status: 401 })
+  if (!user) return json(pageRefusal('sign in first', { attempted }), { status: 401 })
   let args: Record<string, unknown> | undefined
   try {
     args = await input()
     return json(shape(await liveRunTool(user.id, tool, args)))
   } catch (err) {
-    const report = errorReport(err, {
+    const report = pageHost().errorReport(err, {
       attempted,
       tool,
       input: args,

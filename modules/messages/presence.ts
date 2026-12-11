@@ -1,11 +1,10 @@
-import { parseWhereReport, type WhereItem, type WhereReport, type WhereView } from '$lib/presence/where'
-import { HEARTBEAT_STATES, type HeartbeatState, type Presence, type PresenceTracker } from '$lib/server/presence/tracker'
+import { HEARTBEAT_STATES, parseWhereReport, type HeartbeatState, type Presence, type PresenceTracker, type WhereItem, type WhereReport, type WhereView } from 'eigen-sdk/official'
 import { canUse, conversationTitle, isId, MessagesError, type MessagesDeps } from './service'
 
 /**
  * Presence in Messages (plan/contribute-round-3.md W5): company members see
  * each other's status — nobody else. The tracker is the os process's
- * in-memory presence ($lib/server/presence); this file is Messages' rules
+ * in-memory presence (the core's, `presenceOf(ctx).tracker()`); this file is Messages' rules
  * around it: who may report, what a heartbeat looks like, and what one
  * viewer's live feed (/api/messages/stream and /api/messages/presence/stream,
  * `event: presence`) carries.
@@ -31,8 +30,8 @@ export type PresencePort = Pick<
  * (wish 32162c64), paused when switched off or removed.
  */
 export const COWORKER_PRESENCE_STATUSES = ['available', 'busy', 'capped', 'paused'] as const satisfies readonly CoworkerPresenceStatus[]
-export type { CoworkerPresencePort, CoworkerPresenceStatus } from '$lib/ports/messages'
-import type { CoworkerPresencePort, CoworkerPresenceStatus } from '$lib/ports/messages'
+export type { CoworkerPresencePort, CoworkerPresenceStatus } from './published/ports'
+import type { CoworkerPresencePort, CoworkerPresenceStatus } from './published/ports'
 
 /** Drive items as one viewer may open them (Drive's own access check; live: Drive's public seam). */
 export type WhereDrivePort = {

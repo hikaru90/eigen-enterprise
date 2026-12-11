@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { PresenceTracker } from '$lib/server/presence/tracker'
-import { fixture, NO_COWORKERS } from '../../../../../test-fixtures'
+import { PresenceTracker } from 'eigen-sdk/official'
+import { bindMessagesTestContext, fixture, NO_COWORKERS } from '../../../../../test-fixtures'
 
 const { holder } = vi.hoisted(() => ({ holder: { deps: null as unknown, tracker: null as unknown } }))
 
 vi.mock('../../../../../live', () => ({
   messagesDeps: async () => holder.deps,
-  liveWhereDrive: async () => ({ itemName: async () => null }),
+  liveWhereDrive: () => ({ itemName: async () => null }),
 }))
-vi.mock('$lib/server/presence', () => ({ presence: async () => holder.tracker }))
+bindMessagesTestContext({ presence: { tracker: async () => holder.tracker } })
 vi.mock('../../../../../coworker-presence', () => ({ coworkerPresenceVia: () => NO_COWORKERS }))
 
 const { GET } = await import('./+server')

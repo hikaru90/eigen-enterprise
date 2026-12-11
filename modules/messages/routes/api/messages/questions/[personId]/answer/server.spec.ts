@@ -1,21 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { bindTestHost, bindTestPageActions, bindTestPageHost } from 'eigen-sdk/official/test-kernel'
 
-const { calls } = vi.hoisted(() => ({ calls: [] as Array<{ userId: string; tool: string; input: unknown }> }))
+const calls: Array<{ userId: string; tool: string; input: unknown }> = []
 
-vi.mock('$lib/server/auth/user-role', () => ({
-  getUserRole: async () => 'member',
-  kernelRolesFor: () => ['member'],
-}))
-vi.mock('$lib/server/boot', () => ({
-  appKernel: async () => ({
-    registry: {
-      execute: async (tool: string, input: unknown, ctx: { principal: { id: string } }) => {
-        calls.push({ userId: ctx.principal.id, tool, input })
-        return { id: 'q1' }
-      },
-    },
-  }),
-}))
+bindTestHost()
+bindTestPageActions()
+bindTestPageHost({
+  member: async (id) => ({ id, role: 'member', roles: ['member'], admin: false }),
+  run: async (tool, input, call) => {
+    calls.push({ userId: call.principal.id, tool, input })
+    return { id: 'q1' }
+  },
+})
 
 const { POST } = await import('./+server')
 const url = 'https://ee.test/api/messages/questions/alex/answer'

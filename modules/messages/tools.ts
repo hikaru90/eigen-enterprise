@@ -1,8 +1,8 @@
 import type { Conversation } from './store'
 import { z } from 'zod'
-import { actsAsMember, isViaBrain } from '$lib/kernel/principals'
-import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
-import type { SentBy } from '$lib/ports/messages'
+import { actsAsMember, isViaBrain, presenceOf, type ToolContext, type ToolDescriptor, type ToolPrincipal } from 'eigen-sdk/official'
+import { messagesContext } from './context'
+import type { SentBy } from './published/ports'
 import { MESSAGES_MODULE_ID } from './manifest'
 import {
   presenceFor,
@@ -125,11 +125,11 @@ async function liveDeps(): Promise<MessagesDeps> {
 }
 
 async function livePresence(): Promise<PresencePort> {
-  return (await import('$lib/server/presence')).presence()
+  return presenceOf(messagesContext()).tracker()
 }
 
 async function liveShareWhere(): Promise<ShareWherePort> {
-  return (await import('$lib/server/presence')).shareWhereStore()
+  return presenceOf(messagesContext()).shareWhere()
 }
 
 async function liveWhereDrive(): Promise<WhereDrivePort> {

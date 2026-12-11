@@ -2,9 +2,8 @@
   import type { DriveFolderOption } from './composer'
   import Folder from '@lucide/svelte/icons/folder'
   import { onDestroy, onMount } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import type { ShownError } from '$lib/errors/agent-report'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice, type ShownError } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { MessagesRequestError, shownFailure } from './view'
 
   async function defaultLoad(

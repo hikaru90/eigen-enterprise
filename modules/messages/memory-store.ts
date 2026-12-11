@@ -275,6 +275,10 @@ export class MemoryDirectory implements Directory {
   async formerNames() {
     return this.former
   }
+  /** The core's English label (the live directory gives the request's language). */
+  formerLabel() {
+    return 'Former member'
+  }
   async role(userId: string) {
     return this.roles.get(userId) ?? null
   }

@@ -3,13 +3,16 @@
   import type { ConversationView } from './view'
   import Hash from '@lucide/svelte/icons/hash'
   import Lock from '@lucide/svelte/icons/lock'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import AiMark from '$lib/coworkers/ai-mark.svelte'
-  import type { PresenceView } from '$lib/messages/presence'
-  import PresenceDot from '$lib/messages/presence-dot.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import type { CompanyPresence } from '$lib/presence/company-presence.svelte'
-  import PresenceStack, { stackWidth } from '$lib/presence/presence-stack.svelte'
+  import {
+    UserAvatar,
+    AiMark,
+    type PresenceView,
+    PresenceDot,
+    type CompanyPresence,
+    PresenceStack,
+    stackWidth,
+  } from 'eigen-sdk/official/ui'
+  import { m } from './m'
 
   /**
    * One channel or DM in the Messages list: its mark (#, lock, the DM

@@ -1,26 +1,25 @@
-import type { RequestHandler } from '$lib/module-kit/types'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
+import { CLOSURE_CURSOR_ERROR, presenceOf } from 'eigen-sdk/official'
+import { messagesContext } from '../../../../context'
 import { messagesRoute, readJson } from '../../../../http'
 import { reportPresence, setDoNotDisturb } from '../../../../presence'
 import { MessagesError } from '../../../../service'
 
-const tracker = async () => (await import('$lib/server/presence')).presence()
+const presenceService = () => presenceOf(messagesContext())
+const tracker = () => presenceService().tracker()
 
 /**
  * The closure toasts (plan/phase-projects-gtd.md "Delivery of toasts"): a beat that carries
  * `closureCursor` (null on the tab's first beat) gets the colleagues' task closes since it.
  */
 async function closureToasts(userId: string, raw: unknown) {
-  const [{ appSql, createScopedDrizzle }, { closureToastsSince, parseClosureCursor }] = await Promise.all([
-    import('$lib/server/db'),
-    import('$lib/server/tasks/closures'),
-  ])
-  let cursor
   try {
-    cursor = parseClosureCursor(raw)
+    return await presenceService().closureToasts(userId, raw)
   } catch (err) {
-    throw new MessagesError('invalid', err instanceof Error ? err.message : String(err))
+    // Only a malformed cursor is the caller's mistake; the core's reason is the message.
+    if (err instanceof Error && err.name === CLOSURE_CURSOR_ERROR) throw new MessagesError('invalid', err.message)
+    throw err
   }
-  return closureToastsSince(createScopedDrizzle(appSql), userId, cursor)
 }
 
 /**

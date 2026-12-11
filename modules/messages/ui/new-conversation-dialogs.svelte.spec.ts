@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { PresenceView } from '$lib/messages/presence'
+import { type PresenceView } from 'eigen-sdk/official/ui'
 import NewChannelDialog from './new-channel-dialog.svelte'
 import NewDmDialog from './new-dm-dialog.svelte'
 

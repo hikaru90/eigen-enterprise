@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { coworkerEmail } from '$lib/coworkers/handle'
+import { coworkerEmail } from 'eigen-sdk/official/published/coworkers/handle'
 import { clearReadNotifications, mentionedIds, notifyNewMessage, primaryHandle, type ClearPort, type PushPort } from './notify'
 import { createChannel, markRead, openDm, postMessage, setViewing } from './service'
 import { addCoworker, fixture } from './test-fixtures'

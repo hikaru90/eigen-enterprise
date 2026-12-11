@@ -9,8 +9,8 @@ export type Format = 'bold' | 'italic' | 'strike' | 'code' | 'link'
 export type Edit = { text: string; selectionStart: number; selectionEnd: number }
 
 // The wire type of /api/messages/drive-folders (served by Drive) is core: $lib/messages/composer.
-export type { DriveFileOption, DriveFolderOption } from '$lib/messages/composer'
-import type { DriveFolderOption } from '$lib/messages/composer'
+export type { DriveFileOption, DriveFolderOption } from '../published/composer'
+import type { DriveFolderOption } from '../published/composer'
 
 const MARKS: Record<Exclude<Format, 'link'>, string> = { bold: '**', italic: '_', strike: '~~', code: '`' }
 

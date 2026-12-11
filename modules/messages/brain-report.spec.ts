@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { memoryIntake } from '$lib/server/brain/intake/test-intake'
-import { parseBrainItemReport } from '$lib/server/brain/intake/types'
+import { parseBrainItemReport } from 'eigen-sdk/official'
+import { memoryBrainIntake } from 'eigen-sdk/official/test-kernel'
 import type { Grant } from './access-port'
 import { conversationAudience, MESSAGES_BRAIN_KINDS, messageRef, reconcileMessagesBrain } from './brain-report'
 import { messagesManifest } from './manifest'
@@ -9,7 +9,7 @@ import { addCoworker, fixture } from './test-fixtures'
 
 function world() {
   const f = fixture()
-  const intake = memoryIntake()
+  const intake = memoryBrainIntake()
   const run = () =>
     reconcileMessagesBrain({
       store: f.store,

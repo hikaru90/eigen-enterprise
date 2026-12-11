@@ -1,5 +1,5 @@
 import type { Conversation, Person } from './store'
-import { mentionHandleOf } from '$lib/coworkers/handle'
+import { mentionHandleOf } from 'eigen-sdk/official/published/coworkers/handle'
 import { mentionedIds } from './handles'
 import { canUse, listConversations, type MessageDto, type MessagesDeps } from './service'
 

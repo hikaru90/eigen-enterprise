@@ -4,8 +4,8 @@
   import Paperclip from '@lucide/svelte/icons/paperclip'
   import Phone from '@lucide/svelte/icons/phone'
   import X from '@lucide/svelte/icons/x'
-  import type { ReplyQuote } from '$lib/messages/quote'
-  import { m } from '$lib/paraglide/messages.js'
+  import type { ReplyQuote } from '../quote'
+  import { m } from './m'
 
   /**
    * A quoted original (Contribute 2a58bcc8, WhatsApp-style "Reply"): a thin

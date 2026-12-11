@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { OfficialModuleManifestFull } from 'eigen-sdk/official'
 
 export const MESSAGES_MODULE_ID = 'messages'
 
@@ -39,7 +39,7 @@ export const MESSAGES_TOOL_NAMES = [
  * surface is /messages, the CLI's is these tools. An official module since
  * plan/phase-module-releases.md §10: the loader seeds it from this manifest (`system`).
  */
-export const messagesManifest: ModuleManifest = {
+export const messagesManifest: OfficialModuleManifestFull = {
   id: MESSAGES_MODULE_ID,
   name: 'Messages',
   version: '0.1.0',

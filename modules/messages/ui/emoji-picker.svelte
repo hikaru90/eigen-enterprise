@@ -1,8 +1,8 @@
 <script lang="ts">
   import Clock from '@lucide/svelte/icons/clock'
   import { onMount, tick } from 'svelte'
-  import ErrorNotice from '$lib/components/error-notice.svelte'
-  import { m } from '$lib/paraglide/messages.js'
+  import { ErrorNotice } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import {
     loadEmojiCatalog,
     searchEmoji,

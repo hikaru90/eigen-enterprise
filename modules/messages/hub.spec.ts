@@ -1,7 +1,6 @@
 import type { WhereDrivePort } from './presence'
 import { describe, expect, it, vi } from 'vitest'
-import type { WhereReport } from '$lib/presence/where'
-import { PresenceTracker } from '$lib/server/presence/tracker'
+import { PresenceTracker, type WhereReport } from 'eigen-sdk/official'
 import { MessagesHub, messagesStreamResponse, parseLastEventId, presenceStreamResponse, type StreamFrame } from './hub'
 import { presenceStreamFor, reportPresence } from './presence'
 import { createChannel, markRead, openDm, postMessage } from './service'

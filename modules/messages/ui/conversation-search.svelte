@@ -9,7 +9,7 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
-  import { m } from '$lib/paraglide/messages.js'
+  import { m } from './m'
 
   /**
    * Search inside the open conversation (wish a689d1b9): words and meaning (messages.search).

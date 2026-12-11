@@ -1,13 +1,14 @@
 import type { MessagesDeps } from '../../../../../../../service'
 import { describe, expect, it, vi } from 'vitest'
 import { createChannel, postMessage, uploadAttachments } from '../../../../../../../service'
-import { depthFixture } from '../../../../../../../test-fixtures'
+import { bindMessagesTestContext, depthFixture } from '../../../../../../../test-fixtures'
 
 /** GET /api/messages/messages/:id/voice/:fileId — a voice message's recording, for the conversation's members. */
 
 const live = vi.hoisted(() => ({ deps: null as MessagesDeps | null }))
 vi.mock('../../../../../../../live', () => ({ messagesDeps: async () => live.deps }))
 
+bindMessagesTestContext()
 const { GET } = await import('./+server')
 
 type Get = Parameters<typeof GET>[0]

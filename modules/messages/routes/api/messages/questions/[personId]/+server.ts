@@ -1,5 +1,5 @@
-import { KernelError } from '$lib/kernel/errors'
-import type { RequestHandler } from '$lib/module-kit/types'
+import { toolError } from 'eigen-sdk/official'
+import type { RequestHandler } from 'eigen-sdk/official/ui/types'
 import { questionsRoute } from '../../../../../questions-run'
 
 /** The open questions the person and this member asked each other by name (questions.list with_person). */
@@ -18,7 +18,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
     async () => {
       const body = (await request.json().catch(() => null)) as { text?: unknown } | null
       if (!body || typeof body.text !== 'string' || !body.text.trim())
-        throw new KernelError('invalid_input', 'text is required')
+        throw toolError('invalid_input', 'text is required')
       return { text: body.text.trim(), person_ids: [params.personId] }
     },
     (question) => ({ question }),

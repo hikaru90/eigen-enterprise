@@ -9,8 +9,8 @@ import { canUse, type MessagesDeps } from './service'
  * fact behind it is the co-worker's running run (coworkers.runs).
  */
 
-export type { Typist, TypingEntry, TypingFrame } from '$lib/ports/messages'
-import type { TypingBoardPort, TypingEntry, TypingFrame } from '$lib/ports/messages'
+export type { Typist, TypingEntry, TypingFrame } from './published/ports'
+import type { TypingBoardPort, TypingEntry, TypingFrame } from './published/ports'
 
 const keyOf = (e: TypingEntry) => `${e.conversationId}|${e.threadRootId ?? ''}|${e.userId}`
 

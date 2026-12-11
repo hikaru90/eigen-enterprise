@@ -5,7 +5,7 @@
  * co-workers while their turn runs; the server decides, the page only shows it.
  */
 
-import { m as msg } from '$lib/paraglide/messages.js'
+import { m as msg } from './m'
 
 export type Typist = { userId: string; threadRootId: string | null }
 export type TypingFrame = { conversationId: string; typists: Typist[] }

@@ -12,13 +12,15 @@
   import Smile from '@lucide/svelte/icons/smile'
   import Strikethrough from '@lucide/svelte/icons/strikethrough'
   import { tick } from 'svelte'
-  import { isSendKey } from '$lib/components/keys/enter-sends'
-  import UserAvatar from '$lib/components/user-avatar.svelte'
-  import AiMark from '$lib/coworkers/ai-mark.svelte'
-  import { m } from '$lib/paraglide/messages.js'
-  import { appendVoiceTranscript } from '$lib/voice/transcribe-voice-clip'
-  import VoiceDictation from '$lib/voice/voice-dictation.svelte'
-  import type { VoiceRecording } from '$lib/voice/voice-message'
+  import {
+    isSendKey,
+    UserAvatar,
+    AiMark,
+    appendVoiceTranscript,
+    VoiceDictation,
+    type VoiceRecording,
+  } from 'eigen-sdk/official/ui'
+  import { m } from './m'
   import { applyFormat, formatDriveFolderLink, insertAt, type DriveFileOption, type DriveFolderOption, type Edit, type Format } from './composer'
   import DriveFilePicker from './drive-file-picker.svelte'
   import DriveFolderPicker from './drive-folder-picker.svelte'
