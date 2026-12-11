@@ -2,6 +2,28 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: streams B, D, E merged on main (not pushed, not run)
+
+Subagents on low, parallel worktrees (owner: "build with subagents on low, parallelize what you can"). Following the build rule, none of the specs were run; the next release gate runs them.
+
+- **D: one official-module list (`6dd6a9f2`).** `scripts/module-build/official-modules.mjs` reads and validates every `modules/<id>/release.json` (one zod schema, sorted ids, throws on a malformed file or an id that differs from its folder). `official-modules.spec.ts`, `rules.mjs moduleDirs()` and `build.mjs readRelease()` derive from it. Kept hand-written (on purpose, commented): the system-module list in `manifests.spec.ts` and the Settings → Plugins split spec. Per-module data tables (`plugins/routes.ts`, `shell/module-icon.ts`, `shell/module-copy.ts`, `kernel/ui-parity.ts`) aren't lists, so each extraction still touches them.
+- **E: wave 3c (`c66c67f3`).** assistant, chat-gateway, members, company-modules, orchestrator and memory moved with `git mv` to `src/lib/core-modules/<id>/`; ids, manifests, tools, routes, events and Plugins switches are unchanged. `vite.config.ts` coverage now excludes `src/lib/core-modules/**`; `modules/` never counted towards coverage, so the moved files would otherwise have hit the thresholds. `modules/` now holds only things meant to be extracted, plus email (core, still in place).
+- **B: repo and release tooling (`cc40fd74`):**
+  - `templates/module-repo/` is the `ee-mod-<id>` skeleton: import check, standalone vitest, `gate.yml`, and `release.yml`, which builds at the vendored core commit with the core's own `module-release.sh <dir> --out`, signs, verifies and publishes, never as latest.
+  - `scripts/sdk-vendor.mjs` vendors the SDK.
+  - `modules.lock.json` ships empty, with a schema; `scripts/modules-lock.mjs` validates, fetches (gh, sha256, release-key signature, path and host-surface checks) and distributes.
+  - `release.sh` takes pinned modules from their releases; `build.mjs --all` refuses a module that is both locked and present in source.
+  - `scripts/module-extract.sh` keeps history, applies the template, vendors the SDK and refuses `$lib/*`. It never creates a repo or pushes.
+- **Open:**
+  - (1) `kernel.module_release_install` still downloads only from the core repo's `mod/<id>/v*` releases. `src/lib/module-host/download.ts` must learn the module repos.
+  - (2) Until plan step 6 drops the exact host-surface hash, every core change re-vendors and re-releases each pinned module.
+  - (3) Module repos need the secrets `EE_CORE_READ_TOKEN` and `EE_RELEASE_SIGNING_KEY`, which the owner sets.
+  - (4) The island shim list is copied from `rules.mjs`; it belongs in the SDK.
+  - (5) `src/lib/module-host/source.ts officialSourceIds()` should call the shared helper.
+  - (6) The comment at `modules/recap/facts.ts:131` names the old `modules/memory/` path.
+
+  (1), (4), (5) and (6) follow the merge of stream A (recap onto the SDK, still running).
+
 ## 2026-12-11 — Decision: modules move to their own repos (owner)
 
 - **Decision (owner, architecture):** no monorepo. Every module, official ones included, gets its own repo and reaches the core only through the versioned contract (`contracts/sdk` → `vendor/eigen-sdk`, `coreApi` range, conformance tests). Why: a gate tests only the module that changed against the contract, not the whole bundle, and this is the target release model for every module anyway. The extra overhead is accepted.
