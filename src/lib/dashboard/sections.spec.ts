@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardSectionHref, DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeSection, sectionLayout, sectionWidth } from './sections'
+import { dashboardSectionHref, DASHBOARD_SECTIONS, DEFAULT_SECTION_WIDTH, moveSection, parseSectionPrefs, placeContributions, placeSection, SECTION_MODULE, sectionLayout, sectionWidth } from './sections'
 
 describe('dashboard sections (wish 57d4249f)', () => {
   it('Company brain first, even over Needs you (owner wish), then the module sections in sidebar order', () => {
@@ -67,5 +67,22 @@ describe('dashboard sections (wish 57d4249f)', () => {
 describe('dashboard section links (wish 2552fdd6)', () => {
   it('names the section a notification lands on', () => {
     expect(dashboardSectionHref('recap')).toBe('/?section=recap')
+  })
+})
+
+// plan/phase-module-repos.md: the recap's section is published by the module, not named by the core.
+describe('published dashboard sections', () => {
+  it('the recap section comes from its publication: after Needs you, half wide, shown with module recap', () => {
+    expect(DASHBOARD_SECTIONS.indexOf('recap')).toBe(DASHBOARD_SECTIONS.indexOf('needs_you') + 1)
+    expect(DEFAULT_SECTION_WIDTH.recap).toBe('half')
+    expect(SECTION_MODULE.recap).toBe('recap')
+  })
+
+  it('places each after its anchor in publishing order, and refuses a taken id, an unknown anchor or width', () => {
+    const c = (id: string, after: string, width = 'half') => ({ id, module: id, after, width }) as never
+    expect(placeContributions(['a', 'b'], [c('x', 'a'), c('y', 'a'), c('z', 'b')])).toEqual(['a', 'x', 'y', 'b', 'z'])
+    expect(() => placeContributions(['a'], [c('a', 'a')])).toThrow(/already a section/)
+    expect(() => placeContributions(['a'], [c('x', 'nope')])).toThrow(/no section/)
+    expect(() => placeContributions(['a'], [c('x', 'a', 'huge')])).toThrow(/not full, half or quarter/)
   })
 })
