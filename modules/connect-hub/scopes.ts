@@ -1,4 +1,4 @@
-import type { OAuthProviderId } from '$lib/server/oauth/providers'
+import type { OAuthProviderId } from 'eigen-sdk/official'
 
 /**
  * The scopes the makers' Google / Microsoft app is verified for (plan/phase-connect-relay.md §2,

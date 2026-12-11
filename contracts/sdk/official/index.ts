@@ -25,3 +25,13 @@ export * from './auth'
 export * from './oauth'
 export * from './pages'
 export * from './shell'
+// Wave 3a (the makers' hub modules): route types, hub services, the trace / contribute wires, the OAuth relay.
+export * from './routes'
+export * from './hub'
+export * from './trace-wire'
+export * from './contribute-wire'
+export * from './oauth-relay'
+export type { StatsGroup, StatsRow, HubStats } from './published/trace-hub/stats'
+export { STATS_GROUPS } from './published/trace-hub/stats'
+export * from './published/contribute-hub/wire'
+

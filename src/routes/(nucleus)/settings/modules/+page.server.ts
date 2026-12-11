@@ -10,9 +10,6 @@ import { DEMO_MODULE_ID } from '$lib/server/demo/guest-access'
 import { errorReport, refusalReport } from '$lib/server/errors/report'
 import { ownerRun } from '$lib/server/website/owner-run'
 import { ownerModuleBlurb } from '$lib/shell/module-copy'
-import { CONNECT_HUB_MODULE_ID } from '../../../../../modules/connect-hub/manifest'
-import { CONTRIBUTE_HUB_MODULE_ID } from '../../../../../modules/contribute-hub/manifest'
-import { TRACE_HUB_MODULE_ID } from '../../../../../modules/trace-hub/manifest'
 
 /**
  * Settings → Plugins (owner, 2026-11-12: "everything is a plugin"): every
@@ -30,6 +27,10 @@ import { TRACE_HUB_MODULE_ID } from '../../../../../modules/trace-hub/manifest'
 
 /** The module hub's id (an official module loaded from its bundle: the core does not import it). */
 const MODULE_HUB_MODULE_ID = 'module-hub'
+/** The makers' other hubs' ids (official modules on the SDK: the core does not import them either). */
+const CONTRIBUTE_HUB_MODULE_ID = 'contribute-hub'
+const TRACE_HUB_MODULE_ID = 'trace-hub'
+const CONNECT_HUB_MODULE_ID = 'connect-hub'
 
 const REASON = 'Only the owner or an admin can switch plugins on and off.'
 

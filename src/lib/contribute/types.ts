@@ -1,33 +1,20 @@
+import type { ContributionArea, ContributionKind, ContributionStatus } from '../../../contracts/sdk/official/published/contribute-hub/wire'
+
 /**
  * The board's vocabulary, shared by client and server (pure — no server imports).
  * Keys are the DB check-constraint values (migration 0121).
  */
 
-export const CONTRIBUTION_KINDS = ['idea', 'bug', 'polish'] as const
-export type ContributionKind = (typeof CONTRIBUTION_KINDS)[number]
-
-export const CONTRIBUTION_AREAS = [
-  'dashboard',
-  'assistant',
-  'messages',
-  'website',
-  'email',
-  'brand',
-  'memory',
-  'drive',
-  'settings',
-  'contribute',
-  'everywhere',
-] as const
-export type ContributionArea = (typeof CONTRIBUTION_AREAS)[number]
-
-/** requested → in_progress → shipped; declined takes it off the board (any status restores it). */
-export const CONTRIBUTION_STATUSES = ['requested', 'in_progress', 'shipped', 'declined'] as const
-export type ContributionStatus = (typeof CONTRIBUTION_STATUSES)[number]
-
-/** Open = still to be done: the judge compares new drafts against these. */
-export const OPEN_STATUSES: readonly ContributionStatus[] = ['requested', 'in_progress']
-
+// The board's closed sets are the wire's: published by contribute-hub (modules/contribute-hub/published/wire.ts).
+export {
+  CONTRIBUTION_AREAS,
+  CONTRIBUTION_KINDS,
+  CONTRIBUTION_STATUSES,
+  OPEN_STATUSES,
+  type ContributionArea,
+  type ContributionKind,
+  type ContributionStatus,
+} from '../../../contracts/sdk/official/published/contribute-hub/wire'
 export type MyVote = -1 | 0 | 1
 
 /** Shared by the composer and the server: the longest proposal accepted (after trim). */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { HubProposalDto } from '$lib/contribute/hub-types'
-import type { ToolContext } from '$lib/kernel/types'
+import type { ToolContext } from 'eigen-sdk/official'
 import { CONTRIBUTE_HUB_TOOL_NAMES } from './manifest'
+import type { HubProposalDto } from './published/wire'
 import { register, upsertContribution } from './service'
 import { fixture, payload, putReq, registerBody, testInstall } from './test-fixtures'
 import { createContributeHubTools } from './tools'
@@ -16,13 +16,15 @@ async function seeded() {
   const shipped = payload({ status: 'shipped', shipped_day: '2026-11-13' })
   await upsertContribution(f.deps, putReq(a, open, f.clock.now), open.remote_id)
   await upsertContribution(f.deps, putReq(a, shipped, f.clock.now + 1), shipped.remote_id)
-  const tools = Object.fromEntries(createContributeHubTools({ deps: async () => f.deps }).map((t) => [t.name, t]))
+  const tools = Object.fromEntries(createContributeHubTools(async () => f.deps).map((t) => [t.name, t]))
   return { f, a, open, shipped, tools }
 }
 
 describe('contribute_hub.* tools', () => {
   it('match the manifest, read-only except the gated revoke', () => {
-    const tools = createContributeHubTools()
+    const tools = createContributeHubTools(async () => {
+      throw new Error('no deps: the descriptors only')
+    })
     expect(tools.map((t) => t.name)).toEqual([...CONTRIBUTE_HUB_TOOL_NAMES])
     expect(Object.fromEntries(tools.map((t) => [t.name, [t.auditClass, t.approvalRisk ?? null, t.permission.roles]]))).toEqual({
       'contribute_hub.list': ['read', null, ['admin', 'agent']],

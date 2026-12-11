@@ -1,9 +1,8 @@
 import type { HubContribution, HubInstall, HubStore } from './store'
 import { createHash, createPublicKey } from 'node:crypto'
 import { z } from 'zod'
-import { HUB_HEADERS, HUB_MAX_SKEW_MS, hubContributionV1, hubRegisterV1, verifyHubRequest } from '$lib/contribute/contract'
-import type { HubProposalDto } from '$lib/contribute/hub-types'
-import type { ContributionStatus } from '$lib/contribute/types'
+import { hubContributionV1, hubRegisterV1, verifyHubRequest } from 'eigen-sdk/official'
+import { HUB_HEADERS, HUB_MAX_SKEW_MS, type ContributionStatus, type HubProposalDto } from './published/wire'
 import { HubError } from './errors'
 
 /**

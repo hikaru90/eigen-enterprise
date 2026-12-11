@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { HubModuleManifest } from 'eigen-sdk/official'
 
 export const TRACE_HUB_MODULE_ID = 'trace-hub'
 
@@ -12,10 +12,13 @@ export const TRACE_HUB_TOOL_NAMES = ['trace_hub.stats', 'trace_hub.list', 'trace
  * everywhere until the owner switches it on (kernel.module_activate). While it is off its API
  * answers 404. Internal: no sidebar entry; its page is /settings/traces-hub.
  */
-export const traceHubManifest: ModuleManifest = {
+export const traceHubManifest: HubModuleManifest = {
   id: TRACE_HUB_MODULE_ID,
   name: 'Product signals hub',
   internal: true,
+  // Its signed requests are authenticated through contribute-hub's install-auth port, which only
+  // answers while contribute-hub is on: activation is refused without it (kernel.module_activate).
+  requires: ['contribute-hub'],
   version: '0.1.0',
   description: 'Usage statistics every eigenEnterprise box shared: failure rates, durations, tokens and cost by tool, model and version. No content.',
   toolNamespaces: [TRACE_HUB_MODULE_ID, 'trace_hub'],

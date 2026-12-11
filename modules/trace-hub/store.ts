@@ -1,14 +1,13 @@
-import type { HubSpanV1 } from '$lib/traces/payload'
+import type { HubSpanV1 } from 'eigen-sdk/official'
+import { STATS_GROUPS, type StatsGroup, type StatsRow } from './published/stats'
 
 /** The makers' hub store (migration 0202, plan/traces-phone-home.md T3). */
 
 export type StoredSpan = HubSpanV1 & { install_id: string; batch_id: string }
 
-export const STATS_GROUPS = ['tool', 'model', 'log_context', 'app_version', 'day', 'kind', 'error_code'] as const
-export type StatsGroup = (typeof STATS_GROUPS)[number]
+export { STATS_GROUPS, type StatsGroup, type StatsRow }
 
 export type StatsFilter = { groupBy: StatsGroup; kind: HubSpanV1['kind'] | null; fromDay: string; toDay: string }
-export type StatsRow = { key: string | null; spans: number; errors: number; errorRate: number; installs: number; p50Ms: number | null; p95Ms: number | null; tokensIn: number; tokensOut: number; costUsd: number }
 
 export type RunsFilter = { outcome: HubSpanV1['outcome'] | null; errorCode: string | null; appVersion: string | null; limit: number }
 

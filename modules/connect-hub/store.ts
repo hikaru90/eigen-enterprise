@@ -1,4 +1,4 @@
-import type { OAuthProviderId } from '$lib/server/oauth/providers'
+import type { OAuthProviderId } from 'eigen-sdk/official'
 
 /** The relay's store (migration 0267, plan/phase-connect-relay.md R1). Sealed values only; nothing outlives minutes. */
 

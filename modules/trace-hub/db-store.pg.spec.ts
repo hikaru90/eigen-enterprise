@@ -1,10 +1,10 @@
-import type { HubSpanV1 } from '$lib/traces/payload'
+import type { HubSpanV1 } from 'eigen-sdk/official'
 import { randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AppDatabase } from '$lib/server/db/context'
-import { dbHubTraceStore } from './db-store'
+import { dbHubTraceStore, type TraceHubDb } from './db-store'
+import * as schema from './schema'
 
 /** The hub's trace tables against real Postgres (migration 0202). Skipped without DATABASE_URL; its rows are removed after. */
 
@@ -19,12 +19,12 @@ const span = (over: Partial<HubSpanV1> = {}): HubSpanV1 => ({
 
 describe.skipIf(!url)('hub traces store (Postgres)', () => {
   let sql: postgres.Sql
-  let db: AppDatabase
+  let db: TraceHubDb
   const installs = [randomUUID(), randomUUID()]
 
   beforeAll(async () => {
     sql = postgres(url!, { prepare: false, max: 2, onnotice: () => {} })
-    db = drizzle(sql) as unknown as AppDatabase
+    db = drizzle(sql, { schema })
     await sql`delete from hub_trace_daily where app_version = '9.9.9'`
   })
 

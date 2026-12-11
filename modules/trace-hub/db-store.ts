@@ -1,10 +1,12 @@
-import type { HubSpanV1 } from '$lib/traces/payload'
+import type { HubSpanV1 } from 'eigen-sdk/official'
 import type { HubTraceStore, StatsGroup, StatsRow, StoredSpan } from './store'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { hubTraceBatches, hubTraceSpans } from '$lib/server/db/traces.schema'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import type * as schema from './schema'
+import { hubTraceBatches, hubTraceSpans } from './schema'
 
-/** HubTraceStore over Postgres (migration 0202; company-level tables of the hub install, no RLS). */
+/** HubTraceStore over Postgres (schema.ts, migration 0202; company-level tables of the hub install, no RLS). */
+export type TraceHubDb = PostgresJsDatabase<typeof schema>
 
 type SpanRow = typeof hubTraceSpans.$inferSelect
 
@@ -57,7 +59,7 @@ const DAILY_COLUMN: Partial<Record<StatsGroup, ReturnType<typeof sql.raw>>> = {
 
 type Raw = Record<string, unknown>
 
-export function dbHubTraceStore(db: AppDatabase): HubTraceStore {
+export function dbHubTraceStore(db: TraceHubDb): HubTraceStore {
   const rows = async (q: ReturnType<typeof sql>): Promise<Raw[]> => {
     const out = (await db.execute(q)) as unknown
     return (Array.isArray(out) ? out : ((out as { rows?: Raw[] }).rows ?? [])) as Raw[]

@@ -45,7 +45,7 @@ describe.skipIf(!url)('module hub store (Postgres)', () => {
   })
 
   function deps(): ModuleHubDeps & { hub: HubDeps } {
-    const hub: HubDeps = { store: dbHubStore(db), now: () => clock }
+    const hub: HubDeps = { store: dbHubStore(db as unknown as Parameters<typeof dbHubStore>[0]), now: () => clock }
     return {
       hub,
       authenticate: (req) => authenticate(hub, req),

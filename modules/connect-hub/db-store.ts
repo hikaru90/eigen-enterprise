@@ -1,10 +1,14 @@
 import type { ConnectHubStore, CountKind, RelayHandoff, RelayState } from './store'
 import { and, eq, gt, lte, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { connectHubDaily, connectHubHandoff, connectHubState } from '$lib/server/db/connect-hub.schema'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import type * as schema from './schema'
+import { connectHubDaily, connectHubHandoff, connectHubState } from './schema'
+
+/** The relay's tables in Postgres (schema.ts; created by core migration 0267). */
+export type ConnectHubDb = PostgresJsDatabase<typeof schema>
 
 /** ConnectHubStore over Postgres (migration 0267; company-level tables of the makers' instance, no RLS). */
-export function dbConnectHubStore(db: AppDatabase): ConnectHubStore {
+export function dbConnectHubStore(db: ConnectHubDb): ConnectHubStore {
   return {
     async insertState(row) {
       await db.insert(connectHubState).values(row)

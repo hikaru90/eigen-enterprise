@@ -1,4 +1,4 @@
-import type { ToolDescriptor } from '$lib/kernel/types'
+import type { ToolDescriptor } from 'eigen-sdk/official'
 import { TRACE_HUB_MODULE_ID } from './manifest'
 import { getInput, hubGetTrace, hubListRuns, hubReleaseHealth, hubStats, listInput, releaseHealthInput, statsInput, type TraceHubDeps } from './service'
 
@@ -10,13 +10,7 @@ import { getInput, hubGetTrace, hubListRuns, hubReleaseHealth, hubStats, listInp
 
 type ReadDeps = Pick<TraceHubDeps, 'store' | 'now'>
 
-async function liveDeps(): Promise<ReadDeps> {
-  const { traceHubReadDeps } = await import('./live')
-  return traceHubReadDeps()
-}
-
-export function createTraceHubTools(opts: { deps?: () => Promise<ReadDeps> } = {}): ToolDescriptor[] {
-  const deps = opts.deps ?? liveDeps
+export function createTraceHubTools(deps: () => Promise<ReadDeps>): ToolDescriptor[] {
   return [
     {
       name: 'trace_hub.stats',

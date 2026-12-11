@@ -1,11 +1,15 @@
 import type { HubContribution, HubInstall, HubStore } from './store'
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
-import type { AppDatabase } from '$lib/server/db/context'
-import { hubContributions, hubInstalls, hubRequestCounts, hubSeenSignatures } from '$lib/server/db/contribute.schema'
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import type * as schema from './schema'
+import { hubContributions, hubInstalls, hubRequestCounts, hubSeenSignatures } from './schema'
 import { sameContribution } from './memory-store'
 
 /** HubStore over Postgres (migration 0137; company-level tables, no RLS — used only where the hub is active). */
-export function dbHubStore(db: AppDatabase): HubStore {
+/** The central board's tables in Postgres (schema.ts; created by core migration 0137). */
+export type ContributeHubDb = PostgresJsDatabase<typeof schema>
+
+export function dbHubStore(db: ContributeHubDb): HubStore {
   return {
     async getInstall(installId) {
       const [row] = await db.select().from(hubInstalls).where(eq(hubInstalls.installId, installId)).limit(1)

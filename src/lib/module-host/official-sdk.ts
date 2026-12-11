@@ -14,6 +14,7 @@ import type * as GuestAccess from '$lib/server/demo/guest-access'
 import { errorReport } from '$lib/server/errors/report'
 import { assertOutputScript } from '$lib/server/llm/output-language'
 import type { OfficialToolContext } from './context'
+import { officialHubServices } from './hub-services'
 
 /**
  * The core side of the official-module SDK (contracts/sdk/official, plan/phase-module-repos.md R3):
@@ -31,7 +32,10 @@ export function bindCoreOfficialHost(): void {
 }
 
 /** The SDK part of one module's context. `db` is the module's own connection (throws where there is none). */
-export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'>
+export type OfficialSdkServices = Pick<Sdk.OfficialModuleContext, 'moduleId' | 'events' | 'data' | 'people' | 'llm' | 'push'> & {
+  /** The makers' hub modules' services (contracts/sdk/official/hub.ts, read with hubServices(ctx)). */
+  hub: Sdk.HubServices
+}
 
 export function officialSdkServices(
   moduleId: string,
@@ -94,6 +98,7 @@ export function officialSdkServices(
     push: {
       toPerson: async (personId, payload) => (await import('$lib/server/push/person')).pushToPerson(personId, payload),
     },
+    hub: officialHubServices(moduleId),
   }
 }
 
