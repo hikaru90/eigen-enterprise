@@ -2,6 +2,12 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Decision: modules move to their own repos (owner)
+
+- **Decision (owner, architecture):** no monorepo. Every module, official ones included, gets its own repo and reaches the core only through the versioned contract (`contracts/sdk` → `vendor/eigen-sdk`, `coreApi` range, conformance tests). Why: a gate tests only the module that changed against the contract, not the whole bundle, and this is the target release model for every module anyway. The extra overhead is accepted.
+- **State today:** the release side is ready: per-module signed trains (`mod/<id>/v*`), `coreApi` checked at load, install/rollback while the app runs. The code side isn't. Official modules still import core internals directly. Distinct `$lib/*` imports per module: drive 124, website 79, messages 65, brand 58, coworkers 54, email 51, calls 50, calendar 44 … trace-hub 6, assistant 6. Most-used: `$lib/server/db`, `$lib/components/ui`, `$lib/paraglide`, `$lib/kernel/*`, `$lib/server/llm`, `$lib/server/auth`. Only company modules (dataforseo) use the SDK alone.
+- **Next:** a plan doc (`plan/phase-module-repos.md`): grow the SDK to cover what official modules use, then a pilot extraction of a small module, then the rest in waves.
+
 ## 2026-12-11 — Wish round 12-11b + open ends (both boards) → v0.5.80
 
 Owner (away): "take the newest contributions from both boxes, integrate them, scan for open/loose ends and tie them up, check off implemented items". Three low-effort subagent streams, merged on main (`235c23f0`, `fca4780b`, `c81559e1`).
