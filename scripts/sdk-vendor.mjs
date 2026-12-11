@@ -257,7 +257,7 @@ export async function vendorUiKit({ repo, dest, commit, shims, compileParaglide 
     const map = new Map()
     for (const spec of specifiers(text)) {
       if (spec === APP_TYPES) {
-        let rel = posix(path.relative(path.dirname(at), path.join(coreDir, APP_TYPES_FILE)))
+        let rel = posix(path.relative(path.dirname(at), path.join(coreDir, APP_TYPES_FILE.replace(/\.ts$/, ''))))
         if (!rel.startsWith('.')) rel = `./${rel}`
         map.set(spec, rel)
         continue
