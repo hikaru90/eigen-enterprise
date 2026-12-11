@@ -1,7 +1,7 @@
 import type { HubTraceStore, RunsFilter, StatsFilter, StoredSpan, StatsRow } from './store'
 import { z } from 'zod'
-import { SPAN_KINDS, SPAN_OUTCOMES } from '$lib/traces/enums'
-import { hubTraceBatchV1 } from '$lib/traces/payload'
+import { traceWire, type TraceVocabulary } from '../../contracts/sdk/official'
+import { SPAN_KINDS, SPAN_OUTCOMES } from './published/wire'
 import { STATS_GROUPS } from './store'
 
 /**
@@ -34,7 +34,17 @@ export type TraceHubDeps = {
   store: HubTraceStore
   /** The Contribute hub's signature check: the install, or it throws (401/403/429). */
   authenticate: (req: TraceHubRequest) => Promise<{ installId: string }>
+  /** The core's closed sets of the wire (run kinds, error codes, log contexts), from the host. */
+  vocabulary: () => Promise<TraceVocabulary>
   now: () => number
+}
+
+/** The strict batch schema for one vocabulary (built once per vocabulary object). */
+const batchSchemas = new WeakMap<TraceVocabulary, ReturnType<typeof traceWire>['batch']>()
+function batchSchema(v: TraceVocabulary): ReturnType<typeof traceWire>['batch'] {
+  let schema = batchSchemas.get(v)
+  if (!schema) batchSchemas.set(v, (schema = traceWire(v).batch))
+  return schema
 }
 
 const uuid = z.uuid()
@@ -51,7 +61,7 @@ export async function ingestTraces(d: TraceHubDeps, req: TraceHubRequest): Promi
   } catch {
     throw new TraceHubError('invalid', 'expected a JSON body')
   }
-  const parsed = hubTraceBatchV1.safeParse(raw)
+  const parsed = batchSchema(await d.vocabulary()).safeParse(raw)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     throw new TraceHubError('invalid', `invalid body: ${issue?.path.join('.') || '(root)'}: ${issue?.message ?? 'does not match'}`)

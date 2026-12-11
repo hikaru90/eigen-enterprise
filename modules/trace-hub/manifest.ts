@@ -1,4 +1,4 @@
-import type { ModuleManifest } from '$lib/kernel/modules'
+import type { HubModuleManifest } from '../../contracts/sdk/official'
 
 export const TRACE_HUB_MODULE_ID = 'trace-hub'
 
@@ -12,7 +12,7 @@ export const TRACE_HUB_TOOL_NAMES = ['trace_hub.stats', 'trace_hub.list', 'trace
  * everywhere until the owner switches it on (kernel.module_activate). While it is off its API
  * answers 404. Internal: no sidebar entry; its page is /settings/traces-hub.
  */
-export const traceHubManifest: ModuleManifest = {
+export const traceHubManifest: HubModuleManifest = {
   id: TRACE_HUB_MODULE_ID,
   name: 'Product signals hub',
   internal: true,

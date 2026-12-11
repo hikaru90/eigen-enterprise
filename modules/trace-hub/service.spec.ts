@@ -1,15 +1,22 @@
 import type { HubTraceStore } from './store'
 import { describe, expect, it, vi } from 'vitest'
-import { toHubSpansV1 } from '$lib/traces/payload'
+import type { HubSpanV1, TraceVocabulary } from '../../contracts/sdk/official'
 import { hubReleaseHealth, ingestTraces, MAX_BODY_BYTES, runRetention, TraceHubError, withdrawAll, withdrawBatch, type TraceHubDeps } from './service'
 
 const INSTALL = '11111111-1111-4111-8111-111111111111'
 const BATCH = '22222222-2222-4222-8222-222222222222'
 const at = new Date('2026-11-20T10:00:00Z')
-const spans = toHubSpansV1(
-  [{ source: 'tool_call', localId: 'e1', traceKey: null, at, tool: 'memory.list_tasks', auditClass: 'read', ok: true, via: null, durationMs: 3 }],
-  { appVersion: '0.5.47', eeVersion: null, salt: 's', values: { verdict: () => 'unclassified' } },
-).spans
+/** One core tool call as a box sends it (the box's exporter: src/lib/traces/payload.ts). */
+const spans: HubSpanV1[] = [
+  {
+    trace_id: '33333333-3333-4333-8333-333333333333', span_id: '44444444-4444-4444-8444-444444444444', parent_id: null, kind: 'tool_call',
+    run_kind: null, tool: 'memory.list_tasks', log_context: null, model: null, provider_kind: null, tokens_in: null, tokens_out: null,
+    cost_usd: null, duration_ms: 3, attempt: null, start_offset_ms: 0, outcome: 'ok', error_code: null, audit_class: 'read', via: 'person',
+    app_version: '0.5.47', ee_version: null, day: '2026-11-20',
+  },
+]
+/** The core's closed sets, as far as these specs use them (the host hands in the real ones). */
+const vocabulary: TraceVocabulary = { runKinds: ['upgrade'], errorCodes: ['module_failed', 'other'], logContexts: new Set(['chat']) }
 
 function fakeStore() {
   const batches = new Map<string, number>()
@@ -29,7 +36,7 @@ function fakeStore() {
 
 function deps(over: Partial<TraceHubDeps> = {}) {
   const store = fakeStore()
-  const d: TraceHubDeps = { store, authenticate: vi.fn(async () => ({ installId: INSTALL })), now: () => at.getTime(), ...over }
+  const d: TraceHubDeps = { store, authenticate: vi.fn(async () => ({ installId: INSTALL })), vocabulary: async () => vocabulary, now: () => at.getTime(), ...over }
   return { d, store }
 }
 
