@@ -14,7 +14,7 @@ import { kernelEvents } from '$lib/server/db/kernel.schema'
 /**
  * Event types the company feed surfaces — the exact strings emitted across
  * the codebase: kernel/agent-runtime.ts (agent.*), kernel/registry.ts
- * (tool.executed), modules/chat-gateway/telegram.ts (gateway.telegram.*).
+ * (tool.executed), src/lib/core-modules/chat-gateway/telegram.ts (gateway.telegram.*).
  * Single source of truth.
  */
 export const FEED_EVENT_TYPES = [

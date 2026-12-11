@@ -5,13 +5,13 @@ import { defineConfig } from 'vitest/config'
 const moduleDir = path.dirname(fileURLToPath(import.meta.url))
 
 /**
- * Colocated test config for modules/chat-gateway.
+ * Colocated test config for src/lib/core-modules/chat-gateway.
  *
  * The root vitest.config.ts include patterns do not cover `modules/**`, and its
  * globalTeardown imports the app DB pool (requires DATABASE_URL). Pure unit
  * specs for this module therefore run through this lean config:
  *
- *   npx vitest run --config modules/chat-gateway/vitest.config.ts
+ *   npx vitest run --config src/lib/core-modules/chat-gateway/vitest.config.ts
  *
  * No network, no DB — collaborators are injected fakes.
  */
@@ -24,6 +24,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['modules/chat-gateway/**/*.spec.ts'],
+    include: ['src/lib/core-modules/chat-gateway/**/*.spec.ts'],
   },
 })

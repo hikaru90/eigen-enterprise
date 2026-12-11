@@ -4,7 +4,7 @@
  * Session, allowlist, and brain contracts live here as kernel-owned types:
  * modules import them from `$lib/kernel/gateway` — modules may import the
  * kernel, the kernel never imports modules. The concrete implementations
- * (Telegram transport, DB-backed stores) stay in modules/chat-gateway; the
+ * (Telegram transport, DB-backed stores) stay in src/lib/core-modules/chat-gateway; the
  * orchestrator depends only on this port.
  */
 
@@ -14,7 +14,7 @@ export const CHAT_GATEWAY_MODULE_ID = 'chat-gateway'
 
 /**
  * Allowlist admin tool names (owner-only). Descriptors are built by
- * modules/orchestrator/allowlist-tools.ts around an AllowlistStore instance;
+ * src/lib/core-modules/orchestrator/allowlist-tools.ts around an AllowlistStore instance;
  * they are listed here because the chat-gateway manifest owns this surface.
  */
 export const CHAT_GATEWAY_ALLOWLIST_TOOLS = [

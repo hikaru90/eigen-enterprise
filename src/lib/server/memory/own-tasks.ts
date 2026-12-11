@@ -5,7 +5,7 @@ import type { DeleteThoughtResult } from '$lib/server/memory/delete-thought'
 import type { TemporalEventListItem } from '$lib/server/memory/temporal-event-list'
 
 /**
- * Memory › Tasks for the registry (memory.*_task tools, modules/memory/own-task-tools.ts):
+ * Memory › Tasks for the registry (memory.*_task tools, src/lib/core-modules/memory/own-task-tools.ts):
  * the person's own rows of the Tasks page — task thoughts (`task:<thoughtId>`) and dates read
  * from thoughts (a temporal_event id). Every operation is the one the page itself runs:
  * add = capture with the category 'task' (Tasks › Add a task), edit = the Memory edit of the

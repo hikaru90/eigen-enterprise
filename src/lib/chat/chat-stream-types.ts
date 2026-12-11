@@ -50,7 +50,7 @@ export type ChatStreamEvent =
       creditsPerUsd?: number
     }
 
-/** The brain's memory capture tool (modules/memory): its steps are memory saves. */
+/** The brain's memory capture tool (src/lib/core-modules/memory): its steps are memory saves. */
 export const MEMORY_CAPTURE_TOOL = 'memory.capture_thought'
 
 /**

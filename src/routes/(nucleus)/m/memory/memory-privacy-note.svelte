@@ -17,10 +17,10 @@
    *   project stay the person's own. memory-sharing.integration.spec.ts pins it.
    *   The Roadmap system project lives in the owner's Memory and is always
    *   shared — admins and the agent's roadmap.* tools change it
-   *   (modules/orchestrator/roadmap).
+   *   (src/lib/core-modules/orchestrator/roadmap).
    * - The company brain acts as a person (CB3): in a person's own conversation
    *   its memory.* kernel tools run as THAT person (delegated principal, RLS of
-   *   that person — modules/memory/tools.ts, src/lib/server/kernel/principal-scope.ts),
+   *   that person — src/lib/core-modules/memory/tools.ts, src/lib/server/kernel/principal-scope.ts),
    *   so it reads their Memory plus what colleagues share; another person's turn
    *   runs as them and reaches only what this person shares.
    * - API keys authenticate only /api/mcp and /api/mail/send; MCP needs the

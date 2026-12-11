@@ -35,7 +35,7 @@ export async function openWebsiteFoundingJourney(deps: {
 /**
  * The welcome wizard's founding interview, server-side. The wizard collects
  * tone of voice, company name, and positioning — the questions that used to
- * leak into the nucleus chat (modules/orchestrator/brain.ts persona). Here the
+ * leak into the nucleus chat (src/lib/core-modules/orchestrator/brain.ts persona). Here the
  * answers become the website-founding journey (fully captured — onboarding IS
  * the interview) and the journey artifacts execute through the kernel registry
  * as the PERSON who submitted the wizard (their own click, their roles — CB3:

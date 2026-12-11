@@ -23,8 +23,8 @@ const COMPLETION_TOOLS: Record<string, string> = {
   'memory.apply_project_review': 'src/lib/server/memory/lifecycle.ts',
   'memory.lightning_answer': 'src/lib/server/memory/lifecycle.ts',
   'tasks.complete': 'src/lib/server/memory/assigned-tasks/db-store.ts',
-  'roadmap.add_item': 'modules/orchestrator/roadmap/store.ts',
-  'roadmap.update_item': 'modules/orchestrator/roadmap/store.ts',
+  'roadmap.add_item': 'src/lib/core-modules/orchestrator/roadmap/store.ts',
+  'roadmap.update_item': 'src/lib/core-modules/orchestrator/roadmap/store.ts',
 }
 
 /**
@@ -36,8 +36,8 @@ const COMPLETION_WRITERS: Record<string, 'records' | string> = {
   'src/lib/server/memory/assigned-tasks/db-store.ts': 'records',
   // The connected-agent callback (/api/agents/callback/complete), not a registry tool.
   'src/lib/server/agents/complete-assignment.ts': 'records',
-  'modules/orchestrator/roadmap/store.ts': 'records',
-  'modules/orchestrator/roadmap/task-mapping.ts': 'pure mapping, applied by roadmap/store.ts',
+  'src/lib/core-modules/orchestrator/roadmap/store.ts': 'records',
+  'src/lib/core-modules/orchestrator/roadmap/task-mapping.ts': 'pure mapping, applied by roadmap/store.ts',
   'src/lib/server/agents/assign-thought.ts': 'creates assignments, never completes one',
   'src/lib/server/memory/temporal-event-list.ts': 'reads only',
   'src/lib/server/db/brain.schema.ts': 'schema',

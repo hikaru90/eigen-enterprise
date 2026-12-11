@@ -145,7 +145,7 @@ describe('modules.* — scaffold to running', () => {
 
   it('the module repo refuses the files a bundle must never hold, and only inside the folder', async () => {
     await run('modules.scaffold', { id: 'greeter', name: 'Greeter', description: 'Says hello.' }, AGENT)
-    for (const path of ['.env', 'node_modules/x.js', 'id_rsa', 'server.pem', '../../../../modules/escape.ts', '/abs.ts']) {
+    for (const path of ['.env', 'node_modules/x.js', 'id_rsa', 'server.pem', '../escape.ts', '/abs.ts']) {
       await expect(run('modules.write_file', { id: 'greeter', path, content: 'x' }, AGENT)).rejects.toMatchObject({
         code: 'invalid_input',
       })

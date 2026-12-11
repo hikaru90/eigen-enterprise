@@ -86,7 +86,7 @@ const TOOL_DESCRIPTION_BLOCK = buildAgentToolDescriptionBlock()
  *
  * The nucleus chatbox is the orchestrating agent's surface, so the system
  * prompt opens with the orchestrator persona (identity + onboarding journey
- * seed from modules/orchestrator/brain.ts).
+ * seed from src/lib/core-modules/orchestrator/brain.ts).
  */
 export const AGENT_SYSTEM_PROMPT = [
   ORCHESTRATOR_PERSONA_PROMPT,

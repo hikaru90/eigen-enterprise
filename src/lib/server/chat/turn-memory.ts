@@ -4,7 +4,7 @@ import type { EngineSurfaceEvent } from '$lib/kernel/engine'
 /**
  * What a chat turn saved to memory (wishes 128d641d, 390d1756): the brain's own
  * memory.capture_thought steps, and the proactive capture of the person's message
- * (modules/memory/proactive-capture.ts) settled once the reply is done. Each save goes to the
+ * (src/lib/core-modules/memory/proactive-capture.ts) settled once the reply is done. Each save goes to the
  * chat as a `memory.saved` stream line (the composer's brain counts it, a toast shows the gist).
  *
  * The proactive side never breaks the turn: its failure is logged loud and the reply stands.

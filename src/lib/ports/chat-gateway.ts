@@ -1,5 +1,5 @@
 /**
- * Ports of the chat gateway (modules/chat-gateway, a static core module): types only.
+ * Ports of the chat gateway (src/lib/core-modules/chat-gateway, a static core module): types only.
  *
  * `chat-gateway.owner-messenger`: what the recap needs to reach the company's owners on Telegram —
  * the gateway's allowlist (who may talk to the bot) and a plain-text send to one chat. The send
