@@ -676,7 +676,7 @@ export async function uploadAttachments(
       errors.push(chatImageTooLargeMessage(raw.name, raw.bytes.byteLength))
       continue
     }
-    let f = raw
+    let f: typeof raw
     try {
       f = await compressChatImage(raw)
     } catch (err) {
