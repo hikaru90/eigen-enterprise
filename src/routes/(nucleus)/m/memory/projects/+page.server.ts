@@ -1,4 +1,4 @@
-import type { MyWorkResult } from '../../../../../../modules/memory/my-work-tools'
+import type { MyWorkResult } from '../../../../../lib/core-modules/memory/my-work-tools'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { error, fail, redirect } from '@sveltejs/kit'

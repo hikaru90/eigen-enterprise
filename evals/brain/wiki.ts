@@ -25,7 +25,7 @@ export type EvalWikiResult = { items: number; spentUsd: number; pages: number; e
  */
 export async function compileEvalWiki(): Promise<EvalWikiResult> {
   const [{ backfillMemory }, { brainBackfills }, { runWikiPass }, { compileItem, syncPeoplePages }, { embedStalePages, WIKI_EMBED_BATCH }, live, port, { wikiIndex }] = await Promise.all([
-    import('../../modules/memory/brain-report'),
+    import('../../src/lib/core-modules/memory/brain-report'),
     import('$lib/server/brain/intake/backfill'),
     import('$lib/server/brain/wiki/worker'),
     import('$lib/server/brain/wiki/compile'),

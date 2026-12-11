@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import type { MyWorkItem } from '../../../../../../modules/memory/my-work-tools'
+import type { MyWorkItem } from '../../../../../lib/core-modules/memory/my-work-tools'
 import MyWorkList from './my-work-list.svelte'
 
 const items: MyWorkItem[] = [

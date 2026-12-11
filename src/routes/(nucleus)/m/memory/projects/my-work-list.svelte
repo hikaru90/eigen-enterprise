@@ -1,6 +1,6 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- item hrefs come from memory.my_work (app paths, some with a #fragment) */
-  import type { MyWorkResult, MyWorkSource } from '../../../../../../modules/memory/my-work-tools'
+  import type { MyWorkResult, MyWorkSource } from '../../../../../lib/core-modules/memory/my-work-tools'
   import { resolve } from '$app/paths'
   import { m } from '$lib/paraglide/messages.js'
 

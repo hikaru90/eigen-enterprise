@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { memoryManifest } from '../../../../modules/memory/manifest'
+import { memoryManifest } from '../../core-modules/memory/manifest'
 import { orchestratorManifest } from '../../core-modules/orchestrator/manifest'
 
 /**

@@ -22,7 +22,7 @@ vi.mock('$lib/server/auth/user-role', () => ({
 }))
 // The registry, reduced to what this page needs: the real questions.* tools, the person as the writer.
 vi.mock('$lib/server/boot', async () => {
-  const { createQuestionTools } = await import('../../../../../../modules/memory/question-tools')
+  const { createQuestionTools } = await import('../../../../../lib/core-modules/memory/question-tools')
   const tools = createQuestionTools({
     deps: async () => holder.deps as TeamQuestionDeps,
     writerOf: async (ctx: ToolContext) => ({ kind: 'self', userId: ctx.principal.id }),

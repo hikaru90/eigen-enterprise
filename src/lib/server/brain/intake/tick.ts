@@ -18,7 +18,7 @@ export async function tickBrainIntake(): Promise<void> {
     console.error('[brain-intake] sealing plain items failed', { message: err instanceof Error ? err.message : String(err) })
   }
   try {
-    const { reconcileMemoryProjects } = await import('../../../../../modules/memory/brain-report')
+    const { reconcileMemoryProjects } = await import('../../../core-modules/memory/brain-report')
     await reconcileMemoryProjects()
   } catch (err) {
     console.error('[brain-intake] project reconcile failed', { message: err instanceof Error ? err.message : String(err) })
@@ -45,7 +45,7 @@ export async function tickBrainIntake(): Promise<void> {
 export async function liveDecideMetaLevel(item: BrainQueueItem): Promise<BrainMetaLevel | null> {
   const [{ decide }, { brainMetaLevel }, { companyOwnerId, onCompanyProvider }, { withDbUser }] = await Promise.all([
     import('$lib/server/decisions/decide'),
-    import('../../../../../modules/memory/brain-report'),
+    import('../../../core-modules/memory/brain-report'),
     import('$lib/server/llm/company-provider'),
     import('$lib/server/db'),
   ])
