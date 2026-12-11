@@ -5,8 +5,7 @@ import type { CoworkerRunRow, CoworkerRunStore } from './server/run-store'
 import type { CoworkerActor, CoworkerDeps, CoworkerView, OrgChartEntry } from './server/service'
 import { z } from 'zod'
 import { COWORKER_AVATAR_PRESET_IDS } from '$lib/coworkers/avatar-presets'
-import { KernelError } from '$lib/kernel/errors'
-import type { ToolContext, ToolDescriptor, ToolPrincipal } from '$lib/kernel/types'
+import { toolError, type ToolContext, type ToolDescriptor, type ToolPrincipal } from 'eigen-sdk/official'
 import { avatarUrl } from '$lib/profile/profile'
 import { COWORKER_EVENT_KINDS, COWORKER_EVENT_OUTCOMES } from '$lib/server/db/coworker-events.schema'
 import { COWORKER_RUN_STATUSES, COWORKER_STOP_REASONS, COWORKER_TRIGGER_KINDS } from '$lib/server/db/coworkers.schema'
@@ -313,9 +312,9 @@ const liveAiSource = async (): Promise<SlotSource> => (await import('$lib/server
  * pool's chat pick (DeepSeek). A model_id given there is refused, loud, never silently dropped.
  * A new co-worker stores the pool's chat pick, which applies once the company runs on its own key.
  */
-function eigenInferenceModelRefusal(modelId: string | undefined): KernelError | null {
+function eigenInferenceModelRefusal(modelId: string | undefined): Error | null {
   if (modelId === undefined) return null
-  return new KernelError(
+  return toolError(
     'invalid_input',
     "This company runs on eigenInference, which picks the co-workers' model itself; leave model_id out. A co-worker's model can be picked only on the company's own key (Settings → AI).",
   )
@@ -434,10 +433,10 @@ export function createCoworkersTools(opts: CoworkersToolDeps = {}): ToolDescript
       permission: { roles: ADMIN_ROLES },
       handler: async (_ctx, input) => {
         const i = avatarUploadInput.parse(input)
-        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(i.image_base64)) throw new KernelError('invalid_input', 'image_base64 is not base64.')
+        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(i.image_base64)) throw toolError('invalid_input', 'image_base64 is not base64.')
         const { stageCoworkerAvatar } = await import('$lib/server/profile/avatar')
         const staged = await stageCoworkerAvatar(new Uint8Array(Buffer.from(i.image_base64, 'base64')), i.mime, await avatarStore())
-        if (!staged.ok) throw new KernelError('invalid_input', staged.error)
+        if (!staged.ok) throw toolError('invalid_input', staged.error)
         return { sha256: staged.sha256, image: avatarUrl(staged.sha256) }
       },
     },

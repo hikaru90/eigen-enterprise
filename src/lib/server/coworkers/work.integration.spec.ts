@@ -126,6 +126,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
     })
     const { ledgerSpentUsdToday } = await import('$lib/server/agent/ledger-spend')
     const { composeCoworkerTurns, liveTurnCost } = await import('../../../../modules/coworkers/server/live-turns')
+    const { officialSdkAgentRuntime } = await import('$lib/module-host/official-sdk')
     const { liveCoworkerRunStore } = await import('../../../../modules/coworkers/server/db-run-store')
     const { liveRhythmStore } = await import('../../../../modules/coworkers/server/db-rhythm-store')
     const { liveReadTask } = await import('../../../../modules/coworkers/server/task-work')
@@ -155,7 +156,7 @@ describe.skipIf(!DATABASE_URL)('co-worker rhythms and assignments on Postgres wi
         },
         runs: liveCoworkerRunStore,
         company: liveCompanyContext,
-        turnCost: liveTurnCost,
+        turnCost: (coworkerId: string, runId: string) => liveTurnCost(officialSdkAgentRuntime, coworkerId, runId),
         inTrace: runWithTrace,
         rhythms: liveRhythmStore,
         readTask: liveReadTask,

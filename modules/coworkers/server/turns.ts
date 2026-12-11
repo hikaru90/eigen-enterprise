@@ -2,7 +2,7 @@ import type { RhythmRow } from './rhythms'
 import type { CoworkerRunPatch, CoworkerRunRow, CoworkerRunStore, ThreadKey } from './run-store'
 import type { CoworkerView, OrgChartEntry } from './service'
 import { mentionHandleOf } from '$lib/coworkers/handle'
-import { KernelError } from '$lib/kernel/errors'
+import { toolErrorCode } from 'eigen-sdk/official'
 import type { Conversation, MessageDto, MessagesChat, Person } from '$lib/ports/messages'
 import type { CoworkerStopReason } from '$lib/server/db/coworkers.schema'
 import { facingErrorMessage } from '$lib/server/llm/eigen-inference-facing'
@@ -416,7 +416,7 @@ export class CoworkerTurns {
         )
       } catch (err) {
         const costUsd = await this.deps.turnCost(run.coworkerUserId, run.id)
-        const capped = err instanceof KernelError && err.code === 'budget_exceeded'
+        const capped = toolErrorCode(err) === 'budget_exceeded'
         const reason: StopNoteReason = capped ? 'daily_cap' : 'model_error'
         await this.finish(run, { status: capped ? 'stopped' : 'failed', stopReason: reason, costUsd, error: errorText(err) })
         await this.postNote(run, reason, capped ? undefined : noteText(err), view)
@@ -644,7 +644,7 @@ export class CoworkerTurns {
         )
       } catch (err) {
         const costUsd = await this.deps.turnCost(run.coworkerUserId, run.id)
-        const capped = err instanceof KernelError && err.code === 'budget_exceeded'
+        const capped = toolErrorCode(err) === 'budget_exceeded'
         const reason: StopNoteReason = capped ? 'daily_cap' : 'model_error'
         await this.finish(run, { status: capped ? 'stopped' : 'failed', stopReason: reason, costUsd, error: errorText(err) })
         return await this.afterWork(run, view, reason, capped ? undefined : noteText(err))
