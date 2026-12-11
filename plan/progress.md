@@ -2,6 +2,29 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos: wave 3a merged (trace-hub, contribute-hub, connect-hub; `caec478a`, not pushed, not run)
+
+- **The three hubs are official modules on the SDK only** (they now have `release.json`, so there are 19 official modules).
+  - Their endpoints are module mounts (`/api/hub/traces`, `/register`, `/contributions`, `/installs`, `/connect`) with core forwarders, and their ticks come from `start()`.
+  - The schemas moved into the modules; data is still reached through `companyTables()`, not adopted yet.
+  - Wire formats are published by the hubs (`published/wire.ts`, `stats.ts`), and the core's `$lib/traces/*` and `$lib/contribute/*` now only re-export them.
+  - New SDK files: `routes.ts`, `hub.ts`, `trace-wire.ts`, `contribute-wire.ts`, `oauth-relay.ts`. Host side: `src/lib/module-host/hub-services.ts`.
+  - Removed from the core: `server/connect/*`, `connect-hub.schema.ts`, `server/traces/hub-route.ts` (moved, not dropped).
+- **Fixed at merge:**
+  - Barrel and boundary-spec conflicts.
+  - `OAuthProviderId` was declared by both `oauth.ts` and `oauth-relay.ts`, an ambiguous `export *` in the barrel. The relay file now imports it.
+  - The SDK specifier is rewritten to `eigen-sdk`.
+  - The hubs had no shell contribution, but became official after H2 added its every-official-module rule. They now contribute `routes/icon/blurb: null, events: {}`, like module-hub.
+  - The host surface was regenerated, and the contract lock is unchanged (0 changes).
+- **Decision (behaviour):** trace-hub, connect-hub and module-hub authenticate signed requests through contribute-hub's `install-auth` port, which only answers while contribute-hub is on. They now declare `requires: ['contribute-hub']`, so activation is refused without it, instead of signed requests getting a 500.
+  - On the makers' instance contribute-hub is on, so nothing changes there.
+  - The real Connect relay runs in eigenEnterprise-cloud, not in this core.
+- **Left:**
+  - module-hub isn't on the SDK yet. `modules/module-hub/db-store.ts` imports `../contribute-hub/schema`, a cross-module import; its wave fixes it.
+  - Core test fixtures and `scripts/mock-hub-core.ts` still import contribute-hub code.
+  - connect-hub's protocol spec lives in the core (`src/lib/module-host/connect-hub-relay.spec.ts`).
+  - The relay's callback error page is hard-coded English, as before.
+
 ## 2026-12-11 — Module repos: vendorable UI kit (H1) merged (`0a9fb353`, not pushed, not run)
 
 - **`scripts/sdk-vendor.mjs` (now async) makes the vendored SDK self-contained.**
