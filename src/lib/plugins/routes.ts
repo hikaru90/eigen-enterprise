@@ -1,4 +1,6 @@
 import type { Pathname } from '$app/types'
+import type { ShellRoutes } from '../../../contracts/sdk/official/shell'
+import { PUBLISHED_SHELL } from '../../../contracts/sdk/official/published'
 
 /**
  * Which plugin owns which route (owner, 2026-11-12: every sidebar entry is a
@@ -51,35 +53,8 @@ export function moduleHref(id: string): Pathname {
   return `/m/${encodeURIComponent(id)}` as const
 }
 
-export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
-  messages: { page: '/messages', api: ['/api/messages'] },
-  calls: {
-    page: '/calls',
-    api: ['/api/calls'],
-    webhooks: {
-      '/api/calls/livekit': {
-        caller: 'LiveKit (the company’s livekit-server)',
-        policy: 'open',
-        why: 'Room and participant ends close calls that already exist (signature-checked as always); dropping them would leave calls “live” forever. It starts nothing: with Calls off no call can start or be joined.',
-      },
-    },
-  },
-  website: {
-    page: '/m/website',
-    api: ['/api/website', '/api/github'],
-    webhooks: {
-      '/api/github/webhook': {
-        caller: 'GitHub (the connected GitHub App)',
-        policy: 'refuse',
-        why: 'A push must not deploy while Website is off; GitHub keeps the failed delivery, so it can be redelivered once Website is on.',
-      },
-      '/api/website/contact': {
-        caller: 'Visitors of the company website (contact form)',
-        policy: 'refuse',
-        why: 'Nothing is stored while Website is off; the visitor’s form gets a clear error instead of a silent loss.',
-      },
-    },
-  },
+/** The core modules' plugins; every official module's plugin comes from its published shell contribution. */
+export const CORE_PLUGIN_ROUTES: Record<string, PluginRoutes> = {
   email: {
     page: '/m/email',
     // /api/v1: the Owlery-compatible mail API (emails, campaigns, contact books, domains, analytics; API keys).
@@ -107,7 +82,6 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
       },
     },
   },
-  brand: { page: '/brand', api: ['/api/brand'] },
   memory: {
     page: '/m/memory',
     api: [
@@ -125,24 +99,35 @@ export const PLUGIN_ROUTES: Record<string, PluginRoutes> = {
       '/api/retrieval',
     ],
   },
-  drive: { page: '/drive', api: ['/api/drive'] },
-  // The page's load and form actions, plus the Google/Microsoft OAuth callback (two-way sync).
-  calendar: { page: '/m/calendar', api: ['/api/calendar'] },
-  // Inside the Email area (Email → Contacts); /m/contacts/** redirects there.
-  contacts: { page: '/m/email/people', api: ['/api/contacts'] },
-  // Inside the Drive area (Drive → GitHub); /m/repos redirects there.
-  repos: { page: '/drive/github', api: [] },
   // In the shell itself (no sidebar entry): the top bar, the panel and the
   // conversations. The agent engine (/api/agent), approvals, the activity log
   // (/assistant/activity) and speech stay core — see CORE_ROUTES.
   assistant: { page: '/assistant', api: ['/api/assistant', '/api/chat'] },
   // Booted only when switched on (no page or API of their own beyond /m/<id>).
   'chat-gateway': { page: moduleHref('chat-gateway'), api: [] },
-  // The daily recap's settings card (Settings → Account) reads and writes through /api/recap.
-  recap: { page: moduleHref('recap'), api: ['/api/recap'] },
-  // Its page's load and actions only; Google's sign-in comes back on the core's generic /api/oauth callback.
-  'search-console': { page: '/m/search-console', api: [] },
 }
+
+/**
+ * Every plugin's routes: the core's own, plus each official module's from its published shell
+ * contribution (contracts/sdk/official/shell.ts). A plugin declared twice is a loud error.
+ */
+function pluginRoutes(): Record<string, PluginRoutes> {
+  const out: Record<string, PluginRoutes> = { ...CORE_PLUGIN_ROUTES }
+  for (const shell of PUBLISHED_SHELL) {
+    const routes: ShellRoutes | null = shell.routes
+    if (!routes) continue
+    if (Object.hasOwn(out, shell.module)) throw new Error(`plugin routes: ${shell.module} is declared twice`)
+    out[shell.module] = {
+      page: routes.page as Pathname,
+      ...(routes.pages ? { pages: [...routes.pages] } : {}),
+      api: [...routes.api],
+      ...(routes.webhooks ? { webhooks: { ...routes.webhooks } } : {}),
+    }
+  }
+  return out
+}
+
+export const PLUGIN_ROUTES: Record<string, PluginRoutes> = pluginRoutes()
 
 /**
  * Routes no plugin owns: the core (kernel, the agent engine, members,

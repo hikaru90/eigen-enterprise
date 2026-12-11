@@ -18,30 +18,50 @@ import Sunrise from '@lucide/svelte/icons/sunrise'
 import UsersRound from '@lucide/svelte/icons/users-round'
 import Video from '@lucide/svelte/icons/video'
 import WandSparkles from '@lucide/svelte/icons/wand-sparkles'
+import { PUBLISHED_SHELL } from '../../../contracts/sdk/official/published'
+import type { ShellIcon } from '../../../contracts/sdk/official/shell'
 
-/** Presentation only: an icon per known module id; any other module gets the generic box. */
-const ICONS: Record<string, Component> = {
-  messages: MessagesSquare,
-  coworkers: UsersRound,
+/** The icon an official module may name in its shell contribution, rendered (every SHELL_ICONS name). */
+const SHELL_ICON_COMPONENTS: Record<ShellIcon, Component> = {
+  'calendar-days': CalendarDays,
+  contact: Contact,
+  globe: Globe,
+  'hard-drive': HardDrive,
+  'messages-square': MessagesSquare,
+  palette: Palette,
+  search: Search,
+  sunrise: Sunrise,
+  'users-round': UsersRound,
+  video: Video,
+  'wand-sparkles': WandSparkles,
+}
+
+/** Presentation only: the core's own areas' icons; any other module gets the generic box. */
+export const CORE_ICONS: Record<string, Component> = {
   company: Building2,
   settings: Settings,
-  website: Globe,
   email: Mail,
-  brand: Palette,
   // The Memory module's entry is Projects (wish b3333130); the brain mark stays the Ask bar's.
   memory: FolderKanban,
   brain: Brain,
-  drive: HardDrive,
-  calendar: CalendarDays,
-  recap: Sunrise,
-  'search-console': Search,
-  calls: Video,
-  contacts: Contact,
   // Not modules, but areas with a page header (their mark).
   assistant: Sparkles,
-  contribute: WandSparkles,
   security: ShieldCheck,
 }
+
+/** The core's icons plus each official module's from its published shell contribution (icon null: the box). */
+function icons(): Record<string, Component> {
+  const out: Record<string, Component> = { ...CORE_ICONS }
+  for (const shell of PUBLISHED_SHELL) {
+    const icon: ShellIcon | null = shell.icon
+    if (!icon) continue
+    if (Object.hasOwn(out, shell.module)) throw new Error(`module icons: ${shell.module} is declared twice`)
+    out[shell.module] = SHELL_ICON_COMPONENTS[icon]
+  }
+  return out
+}
+
+const ICONS = icons()
 
 export function iconFor(id: string): Component {
   return ICONS[id] ?? Box
