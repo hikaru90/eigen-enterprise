@@ -2,6 +2,34 @@
 
 Format: newest entries on top. Every milestone gets: what shipped, commit refs, what broke, decisions, what's next.
 
+## 2026-12-11 — Module repos wave 5 groundwork: SDK for messages + calls (branch `t3/sdk-presence-voice-ui-kit`; not merged, not run)
+
+- **SDK only:** no messages or calls code moved; those are separate runs. Every piece has a row in `contracts/sdk/official/CATALOG.md`; appends are marked "wave 5 groundwork".
+- **New SDK files:**
+  - `presence.ts`: `PresenceTracker` moved here (the core's `$lib/server/presence/tracker` re-exports it, so core and module specs share one class); `presenceOf(ctx)` gives the tracker, the share-where store and `parseWhere`.
+  - `chat-image.ts`: the limit and pure checks moved here (core re-exports them); `chatImagesOf(ctx).compress` (sharp stays core).
+  - `brain-intake.ts`: the item types, plus `planReconcile`/`canonicalAudience` moved here (core re-exports them); `brainIntakeOf(ctx)` (`provideBackfill`, `reconcile`, `parseReport`). `memoryBrainIntake` moved into test-kernel; the core's `test-intake` re-exports it.
+  - `access.ts`: `accessOf(ctx)`, plus the `memoryAccess()` double in test-kernel. The double is not the rules: no folder chains, no participant-only folders.
+  - `questions.ts`: no service, because questions are Memory's registry tools. It adds `teamQuestionErrorCode(err)` and `TestTeamQuestionError`.
+- **Grown in place:**
+  - `hub.ts`: `backgroundOf(ctx)` (the existing `ModuleBackground`, for any module).
+  - `routes.ts`: the CSRF rule moved here (`src/lib/server/csrf.ts` re-exports it), plus `httpOf(ctx)` (body idle deadline) and `embedsOf(ctx).load`.
+  - `drive-source.ts`: Drive's upload limits moved here (`drive-files/limits.ts` re-exports them).
+  - `llm.ts`: `speechOf(ctx)` (voice upload, format, limits, `transcribe`).
+- **Host and kit:**
+  - Host: `src/lib/module-host/official-sdk.ts` (`_SdkConformanceWave5`), with the fields in `context.ts`.
+  - UI kit: Dialog, UserAvatar, PublicFrame, the PWA badge and NotificationsBanner, EventFormSections, GuestPicker, AiMark, presence (bridges unchanged), and the voice extension (voice message session, clip speech, microphone, DictationField, dictation insert). `ui/test-doubles.ts` adds `companyWith`/`onItem`.
+- **Published:**
+  - `modules/coworkers/published/`: `ports.ts` (the `coworkers.presence` port types) and `handle.ts` (moved; core `$lib/coworkers/handle` re-exports it).
+  - `modules/calls/published/`: `format.ts` (`callLineLabel`, moved; core re-exports it) and `embeds.ts` (`CALL_BUTTON_EMBED`).
+- **Decision (orchestrator):** messages × calls cycle (calls requires messages; messages imported calls UI):
+  - `live-calls` stays a core client bridge (`calls.live`).
+  - `callLineLabel` is a pure published function of calls.
+  - The call button becomes an embed `calls.call-button` that calls provides and messages places (props `{ kind, contextId }`), so messages never imports calls.
+- **Not in the kit:**
+  - `coworker-profile-panel.svelte` fetches `/api/coworkers/...` on mount, so it is not pure presentation. Make it a co-workers embed, or keep it core.
+  - Nested embeds inside an island (`ModuleEmbed` in a module page) are untested; left to the messages run.
+
 ## 2026-12-11 — Module repos: traces, contribute, email move merged; SDK catalog (not pushed, not run)
 
 - **traces (`e8c77312`):**

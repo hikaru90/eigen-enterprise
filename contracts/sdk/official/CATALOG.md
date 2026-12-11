@@ -14,19 +14,25 @@ Import only `eigen-sdk/official` (the barrel), `eigen-sdk/official/ui` (Svelte k
 | Company facts | `company.ts`, `install.ts` | `companyOf(ctx)` (owner, output language); `installOf(ctx)` (app version, hub URL, key dir, purpose-bound sealer, company name, AI readiness) |
 | Keys and secrets | `keys.ts`, `oauth.ts` | `keysOf(ctx).legacyKey` / `installOf(ctx).sealer` (only purposes listed in `LEGACY_KEY_PURPOSES`); `secretsOf(ctx)` for new secrets |
 | OAuth | `oauth.ts`, `oauth-relay.ts` | `oauthOf(ctx).client(...)`; relay protocol for connect-hub only |
-| LLM | `llm.ts`, `llm-json.ts` | `ctx.llm.chat`, `JsonChatInput`, `isLlmNotConfigured`, `llmHttpStatus`; JSON parse helpers; test doubles in `test-kernel.ts` |
+| LLM, speech | `llm.ts`, `llm-json.ts` | `ctx.llm.chat`, `JsonChatInput`, `isLlmNotConfigured`, `llmHttpStatus`; JSON parse helpers; `speechOf(ctx)` (voice upload, format, limits, `transcribe`); test doubles in `test-kernel.ts` |
 | Decisions (Jev) | `decisions.ts` | `decisionsOf(ctx).decide` with a `DecisionKindSpec` |
 | Language | `i18n.ts`, `output-language.ts`, `time.ts` | `defineMessages` / `messageFns` (module catalog); output-language rule; `timeOf(ctx).zoneOf` |
 | Mail | `mail.ts`, `mail-domains.ts` | `mailOf(ctx).mailWith` (mail a person may read); port `email.mail-domains` types |
 | Push | `push.ts` | `ctx.push` |
 | Hosting, domains | `hosting.ts`, `hostname.ts` | `hostingOf(ctx)` (ee, targets, certificates), `registrarOf(ctx)` |
 | GitHub | `github.ts` | `ctx.github` token client, tarballs |
-| Drive ports | `drive-source.ts` | `drive.source-writer` port types |
-| Ports between modules | `ports.ts`, `published/` | `ctx.ports.get(name)`; a provider publishes its port types in `modules/<id>/published/` (byte copy in `published/<id>/`) |
-| Pages and endpoints | `pages.ts`, `routes.ts` | `pageHost()` (member, run, errorReport); `pageActions()` (`runAsClick`, `refusalReport`); `pageRefusal`; `shownErrorOf`; handler types |
+| Drive ports, upload limits | `drive-source.ts` | `drive.source-writer` port types; `resolveMaxUploadBytes`, `resolveMaxFileBytes`, `formatBytes` (core re-exports them) |
+| Ports between modules | `ports.ts`, `published/` | `ctx.ports.get(name)`; a provider publishes its port types in `modules/<id>/published/` (byte copy in `published/<id>/`). Co-workers: `coworkers.presence` port types, @handle (`mentionHandleOf`, `coworkerEmail`…); Calls: `callLineLabel`, `CALL_BUTTON_EMBED` (`calls.call-button`) |
+| Pages and endpoints | `pages.ts`, `routes.ts` | `pageHost()` (member, run, errorReport); `pageActions()` (`runAsClick`, `refusalReport`); `pageRefusal`; `shownErrorOf`; handler types; CSRF rule (`isForbiddenCrossSiteForm`, `isCsrfExempt`; core re-exports); `httpOf(ctx).readBodyWithIdleDeadline` / `isStalled` / `stalledResponse`; `embedsOf(ctx).load(event, '<id>.<name>')` |
 | Dashboard and shell | `dashboard.ts`, `shell.ts` | published dashboard sections; `published/shell.ts` (routes, icon, blurb, events) |
 | Product signals, hubs | `box-traces.ts`, `trace-wire.ts`, `contribute-wire.ts`, `hub.ts`, `module-hub*.ts` | traces / contribute / hub modules only |
-| UI kit | `ui/index.ts` | ErrorNotice, Button, PageFrame, PageHeader, SectionHeader, StatusPill, CopyButton, Input, Label, Textarea, InfoPopover, Popover, SortableHead + sort, VoiceDictation, domain panels; `enhance`, `deserialize`, `invalidate(All)`, `resolve`, `page`, `docTitle`, `uiLocale`, `enterSends` |
+| Background ticks | `hub.ts` | `backgroundOf(ctx).provideTick(tick)` for any module (the same `ModuleBackground` hubs use); returns the undo for `stop()` |
+| Presence | `presence.ts`, `ui/index.ts` | `PresenceTracker` (the one implementation; core re-exports it), `presenceOf(ctx)` (tracker, share-where store, `parseWhere`); browser: `getSelfPresence`, `getCompanyPresence`, `getPresenceFocus` (client bridges `presence.*`), `PresenceStack`; double `companyWith`/`onItem` in `ui/test-doubles.ts` |
+| Chat images | `chat-image.ts` | `MAX_CHAT_IMAGE_UPLOAD_BYTES`, `isCompressibleChatImage`, `chatImageTooLargeMessage` (core re-exports); `chatImagesOf(ctx).compress` |
+| Brain intake | `brain-intake.ts` | item types, `planReconcile`/`canonicalAudience` (core re-exports); `brainIntakeOf(ctx)` (`provideBackfill`, `reconcile`, `parseReport`); `memoryBrainIntake()` in test-kernel |
+| Access contract | `access.ts` | `accessOf(ctx)` (canAccess(Many), list/set/initializeGrants, grantsOn, registerResourceResolver, errorCode); `memoryAccess()` double in test-kernel |
+| Team questions | `questions.ts` | no service: run Memory's `questions.*` tools; `teamQuestionErrorCode(err)`; `TestTeamQuestionError` in test-kernel |
+| UI kit | `ui/index.ts` | ErrorNotice, Button, PageFrame, PageHeader, SectionHeader, StatusPill, CopyButton, Input, Label, Textarea, InfoPopover, Popover, SortableHead + sort, VoiceDictation, domain panels, Dialog, UserAvatar, PublicFrame, `syncAppBadge`/`totalUnread`, NotificationsBanner, EventFormSections, GuestPicker, AiMark, presence (above); voice: `createVoiceMessageSession`, `formatVoiceTimer`, `micLevelFromSamples`, `clipHasSpeechLevelSound`/`decodeClip`, `openMicrophone`/`STALE_MICROPHONE_NOTE`, DictationField, `dictateInto`; `enhance`, `deserialize`, `invalidate(All)`, `resolve`, `page`, `docTitle`, `uiLocale`, `enterSends` |
 | Tests | `test-kernel.ts` | `officialTestContext`, `testToolContext`, `bindTestHost`, `bindTestPageHost`, LLM error doubles, `testBrainPrincipal` |
 
 Known overlap to consolidate later (don't add a third): `companyOf(ctx).ownerId` vs `installOf(ctx).company.ownerId`; `directoryOf(ctx)` names vs `installOf(ctx).people.displayNames`.
