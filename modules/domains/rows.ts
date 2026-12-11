@@ -1,4 +1,4 @@
-import { MAIL_READY_STATES, type DomainState } from './contract'
+import { MAIL_READY_STATES, type DomainState } from './published/domains'
 
 /**
  * Plain words for a bought domain that isn't a mail domain (yet), as

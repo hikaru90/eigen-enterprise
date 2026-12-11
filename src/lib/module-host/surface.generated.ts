@@ -32,7 +32,6 @@ import * as s27 from '$lib/domains/countries'
 import * as s28 from '$lib/domains/host-status'
 import * as s29 from '$lib/domains/hostname'
 import * as s30 from '$lib/domains/registrant-defaults'
-import * as s31 from '$lib/domains/rows'
 import * as s32 from '$lib/drive/api'
 import * as s33 from '$lib/drive/autosave'
 import * as s34 from '$lib/drive/bulk'
@@ -316,7 +315,6 @@ export const HOST_SURFACE: HostSurface = {
   '$lib/domains/host-status': s28,
   '$lib/domains/hostname': s29,
   '$lib/domains/registrant-defaults': s30,
-  '$lib/domains/rows': s31,
   '$lib/drive/api': s32,
   '$lib/drive/autosave': s33,
   '$lib/drive/bulk': s34,

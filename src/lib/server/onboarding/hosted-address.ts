@@ -1,4 +1,4 @@
-import type { HostedAddressUse } from '$lib/domains/list'
+import type { HostedAddressUse } from '../../../../contracts/sdk/official/published/domains/domains'
 import { json } from '@sveltejs/kit'
 import { KernelError } from '$lib/kernel/errors'
 import type { MemberRole } from '$lib/server/auth/roles'

@@ -1,4 +1,4 @@
-import type { DomainsList, HostView, ObservedRecord } from '$lib/domains/list'
+import type { DomainsList, HostView, ObservedRecord } from '../../../../contracts/sdk/official/published/domains/domains'
 import type { ReleaseStatus } from '$lib/kernel/operations-tools'
 import { SECURITY_CHECKS, type OpenStatus, type SecurityCheckId, type SecurityStatus } from '$lib/security/types'
 import type { BackupStatus } from '$lib/server/ee/client'

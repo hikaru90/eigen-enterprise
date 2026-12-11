@@ -197,7 +197,6 @@
       "registrableDomainOf"
     ],
     "$lib/domains/registrant-defaults": ["EMPTY_REGISTRANT"],
-    "$lib/domains/rows": ["mailNote"],
     "$lib/drive/api": ["DriveApiError", "driveApi", "driveApiErrorOf", "formatSize"],
     "$lib/drive/autosave": ["LockLostError", "createAutosave"],
     "$lib/drive/bulk": ["BULK_LABEL", "bulkOutcome", "confirmDeleteText", "runBulk"],

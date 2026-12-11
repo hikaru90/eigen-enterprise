@@ -1,4 +1,15 @@
 import { z } from 'zod'
+import {
+  DOMAIN_STATES,
+  MAIL_READY_STATES,
+  STATE_LABEL,
+  type BoughtDomain as PublishedBoughtDomain,
+  type DomainState,
+} from '../../../contracts/sdk/official/published/domains/domains'
+
+// A bought domain's states, MAIL_READY_STATES and their labels are published by the domains module
+// (modules/domains/published/domains.ts); the control-plane contract uses them as they are.
+export { DOMAIN_STATES, MAIL_READY_STATES, STATE_LABEL, type DomainState }
 
 /**
  * The control plane's domains API (plan/managed-domains.md, Contract), shared
@@ -8,17 +19,6 @@ import { z } from 'zod'
 
 /** One label, tried on every TLD with an operator price: a-z, 0-9 and hyphen, 1–63 characters. */
 export const SEARCH_LABEL = /^[a-z0-9-]{1,63}$/
-
-export const DOMAIN_STATES = ['charging', 'registering', 'configuring', 'active', 'failed'] as const
-export type DomainState = (typeof DOMAIN_STATES)[number]
-
-/**
- * When os makes a bought domain a mail domain itself (DM5): once it is
- * active. The control plane already makes it one while `configuring` (DKIM
- * needs the SES identity before the domain can turn active), so os's step is
- * a safety net: idempotent, and harmless when the domain is a mail domain.
- */
-export const MAIL_READY_STATES: readonly DomainState[] = ['active']
 
 export const searchResultSchema = z.object({
   name: z.string().min(1),
@@ -38,6 +38,9 @@ export const boughtDomainSchema = z.object({
   autoRenew: z.boolean(),
 })
 export type BoughtDomain = z.infer<typeof boughtDomainSchema>
+// The schema answers exactly the published shape (compile-time).
+const _boughtIsPublished: [BoughtDomain, PublishedBoughtDomain] extends [PublishedBoughtDomain, BoughtDomain] ? true : never = true
+void _boughtIsPublished
 
 export const domainsResponseSchema = z.object({ domains: z.array(boughtDomainSchema) })
 
@@ -100,13 +103,4 @@ export function registryPhone(callingCode: string, number: string): string {
 /** "€12.00" — prices are whole cents in EUR. */
 export function formatEur(cents: number): string {
   return new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(cents / 100)
-}
-
-/** What the company is told about each state, in plain words. */
-export const STATE_LABEL: Record<DomainState, string> = {
-  charging: 'Paying',
-  registering: 'Registering',
-  configuring: 'Setting up DNS and email',
-  active: 'Ready',
-  failed: 'Failed',
 }

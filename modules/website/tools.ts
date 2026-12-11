@@ -11,7 +11,7 @@ import {
   type PageDraft,
 } from './page-audience'
 import { hostReadiness } from '$lib/domains/host-status'
-import type { DomainsList } from '$lib/domains/list'
+import type { DomainsList } from '../../contracts/sdk/official/published/domains/domains'
 import { buildSiteInfo, siteOrigin } from './site-info'
 import { liveSiteHost } from './site-url'
 import { defaultWebsiteStore, type WebsitePage, type WebsiteStore } from './store'

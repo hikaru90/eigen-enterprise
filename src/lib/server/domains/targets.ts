@@ -4,6 +4,12 @@ import {
   type EeClient,
   type EeStatus,
 } from '$lib/server/ee/client'
+import type {
+  HttpsChange,
+  Shows,
+  ShowsTarget,
+  TargetChange,
+} from '../../../../contracts/sdk/official/published/domains/domains'
 
 /**
  * What a hostname shows on the company's server (plan/domains-one-claim.md,
@@ -19,15 +25,9 @@ import {
  * Caddy's source); nothing here copies it.
  */
 
-export type Shows =
-  | { kind: 'console' }
-  | { kind: 'site' }
-  | { kind: 'app'; app: string }
-  | { kind: 'calls' }
-  | { kind: 'nothing' }
-
-/** What a person can point a host at (calls follows the console host; ee derives it). */
-export type ShowsTarget = Exclude<Shows, { kind: 'calls' }>
+// Shows, ShowsTarget, TargetChange and HttpsChange are the domains module's published wire format
+// (modules/domains/published/domains.ts); these functions answer them.
+export type { HttpsChange, Shows, ShowsTarget, TargetChange }
 
 /** ee's calls workload (ee/src/livekit.ts LIVEKIT_WORKLOAD). */
 export const CALLS_WORKLOAD = 'livekit'
@@ -82,24 +82,6 @@ export function sameShows(a: Shows, b: Shows): boolean {
 /** The host already is the target. An earlier console address shows the console but is not its address, so the console can move back there. */
 function alreadyIs(status: HostState, host: string, before: Shows, shows: Shows): boolean {
   return sameShows(before, shows) && (shows.kind !== 'console' || host === status.settings.consoleHost)
-}
-
-export type TargetChange = {
-  host: string
-  /** What the host shows now. */
-  shows: Shows
-  /** What it showed before this change. */
-  before: Shows
-  /** The workload ee says it replaced on this host (POST /v1/domains `replaced`); null otherwise. */
-  replaced: string | null
-  /** The site or console moved here: the host that stopped showing it; null otherwise. */
-  moved: string | null
-  /** ee accepted the change but could not apply it yet. */
-  reconcileError: string | null
-  /** False when the host already showed the target (no ee call was made). */
-  changed: boolean
-  /** One plain sentence: "eigenenterprise.app now shows the app shop instead of the company website." */
-  message: string
 }
 
 function changeSentence(host: string, shows: Shows, before: Shows, moved: string | null): string {
@@ -257,15 +239,6 @@ async function remove(
     changed: true,
     message: changeSentence(host, shows, before, null),
   }
-}
-
-export type HttpsChange = {
-  host: string
-  httpsOnly: boolean
-  /** False when the host already was set that way (no ee call was made). */
-  changed: boolean
-  reconcileError: string | null
-  message: string
 }
 
 /** HTTPS only, or also plain HTTP: null when the server does not serve the host. */
