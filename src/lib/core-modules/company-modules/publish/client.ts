@@ -1,6 +1,6 @@
-import { sha256Hex } from '../../../contracts/module-bundle'
-import { manifestSha256 } from '../../../contracts/module-manifest'
-import { hubPublishAnswer, hubRefusalAnswer, hubRunAnswer, hubModulePublishV1, hubModuleRunV1, MODULE_HUB_PATHS } from '../../../src/lib/module-hub/contract'
+import { sha256Hex } from '../../../../../contracts/module-bundle'
+import { manifestSha256 } from '../../../../../contracts/module-manifest'
+import { hubPublishAnswer, hubRefusalAnswer, hubRunAnswer, hubModulePublishV1, hubModuleRunV1, MODULE_HUB_PATHS } from '../../../module-hub/contract'
 import {
   HUB_NOT_CONFIGURED_SENTENCE,
   HUB_UNAVAILABLE_SENTENCE,

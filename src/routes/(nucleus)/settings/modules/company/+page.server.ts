@@ -1,4 +1,4 @@
-import type { ModuleListItem } from '../../../../../../modules/company-modules/service'
+import type { ModuleListItem } from '../../../../../lib/core-modules/company-modules/service'
 import type { Actions, PageServerLoad } from './$types'
 import { randomUUID } from 'node:crypto'
 import { fail } from '@sveltejs/kit'

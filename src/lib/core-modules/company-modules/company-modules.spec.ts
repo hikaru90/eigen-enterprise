@@ -13,10 +13,10 @@ import { HELLO_DIR } from '$lib/kernel/module-host/testing/hello'
 import { AGENT, MEMBER, OWNER, testHostKernel, until, type TestHostKernel } from '$lib/kernel/module-host/testing/kernel'
 import type { ToolContext, ToolPrincipal } from '$lib/kernel/types'
 import { createMcpServer } from '$lib/server/mcp/server'
-import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../contracts/fixtures/module-hub-test-key'
-import { verifyReceipt } from '../../contracts/module-receipt'
-import { parseCliArgs } from '../../src/cli/args'
-import { dispatchCommand } from '../../src/cli/commands'
+import { TEST_ONLY_MODULE_HUB_PUBLIC_KEY_SPKI } from '../../../../contracts/fixtures/module-hub-test-key'
+import { verifyReceipt } from '../../../../contracts/module-receipt'
+import { parseCliArgs } from '../../../cli/args'
+import { dispatchCommand } from '../../../cli/commands'
 import { companyModulesManifest } from './manifest'
 import { ModuleRepo } from './repo'
 import { CompanyModules } from './service'
@@ -145,7 +145,7 @@ describe('modules.* — scaffold to running', () => {
 
   it('the module repo refuses the files a bundle must never hold, and only inside the folder', async () => {
     await run('modules.scaffold', { id: 'greeter', name: 'Greeter', description: 'Says hello.' }, AGENT)
-    for (const path of ['.env', 'node_modules/x.js', 'id_rsa', 'server.pem', '../escape.ts', '/abs.ts']) {
+    for (const path of ['.env', 'node_modules/x.js', 'id_rsa', 'server.pem', '../../../../modules/escape.ts', '/abs.ts']) {
       await expect(run('modules.write_file', { id: 'greeter', path, content: 'x' }, AGENT)).rejects.toMatchObject({
         code: 'invalid_input',
       })

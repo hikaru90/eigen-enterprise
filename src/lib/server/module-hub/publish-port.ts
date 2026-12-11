@@ -1,12 +1,12 @@
-import type { HubSigner } from '../../../../modules/company-modules/publish/client'
-import type { PublishPort } from '../../../../modules/company-modules/publish/port'
+import type { HubSigner } from '../../core-modules/company-modules/publish/client'
+import type { PublishPort } from '../../core-modules/company-modules/publish/port'
 import { APP_VERSION } from '$lib/app-version'
 import { hubRegisterV1, signHubRequest } from '$lib/contribute/contract'
 import { getPort } from '$lib/module-host/ports'
 import type { ContributeInstallIdentity, ContributeInstallKey } from '$lib/ports/contribute'
 import { env } from '$lib/server/env/private-env'
 import { CORE_API_VERSION } from '../../../../contracts/core-api-version'
-import { createHubPublishPort, fetchModuleHubTransport } from '../../../../modules/company-modules/publish/client'
+import { createHubPublishPort, fetchModuleHubTransport } from '../../core-modules/company-modules/publish/client'
 
 /**
  * The live PublishPort of a box (plan/phase-upgrades-u2.md §6, §8), composed

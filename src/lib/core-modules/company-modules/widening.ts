@@ -1,4 +1,4 @@
-import type { ModuleManifestV1 } from '../../contracts/module-manifest'
+import type { ModuleManifestV1 } from '../../../../contracts/module-manifest'
 
 /**
  * D13 (plan/phase-upgrades-u2.md §8): a first deploy, or one that widens what
